@@ -131,6 +131,14 @@ class InvoiceLineOut(serializers.Serializer):
     discount = serializers.DecimalField(**AMOUNT)
     line_total = serializers.DecimalField(**AMOUNT)
     returned = serializers.SerializerMethodField()
+    staff_name_ar = serializers.SerializerMethodField()
+    staff_name_en = serializers.SerializerMethodField()
+
+    def get_staff_name_ar(self, obj) -> str:   # printed on the receipt when the salon turns that on
+        return obj.staff.full_name_ar if obj.staff_id else ""
+
+    def get_staff_name_en(self, obj) -> str:
+        return (obj.staff.full_name_en or obj.staff.full_name_ar) if obj.staff_id else ""
 
     def get_returned(self, obj) -> str:
         return str(sum((c.amount for c in obj.credit_lines.all()), 0))

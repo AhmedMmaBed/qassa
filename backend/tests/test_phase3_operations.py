@@ -428,3 +428,12 @@ def test_knet_refund_after_settlement_is_owed_to_the_provider_until_deducted(sal
                                                          "refunds": "5.000", "reference": "ST2"}, format="json", HTTP_IDEMPOTENCY_KEY="st2").status_code == 201
     assert balance(s, "PSP_PAYABLE") == 0 and balance(s, "KNET_CLEARING") == 0
     assert balance(s, "BANK") == D("14.850") + D("14.800")
+
+
+def test_invoice_lines_carry_the_staff_name_for_the_receipt(salon):
+    s = salon
+    open_drawer(s)
+    stylist = s["staff"][0]
+    r = checkout(s, s["cashier"], [{"service_id": s["cut"].id, "staff_id": stylist.id}], [{"method": "cash", "amount": "5.000"}], key="rcpt")
+    line = r.json()["lines"][0]
+    assert line["staff_name_ar"] == stylist.full_name_ar and line["staff_name_en"]

@@ -54,7 +54,8 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
     <div id="receipt">
       <div className="rc"><b>{membership?.tenant_name}</b><div>{branch ? nameOf(branch, lang) : ''}</div>{salon.data?.receipt_header_ar && <div className="cap">{salon.data.receipt_header_ar}</div>}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
       <hr />
-      {inv.lines.map((l) => <div className="r" key={l.id}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}</span><span className="money">{formatKWD(l.line_total, lang)}</span></div>)}
+      {inv.lines.map((l) => <div className="r" key={l.id}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
+        {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}</span><span className="money">{formatKWD(l.line_total, lang)}</span></div>)}
       <hr />
       {inv.discount_total !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(inv.discount_total, lang)}</span></div>}
       {inv.points_redeemed > 0 && <div className="r cap muted"><span>{t('inv.pointsUsed')}</span><span><bdi>{inv.points_redeemed}</bdi> {t('pos.pointsUnit')}</span></div>}
