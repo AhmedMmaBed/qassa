@@ -27,6 +27,7 @@ export default function OfflinePOS() {
   const [points, setPoints] = useState('')
   const [tip, setTip] = useState('')
   const [tipStaff, setTipStaff] = useState<number | null>(null)
+  const [invStaff, setInvStaff] = useState<number | null>(null)
   const [mode, setMode] = useState<'cash' | 'knet'>('cash')
   const [ref, setRef] = useState('')
   const [tendered, setTendered] = useState('')
@@ -44,10 +45,11 @@ export default function OfflinePOS() {
   const due = tot.total + (tipF > 0n ? tipF : 0n)
   const change = mode === 'cash' && tendered ? safeFils(tendered) - due : null
   const name = (x: { name_ar: string; name_en: string }) => nameOf(x, lang)
+  const perInvoice = b.staff_assignment === 'invoice'   // salon setting, saved in the offline snapshot
   const add = (kind: OLine['kind'], id: number, nm: string, price: string) => {
     const same = lines.find((l) => l.kind === kind && l.id === id && !l.redeem_package_id && kind !== 'package')
     if (same) setLines(lines.map((l) => (l === same ? { ...l, qty: l.qty + 1 } : l)))
-    else setLines([...lines, { key: crypto.randomUUID(), kind, id, name: nm, unit_price: price, qty: 1, discount: '0', staff_id: null, redeem_package_id: null }])
+    else setLines([...lines, { key: crypto.randomUUID(), kind, id, name: nm, unit_price: price, qty: 1, discount: '0', staff_id: kind === 'service' && perInvoice ? invStaff : null, redeem_package_id: null }])
   }
   const set = (key: string, p: Partial<OLine>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...p } : l)))
   const pkgFor = (serviceId: number) => (customer?.packages ?? []).filter((p) => p.service_id === serviceId)
@@ -56,7 +58,7 @@ export default function OfflinePOS() {
   const problems = [...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
     ...(tipF > 0n && !tipStaff ? ['tip_needs_staff'] : []), ...(lines.some((l) => l.kind === 'package') && !customer ? ['package_needs_customer'] : []),
     ...(mode === 'knet' && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
-  const reset = () => { setLines([]); setCustId(null); setBenId(null); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null); setRef(''); setTendered(''); setErr('') }
+  const reset = () => { setLines([]); setInvStaff(null); setCustId(null); setBenId(null); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null); setRef(''); setTendered(''); setErr('') }
   const sell = async () => {
     setBusy(true); setErr('')
     try {
@@ -120,11 +122,15 @@ export default function OfflinePOS() {
             </>}
           {customer && customer.beneficiaries.length > 1 && <select className="input" value={benId ?? ''} onChange={(e) => setBenId(Number(e.target.value))}>
             {customer.beneficiaries.map((x) => <option key={x.id} value={x.id}>{x.full_name}</option>)}</select>}
+          {perInvoice && lines.some((l) => l.kind === 'service') && <label className="field">{t('pos.invStaff')}
+            <select className="input" value={invStaff ?? ''} onChange={(e) => { const v = Number(e.target.value) || null; setInvStaff(v)
+              setLines(lines.map((l) => (l.kind === 'service' ? { ...l, staff_id: v } : l))); if (v && !tipStaff) setTipStaff(v) }}>
+              <option value="">{t('pos.staff')}</option>{b.staff.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select></label>}
           <div className="lines">
             {lines.map((l) => <div className="line" key={l.key}>
               <b className="small">{l.name}</b>
               <span className="money small">{formatKWD(fromFils(toFils(l.unit_price) * BigInt(l.qty) - (l.redeem_package_id ? toFils(l.unit_price) * BigInt(l.qty) : safeFils(l.discount) > 0n ? safeFils(l.discount) : 0n)), lang)}</span>
-              {l.kind === 'service' ? <select className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={l.staff_id ?? ''} onChange={(e) => set(l.key, { staff_id: Number(e.target.value) || null })}>
+              {l.kind === 'service' && !perInvoice ? <select className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={l.staff_id ?? ''} onChange={(e) => set(l.key, { staff_id: Number(e.target.value) || null })}>
                 <option value="">{t('pos.staff')}</option>{b.staff.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select> : <span />}
               <div className="qty">
                 <button onClick={() => (l.qty > 1 ? set(l.key, { qty: l.qty - 1 }) : setLines(lines.filter((x) => x.key !== l.key)))} aria-label="-">−</button>

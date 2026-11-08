@@ -39,6 +39,12 @@ class _Mismatch(Exception):
         self.total = total
 
 
+
+def _staff_assignment() -> str:
+    from apps.tenancy.models import SalonSettings
+    s = SalonSettings.objects.first()
+    return s.staff_assignment if s else "line"
+
 def canonical(payload: dict) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
@@ -91,7 +97,8 @@ def bundle(branch, membership) -> dict:
             "services": services, "products": products, "plans": plans, "coupons": coupons, "staff": staff, "customers": customers,
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
-            "discount_limit_percent": str(membership.discount_limit_percent)}
+            "discount_limit_percent": str(membership.discount_limit_percent),
+            "staff_assignment": _staff_assignment()}
 
 
 def _checkout_in(device, p):
