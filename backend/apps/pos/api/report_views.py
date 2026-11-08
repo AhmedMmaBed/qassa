@@ -58,6 +58,7 @@ class SalonSettingsSerializer(serializers.Serializer):
     receipt_footer_en = serializers.CharField(max_length=200, required=False, allow_blank=True)
     commercial_registration = serializers.CharField(max_length=40, required=False, allow_blank=True)
     show_staff_on_receipt = serializers.BooleanField(required=False)
+    staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
 
 
 class SalonSettingsView(TenantAPIView):

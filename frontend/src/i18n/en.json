@@ -687,7 +687,8 @@
     "quickAdd": "Add to invoice",
     "guardianOf": "Guardian of {{name}}",
     "upsell": "Add {{name}}",
-    "depositPaid": "Deposit paid online"
+    "depositPaid": "Deposit paid online",
+    "invStaff": "Staff for all services on this invoice"
   },
   "inv": {
     "sub": "Invoices, collections and returns",
@@ -1576,7 +1577,11 @@
     "mfaPassword": "Enter your password to confirm",
     "mfaOn": "Two-step verification is on — your next sign-in sets it up",
     "mfaOff": "Two-step verification is off",
-    "mfaRisk": "Without it, anyone who knows the password can reach the accounts and the money."
+    "mfaRisk": "Without it, anyone who knows the password can reach the accounts and the money.",
+    "staffMode": "Choosing staff at the till",
+    "staffModeHelp": "Pick the staff member on each service, or once for the whole invoice. Commission goes to that staff member either way.",
+    "staffMode_line": "On each service",
+    "staffMode_invoice": "Once per invoice"
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",

@@ -11,7 +11,7 @@ import { Head, Icon, useToast } from '../components/ui'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { receipt_header_ar: string; receipt_footer_ar: string; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean }
+export type SalonSettings = { receipt_header_ar: string; receipt_footer_ar: string; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice' }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
 
 /** Salon settings (reference v-set) in the reference's tabs. Settings that live on their own screens (branches and hours,
@@ -41,6 +41,13 @@ export default function Settings() {
       <Head title={t('nav.settings')} sub={t('set.sub')} />
       <div className="tabs">{(['gen', 'rcpt', 'tax', 'ntf', 'sub', 'data'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`set.tab.${x}`)}</button>)}</div>
       {tab === 'gen' && <TwoStep />}
+      {tab === 'gen' && f && <div className="card" style={{ maxWidth: 620, marginBottom: 14 }}>
+        <h2>{t('set.staffMode')}</h2>
+        <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('set.staffModeHelp')}</div>
+        {(['line', 'invoice'] as const).map((m) => <label className="chk" key={m}><span>{t(`set.staffMode_${m}`)}</span>
+          <input type="radio" name="staffmode" disabled={!manage} checked={f.staff_assignment === m} onChange={() => setF({ ...f, staff_assignment: m })} /></label>)}
+        {save}
+      </div>}
       {tab === 'gen' && <div className="grid g2">
         {go(t('set.branches'), t('set.branchesHelp'), '/org', 'store')}
         {go(t('nav.staff'), t('set.staffHelp'), '/staff', 'users')}

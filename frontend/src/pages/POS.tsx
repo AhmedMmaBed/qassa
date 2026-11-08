@@ -13,6 +13,7 @@ import { Head, Icon, Logo, nameOf, useToast } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
+import { useSalonSettings } from './Settings'
 
 type Kind = 'service' | 'product' | 'package'
 type CartLine = { key: string; kind: Kind; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null }
@@ -68,6 +69,9 @@ export default function POS() {
   const [points, setPoints] = useState('')
   const [tip, setTip] = useState('')
   const [tipStaff, setTipStaff] = useState<number | null>(null)
+  // salon setting: staff picked once for the whole invoice instead of on every service line
+  const perInvoice = useSalonSettings().data?.staff_assignment === 'invoice'
+  const [invStaff, setInvStaff] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('cash')
   const [tendered, setTendered] = useState('')
   const [split, setSplit] = useState({ cash: '', card: '' })
@@ -125,14 +129,14 @@ export default function POS() {
     const ex = lines.find((l) => l.kind === kind && l.id === id && !l.redeem_package_id && kind !== 'package')
     if (ex && !appointment) setLines(lines.map((l) => (l === ex ? { ...l, qty: l.qty + 1 } : l)))
     else setLines([...lines, { key: crypto.randomUUID(), kind, id, qty: 1, discount: '0', redeem_package_id: null,
-      staff_id: kind === 'service' && staffFor(id).length === 1 ? staffFor(id)[0].id : null }])
+      staff_id: kind !== 'service' ? null : perInvoice ? invStaff : staffFor(id).length === 1 ? staffFor(id)[0].id : null }])
   }
   const inCart = new Set(lines.filter((l) => l.kind === 'service').map((l) => l.id))
   const upsells = [...new Set(lines.filter((l) => l.kind === 'service').map((l) => services.find((x) => x.id === l.id)?.upsell).filter((x): x is number => !!x))]
     .filter((id) => !inCart.has(id)).map((id) => branchServices.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x)
   const setLine = (k: string, p: Partial<CartLine>) => setLines(lines.map((l) => (l.key === k ? { ...l, ...p } : l)))
   const reset = () => {
-    setLines([]); setAppointment(null); setCustomer(null); setBeneficiary(null); setCq(''); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null)
+    setLines([]); setInvStaff(null); setAppointment(null); setCustomer(null); setBeneficiary(null); setCq(''); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null)
     setTendered(''); setSplit({ cash: '', card: '' }); setRef(''); setPaidNow(''); setMode('cash'); setKey(crypto.randomUUID())
   }
 
@@ -231,11 +235,16 @@ export default function POS() {
           {customer && customer.beneficiaries.length > 1 && <select className="input" value={beneficiary ?? ''} onChange={(e) => setBeneficiary(Number(e.target.value))}>
             {customer.beneficiaries.map((b) => <option key={b.id} value={b.id}>{b.full_name}</option>)}</select>}
 
+          {perInvoice && lines.some((l) => l.kind === 'service') && <label className="field">{t('pos.invStaff')}
+            <select className="input" value={invStaff ?? ''} onChange={(e) => { const v = Number(e.target.value) || null; setInvStaff(v)
+              setLines(lines.map((l) => (l.kind === 'service' ? { ...l, staff_id: v } : l))); if (v && !tipStaff) setTipStaff(v) }}>
+              <option value="">{t('pos.staff')}</option>
+              {staff.filter((p) => p.is_active && (!branch || p.branch_ids.includes(branch.id))).map((p) => <option key={p.id} value={p.id}>{staffName(p.id)}</option>)}</select></label>}
           <div className="lines">
             {lines.map((l, i) => <div className="line" key={l.key}>
               <b className="small">{name(l)}{l.kind !== 'service' && <> <span className="pill mute">{t(`pos.tab.${l.kind}`)}</span></>}</b>
               <span className="money small">{fresh && quote.data!.lines[i] ? formatKWD(quote.data!.lines[i].total, lang) : '…'}</span>
-              {l.kind === 'service' ? <select className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={l.staff_id ?? ''} onChange={(e) => setLine(l.key, { staff_id: Number(e.target.value) || null })}>
+              {l.kind === 'service' && !perInvoice ? <select className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={l.staff_id ?? ''} onChange={(e) => setLine(l.key, { staff_id: Number(e.target.value) || null })}>
                 <option value="">{t('pos.staff')}</option>
                 {staffFor(l.id).map((p) => <option key={p.id} value={p.id}>{staffName(p.id)}</option>)}</select> : <span />}
               <div className="qty">
