@@ -9,7 +9,7 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 
-const todayISO = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)  // business day starts 04:00
+const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })  // business day starts 04:00
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' })
 
 export function useServicesStaff() {

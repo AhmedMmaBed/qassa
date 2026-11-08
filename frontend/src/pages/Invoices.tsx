@@ -12,7 +12,7 @@ import { useSalonSettings } from './Settings'
 import { formatKWD, fromFils } from '../money'
 import { safeFils } from './POS'
 
-const todayISO = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
+const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 
 /** Printable receipt (72 mm), using the design's #receipt / #printArea styles. */
