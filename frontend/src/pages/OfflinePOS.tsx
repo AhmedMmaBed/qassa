@@ -62,7 +62,8 @@ export default function OfflinePOS() {
   const sell = async () => {
     setBusy(true); setErr('')
     try {
-      const printed = { lines: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.unit_price })), total: fromFils(tot.total), tip: fromFils(tipF > 0n ? tipF : 0n),
+      const staffOf = (id?: number | null) => (id && b.show_staff_on_receipt !== false ? b.staff.find((p) => p.id === id) : undefined)
+      const printed = { lines: lines.map((l) => { const s = staffOf(l.staff_id); return { name: l.name, qty: l.qty, price: l.unit_price, staff: s ? name(s) : '' } }), total: fromFils(tot.total), tip: fromFils(tipF > 0n ? tipF : 0n),
         discount: fromFils(tot.manual + tot.coupon + tot.pointsDisc), customer: customer?.full_name ?? '', method: mode, at: new Date().toISOString() }
       const sale = await recordSale(device, {
         lines, payments: [{ method: mode, amount: fromFils(due), reference: mode === 'knet' ? ref.trim() : '' }], customer_id: custId, beneficiary_id: benId,
@@ -78,7 +79,7 @@ export default function OfflinePOS() {
       <div id="receipt">
         <div className="rc"><b>{membership.tenant_name}</b><div>{name(branch)}</div><div className="cap">{String(done.ref)} · {new Date(String(done.at)).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></div>
         <div className="notice" style={{ margin: '8px 0' }}>{t('off.provisional')}</div>
-        {(done.lines as { name: string; qty: number; price: string }[]).map((l, i) => <div className="r" key={i}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{l.name}</span><span className="money">{formatKWD(fromFils(toFils(l.price) * BigInt(l.qty)), lang)}</span></div>)}
+        {(done.lines as { name: string; qty: number; price: string; staff?: string }[]).map((l, i) => <div className="r" key={i}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{l.name}{l.staff && <span className="cap muted"> · {l.staff}</span>}</span><span className="money">{formatKWD(fromFils(toFils(l.price) * BigInt(l.qty)), lang)}</span></div>)}
         <hr />
         {String(done.discount) !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(String(done.discount), lang)}</span></div>}
         <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(String(done.total), lang)}</b></div>

@@ -40,10 +40,11 @@ class _Mismatch(Exception):
 
 
 
-def _staff_assignment() -> str:
+def _salon_receipt() -> dict:
+    """Salon settings the offline till needs: how staff is picked, and whether the receipt names them."""
     from apps.tenancy.models import SalonSettings
     s = SalonSettings.objects.first()
-    return s.staff_assignment if s else "line"
+    return {"staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True}
 
 def canonical(payload: dict) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
@@ -98,7 +99,7 @@ def bundle(branch, membership) -> dict:
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
             "discount_limit_percent": str(membership.discount_limit_percent),
-            "staff_assignment": _staff_assignment()}
+            **_salon_receipt()}
 
 
 def _checkout_in(device, p):
