@@ -71,6 +71,7 @@ export default function POS() {
   const [tipStaff, setTipStaff] = useState<number | null>(null)
   // salon setting: staff picked once for the whole invoice instead of on every service line
   const perInvoice = useSalonSettings().data?.staff_assignment === 'invoice'
+  useEffect(() => { document.body.classList.add('till'); return () => document.body.classList.remove('till') }, [])   // fits the window
   const [invStaff, setInvStaff] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('cash')
   const [tendered, setTendered] = useState('')

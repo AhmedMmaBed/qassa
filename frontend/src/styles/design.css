@@ -230,10 +230,17 @@ dialog::backdrop{background:rgba(8,21,16,.45)}
   .stat .v{font-size:18px}.stats{gap:10px}.head .input{width:100%!important}
 }
 @media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;top:0;inset-inline:0;width:72mm;margin:auto;color:#000}}
-/* Till on a desktop screen: the cart stays in view (sticky) and scrolls inside itself, with the pay button always
-   visible at its bottom, so the cashier never scrolls the page up and down to add a service and then pay. */
+/* Till on a desktop screen: the page is exactly the window's height and never scrolls; the services list and the
+   cart each scroll inside themselves, and the pay button stays pinned at the bottom of the cart, at any screen size. */
 @media (min-width:1101px){
-  body:not(.tablet) .cart{position:sticky;top:var(--pad);max-height:calc(100vh - 2 * var(--pad));overflow:auto;overscroll-behavior:contain}
-  body:not(.tablet) .cart>*{flex-shrink:0}   /* inside a height-capped cart the items must not squash to nothing */
-  body:not(.tablet) .cart #checkout{position:sticky;bottom:0;z-index:2;box-shadow:0 -12px 18px var(--surface)}
+  body.till:not(.tablet) .app>div{height:100vh;display:flex;flex-direction:column;min-height:0}
+  body.till:not(.tablet) main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  body.till:not(.tablet) main>*{flex:none}
+  body.till:not(.tablet) main>*:has(.pos){flex:1;min-height:0;display:flex;flex-direction:column}
+  body.till:not(.tablet) main>*:has(.pos)>*{flex:none}
+  body.till:not(.tablet) main .pos{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+  body.till:not(.tablet) .tleft{overflow:auto;min-height:0;padding-inline-end:4px}
+  body.till:not(.tablet) .cart{position:static;min-height:0;overflow:auto;overscroll-behavior:contain}
+  body.till:not(.tablet) .cart>*{flex-shrink:0}
+  body.till:not(.tablet) .cart #checkout{position:sticky;bottom:0;z-index:2;box-shadow:0 -12px 18px var(--surface)}
 }
