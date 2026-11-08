@@ -122,6 +122,7 @@ urlpatterns = [
     path(api + "pos/sessions", pos.SessionsView.as_view()),
     path(api + "pos/sessions/<int:pk>/close", pos.SessionCloseView.as_view()),
     path(api + "pos/sessions/<int:pk>/approve", pos.SessionApproveView.as_view()),
+    path(api + "pos/sessions/<int:pk>/report", pos.SessionReportView.as_view()),
     path(api + "pos/checkout", pos.CheckoutView.as_view()),
     path(api + "pos/quote", pos.QuoteView.as_view()),
     path(api + "reports/sales", rep.SalesReportView.as_view()),

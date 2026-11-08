@@ -1,0 +1,50 @@
+"""End-of-shift report (printed when the drawer is closed): the shift's sales, how they were paid, returns, the drawer
+count, and what each staff member did. A shift's invoices are those issued while its drawer was open (Invoice.cash_session)."""
+from decimal import Decimal
+
+from django.db.models import Count, Q, Sum
+
+from apps.core.money import money
+from apps.pos.models import CashSession, CreditNote, Invoice, InvoiceLine, Payment
+
+ZERO = Decimal("0")
+
+
+def _s(v) -> str:
+    return str(money(v or ZERO))
+
+
+def shift_report(session: CashSession) -> dict:
+    invoices = Invoice.objects.filter(cash_session=session)
+    agg = invoices.aggregate(n=Count("id"), total=Sum("total"), disc=Sum("discount_total"), tip=Sum("tip"),
+                             credit=Count("id", filter=Q(is_credit=True)))
+    pays = Payment.objects.filter(Q(cash_session=session) | Q(invoice__cash_session=session)).distinct()
+    methods = {}
+    for p in pays:
+        m = methods.setdefault(p.method, {"method": p.method, "in": ZERO, "out": ZERO, "count": 0})
+        m["in" if p.direction == "in" else "out"] += p.amount
+        m["count"] += 1
+    window = Q(issued_at__gte=session.opened_at) & (Q(issued_at__lte=session.closed_at) if session.closed_at else Q())
+    returns = CreditNote.objects.filter(window, invoice__branch_id=session.branch_id).aggregate(n=Count("id"), total=Sum("total"))
+    staff = (InvoiceLine.objects.filter(invoice__cash_session=session, staff__isnull=False)
+             .values("staff_id", "staff__full_name_ar", "staff__full_name_en")
+             .annotate(invoices=Count("invoice", distinct=True), services=Sum("qty"), sales=Sum("line_total"))
+             .order_by("-sales"))
+    return {
+        "session_id": session.id, "branch": session.branch.name_ar, "branch_en": session.branch.name_en or session.branch.name_ar,
+        "status": session.status, "opened_at": session.opened_at.isoformat(),
+        "closed_at": session.closed_at.isoformat() if session.closed_at else None,
+        "opened_by": session.opened_by.full_name or session.opened_by.email,
+        "closed_by": (session.closed_by.full_name or session.closed_by.email) if session.closed_by_id else "",
+        "invoices": agg["n"] or 0, "credit_invoices": agg["credit"] or 0,
+        "sales_total": _s(agg["total"]), "discounts": _s(agg["disc"]), "tips": _s(agg["tip"]),
+        "returns_count": returns["n"] or 0, "returns_total": _s(returns["total"]),
+        "transactions": sum(m["count"] for m in methods.values()),
+        "payments": [{"method": m["method"], "in": _s(m["in"]), "out": _s(m["out"]), "net": _s(m["in"] - m["out"]), "count": m["count"]}
+                     for m in sorted(methods.values(), key=lambda x: x["method"])],
+        "opening_float": _s(session.opening_float), "expected_cash": _s(session.expected_cash) if session.expected_cash is not None else None,
+        "counted_cash": _s(session.counted_cash) if session.counted_cash is not None else None,
+        "variance": _s(session.variance) if session.variance is not None else None, "variance_status": session.variance_status,
+        "staff": [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"] or r["staff__full_name_ar"],
+                   "invoices": r["invoices"], "services": r["services"] or 0, "sales": _s(r["sales"])} for r in staff],
+    }

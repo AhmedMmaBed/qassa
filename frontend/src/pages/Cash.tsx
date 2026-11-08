@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CashSession } from '../api/client'
 import { useAuth } from '../auth'
@@ -20,6 +20,62 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
   return f >= 1000 ? t('cash.kd', { n: f / 1000 }) : f === 500 ? t('cash.halfKd') : f === 250 ? t('cash.quarterKd') : t('cash.fils', { n: f })
 }
 
+type Report = { branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
+  invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
+  payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
+  variance: string | null; variance_status: string; staff: { staff_id: number; name_ar: string; name_en: string; invoices: number; services: number; sales: string }[] }
+
+/** End-of-shift report: printed on the 72 mm receipt printer when the drawer is closed, and reprintable from the history. */
+function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as 'ar' | 'en'
+  const { membership } = useAuth()
+  const q = useQuery({ queryKey: ['shift-report', id], queryFn: () => api<Report>(`/pos/sessions/${id}/report`) })
+  const [printing, setPrinting] = useState(false)
+  useEffect(() => {
+    if (!printing) return
+    const done = () => setPrinting(false)
+    window.addEventListener('afterprint', done, { once: true })
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [printing])
+  const r = q.data
+  const row = (label: string, v: React.ReactNode, bold = false) => <div className="r">{bold ? <b>{label}</b> : <span>{label}</span>}{bold ? <b className="money">{v}</b> : <span className="money">{v}</span>}</div>
+  const body = r && <div id="receipt">
+    <div className="rc"><b>{membership?.tenant_name}</b><div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.title')}</b>
+      <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div>
+      <div className="cap">{t('shift.openedBy')}: {r.opened_by}{r.closed_by && <> · {t('shift.closedBy')}: {r.closed_by}</>}</div></div>
+    <hr />
+    {row(t('shift.sales'), formatKWD(r.sales_total, lang), true)}
+    {row(t('shift.invoices'), <bdi>{r.invoices}</bdi>)}
+    {row(t('shift.transactions'), <bdi>{r.transactions}</bdi>)}
+    {r.credit_invoices > 0 && row(t('shift.credit'), <bdi>{r.credit_invoices}</bdi>)}
+    {r.discounts !== '0.000' && row(t('pos.discount'), formatKWD(r.discounts, lang))}
+    {r.tips !== '0.000' && row(t('pos.tip'), formatKWD(r.tips, lang))}
+    {r.returns_count > 0 && row(t('shift.returns', { n: r.returns_count }), '-' + formatKWD(r.returns_total, lang))}
+    <hr /><b className="small">{t('shift.byMethod')}</b>
+    {r.payments.map((p) => row(`${t(`pos.m.${p.method}`)} (${p.count})`, formatKWD(p.net, lang)))}
+    {r.payments.length === 0 && <div className="cap muted">—</div>}
+    <hr /><b className="small">{t('shift.drawer')}</b>
+    {row(t('cash.float'), formatKWD(r.opening_float, lang))}
+    {r.expected_cash && row(t('cash.expected'), formatKWD(r.expected_cash, lang))}
+    {r.counted_cash && row(t('cash.counted'), formatKWD(r.counted_cash, lang))}
+    {r.variance && r.variance !== '0.000' && row(t('cash.variance'), formatKWD(r.variance, lang), true)}
+    <hr /><b className="small">{t('shift.staff')}</b>
+    {r.staff.map((s) => <div className="r" key={s.staff_id}><span>{lang === 'en' ? s.name_en : s.name_ar} · <bdi>{s.invoices}</bdi> {t('shift.inv')}</span><span className="money">{formatKWD(s.sales, lang)}</span></div>)}
+    {r.staff.length === 0 && <div className="cap muted">—</div>}
+    <hr /><div className="rc cap">{t('shift.printedAt')} {dt(new Date().toISOString(), lang)}</div>
+  </div>
+  return <>
+    <Dialog open title={t('shift.title')} onClose={onClose}>
+      <ErrorText error={q.error} />
+      {q.isPending ? <p className="muted">{t('common.loading')}</p> : body}
+      <div className="row"><button type="button" className="btn primary" disabled={!r} onClick={() => setPrinting(true)}><Icon name="printer" />{t('inv.print')}</button></div>
+    </Dialog>
+    <div id="printArea" hidden={!printing}>{body}</div>
+  </>
+}
+
 export default function Cash() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
@@ -29,9 +85,10 @@ export default function Cash() {
   const list = useQuery({ queryKey: ['session', branch?.id, 'all'], enabled: !!branch, queryFn: () => api<CashSession[]>(`/pos/sessions?branch_id=${branch!.id}`) })
   const [opening, setOpening] = useState<string | null>(null)
   const [closing, setClosing] = useState<{ counts: Record<string, string>; notes: string } | null>(null)
+  const [report, setReport] = useState<number | null>(null)
   const ok = () => { toast(t('common.saved')); setOpening(null); setClosing(null) }
   const openS = useSave<CashSession>([['session']], ok)
-  const closeS = useSave<CashSession>([['session']], ok)
+  const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)
   const open = list.data?.find((s) => s.status === 'open')
   const vPill = (s: CashSession) => s.variance_status === 'pending' ? <span className="pill warn">{t('cash.pending')}</span>
@@ -58,7 +115,8 @@ export default function Cash() {
           <td className="n money">{s.counted_cash ? formatKWD(s.counted_cash, lang) : '—'}</td>
           <td className="n money" style={{ color: s.variance && s.variance !== '0.000' ? 'var(--danger)' : undefined }}>{s.variance ? formatKWD(s.variance, lang) : '—'}</td>
           <td>{vPill(s)}</td>
-          <td>{s.variance_status === 'pending' && can('cash.variance.approve') && <button className="btn sm" disabled={approve.busy} onClick={() => approve.save({ path: `/pos/sessions/${s.id}/approve` })}>{t('cash.approve')}</button>}</td></tr>)}
+          <td>{s.status === 'closed' && <button className="btn sm ghost" onClick={() => setReport(s.id)}><Icon name="printer" />{t('shift.report')}</button>}
+            {s.variance_status === 'pending' && can('cash.variance.approve') && <button className="btn sm" disabled={approve.busy} onClick={() => approve.save({ path: `/pos/sessions/${s.id}/approve` })}>{t('cash.approve')}</button>}</td></tr>)}
           {list.data?.length === 0 && <tr><td colSpan={8} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>
 
       <Dialog open={opening !== null} title={t('cash.openBtn')} onClose={() => setOpening(null)} busy={openS.busy}
@@ -85,6 +143,7 @@ export default function Cash() {
           <ErrorText error={closeS.error} />
         </>}
       </Dialog>
+      {report && <ShiftReport id={report} onClose={() => setReport(null)} />}
     </>
   )
 }

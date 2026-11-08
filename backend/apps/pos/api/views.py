@@ -71,6 +71,18 @@ class SessionCloseView(TenantAPIView):
                                                        denominations=v["denominations"])).data)
 
 
+class SessionReportView(TenantAPIView):
+    """The shift report printed at close (and reprintable later): totals, payments, returns, drawer count, per staff."""
+    required_permissions = {"GET": "cash.session.open"}
+
+    @extend_schema(responses=dict)
+    def get(self, request, pk):
+        from apps.pos.services.shift_report import shift_report
+        session = get_object_or_404(CashSession.objects.select_related("branch", "opened_by", "closed_by"), pk=pk)
+        branch_for(request, session.branch_id)
+        return Response(shift_report(session))
+
+
 class SessionApproveView(TenantAPIView):
     required_permissions = {"POST": "cash.variance.approve"}
 

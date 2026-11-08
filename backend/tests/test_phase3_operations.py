@@ -437,3 +437,21 @@ def test_invoice_lines_carry_the_staff_name_for_the_receipt(salon):
     r = checkout(s, s["cashier"], [{"service_id": s["cut"].id, "staff_id": stylist.id}], [{"method": "cash", "amount": "5.000"}], key="rcpt")
     line = r.json()["lines"][0]
     assert line["staff_name_ar"] == stylist.full_name_ar and line["staff_name_en"]
+
+
+def test_shift_report_totals_payments_and_per_staff(salon):
+    s = salon
+    sess = open_drawer(s)
+    a, b = s["staff"][0], s["staff"][1]
+    c = client_for(s["cashier"], s["t"])
+    checkout(s, s["cashier"], [{"service_id": s["cut"].id, "staff_id": a.id}], [{"method": "cash", "amount": "5.000"}], key="r1")
+    lines = [{"service_id": s["cut"].id, "staff_id": a.id}, {"service_id": s["wash"].id, "staff_id": b.id}]
+    total = c.post("/api/v1/pos/quote", {"branch_id": s["b"]["HAW"].id, "lines": lines}, format="json").json()["total"]
+    r2 = checkout(s, s["cashier"], lines, [{"method": "knet", "amount": total, "reference": "A1"}], key="r2")
+    assert r2.status_code == 201, r2.content
+    r = c.get(f"/api/v1/pos/sessions/{sess['id']}/report").json()
+    assert r["invoices"] == 2 and r["transactions"] == 2
+    assert D(r["sales_total"]) == D("5.000") + D(total)
+    by = {x["staff_id"]: x for x in r["staff"]}
+    assert by[a.id]["invoices"] == 2 and by[b.id]["invoices"] == 1
+    assert {p["method"]: p["in"] for p in r["payments"]} == {"cash": "5.000", "knet": total}

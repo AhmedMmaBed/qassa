@@ -1867,5 +1867,21 @@
       "bank": "A transfer reference is required.",
       "payroll": "Recorded as salaries payable, paid with payroll."
     }
+  },
+  "shift": {
+    "title": "Shift report",
+    "openedBy": "Opened by",
+    "closedBy": "Closed by",
+    "sales": "Total sales",
+    "invoices": "Invoices",
+    "transactions": "Transactions (payments)",
+    "credit": "Credit invoices",
+    "returns": "Returns ({{n}})",
+    "byMethod": "By payment method",
+    "drawer": "Drawer",
+    "staff": "Staff",
+    "inv": "invoices",
+    "printedAt": "Printed",
+    "report": "Report"
   }
 }
