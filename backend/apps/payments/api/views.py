@@ -1,4 +1,5 @@
 """Salon, public, webhook and platform endpoints for KlickPay online payments (D-017)."""
+from django.utils import timezone
 import json
 import secrets
 
@@ -400,7 +401,7 @@ class PlatformPaymentsReportView(APIView):
         from decimal import Decimal
         from apps.core.money import money
         from apps.tenancy.models import Tenant
-        m = request.query_params.get("month") or datetime.date.today().strftime("%Y-%m")
+        m = request.query_params.get("month") or timezone.localdate().strftime("%Y-%m")
         try:
             y, mo = map(int, m.split("-"))
             start = datetime.date(y, mo, 1)

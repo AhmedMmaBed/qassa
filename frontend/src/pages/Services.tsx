@@ -11,7 +11,7 @@ import { useOrg } from './Org'
 import { ART_KEYS, ServiceArt, SvcIcon } from '../components/ServiceArt'
 
 type Biz = Category['business_type']
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 
 function PriceDialog({ service, onClose }: { service: Service; onClose: () => void }) {
   const { t, i18n } = useTranslation()

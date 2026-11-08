@@ -19,7 +19,7 @@ export default function JournalEntry() {
   const accounts = useQuery({ enabled: !!entity, queryKey: ['accounts', entity?.id],
     queryFn: () => api<Account[]>(`/accounting/accounts?legal_entity_id=${entity!.id}`) })
   const postable = (accounts.data ?? []).filter((a) => a.is_postable && a.is_active && !a.is_control)
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' }))
   const [memo, setMemo] = useState('')
   const [lines, setLines] = useState<LineForm[]>([blank(), blank()])
   const [done, setDone] = useState('')

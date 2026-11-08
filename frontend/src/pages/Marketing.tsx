@@ -10,7 +10,7 @@ import { formatKWD } from '../money'
 
 type Tab = 'packages' | 'coupons' | 'points'
 const TIER_PRESET = [{ name_ar: 'برونزي', name_en: 'Bronze', min: 0, mul: 1 }, { name_ar: 'فضي', name_en: 'Silver', min: 60, mul: 1.25 }, { name_ar: 'ذهبي', name_en: 'Gold', min: 150, mul: 1.5 }]
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 
 export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
   const { t, i18n } = useTranslation()

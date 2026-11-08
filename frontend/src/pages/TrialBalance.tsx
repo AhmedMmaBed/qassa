@@ -9,7 +9,7 @@ import { useOrg } from './Org'
 
 type TB = { rows: TBRow[]; total_debit: string; total_credit: string; balanced: boolean }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const monthStart = () => today().slice(0, 8) + '01'
 
 export default function TrialBalance() {

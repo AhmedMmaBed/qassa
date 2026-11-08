@@ -1,5 +1,6 @@
 """Bring customers (and their children) over from a spreadsheet. Existing phone numbers are matched, never duplicated;
 imported customers get no marketing consent (it must be given by the customer)."""
+from django.utils import timezone
 from datetime import date
 
 from django.db import transaction
@@ -26,7 +27,7 @@ def _date(v):
         try:
             from datetime import datetime
             d = datetime.strptime(v[:10], fmt).date()
-            return d if date(1900, 1, 1) < d <= date.today() else None
+            return d if date(1900, 1, 1) < d <= timezone.localdate() else None
         except ValueError:
             continue
     return None
