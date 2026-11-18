@@ -135,3 +135,12 @@ def test_reused_number_or_malformed_receipt_creates_no_invoice(salon):
     assert sorted(x.get("rejected") or x["status"] for x in r) == ["offline_payload_invalid", "offline_seq_reused", "offline_signature_invalid"]
     with tenant_context(s["t"].id):
         assert Invoice.objects.count() == 1 and OfflineSale.objects.filter(invoice__isnull=False).count() == 1
+
+
+def test_bundle_says_whether_the_shift_is_open(salon):
+    s = salon
+    url = f"/api/v1/pos/offline/bundle?branch_id={s['b']['HAW'].id}"
+    c = client_for(s["cashier"], s["t"])
+    assert c.get(url).json()["shift_open"] is False
+    open_drawer(s)
+    assert c.get(url).json()["shift_open"] is True

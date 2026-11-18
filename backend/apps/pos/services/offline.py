@@ -40,6 +40,12 @@ class _Mismatch(Exception):
 
 
 
+def _shift_open(branch) -> bool:
+    """Whether the branch's shift was open when the snapshot was taken: the offline till does not sell while it is closed."""
+    from apps.pos.services.sales import open_session_for
+    return open_session_for(branch.id) is not None
+
+
 def _salon_receipt() -> dict:
     """Salon settings the offline till needs: how staff is picked, and whether the receipt names them."""
     from apps.tenancy.models import SalonSettings
@@ -99,7 +105,7 @@ def bundle(branch, membership) -> dict:
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
             "discount_limit_percent": str(membership.discount_limit_percent),
-            **_salon_receipt()}
+            "shift_open": _shift_open(branch), **_salon_receipt()}
 
 
 def _checkout_in(device, p):

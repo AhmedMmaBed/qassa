@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CashSession } from '../api/client'
 import { useAuth } from '../auth'
+import { getDevice, refreshBundle } from '../offline/engine'
 import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
@@ -106,7 +107,10 @@ export default function Cash() {
   const [opening, setOpening] = useState<string | null>(null)
   const [closing, setClosing] = useState<{ counts: Record<string, string>; notes: string } | null>(null)
   const [report, setReport] = useState<number | null>(null)
-  const ok = () => { toast(t('common.saved')); setOpening(null); setClosing(null) }
+  const { membership } = useAuth()
+  // the offline till sells only while the shift is open: refresh its snapshot when the shift opens or closes
+  const syncOffline = () => { if (membership && branch) getDevice(membership.tenant_id).then((d) => d && refreshBundle(membership.tenant_id, branch.id)).catch(() => undefined) }
+  const ok = () => { toast(t('common.saved')); setOpening(null); setClosing(null); syncOffline() }
   const openS = useSave<CashSession>([['session']], ok)
   const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)

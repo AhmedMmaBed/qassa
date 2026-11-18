@@ -55,7 +55,7 @@ export default function OfflinePOS() {
   const pkgFor = (serviceId: number) => (customer?.packages ?? []).filter((p) => p.service_id === serviceId)
   const maxDisc = Number(b.discount_limit_percent)
   const overLimit = lines.some((l) => !l.redeem_package_id && safeFils(l.discount) * 100n > toFils(l.unit_price) * BigInt(l.qty) * BigInt(Math.round(maxDisc)))
-  const problems = [...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
+  const problems = [...(b.shift_open === false ? ['no_open_session'] : []), ...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
     ...(tipF > 0n && !tipStaff ? ['tip_needs_staff'] : []), ...(lines.some((l) => l.kind === 'package') && !customer ? ['package_needs_customer'] : []),
     ...(mode === 'knet' && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
   const reset = () => { setLines([]); setInvStaff(null); setCustId(null); setBenId(null); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null); setRef(''); setTendered(''); setErr('') }
