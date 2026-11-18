@@ -23,7 +23,10 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
 type Report = { branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
   invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
   payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
-  variance: string | null; variance_status: string; staff: { staff_id: number; name_ar: string; name_en: string; invoices: number; services: number; sales: string }[] }
+  variance: string | null; variance_status: string
+  staff_detail: { staff_id: number; name_ar: string; name_en: string; count: number; total: string; totals: { method: string; amount: string }[]
+    sales: { invoice: string; at: string; items: string[]; amount: string; method: string; payments: { method: string; amount: string }[] }[] }[]
+  staff: { staff_id: number; name_ar: string; name_en: string; invoices: number; services: number; sales: string }[] }
 
 /** End-of-shift report: printed on the 72 mm receipt printer when the drawer is closed, and reprintable from the history. */
 function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
@@ -32,6 +35,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   const { membership } = useAuth()
   const q = useQuery({ queryKey: ['shift-report', id], queryFn: () => api<Report>(`/pos/sessions/${id}/report`) })
   const [printing, setPrinting] = useState(false)
+  const [view, setView] = useState<'summary' | 'staff'>('summary')
   useEffect(() => {
     if (!printing) return
     const done = () => setPrinting(false)
@@ -41,6 +45,21 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   }, [printing])
   const r = q.data
   const row = (label: string, v: React.ReactNode, bold = false) => <div className="r">{bold ? <b>{label}</b> : <span>{label}</span>}{bold ? <b className="money">{v}</b> : <span className="money">{v}</span>}</div>
+  const mName = (m: string) => (m === 'split' ? t('shift.split') : m === 'credit' ? t('shift.creditShort') : t(`pos.m.${m}`))
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? 'ar-KW' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' })
+  const staffBody = r && <div id="receipt">
+    <div className="rc"><b>{membership?.tenant_name}</b><div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.staffTitle')}</b>
+      <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div></div>
+    {r.staff_detail.map((s) => <div key={s.staff_id}>
+      <hr /><div className="r"><b>{lang === 'en' ? s.name_en : s.name_ar}</b><b><bdi>{s.count}</bdi> {t('shift.salesN')}</b></div>
+      {s.sales.map((x, i) => <div className="r cap" key={i}><span><bdi>{hm(x.at)}</bdi> · <bdi>{x.invoice.replace(/^INV-\d{4}-0*/, '#')}</bdi> · {mName(x.method)}</span><span className="money">{formatKWD(x.amount, lang)}</span></div>)}
+      {s.totals.map((x) => <div className="r" key={x.method}><span>{mName(x.method)}</span><span className="money">{formatKWD(x.amount, lang)}</span></div>)}
+      <div className="r"><b>{t('shift.total')}</b><b className="money">{formatKWD(s.total, lang)}</b></div>
+    </div>)}
+    {r.staff_detail.length === 0 && <div className="cap muted">—</div>}
+    <hr /><div className="rc cap">{t('shift.splitNote')}</div>
+    <div className="rc cap">{t('shift.printedAt')} {dt(new Date().toISOString(), lang)}</div>
+  </div>
   const body = r && <div id="receipt">
     <div className="rc"><b>{membership?.tenant_name}</b><div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.title')}</b>
       <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div>
@@ -69,10 +88,11 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   return <>
     <Dialog open title={t('shift.title')} onClose={onClose}>
       <ErrorText error={q.error} />
-      {q.isPending ? <p className="muted">{t('common.loading')}</p> : body}
+      <div className="seg" style={{ marginBottom: 10 }}><button className={view === 'summary' ? 'on' : ''} onClick={() => setView('summary')}>{t('shift.tabSummary')}</button><button className={view === 'staff' ? 'on' : ''} onClick={() => setView('staff')}>{t('shift.tabStaff')}</button></div>
+      {q.isPending ? <p className="muted">{t('common.loading')}</p> : view === 'staff' ? staffBody : body}
       <div className="row"><button type="button" className="btn primary" disabled={!r} onClick={() => setPrinting(true)}><Icon name="printer" />{t('inv.print')}</button></div>
     </Dialog>
-    <div id="printArea" hidden={!printing}>{body}</div>
+    <div id="printArea" hidden={!printing}>{view === 'staff' ? staffBody : body}</div>
   </>
 }
 

@@ -455,3 +455,6 @@ def test_shift_report_totals_payments_and_per_staff(salon):
     by = {x["staff_id"]: x for x in r["staff"]}
     assert by[a.id]["invoices"] == 2 and by[b.id]["invoices"] == 1
     assert {p["method"]: p["in"] for p in r["payments"]} == {"cash": "5.000", "knet": total}
+    da = {x["staff_id"]: x for x in r["staff_detail"]}[a.id]
+    assert da["count"] == 2 and sorted(x["method"] for x in da["sales"]) == ["cash", "knet"]
+    assert {t["method"]: t["amount"] for t in da["totals"]}["cash"] == "5.000"

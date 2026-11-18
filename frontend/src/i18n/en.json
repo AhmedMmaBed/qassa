@@ -1882,6 +1882,14 @@
     "staff": "Staff",
     "inv": "invoices",
     "printedAt": "Printed",
-    "report": "Report"
+    "report": "Report",
+    "staffTitle": "Sales by staff",
+    "salesN": "sales",
+    "split": "Split",
+    "creditShort": "Credit",
+    "splitNote": "'Split' = an invoice paid partly cash and partly KNET",
+    "tabSummary": "Summary",
+    "tabStaff": "By staff",
+    "total": "Total"
   }
 }

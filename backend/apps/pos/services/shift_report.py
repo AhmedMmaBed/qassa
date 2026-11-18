@@ -30,7 +30,9 @@ def shift_report(session: CashSession) -> dict:
              .values("staff_id", "staff__full_name_ar", "staff__full_name_en")
              .annotate(invoices=Count("invoice", distinct=True), services=Sum("qty"), sales=Sum("line_total"))
              .order_by("-sales"))
+    detail = _staff_detail(session)
     return {
+        "staff_detail": detail,
         "session_id": session.id, "branch": session.branch.name_ar, "branch_en": session.branch.name_en or session.branch.name_ar,
         "status": session.status, "opened_at": session.opened_at.isoformat(),
         "closed_at": session.closed_at.isoformat() if session.closed_at else None,
@@ -48,3 +50,37 @@ def shift_report(session: CashSession) -> dict:
         "staff": [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"] or r["staff__full_name_ar"],
                    "invoices": r["invoices"], "services": r["services"] or 0, "sales": _s(r["sales"])} for r in staff],
     }
+
+
+def _staff_detail(session: CashSession) -> list[dict]:
+    """Every sale of the shift, per staff member: the invoice, what they did on it and its amount, and how the invoice
+    was paid. A staff member's share of an invoice paid partly cash and partly KNET cannot be split honestly by method,
+    so such invoices are counted as 'split' in the totals, not guessed."""
+    pay = {}
+    for p in Payment.objects.filter(invoice__cash_session=session, direction="in").order_by("id"):
+        pay.setdefault(p.invoice_id, {}).setdefault(p.method, ZERO)
+        pay[p.invoice_id][p.method] += p.amount
+    out = {}
+    lines = (InvoiceLine.objects.filter(invoice__cash_session=session, staff__isnull=False)
+             .select_related("invoice", "staff").order_by("invoice__issued_at", "id"))
+    for ln in lines:
+        st = out.setdefault(ln.staff_id, {"staff_id": ln.staff_id, "name_ar": ln.staff.full_name_ar,
+                                         "name_en": ln.staff.full_name_en or ln.staff.full_name_ar, "sales": {}, "totals": {}})
+        sale = st["sales"].setdefault(ln.invoice_id, {"invoice": ln.invoice.number, "at": ln.invoice.issued_at.isoformat(),
+                                                      "items": [], "amount": ZERO})
+        sale["items"].append(ln.name_ar)
+        sale["amount"] += ln.line_total
+    for st in out.values():
+        tot = {}
+        rows = []
+        for inv_id, sale in st["sales"].items():
+            methods = pay.get(inv_id, {})
+            key = next(iter(methods)) if len(methods) == 1 else ("split" if methods else "credit")
+            tot[key] = tot.get(key, ZERO) + sale["amount"]
+            rows.append({**sale, "amount": _s(sale["amount"]), "method": key,
+                         "payments": [{"method": m, "amount": _s(a)} for m, a in methods.items()]})
+        st["sales"] = rows
+        st["count"] = len(rows)
+        st["total"] = _s(sum((money(r["amount"]) for r in rows), ZERO))
+        st["totals"] = [{"method": m, "amount": _s(a)} for m, a in sorted(tot.items())]
+    return sorted(out.values(), key=lambda x: -money(x["total"]))
