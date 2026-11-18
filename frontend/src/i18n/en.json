@@ -764,7 +764,8 @@
     "kd": "{{n}} KD",
     "halfKd": "Half dinar",
     "quarterKd": "Quarter dinar",
-    "fils": "{{n}} fils"
+    "fils": "{{n}} fils",
+    "noCashToCount": "No cash went into the drawer this shift (no float, no cash sales), so there is nothing to count. Press Save to close."
   },
   "wa": {
     "sub": "Your company's WhatsApp number for login codes and customer messages",

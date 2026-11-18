@@ -465,3 +465,16 @@ def test_no_sale_of_any_kind_while_the_shift_is_closed(salon):
     s = salon
     r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "knet", "amount": "5.000", "reference": "A9"}], key="ns")
     assert r.status_code == 422 and r.json()["error"]["code"] == "no_open_session"
+
+
+def test_shift_without_any_cash_closes_without_a_count(salon):
+    s = salon
+    sess = open_drawer(s, amount="0")
+    lines = [{"service_id": s["cut"].id}]
+    checkout(s, s["cashier"], lines, [{"method": "knet", "amount": "5.000", "reference": "K1"}], key="nc")
+    r = client_for(s["cashier"], s["t"]).post(f"/api/v1/pos/sessions/{sess['id']}/close", {}, format="json")
+    assert r.status_code == 200, r.content
+    assert r.json()["counted_cash"] == "0.000" and r.json()["variance_status"] == "none"
+    sess2 = open_drawer(s, amount="10")
+    r = client_for(s["cashier"], s["t"]).post(f"/api/v1/pos/sessions/{sess2['id']}/close", {}, format="json")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "count_required"

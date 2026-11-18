@@ -115,6 +115,7 @@ export default function Cash() {
   const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)
   const open = list.data?.find((s) => s.status === 'open')
+  const noCash = !!open && Number(open.expected_now ?? '1') === 0   // no float and no cash taken: nothing to count
   const vPill = (s: CashSession) => s.variance_status === 'pending' ? <span className="pill warn">{t('cash.pending')}</span>
     : s.variance_status === 'approved' ? <span className="pill info">{t('cash.approved')}</span> : s.status === 'closed' ? <span className="pill good">{t('cash.balanced')}</span> : <span className="pill good">{t('cash.open')}</span>
   return (
@@ -150,7 +151,12 @@ export default function Cash() {
       </Dialog>
       <Dialog open={!!closing} title={t('cash.closeBtn')} onClose={() => setClosing(null)} busy={closeS.busy}
         onSubmit={() => closeS.save({ path: `/pos/sessions/${open!.id}/close`, body: { denominations: Object.fromEntries(Object.entries(closing!.counts).filter(([, n]) => Number(n) > 0).map(([k, n]) => [k, Number(n)])), notes: closing!.notes } })}>
-        {closing && <>
+        {closing && noCash && <>
+          <div className="notice info"><Icon name="info" />{t('cash.noCashToCount')}</div>
+          <label className="field">{t('cust.notes')}<textarea className="input" value={closing.notes} onChange={(e) => setClosing({ ...closing, notes: e.target.value })} /></label>
+          <ErrorText error={closeS.error} />
+        </>}
+        {closing && !noCash && <>
           <div className="notice info"><Icon name="info" />{t('cash.countHelp')}</div>
           {[[t('cash.notes'), NOTES], [t('cash.coins'), COINS]].map(([title, list]) => <div key={title as string}>
             <h3 style={{ marginBottom: 6 }}>{title as string}</h3>

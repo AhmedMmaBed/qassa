@@ -122,7 +122,9 @@ def close_session(session: CashSession, counted, user, notes="", denominations=N
         if denominations:  # the server computes the total from the count; a typed total is ignored
             counted, s.denominations = count_denominations(denominations)
         elif counted is None:
-            raise DomainError(code="count_required")
+            if s.expected_cash != 0:
+                raise DomainError(code="count_required")
+            counted = 0   # no cash ever went into this drawer (no float, no cash sales): nothing to count
         s.counted_cash = money(counted)
         s.variance = money(s.counted_cash - s.expected_cash)
         s.status, s.closed_by, s.closed_at, s.notes = CashSession.Status.CLOSED, user, timezone.now(), notes
