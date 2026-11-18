@@ -688,7 +688,8 @@
     "guardianOf": "Guardian of {{name}}",
     "upsell": "Add {{name}}",
     "depositPaid": "Deposit paid online",
-    "invStaff": "Staff for all services on this invoice"
+    "invStaff": "Staff for all services on this invoice",
+    "shiftClosed": "The shift is closed — no sales until the shift is opened."
   },
   "inv": {
     "sub": "Invoices, collections and returns",

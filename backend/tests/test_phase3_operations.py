@@ -195,6 +195,7 @@ def test_example_3_mixed_cash_and_knet(salon):
 
 def test_example_4_credit_sale_then_collection(salon):
     s = salon
+    open_drawer(s)
     c = client_for(s["manager"], s["t"])
     cust = c.post("/api/v1/customers", {"full_name": "أم يوسف", "phone": "55551111"}, format="json").json()
     # cashier may not sell on credit
@@ -458,3 +459,9 @@ def test_shift_report_totals_payments_and_per_staff(salon):
     da = {x["staff_id"]: x for x in r["staff_detail"]}[a.id]
     assert da["count"] == 2 and sorted(x["method"] for x in da["sales"]) == ["cash", "knet"]
     assert {t["method"]: t["amount"] for t in da["totals"]}["cash"] == "5.000"
+
+
+def test_no_sale_of_any_kind_while_the_shift_is_closed(salon):
+    s = salon
+    r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "knet", "amount": "5.000", "reference": "A9"}], key="ns")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "no_open_session"

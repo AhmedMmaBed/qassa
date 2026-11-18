@@ -17,7 +17,7 @@ from apps.payments.services import klickpay
 from apps.pos.models import Payment
 from apps.tenancy.context import tenant_context
 from tests.conftest import client_for
-from tests.test_phase3_operations import balance, checkout, salon  # noqa: F401
+from tests.test_phase3_operations import balance, checkout, open_drawer, salon  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 D = Decimal
@@ -113,6 +113,7 @@ def _signed(secret, body, ts=None):
 def _credit_invoice(s):
     c = client_for(s["manager"], s["t"])
     cust = c.post("/api/v1/customers", {"full_name": "أم يوسف", "phone": "55551111"}, format="json").json()
+    open_drawer(s)
     return checkout(s, s["manager"], [{"service_id": s["wash"].id}], customer_id=cust["id"], key="c2").json()
 
 

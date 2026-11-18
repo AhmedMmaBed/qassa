@@ -300,6 +300,9 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
         raise DomainError(code="invoice_empty")
     branch = data.branch
     today = business_date(offline.at) if offline else business_date()
+    if not offline and open_session_for(branch.id) is None:
+        # no sale of any kind while the branch's shift is closed: every invoice belongs to a shift (and its report)
+        raise DomainError(code="no_open_session", message="Open the shift before selling")
     customer = beneficiary = appointment = None
     if data.customer_id:
         customer = Customer.objects.filter(id=data.customer_id).first() or _raise("customer_unknown")

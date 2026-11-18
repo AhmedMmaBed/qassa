@@ -153,7 +153,7 @@ export default function POS() {
   }
   const splitOk = mode !== 'split' || safeFils(split.cash) + safeFils(split.card) === total
   const change = mode === 'cash' && tendered ? safeFils(tendered) - total : null
-  const needsDrawer = total > 0n && (mode === 'cash' || mode === 'split' || (mode === 'credit' && safeFils(paidNow) > 0n)) && !session.data
+  const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
   const { save, busy, error } = useSave<Invoice>([['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
     setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset()
   })
@@ -179,7 +179,7 @@ export default function POS() {
         <button className="btn" onClick={() => setTablet(true)}>📱 {t('pos.tablet')}</button>
         <input className="input" placeholder={t('pos.search')} style={{ width: 240 }} value={q} onChange={(e) => setQ(e.target.value)} />
       </Head>
-      {can('cash.session.open') && session.data === null && <div className="notice"><Icon name="alert" />{t('pos.noDrawer')} <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></div>}
+      {session.data === null && <div className="notice bad"><Icon name="alert" />{t('pos.shiftClosed')}{can('cash.session.open') && <> <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></>}</div>}
       <OfflineSetup />
       <div className="pos">
         <div className="tleft">
@@ -301,7 +301,7 @@ export default function POS() {
             <label className="field">{t('pos.paidNow')}<input className="input" dir="ltr" inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} /></label>
           </>}
           {!splitOk && <div className="notice bad">{t('pos.splitMismatch')}</div>}
-          {needsDrawer && <div className="notice">{t('pos.noDrawer')}</div>}
+          {needsDrawer && <div className="notice bad">{t('pos.shiftClosed')}</div>}
           <ErrorText error={error} />
           <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || !splitOk || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
             onClick={checkout}>{busy ? t('common.loading') : t('pos.checkout')}</button>
