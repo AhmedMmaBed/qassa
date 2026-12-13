@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.qassa.qassa_pos"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37  // permission_handler needs 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
