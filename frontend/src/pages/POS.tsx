@@ -129,6 +129,9 @@ export default function POS() {
   }
   const add = (kind: Kind, id: number) => {
     const prod = kind === 'product' ? products.data?.find((x) => x.id === id) : undefined
+    const svc = kind === 'service' ? services.find((x) => x.id === id) : undefined
+    if (svc?.open_price) { setLines([...lines, { key: crypto.randomUUID(), kind, id, qty: 1, discount: '0', redeem_package_id: null, unit_price: '',
+      staff_id: perInvoice ? invStaff : staffFor(id).length === 1 ? staffFor(id)[0].id : null }]); return }
     if (prod?.open_price) { setLines([...lines, { key: crypto.randomUUID(), kind, id, qty: 1, discount: '0', redeem_package_id: null, staff_id: null, unit_price: '' }]); return }   // price typed at the till
     const ex = lines.find((l) => l.kind === kind && l.id === id && !l.redeem_package_id && kind !== 'package')
     if (ex && !appointment) setLines(lines.map((l) => (l === ex ? { ...l, qty: l.qty + 1 } : l)))
@@ -196,10 +199,10 @@ export default function POS() {
           </div>
           {tab === 'service' && <>
             <div className="grid items">
-              {shownServices.map((s) => <button key={s.id} className="item" disabled={!s.current_price} onClick={() => add('service', s.id)}>
+              {shownServices.map((s) => <button key={s.id} className="item" disabled={!s.current_price && !s.open_price} onClick={() => add('service', s.id)}>
                 <SvcIcon s={s} /><b>{nameOf(s, lang)}</b>
                 <span className="cap muted"><bdi>{s.duration_minutes}</bdi> {t('svc.min')}</span>
-                <span className="money">{s.current_price ? formatKWD(s.current_price, lang) : t('svc.noPrice')}</span></button>)}
+                <span className="money">{s.open_price ? t('inv2.openPrice') : s.current_price ? formatKWD(s.current_price, lang) : t('svc.noPrice')}</span></button>)}
               {shownServices.length === 0 && <div className="empty">{t('pos.noItems')}</div>}
             </div>
           </>}

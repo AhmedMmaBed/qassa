@@ -23,6 +23,7 @@ class Service(TenantScopedModel):
     name_en = models.CharField(max_length=120, blank=True)
     duration_minutes = models.PositiveSmallIntegerField()
     home_visit = models.BooleanField(default=False)  # can be booked as a home visit
+    open_price = models.BooleanField(default=False)  # the cashier types the price at the till (the price list, if any, is only a guide)
     art = models.CharField(max_length=20, blank=True)  # illustration key on the till (reference js/ui/service-art.js); blank = guessed from the name
     is_active = models.BooleanField(default=True)
     # suggested add-on at the till ("cut? add a wash"); and when the next visit is usually due (0 = no reminder)

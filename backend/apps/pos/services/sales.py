@@ -246,6 +246,11 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
             planned.append(dict(kind="service", service=svc, name_ar=svc.name_ar, name_en=svc.name_en, price=value,
                                 ln=ln, disc=money(value * ln.qty), package=pkg))
             continue
+        if svc.open_price:   # priced at the till: the cashier's price is the line's price
+            if ln.unit_price is None or money(ln.unit_price) <= 0:
+                raise DomainError(code="price_required", details={"position": i})
+            planned.append(dict(kind="service", service=svc, name_ar=svc.name_ar, name_en=svc.name_en, price=money(ln.unit_price), ln=ln, disc=disc))
+            continue
         price = price_on(svc, branch.id, today)
         if price is None and not (offline and ln.unit_price is not None):
             raise DomainError(code="service_has_no_price", details={"position": i, "service": svc.id})

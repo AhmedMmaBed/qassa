@@ -421,7 +421,8 @@
     "photo": "Photo in the customer app",
     "photoUpload": "Upload photo",
     "photoReplace": "Replace",
-    "photoHelp": "A clear photo of the cut or result. It is resized automatically."
+    "photoHelp": "A clear photo of the cut or result. It is resized automatically.",
+    "openPriceHelp": "For services whose price depends on the client, e.g. colour by hair length. The cashier types the price on the invoice."
   },
   "staff": {
     "sub": "Service providers: the branches they work in and the services they deliver",

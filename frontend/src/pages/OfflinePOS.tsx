@@ -101,8 +101,10 @@ export default function OfflinePOS() {
         <div>
           <div className="tabs">{(['service', 'product', 'package'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`pos.tab.${x}`)}</button>)}</div>
           <div className="grid items">
-            {tab === 'service' && b.services.map((s) => <button key={s.id} className="item" onClick={() => add('service', s.id, name(s), s.price)}>
-              <span className="ic"><Icon name="sparkle" /></span><b>{name(s)}</b><span className="money">{formatKWD(s.price, lang)}</span></button>)}
+            {tab === 'service' && b.services.map((s) => <button key={s.id} className="item" onClick={() => s.open_price
+              ? setLines([...lines, { key: crypto.randomUUID(), kind: 'service', id: s.id, name: name(s), unit_price: '0', qty: 1, discount: '0', staff_id: perInvoice ? invStaff : null, redeem_package_id: null, open: true }])
+              : add('service', s.id, name(s), s.price)}>
+              <span className="ic"><Icon name="sparkle" /></span><b>{name(s)}</b><span className="money">{s.open_price ? t('inv2.openPrice') : formatKWD(s.price, lang)}</span></button>)}
             {tab === 'product' && b.products.map((p) => { const q = Number(p.qty); return <button key={p.id} className="item" disabled={q <= 0} onClick={() => p.open_price ? setLines([...lines, { key: crypto.randomUUID(), kind: 'product', id: p.id, name: name(p), unit_price: '0', qty: 1, discount: '0', staff_id: null, redeem_package_id: null, open: true }]) : add('product', p.id, name(p), p.price)}>
               <span className="ic"><Icon name="box" /></span><b>{name(p)}</b><span className={`stk pill ${q > 5 ? 'mute' : q > 0 ? 'warn' : 'bad'}`}><bdi>{q}</bdi></span>
               <span className="money">{p.open_price ? t('inv2.openPrice') : formatKWD(p.price, lang)}</span></button> })}

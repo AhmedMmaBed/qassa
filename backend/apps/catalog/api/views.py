@@ -47,7 +47,7 @@ class ServiceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Service
-        fields = ["id", "category", "business_type", "name_ar", "name_en", "duration_minutes", "home_visit",
+        fields = ["id", "category", "business_type", "name_ar", "name_en", "duration_minutes", "home_visit", "open_price",
                   "art", "is_active", "current_price", "upsell", "rebook_days", "image_url"]
         validators = []  # duplicate names are reported as service_name_exists by the view
 

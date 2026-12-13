@@ -81,8 +81,9 @@ def bundle(branch, membership) -> dict:
     services = []
     for s in Service.objects.select_related("category").filter(is_active=True, category__business_type=branch.business_type):
         p = price_on(s, branch.id, today)
-        if p is not None:
-            services.append({"id": s.id, "name_ar": s.name_ar, "name_en": s.name_en, "price": str(p), "category": s.category.name_ar})
+        if p is not None or s.open_price:
+            services.append({"id": s.id, "name_ar": s.name_ar, "name_en": s.name_en, "price": str(p or "0"), "open_price": s.open_price,
+                             "category": s.category.name_ar})
     stock = dict(StockLevel.objects.filter(branch=branch).values_list("product_id", "qty"))
     products = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.sale_price or "0"), "open_price": p.open_price,
                  "qty": str(stock.get(p.id, 0))}

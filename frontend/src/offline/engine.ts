@@ -5,7 +5,7 @@ import { kvGet, kvSet, nextSeq, saleDel, salePut, salesAll, type StoredSale } fr
 
 export type Bundle = {
   generated_at: string; business_date: string; branch_id: number; discount_limit_percent: string; staff_assignment?: 'line' | 'invoice'; show_staff_on_receipt?: boolean; shift_open?: boolean
-  services: { id: number; name_ar: string; name_en: string; price: string; category: string }[]
+  services: { id: number; name_ar: string; name_en: string; price: string; category: string; open_price?: boolean }[]
   products: { id: number; name_ar: string; name_en: string; price: string; qty: string; open_price?: boolean }[]
   plans: { id: number; name_ar: string; name_en: string; price: string; sessions: number; service_id: number }[]
   coupons: { code: string; kind: 'percent' | 'amount'; value: string; min_total: string; left: number | null }[]

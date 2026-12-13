@@ -63,7 +63,7 @@ export default function Services() {
   const [q, setQ] = useState('')
   const cats = useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/catalog/categories') })
   const services = useQuery({ queryKey: ['services'], queryFn: () => api<Service[]>('/catalog/services') })
-  const [svcForm, setSvcForm] = useState<{ id?: number; category: string; name_ar: string; name_en: string; duration_minutes: string; home_visit: boolean; art: string; is_active: boolean; price: string; upsell: string; rebook_days: string } | null>(null)
+  const [svcForm, setSvcForm] = useState<{ id?: number; category: string; name_ar: string; name_en: string; duration_minutes: string; home_visit: boolean; open_price: boolean; art: string; is_active: boolean; price: string; upsell: string; rebook_days: string } | null>(null)
   const [catForm, setCatForm] = useState<{ name_ar: string; name_en: string } | null>(null)
   const [pricesFor, setPricesFor] = useState<Service | null>(null)
   const svcSave = useSave<Service>([['services']], () => { setSvcForm(null); toast(t('common.saved')) })
@@ -76,8 +76,8 @@ export default function Services() {
 
   const openSvc = (s?: Service) => {
     svcSave.reset()
-    setSvcForm(s ? { id: s.id, category: String(s.category), name_ar: s.name_ar, name_en: s.name_en, duration_minutes: String(s.duration_minutes), home_visit: s.home_visit, art: s.art ?? '', is_active: s.is_active, price: '', upsell: s.upsell ? String(s.upsell) : '', rebook_days: String(s.rebook_days || 0) }
-      : { category: myCats[0] ? String(myCats[0].id) : '', name_ar: '', name_en: '', duration_minutes: '30', home_visit: false, art: '', is_active: true, price: '', upsell: '', rebook_days: '0' })
+    setSvcForm(s ? { id: s.id, category: String(s.category), name_ar: s.name_ar, name_en: s.name_en, duration_minutes: String(s.duration_minutes), home_visit: s.home_visit, open_price: !!s.open_price, art: s.art ?? '', is_active: s.is_active, price: '', upsell: s.upsell ? String(s.upsell) : '', rebook_days: String(s.rebook_days || 0) }
+      : { category: myCats[0] ? String(myCats[0].id) : '', name_ar: '', name_en: '', duration_minutes: '30', home_visit: false, open_price: false, art: '', is_active: true, price: '', upsell: '', rebook_days: '0' })
   }
   const submitSvc = () => {
     const { id, price, ...rest } = svcForm!
@@ -102,7 +102,7 @@ export default function Services() {
         <tbody>{rows.map((s) => <tr key={s.id}>
           <td><div className="row" style={{ flexWrap: 'nowrap' }}><SvcIcon s={s} size={34} /><b>{nameOf(s, i18n.language)}</b>{s.home_visit && <span className="pill info">{t('svc.homeVisit')}</span>}</div></td>
           <td>{catName(s.category)}</td><td><bdi>{s.duration_minutes}</bdi> {t('svc.min')}</td>
-          <td className="n money">{s.current_price ? formatKWD(s.current_price, i18n.language as 'ar' | 'en') : <span className="pill warn">{t('svc.noPrice')}</span>}</td>
+          <td className="n money">{s.open_price ? <span className="pill info">{t('inv2.openPrice')}</span> : s.current_price ? formatKWD(s.current_price, i18n.language as 'ar' | 'en') : <span className="pill warn">{t('svc.noPrice')}</span>}</td>
           <td>{s.is_active ? <span className="pill good">{t('common.active')}</span> : <span className="pill mute">{t('common.inactive')}</span>}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>
             <button className="btn sm" onClick={() => setPricesFor(s)}>{t('svc.prices')}</button>
@@ -137,6 +137,7 @@ export default function Services() {
               {[0, 14, 21, 28, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n ? t('wa.auto.daysN', { n }) : t('svc.none')}</option>)}</select>
               <small className="muted">{t('svc.rebookHelp')}</small></label>
           </div>
+          <label className="chk"><span>{t('inv2.openPriceQ')}<small>{t('svc.openPriceHelp')}</small></span><input type="checkbox" className="sw" checked={svcForm.open_price} onChange={(e) => setSvcForm({ ...svcForm, open_price: e.target.checked })} /></label>
           <label className="chk"><span>{t('svc.homeVisit')}<small>{t('svc.homeVisitHelp')}</small></span><input type="checkbox" className="sw" checked={svcForm.home_visit} onChange={(e) => setSvcForm({ ...svcForm, home_visit: e.target.checked })} /></label>
           {svcForm.id && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={svcForm.is_active} onChange={(e) => setSvcForm({ ...svcForm, is_active: e.target.checked })} /></label>}
           <ErrorText error={svcSave.error} />

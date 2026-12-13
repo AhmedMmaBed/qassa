@@ -478,3 +478,21 @@ def test_shift_without_any_cash_closes_without_a_count(salon):
     sess2 = open_drawer(s, amount="10")
     r = client_for(s["cashier"], s["t"]).post(f"/api/v1/pos/sessions/{sess2['id']}/close", {}, format="json")
     assert r.status_code == 422 and r.json()["error"]["code"] == "count_required"
+
+
+def test_open_price_service_takes_the_price_typed_at_the_till(salon):
+    s = salon
+    open_drawer(s)
+    svc = s["cut"]
+    svc.open_price = True
+    svc.save(update_fields=["open_price"])
+    a = s["staff"][0]
+    r = checkout(s, s["cashier"], [{"service_id": svc.id, "staff_id": a.id}], [{"method": "cash", "amount": "5.000"}], key="os0")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "price_required"
+    r = checkout(s, s["cashier"], [{"service_id": svc.id, "staff_id": a.id, "unit_price": "12.500"}], [{"method": "cash", "amount": "12.500"}], key="os1")
+    assert r.status_code == 201, r.content
+    assert r.json()["lines"][0]["unit_price"] == "12.500" and r.json()["total"] == "12.500"
+    # a fixed-price service ignores a typed price
+    r = checkout(s, s["cashier"], [{"service_id": s["wash"].id, "unit_price": "0.100"}], [{"method": "cash", "amount": "15.000"}], key="os2")
+    assert r.status_code == 201, r.content
+    assert r.json()["lines"][0]["unit_price"] != "0.100"
