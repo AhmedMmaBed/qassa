@@ -350,3 +350,24 @@ def test_bill_difference_split_between_stock_on_hand_and_cost_of_sold(salon):
     assert client_for(s["cashier"], s["t"]).post(f"/api/v1/inventory/receipts/{g2['id']}/bill",
                                                  {"supplier_ref": "x", "amount": "11", "accept_difference": True, "note": "n"},
                                                  format="json", HTTP_IDEMPOTENCY_KEY="b4").status_code == 403
+
+
+def test_open_price_product_takes_the_price_typed_at_the_till(salon):
+    from tests.test_phase3_operations import checkout, open_drawer
+    s = salon
+    r = owner(s).post("/api/v1/inventory/products", {"sku": "OP1", "name_ar": "منتج بسعر مفتوح", "kind": "retail", "open_price": True}, format="json")
+    assert r.status_code == 201, r.content
+    p = r.json()
+    receive(s, p["id"], "5", "1.000", "op-grn")
+    open_drawer(s)
+    r = checkout(s, s["cashier"], [{"product_id": p["id"]}], [{"method": "cash", "amount": "1.000"}], key="op0")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "price_required"
+    r = checkout(s, s["cashier"], [{"product_id": p["id"], "unit_price": "2.750"}], [{"method": "cash", "amount": "2.750"}], key="op1")
+    assert r.status_code == 201, r.content
+    assert r.json()["lines"][0]["unit_price"] == "2.750" and r.json()["total"] == "2.750"
+    # a fixed-price product ignores a typed price
+    q = make_product(s, sku="FX1", price="3.000")
+    receive(s, q["id"], "5", "1.000", "fx-grn")
+    r = checkout(s, s["cashier"], [{"product_id": q["id"], "unit_price": "0.100"}], [{"method": "cash", "amount": "3.000"}], key="fx1")
+    assert r.status_code == 201, r.content
+    assert r.json()["lines"][0]["unit_price"] == "3.000"

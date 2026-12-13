@@ -21,6 +21,7 @@ class Product(TenantScopedModel):
     kind = models.CharField(max_length=6, choices=Kind.choices, default=Kind.RETAIL)
     unit = models.CharField(max_length=20, default="pcs")
     sale_price = models.DecimalField(**MONEY, null=True, blank=True)  # retail only
+    open_price = models.BooleanField(default=False)  # the cashier types the price at the till (sale_price, if set, is only a suggestion)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

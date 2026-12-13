@@ -16,7 +16,7 @@ import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
 
 type Kind = 'service' | 'product' | 'package'
-type CartLine = { key: string; kind: Kind; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null }
+type CartLine = { key: string; kind: Kind; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null; unit_price?: string }
 type Mode = 'cash' | 'knet' | 'transfer' | 'split' | 'credit'
 
 export function useOpenSession() {
@@ -112,7 +112,8 @@ export default function POS() {
 
   const payload = (l: CartLine) => ({
     [l.kind === 'service' ? 'service_id' : l.kind === 'product' ? 'product_id' : 'package_plan_id']: l.id,
-    staff_id: l.staff_id, qty: l.qty, discount: l.discount || '0', redeem_package_id: l.redeem_package_id })
+    staff_id: l.staff_id, qty: l.qty, discount: l.discount || '0', redeem_package_id: l.redeem_package_id,
+    ...(l.unit_price !== undefined ? { unit_price: l.unit_price || null } : {}) })
   const cartBody = { branch_id: branch?.id, customer_id: customer?.id ?? null, coupon_code: coupon.trim(),
     redeem_points: Number(points) || 0, lines: lines.map(payload), appointment_id: appointment?.id ?? null }
   // the totals always come from the server: branch prices, coupons, points and package sessions are applied there
@@ -127,6 +128,8 @@ export default function POS() {
     const p = plans.data?.find((x) => x.id === l.id); return p ? nameOf(p, lang) : '…'
   }
   const add = (kind: Kind, id: number) => {
+    const prod = kind === 'product' ? products.data?.find((x) => x.id === id) : undefined
+    if (prod?.open_price) { setLines([...lines, { key: crypto.randomUUID(), kind, id, qty: 1, discount: '0', redeem_package_id: null, staff_id: null, unit_price: '' }]); return }   // price typed at the till
     const ex = lines.find((l) => l.kind === kind && l.id === id && !l.redeem_package_id && kind !== 'package')
     if (ex && !appointment) setLines(lines.map((l) => (l === ex ? { ...l, qty: l.qty + 1 } : l)))
     else setLines([...lines, { key: crypto.randomUUID(), kind, id, qty: 1, discount: '0', redeem_package_id: null,
@@ -166,7 +169,7 @@ export default function POS() {
   const myCats = (cats.data ?? []).filter((c) => c.business_type === branch.business_type)
   const match = (x: { name_ar: string; name_en?: string }) => !q || nameOf(x, lang).toLowerCase().includes(q.toLowerCase())
   const shownServices = branchServices.filter((s) => (cat === 'all' || s.category === cat) && match(s))
-  const shownProducts = (products.data ?? []).filter((p) => p.is_active && p.kind === 'retail' && p.sale_price && match(p))
+  const shownProducts = (products.data ?? []).filter((p) => p.is_active && p.kind === 'retail' && (p.sale_price || p.open_price) && match(p))
   const shownPlans = (plans.data ?? []).filter((p) => p.is_active && branchServices.some((s) => s.id === p.service) && match(p))
   const pkgFor = (serviceId: number) => (wallet.data?.packages ?? []).filter((p) => p.service_id === serviceId && p.sessions_left > 0)
   return (
@@ -204,7 +207,7 @@ export default function POS() {
             {shownProducts.map((p) => { const qty = Number(p.stock.qty); return <button key={p.id} className="item" disabled={qty <= 0} onClick={() => add('product', p.id)}>
               <span className="ic"><Icon name="box" /></span><b>{nameOf(p, lang)}</b>
               <span className={`stk pill ${qty > 5 ? 'mute' : qty > 0 ? 'warn' : 'bad'}`}><bdi>{qty}</bdi></span>
-              <span className="money">{formatKWD(p.sale_price!, lang)}</span></button> })}
+              <span className="money">{p.open_price ? t('inv2.openPrice') : formatKWD(p.sale_price!, lang)}</span></button> })}
             {shownProducts.length === 0 && <div className="empty">{t('pos.noItems')}</div>}
           </div>}
           {tab === 'package' && <div className="grid items">
@@ -252,6 +255,8 @@ export default function POS() {
                 <button onClick={() => l.qty > 1 ? setLine(l.key, { qty: l.qty - 1 }) : setLines(lines.filter((x) => x.key !== l.key))} aria-label="-">−</button>
                 <bdi>{l.qty}</bdi><button disabled={l.kind === 'package'} onClick={() => setLine(l.key, { qty: l.qty + 1 })} aria-label="+">+</button>
               </div>
+              {l.unit_price !== undefined && <label className="field" style={{ gridColumn: '1 / -1' }}>{t('pos.enterPrice')}
+                <input className="input" dir="ltr" inputMode="decimal" autoFocus placeholder="0.000" value={l.unit_price} onChange={(e) => setLine(l.key, { unit_price: e.target.value })} /></label>}
               {l.kind === 'service' && pkgFor(l.id).length > 0 && <label className="cap row" style={{ gridColumn: '1 / -1', gap: 6 }}>
                 <input type="checkbox" checked={!!l.redeem_package_id} onChange={(e) => setLine(l.key, { redeem_package_id: e.target.checked ? pkgFor(l.id)[0].id : null, discount: '0' })} />
                 {t('pos.usePackage', { left: pkgFor(l.id)[0].sessions_left })}</label>}
@@ -303,7 +308,7 @@ export default function POS() {
           {!splitOk && <div className="notice bad">{t('pos.splitMismatch')}</div>}
           {needsDrawer && <div className="notice bad">{t('pos.shiftClosed')}</div>}
           <ErrorText error={error} />
-          <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || !splitOk || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
+          <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) || !splitOk || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
             onClick={checkout}>{busy ? t('common.loading') : t('pos.checkout')}</button>
         </div>
       </div>

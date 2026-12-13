@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services.log import record as audit
@@ -83,8 +84,9 @@ def bundle(branch, membership) -> dict:
         if p is not None:
             services.append({"id": s.id, "name_ar": s.name_ar, "name_en": s.name_en, "price": str(p), "category": s.category.name_ar})
     stock = dict(StockLevel.objects.filter(branch=branch).values_list("product_id", "qty"))
-    products = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.sale_price), "qty": str(stock.get(p.id, 0))}
-                for p in Product.objects.filter(is_active=True, kind="retail", sale_price__isnull=False)]
+    products = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.sale_price or "0"), "open_price": p.open_price,
+                 "qty": str(stock.get(p.id, 0))}
+                for p in Product.objects.filter(Q(sale_price__isnull=False) | Q(open_price=True), is_active=True, kind="retail")]
     plans = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.price), "sessions": p.sessions, "service_id": p.service_id}
              for p in PackagePlan.objects.select_related("service__category").filter(is_active=True, service__category__business_type=branch.business_type)]
     coupons = [{"code": c.code, "kind": c.kind, "value": str(c.value), "min_total": str(c.min_total),

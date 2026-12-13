@@ -6,7 +6,7 @@ import { kvGet, kvSet, nextSeq, saleDel, salePut, salesAll, type StoredSale } fr
 export type Bundle = {
   generated_at: string; business_date: string; branch_id: number; discount_limit_percent: string; staff_assignment?: 'line' | 'invoice'; show_staff_on_receipt?: boolean; shift_open?: boolean
   services: { id: number; name_ar: string; name_en: string; price: string; category: string }[]
-  products: { id: number; name_ar: string; name_en: string; price: string; qty: string }[]
+  products: { id: number; name_ar: string; name_en: string; price: string; qty: string; open_price?: boolean }[]
   plans: { id: number; name_ar: string; name_en: string; price: string; sessions: number; service_id: number }[]
   coupons: { code: string; kind: 'percent' | 'amount'; value: string; min_total: string; left: number | null }[]
   staff: { id: number; name_ar: string; name_en: string }[]
@@ -16,7 +16,7 @@ export type Bundle = {
 }
 export type Device = { id: number; secret: string; branch_id: number; name: string; tenant: number }
 export type OLine = { key: string; kind: 'service' | 'product' | 'package'; id: number; name: string; unit_price: string; qty: number; discount: string
-  staff_id?: number | null; redeem_package_id?: number | null }
+  staff_id?: number | null; redeem_package_id?: number | null; open?: boolean }
 
 const deviceKey = (tenant: number) => `device:${tenant}`
 const bundleKey = (tenant: number, branch: number) => `bundle:${tenant}:${branch}`

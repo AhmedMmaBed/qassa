@@ -101,6 +101,7 @@ class SaleLineIn(serializers.Serializer):
     qty = serializers.IntegerField(min_value=1, max_value=50, default=1)
     discount = serializers.DecimalField(**AMOUNT, min_value=0, default="0")
     staff_id = serializers.IntegerField(required=False, allow_null=True)
+    unit_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # open-price products only
 
 
 class SalePaymentIn(serializers.Serializer):

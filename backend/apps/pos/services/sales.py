@@ -199,13 +199,17 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
         disc = money(ln.discount or 0)
         if ln.product_id:
             p = Product.objects.filter(id=ln.product_id, is_active=True, kind=Product.Kind.RETAIL).first()
-            if p is None or p.sale_price is None:
+            if p is None or (p.sale_price is None and not p.open_price):
                 raise DomainError(code="product_unknown", details={"position": i})
+            if p.open_price:   # priced at the till: the cashier's price is the line's price
+                if ln.unit_price is None or money(ln.unit_price) <= 0:
+                    raise DomainError(code="price_required", details={"position": i})
+                price = money(ln.unit_price)
             lvl = StockLevel.objects.filter(branch=branch, product=p).first()
             if lvl is None or lvl.qty < ln.qty:
                 raise DomainError(code="stock_insufficient", details={"position": i, "available": str(lvl.qty if lvl else 0)})
             planned.append(dict(kind="product", product=p, name_ar=p.name_ar, name_en=p.name_en,
-                                price=_offline_price(offline, ln, p.sale_price, i), ln=ln, disc=disc))
+                                price=price if p.open_price else _offline_price(offline, ln, p.sale_price, i), ln=ln, disc=disc))
             continue
         if ln.package_plan_id:
             plan = PackagePlan.objects.select_related("service__category").filter(id=ln.package_plan_id, is_active=True).first()

@@ -19,7 +19,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "sku", "name_ar", "name_en", "kind", "unit", "sale_price", "is_active", "stock"]
+        fields = ["id", "sku", "name_ar", "name_en", "kind", "unit", "sale_price", "open_price", "is_active", "stock"]
         validators = []
 
     def get_stock(self, obj) -> dict:

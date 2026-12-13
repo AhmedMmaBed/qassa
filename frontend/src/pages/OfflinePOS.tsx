@@ -56,7 +56,7 @@ export default function OfflinePOS() {
   const pkgFor = (serviceId: number) => (customer?.packages ?? []).filter((p) => p.service_id === serviceId)
   const maxDisc = Number(b.discount_limit_percent)
   const overLimit = lines.some((l) => !l.redeem_package_id && safeFils(l.discount) * 100n > toFils(l.unit_price) * BigInt(l.qty) * BigInt(Math.round(maxDisc)))
-  const problems = [...(b.shift_open === false ? ['no_open_session'] : []), ...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
+  const problems = [...(b.shift_open === false ? ['no_open_session'] : []), ...(lines.some((l) => l.open && !(Number(l.unit_price) > 0)) ? ['price_required'] : []), ...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
     ...(tipF > 0n && !tipStaff ? ['tip_needs_staff'] : []), ...(lines.some((l) => l.kind === 'package') && !customer ? ['package_needs_customer'] : []),
     ...(mode === 'knet' && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
   const reset = () => { setLines([]); setInvStaff(null); setCustId(null); setBenId(null); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null); setRef(''); setTendered(''); setErr('') }
@@ -103,9 +103,9 @@ export default function OfflinePOS() {
           <div className="grid items">
             {tab === 'service' && b.services.map((s) => <button key={s.id} className="item" onClick={() => add('service', s.id, name(s), s.price)}>
               <span className="ic"><Icon name="sparkle" /></span><b>{name(s)}</b><span className="money">{formatKWD(s.price, lang)}</span></button>)}
-            {tab === 'product' && b.products.map((p) => { const q = Number(p.qty); return <button key={p.id} className="item" disabled={q <= 0} onClick={() => add('product', p.id, name(p), p.price)}>
+            {tab === 'product' && b.products.map((p) => { const q = Number(p.qty); return <button key={p.id} className="item" disabled={q <= 0} onClick={() => p.open_price ? setLines([...lines, { key: crypto.randomUUID(), kind: 'product', id: p.id, name: name(p), unit_price: '0', qty: 1, discount: '0', staff_id: null, redeem_package_id: null, open: true }]) : add('product', p.id, name(p), p.price)}>
               <span className="ic"><Icon name="box" /></span><b>{name(p)}</b><span className={`stk pill ${q > 5 ? 'mute' : q > 0 ? 'warn' : 'bad'}`}><bdi>{q}</bdi></span>
-              <span className="money">{formatKWD(p.price, lang)}</span></button> })}
+              <span className="money">{p.open_price ? t('inv2.openPrice') : formatKWD(p.price, lang)}</span></button> })}
             {tab === 'package' && b.plans.map((p) => <button key={p.id} className="item" onClick={() => add('package', p.id, name(p), p.price)}>
               <span className="ic"><Icon name="layers" /></span><b>{name(p)}</b><span className="cap muted">{t('pkg.sessions', { n: p.sessions })}</span>
               <span className="money">{formatKWD(p.price, lang)}</span></button>)}
@@ -130,6 +130,9 @@ export default function OfflinePOS() {
               <option value="">{t('pos.staff')}</option>{b.staff.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select></label>}
           <div className="lines">
             {lines.map((l) => <div className="line" key={l.key}>
+              {l.open && <label className="field" style={{ gridColumn: '1 / -1' }}>{t('pos.enterPrice')}
+                <input className="input" dir="ltr" inputMode="decimal" autoFocus placeholder="0.000" value={l.unit_price === '0' ? '' : l.unit_price}
+                  onChange={(e) => set(l.key, { unit_price: safeFils(e.target.value) >= 0n && e.target.value.trim() ? e.target.value.trim() : '0' })} /></label>}
               <b className="small">{l.name}</b>
               <span className="money small">{formatKWD(fromFils(toFils(l.unit_price) * BigInt(l.qty) - (l.redeem_package_id ? toFils(l.unit_price) * BigInt(l.qty) : safeFils(l.discount) > 0n ? safeFils(l.discount) : 0n)), lang)}</span>
               {l.kind === 'service' && !perInvoice ? <select className="input" style={{ padding: '4px 8px', fontSize: 13 }} value={l.staff_id ?? ''} onChange={(e) => set(l.key, { staff_id: Number(e.target.value) || null })}>

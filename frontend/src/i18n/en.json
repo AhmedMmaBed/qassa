@@ -381,7 +381,8 @@
     "adjust_cause_unknown": "Unknown adjustment cause.",
     "settlement_refunds_exceed": "Deducted refunds exceed what is due to the provider.",
     "asset_in_service_before_purchase": "The ready-for-use date can’t be before the purchase date.",
-    "tip_method_unknown": "Unknown tip payout method."
+    "tip_method_unknown": "Unknown tip payout method.",
+    "price_required": "Enter the product price"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -689,7 +690,8 @@
     "upsell": "Add {{name}}",
     "depositPaid": "Deposit paid online",
     "invStaff": "Staff for all services on this invoice",
-    "shiftClosed": "The shift is closed — no sales until the shift is opened."
+    "shiftClosed": "The shift is closed — no sales until the shift is opened.",
+    "enterPrice": "Enter price (KWD)"
   },
   "inv": {
     "sub": "Invoices, collections and returns",
@@ -891,7 +893,10 @@
     "billDiff": "The bill differs from the receipt by {{v}}.",
     "acceptDiff": "Accept the difference (accountant)",
     "diffNote": "Reason for the difference",
-    "diffNeedsAccountant": "The difference needs the accountant's approval. Fix the amount or ask them to record it."
+    "diffNeedsAccountant": "The difference needs the accountant's approval. Fix the amount or ask them to record it.",
+    "openPrice": "Open price",
+    "openPriceQ": "Cashier enters the price at sale",
+    "openPriceHelp": "For products whose price varies each time. The cashier types the price on the invoice."
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",

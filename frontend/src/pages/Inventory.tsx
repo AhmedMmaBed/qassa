@@ -10,7 +10,7 @@ import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { formatKWD } from '../money'
 
 type Tab = 'products' | 'receipts' | 'suppliers' | 'moves'
-type PForm = { id?: number; sku: string; name_ar: string; name_en: string; kind: 'retail' | 'supply'; unit: string; sale_price: string; is_active: boolean }
+type PForm = { id?: number; sku: string; name_ar: string; name_en: string; kind: 'retail' | 'supply'; unit: string; sale_price: string; open_price: boolean; is_active: boolean }
 type Move = { id: number; product: string; kind: string; qty: string; reason: string; ref: string; created_at: string; value?: string }
 
 export default function Inventory() {
@@ -42,7 +42,7 @@ export default function Inventory() {
   return (
     <>
       <Head title={t('nav.inventory')} sub={t('inv2.sub')}>
-        {tab === 'products' && purchase && <button className="btn primary" onClick={() => { pSave.reset(); setPForm({ sku: '', name_ar: '', name_en: '', kind: 'retail', unit: 'pcs', sale_price: '', is_active: true }) }}><Icon name="plus" />{t('inv2.addProduct')}</button>}
+        {tab === 'products' && purchase && <button className="btn primary" onClick={() => { pSave.reset(); setPForm({ sku: '', name_ar: '', name_en: '', kind: 'retail', unit: 'pcs', sale_price: '', open_price: false, is_active: true }) }}><Icon name="plus" />{t('inv2.addProduct')}</button>}
         {tab === 'receipts' && purchase && <button className="btn primary" onClick={() => { gSave.reset(); setGrn({ supplier_id: String(suppliers.data?.[0]?.id ?? ''), notes: '', lines: [{ product_id: '', qty: '', unit_cost: '' }] }) }}><Icon name="truck" />{t('inv2.receive')}</button>}
         {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
@@ -55,10 +55,10 @@ export default function Inventory() {
           <td><span className="pill info">{t(`inv2.k.${p.kind}`)}</span></td>
           <td className="n"><span className={`pill ${qty > 5 ? 'good' : qty > 0 ? 'warn' : 'bad'}`}><bdi>{qty}</bdi> {p.unit}</span></td>
           {showCost && <td className="n money">{p.stock.avg_cost ? formatKWD(Number(p.stock.avg_cost).toFixed(3), lang) : '—'}</td>}
-          <td className="n money">{p.sale_price ? formatKWD(p.sale_price, lang) : '—'}</td>
+          <td className="n money">{p.open_price ? <span className="pill info">{t('inv2.openPrice')}</span> : p.sale_price ? formatKWD(p.sale_price, lang) : '—'}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>
             {can('inventory.adjust') && <button className="btn sm" onClick={() => { aSave.reset(); setAdj({ product: p, qty: '', reason: '', cause: 'count' }) }}>{t('inv2.adjust')}</button>}
-            {purchase && <button className="btn sm" onClick={() => { pSave.reset(); setPForm({ ...p, sale_price: p.sale_price ?? '' }) }}>{t('common.edit')}</button>}</td></tr> })}
+            {purchase && <button className="btn sm" onClick={() => { pSave.reset(); setPForm({ ...p, sale_price: p.sale_price ?? '', open_price: !!p.open_price }) }}>{t('common.edit')}</button>}</td></tr> })}
           {products.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
       {tab === 'receipts' && <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('inv2.supplier')}</th><th>{t('acc.date')}</th><th>{t('inv.items')}</th><th className="n">{t('pos.total')}</th><th>{t('inv2.bill')}</th><th /></tr></thead>
@@ -95,8 +95,10 @@ export default function Inventory() {
           </div>
           <div className="two">
             <label className="field">{t('inv2.unit')}<input className="input" value={pForm.unit} onChange={(e) => setPForm({ ...pForm, unit: e.target.value })} /></label>
-            {pForm.kind === 'retail' && <label className="field">{t('inv2.salePrice')} (KWD)<input className="input" dir="ltr" inputMode="decimal" value={pForm.sale_price} onChange={(e) => setPForm({ ...pForm, sale_price: e.target.value })} /></label>}
+            {pForm.kind === 'retail' && !pForm.open_price && <label className="field">{t('inv2.salePrice')} (KWD)<input className="input" dir="ltr" inputMode="decimal" value={pForm.sale_price} onChange={(e) => setPForm({ ...pForm, sale_price: e.target.value })} /></label>}
           </div>
+          {pForm.kind === 'retail' && <label className="chk"><span>{t('inv2.openPriceQ')}<div className="cap muted">{t('inv2.openPriceHelp')}</div></span>
+            <input type="checkbox" className="sw" checked={pForm.open_price} onChange={(e) => setPForm({ ...pForm, open_price: e.target.checked })} /></label>}
           {pForm.id && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={pForm.is_active} onChange={(e) => setPForm({ ...pForm, is_active: e.target.checked })} /></label>}
           <ErrorText error={pSave.error} />
         </>}
