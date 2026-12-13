@@ -204,7 +204,7 @@ class ServiceCard extends StatelessWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(s.name(c.lang), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             Text('⏱ ${s.minutes} ${c.t('min')}', style: cap),
-            Text(kwd(s.price, c.lang), style: TextStyle(fontWeight: FontWeight.w700, color: Brand.of(c.biz).dark)),
+            Text(s.openPrice || s.price.isEmpty ? c.t('price_at_salon') : kwd(s.price, c.lang), style: TextStyle(fontWeight: FontWeight.w700, color: Brand.of(c.biz).dark)),
           ])),
           FilledButton(onPressed: onBook, style: FilledButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
               child: Text(c.t('book'))),

@@ -160,3 +160,12 @@ def test_service_photo_upload_and_public_catalog(app, settings, tmp_path):
     assert next(s for s in cat["services"] if s["id"] == app["cut"].id)["image"].endswith("?v=1") and "offers" in cat
     assert APIClient(HTTP_HOST="men.qassa.test").get(f"/api/v1/public/services/{app["cut"].id}/image").status_code in (400, 404)   # not this salon
     assert c.delete(f"/api/v1/catalog/services/{app['cut'].id}/image").json()["image_url"] == ""
+
+
+def test_open_price_service_is_shown_without_a_price(app):
+    cut = app["cut"]
+    cut.open_price = True
+    cut.save(update_fields=["open_price"])
+    cat = APIClient(HTTP_HOST="kids.qassa.test").get("/api/v1/app/catalog").json()
+    s = next(x for x in cat["services"] if x["id"] == cut.id)
+    assert s["open_price"] is True and s["price"] == ""

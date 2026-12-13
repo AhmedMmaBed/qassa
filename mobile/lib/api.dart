@@ -36,7 +36,8 @@ class ServiceItem {
   String get businessType => j['business_type'] as String;
   String name(String lang) => lang == 'en' && (j['name_en'] as String? ?? '').isNotEmpty ? j['name_en'] as String : j['name_ar'] as String;
   int get minutes => j['duration_minutes'] as int;
-  String get price => j['price'] as String;
+  String get price => j['price'] as String? ?? '';
+  bool get openPrice => j['open_price'] == true;   // price set at the salon: no figure is shown
   String get image => (j['image'] as String?) ?? '';   // relative API path, '' when the salon has no photo
 }
 

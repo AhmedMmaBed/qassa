@@ -209,10 +209,10 @@ class CatalogView(AppView):
         services = []
         for s in Service.objects.select_related("category").filter(is_active=True, category__business_type__in=types):
             price = price_on(s, None, today)
-            if price is not None:
+            if price is not None or s.open_price:   # open price: shown as "price set at the salon", no figure
                 services.append({"id": s.id, "category": s.category_id, "business_type": s.category.business_type,
                                  "name_ar": s.name_ar, "name_en": s.name_en, "duration_minutes": s.duration_minutes,
-                                 "price": str(price), "image": image_url(s)})
+                                 "price": "" if s.open_price else str(price), "open_price": s.open_price, "image": image_url(s)})
         from apps.loyalty.models import PackagePlan
         offers = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "service": p.service_id, "sessions": p.sessions,
                    "price": str(p.price), "regular": str(money(p.sessions * (price_on(p.service, None, today) or 0))), "image": image_url(p.service)}
@@ -248,7 +248,8 @@ class SlotsView(AppView):
         from apps.booking.services.slots import qualified_staff
         staff = [{"id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en} for s in qualified_staff(branch, service)]
         return Response({"staff": staff, "slots": free_slots(branch, service, day, int(q["staff_id"]) if q.get("staff_id") else None),
-                         "price": str(price_on(service, branch.id, day) or "")})
+                         "price": "" if service.open_price else str(price_on(service, branch.id, day) or ""),
+                         "open_price": service.open_price})
 
 
 class BookIn(serializers.Serializer):
@@ -307,7 +308,8 @@ class MyBookingsView(AppView):
         from django.db import transaction
         from apps.catalog.services.pricing import price_on
         from apps.payments.services import deposits
-        amount = deposits.required(price_on(service, branch.id, local.date()) or 0)
+        # no deposit when the price is set at the salon: there is no price to take a share of
+        amount = money(0) if service.open_price else deposits.required(price_on(service, branch.id, local.date()) or 0)
         with transaction.atomic():   # "deposit pending" commits with the booking: no confirmation message before payment
             appt = create_appointment(branch=branch, starts_at=start, items=[ItemSpec(service.id, staff_id)],
                                       customer_id=request.customer.id, beneficiary_id=v["beneficiary_id"],

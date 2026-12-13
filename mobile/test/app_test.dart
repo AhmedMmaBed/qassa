@@ -16,7 +16,8 @@ final catalogJson = {
     {'id': 1, 'name_ar': 'حولي', 'name_en': 'Hawalli', 'business_type': 'kids', 'address': '', 'phone': '55551234', 'opens_at': '10:00', 'closes_at': '22:00', 'distance_km': 30.5},
   ],
   'categories': [{'id': 1, 'name_ar': 'قصات', 'name_en': 'Cuts', 'business_type': 'kids'}],
-  'services': [{'id': 7, 'category': 1, 'business_type': 'kids', 'name_ar': 'قص شعر', 'name_en': 'Haircut', 'duration_minutes': 30, 'price': '4.500'}],
+  'services': [{'id': 7, 'category': 1, 'business_type': 'kids', 'name_ar': 'قص شعر', 'name_en': 'Haircut', 'duration_minutes': 30, 'price': '4.500'},
+    {'id': 8, 'category': 1, 'business_type': 'kids', 'name_ar': 'ضفائر', 'name_en': 'Braids', 'duration_minutes': 40, 'price': '', 'open_price': true}],
 };
 final meJson = {'id': 1, 'full_name': 'أم سارة', 'phone': '96555550001', 'preferred_language': 'ar', 'beneficiaries': [
   {'id': 11, 'full_name': 'سارة', 'relation': 'child', 'birth_date': null, 'gender': ''}]};
@@ -104,6 +105,8 @@ void main() {
     await tester.tap(find.byKey(const Key('book_now')));
     await tester.pumpAndSettle();
     expect(find.text(tr('ar', 'step_service')), findsWidgets);
+    expect(find.text(tr('ar', 'price_at_salon')), findsOneWidget);   // the open-price service shows no figure
+    expect(find.text('ضفائر'), findsOneWidget);
     await tester.tap(find.text('قص شعر'));
     await tester.pumpAndSettle();
     expect(find.text(tr('ar', 'step_branch')), findsWidgets);

@@ -188,7 +188,7 @@ class _BookFlowState extends State<BookFlow> {
           ])),
           Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
             for (final (k, v) in [(t('branch'), branch!.name(c.lang)), (t('when'), whenLabel(c, slot!)),
-              (t('pay_at_salon'), kwd((slots?['price'] as String?)?.isNotEmpty == true ? slots!['price'] as String : service!.price, c.lang))])
+              (t('pay_at_salon'), service!.openPrice ? t('price_at_salon') : kwd((slots?['price'] as String?)?.isNotEmpty == true ? slots!['price'] as String : service!.price, c.lang))])
               Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Text(k, style: const TextStyle(color: Tokens.muted, fontSize: 14)), Text(v, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))])),
           ]))),
