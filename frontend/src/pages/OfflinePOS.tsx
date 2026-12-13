@@ -6,6 +6,7 @@ import { Head, Icon, nameOf } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
 import { applyToBundle, getBundle, recordSale, totals, type Bundle, type OLine } from '../offline/engine'
 import { useOffline } from '../offline/OfflineProvider'
+import { printReceipt } from '../print'
 
 const safeFils = (v: string) => { try { return v.trim() ? toFils(v) : 0n } catch { return -1n } }
 
@@ -87,7 +88,7 @@ export default function OfflinePOS() {
         <div className="r"><span>{t(`pos.m.${String(done.method)}`)}</span><span /></div>
         <hr /><div className="rc cap">{t('inv.thanks')}</div>
       </div>
-      <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={() => window.print()}><Icon name="printer" />{t('inv.print')}</button>
+      <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={() => printReceipt(() => window.print()).catch(() => undefined)}><Icon name="printer" />{t('inv.print')}</button>
         <button className="btn brand" onClick={() => setDone(null)}>{t('off.next')}</button></div>
     </div>
   )

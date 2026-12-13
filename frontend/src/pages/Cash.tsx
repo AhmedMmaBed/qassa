@@ -9,6 +9,7 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
+import { printReceipt } from '../print'
 
 // Kuwaiti notes and coins (same list as the server)
 const NOTES = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250']
@@ -91,7 +92,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
       <ErrorText error={q.error} />
       <div className="seg" style={{ marginBottom: 10 }}><button className={view === 'summary' ? 'on' : ''} onClick={() => setView('summary')}>{t('shift.tabSummary')}</button><button className={view === 'staff' ? 'on' : ''} onClick={() => setView('staff')}>{t('shift.tabStaff')}</button></div>
       {q.isPending ? <p className="muted">{t('common.loading')}</p> : view === 'staff' ? staffBody : body}
-      <div className="row"><button type="button" className="btn primary" disabled={!r} onClick={() => setPrinting(true)}><Icon name="printer" />{t('inv.print')}</button></div>
+      <div className="row"><button type="button" className="btn primary" disabled={!r} onClick={() => printReceipt(() => setPrinting(true)).catch(() => undefined)}><Icon name="printer" />{t('inv.print')}</button></div>
     </Dialog>
     <div id="printArea" hidden={!printing}>{view === 'staff' ? staffBody : body}</div>
   </>

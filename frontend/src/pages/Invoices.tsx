@@ -11,6 +11,7 @@ import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useSalonSettings } from './Settings'
 import { formatKWD, fromFils } from '../money'
 import { safeFils } from './POS'
+import { printReceipt } from '../print'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
@@ -73,7 +74,7 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
       <Dialog open title={t('inv.receipt')} onClose={onClose}>
         {body}
         <div className="row">
-          <button type="button" className="btn primary" onClick={() => setPrinting(true)}><Icon name="printer" />{t('inv.print')}</button>
+          <button type="button" className="btn primary" onClick={() => printReceipt(() => setPrinting(true)).catch(() => undefined)}><Icon name="printer" />{t('inv.print')}</button>
           {inv.customer_phone && (waReady.data?.ready && wa !== 'fallback'
             ? <button type="button" className="btn" disabled={wa === 'sending' || wa === 'sent'} onClick={sendWa}><Icon name="whatsapp" />{wa === 'sent' ? t('inv.waSentShort') : t('inv.sendWa')}</button>
             : <a className="btn" target="_blank" rel="noreferrer" href={waHref}><Icon name="whatsapp" />{t('inv.sendWa')}</a>)}
