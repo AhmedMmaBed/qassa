@@ -1,6 +1,7 @@
 // App texts in Modern Standard Arabic and English. The language follows the tablet's language until chosen in settings.
 import 'dart:ui' as ui;
 
+import 'errors_gen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,6 +50,16 @@ const _t = <String, List<String>>{
   'pinWrong': ['رمز غير صحيح.', 'Wrong PIN.'],
   'pinForgot': ['نسيت الرمز؟ سجّل الدخول بالبريد', 'Forgot PIN? Sign in with email'],
   'lock': ['قفل', 'Lock'],
+  'savedOffline': ['محفوظة على الجهاز', 'saved on this tablet'],
+  'offlineBanner': ['بدون إنترنت — الفواتير تُحفظ على الجهاز وتُرسل عند عودة الاتصال', 'Offline — sales are kept on this tablet and sent when the connection returns'],
+  'pendingN': ['فواتير بانتظار الإرسال', 'sales waiting to be sent'],
+  'sendNow': ['إرسال الآن', 'Send now'],
+  'pinPickStaff': ['اختر اسمك', 'Choose your name'],
+  'pinSetup': ['رمز الدخول السريع', 'Quick PIN'],
+  'pinSaved': ['حُفظ رمزك. يمكنك الدخول به من هذا الجهاز.', 'Your PIN is saved. You can sign in with it on this tablet.'],
+  'pinLocked': ['أخطأت الرمز عدة مرات. حاول بعد 5 دقائق.', 'Too many wrong tries. Try again in 5 minutes.'],
+  'signInEmail': ['الدخول بالبريد أو الهاتف', 'Sign in with email or phone'],
+  'switchUser': ['تبديل الموظف', 'Switch user'],
   'later': ['لاحقًا', 'Later'],
   'updateNow': ['تحديث الآن', 'Update now'],
   'updateFailed': ['تعذّر التحقق من التحديثات.', 'Could not check for updates.'],
@@ -172,6 +183,8 @@ const _errors = <String, List<String>>{
 
 String errText(Object e) {
   final code = e is Exception ? e.toString() : '$e';
-  final m = _errors[code];
-  return m == null ? '${isAr ? 'خطأ' : 'Error'}: $code' : m[isAr ? 0 : 1];
+  final m = _errors[code] ?? serverErrors[code];
+  if (m != null) return m[isAr ? 0 : 1];
+  // never show a bare code: fall back to a plain sentence
+  return isAr ? 'تعذّرت العملية. حاول مرة أخرى.' : 'That did not work. Please try again.';
 }

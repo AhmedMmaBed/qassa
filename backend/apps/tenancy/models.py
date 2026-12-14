@@ -107,6 +107,10 @@ class Membership(models.Model):
     extra_permissions = ArrayField(models.CharField(max_length=60), default=list, blank=True)
     denied_permissions = ArrayField(models.CharField(max_length=60), default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Quick sign-in at a registered till tablet (4–6 digits, hashed). Locked for a while after repeated wrong tries.
+    pin_hash = models.CharField(max_length=128, blank=True)
+    pin_failures = models.PositiveSmallIntegerField(default=0)
+    pin_locked_until = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -152,3 +156,4 @@ class SalonSettings(TenantScopedModel):
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant"], name="uniq_salon_settings")]
+

@@ -83,7 +83,12 @@ class _PosScreenState extends State<PosScreen> {
       final r = asJ(await a.api.post('/pos/quote', cart));
       setState(() { quote = r; quoteError = null; });
     } catch (e) {
-      setState(() { quote = null; quoteError = '$e'; });
+      // no internet: price the cart from the catalogue kept on the tablet
+      if (e is ApiError && e.status == 0) {
+        setState(() { quote = _localQuote(); quoteError = null; });
+      } else {
+        setState(() { quote = null; quoteError = '$e'; });
+      }
     } finally {
       if (mounted) setState(() => quoting = false);
     }
@@ -139,6 +144,34 @@ class _PosScreenState extends State<PosScreen> {
     setState(() {});
   }
 
+  int _unit(Line l) => l.openPrice ? fils(l.price.text)
+      : fils('${l.kind == 'service' ? (l.item['current_price'] ?? 0) : (l.item['sale_price'] ?? 0)}');
+
+  J _localQuote() {
+    final ls = [for (final l in lines) {'total': kd(_unit(l) * l.qty)}];
+    final t = kd(lines.fold<int>(0, (s, l) => s + _unit(l) * l.qty));
+    return {'subtotal': t, 'total': t, 'discount_total': '0.000', 'lines': ls, 'offline': true};
+  }
+
+  /// Keep the sale on the tablet; it is sent when the connection returns.
+  Future<J> _saveOffline(J body) async {
+    final q = _localQuote();
+    final p = await a.store.add(body, q['total'] as String);
+    await a.loadDevice();
+    String? staffName(int? id, String f) => id == null ? null : '${a.staff.where((x) => x['id'] == id).firstOrNull?[f] ?? ''}';
+    return {
+      'number': p['ref'], 'issued_at': DateTime.now().toUtc().toIso8601String(), 'total': q['total'], 'discount_total': '0.000', 'tip': '0.000',
+      'payments': body['payments'], 'offline': true,
+      'lines': [
+        for (final l in lines) {
+          'name_ar': l.item['name_ar'], 'name_en': l.item['name_en'] ?? '', 'qty': l.qty, 'line_total': kd(_unit(l) * l.qty),
+          'staff_name_ar': staffName(a.perInvoiceStaff ? invStaff : l.staffId, 'full_name_ar'),
+          'staff_name_en': staffName(a.perInvoiceStaff ? invStaff : l.staffId, 'full_name_en'),
+        }
+      ],
+    };
+  }
+
   Future<void> checkout() async {
     setState(() => busy = true);
     try {
@@ -149,7 +182,13 @@ class _PosScreenState extends State<PosScreen> {
         'tip_staff_id': tipF > 0 ? (tipStaff ?? invStaff) : null,
         'payments': payments(),
       };
-      final inv = asJ(await a.api.post('/pos/checkout', body, saleKey));
+      J inv;
+      try {
+        inv = asJ(await a.api.post('/pos/checkout', body, saleKey));
+      } on ApiError catch (e) {
+        if (e.status != 0) rethrow;
+        inv = await _saveOffline(body);
+      }
       final changeDue = mode == 'cash' && fils(tendered.text) > total ? fils(tendered.text) - total : 0;
       reset();
       a.refreshBranch();
@@ -180,7 +219,7 @@ class _PosScreenState extends State<PosScreen> {
   void _receiptDialog(J inv, int changeDue) => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('${tr('saleDone')} · ${inv['number']}'),
+          title: Text('${tr('saleDone')} · ${inv['number']}${inv['offline'] == true ? ' · ${tr('savedOffline')}' : ''}'),
           content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final l in asList(inv['lines'])) _kv('${l['qty'] > 1 ? '${l['qty']}× ' : ''}${a.lang == 'en' && '${l['name_en']}'.isNotEmpty ? l['name_en'] : l['name_ar']}', kwd(l['line_total'])),
             const Divider(),

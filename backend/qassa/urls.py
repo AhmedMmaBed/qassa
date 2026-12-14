@@ -7,6 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView
 from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
 from apps.identity.api import views as auth
+from apps.tenancy.api import pin
 from apps.platform.api import views as plat
 from apps.tenancy.api import views as org
 from apps.tenancy.api import users as usr
@@ -54,6 +55,9 @@ urlpatterns = [
     path(api + "auth/password/forgot", auth.ForgotPasswordView.as_view()),
     path(api + "auth/logout", auth.LogoutView.as_view()),
     path(api + "auth/me", auth.MeView.as_view()),
+    path(api + "auth/pin", pin.SetPinView.as_view()),
+    path(api + "auth/pin/login", pin.PinLoginView.as_view()),
+    path(api + "pos/devices/staff", pin.DeviceStaffView.as_view()),
     # tenant-scoped (X-Tenant header)
     path(api + "org", org.OrgView.as_view()),
     path(api + "accounting/accounts", acc.AccountListView.as_view()),

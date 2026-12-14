@@ -73,6 +73,7 @@ class Api {
         'Accept-Language': 'ar',
         if (_cookies.isNotEmpty) 'Cookie': _cookies.entries.map((e) => '${e.key}=${e.value}').join('; '),
         if (tenantId != null) 'X-Tenant': '$tenantId',
+        if (device != null) 'X-Device': device!,
         if (write) ...{
           'Content-Type': 'application/json',
           'X-CSRFToken': _cookies['csrftoken'] ?? '',
@@ -81,6 +82,9 @@ class Api {
         },
         if (key != null) 'Idempotency-Key': key,
       };
+
+  /// "<id>.<secret>" of this tablet's registered till device (PIN sign-in).
+  String? device;
 
   Future<void> _ensureCsrf() async {
     if (_cookies.containsKey('csrftoken')) return;
@@ -94,7 +98,13 @@ class Api {
 
   Future<dynamic> _send(String method, String path, {Object? body, String? key}) async {
     final write = method != 'GET';
-    if (write) await _ensureCsrf();
+    if (write) {
+      try {
+        await _ensureCsrf().timeout(const Duration(seconds: 15));
+      } catch (_) {
+        throw ApiError(0, 'network');
+      }
+    }
     final req = http.Request(method, Uri.parse('$origin/api/v1$path'))..headers.addAll(_headers(write: write, key: key));
     if (body != null) req.body = jsonEncode(body);
     http.Response r;

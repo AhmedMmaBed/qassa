@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n.dart';
 import '../printer.dart';
@@ -122,10 +121,15 @@ class _PrinterScreenState extends State<PrinterScreen> {
               Text('${tr('salon')}: ${widget.host}'),
               TextButton(
                 onPressed: () async {
-                  (await SharedPreferences.getInstance()).remove('salon.host');
-                  if (!context.mounted) return;
-                  Navigator.of(context).pop();
-                  widget.onReset();
+                  final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+                    title: Text(tr('changeSalon')),
+                    content: Text('${tr('salon')}: ${widget.host}'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('cancel'))),
+                      FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('changeSalon'))),
+                    ],
+                  ));
+                  if (ok == true) widget.onReset();
                 },
                 child: Text(tr('changeSalon')),
               ),

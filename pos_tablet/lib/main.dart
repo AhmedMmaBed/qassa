@@ -55,7 +55,7 @@ class _StartState extends State<Start> {
   AppState? app;
   bool checking = true;
   bool signedIn = false;
-  bool locked = false, needPin = false;
+  bool needPin = false, useEmail = false;
 
   @override
   void initState() {
@@ -70,32 +70,37 @@ class _StartState extends State<Start> {
       return;
     }
     final a = AppState(Api(host));
-    final ok = await a.resume().catchError((_) => false);
-    final has = await hasPin();
-    setState(() { app = a; signedIn = ok; locked = ok && has; needPin = ok && !has; checking = false; });
+    await a.loadDevice();
+    var ok = await a.resume().catchError((_) => false);
+    // a registered tablet asks who is working each time it opens (when online; offline it keeps the last user)
+    if (ok && a.api.device != null && !a.offline) {
+      await a.logout();
+      ok = false;
+    }
+    setState(() { app = a; signedIn = ok; needPin = false; useEmail = false; checking = false; });
   }
 
   @override
   Widget build(BuildContext context) {
     if (checking) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (app == null) return SalonSetup(onDone: (_) { setState(() => checking = true); _boot(); });
+    final a = app!;
     if (!signedIn) {
-      return LoginScreen(app: app!, onChangeSalon: _changeSalon, onSignedIn: () async {
-        await clearPin(); // a new sign-in chooses its own PIN
-        setState(() { signedIn = true; needPin = true; locked = false; });
+      if (a.api.device != null && !useEmail) {
+        return PinLoginScreen(app: a, onSignedIn: () => setState(() => signedIn = true), onEmail: () => setState(() => useEmail = true));
+      }
+      return LoginScreen(app: a, onChangeSalon: _changeSalon, onSignedIn: () {
+        setState(() { signedIn = true; useEmail = false; needPin = a.me?['mfa_required'] != true && a.can('pos.sell'); });
       });
     }
-    if (needPin || locked) {
-      return PinScreen(key: ValueKey(needPin), setting: needPin,
-          onDone: () => setState(() { needPin = false; locked = false; }),
-          onForgot: () async { await app!.logout(); await clearPin(); setState(() { signedIn = false; locked = false; }); });
-    }
-    return Home(app: app!, onLock: () => setState(() => locked = true),
-        onSignedOut: () async { await clearPin(); setState(() => signedIn = false); }, onChangeSalon: _changeSalon);
+    if (needPin) return PinSetScreen(app: a, onDone: () => setState(() => needPin = false));
+    void out() async { await a.logout(); await a.loadDevice(); setState(() { signedIn = false; useEmail = false; }); }
+    return Home(app: a, onLock: out, onSignedOut: out, onChangeSalon: _changeSalon);
   }
 
   Future<void> _changeSalon() async {
-    await app?.api.clear();
+    // receipts not yet sent stay on the tablet under that salon and go out when it is chosen again
+    await app?.logout();
     (await SharedPreferences.getInstance()).remove('salon.host');
     setState(() { app = null; signedIn = false; });
   }

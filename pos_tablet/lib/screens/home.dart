@@ -1,4 +1,6 @@
 // The app's frame: a side rail (till, shift, invoices, settings), the salon and branch, and sign-out.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
@@ -21,10 +23,22 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int tab = 0;
+  Timer? _sync;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdate(context));
+    // every 30 seconds: send receipts kept while offline (and notice when the connection is back)
+    _sync = Timer.periodic(const Duration(seconds: 30), (_) {
+      final a = widget.app;
+      if (a.pending > 0 || a.offline) a.syncNow().then((_) { if (!a.offline) a.refreshShift(); });
+    });
+  }
+
+  @override
+  void dispose() {
+    _sync?.cancel();
+    super.dispose();
   }
   @override
   Widget build(BuildContext context) {
@@ -44,10 +58,9 @@ class _HomeState extends State<Home> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  IconButton(tooltip: tr('lock'), icon: const Icon(Icons.lock_outline), onPressed: widget.onLock),
+                  IconButton(tooltip: tr('switchUser'), icon: const Icon(Icons.switch_account_outlined), onPressed: widget.onLock),
                   IconButton(tooltip: tr('checkUpdate'), icon: const Icon(Icons.system_update), onPressed: () => checkUpdate(context, quiet: false)),
                   ValueListenableBuilder(valueListenable: appVersion, builder: (_, v, __) => Text('v$v', style: const TextStyle(fontSize: 11, color: Colors.black54))),
-                  IconButton(tooltip: tr('logout'), icon: const Icon(Icons.logout), onPressed: () async { await a.logout(); widget.onSignedOut(); }),
                 ]),
               ))),
               destinations: [
@@ -62,6 +75,17 @@ class _HomeState extends State<Home> {
             const VerticalDivider(width: 1),
             Expanded(child: Column(children: [
               _TopBar(app: a),
+              if (a.offline || a.pending > 0)
+                Material(
+                  color: a.offline ? const Color(0xFFFFF4D6) : const Color(0xFFEAFBF2),
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: Row(children: [
+                    Icon(a.offline ? Icons.cloud_off : Icons.cloud_upload_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(a.offline ? tr('offlineBanner') : '${a.pending} ${tr('pendingN')}')),
+                    if (a.offline && a.pending > 0) Text('${a.pending} ${tr('pendingN')}  ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (a.pending > 0) TextButton(onPressed: a.syncNow, child: Text(tr('sendNow'))),
+                  ])),
+                ),
               Expanded(child: a.loading && a.services.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : IndexedStack(index: tab, children: [

@@ -1,11 +1,14 @@
 // What the till needs in memory: who is signed in, which salon and branch, the catalogue and staff, the open shift.
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'l10n.dart' as l10n;
+import 'offline.dart';
+export 'offline.dart' show J;
 
-typedef J = Map<String, dynamic>;
 
 J asJ(dynamic v) => Map<String, dynamic>.from(v as Map);
 List<J> asList(dynamic v) => (v as List? ?? []).map(asJ).toList();
@@ -21,8 +24,56 @@ class AppState extends ChangeNotifier {
   J? salonSettings;
   J? shift; // the branch's open cash session, or null
   bool loading = false;
+  bool offline = false; // last call could not reach the server: sales are kept on the tablet
+  int pending = 0; // receipts waiting to be sent
+  late final store = OfflineStore(api.host);
 
-  String get lang => (me?['language'] as String?) ?? 'ar';
+  /// GET with a copy kept on the tablet, used when there is no internet.
+  Future<dynamic> cget(String path) async {
+    final p = await SharedPreferences.getInstance();
+    final k = 'cache:${api.host}:$path';
+    try {
+      final v = await api.get(path);
+      p.setString(k, jsonEncode(v));
+      offline = false;
+      return v;
+    } on ApiError catch (e) {
+      if (e.status != 0 || p.getString(k) == null) rethrow;
+      offline = true;
+      return jsonDecode(p.getString(k)!);
+    }
+  }
+
+  Future<void> loadDevice() async {
+    final d = await store.device();
+    api.device = d == null ? null : '${d['id']}.${d['secret']}';
+    pending = (await store.queue()).length;
+  }
+
+  /// Sends waiting receipts when the connection is back.
+  Future<void> syncNow() async {
+    try {
+      await store.sync(api);
+      offline = false;
+    } on ApiError catch (e) {
+      if (e.status == 0) offline = true;
+    } catch (_) {}
+    pending = (await store.queue()).length;
+    notifyListeners();
+  }
+
+  /// Staff who can sign in with a PIN at this tablet.
+  Future<List<J>> pinStaff() async => asList(asJ(await api.get('/pos/devices/staff'))['staff']);
+
+  Future<void> pinLogin(int membershipId, String pin) async {
+    await api.clear();
+    me = asJ(await api.post('/auth/pin/login', {'membership_id': membershipId, 'pin': pin}));
+    await _afterLogin();
+  }
+
+  Future<void> setPin(String pin) async => api.post('/auth/pin', {'pin': pin});
+
+  String get lang => l10n.lang.value;
   bool can(String p) => ((membership?['permissions'] as List?) ?? []).contains(p);
   bool get perInvoiceStaff => salonSettings?['staff_assignment'] == 'invoice';
   String get salonName => (membership?['tenant_name'] as String?) ?? '';
@@ -30,8 +81,15 @@ class AppState extends ChangeNotifier {
   /// Session from a previous run: is it still signed in?
   Future<bool> resume() async {
     await api.restore();
+    final p = await SharedPreferences.getInstance();
     try {
       me = asJ(await api.get('/auth/me'));
+      p.setString('me:${api.host}', jsonEncode(me));
+    } on ApiError catch (e) {
+      // no internet: keep working with the last signed-in user
+      if (e.status != 0 || p.getString('me:${api.host}') == null) return false;
+      me = asJ(jsonDecode(p.getString('me:${api.host}')!));
+      offline = true;
     } catch (_) {
       return false;
     }
@@ -61,6 +119,7 @@ class AppState extends ChangeNotifier {
       await api.post('/auth/logout');
     } catch (_) {}
     await api.clear();
+    (await SharedPreferences.getInstance()).remove('me:${api.host}');
     me = null;
     membership = null;
     branch = null;
@@ -73,21 +132,30 @@ class AppState extends ChangeNotifier {
     // the salon whose address this tablet is set to, else the first membership
     membership = ms.firstWhere((m) => (m['tenant_slug'] ?? '') == host, orElse: () => ms.isNotEmpty ? ms.first : <String, dynamic>{});
     api.tenantId = membership!['tenant_id'] as int?;
+    if (!offline) (await SharedPreferences.getInstance()).setString('me:${api.host}', jsonEncode(me));
     await loadSalon();
+    // register the tablet once (offline receipts, PIN sign-in), then send anything left from before
+    if (!offline && branch?['id'] != null && can('pos.sell')) {
+      try {
+        await store.ensureDevice(api, branch!['id'] as int);
+      } catch (_) {}
+    }
+    await loadDevice();
+    if (!offline) await syncNow();
   }
 
   Future<void> loadSalon() async {
     loading = true;
     notifyListeners();
-    final org = asJ(await api.get('/org'));
+    final org = asJ(await cget('/org'));
     final ids = (membership!['branch_ids'] as List?)?.cast<int>() ?? [];
     branches = asList(org['branches']).where((b) => b['is_active'] == true && (membership!['all_branches'] == true || ids.contains(b['id']))).toList();
     final p = await SharedPreferences.getInstance();
     final saved = p.getInt('branch:${api.host}');
     branch = branches.firstWhere((b) => b['id'] == saved, orElse: () => branches.isNotEmpty ? branches.first : <String, dynamic>{});
     final res = await Future.wait([
-      api.get('/catalog/categories'), api.get('/catalog/services'), api.get('/staff'),
-      api.get('/salon-settings'),
+      cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'),
+      cget('/salon-settings'),
     ]);
     categories = asList(res[0]);
     services = asList(res[1]);
@@ -110,7 +178,7 @@ class AppState extends ChangeNotifier {
     if (branch == null || branch!['id'] == null) return;
     final id = branch!['id'];
     try {
-      products = asList(await api.get('/inventory/products?branch_id=$id'));
+      products = asList(await cget('/inventory/products?branch_id=$id'));
     } catch (_) {
       products = [];
     }
@@ -120,7 +188,7 @@ class AppState extends ChangeNotifier {
   Future<void> refreshShift() async {
     if (branch == null) return;
     try {
-      final all = asList(await api.get('/pos/sessions?branch_id=${branch!['id']}'));
+      final all = asList(await cget('/pos/sessions?branch_id=${branch!['id']}'));
       shift = all.where((s) => s['status'] == 'open').firstOrNull;
     } catch (_) {
       shift = null;
