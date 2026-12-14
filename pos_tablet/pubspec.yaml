@@ -1,7 +1,7 @@
 name: qassa_pos
 description: "Qassa POS for tablets: the till with direct receipt printing."
 publish_to: 'none'
-version: 1.2.0+6
+version: 1.2.1+7
 
 environment:
   sdk: ^3.13.7

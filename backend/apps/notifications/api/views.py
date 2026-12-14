@@ -101,19 +101,26 @@ class WhatsAppReadyView(TenantAPIView):
 
 
 class InvoiceWhatsAppView(TenantAPIView):
-    """Send the receipt summary to the invoice's customer from the salon's own number, now (the cashier's button)."""
+    """Send the receipt summary from the salon's own number, now (the cashier's button). To the invoice's customer,
+    or to a number the cashier types (the customer asked for it at the till, so no opt-in check)."""
     required_permissions = {"POST": "pos.invoices.view"}
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):
         from apps.core.errors import DomainError
+        from apps.customers.services.phone import normalize_phone
+        from apps.identity.services.second_factor import mask
         from apps.notifications.auto import receipt_text
         from apps.pos.api.views import _invoice
         inv = _invoice(request, pk)   # same branch access as opening the invoice
-        if inv.customer is None:
-            raise DomainError(code="invoice_no_customer")
-        if not inv.customer.whatsapp_opt_in:
-            raise DomainError(code="whatsapp_opted_out")
-        whatsapp.send_text(inv.customer.phone, receipt_text(inv), kind="receipt.manual", preview=f"receipt {inv.number}")
-        from apps.identity.services.second_factor import mask
-        return Response({"sent": True, "to": mask(inv.customer.phone)})
+        typed = str(request.data.get("phone") or "").strip() if isinstance(request.data, dict) else ""
+        if typed:
+            phone = normalize_phone(typed)
+        else:
+            if inv.customer is None:
+                raise DomainError(code="invoice_no_customer")
+            if not inv.customer.whatsapp_opt_in:
+                raise DomainError(code="whatsapp_opted_out")
+            phone = inv.customer.phone
+        whatsapp.send_text(phone, receipt_text(inv), kind="receipt.manual", preview=f"receipt {inv.number}")
+        return Response({"sent": True, "to": mask(phone)})

@@ -205,3 +205,11 @@ def test_cashier_sends_the_receipt_from_the_salons_number_or_is_told_to_fall_bac
         Customer.objects.update(whatsapp_opt_in=False)
         WhatsAppChannel.objects.update(state="open")
     assert c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp").json()["error"]["code"] == "whatsapp_opted_out"
+
+
+def test_cashier_can_send_the_receipt_to_a_typed_number(s):
+    inv = pay(s)
+    c = client_for(s["cashier"], s["t"])
+    r = c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "99887766"}, format="json")
+    assert r.status_code == 200 and s["gw"].sent[-1][1] == "96599887766"
+    assert c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "12"}, format="json").json()["error"]["code"] == "phone_invalid"

@@ -1,7 +1,10 @@
-// Send the receipt by WhatsApp from this tablet: opens WhatsApp with the receipt text ready for the customer's number.
-// It does not need the salon's WhatsApp Business connection; the cashier presses Send in WhatsApp.
+// Send the receipt by WhatsApp. First choice: the salon's connected WhatsApp number sends it from the server
+// (POST /pos/invoices/<id>/whatsapp). If that number is not connected, or the sale is still waiting offline,
+// WhatsApp opens on this tablet with the text ready and the cashier presses Send.
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'api.dart';
 
 import 'l10n.dart';
 import 'receipts.dart';
@@ -46,7 +49,18 @@ Future<void> sendWhatsApp(BuildContext context, AppState s, J inv) async {
     ],
   ));
   if (phone == null || waNumber(phone).length < 8) return;
+  void toast(String t) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t))); }
+  if (inv['id'] != null && inv['offline'] != true) {
+    try {
+      final r = await s.api.post('/pos/invoices/${inv['id']}/whatsapp', {'phone': phone}) as Map;
+      toast('${tr('whatsappSent')} ${r['to'] ?? ''}');
+      return;
+    } on ApiError catch (e) {
+      if (e.code != 'whatsapp_unavailable' && e.status != 0) { toast(errText(e)); return; }
+      // salon number not connected / no internet: fall back to WhatsApp on this tablet
+    }
+  }
   final url = Uri.parse('https://wa.me/${waNumber(phone)}?text=${Uri.encodeComponent(receiptText(s, inv))}');
   final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('whatsappMissing'))));
+  if (!ok) toast(tr('whatsappMissing'));
 }

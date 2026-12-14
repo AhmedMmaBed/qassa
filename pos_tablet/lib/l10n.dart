@@ -63,6 +63,7 @@ const _t = <String, List<String>>{
   'whatsapp': ['واتساب', 'WhatsApp'],
   'mobile': ['رقم الجوال', 'Mobile number'],
   'send': ['إرسال', 'Send'],
+  'whatsappSent': ['أُرسلت الفاتورة عبر واتساب الصالون إلى', 'Receipt sent from the salon WhatsApp to'],
   'whatsappMissing': ['تعذّر فتح واتساب على هذا الجهاز.', 'Could not open WhatsApp on this tablet.'],
   'later': ['لاحقًا', 'Later'],
   'updateNow': ['تحديث الآن', 'Update now'],
