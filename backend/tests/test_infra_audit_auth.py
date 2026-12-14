@@ -122,3 +122,23 @@ def test_platform_onboarding_api_requires_platform_staff(db):
     r2 = c.post("/api/v1/platform/tenants", body, format="json", HTTP_IDEMPOTENCY_KEY="t2")
     assert r1.status_code == 201 and r1.json() == r2.json()
     assert User.objects.filter(email="owner@lamsa.test").count() == 1
+
+
+def test_owner_phone_at_onboarding_and_sign_in_with_it(db):
+    from tests.conftest import ensure_plans; ensure_plans()
+    staff = User.objects.create_user("ops@qassa.test", "Support-Pass-2026!", is_platform_staff=True)
+    c = APIClient(); c.force_login(staff)
+    body = {"tenant_name": "Cut'n Colours", "owner_email": "owner@cutn.test", "owner_name": "Hala", "owner_phone": "66551361",
+            "legal_name_ar": "كت أند كلرز", "business_type": "women", "branches": [{"name_ar": "الرئيسي", "code": "MAIN", "business_type": "women"}]}
+    assert c.post("/api/v1/platform/tenants", body, format="json", HTTP_IDEMPOTENCY_KEY="p1").status_code == 201
+    owner = User.objects.get(email="owner@cutn.test")
+    assert owner.phone == "96566551361"
+    owner.set_password("Owner-Pass-2026!!"); owner.save()
+    for ident in ("66551361", "+965 6655 1361", "owner@cutn.test"):
+        r = APIClient().post("/api/v1/auth/login", {"email": ident, "password": "Owner-Pass-2026!!"}, format="json")
+        assert r.status_code == 200, (ident, r.content)
+    assert APIClient().post("/api/v1/auth/login", {"email": "66551361", "password": "wrong-pass"}, format="json").status_code == 401
+    # the same number cannot be given to another salon's owner
+    body2 = {**body, "tenant_name": "Other", "owner_email": "x@other.test", "legal_name_ar": "آخر"}
+    r = c.post("/api/v1/platform/tenants", body2, format="json", HTTP_IDEMPOTENCY_KEY="p2")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "phone_in_use"

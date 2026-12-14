@@ -62,3 +62,32 @@ def set_password(uidb64: str, token: str, password: str) -> User:
     user.save(update_fields=["password"])
     second_factor.revoke_all(user)  # a new password forgets remembered devices
     return user
+
+
+def owner_phone_for(raw: str, *, except_user_id: int | None = None) -> str:
+    """A staff member's phone (Kuwait 8 digits get 965), unique among staff so it can be used to sign in."""
+    from apps.core.errors import DomainError
+    from apps.customers.services.phone import normalize_phone
+    from apps.identity.models import User
+    if not (raw or "").strip():
+        return ""
+    phone = normalize_phone(raw)
+    if User.objects.filter(phone=phone).exclude(id=except_user_id).exists():
+        raise DomainError(code="phone_in_use", message="This phone number belongs to another account")
+    return phone
+
+
+def user_for_login(identifier: str):
+    """Sign-in with an email or a phone number: returns the email to authenticate, or the identifier unchanged."""
+    from apps.core.errors import DomainError
+    from apps.customers.services.phone import normalize_phone
+    from apps.identity.models import User
+    ident = (identifier or "").strip()
+    if "@" in ident:
+        return ident.lower()
+    try:
+        phone = normalize_phone(ident)
+    except DomainError:
+        return ident
+    users = list(User.objects.filter(phone=phone, is_active=True)[:2])
+    return users[0].email if len(users) == 1 else ident

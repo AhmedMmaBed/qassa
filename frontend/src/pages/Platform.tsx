@@ -32,7 +32,7 @@ function OnboardDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const plans = usePlans()
   const [key] = useState(() => crypto.randomUUID())
-  const [f, setF] = useState({ tenant_name: '', legal_name_ar: '', legal_name_en: '', commercial_registration: '', owner_name: '', owner_email: '', business_type: 'kids' as BizT, plan_code: 'basic', subdomain: '', custom_domain: '' })
+  const [f, setF] = useState({ tenant_name: '', legal_name_ar: '', legal_name_en: '', commercial_registration: '', owner_name: '', owner_email: '', owner_phone: '', business_type: 'kids' as BizT, plan_code: 'basic', subdomain: '', custom_domain: '' })
   const [branches, setBranches] = useState([{ name_ar: '', name_en: '', code: 'MAIN', business_type: 'kids' as BizT }])
   const [done, setDone] = useState<{ slug: string; owner_invite: Invite } | null>(null)
   const { save, busy, error } = useSave<{ id: number; slug: string; owner_invite: Invite }>([['tenants']], (r) => { toast(t('platform.created', { slug: r.slug })); setDone(r) })
@@ -75,6 +75,7 @@ function OnboardDialog({ onClose }: { onClose: () => void }) {
       <div className="two">
         <label className="field">{t('platform.ownerName')}<input className="input" value={f.owner_name} onChange={(e) => set('owner_name', e.target.value)} required /></label>
         <label className="field">{t('auth.email')}<input className="input" type="email" dir="ltr" value={f.owner_email} onChange={(e) => set('owner_email', e.target.value)} required /></label>
+        <label className="field">{t('platform.ownerPhone')}<input className="input" type="tel" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={f.owner_phone} onChange={(e) => set('owner_phone', e.target.value)} /></label>
       </div>
       <div className="row sb"><h3>{t('org.branches')}</h3>
         <button type="button" className="btn sm" disabled={!!plan && branches.length >= plan.max_branches}

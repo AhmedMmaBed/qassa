@@ -77,7 +77,7 @@ export default function Login() {
           <form onSubmit={submitPassword}>
             <div style={{ alignSelf: 'flex-end' }}><LangToggle className="btn sm" /></div>
             <div><h1>{t('auth.welcome')}</h1><div className="small muted">{t('auth.sub')}</div></div>
-            <label className="field">{t('auth.email')}<input className="input" type="email" dir="ltr" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+            <label className="field">{t('auth.emailOrPhone')}<input className="input" type="text" dir="ltr" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
             <label className="field"><span className="row sb">{t('auth.password')}
               <a href="#" className="cap" style={{ color: 'var(--brand-700)' }} onClick={async (e) => {
                 e.preventDefault()

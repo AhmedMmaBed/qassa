@@ -21,7 +21,7 @@ PENDING = "mfa_pending_user_id"
 
 
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.CharField(max_length=254)   # the email, or the phone number saved on the account
     password = serializers.CharField(trim_whitespace=False)
 
 
@@ -96,7 +96,8 @@ class LoginView(APIView):
     def post(self, request):
         s = LoginSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        user = authenticate(request, email=s.validated_data["email"].lower(), password=s.validated_data["password"])
+        from apps.identity.services.accounts import user_for_login
+        user = authenticate(request, email=user_for_login(s.validated_data["email"]), password=s.validated_data["password"])
         if user is None or not user.is_active:
             audit("auth.login_failed", data={"email": s.validated_data["email"].lower()}, ip=request.META.get("REMOTE_ADDR"))
             return Response({"error": {"code": "invalid_credentials", "message": "", "details": {}}},

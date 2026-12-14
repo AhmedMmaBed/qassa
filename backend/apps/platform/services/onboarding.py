@@ -40,6 +40,7 @@ class OnboardingSpec:
     plan_code: str = "basic"
     owner_password: str | None = None  # None → unusable password + invitation (email delivery is phase 2)
     subdomain: str = ""      # chosen <name>.<base>; blank → from the English name
+    owner_phone: str = ""    # the owner's mobile: WhatsApp codes, and signing in with the phone instead of the email
     custom_domain: str = ""  # optional own domain (plans with custom_domain); added inactive until its DNS points to us
 
 
@@ -99,9 +100,14 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
                                               permissions=sorted(t["permissions"]), is_system=True)
                      for key, t in ROLE_TEMPLATES.items()}
             owner = User.objects.filter(email=spec.owner_email.lower()).first()
+            from apps.identity.services.accounts import owner_phone_for
+            phone = owner_phone_for(spec.owner_phone, except_user_id=owner.id if owner else None)
             if owner is None:
                 # two-step verification is the owner's choice (they can turn it on from Settings); platform staff keep it mandatory
-                owner = User.objects.create_user(spec.owner_email, spec.owner_password, full_name=spec.owner_name)
+                owner = User.objects.create_user(spec.owner_email, spec.owner_password, full_name=spec.owner_name, phone=phone)
+            elif phone and owner.phone != phone:
+                owner.phone = phone
+                owner.save(update_fields=["phone"])
             Membership.objects.create(user=owner, tenant=tenant, role=roles["owner"], all_branches=True)
             install_chart(entity)
             create_fiscal_year(entity, timezone.localdate().year)

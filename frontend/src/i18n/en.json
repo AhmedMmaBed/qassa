@@ -56,7 +56,8 @@
     "remember": "Remember this device for 60 days (not on a shared device)",
     "forgot": "Forgot password?",
     "forgotSent": "If this email is registered, a reset link is on its way.",
-    "prices": "Prices & plans"
+    "prices": "Prices & plans",
+    "emailOrPhone": "Email or mobile number"
   },
   "tenant": {
     "choose": "Choose a company",
@@ -382,7 +383,8 @@
     "settlement_refunds_exceed": "Deducted refunds exceed what is due to the provider.",
     "asset_in_service_before_purchase": "The ready-for-use date can’t be before the purchase date.",
     "tip_method_unknown": "Unknown tip payout method.",
-    "price_required": "Enter the product price"
+    "price_required": "Enter the product price",
+    "phone_in_use": "This number belongs to another account"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -565,7 +567,7 @@
     "monthly": "Monthly price",
     "maxBranches": "Max branches",
     "maxStaff": "Max staff",
-    "ownerPhone": "Owner's WhatsApp",
+    "ownerPhone": "Owner's mobile (sign-in and WhatsApp codes)",
     "ownerPhoneHelp": "Login codes are sent here from the platform number. Only changeable here (account security).",
     "search": "Search company or phone",
     "subscribers": "{{n}} companies subscribed",

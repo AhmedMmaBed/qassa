@@ -21,6 +21,7 @@ class TenantIn(serializers.Serializer):
     tenant_name = serializers.CharField(max_length=200)
     owner_email = serializers.EmailField()
     owner_name = serializers.CharField(max_length=150)
+    owner_phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     legal_name_ar = serializers.CharField(max_length=200)
     legal_name_en = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     commercial_registration = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
@@ -148,10 +149,11 @@ class TenantAdminView(APIView):
                 tenant.status = v["status"]
                 tenant.save(update_fields=["status"])
             if "owner_phone" in v:
-                from apps.customers.services.phone import normalize_phone
                 from apps.identity.models import User
-                phone = normalize_phone(v["owner_phone"]) if v["owner_phone"].strip() else ""
-                User.objects.filter(memberships__tenant=tenant, memberships__role__key="owner").update(phone=phone)
+                from apps.identity.services.accounts import owner_phone_for
+                owners = User.objects.filter(memberships__tenant=tenant, memberships__role__key="owner")
+                phone = owner_phone_for(v["owner_phone"], except_user_id=owners.first().id if owners.exists() else None)
+                owners.update(phone=phone)
             audit("platform.tenant.changed", tenant_id=tenant.id, actor=request.user, obj=tenant, reason=v["reason"],
                   data={k: v[k] for k in ("status", "plan_code", "owner_phone") if k in v})
         tenant.branch_count = Branch.unscoped.filter(tenant_id=tenant.id).count()
