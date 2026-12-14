@@ -43,6 +43,7 @@ class _PosScreenState extends State<PosScreen> {
   J? customer;
   int? beneficiary;
   int? invStaff, tipStaff;
+  bool showCart = false;
   String mode = 'cash';
   J? quote;
   String? quoteError;
@@ -205,9 +206,20 @@ class _PosScreenState extends State<PosScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: a,
-      builder: (context, _) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: _catalog()),
-        SizedBox(width: 420, child: _cart()),
+      builder: (context, _) => Stack(children: [
+        Positioned.fill(child: _catalog()),
+        if (showCart) ...[
+          Positioned.fill(child: GestureDetector(onTap: () => setState(() => showCart = false), child: Container(color: Colors.black26))),
+          PositionedDirectional(top: 0, bottom: 0, end: 0, width: 440,
+              child: Material(elevation: 12, child: _cart())),
+        ] else
+          PositionedDirectional(bottom: 20, end: 20, child: FloatingActionButton.extended(
+            onPressed: () => setState(() => showCart = true),
+            backgroundColor: const Color(0xFF0CD273), foregroundColor: const Color(0xFF081510),
+            icon: Badge(label: Text('${lines.length}'), isLabelVisible: lines.isNotEmpty, child: const Icon(Icons.receipt_long)),
+            label: Text(quote == null || lines.isEmpty ? tr('invoice') : '${tr('invoice')} · ${kwd(kd(total))}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          )),
       ]),
     );
   }
@@ -288,6 +300,7 @@ class _PosScreenState extends State<PosScreen> {
             Text(tr('invoice'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const Spacer(),
             TextButton(onPressed: reset, child: Text(tr('clear'), style: const TextStyle(color: Colors.red))),
+            IconButton(onPressed: () => setState(() => showCart = false), icon: const Icon(Icons.close)),
           ]),
         ),
         Expanded(
