@@ -132,7 +132,7 @@ Future<Uint8List> escposFromImage(ui.Image img, {bool cut = true}) async {
   return out.toBytes();
 }
 
-const _usb = MethodChannel('qassa/usb');
+const _native = MethodChannel('qassa/escpos');   // Android: DantSu ESCPOS-ThermalPrinter-Android
 
 class PrinterError implements Exception {
   PrinterError(this.message);
@@ -143,6 +143,16 @@ class PrinterError implements Exception {
 
 /// Send raw bytes to the configured printer.
 Future<void> sendBytes(PrinterSettings s, Uint8List bytes) async {
+  if (s.link == Link.none) throw PrinterError('no_printer');
+  if (Platform.isAndroid) {
+    try {
+      await _native.invokeMethod('print', {'link': s.link.name, 'address': s.address, 'bytes': bytes});
+    } on PlatformException catch (e) {
+      throw PrinterError(e.message ?? e.code);
+    }
+    return;
+  }
+  // iPad: network over a socket, Bluetooth LE through print_bluetooth_thermal (USB is Android only)
   switch (s.link) {
     case Link.none:
       throw PrinterError('no_printer');
@@ -159,9 +169,7 @@ Future<void> sendBytes(PrinterSettings s, Uint8List bytes) async {
       }
       if (!await PrintBluetoothThermal.writeBytes(bytes)) throw PrinterError('bluetooth_write_failed');
     case Link.usb:
-      if (!Platform.isAndroid) throw PrinterError('usb_android_only');
-      final ids = s.address.split(':');
-      await _usb.invokeMethod('print', {'vendorId': int.parse(ids[0]), 'productId': int.parse(ids[1]), 'bytes': bytes});
+      throw PrinterError('usb_android_only');
   }
 }
 
@@ -172,7 +180,7 @@ Future<void> printRows(PrinterSettings s, List<Row> rows) async {
 
 Future<List<Map<String, dynamic>>> usbPrinters() async {
   if (!Platform.isAndroid) return [];
-  final r = await _usb.invokeMethod<List>('list') ?? [];
+  final r = await _native.invokeMethod<List>('list', {'link': 'usb'}) ?? [];
   return r.map((e) => Map<String, dynamic>.from(e as Map)).toList();
 }
 
@@ -186,3 +194,12 @@ List<Row> testRows() => [
       Row('r', left: 'الإجمالي', right: '10.500 د.ك', bold: true),
       Row('c', text: 'شكراً لزيارتكم · Thank you', small: true),
     ];
+
+Future<List<(String, String)>> bluetoothPrinters() async {
+  if (Platform.isAndroid) {
+    final r = await _native.invokeMethod<List>('list', {'link': 'bluetooth'}) ?? [];
+    return r.map((e) => Map<String, dynamic>.from(e as Map)).map((d) => ('${d['name']}', '${d['address']}')).toList();
+  }
+  final l = await PrintBluetoothThermal.pairedBluetooths;
+  return l.map((d) => (d.name, d.macAdress)).toList();
+}

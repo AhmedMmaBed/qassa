@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // receipt printers over Bluetooth, TCP and USB
+    implementation("com.github.DantSu:ESCPOS-ThermalPrinter-Android:3.3.0")
+}

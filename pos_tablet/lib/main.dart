@@ -199,8 +199,7 @@ class _PrinterScreenState extends State<PrinterScreen> {
       if (s!.link == Link.bluetooth) {
         if (Platform.isAndroid) await [Permission.bluetoothConnect, Permission.bluetoothScan].request();
         if (!await PrintBluetoothThermal.bluetoothEnabled) { toast(tr('btOff')); return; }
-        final l = await PrintBluetoothThermal.pairedBluetooths;
-        found = l.map((d) => (d.name, d.macAdress)).toList();
+        found = await bluetoothPrinters();
         if (found.isEmpty) toast(Platform.isAndroid ? tr('pairFirst') : tr('noBt'));
       } else if (s!.link == Link.usb) {
         final l = await usbPrinters();

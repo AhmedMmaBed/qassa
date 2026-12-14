@@ -1,91 +1,121 @@
 package com.qassa.qassa_pos
 
 import android.app.PendingIntent
+import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbEndpoint
-import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
+import com.dantsu.escposprinter.connection.DeviceConnection
+import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
+import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnections
+import com.dantsu.escposprinter.connection.tcp.TcpConnection
+import com.dantsu.escposprinter.connection.usb.UsbConnection
+import com.dantsu.escposprinter.connection.usb.UsbPrintersConnections
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-/** USB receipt printers: list them, ask the user's permission once, and send ESC/POS bytes over the bulk OUT endpoint. */
+/**
+ * Receipt printers on Android through DantSu ESCPOS-ThermalPrinter-Android (its Bluetooth, TCP and USB connections).
+ * The app draws the receipt and sends ready ESC/POS bytes; the library opens the connection, writes them, and waits
+ * long enough for the printer to take them before closing.
+ */
 class MainActivity : FlutterActivity() {
-    private val action = "com.qassa.qassa_pos.USB_PERMISSION"
+    private val usbAction = "com.qassa.qassa_pos.USB_PERMISSION"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qassa/usb").setMethodCallHandler { call, result ->
-            val usb = getSystemService(Context.USB_SERVICE) as UsbManager
-            when (call.method) {
-                "list" -> result.success(usb.deviceList.values.filter { outEndpoint(it) != null }.map {
-                    mapOf("name" to (it.productName ?: it.deviceName), "vendorId" to it.vendorId, "productId" to it.productId)
-                })
-                "print" -> {
-                    val vid = call.argument<Int>("vendorId")!!
-                    val pid = call.argument<Int>("productId")!!
-                    val bytes = call.argument<ByteArray>("bytes")!!
-                    val dev = usb.deviceList.values.firstOrNull { it.vendorId == vid && it.productId == pid }
-                    if (dev == null) { result.error("usb_not_found", "USB printer not connected", null); return@setMethodCallHandler }
-                    if (usb.hasPermission(dev)) send(usb, dev, bytes, result)
-                    else askPermission(usb, dev) { ok -> if (ok) send(usb, dev, bytes, result) else result.error("usb_denied", "USB permission denied", null) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qassa/escpos").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "list" -> result.success(when (call.argument<String>("link")) {
+                        "bluetooth" -> bluetoothPrinters()
+                        "usb" -> usbPrinters()
+                        else -> emptyList<Map<String, Any>>()
+                    })
+                    "print" -> {
+                        val link = call.argument<String>("link")!!
+                        val address = call.argument<String>("address")!!
+                        val bytes = call.argument<ByteArray>("bytes")!!
+                        when (link) {
+                            "network" -> {
+                                val parts = address.split(":")
+                                send(TcpConnection(parts[0], parts.getOrNull(1)?.toIntOrNull() ?: 9100, 5000), bytes, result)
+                            }
+                            "bluetooth" -> {
+                                val c = bluetoothConnection(address)
+                                if (c == null) result.error("bluetooth_not_paired", "Printer not paired", null) else send(c, bytes, result)
+                            }
+                            "usb" -> {
+                                val usb = getSystemService(Context.USB_SERVICE) as UsbManager
+                                val ids = address.split(":").map { it.toInt() }
+                                val dev = usb.deviceList.values.firstOrNull { it.vendorId == ids[0] && it.productId == ids[1] }
+                                when {
+                                    dev == null -> result.error("usb_not_found", "USB printer not connected", null)
+                                    usb.hasPermission(dev) -> send(UsbConnection(usb, dev), bytes, result)
+                                    else -> askUsbPermission(usb, dev) { ok ->
+                                        if (ok) send(UsbConnection(usb, dev), bytes, result) else result.error("usb_denied", "USB permission denied", null)
+                                    }
+                                }
+                            }
+                            else -> result.error("link_unknown", link, null)
+                        }
+                    }
+                    else -> result.notImplemented()
                 }
-                else -> result.notImplemented()
+            } catch (e: SecurityException) {
+                result.error("bluetooth_permission", e.message, null)
             }
         }
     }
 
-    private fun outEndpoint(d: UsbDevice): Pair<UsbInterface, UsbEndpoint>? {
-        for (i in 0 until d.interfaceCount) {
-            val itf = d.getInterface(i)
-            for (e in 0 until itf.endpointCount) {
-                val ep = itf.getEndpoint(e)
-                if (ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_OUT &&
-                    (itf.interfaceClass == UsbConstants.USB_CLASS_PRINTER || itf.interfaceClass == UsbConstants.USB_CLASS_VENDOR_SPEC)) return itf to ep
-            }
-        }
-        return null
+    /** Paired Bluetooth devices (printers report various device classes, so all paired devices are offered). */
+    private fun bluetoothPrinters(): List<Map<String, Any>> =
+        (BluetoothConnections().list ?: emptyArray()).map { mapOf("name" to (it.device.name ?: it.device.address), "address" to it.device.address) }
+
+    private fun bluetoothConnection(address: String): BluetoothConnection? {
+        val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter ?: return null
+        val dev = adapter.bondedDevices?.firstOrNull { it.address == address } ?: return null
+        return BluetoothConnection(dev)
     }
 
-    private fun send(usb: UsbManager, dev: UsbDevice, bytes: ByteArray, result: MethodChannel.Result) {
-        val (itf, ep) = outEndpoint(dev) ?: run { result.error("usb_no_endpoint", "Not a printer", null); return }
-        val conn = usb.openDevice(dev) ?: run { result.error("usb_open_failed", "Cannot open the printer", null); return }
+    private fun usbPrinters(): List<Map<String, Any>> =
+        (UsbPrintersConnections(this).list ?: emptyArray()).map {
+            val d = it.device
+            mapOf("name" to (d.productName ?: d.deviceName), "vendorId" to d.vendorId, "productId" to d.productId)
+        }
+
+    /** Connect, write, send (the library waits for the printer to take the bytes), disconnect — off the UI thread. */
+    private fun send(conn: DeviceConnection, bytes: ByteArray, result: MethodChannel.Result) {
         Thread {
             try {
-                conn.claimInterface(itf, true)
-                var off = 0
-                while (off < bytes.size) {
-                    val n = minOf(16384, bytes.size - off)
-                    val sent = conn.bulkTransfer(ep, bytes, off, n, 5000)
-                    if (sent <= 0) throw RuntimeException("usb_write_failed")
-                    off += sent
-                }
+                conn.connect()
+                conn.write(bytes)
+                conn.send()
                 runOnUiThread { result.success(true) }
             } catch (e: Exception) {
-                runOnUiThread { result.error("usb_write_failed", e.message, null) }
+                runOnUiThread { result.error("print_failed", e.message ?: e.javaClass.simpleName, null) }
             } finally {
-                conn.releaseInterface(itf); conn.close()
+                try { conn.disconnect() } catch (_: Exception) {}
             }
         }.start()
     }
 
-    private fun askPermission(usb: UsbManager, dev: UsbDevice, done: (Boolean) -> Unit) {
+    private fun askUsbPermission(usb: UsbManager, dev: UsbDevice, done: (Boolean) -> Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
-                if (i.action != action) return
+                if (i.action != usbAction) return
                 unregisterReceiver(this)
                 done(i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
             }
         }
-        val filter = IntentFilter(action)
+        val filter = IntentFilter(usbAction)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(receiver, filter)
         val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-        usb.requestPermission(dev, PendingIntent.getBroadcast(this, 0, Intent(action).setPackage(packageName), flags))
+        usb.requestPermission(dev, PendingIntent.getBroadcast(this, 0, Intent(usbAction).setPackage(packageName), flags))
     }
 }
