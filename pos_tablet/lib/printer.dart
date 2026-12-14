@@ -46,21 +46,21 @@ class PrinterSettings {
 
 /// One line of the receipt, as the web till describes it:
 /// {"k":"c","t":"text","b":true} centred · {"k":"r","l":"label","r":"amount","b":false} two columns · {"k":"hr"} rule.
-class Row {
-  Row(this.kind, {this.text = '', this.left = '', this.right = '', this.bold = false, this.small = false});
+class PRow {
+  PRow(this.kind, {this.text = '', this.left = '', this.right = '', this.bold = false, this.small = false});
   final String kind;
   final String text, left, right;
   final bool bold, small;
 
-  factory Row.fromJson(Map<String, dynamic> j) => Row(j['k'] as String? ?? 'c',
+  factory PRow.fromJson(Map<String, dynamic> j) => PRow(j['k'] as String? ?? 'c',
       text: j['t'] as String? ?? '', left: j['l'] as String? ?? '', right: j['r'] as String? ?? '',
       bold: j['b'] == true, small: j['s'] == true);
 }
 
-List<Row> parseRows(String json) {
+List<PRow> parseRows(String json) {
   final d = jsonDecode(json);
   final rows = (d is Map ? d['rows'] : d) as List;
-  return rows.map((r) => Row.fromJson(Map<String, dynamic>.from(r as Map))).toList();
+  return rows.map((r) => PRow.fromJson(Map<String, dynamic>.from(r as Map))).toList();
 }
 
 TextPainter _tp(String s, double size, bool bold, TextDirection dir, double maxW, TextAlign align) {
@@ -75,7 +75,7 @@ TextPainter _tp(String s, double size, bool bold, TextDirection dir, double maxW
 bool _rtl(String s) => RegExp(r'[؀-ۿ]').hasMatch(s);
 
 /// Draw the rows as a black-on-white image exactly [width] dots wide.
-Future<ui.Image> renderRows(List<Row> rows, int width) async {
+Future<ui.Image> renderRows(List<PRow> rows, int width) async {
   final w = width.toDouble();
   const pad = 6.0;
   final base = width <= 384 ? 20.0 : 26.0;
@@ -173,7 +173,7 @@ Future<void> sendBytes(PrinterSettings s, Uint8List bytes) async {
   }
 }
 
-Future<void> printRows(PrinterSettings s, List<Row> rows) async {
+Future<void> printRows(PrinterSettings s, List<PRow> rows) async {
   final img = await renderRows(rows, s.dots);
   await sendBytes(s, await escposFromImage(img, cut: s.cut));
 }
@@ -184,15 +184,15 @@ Future<List<Map<String, dynamic>>> usbPrinters() async {
   return r.map((e) => Map<String, dynamic>.from(e as Map)).toList();
 }
 
-List<Row> testRows() => [
-      Row('c', text: 'قصّة POS', bold: true),
-      Row('c', text: 'صفحة تجريبية · Test page', small: true),
-      Row('hr'),
-      Row('r', left: 'قص شعر أطفال', right: '4.500 د.ك'),
-      Row('r', left: 'قصة + غسيل', right: '6.000 د.ك'),
-      Row('hr'),
-      Row('r', left: 'الإجمالي', right: '10.500 د.ك', bold: true),
-      Row('c', text: 'شكراً لزيارتكم · Thank you', small: true),
+List<PRow> testRows() => [
+      PRow('c', text: 'قصّة POS', bold: true),
+      PRow('c', text: 'صفحة تجريبية · Test page', small: true),
+      PRow('hr'),
+      PRow('r', left: 'قص شعر أطفال', right: '4.500 د.ك'),
+      PRow('r', left: 'قصة + غسيل', right: '6.000 د.ك'),
+      PRow('hr'),
+      PRow('r', left: 'الإجمالي', right: '10.500 د.ك', bold: true),
+      PRow('c', text: 'شكراً لزيارتكم · Thank you', small: true),
     ];
 
 Future<List<(String, String)>> bluetoothPrinters() async {

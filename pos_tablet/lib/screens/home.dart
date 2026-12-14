@@ -1,0 +1,96 @@
+// The app's frame: a side rail (till, shift, invoices, settings), the salon and branch, and sign-out.
+import 'package:flutter/material.dart';
+
+import '../l10n.dart';
+import '../state.dart';
+import 'invoices.dart';
+import 'pos.dart';
+import 'printer.dart';
+import 'shift.dart';
+
+class Home extends StatefulWidget {
+  const Home({super.key, required this.app, required this.onSignedOut, required this.onChangeSalon});
+  final AppState app;
+  final VoidCallback onSignedOut;
+  final VoidCallback onChangeSalon;
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  int tab = 0;
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.app;
+    return ListenableBuilder(
+      listenable: a,
+      builder: (context, _) => Scaffold(
+        body: SafeArea(
+          child: Row(children: [
+            NavigationRail(
+              selectedIndex: tab,
+              onDestinationSelected: (i) => setState(() => tab = i),
+              labelType: NavigationRailLabelType.all,
+              backgroundColor: Colors.white,
+              leading: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Image.asset('assets/logo.png', height: 44)),
+              trailing: Expanded(child: Align(alignment: Alignment.bottomCenter, child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: IconButton(tooltip: tr('logout'), icon: const Icon(Icons.logout), onPressed: () async { await a.logout(); widget.onSignedOut(); }),
+              ))),
+              destinations: [
+                NavigationRailDestination(icon: const Icon(Icons.point_of_sale_outlined), selectedIcon: const Icon(Icons.point_of_sale), label: Text(tr('pos'))),
+                NavigationRailDestination(
+                    icon: Badge(isLabelVisible: a.shift == null, backgroundColor: Colors.red, child: const Icon(Icons.lock_clock_outlined)),
+                    selectedIcon: const Icon(Icons.lock_clock), label: Text(tr('shift'))),
+                NavigationRailDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: Text(tr('invoices'))),
+                NavigationRailDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: Text(tr('settings'))),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: Column(children: [
+              _TopBar(app: a),
+              Expanded(child: a.loading && a.services.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : IndexedStack(index: tab, children: [
+                      PosScreen(app: a, goShift: () => setState(() => tab = 1)),
+                      ShiftScreen(app: a),
+                      InvoicesScreen(app: a),
+                      PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon),
+                    ])),
+            ])),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.app});
+  final AppState app;
+  @override
+  Widget build(BuildContext context) => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          Text(app.salonName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 16),
+          if (app.branches.length > 1)
+            DropdownButton<int>(
+              value: app.branch?['id'] as int?,
+              underline: const SizedBox(),
+              items: app.branches.map((b) => DropdownMenuItem(value: b['id'] as int, child: Text(app.name(b)))).toList(),
+              onChanged: (id) => app.setBranch(app.branches.firstWhere((b) => b['id'] == id)),
+            )
+          else
+            Text(app.name(app.branch ?? {}), style: const TextStyle(color: Colors.black54)),
+          const Spacer(),
+          if (app.shift == null)
+            Chip(avatar: const Icon(Icons.lock, color: Colors.red, size: 18), label: Text(tr('shiftClosed').split('—').first.trim()))
+          else
+            Chip(avatar: const Icon(Icons.lock_open, color: Color(0xFF067C44), size: 18), label: Text(tr('shiftOpen'))),
+          const SizedBox(width: 8),
+          Text('${app.me?['full_name'] ?? ''}', style: const TextStyle(color: Colors.black54)),
+        ]),
+      );
+}

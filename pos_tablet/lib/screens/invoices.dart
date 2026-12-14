@@ -1,0 +1,127 @@
+// Today's invoices of the branch (or another day): open one to see it and reprint its receipt.
+import 'package:flutter/material.dart';
+
+import '../l10n.dart';
+import '../printer.dart';
+import '../receipts.dart';
+import '../state.dart';
+
+class InvoicesScreen extends StatefulWidget {
+  const InvoicesScreen({super.key, required this.app});
+  final AppState app;
+  @override
+  State<InvoicesScreen> createState() => _InvoicesScreenState();
+}
+
+class _InvoicesScreenState extends State<InvoicesScreen> {
+  AppState get a => widget.app;
+  DateTime day = DateTime.now().toUtc().add(const Duration(hours: 3 - 4)); // Kuwait business day starts 04:00
+  List<J> rows = [];
+  bool loading = false;
+  String? error;
+
+  String get iso => '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (a.branch == null) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final r = asList(await a.api.get('/pos/invoices?branch_id=${a.branch!['id']}&date=$iso'));
+      setState(() => rows = r);
+    } catch (e) {
+      setState(() => error = errText(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _open(J row) async {
+    try {
+      final inv = asJ(await a.api.get('/pos/invoices/${row['id']}'));
+      if (!mounted) return;
+      final lines = invoiceRows(a, inv);
+      showDialog<void>(context: context, builder: (d) => AlertDialog(
+        title: Text('${inv['number']}'),
+        content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final r in lines)
+            if (r.kind == 'hr') const Divider()
+            else if (r.kind == 'r') Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [
+              Expanded(child: Text(r.left, style: TextStyle(fontWeight: r.bold ? FontWeight.w800 : FontWeight.w400))),
+              Text(r.right, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: r.bold ? FontWeight.w800 : FontWeight.w500)),
+            ]))
+            else Text(r.text, textAlign: TextAlign.center, style: TextStyle(fontWeight: r.bold ? FontWeight.w800 : FontWeight.w400, fontSize: r.small ? 12 : 14)),
+        ]))),
+        actions: [
+          OutlinedButton.icon(onPressed: () async {
+            try {
+              final s = await PrinterSettings.load();
+              if (s.link == Link.none) throw PrinterError(tr('noPrinter'));
+              await printRows(s, lines);
+            } catch (e) {
+              if (d.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('printFailed')}: $e')));
+            }
+          }, icon: const Icon(Icons.print), label: Text(tr('print'))),
+          FilledButton(onPressed: () => Navigator.pop(d), child: Text(tr('done'))),
+        ],
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errText(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sum = rows.fold<double>(0, (s, r) => s + (double.tryParse('${r['total']}') ?? 0));
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Text(tr('invoices'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.calendar_month),
+            label: Text(iso, textDirection: TextDirection.ltr),
+            onPressed: () async {
+              final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2024), lastDate: DateTime.now().add(const Duration(days: 1)));
+              if (d != null) { day = d; _load(); }
+            },
+          ),
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+        ]),
+      ),
+      if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+      Expanded(
+        child: loading
+            ? const Center(child: CircularProgressIndicator())
+            : rows.isEmpty
+                ? Center(child: Text(tr('empty')))
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (_, i) {
+                      final r = rows[i];
+                      final paid = asJ(r['state'] ?? {})['balance'] == '0.000';
+                      return Card(child: ListTile(
+                        onTap: () => _open(r),
+                        title: Text('${r['number']} · ${'${r['beneficiary_name'] ?? ''}'.isNotEmpty ? r['beneficiary_name'] : (r['customer_name'] ?? '—')}'),
+                        subtitle: Text(when(r['issued_at'] as String?)),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(kwd(r['total']), textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(width: 10),
+                          Chip(label: Text(paid ? tr('paid') : tr('unpaid')), backgroundColor: paid ? const Color(0xFFDDF6E8) : const Color(0xFFFFF2D6)),
+                        ]),
+                      ));
+                    },
+                  ),
+      ),
+      Padding(padding: const EdgeInsets.all(12), child: Text('${rows.length} · ${kwd(sum.toStringAsFixed(3))}', style: const TextStyle(fontWeight: FontWeight.w700))),
+    ]);
+  }
+}

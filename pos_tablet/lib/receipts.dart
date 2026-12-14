@@ -1,0 +1,84 @@
+// Receipts and shift reports as printer rows (the same layout as the web till's printed receipt).
+import 'package:intl/intl.dart';
+
+import 'l10n.dart';
+import 'printer.dart';
+import 'state.dart';
+
+String kwd(dynamic v) => '${NumberFormat('#,##0.000').format(double.tryParse('$v') ?? 0)} ${isAr ? 'د.ك' : 'KWD'}';
+
+String when(String? iso) {
+  if (iso == null) return '—';
+  final d = DateTime.parse(iso).toUtc().add(const Duration(hours: 3)); // Kuwait
+  return DateFormat('dd/MM/yyyy HH:mm').format(d);
+}
+
+String method(String m) => tr('m_$m');
+
+List<PRow> invoiceRows(AppState s, J inv) {
+  final set = s.salonSettings ?? {};
+  final showStaff = set['show_staff_on_receipt'] != false;
+  final rows = <PRow>[
+    PRow('c', text: s.salonName, bold: true),
+    PRow('c', text: s.name(s.branch ?? {})),
+    if ((set['receipt_header_ar'] ?? '') != '') PRow('c', text: '${set['receipt_header_ar']}', small: true),
+    PRow('c', text: '${inv['number']} · ${when(inv['issued_at'] as String?)}', small: true),
+    PRow('hr'),
+  ];
+  for (final l in asList(inv['lines'])) {
+    final qty = (l['qty'] as num?) ?? 1;
+    var label = '${qty > 1 ? '$qty× ' : ''}${s.lang == 'en' && '${l['name_en']}'.isNotEmpty ? l['name_en'] : l['name_ar']}';
+    if (showStaff && '${l['staff_name_ar'] ?? ''}'.isNotEmpty) label += ' · ${s.lang == 'en' ? l['staff_name_en'] : l['staff_name_ar']}';
+    rows.add(PRow('r', left: label, right: kwd(l['line_total'])));
+  }
+  rows.add(PRow('hr'));
+  if (inv['discount_total'] != '0.000') rows.add(PRow('r', left: tr('discount'), right: '-${kwd(inv['discount_total'])}'));
+  rows.add(PRow('r', left: tr('total'), right: kwd(inv['total']), bold: true));
+  if (inv['tip'] != null && inv['tip'] != '0.000') rows.add(PRow('r', left: tr('tip'), right: kwd(inv['tip'])));
+  for (final p in asList(inv['payments'])) {
+    final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
+    rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${method(p['method'] as String)}$ref', right: kwd(p['amount'])));
+  }
+  final bal = asJ(inv['state'] ?? {})['balance'];
+  if (bal != null && bal != '0.000') rows.add(PRow('r', left: tr('balance'), right: kwd(bal), bold: true));
+  rows.add(PRow('hr'));
+  final who = '${inv['beneficiary_name'] ?? ''}'.isNotEmpty ? inv['beneficiary_name'] : inv['customer_name'];
+  if ('${who ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '$who${'${inv['customer_phone'] ?? ''}'.isNotEmpty ? ' · +${inv['customer_phone']}' : ''}', small: true));
+  if ('${set['commercial_registration'] ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '${tr('cr')} ${set['commercial_registration']}', small: true));
+  final footer = s.lang == 'en' ? set['receipt_footer_en'] : set['receipt_footer_ar'];
+  rows.add(PRow('c', text: '${footer ?? ''}'.isNotEmpty ? '$footer' : tr('thanks'), small: true));
+  return rows;
+}
+
+List<PRow> shiftRows(AppState s, J r) => [
+      PRow('c', text: s.salonName, bold: true),
+      PRow('c', text: '${s.lang == 'en' ? r['branch_en'] : r['branch']}'),
+      PRow('c', text: tr('shiftReport'), bold: true),
+      PRow('c', text: '${when(r['opened_at'] as String?)} → ${when(r['closed_at'] as String?)}', small: true),
+      PRow('hr'),
+      PRow('r', left: tr('sales'), right: kwd(r['sales_total']), bold: true),
+      PRow('r', left: tr('invoicesN'), right: '${r['invoices']}'),
+      PRow('r', left: tr('transactions'), right: '${r['transactions']}'),
+      if (r['discounts'] != '0.000') PRow('r', left: tr('discount'), right: kwd(r['discounts'])),
+      if (r['tips'] != '0.000') PRow('r', left: tr('tip'), right: kwd(r['tips'])),
+      if ((r['returns_count'] as int? ?? 0) > 0) PRow('r', left: '${tr('returns')} (${r['returns_count']})', right: '-${kwd(r['returns_total'])}'),
+      PRow('hr'),
+      PRow('c', text: tr('byMethod'), bold: true, small: true),
+      for (final p in asList(r['payments'])) PRow('r', left: '${method(p['method'] as String)} (${p['count']})', right: kwd(p['net'])),
+      PRow('hr'),
+      PRow('r', left: tr('float'), right: kwd(r['opening_float'])),
+      if (r['expected_cash'] != null) PRow('r', left: tr('expected'), right: kwd(r['expected_cash'])),
+      if (r['counted_cash'] != null) PRow('r', left: tr('counted'), right: kwd(r['counted_cash'])),
+      if (r['variance'] != null && r['variance'] != '0.000') PRow('r', left: tr('variance'), right: kwd(r['variance']), bold: true),
+      PRow('hr'),
+      PRow('c', text: tr('staffSales'), bold: true, small: true),
+      for (final st in asList(r['staff_detail'])) ...[
+        PRow('r', left: '${s.lang == 'en' ? st['name_en'] : st['name_ar']}', right: '${st['count']} ${tr('salesN')}', bold: true),
+        for (final x in asList(st['sales']))
+          PRow('r', left: '${when(x['at'] as String?).split(' ').last} · ${'${x['invoice']}'.replaceFirst(RegExp(r'^INV-\d{4}-0*'), '#')} · ${x['method'] == 'split' ? tr('split') : x['method'] == 'credit' ? tr('credit') : method(x['method'] as String)}',
+              right: kwd(x['amount']), small: true),
+        PRow('r', left: tr('total'), right: kwd(st['total'])),
+      ],
+      PRow('hr'),
+      PRow('c', text: '${tr('printedAt')} ${when(DateTime.now().toUtc().toIso8601String())}', small: true),
+    ];
