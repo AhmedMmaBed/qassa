@@ -112,7 +112,7 @@ class _SalonSetupState extends State<SalonSetup> {
                 Text(tr('enterSalon'), textAlign: TextAlign.center),
                 const SizedBox(height: 20),
                 TextField(controller: c, textDirection: TextDirection.ltr, keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(hintText: 'my-salon.kuw1.com')),
+                    decoration: const InputDecoration(hintText: 'cut', suffixText: '.kuw1.com', suffixStyle: TextStyle(fontSize: 18, color: Colors.black54))),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () async {
