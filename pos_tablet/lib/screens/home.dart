@@ -29,8 +29,10 @@ class _HomeState extends State<Home> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdate(context));
     // every 30 seconds: send receipts kept while offline (and notice when the connection is back)
+    var ticks = 0;
     _sync = Timer.periodic(const Duration(seconds: 30), (_) {
       final a = widget.app;
+      if (++ticks % 4 == 0 && !a.offline) a.refreshSettings(); // dashboard changes reach the till within ~2 minutes
       if (a.pending > 0 || a.offline) a.syncNow().then((_) { if (!a.offline) a.refreshShift(); });
     });
   }

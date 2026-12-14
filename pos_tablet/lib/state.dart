@@ -170,6 +170,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads the receipt / payment settings so changes made on the dashboard reach this till
+  /// without signing in again. Silent: keeps the last copy when offline.
+  Future<void> refreshSettings() async {
+    try {
+      salonSettings = asJ(await cget('/salon-settings'));
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<void> setBranch(J b) async {
     branch = b;
     (await SharedPreferences.getInstance()).setInt('branch:${api.host}', b['id'] as int);

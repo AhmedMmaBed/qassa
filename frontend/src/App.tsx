@@ -194,6 +194,7 @@ function TenantApp() {
   const { membership: m, can } = useAuth()
   const membership = m!
   const { company, branch } = useBranch()
+  const loc = useLocation()
   const canCo = !!membership.all_branches && can('pos.invoices.view')
   const today = new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
   const appts = useQuery({ enabled: !company && !!branch && can('booking.view'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
@@ -267,10 +268,14 @@ function TenantApp() {
     ] as [string, NavItem[]][]),
   ]
   const home = company ? '/company' : '/home'
+  // a page typed into the address bar that this person may not open: back to their home page
+  const here = groups.flatMap(([, items]) => items).filter((x) => x.path === loc.pathname)
+  const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/cash': 'cash.session.open', '/inventory': 'inventory.view' }
+  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname]))
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   return (
     <Shell biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups}>
-      <Routes>
+      {blocked ? <Navigate to={home} replace /> : <Routes>
         <Route path="/pos" element={<TillRoute />} />
         <Route path="/offline-receipts" element={<OfflineReceipts />} />
         <Route path="/bookings" element={<Bookings />} />
@@ -303,7 +308,7 @@ function TenantApp() {
         <Route path="/accounting/settlements" element={<Settlements />} />
         <Route path="/accounting/periods" element={<Periods />} />
         <Route path="*" element={<Navigate to={home} replace />} />
-      </Routes>
+      </Routes>}
     </Shell>
   )
 }
