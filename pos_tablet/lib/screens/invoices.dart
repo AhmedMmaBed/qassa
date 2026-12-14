@@ -5,6 +5,7 @@ import '../l10n.dart';
 import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../whatsapp.dart';
 
 class InvoicesScreen extends StatefulWidget {
   const InvoicesScreen({super.key, required this.app});
@@ -58,6 +59,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             else Text(r.text, textAlign: TextAlign.center, style: TextStyle(fontWeight: r.bold ? FontWeight.w800 : FontWeight.w400, fontSize: r.small ? 12 : 14)),
         ]))),
         actions: [
+          OutlinedButton.icon(onPressed: () => sendWhatsApp(context, a, inv), icon: const Icon(Icons.chat), label: Text(tr('whatsapp'))),
           OutlinedButton.icon(onPressed: () async {
             try {
               final s = await PrinterSettings.load();

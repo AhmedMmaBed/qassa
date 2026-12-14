@@ -1596,7 +1596,9 @@
     "pwCurrent": "Current password",
     "pwNew": "New password",
     "pwAgain": "New password again",
-    "pwChanged": "Your password was changed."
+    "pwChanged": "Your password was changed.",
+    "knetRef": "KNET approval number",
+    "knetRefHelp": "On: the till asks for the approval number with every KNET payment. Off: the field is hidden."
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",

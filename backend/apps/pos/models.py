@@ -168,7 +168,8 @@ class Payment(TenantScopedModel):
             models.UniqueConstraint(fields=["tenant", "id"], name="uniq_payment_tenant_id"),
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_positive"),
             models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="cash_needs_session"),
-            models.CheckConstraint(condition=Q(method="cash") | ~Q(reference=""), name="noncash_needs_reference"),
+            # KNET may come without an approval number when the salon turned it off (SalonSettings.knet_reference)
+            models.CheckConstraint(condition=Q(method__in=["cash", "knet"]) | ~Q(reference=""), name="noncash_needs_reference"),
         ]
 
 

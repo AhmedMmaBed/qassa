@@ -70,7 +70,9 @@ export default function POS() {
   const [tip, setTip] = useState('')
   const [tipStaff, setTipStaff] = useState<number | null>(null)
   // salon setting: staff picked once for the whole invoice instead of on every service line
-  const perInvoice = useSalonSettings().data?.staff_assignment === 'invoice'
+  const salonSet = useSalonSettings().data
+  const perInvoice = salonSet?.staff_assignment === 'invoice'
+  const knetRef = salonSet?.knet_reference !== false
   useEffect(() => { document.body.classList.add('till'); return () => document.body.classList.remove('till') }, [])   // fits the window
   const [invStaff, setInvStaff] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('cash')
@@ -304,7 +306,7 @@ export default function POS() {
             <label className="field">{t('pos.m.cash')}<input className="input" dir="ltr" inputMode="decimal" value={split.cash} onChange={(e) => setSplit({ ...split, cash: e.target.value })} /></label>
             <label className="field">{t('pos.m.knet')}<input className="input" dir="ltr" inputMode="decimal" value={split.card} onChange={(e) => setSplit({ ...split, card: e.target.value })} /></label>
           </div>}
-          {(mode === 'knet' || mode === 'transfer' || (mode === 'split' && safeFils(split.card) > 0n)) && total > 0n &&
+          {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n)))) && total > 0n &&
             <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : 'pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
           {mode === 'credit' && <>
             <div className="small muted">{t('pos.creditHelp')}</div>

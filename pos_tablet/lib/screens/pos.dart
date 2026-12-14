@@ -10,6 +10,7 @@ import '../l10n.dart';
 import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../whatsapp.dart';
 
 class Line {
   Line({required this.kind, required this.item, this.staffId, this.openPrice = false});
@@ -112,12 +113,14 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
+  bool get knetRef => a.salonSettings?['knet_reference'] != false;
+
   String? get blocker {
     if (a.shift == null) return 'no_open_session';
     if (lines.isEmpty) return '';
     if (pricesMissing) return 'price_required';
     if (quote == null || quoting) return '';
-    if ((mode == 'knet' || mode == 'transfer' || (mode == 'split' && fils(knetPart.text) > 0)) && ref.text.trim().isEmpty) return 'payment_reference_required';
+    if ((mode == 'transfer' || (knetRef && (mode == 'knet' || (mode == 'split' && fils(knetPart.text) > 0)))) && ref.text.trim().isEmpty) return 'payment_reference_required';
     if (mode == 'split' && fils(cashPart.text) + fils(knetPart.text) != total) return 'split';
     if (tipF > 0 && (tipStaff ?? invStaff) == null) return 'tip';
     return null;
@@ -227,6 +230,7 @@ class _PosScreenState extends State<PosScreen> {
             if (changeDue > 0) _kv(tr('change'), kwd(kd(changeDue)), bold: true, color: const Color(0xFF067C44)),
           ])),
           actions: [
+            OutlinedButton.icon(onPressed: () => sendWhatsApp(context, a, inv), icon: const Icon(Icons.chat), label: Text(tr('whatsapp'))),
             OutlinedButton.icon(onPressed: () => _print(inv), icon: const Icon(Icons.print), label: Text(tr('print'))),
             FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('done'))),
           ],
@@ -484,7 +488,7 @@ class _PosScreenState extends State<PosScreen> {
           Expanded(child: TextField(controller: knetPart, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('knetPart')))),
         ]),
-      if (mode == 'knet' || mode == 'transfer' || mode == 'split') ...[
+      if (mode == 'transfer' || (knetRef && (mode == 'knet' || mode == 'split'))) ...[
         const SizedBox(height: 8),
         TextField(controller: ref, textDirection: TextDirection.ltr, onChanged: (_) => setState(() {}),
             decoration: InputDecoration(labelText: mode == 'transfer' ? tr('transferRef') : tr('approval'))),

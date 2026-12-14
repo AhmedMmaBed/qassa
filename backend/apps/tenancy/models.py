@@ -152,6 +152,8 @@ class SalonSettings(TenantScopedModel):
     show_staff_on_receipt = models.BooleanField(default=True)
     # who did the work: chosen on each service line, or once for the whole invoice (applied to every service line)
     staff_assignment = models.CharField(max_length=10, choices=[("line", "Per service line"), ("invoice", "Once per invoice")], default="line")
+    # KNET approval number at the till: asked and required, or not asked at all
+    knet_reference = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(TenantScopedModel.Meta):

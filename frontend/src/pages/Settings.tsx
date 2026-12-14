@@ -11,7 +11,7 @@ import { Head, Icon, useToast } from '../components/ui'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { receipt_header_ar: string; receipt_footer_ar: string; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice' }
+export type SalonSettings = { receipt_header_ar: string; receipt_footer_ar: string; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
 
 /** Salon settings (reference v-set) in the reference's tabs. Settings that live on their own screens (branches and hours,
@@ -58,6 +58,7 @@ export default function Settings() {
         <label className="field">{t('set.footerAr')}<input className="input" disabled={!manage} value={f.receipt_footer_ar} onChange={(e) => setF({ ...f, receipt_footer_ar: e.target.value })} placeholder={t('inv.thanks')} /></label>
         <label className="field">{t('set.footerEn')}<input className="input" dir="ltr" disabled={!manage} value={f.receipt_footer_en} onChange={(e) => setF({ ...f, receipt_footer_en: e.target.value })} placeholder="Thank you for visiting" /></label>
         <label className="chk"><span>{t('set.showStaff')}</span><input type="checkbox" className="sw" disabled={!manage} checked={f.show_staff_on_receipt} onChange={(e) => setF({ ...f, show_staff_on_receipt: e.target.checked })} /></label>
+        <label className="chk"><span>{t('set.knetRef')}<small>{t('set.knetRefHelp')}</small></span><input type="checkbox" className="sw" disabled={!manage} checked={f.knet_reference !== false} onChange={(e) => setF({ ...f, knet_reference: e.target.checked })} /></label>
         {save}
       </div>}
       {tab === 'tax' && f && <div className="card" style={{ maxWidth: 620 }}>

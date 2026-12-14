@@ -51,7 +51,8 @@ def _salon_receipt() -> dict:
     """Salon settings the offline till needs: how staff is picked, and whether the receipt names them."""
     from apps.tenancy.models import SalonSettings
     s = SalonSettings.objects.first()
-    return {"staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True}
+    return {"staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True,
+            "knet_reference": s.knet_reference if s else True}
 
 def canonical(payload: dict) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()

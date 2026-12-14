@@ -191,6 +191,10 @@ def test_example_3_mixed_cash_and_knet(salon):
     # card without an approval code is refused
     r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "knet", "amount": "5.000"}], key="k2")
     assert r.status_code == 422 and r.json()["error"]["code"] == "payment_reference_required"
+    # the salon can turn the approval number off: then KNET is accepted without it (transfer still needs one)
+    assert client_for(s["owner"], s["t"]).patch("/api/v1/salon-settings", {"knet_reference": False}, format="json").json()["knet_reference"] is False
+    r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "knet", "amount": "5.000"}], key="k3")
+    assert r.status_code == 201, r.content
 
 
 def test_example_4_credit_sale_then_collection(salon):

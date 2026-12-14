@@ -159,6 +159,12 @@ def invoice_state(inv: Invoice) -> dict:
             "refundable": paid}
 
 
+def _knet_reference_required() -> bool:
+    from apps.tenancy.models import SalonSettings
+    s = SalonSettings.objects.first()
+    return s.knet_reference if s else True
+
+
 def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, offline=None, at_checkout=False):
     created = []
     for p in payments:
@@ -167,7 +173,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
             continue
         if p.method not in Payment.Method.values or p.method in {Payment.Method.ONLINE, Payment.Method.DEPOSIT}:   # only the system records these
             raise DomainError(code="payment_method_unknown")
-        if p.method != "cash" and not p.reference.strip():
+        if p.method != "cash" and not p.reference.strip() and (p.method != "knet" or _knet_reference_required()):
             raise DomainError(code="payment_reference_required", details={"method": p.method})
         session = None
         if p.method == "cash":
@@ -506,7 +512,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             amount = money(refund.amount)
             if amount > owed_back:
                 raise DomainError(code="refund_exceeds_paid", details={"max": str(max(owed_back, ZERO))})
-            if refund.method != "cash" and not refund.reference.strip():
+            if refund.method != "cash" and not refund.reference.strip() and (refund.method != "knet" or _knet_reference_required()):
                 raise DomainError(code="payment_reference_required")
             session = None
             if refund.method == "cash":

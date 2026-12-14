@@ -58,7 +58,7 @@ export default function OfflinePOS() {
   const overLimit = lines.some((l) => !l.redeem_package_id && safeFils(l.discount) * 100n > toFils(l.unit_price) * BigInt(l.qty) * BigInt(Math.round(maxDisc)))
   const problems = [...(b.shift_open === false ? ['no_open_session'] : []), ...(lines.some((l) => l.open && !(Number(l.unit_price) > 0)) ? ['price_required'] : []), ...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
     ...(tipF > 0n && !tipStaff ? ['tip_needs_staff'] : []), ...(lines.some((l) => l.kind === 'package') && !customer ? ['package_needs_customer'] : []),
-    ...(mode === 'knet' && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
+    ...(mode === 'knet' && b.knet_reference !== false && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
   const reset = () => { setLines([]); setInvStaff(null); setCustId(null); setBenId(null); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null); setRef(''); setTendered(''); setErr('') }
   const sell = async () => {
     setBusy(true); setErr('')
@@ -169,7 +169,7 @@ export default function OfflinePOS() {
           {mode === 'cash' ? <>
             <label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
             {change !== null && change >= 0n && <div className="tot"><span className="muted">{t('pos.change')}</span><b className="money">{formatKWD(fromFils(change), lang)}</b></div>}
-          </> : <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
+          </> : b.knet_reference === false ? null : <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
           {problems.map((p) => <div className="notice bad" key={p}>{t(`errors.${p}`)}</div>)}
           {err && <div className="notice bad">{err}</div>}
           <button className="btn brand lg" disabled={!lines.length || busy || problems.length > 0 || tot.total < 0n} onClick={sell}>{busy ? t('common.loading') : t('off.sell')}</button>
