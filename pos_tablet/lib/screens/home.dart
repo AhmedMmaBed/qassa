@@ -57,7 +57,7 @@ class _HomeState extends State<Home> {
               trailing: Expanded(child: Align(alignment: Alignment.bottomCenter, child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
                   IconButton(tooltip: tr('switchUser'), icon: const Icon(Icons.switch_account_outlined), onPressed: widget.onLock),
                   IconButton(tooltip: tr('checkUpdate'), icon: const Icon(Icons.system_update), onPressed: () => checkUpdate(context, quiet: false)),
                   ValueListenableBuilder(valueListenable: appVersion, builder: (_, v, __) => Text('v$v', style: const TextStyle(fontSize: 11, color: Colors.black54))),

@@ -35,9 +35,9 @@ class Keypad extends StatelessWidget {
 
 /// Tap your name, then your PIN.
 class PinLoginScreen extends StatefulWidget {
-  const PinLoginScreen({super.key, required this.app, required this.onSignedIn, required this.onEmail});
+  const PinLoginScreen({super.key, required this.app, required this.onSignedIn, required this.onEmail, required this.onChangeSalon});
   final AppState app;
-  final VoidCallback onSignedIn, onEmail;
+  final VoidCallback onSignedIn, onEmail, onChangeSalon;
   @override
   State<PinLoginScreen> createState() => _PinLoginState();
 }
@@ -87,7 +87,7 @@ class _PinLoginState extends State<PinLoginScreen> {
         Row(children: [
           Image.asset('assets/logo.png', height: 48),
           const Spacer(),
-          TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي')),
+          TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي')),
         ]),
         const SizedBox(height: 16),
         if (s == null) const CircularProgressIndicator()
@@ -111,6 +111,7 @@ class _PinLoginState extends State<PinLoginScreen> {
         ],
         const SizedBox(height: 16),
         TextButton.icon(onPressed: widget.onEmail, icon: const Icon(Icons.mail_outline), label: Text(tr('signInEmail'))),
+        TextButton(onPressed: widget.onChangeSalon, child: Text('${tr('changeSalon')} · ${widget.app.api.host}')),
       ]),
     )))));
   }

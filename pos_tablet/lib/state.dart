@@ -14,7 +14,9 @@ J asJ(dynamic v) => Map<String, dynamic>.from(v as Map);
 List<J> asList(dynamic v) => (v as List? ?? []).map(asJ).toList();
 
 class AppState extends ChangeNotifier {
-  AppState(this.api);
+  AppState(this.api) {
+    l10n.lang.addListener(notifyListeners); // every screen redraws in the new language at once
+  }
   final Api api;
   J? me;
   J? membership;

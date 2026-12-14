@@ -43,7 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Padding(
               padding: const EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800)))),
+                Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800)))),
                 Image.asset('assets/logo.png', height: 72),
                 const SizedBox(height: 8),
                 Text(mfa == null ? tr('login') : tr('mfaTitle'), textAlign: TextAlign.center,

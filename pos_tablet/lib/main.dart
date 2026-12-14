@@ -87,7 +87,7 @@ class _StartState extends State<Start> {
     final a = app!;
     if (!signedIn) {
       if (a.api.device != null && !useEmail) {
-        return PinLoginScreen(app: a, onSignedIn: () => setState(() => signedIn = true), onEmail: () => setState(() => useEmail = true));
+        return PinLoginScreen(app: a, onChangeSalon: _changeSalon, onSignedIn: () => setState(() => signedIn = true), onEmail: () => setState(() => useEmail = true));
       }
       return LoginScreen(app: a, onChangeSalon: _changeSalon, onSignedIn: () {
         setState(() { signedIn = true; useEmail = false; needPin = a.me?['mfa_required'] != true && a.can('pos.sell'); });
@@ -100,8 +100,9 @@ class _StartState extends State<Start> {
 
   Future<void> _changeSalon() async {
     // receipts not yet sent stay on the tablet under that salon and go out when it is chosen again
-    await app?.logout();
+    final old = app;
     (await SharedPreferences.getInstance()).remove('salon.host');
+    old?.logout(); // no waiting on the network: the switch happens at once
     setState(() { app = null; signedIn = false; });
   }
 }
