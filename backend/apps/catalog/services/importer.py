@@ -16,7 +16,9 @@ ALIASES = {
     "duration": {"المدة", "المدة بالدقائق", "دقائق", "duration", "minutes"},
     "price": {"السعر", "price"},
     "type": {"النوع", "النشاط", "business type"},
+    "open_price": {"السعر من الكاشير", "سعر مفتوح", "open price"},
 }
+YES = {"نعم", "اه", "أه", "ايوه", "yes", "y", "true", "1", "✓"}
 TYPES = {"kids": "kids", "أطفال": "kids", "اطفال": "kids", "men": "men", "رجالي": "men", "رجال": "men",
          "women": "women", "حريمي": "women", "نسائي": "women", "ستات": "women"}
 
@@ -40,6 +42,7 @@ def run(upload, *, commit: bool, user, default_type: str) -> dict:
             if (price is not None and price < 0) or not 5 <= minutes <= 600:
                 errors.append({"row": r["_row"], "code": "number_invalid"})
                 continue
+            open_price = r.get("open_price", "").strip().lower() in YES   # the cashier types the price at the till
             btype = TYPES.get(r.get("type", "").strip().lower(), default_type)
             cat_name = r.get("category", "")[:80] or "عام"
             cat = ServiceCategory.objects.filter(name_ar=cat_name, business_type=btype).first()
@@ -47,10 +50,15 @@ def run(upload, *, commit: bool, user, default_type: str) -> dict:
                 cat = ServiceCategory.objects.create(name_ar=cat_name, business_type=btype)
             svc = Service.objects.filter(category=cat, name_ar=name).first()
             if svc is None:
-                svc = Service.objects.create(category=cat, name_ar=name, name_en=r.get("name_en", "")[:120], duration_minutes=minutes)
+                svc = Service.objects.create(category=cat, name_ar=name, name_en=r.get("name_en", "")[:120], duration_minutes=minutes,
+                                             open_price=open_price)
                 created += 1
                 if price is not None:
                     set_price(svc, price=price, user=user)
+            elif open_price and not svc.open_price:
+                svc.open_price = True
+                svc.save(update_fields=["open_price"])
+                repriced += 1
             elif price is not None and price_on(svc, None, business_date()) != price:
                 set_price(svc, price=price, user=user)
                 repriced += 1

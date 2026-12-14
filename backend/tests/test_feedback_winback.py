@@ -163,6 +163,23 @@ def test_import_services_xlsx_creates_and_reprices(s):
                                                   format="multipart").status_code == 403
 
 
+def test_import_services_with_price_set_at_the_till(s):
+    import io
+    from openpyxl import Workbook
+    from apps.catalog.models import Service
+    wb = Workbook(); ws = wb.active
+    ws.append(["القسم", "الخدمة", "المدة", "السعر", "السعر من الكاشير"])
+    ws.append(["الأظافر", "صبغ جلش", 45, "", "نعم"])
+    ws.append(["الأظافر", "مبرد أظافر فقط", "", "", ""])
+    buf = io.BytesIO(); wb.save(buf)
+    r = client_for(s["owner"], s["t"]).post("/api/v1/import/services", {"file": _file("n.xlsx", buf.getvalue()), "commit": "1"},
+                                            format="multipart").json()
+    assert r["created"] == 2 and r["error_count"] == 0
+    with tenant_context(s["t"].id):
+        assert Service.objects.get(name_ar="صبغ جلش").open_price is True
+        assert Service.objects.get(name_ar="مبرد أظافر فقط").open_price is False
+
+
 def test_cashier_sends_the_receipt_from_the_salons_number_or_is_told_to_fall_back(s):
     inv = pay(s)
     c = client_for(s["cashier"], s["t"])
