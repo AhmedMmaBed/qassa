@@ -60,6 +60,7 @@ class SalonSettingsSerializer(serializers.Serializer):
     show_staff_on_receipt = serializers.BooleanField(required=False)
     staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
     knet_reference = serializers.BooleanField(required=False)
+    phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)
 
 
 class SalonSettingsView(TenantAPIView):

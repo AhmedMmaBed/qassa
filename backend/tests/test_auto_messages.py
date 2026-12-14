@@ -93,8 +93,11 @@ def test_settings_api(salon):
     from tests.conftest import client_for
     owner = User.objects.get(memberships__tenant=salon["t"], memberships__role__key="owner")
     c = client_for(owner, salon["t"])
-    assert c.get("/api/v1/whatsapp/auto-settings").json() == {"booking_confirmation": True, "reminder": True, "reminder_hours": 3, "receipt": False,
+    got = c.get("/api/v1/whatsapp/auto-settings").json()
+    assert got["receipt_template_ar"] == "" and "{services}" in got["receipt_default_ar"]
+    assert {k: v for k, v in got.items() if not k.startswith("receipt")} == {"booking_confirmation": True, "reminder": True, "reminder_hours": 3,
                                                                  "feedback": False, "google_review_url": "", "winback": False,
                                                                  "winback_days": 45, "winback_coupon": "", "rebook": False}
+    assert got["receipt"] is False
     assert c.patch("/api/v1/whatsapp/auto-settings", {"receipt": True, "reminder_hours": 24}, format="json").json()["reminder_hours"] == 24
     assert c.patch("/api/v1/whatsapp/auto-settings", {"reminder_hours": 99}, format="json").status_code == 400

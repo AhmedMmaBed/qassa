@@ -154,6 +154,8 @@ class SalonSettings(TenantScopedModel):
     staff_assignment = models.CharField(max_length=10, choices=[("line", "Per service line"), ("invoice", "Once per invoice")], default="line")
     # KNET approval number at the till: asked and required, or not asked at all
     knet_reference = models.BooleanField(default=True)
+    # the salon's country calling code: the till puts it before a local mobile number
+    phone_country_code = models.CharField(max_length=4, default="965")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(TenantScopedModel.Meta):

@@ -50,6 +50,9 @@ class MessagingSettings(TenantScopedModel):
     winback_days = models.PositiveSmallIntegerField(default=45)
     winback_coupon = models.CharField(max_length=30, blank=True)
     rebook = models.BooleanField(default=False)   # "time for the next cut" on each service's rebook_days (marketing consent)
+    # the receipt message's wording, per language; blank = the built-in text. Placeholders: see auto.RECEIPT_FIELDS
+    receipt_template_ar = models.TextField(blank=True, max_length=1000)
+    receipt_template_en = models.TextField(blank=True, max_length=1000)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(TenantScopedModel.Meta):

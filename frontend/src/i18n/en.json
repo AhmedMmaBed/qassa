@@ -834,6 +834,24 @@
       "winbackCoupon": "Discount code in the message (optional)",
       "rebook": "“Time for the next visit”",
       "rebookHelp": "A message when a service’s usual interval (set on Services) has passed and the customer hasn’t come back or booked. Marketing consent only."
+    },
+    "tpl": {
+      "title": "Receipt message wording",
+      "help": "Write the message as you like. Words in { } are filled from the invoice; tap a button to add one. Used by the till's WhatsApp button and the automatic receipt.",
+      "text": "Message",
+      "preview": "Preview",
+      "reset": "Restore default",
+      "f": {
+        "salon": "Salon name",
+        "branch": "Branch",
+        "customer": "Customer name",
+        "number": "Invoice number",
+        "date": "Date and time",
+        "services": "Services and products",
+        "total": "Total",
+        "paid": "Payment method",
+        "points": "Points balance"
+      }
     }
   },
   "pkg": {
@@ -1598,7 +1616,9 @@
     "pwAgain": "New password again",
     "pwChanged": "Your password was changed.",
     "knetRef": "KNET approval number",
-    "knetRefHelp": "On: the till asks for the approval number with every KNET payment. Off: the field is hidden."
+    "knetRefHelp": "On: the till asks for the approval number with every KNET payment. Off: the field is hidden.",
+    "countryCode": "Country code for mobile numbers",
+    "countryCodeHelp": "Added automatically before the customer's number at the till. Kuwait +965."
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",

@@ -45,6 +45,7 @@ class _PosScreenState extends State<PosScreen> {
   int? beneficiary;
   int? invStaff, tipStaff;
   bool showCart = false;
+  final waPhone = TextEditingController();
   String mode = 'cash';
   J? quote;
   String? quoteError;
@@ -142,7 +143,7 @@ class _PosScreenState extends State<PosScreen> {
   void reset() {
     lines.clear();
     customer = null; beneficiary = null; invStaff = null; tipStaff = null;
-    for (final c in [coupon, tip, ref, tendered, cashPart, knetPart]) { c.clear(); }
+    for (final c in [coupon, tip, ref, tendered, cashPart, knetPart, waPhone]) { c.clear(); }
     mode = 'cash'; quote = null; quoteError = null; saleKey = newKey();
     setState(() {});
   }
@@ -193,11 +194,15 @@ class _PosScreenState extends State<PosScreen> {
         inv = await _saveOffline(body);
       }
       final changeDue = mode == 'cash' && fils(tendered.text) > total ? fils(tendered.text) - total : 0;
+      final wa = customer == null ? fullNumber(a.countryCode, waPhone.text) : '';
       reset();
       a.refreshBranch();
       if (!mounted) return;
       final auto = (await SharedPreferences.getInstance()).getBool('autoPrint') ?? true;
       if (auto) _print(inv);
+      if (wa.isNotEmpty && inv['offline'] != true) {
+        sendFromSalon(a, inv, wa).then((to) => _toast('${tr('whatsappSent')} $to'), onError: (e) => _toast('${tr('whatsapp')}: ${errText(e)}'));
+      }
       if (!mounted) return;
       _receiptDialog(inv, changeDue);
     } catch (e) {
@@ -453,7 +458,13 @@ class _PosScreenState extends State<PosScreen> {
         ),
       );
     }
-    return OutlinedButton.icon(onPressed: _pickCustomer, icon: const Icon(Icons.person_search), label: Text(tr('customer')));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlinedButton.icon(onPressed: _pickCustomer, icon: const Icon(Icons.person_search), label: Text(tr('customer'))),
+      const SizedBox(height: 8),
+      // a walk-in without a saved customer can still get the receipt on WhatsApp
+      TextField(controller: waPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
+          decoration: InputDecoration(labelText: tr('waReceiptPhone'), prefixText: '+${a.countryCode} ', prefixIcon: const Icon(Icons.chat_outlined), isDense: true)),
+    ]);
   }
 
   Future<void> _pickCustomer() async {

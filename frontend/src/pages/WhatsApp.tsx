@@ -57,7 +57,47 @@ export default function WhatsApp() {
   )
 }
 
-type Auto = { booking_confirmation: boolean; reminder: boolean; reminder_hours: number; receipt: boolean; feedback: boolean; google_review_url: string; winback: boolean; winback_days: number; winback_coupon: string; rebook: boolean }
+type Auto = { booking_confirmation: boolean; reminder: boolean; reminder_hours: number; receipt: boolean; feedback: boolean; google_review_url: string; winback: boolean; winback_days: number; winback_coupon: string; rebook: boolean
+  receipt_template_ar: string; receipt_template_en: string; receipt_default_ar: string; receipt_default_en: string; receipt_fields: string[] }
+
+/** The salon writes its own receipt message (Arabic and English); {fields} are filled from the invoice. */
+function ReceiptWording({ d, save, busy }: { d: Auto; save: (p: Partial<Auto>) => void; busy: boolean }) {
+  const { t } = useTranslation()
+  const [lang, setLang] = useState<'ar' | 'en'>('ar')
+  const key = lang === 'ar' ? 'receipt_template_ar' : 'receipt_template_en'
+  const def = lang === 'ar' ? d.receipt_default_ar : d.receipt_default_en
+  const [text, setText] = useState<Record<string, string>>({ ar: d.receipt_template_ar || d.receipt_default_ar, en: d.receipt_template_en || d.receipt_default_en })
+  const cur = text[lang]
+  const sample: Record<string, string> = lang === 'ar'
+    ? { salon: 'صالون قصّة', branch: 'حولي', customer: 'نورة', number: 'INV-2026-000123', date: '2026-12-15 18:30', total: '17.500', paid: 'كي-نت',
+        services: '• قص شعر (سارة) — 7.500\n• صبغة (ريم) — 10.000', points: 'رصيد نقاطك: 40' }
+    : { salon: 'Qassa Salon', branch: 'Hawally', customer: 'Noura', number: 'INV-2026-000123', date: '2026-12-15 18:30', total: '17.500', paid: 'KNET',
+        services: '• Haircut (Sara) — 7.500\n• Colour (Reem) — 10.000', points: 'Your points: 40' }
+  const preview = cur.replace(/\{(\w+)\}/g, (m, k: string) => sample[k] ?? m)
+  const insert = (f: string) => setText({ ...text, [lang]: `${cur}{${f}}` })
+  const changed = cur !== ((lang === 'ar' ? d.receipt_template_ar : d.receipt_template_en) || def)
+  return <div style={{ margin: '8px 0 14px' }}>
+    <div className="row" style={{ alignItems: 'center', gap: 8 }}>
+      <b>{t('wa.tpl.title')}</b>
+      <div className="seg" style={{ marginInlineStart: 'auto' }}>
+        <button className={lang === 'ar' ? 'on' : ''} onClick={() => setLang('ar')}>العربية</button>
+        <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>English</button>
+      </div>
+    </div>
+    <div className="small muted" style={{ margin: '4px 0' }}>{t('wa.tpl.help')}</div>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>
+      {d.receipt_fields.map((f) => <button key={f} className="btn sm" onClick={() => insert(f)} title={t(`wa.tpl.f.${f}`)}>{`{${f}}`} · {t(`wa.tpl.f.${f}`)}</button>)}
+    </div>
+    <div className="grid g2">
+      <label className="field">{t('wa.tpl.text')}<textarea className="input" rows={9} dir={lang === 'ar' ? 'rtl' : 'ltr'} value={cur} onChange={(e) => setText({ ...text, [lang]: e.target.value })} /></label>
+      <div className="field">{t('wa.tpl.preview')}<div className="input" style={{ whiteSpace: 'pre-wrap', background: '#E7FFDB', minHeight: 180 }} dir={lang === 'ar' ? 'rtl' : 'ltr'}>{preview}</div></div>
+    </div>
+    <div className="row" style={{ gap: 8 }}>
+      <button className="btn primary" disabled={busy || !changed} onClick={() => save({ [key]: cur === def ? '' : cur })}>{t('common.save')}</button>
+      <button className="btn" disabled={busy} onClick={() => { setText({ ...text, [lang]: def }); save({ [key]: '' }) }}>{t('wa.tpl.reset')}</button>
+    </div>
+  </div>
+}
 
 /** Automatic service messages from the salon's own number (D-012). */
 function AutoMessages() {
@@ -76,6 +116,7 @@ function AutoMessages() {
       {d.reminder && <label className="field" style={{ maxWidth: 220 }}>{t('wa.auto.hours')}<select className="input" value={d.reminder_hours} onChange={(e) => set({ reminder_hours: Number(e.target.value) })}>
         {[1, 2, 3, 6, 12, 24].map((h) => <option key={h} value={h}>{t('wa.auto.hoursN', { n: h })}</option>)}</select></label>}
       <label className="chk"><span>{t('wa.auto.receipt')}<small>{t('wa.auto.receiptHelp')}</small></span><input type="checkbox" className="sw" checked={d.receipt} disabled={s.busy} onChange={(e) => set({ receipt: e.target.checked })} /></label>
+      <ReceiptWording d={d} save={(patch) => set(patch)} busy={s.busy} />
       <label className="chk"><span>{t('wa.auto.feedback')}<small>{t('wa.auto.feedbackHelp')}</small></span><input type="checkbox" className="sw" checked={d.feedback} disabled={s.busy} onChange={(e) => set({ feedback: e.target.checked })} /></label>
       {d.feedback && <label className="field">{t('wa.auto.reviewUrl')}<input className="input" dir="ltr" type="url" placeholder="https://g.page/r/…/review" defaultValue={d.google_review_url}
         onBlur={(e) => e.target.value !== d.google_review_url && set({ google_review_url: e.target.value.trim() })} /><small className="muted">{t('wa.auto.reviewUrlHelp')}</small></label>}

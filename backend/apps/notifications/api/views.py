@@ -62,6 +62,23 @@ class MessagingSettingsSerializer(serializers.Serializer):
     winback_days = serializers.IntegerField(min_value=14, max_value=365, required=False)
     winback_coupon = serializers.CharField(required=False, allow_blank=True, max_length=30)
     rebook = serializers.BooleanField(required=False)
+    receipt_template_ar = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=False)
+    receipt_template_en = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=False)
+    receipt_default_ar = serializers.SerializerMethodField()
+    receipt_default_en = serializers.SerializerMethodField()
+    receipt_fields = serializers.SerializerMethodField()
+
+    def get_receipt_default_ar(self, _):
+        from apps.notifications.auto import TEXT
+        return TEXT["receipt"]["ar"]
+
+    def get_receipt_default_en(self, _):
+        from apps.notifications.auto import TEXT
+        return TEXT["receipt"]["en"]
+
+    def get_receipt_fields(self, _):
+        from apps.notifications.auto import RECEIPT_FIELDS
+        return RECEIPT_FIELDS
 
     def validate_winback_coupon(self, v):
         return v.strip().upper()

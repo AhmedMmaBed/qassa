@@ -213,3 +213,20 @@ def test_cashier_can_send_the_receipt_to_a_typed_number(s):
     r = c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "99887766"}, format="json")
     assert r.status_code == 200 and s["gw"].sent[-1][1] == "96599887766"
     assert c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "12"}, format="json").json()["error"]["code"] == "phone_invalid"
+
+
+def test_receipt_message_lists_services_and_follows_the_salons_wording(s):
+    inv = pay(s)
+    c = client_for(s["cashier"], s["t"])
+    c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "99887766"}, format="json")
+    text = s["gw"].sent[-1][2]
+    assert inv["number"] in text and "•" in text            # the services taken are listed
+    owner = client_for(s["owner"], s["t"])
+    r = owner.patch("/api/v1/whatsapp/auto-settings", {"receipt_template_ar": "أهلًا {customer}\n{services}\nالمجموع {total} {unknown}"}, format="json")
+    assert r.status_code == 200 and "services" in r.json()["receipt_fields"]
+    c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "99887766"}, format="json")
+    text = s["gw"].sent[-1][2]
+    assert text.startswith("أهلًا") and "{unknown}" in text and "•" in text
+    owner.patch("/api/v1/whatsapp/auto-settings", {"receipt_template_ar": "broken {"}, format="json")
+    c.post(f"/api/v1/pos/invoices/{inv['id']}/whatsapp", {"phone": "99887766"}, format="json")
+    assert inv["number"] in s["gw"].sent[-1][2]               # a broken wording falls back to the built-in text

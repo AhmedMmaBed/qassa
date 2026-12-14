@@ -77,6 +77,8 @@ class AppState extends ChangeNotifier {
 
   String get lang => l10n.lang.value;
   bool can(String p) => ((membership?['permissions'] as List?) ?? []).contains(p);
+  /// The salon's country calling code (Settings), put before local mobile numbers.
+  String get countryCode => '${salonSettings?['phone_country_code'] ?? '965'}';
   bool get perInvoiceStaff => salonSettings?['staff_assignment'] == 'invoice';
   String get salonName => (membership?['tenant_name'] as String?) ?? '';
 

@@ -26,8 +26,8 @@ TEXT = {
         "ar": "تذكير من {salon} ⏰\nموعدك اليوم الساعة {when} في فرع {branch}.\n✂️ {services}\nبانتظارك!",
         "en": "Reminder from {salon} ⏰\nYour appointment is at {when} at {branch}.\n✂️ {services}\nSee you soon!"},
     "receipt": {
-        "ar": "شكراً لزيارتك {salon} 🌟\nفاتورة {number}\nالإجمالي: {total} د.ك\n{points}",
-        "en": "Thank you for visiting {salon} 🌟\nInvoice {number}\nTotal: {total} KWD\n{points}"},
+        "ar": "شكرًا لزيارتك {salon} 🌟\nفاتورة رقم {number} · {date}\n\n{services}\n\nالإجمالي: {total} د.ك\n{points}",
+        "en": "Thank you for visiting {salon} 🌟\nInvoice {number} · {date}\n\n{services}\n\nTotal: {total} KWD\n{points}"},
     "feedback": {
         "ar": "أهلاً {name} 🌟\nكيف كانت زيارتك اليوم إلى {salon}؟\nقيّمنا في ثوانٍ: {link}",
         "en": "Hi {name} 🌟\nHow was your visit to {salon} today?\nRate us in a second: {link}"},
@@ -166,12 +166,60 @@ def handle_receipt(ev):
         _send(ev.tenant_id, inv.customer, "receipt", receipt_text(inv), f"receipt {inv.number}")
 
 
-def receipt_text(inv) -> str:
+# what the salon may write in its receipt message
+RECEIPT_FIELDS = ["salon", "branch", "customer", "number", "date", "services", "total", "paid", "points"]
+
+
+class _Keep(dict):
+    def __missing__(self, key):   # an unknown {word} is left as typed instead of failing the message
+        return "{" + key + "}"
+
+
+def render_receipt(template: str, values: dict) -> str:
+    try:
+        out = template.format_map(_Keep(values))
+    except (ValueError, IndexError, AttributeError):   # stray braces: send the built-in text instead of nothing
+        return ""
+    return "\n".join(line.rstrip() for line in out.strip().splitlines())
+
+
+def receipt_values(inv, lang: str) -> dict:
+    from django.utils import timezone
+
     from apps.loyalty.services import points
-    lang = inv.customer.preferred_language
-    bal = points.balance(inv.customer)
-    pts = "" if not bal else (f"رصيد نقاطك: {bal}" if lang == "ar" else f"Your points: {bal}")
-    return TEXT["receipt"][lang].format(salon=inv.tenant.name, number=inv.number, total=inv.total, points=pts).strip()
+    en = lang == "en"
+    rows = []
+    for ln in inv.lines.select_related("staff").order_by("id"):
+        name = ln.name_en if en and ln.name_en else ln.name_ar
+        staff = ""
+        if ln.staff_id:
+            staff = (ln.staff.full_name_en if en and ln.staff.full_name_en else ln.staff.full_name_ar) or ""
+        qty = f"{ln.qty}× " if ln.qty > 1 else ""
+        rows.append(f"• {qty}{name}{f' ({staff})' if staff else ''} — {ln.line_total}")
+    bal = points.balance(inv.customer) if inv.customer_id else 0
+    paid = inv.payments.filter(direction="in").values_list("method", flat=True)
+    names = {"cash": ("نقدًا", "Cash"), "knet": ("كي-نت", "KNET"), "transfer": ("تحويل", "Transfer"), "online": ("دفع إلكتروني", "Online")}
+    return {
+        "salon": inv.tenant.name,
+        "branch": (inv.branch.name_en if en and inv.branch.name_en else inv.branch.name_ar),
+        "customer": (inv.customer.full_name.split(" ")[0] if inv.customer_id else ""),
+        "number": inv.number,
+        "date": timezone.localtime(inv.issued_at).strftime("%Y-%m-%d %H:%M"),
+        "services": "\n".join(rows),
+        "total": str(inv.total),
+        "paid": " + ".join(dict.fromkeys(names.get(m, (m, m))[1 if en else 0] for m in paid)),
+        "points": "" if not bal else (f"Your points: {bal}" if en else f"رصيد نقاطك: {bal}"),
+    }
+
+
+def receipt_text(inv, lang: str | None = None) -> str:
+    """The receipt message in the customer's language (Arabic for walk-ins), in the salon's own wording if set."""
+    lang = lang or (inv.customer.preferred_language if inv.customer_id else "ar")
+    lang = "en" if lang == "en" else "ar"
+    cfg = settings_for(inv.tenant_id)
+    custom = (cfg.receipt_template_en if lang == "en" else cfg.receipt_template_ar).strip()
+    values = receipt_values(inv, lang)
+    return (render_receipt(custom, values) if custom else "") or render_receipt(TEXT["receipt"][lang], values)
 
 
 def ready(tenant_id) -> bool:
