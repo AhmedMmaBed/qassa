@@ -1682,7 +1682,7 @@
     "summary": "{{rows}} rows · {{created}} new",
     "matched": "{{n}} already existed",
     "children": "{{n}} children",
-    "repriced": "{{n}} prices changed",
+    "repriced": "{{n}} existing services updated",
     "errors": "{{n}} rows with problems:",
     "rowErr": "row {{row}}: {{why}}",
     "confirm": "OK, import",

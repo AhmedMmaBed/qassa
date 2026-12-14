@@ -178,6 +178,15 @@ def test_import_services_with_price_set_at_the_till(s):
     with tenant_context(s["t"].id):
         assert Service.objects.get(name_ar="صبغ جلش").open_price is True
         assert Service.objects.get(name_ar="مبرد أظافر فقط").open_price is False
+    # importing again with English names: nothing is duplicated, the names are filled in
+    ws.cell(1, 6, "الاسم بالإنجليزي"); ws.cell(2, 6, "Gel polish"); ws.cell(1, 7, "القسم بالإنجليزي"); ws.cell(2, 7, "Nails")
+    buf = io.BytesIO(); wb.save(buf)
+    r = client_for(s["owner"], s["t"]).post("/api/v1/import/services", {"file": _file("n.xlsx", buf.getvalue()), "commit": "1"},
+                                            format="multipart").json()
+    assert r["created"] == 0 and r["repriced"] == 1
+    with tenant_context(s["t"].id):
+        svc = Service.objects.get(name_ar="صبغ جلش")
+        assert svc.name_en == "Gel polish" and svc.category.name_en == "Nails" and Service.objects.filter(name_ar="صبغ جلش").count() == 1
 
 
 def test_cashier_sends_the_receipt_from_the_salons_number_or_is_told_to_fall_back(s):

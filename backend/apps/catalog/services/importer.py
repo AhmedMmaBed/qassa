@@ -13,6 +13,7 @@ ALIASES = {
     "name_ar": {"الخدمة", "اسم الخدمة", "الاسم", "service", "name", "service name"},
     "name_en": {"الاسم بالإنجليزي", "english name", "name en"},
     "category": {"القسم", "الفئة", "التصنيف", "category"},
+    "category_en": {"القسم بالإنجليزي", "category en", "category (english)"},
     "duration": {"المدة", "المدة بالدقائق", "دقائق", "duration", "minutes"},
     "price": {"السعر", "price"},
     "type": {"النوع", "النشاط", "business type"},
@@ -46,8 +47,12 @@ def run(upload, *, commit: bool, user, default_type: str) -> dict:
             btype = TYPES.get(r.get("type", "").strip().lower(), default_type)
             cat_name = r.get("category", "")[:80] or "عام"
             cat = ServiceCategory.objects.filter(name_ar=cat_name, business_type=btype).first()
+            cat_en = r.get("category_en", "")[:80]
             if cat is None:
-                cat = ServiceCategory.objects.create(name_ar=cat_name, business_type=btype)
+                cat = ServiceCategory.objects.create(name_ar=cat_name, name_en=cat_en, business_type=btype)
+            elif cat_en and cat.name_en != cat_en:
+                cat.name_en = cat_en
+                cat.save(update_fields=["name_en"])
             svc = Service.objects.filter(category=cat, name_ar=name).first()
             if svc is None:
                 svc = Service.objects.create(category=cat, name_ar=name, name_en=r.get("name_en", "")[:120], duration_minutes=minutes,
@@ -55,6 +60,14 @@ def run(upload, *, commit: bool, user, default_type: str) -> dict:
                 created += 1
                 if price is not None:
                     set_price(svc, price=price, user=user)
+            elif r.get("name_en") and svc.name_en != r["name_en"][:120]:   # re-import fills in / corrects English names
+                svc.name_en = r["name_en"][:120]
+                fields = ["name_en"]
+                if open_price and not svc.open_price:
+                    svc.open_price = True
+                    fields.append("open_price")
+                svc.save(update_fields=fields)
+                repriced += 1
             elif open_price and not svc.open_price:
                 svc.open_price = True
                 svc.save(update_fields=["open_price"])

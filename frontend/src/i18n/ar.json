@@ -1682,7 +1682,7 @@
     "summary": "{{rows}} سطر · {{created}} جديد",
     "matched": "{{n}} موجود مسبقًا",
     "children": "{{n}} طفل",
-    "repriced": "{{n}} سعر تغيّر",
+    "repriced": "{{n}} خدمة موجودة تحدّثت",
     "errors": "{{n}} سطر به مشكلة:",
     "rowErr": "سطر {{row}}: {{why}}",
     "confirm": "تأكيد الاستيراد",
