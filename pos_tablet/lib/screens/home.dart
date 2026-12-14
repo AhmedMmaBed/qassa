@@ -47,7 +47,30 @@ class _HomeState extends State<Home> {
     final a = widget.app;
     return ListenableBuilder(
       listenable: a,
-      builder: (context, _) => Scaffold(
+      builder: (context, _) {
+        // each person sees only the parts of the till their role allows (the server checks the same)
+        final tabs = [
+          if (a.can('pos.sell')) 'pos',
+          if (a.can('cash.session.open')) 'shift',
+          if (a.can('pos.invoices.view')) 'invoices',
+          'settings',
+        ];
+        if (tab >= tabs.length) tab = 0;
+        final dest = {
+          'pos': NavigationRailDestination(icon: const Icon(Icons.point_of_sale_outlined), selectedIcon: const Icon(Icons.point_of_sale), label: Text(tr('pos'))),
+          'shift': NavigationRailDestination(
+              icon: Badge(isLabelVisible: a.shift == null, backgroundColor: Colors.red, child: const Icon(Icons.lock_clock_outlined)),
+              selectedIcon: const Icon(Icons.lock_clock), label: Text(tr('shift'))),
+          'invoices': NavigationRailDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: Text(tr('invoices'))),
+          'settings': NavigationRailDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: Text(tr('settings'))),
+        };
+        final page = <String, Widget>{
+          'pos': PosScreen(app: a, goShift: () { final i = tabs.indexOf('shift'); if (i >= 0) setState(() => tab = i); }),
+          'shift': ShiftScreen(app: a),
+          'invoices': InvoicesScreen(app: a),
+          'settings': PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon, app: a),
+        };
+        return Scaffold(
         body: SafeArea(
           child: Row(children: [
             NavigationRail(
@@ -65,14 +88,7 @@ class _HomeState extends State<Home> {
                   ValueListenableBuilder(valueListenable: appVersion, builder: (_, v, __) => Text('v$v', style: const TextStyle(fontSize: 11, color: Colors.black54))),
                 ]),
               ))),
-              destinations: [
-                NavigationRailDestination(icon: const Icon(Icons.point_of_sale_outlined), selectedIcon: const Icon(Icons.point_of_sale), label: Text(tr('pos'))),
-                NavigationRailDestination(
-                    icon: Badge(isLabelVisible: a.shift == null, backgroundColor: Colors.red, child: const Icon(Icons.lock_clock_outlined)),
-                    selectedIcon: const Icon(Icons.lock_clock), label: Text(tr('shift'))),
-                NavigationRailDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: Text(tr('invoices'))),
-                NavigationRailDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: Text(tr('settings'))),
-              ],
+              destinations: [for (final k in tabs) dest[k]!],
             ),
             const VerticalDivider(width: 1),
             Expanded(child: Column(children: [
@@ -90,16 +106,12 @@ class _HomeState extends State<Home> {
                 ),
               Expanded(child: a.loading && a.services.isEmpty
                   ? const Center(child: CircularProgressIndicator())
-                  : IndexedStack(index: tab, children: [
-                      PosScreen(app: a, goShift: () => setState(() => tab = 1)),
-                      ShiftScreen(app: a),
-                      InvoicesScreen(app: a),
-                      PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon, app: a),
-                    ])),
+                  : IndexedStack(index: tab, children: [for (final k in tabs) page[k]!])),
             ])),
           ]),
         ),
-      ),
+      );
+      },
     );
   }
 }
