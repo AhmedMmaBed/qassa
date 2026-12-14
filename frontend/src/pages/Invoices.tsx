@@ -70,6 +70,7 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
       <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(inv.total, lang)}</b></div>
       {inv.tip !== '0.000' && <div className="r"><span>{t('pos.tip')}</span><span className="money">{formatKWD(inv.tip, lang)}</span></div>}
       {sd?.show_payments_on_receipt !== false && inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{t(`pos.m.${p.method}`)}{p.reference && ` (${p.reference})`}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
+      {inv.credit_notes.map((c) => <div className="r" key={`cn${c.id}`}><span>{t('inv.returned')} {c.number}</span><span className="money">-{formatKWD(c.total, lang)}</span></div>)}
       {inv.state.balance !== '0.000' && <div className="r"><b>{t('inv.balance')}</b><b className="money">{formatKWD(inv.state.balance, lang)}</b></div>}
       <hr />{sd?.show_customer_on_receipt !== false && <div className="rc cap">{inv.beneficiary_name || inv.customer_name}{inv.customer_phone && <> · <bdi>+{inv.customer_phone}</bdi></>}</div>}
       {salon.data?.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{salon.data.commercial_registration}</bdi></div>}
@@ -122,6 +123,7 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
     toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
+  const knetRef = useSalonSettings().data?.knet_reference !== false
   const inv = q.data
   if (!inv) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   if (mode === 'receipt') return <Receipt invoice={inv} onClose={() => setMode('view')} />
@@ -174,7 +176,7 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
         <label className="field">{t('inv.method')}<select className="input" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
           {(['cash', 'knet', 'transfer'] as const).map((m) => <option key={m} value={m}>{t(`pos.m.${m}`)}</option>)}</select></label>
         <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required /></label>
-        {pay.method !== 'cash' && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
+        {pay.method !== 'cash' && !(pay.method === 'knet' && !knetRef) && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
       </div>}
       {mode === 'return' && <>
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
@@ -184,7 +186,7 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
             {(['cash', 'knet', 'transfer'] as const).map((m) => <option key={m} value={m}>{t(`pos.m.${m}`)}</option>)}</select></label>
           <label className="field">{t('inv.refundAmount')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></label>
         </div>
-        {refund.method !== 'cash' && safeFils(refund.amount) > 0n && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={refund.reference} onChange={(e) => setRefund({ ...refund, reference: e.target.value })} required /></label>}
+        {refund.method !== 'cash' && !(refund.method === 'knet' && !knetRef) && safeFils(refund.amount) > 0n && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={refund.reference} onChange={(e) => setRefund({ ...refund, reference: e.target.value })} required /></label>}
         <div className="small muted">{t('inv.returnHelp')}</div>
       </>}
       <ErrorText error={collect.error || credit.error} />

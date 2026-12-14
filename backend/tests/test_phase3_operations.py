@@ -195,6 +195,15 @@ def test_example_3_mixed_cash_and_knet(salon):
     assert client_for(s["owner"], s["t"]).patch("/api/v1/salon-settings", {"knet_reference": False}, format="json").json()["knet_reference"] is False
     r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "knet", "amount": "5.000"}], key="k3")
     assert r.status_code == 201, r.content
+    # and a return refunded on KNET needs no approval number either (the tablet's return screen)
+    inv = r.json()
+    r = client_for(s["manager"], s["t"]).post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {
+        "reason": "غير راضية", "lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "5.000", "restock_qty": 0}],
+        "refund": {"method": "knet", "amount": "5.000", "reference": ""}}, format="json", HTTP_IDEMPOTENCY_KEY="ret-k3")
+    assert r.status_code == 201, r.content
+    out = r.json()
+    assert out["credit_notes"][-1]["total"] == "5.000" and out["state"]["balance"] == "0.000"
+    assert any(p["direction"] == "out" and p["method"] == "knet" for p in out["payments"])
 
 
 def test_example_4_credit_sale_then_collection(salon):

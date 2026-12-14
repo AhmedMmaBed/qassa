@@ -48,6 +48,9 @@ List<PRow> invoiceRows(AppState s, J inv) {
     final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
     rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${method(p['method'] as String)}$ref', right: kwd(p['amount'])));
   }
+  for (final c in asList(inv['credit_notes'])) {
+    rows.add(PRow('r', left: '${tr('returnWord')} ${c['number']}', right: '-${kwd(c['total'])}'));
+  }
   final bal = asJ(inv['state'] ?? {})['balance'];
   if (bal != null && bal != '0.000') rows.add(PRow('r', left: tr('balance'), right: kwd(bal), bold: true));
   rows.add(PRow('hr'));
@@ -93,3 +96,29 @@ List<PRow> shiftRows(AppState s, J r) => [
       PRow('hr'),
       PRow('c', text: '${tr('printedAt')} ${when(DateTime.now().toUtc().toIso8601String())}', small: true),
     ];
+
+/// The paper slip for a return (credit note): same top and bottom text as the salon's receipt.
+List<PRow> returnRows(AppState s, J inv, J cn, List<(String, String)> lines, J? refund) {
+  final set = s.salonSettings ?? {};
+  final en = s.lang == 'en';
+  final v = {'salon': s.salonName, 'branch': s.name(s.branch ?? {}), 'customer': '${inv['beneficiary_name'] ?? inv['customer_name'] ?? ''}',
+      'number': '${cn['number']}', 'date': when(cn['issued_at'] as String?), 'total': kwd(cn['total']), 'cr': '${set['commercial_registration'] ?? ''}'};
+  final top = fillReceipt('${(en && '${set['receipt_header_en'] ?? ''}'.isNotEmpty ? set['receipt_header_en'] : set['receipt_header_ar']) ?? ''}', v);
+  final footer = fillReceipt('${(en ? set['receipt_footer_en'] : set['receipt_footer_ar']) ?? ''}', v);
+  return [
+    PRow('c', text: s.salonName, bold: true),
+    PRow('c', text: s.name(s.branch ?? {})),
+    for (final l in top.split('\n').where((x) => x.trim().isNotEmpty)) PRow('c', text: l, small: true),
+    PRow('c', text: tr('returnSlip'), bold: true),
+    PRow('c', text: '${cn['number']} · ${when(cn['issued_at'] as String?)}', small: true),
+    PRow('c', text: '${tr('forInvoice')} ${inv['number']}', small: true),
+    PRow('hr'),
+    for (final l in lines) PRow('r', left: l.$1, right: '-${kwd(l.$2)}'),
+    PRow('hr'),
+    PRow('r', left: tr('returnTotal'), right: '-${kwd(cn['total'])}', bold: true),
+    if (refund != null) PRow('r', left: '${tr('refund')} · ${method('${refund['method']}')}', right: kwd(refund['amount'])),
+    PRow('c', text: '${tr('reason')}: ${cn['reason']}', small: true),
+    if ('${set['commercial_registration'] ?? ''}'.isNotEmpty) PRow('c', text: '${tr('cr')} ${set['commercial_registration']}', small: true),
+    for (final l in footer.split('\n').where((x) => x.trim().isNotEmpty)) PRow('c', text: l, small: true),
+  ];
+}
