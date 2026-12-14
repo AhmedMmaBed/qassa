@@ -25,7 +25,7 @@ def ensure_types():
     if not KycDocumentType.objects.filter(code="signed_contract").exists():
         KycDocumentType.objects.get_or_create(code="signed_contract", defaults=dict(
             stage="contract", name_ar="عقد KlickPay موقّع", name_en="Signed KlickPay contract", required=True, sort=100,
-            help_ar="نزّل العقد، وقّعه واختمه، وارفعه هنا", help_en="Download the contract, sign and stamp it, upload it here"))
+            help_ar="نزّل العقد، ثم وقّعه واختمه، وارفعه هنا", help_en="Download the contract, sign and stamp it, upload it here"))
 
 
 def checklist(acc=None):
@@ -108,5 +108,5 @@ def contract_ok(acc) -> bool:
 def officer_message(acc, tenant, links) -> str:
     lines = [f"طلب فتح حساب KlickPay — {tenant.name} ({tenant.slug})", ""]
     lines += [f"• {name}: {url}" for name, url in links]
-    lines += ["", "اللينكات صالحة 7 أيام."]
+    lines += ["", "الروابط صالحة لمدة 7 أيام."]
     return "\n".join(lines)

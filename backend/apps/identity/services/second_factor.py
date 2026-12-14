@@ -39,7 +39,7 @@ def send_code(user) -> dict:
         raise Throttled(message="Too many codes requested; wait a little")
     code = f"{secrets.randbelow(10**6):06d}"
     lang = user.preferred_language
-    text = (f"كود دخول قصّة POS: {code}\nصالح 5 دقائق. لو مش انت اللي بتدخل، غيّر كلمة السر فورًا." if lang == "ar"
+    text = (f"رمز الدخول إلى قصّة POS: {code}\nصالح لمدة 5 دقائق. إن لم تكن أنت من يحاول الدخول، فغيّر كلمة المرور فوراً." if lang == "ar"
             else f"Qassa POS sign-in code: {code}\nValid for 5 minutes. If this wasn't you, change your password now.")
     whatsapp.send_platform_text(user.phone, text, kind="staff_mfa")
     StaffOtp.objects.create(user=user, code_hash=make_password(code), expires_at=now + TTL)

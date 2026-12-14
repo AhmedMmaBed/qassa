@@ -47,11 +47,11 @@ def book(s, hours):
 def test_confirmation_then_reschedule_then_reminder_once(salon):
     a = book(salon, 30)
     process_outbox()
-    assert len(salon["gw"].sent) == 1 and "اتأكد" in salon["gw"].sent[0][2] and salon["gw"].sent[0][1] == "96555551111"
+    assert len(salon["gw"].sent) == 1 and "تم تأكيد حجزك" in salon["gw"].sent[0][2] and salon["gw"].sent[0][1] == "96555551111"
     with tenant_context(salon["t"].id):
         a = reschedule(a, starts_at=a.starts_at - timedelta(hours=28), items=[ItemSpec(salon["cut"].id, salon["mona"].id)])
     process_outbox()
-    assert "اتغيّر" in salon["gw"].sent[-1][2]
+    assert "تم تغيير موعدك" in salon["gw"].sent[-1][2]
     assert queue_reminders() == 1 and queue_reminders() == 0   # within 3h window; queued once
     process_outbox()
     assert "تذكير" in salon["gw"].sent[-1][2] and len(salon["gw"].sent) == 3

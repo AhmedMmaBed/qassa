@@ -86,7 +86,7 @@ def test_winback_once_per_absence_with_coupon_and_only_to_opted_in(s):
     assert queue_winback(later) == 1 and queue_winback(later) == 0
     process_outbox()
     msg = s["gw"].sent[-1][2]
-    assert "وحشتنا" in msg and "BACK10" in msg and "10%" in msg
+    assert "اشتقنا إليك" in msg and "BACK10" in msg and "10%" in msg
     pay(s, key="k2")                                                # came back → a later absence counts again
     assert queue_winback(later) == 1
     with tenant_context(s["t"].id):

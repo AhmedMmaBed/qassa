@@ -17,25 +17,25 @@ TZ_FMT = "%Y-%m-%d %H:%M"
 
 TEXT = {
     "booking.confirmed": {
-        "ar": "أهلاً {name} 👋\nحجزك في {salon} — {branch} اتأكد.\n🗓 {when}\n✂️ {services}\nلو حابب تلغي أو تغيّر، كلّمنا قبلها بساعة.",
+        "ar": "أهلاً {name} 👋\nتم تأكيد حجزك في {salon} — {branch}.\n🗓 {when}\n✂️ {services}\nللإلغاء أو التعديل، تواصل معنا قبل الموعد بساعة على الأقل.",
         "en": "Hi {name} 👋\nYour booking at {salon} — {branch} is confirmed.\n🗓 {when}\n✂️ {services}\nTo cancel or change, contact us at least 1 hour before."},
     "booking.changed": {
-        "ar": "أهلاً {name}، ميعادك في {salon} — {branch} اتغيّر.\n🗓 الميعاد الجديد: {when}\n✂️ {services}",
+        "ar": "أهلاً {name}، تم تغيير موعدك في {salon} — {branch}.\n🗓 الموعد الجديد: {when}\n✂️ {services}",
         "en": "Hi {name}, your appointment at {salon} — {branch} has changed.\n🗓 New time: {when}\n✂️ {services}"},
     "booking.reminder": {
-        "ar": "تذكير من {salon} ⏰\nميعادك النهارده {when} في فرع {branch}.\n✂️ {services}\nمستنيينك!",
+        "ar": "تذكير من {salon} ⏰\nموعدك اليوم الساعة {when} في فرع {branch}.\n✂️ {services}\nبانتظارك!",
         "en": "Reminder from {salon} ⏰\nYour appointment is at {when} at {branch}.\n✂️ {services}\nSee you soon!"},
     "receipt": {
         "ar": "شكراً لزيارتك {salon} 🌟\nفاتورة {number}\nالإجمالي: {total} د.ك\n{points}",
         "en": "Thank you for visiting {salon} 🌟\nInvoice {number}\nTotal: {total} KWD\n{points}"},
     "feedback": {
-        "ar": "أهلاً {name} 🌟\nإزاي كانت زيارتك النهارده لـ {salon}؟\nقيّمنا في ثانية: {link}",
+        "ar": "أهلاً {name} 🌟\nكيف كانت زيارتك اليوم إلى {salon}؟\nقيّمنا في ثوانٍ: {link}",
         "en": "Hi {name} 🌟\nHow was your visit to {salon} today?\nRate us in a second: {link}"},
     "winback": {
-        "ar": "وحشتنا يا {name} 💚\nبقالك فترة ما زرتش {salon}.{offer}\nاحجز من التطبيق أو ابعتلنا هنا.",
+        "ar": "اشتقنا إليك يا {name} 💚\nمضت فترة على آخر زيارة لك إلى {salon}.{offer}\nاحجز من التطبيق أو راسلنا هنا.",
         "en": "We miss you, {name} 💚\nIt's been a while since your last visit to {salon}.{offer}\nBook in the app or message us here."},
     "rebook": {
-        "ar": "أهلاً {name} ✂️\nآخر {service} في {salon} كانت من {days} يوم — غالباً ده وقت الجاية.\nاحجز من التطبيق أو ابعتلنا هنا ونظبطلك ميعاد.",
+        "ar": "أهلاً {name} ✂️\nمضى {days} يوماً على آخر {service} لك في {salon} — وهذا عادةً موعد الزيارة التالية.\nاحجز من التطبيق أو راسلنا هنا لنحدد لك موعداً.",
         "en": "Hi {name} ✂️\nYour last {service} at {salon} was {days} days ago — it's usually time for the next one.\nBook in the app or message us here."},
 }
 FEEDBACK_DELAY = 2 * 3600
@@ -271,7 +271,7 @@ def handle_winback(ev):
             if s.winback_coupon else None
         if cp and (cp.max_uses is None or cp.used_count < cp.max_uses):
             v = f"{cp.value:f}".rstrip("0").rstrip(".") + "%" if cp.kind == "percent" else (f"{cp.value} د.ك" if lang == "ar" else f"{cp.value} KWD")
-            offer = (f"\nعشانك: خصم {v} بكود {cp.code} لحد {cp.valid_to:%d/%m}." if lang == "ar"
+            offer = (f"\nخصيصاً لك: خصم {v} بالرمز {cp.code} حتى {cp.valid_to:%d/%m}." if lang == "ar"
                      else f"\nFor you: {v} off with code {cp.code} until {cp.valid_to:%d/%m}.")
         _send(ev.tenant_id, c, "winback", TEXT["winback"][lang].format(name=c.full_name.split(" ")[0], salon=c.tenant.name, offer=offer),
               "winback")

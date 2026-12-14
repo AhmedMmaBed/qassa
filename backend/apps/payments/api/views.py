@@ -173,7 +173,7 @@ class InvoicePayLinkView(TenantAPIView):
         inv = _invoice(request, pk)
         op = links.create_invoice_link(inv, request.user)
         lang = inv.customer.preferred_language
-        text = (f"أهلاً {inv.customer.full_name.split(' ')[0]}، ده لينك دفع فاتورة {inv.number} بمبلغ {op.amount} د.ك:\n{op.payment_url}" if lang == "ar"
+        text = (f"أهلاً {inv.customer.full_name.split(' ')[0]}، هذا رابط دفع الفاتورة {inv.number} بمبلغ {op.amount} د.ك:\n{op.payment_url}" if lang == "ar"
                 else f"Hi {inv.customer.full_name.split(' ')[0]}, here is the payment link for invoice {inv.number} ({op.amount} KWD):\n{op.payment_url}")
         sent = False
         if s.validated_data["send"] and inv.customer.whatsapp_opt_in:

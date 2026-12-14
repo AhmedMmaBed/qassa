@@ -213,7 +213,7 @@ def _notify_owner(ticket, body):
     owner = User.objects.filter(memberships__tenant=ticket.tenant, memberships__role__key="owner").exclude(phone="").first()
     if owner and whatsapp.platform_available():
         try:
-            whatsapp.send_platform_text(owner.phone, f"قصّة POS — رد على تذكرة #{ticket.id} ({ticket.subject}):\n\n{body[:900]}")
+            whatsapp.send_platform_text(owner.phone, f"قصّة POS — ردّ على التذكرة #{ticket.id} ({ticket.subject}):\n\n{body[:900]}")
         except Exception:  # noqa: BLE001 — the reply is saved either way; delivery failure is not hidden from the ticket
             pass
 
