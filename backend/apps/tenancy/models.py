@@ -145,11 +145,15 @@ class MembershipBranch(models.Model):
 
 class SalonSettings(TenantScopedModel):
     """What prints on the receipt (reference v-set, tab الإيصال). Kuwait has no VAT today: no tax is calculated."""
-    receipt_header_ar = models.CharField(max_length=120, blank=True)
-    receipt_footer_ar = models.CharField(max_length=200, blank=True)
-    receipt_footer_en = models.CharField(max_length=200, blank=True)
+    # top and bottom text of the printed receipt, several lines; {salon} {branch} {customer} {number} {date} {total} {cr}
+    receipt_header_ar = models.CharField(max_length=300, blank=True)
+    receipt_header_en = models.CharField(max_length=300, blank=True)
+    receipt_footer_ar = models.CharField(max_length=300, blank=True)
+    receipt_footer_en = models.CharField(max_length=300, blank=True)
     commercial_registration = models.CharField(max_length=40, blank=True)
     show_staff_on_receipt = models.BooleanField(default=True)
+    show_customer_on_receipt = models.BooleanField(default=True)
+    show_payments_on_receipt = models.BooleanField(default=True)
     # who did the work: chosen on each service line, or once for the whole invoice (applied to every service line)
     staff_assignment = models.CharField(max_length=10, choices=[("line", "Per service line"), ("invoice", "Once per invoice")], default="line")
     # KNET approval number at the till: asked and required, or not asked at all

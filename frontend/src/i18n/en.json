@@ -1618,7 +1618,21 @@
     "knetRef": "KNET approval number",
     "knetRefHelp": "On: the till asks for the approval number with every KNET payment. Off: the field is hidden.",
     "countryCode": "Country code for mobile numbers",
-    "countryCodeHelp": "Added automatically before the customer's number at the till. Kuwait +965."
+    "countryCodeHelp": "Added automatically before the customer's number at the till. Kuwait +965.",
+    "rcptHelp": "Design the paper receipt: text at the top and bottom in Arabic and English; words in { } are filled from the invoice. Printed in the till's language on the tablet and the dashboard.",
+    "rcptTop": "Top text",
+    "rcptBottom": "Bottom text",
+    "showCustomer": "Show the customer's name and number",
+    "showPayments": "Show the payment method",
+    "rf": {
+      "salon": "Salon name",
+      "branch": "Branch",
+      "customer": "Customer name",
+      "number": "Invoice number",
+      "date": "Date and time",
+      "total": "Total",
+      "cr": "Commercial reg."
+    }
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",

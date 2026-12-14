@@ -15,13 +15,22 @@ String when(String? iso) {
 
 String method(String m) => tr('m_$m');
 
+/// {salon} {branch} {customer} {number} {date} {total} {cr} in the salon's receipt text; unknown words stay as typed.
+String fillReceipt(String text, Map<String, String> v) =>
+    text.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => v.containsKey(m[1]) ? v[m[1]]! : m[0]!).trim();
+
 List<PRow> invoiceRows(AppState s, J inv) {
   final set = s.salonSettings ?? {};
   final showStaff = set['show_staff_on_receipt'] != false;
+  final en = s.lang == 'en';
+  final who0 = '${inv['beneficiary_name'] ?? ''}'.isNotEmpty ? inv['beneficiary_name'] : inv['customer_name'];
+  final v = {'salon': s.salonName, 'branch': s.name(s.branch ?? {}), 'customer': '${who0 ?? ''}', 'number': '${inv['number']}',
+      'date': when(inv['issued_at'] as String?), 'total': kwd(inv['total']), 'cr': '${set['commercial_registration'] ?? ''}'};
+  final top = fillReceipt('${(en && '${set['receipt_header_en'] ?? ''}'.isNotEmpty ? set['receipt_header_en'] : set['receipt_header_ar']) ?? ''}', v);
   final rows = <PRow>[
     PRow('c', text: s.salonName, bold: true),
     PRow('c', text: s.name(s.branch ?? {})),
-    if ((set['receipt_header_ar'] ?? '') != '') PRow('c', text: '${set['receipt_header_ar']}', small: true),
+    for (final l in top.split('\n').where((x) => x.trim().isNotEmpty)) PRow('c', text: l, small: true),
     PRow('c', text: '${inv['number']} · ${when(inv['issued_at'] as String?)}', small: true),
     PRow('hr'),
   ];
@@ -35,7 +44,7 @@ List<PRow> invoiceRows(AppState s, J inv) {
   if (inv['discount_total'] != '0.000') rows.add(PRow('r', left: tr('discount'), right: '-${kwd(inv['discount_total'])}'));
   rows.add(PRow('r', left: tr('total'), right: kwd(inv['total']), bold: true));
   if (inv['tip'] != null && inv['tip'] != '0.000') rows.add(PRow('r', left: tr('tip'), right: kwd(inv['tip'])));
-  for (final p in asList(inv['payments'])) {
+  for (final p in set['show_payments_on_receipt'] == false ? <J>[] : asList(inv['payments'])) {
     final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
     rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${method(p['method'] as String)}$ref', right: kwd(p['amount'])));
   }
@@ -43,10 +52,12 @@ List<PRow> invoiceRows(AppState s, J inv) {
   if (bal != null && bal != '0.000') rows.add(PRow('r', left: tr('balance'), right: kwd(bal), bold: true));
   rows.add(PRow('hr'));
   final who = '${inv['beneficiary_name'] ?? ''}'.isNotEmpty ? inv['beneficiary_name'] : inv['customer_name'];
-  if ('${who ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '$who${'${inv['customer_phone'] ?? ''}'.isNotEmpty ? ' · +${inv['customer_phone']}' : ''}', small: true));
+  if (set['show_customer_on_receipt'] != false && '${who ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '$who${'${inv['customer_phone'] ?? ''}'.isNotEmpty ? ' · +${inv['customer_phone']}' : ''}', small: true));
   if ('${set['commercial_registration'] ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '${tr('cr')} ${set['commercial_registration']}', small: true));
-  final footer = s.lang == 'en' ? set['receipt_footer_en'] : set['receipt_footer_ar'];
-  rows.add(PRow('c', text: '${footer ?? ''}'.isNotEmpty ? '$footer' : tr('thanks'), small: true));
+  final footer = fillReceipt('${(en ? set['receipt_footer_en'] : set['receipt_footer_ar']) ?? ''}', v);
+  for (final l in (footer.isEmpty ? tr('thanks') : footer).split('\n').where((x) => x.trim().isNotEmpty)) {
+    rows.add(PRow('c', text: l, small: true));
+  }
   return rows;
 }
 

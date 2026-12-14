@@ -53,11 +53,14 @@ class BranchesReportView(TenantAPIView):
 
 
 class SalonSettingsSerializer(serializers.Serializer):
-    receipt_header_ar = serializers.CharField(max_length=120, required=False, allow_blank=True)
-    receipt_footer_ar = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    receipt_footer_en = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    receipt_header_ar = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)
+    receipt_header_en = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)
+    receipt_footer_ar = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)
+    receipt_footer_en = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)
     commercial_registration = serializers.CharField(max_length=40, required=False, allow_blank=True)
     show_staff_on_receipt = serializers.BooleanField(required=False)
+    show_customer_on_receipt = serializers.BooleanField(required=False)
+    show_payments_on_receipt = serializers.BooleanField(required=False)
     staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
     knet_reference = serializers.BooleanField(required=False)
     phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)

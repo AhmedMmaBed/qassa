@@ -52,7 +52,9 @@ def _salon_receipt() -> dict:
     from apps.tenancy.models import SalonSettings
     s = SalonSettings.objects.first()
     return {"staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True,
-            "knet_reference": s.knet_reference if s else True}
+            "knet_reference": s.knet_reference if s else True,
+            **({k: getattr(s, k) for k in ("receipt_header_ar", "receipt_header_en", "receipt_footer_ar", "receipt_footer_en",
+                                           "commercial_registration", "show_customer_on_receipt", "show_payments_on_receipt")} if s else {})}
 
 def canonical(payload: dict) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()

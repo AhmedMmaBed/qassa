@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { fillReceipt } from '../receiptText'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
@@ -75,18 +76,21 @@ export default function OfflinePOS() {
       setDone(sale.printed); reset(); refresh()
     } catch { setErr(t('off.saveFailed')) } finally { setBusy(false) }
   }
+  const rv = done ? { salon: membership.tenant_name, branch: name(branch), customer: '', number: String(done.ref), date: '', total: formatKWD(String(done.total), lang), cr: b.commercial_registration ?? '' } : {}
+  const textLines = (x: string) => x.split('\n').filter(Boolean).map((l, i) => <div key={i} className="cap">{l}</div>)
   if (done) return (
     <div className="card" style={{ maxWidth: 420, margin: '0 auto' }}>
       <div id="receipt">
-        <div className="rc"><b>{membership.tenant_name}</b><div>{name(branch)}</div><div className="cap">{String(done.ref)} · {new Date(String(done.at)).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></div>
+        <div className="rc"><b>{membership.tenant_name}</b><div>{name(branch)}</div>{textLines(fillReceipt(lang === 'en' ? b.receipt_header_en || b.receipt_header_ar : b.receipt_header_ar, rv))}<div className="cap">{String(done.ref)} · {new Date(String(done.at)).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></div>
         <div className="notice" style={{ margin: '8px 0' }}>{t('off.provisional')}</div>
         {(done.lines as { name: string; qty: number; price: string; staff?: string }[]).map((l, i) => <div className="r" key={i}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{l.name}{l.staff && <span className="cap muted"> · {l.staff}</span>}</span><span className="money">{formatKWD(fromFils(toFils(l.price) * BigInt(l.qty)), lang)}</span></div>)}
         <hr />
         {String(done.discount) !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(String(done.discount), lang)}</span></div>}
         <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(String(done.total), lang)}</b></div>
         {String(done.tip) !== '0.000' && <div className="r"><span>{t('pos.tip')}</span><span className="money">{formatKWD(String(done.tip), lang)}</span></div>}
-        <div className="r"><span>{t(`pos.m.${String(done.method)}`)}</span><span /></div>
-        <hr /><div className="rc cap">{t('inv.thanks')}</div>
+        {b.show_payments_on_receipt !== false && <div className="r"><span>{t(`pos.m.${String(done.method)}`)}</span><span /></div>}
+        <hr />{b.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{b.commercial_registration}</bdi></div>}
+        <div className="rc">{textLines(fillReceipt(lang === 'en' ? b.receipt_footer_en : b.receipt_footer_ar, rv) || t('inv.thanks'))}</div>
       </div>
       <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={() => printReceipt(() => window.print()).catch(() => undefined)}><Icon name="printer" />{t('inv.print')}</button>
         <button className="btn brand" onClick={() => setDone(null)}>{t('off.next')}</button></div>

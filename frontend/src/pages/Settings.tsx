@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { RECEIPT_FIELDS, fillReceipt, type ReceiptValues } from '../receiptText'
 import { useTranslation } from 'react-i18next'
 import { api, getTenant, type Me } from '../api/client'
 import { useAuth } from '../auth'
@@ -11,7 +12,7 @@ import { Head, Icon, useToast } from '../components/ui'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { receipt_header_ar: string; receipt_footer_ar: string; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string }
+export type SalonSettings = { receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
 
 /** Salon settings (reference v-set) in the reference's tabs. Settings that live on their own screens (branches and hours,
@@ -52,11 +53,9 @@ export default function Settings() {
         {go(t('set.branches'), t('set.branchesHelp'), '/org', 'store')}
         {go(t('nav.staff'), t('set.staffHelp'), '/staff', 'users')}
       </div>}
-      {tab === 'rcpt' && f && <div className="card" style={{ maxWidth: 620 }}>
+      {tab === 'rcpt' && f && <div className="card" style={{ maxWidth: 980 }}>
         <h2>{t('set.receipt')}</h2>
-        <label className="field">{t('set.header')}<input className="input" disabled={!manage} value={f.receipt_header_ar} onChange={(e) => setF({ ...f, receipt_header_ar: e.target.value })} placeholder={t('set.headerPh')} /></label>
-        <label className="field">{t('set.footerAr')}<input className="input" disabled={!manage} value={f.receipt_footer_ar} onChange={(e) => setF({ ...f, receipt_footer_ar: e.target.value })} placeholder={t('inv.thanks')} /></label>
-        <label className="field">{t('set.footerEn')}<input className="input" dir="ltr" disabled={!manage} value={f.receipt_footer_en} onChange={(e) => setF({ ...f, receipt_footer_en: e.target.value })} placeholder="Thank you for visiting" /></label>
+        <ReceiptDesigner f={f} setF={setF} manage={manage} />
         <label className="chk"><span>{t('set.showStaff')}</span><input type="checkbox" className="sw" disabled={!manage} checked={f.show_staff_on_receipt} onChange={(e) => setF({ ...f, show_staff_on_receipt: e.target.checked })} /></label>
         <label className="field" style={{ maxWidth: 260 }}>{t('set.countryCode')}<input className="input" dir="ltr" inputMode="numeric" disabled={!manage} value={'+' + (f.phone_country_code ?? '965')} onChange={(e) => setF({ ...f, phone_country_code: e.target.value.replace(/\D/g, '').slice(0, 4) })} /><small className="muted">{t('set.countryCodeHelp')}</small></label>
         <label className="chk"><span>{t('set.knetRef')}<small>{t('set.knetRefHelp')}</small></span><input type="checkbox" className="sw" disabled={!manage} checked={f.knet_reference !== false} onChange={(e) => setF({ ...f, knet_reference: e.target.checked })} /></label>
@@ -85,6 +84,59 @@ export default function Settings() {
       </div>}
     </>
   )
+}
+
+/** The printed receipt: top and bottom text in Arabic and English with {fields}, what to show, and a paper preview. */
+function ReceiptDesigner({ f, setF, manage }: { f: SalonSettings; setF: (x: SalonSettings) => void; manage: boolean }) {
+  const { t } = useTranslation()
+  const { membership } = useAuth()
+  const [lang, setLang] = useState<'ar' | 'en'>('ar')
+  const hk = lang === 'ar' ? 'receipt_header_ar' : 'receipt_header_en'
+  const fk = lang === 'ar' ? 'receipt_footer_ar' : 'receipt_footer_en'
+  const [focus, setFocus] = useState<'h' | 'f'>('h')
+  const ar = lang === 'ar'
+  const v: ReceiptValues = { salon: membership?.tenant_name ?? 'Salon', branch: ar ? 'حولي' : 'Hawally', customer: ar ? 'نورة' : 'Noura', number: 'INV-2026-000123',
+    date: '2026-12-15 18:30', total: '17.500', cr: f.commercial_registration || '123456' }
+  const add = (x: string) => { const k = focus === 'h' ? hk : fk; setF({ ...f, [k]: `${(f[k] as string) ?? ''}{${x}}` }) }
+  const lines = (s: string) => s.split('\n').filter(Boolean).map((x, i) => <div key={i} className="rc cap">{x}</div>)
+  const kd = (x: string) => `${x} ${ar ? 'د.ك' : 'KD'}`
+  return <>
+    <div className="row" style={{ alignItems: 'center', gap: 8 }}>
+      <div className="small muted" style={{ flex: 1 }}>{t('set.rcptHelp')}</div>
+      <div className="seg"><button className={ar ? 'on' : ''} onClick={() => setLang('ar')}>العربية</button><button className={!ar ? 'on' : ''} onClick={() => setLang('en')}>English</button></div>
+    </div>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
+      {RECEIPT_FIELDS.map((x) => <button key={x} className="btn sm" disabled={!manage} onClick={() => add(x)}>{`{${x}}`} · {t(`set.rf.${x}`)}</button>)}
+    </div>
+    <div className="grid g2">
+      <div>
+        <label className="field">{t('set.rcptTop')}<textarea className="input" rows={4} dir={ar ? 'rtl' : 'ltr'} disabled={!manage} value={(f[hk] as string) ?? ''} onFocus={() => setFocus('h')}
+          onChange={(e) => setF({ ...f, [hk]: e.target.value })} placeholder={ar ? 'مثال: أهلًا بكم في {salon}' : 'e.g. Welcome to {salon}'} /></label>
+        <label className="field">{t('set.rcptBottom')}<textarea className="input" rows={4} dir={ar ? 'rtl' : 'ltr'} disabled={!manage} value={(f[fk] as string) ?? ''} onFocus={() => setFocus('f')}
+          onChange={(e) => setF({ ...f, [fk]: e.target.value })} placeholder={t('inv.thanks')} /></label>
+        <label className="field">{t('set.cr')}<input className="input" dir="ltr" disabled={!manage} value={f.commercial_registration} onChange={(e) => setF({ ...f, commercial_registration: e.target.value })} /></label>
+        <label className="chk"><span>{t('set.showCustomer')}</span><input type="checkbox" className="sw" disabled={!manage} checked={f.show_customer_on_receipt !== false} onChange={(e) => setF({ ...f, show_customer_on_receipt: e.target.checked })} /></label>
+        <label className="chk"><span>{t('set.showPayments')}</span><input type="checkbox" className="sw" disabled={!manage} checked={f.show_payments_on_receipt !== false} onChange={(e) => setF({ ...f, show_payments_on_receipt: e.target.checked })} /></label>
+      </div>
+      <div className="field">{t('wa.tpl.preview')}
+        <div id="receipt" dir={ar ? 'rtl' : 'ltr'} style={{ background: '#fff', border: '1px dashed var(--line-strong)', borderRadius: 8, padding: 14, maxWidth: 320, fontSize: 13 }}>
+          <div className="rc"><b>{v.salon}</b><div>{v.branch}</div></div>
+          {lines(fillReceipt(f[hk] as string, v))}
+          <div className="rc cap">{v.number} · {v.date}</div>
+          <hr />
+          <div className="r"><span>{ar ? 'قص شعر' : 'Haircut'}{f.show_staff_on_receipt && <span className="cap muted"> · {ar ? 'سارة' : 'Sara'}</span>}</span><span className="money">{kd('7.500')}</span></div>
+          <div className="r"><span>{ar ? 'صبغة' : 'Colour'}{f.show_staff_on_receipt && <span className="cap muted"> · {ar ? 'ريم' : 'Reem'}</span>}</span><span className="money">{kd('10.000')}</span></div>
+          <hr />
+          <div className="r"><b>{t('pos.total')}</b><b className="money">{kd('17.500')}</b></div>
+          {f.show_payments_on_receipt !== false && <div className="r"><span>{ar ? 'كي-نت' : 'KNET'}</span><span className="money">{kd('17.500')}</span></div>}
+          <hr />
+          {f.show_customer_on_receipt !== false && <div className="rc cap">{v.customer} · <bdi>+96599887766</bdi></div>}
+          {f.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{f.commercial_registration}</bdi></div>}
+          {lines(fillReceipt(f[fk] as string, v) || t('inv.thanks'))}
+        </div>
+      </div>
+    </div>
+  </>
 }
 
 /** Change your own password: current one, then the new one twice. */

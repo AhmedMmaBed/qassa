@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { fillReceipt } from '../receiptText'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError, type Invoice } from '../api/client'
@@ -51,9 +52,15 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
     window.print()
     return () => window.removeEventListener('afterprint', done)
   }, [printing])
+  const sd = salon.data
+  const rv = { salon: membership?.tenant_name ?? '', branch: branch ? nameOf(branch, lang) : '', customer: inv.beneficiary_name || inv.customer_name || '',
+    number: inv.number, date: dt(inv.issued_at, lang), total: formatKWD(inv.total, lang), cr: sd?.commercial_registration ?? '' }
+  const textLines = (x: string) => x.split('\n').filter(Boolean).map((l, i) => <div key={i} className="cap">{l}</div>)
+  const top = fillReceipt(lang === 'en' ? sd?.receipt_header_en || sd?.receipt_header_ar : sd?.receipt_header_ar, rv)
+  const bottom = fillReceipt(lang === 'en' ? sd?.receipt_footer_en : sd?.receipt_footer_ar, rv) || t('inv.thanks')
   const body = (
     <div id="receipt">
-      <div className="rc"><b>{membership?.tenant_name}</b><div>{branch ? nameOf(branch, lang) : ''}</div>{salon.data?.receipt_header_ar && <div className="cap">{salon.data.receipt_header_ar}</div>}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
+      <div className="rc"><b>{membership?.tenant_name}</b><div>{branch ? nameOf(branch, lang) : ''}</div>{textLines(top)}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
       <hr />
       {inv.lines.map((l) => <div className="r" key={l.id}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
         {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}</span><span className="money">{formatKWD(l.line_total, lang)}</span></div>)}
@@ -62,11 +69,11 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
       {inv.points_redeemed > 0 && <div className="r cap muted"><span>{t('inv.pointsUsed')}</span><span><bdi>{inv.points_redeemed}</bdi> {t('pos.pointsUnit')}</span></div>}
       <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(inv.total, lang)}</b></div>
       {inv.tip !== '0.000' && <div className="r"><span>{t('pos.tip')}</span><span className="money">{formatKWD(inv.tip, lang)}</span></div>}
-      {inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{t(`pos.m.${p.method}`)}{p.reference && ` (${p.reference})`}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
+      {sd?.show_payments_on_receipt !== false && inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{t(`pos.m.${p.method}`)}{p.reference && ` (${p.reference})`}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
       {inv.state.balance !== '0.000' && <div className="r"><b>{t('inv.balance')}</b><b className="money">{formatKWD(inv.state.balance, lang)}</b></div>}
-      <hr /><div className="rc cap">{inv.beneficiary_name || inv.customer_name}{inv.customer_phone && <> · <bdi>+{inv.customer_phone}</bdi></>}</div>
+      <hr />{sd?.show_customer_on_receipt !== false && <div className="rc cap">{inv.beneficiary_name || inv.customer_name}{inv.customer_phone && <> · <bdi>+{inv.customer_phone}</bdi></>}</div>}
       {salon.data?.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{salon.data.commercial_registration}</bdi></div>}
-      <div className="rc cap">{(lang === 'en' ? salon.data?.receipt_footer_en : salon.data?.receipt_footer_ar) || t('inv.thanks')}</div>
+      <div className="rc">{textLines(bottom)}</div>
     </div>
   )
   return (
