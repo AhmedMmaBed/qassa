@@ -7,11 +7,14 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../l10n.dart';
 import '../printer.dart';
+import '../state.dart';
+import 'salon_settings.dart';
 
 /// Printer setup on this tablet: how it is connected, which printer, paper width, and a test print.
 class PrinterScreen extends StatefulWidget {
-  const PrinterScreen({super.key, required this.host, required this.onReset});
+  const PrinterScreen({super.key, required this.host, required this.onReset, this.app});
   final String host;
+  final AppState? app;
   final VoidCallback onReset;
   @override
   State<PrinterScreen> createState() => _PrinterScreenState();
@@ -78,6 +81,15 @@ class _PrinterScreenState extends State<PrinterScreen> {
       body: v == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(20), children: [
+              if (widget.app != null) Card(child: ListTile(
+                leading: const Icon(Icons.storefront_outlined),
+                title: Text(tr('salonSettings')),
+                subtitle: Text(widget.app!.can('org.manage') ? '${tr('paperReceipt')} · ${tr('waMessage')} · KNET' : tr('ownerOnly')),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: widget.app!.can('org.manage'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SalonSettingsScreen(app: widget.app!))),
+              )),
+              const SizedBox(height: 16),
               Text(tr('link'), style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               SegmentedButton<Link>(

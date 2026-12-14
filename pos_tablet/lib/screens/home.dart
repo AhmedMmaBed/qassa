@@ -92,7 +92,7 @@ class _HomeState extends State<Home> {
                       PosScreen(app: a, goShift: () => setState(() => tab = 1)),
                       ShiftScreen(app: a),
                       InvoicesScreen(app: a),
-                      PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon),
+                      PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon, app: a),
                     ])),
             ])),
           ]),
