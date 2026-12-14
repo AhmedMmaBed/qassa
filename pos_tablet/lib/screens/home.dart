@@ -35,7 +35,10 @@ class _HomeState extends State<Home> {
               leading: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Image.asset('assets/logo.png', height: 44)),
               trailing: Expanded(child: Align(alignment: Alignment.bottomCenter, child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: IconButton(tooltip: tr('logout'), icon: const Icon(Icons.logout), onPressed: () async { await a.logout(); widget.onSignedOut(); }),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  IconButton(tooltip: tr('logout'), icon: const Icon(Icons.logout), onPressed: () async { await a.logout(); widget.onSignedOut(); }),
+                ]),
               ))),
               destinations: [
                 NavigationRailDestination(icon: const Icon(Icons.point_of_sale_outlined), selectedIcon: const Icon(Icons.point_of_sale), label: Text(tr('pos'))),
