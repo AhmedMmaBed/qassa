@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
+import '../update.dart';
 import '../state.dart';
 import 'invoices.dart';
 import 'pos.dart';
@@ -20,6 +21,11 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   int tab = 0;
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdate(context));
+  }
+  @override
   Widget build(BuildContext context) {
     final a = widget.app;
     return ListenableBuilder(
@@ -37,6 +43,8 @@ class _HomeState extends State<Home> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  IconButton(tooltip: tr('checkUpdate'), icon: const Icon(Icons.system_update), onPressed: () => checkUpdate(context, quiet: false)),
+                  ValueListenableBuilder(valueListenable: appVersion, builder: (_, v, __) => Text('v$v', style: const TextStyle(fontSize: 11, color: Colors.black54))),
                   IconButton(tooltip: tr('logout'), icon: const Icon(Icons.logout), onPressed: () async { await a.logout(); widget.onSignedOut(); }),
                 ]),
               ))),
