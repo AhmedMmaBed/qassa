@@ -35,6 +35,21 @@ export function useBizTheme(biz: Biz) {
   }, [biz])
 }
 
+/** A floating notice (bottom corner of the screen) that takes no room in the page. Closing it shrinks it to a small
+ *  pill (when `keep`) or hides it for this browser session (`id`). */
+export function Pop({ id, tone = 'info', icon = 'info', keep = false, children }: { id: string; tone?: 'info' | 'bad'; icon?: string; keep?: boolean; children: ReactNode }) {
+  const key = `pop:${id}`
+  const [closed, setClosed] = useState(() => { try { return sessionStorage.getItem(key) === '1' } catch { return false } })
+  const close = () => { setClosed(true); try { sessionStorage.setItem(key, '1') } catch { /* private mode */ } }
+  const open = () => { setClosed(false); try { sessionStorage.removeItem(key) } catch { /* private mode */ } }
+  if (closed && !keep) return null
+  if (closed) return <button type="button" className={`pop mini ${tone}`} onClick={open}><Icon name={icon} /></button>
+  return <div className={`pop ${tone}`} role="status"><Icon name={icon} /><div className="grow">{children}</div>
+    <button type="button" className="x" aria-label="close" onClick={close}><Icon name="close" /></button></div>
+}
+
+export function PopStack({ children }: { children: ReactNode }) { return <div className="popstack">{children}</div> }
+
 export function Head({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return <div className="head"><div><h1>{title}</h1>{sub && <div className="muted small">{sub}</div>}</div>{children && <div className="row">{children}</div>}</div>
 }

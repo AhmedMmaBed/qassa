@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
-import { Icon } from '../components/ui'
+import { Icon, Pop } from '../components/ui'
 import { getBundle, refreshBundle, registerDevice } from './engine'
 import { useOffline } from './OfflineProvider'
 
@@ -26,15 +26,16 @@ export function OfflineSetup() {
     return () => { alive = false; window.clearInterval(h) }
   }, [device, branch, tenant, online])
   if (!can('pos.sell') || !branch || membership?.support) return null
+  // floating notices (see Pop): nothing here takes room on the till
   if (!device) return (
-    <div className="notice info"><Icon name="shield" /><span className="grow">{t('off.enableHelp')}</span>
-      <button className="btn sm" disabled={busy} onClick={async () => {
+    <Pop id="offline-enable" icon="shield"><div>{t('off.enableHelp')}</div>
+      <div className="row" style={{ marginTop: 6 }}><button className="btn sm" disabled={busy} onClick={async () => {
         setBusy(true); setErr(false)
         try { setDevice(await registerDevice(tenant, branch.id, `${navigator.platform || 'POS'} · ${branch.code || branch.id}`)) } catch { setErr(true) } finally { setBusy(false) }
-      }}>{t('off.enable')}</button>{err && <span className="small">{t('errors.unknown')}</span>}</div>
+      }}>{t('off.enable')}</button>{err && <span className="small">{t('errors.unknown')}</span>}</div></Pop>
   )
-  if (device.branch_id !== branch.id) return <div className="notice"><Icon name="info" />{t('off.otherBranch')}</div>
-  return <div className="cap muted" style={{ marginBottom: 8 }}><Icon name="circle-check" /> {t('off.ready')}{at && ` · ${new Date(at).toLocaleTimeString(i18n.language === 'ar' ? 'ar-KW' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' })}`}</div>
+  if (device.branch_id !== branch.id) return <Pop id="offline-other-branch">{t('off.otherBranch')}</Pop>
+  return <Pop id="offline-ready" icon="circle-check">{t('off.ready')}{at && ` · ${new Date(at).toLocaleTimeString(i18n.language === 'ar' ? 'ar-KW' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' })}`}</Pop>
 }
 
 /** Shown in every screen: connection state and receipts waiting to be sent. */

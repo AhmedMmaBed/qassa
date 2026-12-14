@@ -9,7 +9,7 @@ import { OfflineSetup } from '../offline/OfflineSetup'
 import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
-import { Head, Icon, Logo, nameOf, useToast } from '../components/ui'
+import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
@@ -185,8 +185,10 @@ export default function POS() {
         <button className="btn" onClick={() => setTablet(true)}>📱 {t('pos.tablet')}</button>
         <input className="input" placeholder={t('pos.search')} style={{ width: 240 }} value={q} onChange={(e) => setQ(e.target.value)} />
       </Head>
-      {session.data === null && <div className="notice bad"><Icon name="alert" />{t('pos.shiftClosed')}{can('cash.session.open') && <> <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></>}</div>}
-      <OfflineSetup />
+      <PopStack>
+        {session.data === null && <Pop id="shift-closed" tone="bad" icon="alert" keep>{t('pos.shiftClosed')}{can('cash.session.open') && <> <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></>}</Pop>}
+        <OfflineSetup />
+      </PopStack>
       <div className="pos">
         <div className="tleft">
           <div className="tsearch tonly"><input className="input" placeholder={t('pos.search')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -309,7 +311,6 @@ export default function POS() {
             <label className="field">{t('pos.paidNow')}<input className="input" dir="ltr" inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} /></label>
           </>}
           {!splitOk && <div className="notice bad">{t('pos.splitMismatch')}</div>}
-          {needsDrawer && <div className="notice bad">{t('pos.shiftClosed')}</div>}
           <ErrorText error={error} />
           <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) || !splitOk || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
             onClick={checkout}>{busy ? t('common.loading') : t('pos.checkout')}</button>
