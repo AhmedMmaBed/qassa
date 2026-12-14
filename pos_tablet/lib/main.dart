@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'l10n.dart';
 import 'screens/home.dart';
+import 'screens/pin.dart';
 import 'screens/login.dart';
 import 'state.dart';
 
@@ -54,6 +55,7 @@ class _StartState extends State<Start> {
   AppState? app;
   bool checking = true;
   bool signedIn = false;
+  bool locked = false, needPin = false;
 
   @override
   void initState() {
@@ -69,15 +71,27 @@ class _StartState extends State<Start> {
     }
     final a = AppState(Api(host));
     final ok = await a.resume().catchError((_) => false);
-    setState(() { app = a; signedIn = ok; checking = false; });
+    final has = await hasPin();
+    setState(() { app = a; signedIn = ok; locked = ok && has; needPin = ok && !has; checking = false; });
   }
 
   @override
   Widget build(BuildContext context) {
     if (checking) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (app == null) return SalonSetup(onDone: (_) { setState(() => checking = true); _boot(); });
-    if (!signedIn) return LoginScreen(app: app!, onSignedIn: () => setState(() => signedIn = true), onChangeSalon: _changeSalon);
-    return Home(app: app!, onSignedOut: () => setState(() => signedIn = false), onChangeSalon: _changeSalon);
+    if (!signedIn) {
+      return LoginScreen(app: app!, onChangeSalon: _changeSalon, onSignedIn: () async {
+        await clearPin(); // a new sign-in chooses its own PIN
+        setState(() { signedIn = true; needPin = true; locked = false; });
+      });
+    }
+    if (needPin || locked) {
+      return PinScreen(key: ValueKey(needPin), setting: needPin,
+          onDone: () => setState(() { needPin = false; locked = false; }),
+          onForgot: () async { await app!.logout(); await clearPin(); setState(() { signedIn = false; locked = false; }); });
+    }
+    return Home(app: app!, onLock: () => setState(() => locked = true),
+        onSignedOut: () async { await clearPin(); setState(() => signedIn = false); }, onChangeSalon: _changeSalon);
   }
 
   Future<void> _changeSalon() async {

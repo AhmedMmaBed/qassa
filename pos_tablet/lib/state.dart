@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'l10n.dart' as l10n;
 
 typedef J = Map<String, dynamic>;
 
@@ -135,7 +136,7 @@ class AppState extends ChangeNotifier {
       ((p['branch_ids'] as List?) ?? []).contains(branch?['id']) && ((p['service_ids'] as List?) ?? []).contains(serviceId)).toList();
   List<J> get branchStaff => staff.where((p) => p['is_active'] == true && ((p['branch_ids'] as List?) ?? []).contains(branch?['id'])).toList();
 
-  String name(J x) => lang == 'en' && ((x['name_en'] ?? x['full_name_en'] ?? '') as String).isNotEmpty
+  String name(J x) => l10n.lang.value == 'en' && ((x['name_en'] ?? x['full_name_en'] ?? '') as String).isNotEmpty
       ? (x['name_en'] ?? x['full_name_en']) as String
       : (x['name_ar'] ?? x['full_name_ar'] ?? x['full_name'] ?? '') as String;
 }

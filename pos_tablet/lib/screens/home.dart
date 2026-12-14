@@ -10,10 +10,11 @@ import 'printer.dart';
 import 'shift.dart';
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.app, required this.onSignedOut, required this.onChangeSalon});
+  const Home({super.key, required this.app, required this.onSignedOut, required this.onChangeSalon, required this.onLock});
   final AppState app;
   final VoidCallback onSignedOut;
   final VoidCallback onChangeSalon;
+  final VoidCallback onLock;
   @override
   State<Home> createState() => _HomeState();
 }
@@ -43,6 +44,7 @@ class _HomeState extends State<Home> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextButton(onPressed: () => setLang(lang.value == 'ar' ? 'en' : 'ar'), child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  IconButton(tooltip: tr('lock'), icon: const Icon(Icons.lock_outline), onPressed: widget.onLock),
                   IconButton(tooltip: tr('checkUpdate'), icon: const Icon(Icons.system_update), onPressed: () => checkUpdate(context, quiet: false)),
                   ValueListenableBuilder(valueListenable: appVersion, builder: (_, v, __) => Text('v$v', style: const TextStyle(fontSize: 11, color: Colors.black54))),
                   IconButton(tooltip: tr('logout'), icon: const Icon(Icons.logout), onPressed: () async { await a.logout(); widget.onSignedOut(); }),
