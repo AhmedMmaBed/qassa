@@ -7,7 +7,8 @@ from apps.accounting.services.posting import Line, post_entry
 from apps.core.money import money
 from apps.core.dates import accounting_date, business_date
 
-METHOD_ROLE = {"cash": "CASH_DRAWER", "knet": "KNET_CLEARING", "transfer": "BANK", "online": "GATEWAY_CLEARING", "deposit": "CUSTOMER_DEPOSITS"}
+METHOD_ROLE = {"cash": "CASH_DRAWER", "knet": "KNET_CLEARING", "transfer": "BANK", "online": "GATEWAY_CLEARING", "deposit": "CUSTOMER_DEPOSITS",
+               "custom": "OTHER_PAYMENTS_CLEARING"}
 
 
 REVENUE_ROLE = {"service": "SERVICE_REVENUE", "product": "PRODUCT_REVENUE", "package": "CONTRACT_LIABILITY_PACKAGES"}
@@ -91,7 +92,8 @@ def refund_lines(legal_entity_id, role, amount, on, branch_id, desc):
 
 def post_payment(p, inv, user, on=None):
     """Receipt: Dr cash/clearing / Cr AR.  Refund: Dr AR / Cr cash/clearing (or due-to-provider after settlement)."""
-    desc = f"{inv.number} {p.method}{(' ' + p.reference) if p.reference else ''}"
+    label = p.custom_method.name_ar if p.method == "custom" else p.method
+    desc = f"{inv.number} {label}{(' ' + p.reference) if p.reference else ''}"
     day = on or accounting_date()
     if p.direction == "in":
         lines = [Line(METHOD_ROLE[p.method], debit=p.amount, branch_id=p.branch_id, description=desc),

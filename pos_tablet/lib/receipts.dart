@@ -15,6 +15,9 @@ String when(String? iso) {
 
 String method(String m) => tr('m_$m');
 
+/// A payment / report row's method name: the salon's own methods by their name, built-ins translated.
+String methodOf(AppState s, J p) => s.ownMethodName(p) ?? method('${p['method']}');
+
 /// {salon} {branch} {customer} {number} {date} {total} {cr} in the salon's receipt text; unknown words stay as typed.
 String fillReceipt(String text, Map<String, String> v) =>
     text.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => v.containsKey(m[1]) ? v[m[1]]! : m[0]!).trim();
@@ -46,7 +49,7 @@ List<PRow> invoiceRows(AppState s, J inv) {
   if (inv['tip'] != null && inv['tip'] != '0.000') rows.add(PRow('r', left: tr('tip'), right: kwd(inv['tip'])));
   for (final p in set['show_payments_on_receipt'] == false ? <J>[] : asList(inv['payments'])) {
     final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
-    rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${method(p['method'] as String)}$ref', right: kwd(p['amount'])));
+    rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${methodOf(s, p)}$ref', right: kwd(p['amount'])));
   }
   for (final c in asList(inv['credit_notes'])) {
     rows.add(PRow('r', left: '${tr('returnWord')} ${c['number']}', right: '-${kwd(c['total'])}'));
@@ -78,7 +81,7 @@ List<PRow> shiftRows(AppState s, J r) => [
       if ((r['returns_count'] as int? ?? 0) > 0) PRow('r', left: '${tr('returns')} (${r['returns_count']})', right: '-${kwd(r['returns_total'])}'),
       PRow('hr'),
       PRow('c', text: tr('byMethod'), bold: true, small: true),
-      for (final p in asList(r['payments'])) PRow('r', left: '${method(p['method'] as String)} (${p['count']})', right: kwd(p['net'])),
+      for (final p in asList(r['payments'])) PRow('r', left: '${methodOf(s, p)} (${p['count']})', right: kwd(p['net'])),
       PRow('hr'),
       PRow('r', left: tr('float'), right: kwd(r['opening_float'])),
       if (r['expected_cash'] != null) PRow('r', left: tr('expected'), right: kwd(r['expected_cash'])),

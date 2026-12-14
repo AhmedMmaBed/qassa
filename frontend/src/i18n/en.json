@@ -384,7 +384,8 @@
     "asset_in_service_before_purchase": "The ready-for-use date can’t be before the purchase date.",
     "tip_method_unknown": "Unknown tip payout method.",
     "price_required": "Enter the product price",
-    "phone_in_use": "This number belongs to another account"
+    "phone_in_use": "This number belongs to another account",
+    "refund_cash_only": "Refunds are paid in cash only, from the cash drawer."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -694,7 +695,8 @@
     "depositPaid": "Deposit paid online",
     "invStaff": "Staff for all services on this invoice",
     "shiftClosed": "The shift is closed — no sales until the shift is opened.",
-    "enterPrice": "Enter price (KWD)"
+    "enterPrice": "Enter price (KWD)",
+    "txRef": "Transaction number"
   },
   "inv": {
     "sub": "Invoices, collections and returns",
@@ -739,7 +741,8 @@
     "onlineRefundGo": "Refund",
     "onlineRefunded": "Refunded to the customer ✓",
     "onlineRefundPending": "The refund waits for the salon’s KlickPay wallet balance and runs by itself once funded.",
-    "onlineRefundFailed": "Refund failed:"
+    "onlineRefundFailed": "Refund failed:",
+    "refundCashOnly": "The refund is paid to the customer in cash from the drawer."
   },
   "cash": {
     "sub": "Open with a float and count the drawer at close to find shortages or overages",
@@ -861,7 +864,7 @@
     "sub": "Products, stock and supplier purchasing",
     "tab": {
       "products": "Products",
-      "receipts": "Goods receipts",
+      "receipts": "Purchases",
       "suppliers": "Suppliers",
       "moves": "Stock moves"
     },
@@ -917,7 +920,21 @@
     "diffNeedsAccountant": "The difference needs the accountant's approval. Fix the amount or ask them to record it.",
     "openPrice": "Open price",
     "openPriceQ": "Cashier enters the price at sale",
-    "openPriceHelp": "For products whose price varies each time. The cashier types the price on the invoice."
+    "openPriceHelp": "For products whose price varies each time. The cashier types the price on the invoice.",
+    "newPurchase": "New purchase",
+    "savePurchase": "Save purchase",
+    "supplierPh": "Type or pick a supplier",
+    "newSupplierNote": "New supplier — will be added",
+    "supplierRefOpt": "Supplier's invoice no. (optional)",
+    "productPh": "Type or pick a product",
+    "newProductNote": "New product — added as",
+    "howPaid": "How was the supplier paid?",
+    "pay_cash": "Cash from the drawer",
+    "pay_transfer": "Bank transfer",
+    "pay_later": "Later (on credit)",
+    "pay_cash_help": "Taken out of the open shift's expected cash.",
+    "pay_transfer_help": "Type the transfer reference.",
+    "pay_later_help": "Stays owed to the supplier; pay it later with “Pay”."
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",
@@ -1632,6 +1649,17 @@
       "date": "Date and time",
       "total": "Total",
       "cr": "Commercial reg."
+    },
+    "pm": {
+      "title": "Payment methods",
+      "add": "Add a payment method",
+      "help": "Add any method your customers use (e.g. Tabby, Deema, a delivery app). It shows as a button at the till and on the tablet right away.",
+      "builtIn": "Built-in",
+      "asksRef": "Asks for a transaction number",
+      "example": "e.g. Tabby",
+      "needsRef": "Ask for the transaction number at checkout",
+      "needsRefHelp": "The cashier types the number from that method's device or app.",
+      "acct": "Accounting: the amounts go to “Other payment methods clearing” until the provider pays the bank."
     }
   },
   "loy": {

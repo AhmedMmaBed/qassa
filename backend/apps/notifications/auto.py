@@ -197,7 +197,8 @@ def receipt_values(inv, lang: str) -> dict:
         qty = f"{ln.qty}× " if ln.qty > 1 else ""
         rows.append(f"• {qty}{name}{f' ({staff})' if staff else ''} — {ln.line_total}")
     bal = points.balance(inv.customer) if inv.customer_id else 0
-    paid = inv.payments.filter(direction="in").values_list("method", flat=True)
+    paid = [p.method if p.method != "custom" else f"custom:{p.custom_method.name_en if en and p.custom_method.name_en else p.custom_method.name_ar}"
+            for p in inv.payments.filter(direction="in").select_related("custom_method")]
     names = {"cash": ("نقدًا", "Cash"), "knet": ("كي-نت", "KNET"), "transfer": ("تحويل", "Transfer"), "online": ("دفع إلكتروني", "Online")}
     return {
         "salon": inv.tenant.name,
@@ -207,7 +208,7 @@ def receipt_values(inv, lang: str) -> dict:
         "date": timezone.localtime(inv.issued_at).strftime("%Y-%m-%d %H:%M"),
         "services": "\n".join(rows),
         "total": str(inv.total),
-        "paid": " + ".join(dict.fromkeys(names.get(m, (m, m))[1 if en else 0] for m in paid)),
+        "paid": " + ".join(dict.fromkeys(m[7:] if m.startswith("custom:") else names.get(m, (m, m))[1 if en else 0] for m in paid)),
         "points": "" if not bal else (f"Your points: {bal}" if en else f"رصيد نقاطك: {bal}"),
     }
 

@@ -44,8 +44,12 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
              for r in lines.filter(staff__isnull=False).values("staff_id", "staff__full_name_ar", "staff__full_name_en")
              .annotate(n=Count("id"), t=Sum("line_total")).order_by("-t")[:15]]
     methods = defaultdict(lambda: ZERO)
-    for m, direction, t in pay.values_list("method", "direction").annotate(t=Sum("amount")):
-        methods[m] += t if direction == "in" else -t
+    names = {}
+    for m, cid, n_ar, n_en, direction, t in (pay.values_list("method", "custom_method_id", "custom_method__name_ar", "custom_method__name_en", "direction")
+                                             .annotate(t=Sum("amount"))):
+        key = f"custom:{cid}" if m == "custom" else m
+        names[key] = (n_ar or "", n_en or n_ar or "")
+        methods[key] += t if direction == "in" else -t
     hours = defaultdict(int)
     for at in inv.values_list("issued_at", flat=True):
         hours[timezone.localtime(at).hour] += 1
@@ -54,7 +58,7 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
         "stats": {"sales": _s(net), "invoices": agg["n"], "average": _s(net / agg["n"] if agg["n"] else ZERO),
                   "discounts": _s(agg["disc"]), "returns": _s(returns), "tips": _s(agg["tips"]), "customers": agg["customers"]},
         "days": series, "items": items, "staff": staff,
-        "methods": [{"method": k, "total": _s(v)} for k, v in sorted(methods.items(), key=lambda x: -x[1])],
+        "methods": [{"method": k, "name_ar": names[k][0], "name_en": names[k][1], "total": _s(v)} for k, v in sorted(methods.items(), key=lambda x: -x[1])],
         "hours": [{"hour": h, "invoices": hours[h]} for h in sorted(hours)],
     }
     if show_cost:

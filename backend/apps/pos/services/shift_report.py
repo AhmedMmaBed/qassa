@@ -14,14 +14,21 @@ def _s(v) -> str:
     return str(money(v or ZERO))
 
 
+def method_names(p) -> dict:
+    """Display names of a payment's method ("" for the built-in ones, which every screen translates itself)."""
+    if p.method == "custom" and p.custom_method_id:
+        return {"name_ar": p.custom_method.name_ar, "name_en": p.custom_method.name_en or p.custom_method.name_ar}
+    return {"name_ar": "", "name_en": ""}
+
+
 def shift_report(session: CashSession) -> dict:
     invoices = Invoice.objects.filter(cash_session=session)
     agg = invoices.aggregate(n=Count("id"), total=Sum("total"), disc=Sum("discount_total"), tip=Sum("tip"),
                              credit=Count("id", filter=Q(is_credit=True)))
-    pays = Payment.objects.filter(Q(cash_session=session) | Q(invoice__cash_session=session)).distinct()
+    pays = Payment.objects.filter(Q(cash_session=session) | Q(invoice__cash_session=session)).distinct().select_related("custom_method")
     methods = {}
     for p in pays:
-        m = methods.setdefault(p.method, {"method": p.method, "in": ZERO, "out": ZERO, "count": 0})
+        m = methods.setdefault(p.method_key, {"method": p.method_key, "in": ZERO, "out": ZERO, "count": 0, **method_names(p)})
         m["in" if p.direction == "in" else "out"] += p.amount
         m["count"] += 1
     window = Q(issued_at__gte=session.opened_at) & (Q(issued_at__lte=session.closed_at) if session.closed_at else Q())
@@ -42,7 +49,8 @@ def shift_report(session: CashSession) -> dict:
         "sales_total": _s(agg["total"]), "discounts": _s(agg["disc"]), "tips": _s(agg["tip"]),
         "returns_count": returns["n"] or 0, "returns_total": _s(returns["total"]),
         "transactions": sum(m["count"] for m in methods.values()),
-        "payments": [{"method": m["method"], "in": _s(m["in"]), "out": _s(m["out"]), "net": _s(m["in"] - m["out"]), "count": m["count"]}
+        "payments": [{"method": m["method"], "name_ar": m["name_ar"], "name_en": m["name_en"],
+                      "in": _s(m["in"]), "out": _s(m["out"]), "net": _s(m["in"] - m["out"]), "count": m["count"]}
                      for m in sorted(methods.values(), key=lambda x: x["method"])],
         "opening_float": _s(session.opening_float), "expected_cash": _s(session.expected_cash) if session.expected_cash is not None else None,
         "counted_cash": _s(session.counted_cash) if session.counted_cash is not None else None,
@@ -57,9 +65,9 @@ def _staff_detail(session: CashSession) -> list[dict]:
     was paid. A staff member's share of an invoice paid partly cash and partly KNET cannot be split honestly by method,
     so such invoices are counted as 'split' in the totals, not guessed."""
     pay = {}
-    for p in Payment.objects.filter(invoice__cash_session=session, direction="in").order_by("id"):
-        pay.setdefault(p.invoice_id, {}).setdefault(p.method, ZERO)
-        pay[p.invoice_id][p.method] += p.amount
+    for p in Payment.objects.filter(invoice__cash_session=session, direction="in").select_related("custom_method").order_by("id"):
+        pay.setdefault(p.invoice_id, {}).setdefault(p.method_key, ZERO)
+        pay[p.invoice_id][p.method_key] += p.amount
     out = {}
     lines = (InvoiceLine.objects.filter(invoice__cash_session=session, staff__isnull=False)
              .select_related("invoice", "staff").order_by("invoice__issued_at", "id"))

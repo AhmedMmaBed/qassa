@@ -117,22 +117,78 @@ def bill_balance(bill) -> Decimal:
     return money(bill.amount - (bill.payments.aggregate(s=Sum("amount"))["s"] or 0))
 
 
-def pay_bill(*, bill: SupplierBill, amount, reference, user) -> SupplierPayment:
-    """Bank/transfer payment of a supplier bill (cash from a drawer is not supported: it would break the count)."""
+def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer") -> SupplierPayment:
+    """Pay a supplier bill: by transfer (with a reference) or in cash from the branch's open drawer
+    (the drawer's expected cash goes down by the same amount, so the count still balances)."""
+    from apps.pos.services.sales import open_session_for
     amount = money(amount)
-    if not reference.strip():
+    if method not in SupplierPayment.Method.values:
+        raise DomainError(code="payment_method_unknown")
+    if method == "transfer" and not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
         bill = SupplierBill.objects.select_for_update().select_related("receipt__branch", "receipt__supplier").get(id=bill.id)
         if amount <= 0 or amount > bill_balance(bill):
             raise DomainError(code="overpayment", details={"balance": str(bill_balance(bill))})
-        pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=business_date(), reference=reference.strip(), created_by=user)
         br = bill.receipt.branch
+        session = None
+        if method == "cash":
+            session = open_session_for(br.id) or _raise("no_open_session")
+        pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=business_date(), method=method, cash_session=session,
+                                             reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=pay.paid_on, user=user, kind="auto", branch_id=br.id,
                    source_type="inventory.supplier_payment", source_id=str(pay.id), event_type="supplier.paid",
-                   memo=f"{bill.receipt.supplier.name} {reference}",
-                   lines=[Line("AP_SUPPLIERS", debit=amount, branch_id=br.id), Line("BANK", credit=amount, branch_id=br.id)])
+                   memo=f"{bill.receipt.supplier.name} {reference or 'cash'}",
+                   lines=[Line("AP_SUPPLIERS", debit=amount, branch_id=br.id),
+                          Line("CASH_DRAWER" if method == "cash" else "BANK", credit=amount, branch_id=br.id)])
     return pay
+
+
+@dataclass
+class PurchaseLineIn:
+    qty: Decimal
+    unit_cost: Decimal
+    product_id: int | None = None
+    new_product: dict | None = None    # {name_ar, name_en?, kind, sale_price?}: added to the catalogue on the way
+
+
+def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, supplier_name="", supplier_ref="",
+             pay="later", paid_amount=None, reference="", notes="") -> GoodsReceipt:
+    """Everything a salon does when stock arrives, in one step: the goods go on the shelf, the supplier's invoice is
+    recorded at the same amount, and (optionally) it is paid now in cash from the drawer or by transfer.
+    pay: later | cash | transfer. Same entries as receiving, billing and paying one after the other."""
+    if pay not in ("later", "cash", "transfer"):
+        raise DomainError(code="payment_method_unknown")
+    with transaction.atomic():
+        if not supplier_id:
+            name = supplier_name.strip() or _raise("supplier_unknown")
+            sup = Supplier.objects.filter(name__iexact=name).first() or Supplier.objects.create(name=name)
+            supplier_id = sup.id
+        ins = []
+        for ln in lines:
+            pid = ln.product_id
+            if not pid:
+                np = ln.new_product or {}
+                name = (np.get("name_ar") or "").strip() or _raise("product_unknown")
+                kind = np.get("kind") if np.get("kind") in Product.Kind.values else Product.Kind.RETAIL
+                p = Product.objects.filter(name_ar=name, is_active=True).first()
+                if p is None:
+                    n = Product.objects.count() + 1
+                    while Product.objects.filter(sku=f"P{n:04d}").exists():
+                        n += 1
+                    price = np.get("sale_price")
+                    p = Product.objects.create(sku=f"P{n:04d}", name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
+                                               sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None)
+                pid = p.id
+            ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost))
+        grn = receive_goods(branch=branch, supplier_id=supplier_id, lines=ins, user=user, notes=notes)
+        bill = record_bill(receipt=grn, supplier_ref=supplier_ref.strip() or grn.number, amount=grn.total, user=user)
+        if pay != "later" and grn.total > 0:
+            amount = money(paid_amount) if paid_amount not in (None, "") else grn.total
+            if amount > 0:
+                pay_bill(bill=bill, amount=amount, reference=reference, user=user, method=pay)
+        audit("inventory.purchase", tenant_id=branch.tenant_id, actor=user, obj=grn, data={"total": str(grn.total), "pay": pay})
+    return grn
 
 
 ADJUST_ROLE = {  # accountant's review: supplies are not cost of products sold; losses get their own account

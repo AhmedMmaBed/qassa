@@ -10,6 +10,7 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
 import { printReceipt } from '../print'
+import { methodLabel, usePayMethods } from '../payMethods'
 
 // Kuwaiti notes and coins (same list as the server)
 const NOTES = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250']
@@ -47,7 +48,9 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   }, [printing])
   const r = q.data
   const row = (label: string, v: React.ReactNode, bold = false) => <div className="r">{bold ? <b>{label}</b> : <span>{label}</span>}{bold ? <b className="money">{v}</b> : <span className="money">{v}</span>}</div>
-  const mName = (m: string) => (m === 'split' ? t('shift.split') : m === 'credit' ? t('shift.creditShort') : t(`pos.m.${m}`))
+  const own = usePayMethods().data ?? []
+  const mName = (m: string) => { const c = m.startsWith('custom:') ? own.find((x) => `custom:${x.id}` === m) : undefined
+    return c ? (lang === 'en' && c.name_en) || c.name_ar : m === 'split' ? t('shift.split') : m === 'credit' ? t('shift.creditShort') : t(`pos.m.${m}`) }
   const hm = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? 'ar-KW' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' })
   const staffBody = r && <div id="receipt">
     <div className="rc"><b>{membership?.tenant_name}</b><div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.staffTitle')}</b>
@@ -75,7 +78,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     {r.tips !== '0.000' && row(t('pos.tip'), formatKWD(r.tips, lang))}
     {r.returns_count > 0 && row(t('shift.returns', { n: r.returns_count }), '-' + formatKWD(r.returns_total, lang))}
     <hr /><b className="small">{t('shift.byMethod')}</b>
-    {r.payments.map((p) => row(`${t(`pos.m.${p.method}`)} (${p.count})`, formatKWD(p.net, lang)))}
+    {r.payments.map((p) => row(`${methodLabel(p, t, lang)} (${p.count})`, formatKWD(p.net, lang)))}
     {r.payments.length === 0 && <div className="cap muted">—</div>}
     <hr /><b className="small">{t('shift.drawer')}</b>
     {row(t('cash.float'), formatKWD(r.opening_float, lang))}

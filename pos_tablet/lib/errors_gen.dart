@@ -158,6 +158,7 @@ const serverErrors = <String, List<String>>{
   "qty_invalid": ["الكمية غير صحيحة", "Invalid quantity"],
   "reason_required": ["اكتب السبب", "Please enter a reason"],
   "receipt_empty": ["أضف منتجًا واحدًا على الأقل", "Add at least one product"],
+  "refund_cash_only": ["الاسترداد نقدًا فقط: ادفع المبلغ للعميل من درج الكاشير.", "Refunds are paid in cash only, from the cash drawer."],
   "refund_exceeds_paid": ["الاسترداد أكبر من المدفوع", "Refund exceeds the amount paid"],
   "refund_more_than_owed": ["المبلغ أكبر من المستحق للعميل. أنشئ المرتجع أولًا.", "More than the customer is owed. Issue the return first."],
   "refund_no_online_payment": ["لا يوجد دفع أونلاين في هذه الفاتورة.", "This invoice has no online payment."],

@@ -9,6 +9,7 @@ import { useSave } from '../components/hooks'
 import { useNavigate } from 'react-router-dom'
 import { ImportCard } from '../components/ImportCard'
 import { Head, Icon, useToast } from '../components/ui'
+import { usePayMethods, type PayMethod } from '../payMethods'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
@@ -68,6 +69,7 @@ export default function Settings() {
         <div className="small muted" style={{ margin: '8px 0' }}>{t('set.payMethods')}</div>
         {save}
       </div>}
+      {tab === 'tax' && <PaymentMethods manage={manage} />}
       {tab === 'ntf' && <div className="grid g2">{go(t('nav.whatsapp'), t('set.ntfHelp'), '/whatsapp', 'whatsapp')}</div>}
       {tab === 'sub' && <div className="grid g2">{go(t('nav.subscription'), t('set.subHelp'), '/subscription', 'receipt')}</div>}
       {tab === 'data' && (can('customers.manage') || can('catalog.manage')) && <div className="grid g2" style={{ marginBottom: 14 }}>
@@ -140,6 +142,42 @@ function ReceiptDesigner({ f, setF, manage }: { f: SalonSettings; setF: (x: Salo
 }
 
 /** Change your own password: current one, then the new one twice. */
+/** The salon's own payment methods: added here, they appear as buttons at every till (dashboard and tablet). */
+function PaymentMethods({ manage }: { manage: boolean }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const list = usePayMethods()
+  const [f, setF] = useState<Partial<PayMethod> | null>(null)
+  const s = useSave<PayMethod>([['payment-methods']], () => { setF(null); toast(t('common.saved')) })
+  return <div className="card" style={{ maxWidth: 620, marginTop: 14 }}>
+    <div className="row sb"><h2 style={{ margin: 0 }}>{t('set.pm.title')}</h2>
+      {manage && !f && <button className="btn primary sm" onClick={() => { s.reset(); setF({ name_ar: '', name_en: '', needs_reference: false }) }}><Icon name="plus" />{t('set.pm.add')}</button>}</div>
+    <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('set.pm.help')}</div>
+    <div className="list">
+      <div className="li"><Icon name="wallet" /><div className="grow">{t('pos.m.cash')} · {t('pos.m.knet')} · {t('pos.m.transfer')}</div><span className="pill mute">{t('set.pm.builtIn')}</span></div>
+      {list.data?.map((m) => <div className="li" key={m.id}><Icon name="wallet" />
+        <div className="grow"><b>{m.name_ar}</b>{m.name_en && <span className="muted"> · {m.name_en}</span>}{m.needs_reference && <div className="cap muted">{t('set.pm.asksRef')}</div>}</div>
+        {m.is_active ? <span className="pill good">{t('common.active')}</span> : <span className="pill mute">{t('common.inactive')}</span>}
+        {manage && <button className="btn sm" onClick={() => { s.reset(); setF(m) }}>{t('common.edit')}</button>}</div>)}
+    </div>
+    {f && <div className="card" style={{ padding: 12, marginTop: 10 }}>
+      <div className="two">
+        <label className="field">{t('common.nameAr')}<input className="input" autoFocus value={f.name_ar ?? ''} placeholder={t('set.pm.example')} onChange={(e) => setF({ ...f, name_ar: e.target.value })} /></label>
+        <label className="field">{t('common.nameEn')}<input className="input" dir="ltr" value={f.name_en ?? ''} placeholder="Tabby" onChange={(e) => setF({ ...f, name_en: e.target.value })} /></label>
+      </div>
+      <label className="chk"><span>{t('set.pm.needsRef')}<div className="cap muted">{t('set.pm.needsRefHelp')}</div></span>
+        <input type="checkbox" className="sw" checked={!!f.needs_reference} onChange={(e) => setF({ ...f, needs_reference: e.target.checked })} /></label>
+      {f.id && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={f.is_active !== false} onChange={(e) => setF({ ...f, is_active: e.target.checked })} /></label>}
+      <ErrorText error={s.error} />
+      <div className="row"><button className="btn primary" disabled={!f.name_ar?.trim() || s.busy}
+        onClick={() => s.save({ path: f.id ? `/pos/payment-methods/${f.id}` : '/pos/payment-methods', method: f.id ? 'PATCH' : 'POST',
+          body: { name_ar: f.name_ar, name_en: f.name_en, needs_reference: !!f.needs_reference, is_active: f.is_active !== false } })}>{t('common.save')}</button>
+        <button className="btn" onClick={() => setF(null)}>{t('common.cancel')}</button></div>
+    </div>}
+    <div className="cap muted" style={{ marginTop: 10 }}>{t('set.pm.acct')}</div>
+  </div>
+}
+
 function ChangePassword() {
   const { t } = useTranslation()
   const toast = useToast()

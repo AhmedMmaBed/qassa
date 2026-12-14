@@ -8,6 +8,7 @@ SALON_COA = [
     ("1102", "البنك", "Bank", "asset", "11", True, False, "BANK"),
     ("1103", "مستحق من أجهزة KNET", "KNET terminal clearing", "asset", "11", True, False, "KNET_CLEARING"),
     ("1104", "مستحق من بوابة الدفع", "Payment gateway clearing", "asset", "11", True, False, "GATEWAY_CLEARING"),
+    ("1105", "مستحق من وسائل دفع أخرى", "Other payment methods clearing", "asset", "11", True, False, "OTHER_PAYMENTS_CLEARING"),
     ("1110", "ذمم العملاء", "Accounts receivable", "asset", "11", True, True, "AR_CUSTOMERS"),
     ("1120", "مخزون منتجات للبيع", "Retail inventory", "asset", "11", True, True, "INVENTORY_RETAIL"),
     ("1121", "مخزون مستلزمات الخدمات", "Service supplies inventory", "asset", "11", True, True, "INVENTORY_SUPPLIES"),

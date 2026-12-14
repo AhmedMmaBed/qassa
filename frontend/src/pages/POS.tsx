@@ -14,10 +14,11 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
+import { usePayMethods } from '../payMethods'
 
 type Kind = 'service' | 'product' | 'package'
 type CartLine = { key: string; kind: Kind; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null; unit_price?: string }
-type Mode = 'cash' | 'knet' | 'transfer' | 'split' | 'credit'
+type Mode = 'cash' | 'knet' | 'transfer' | 'split' | 'credit' | `custom:${number}`
 
 export function useOpenSession() {
   const { branch } = useBranch()
@@ -73,6 +74,7 @@ export default function POS() {
   const salonSet = useSalonSettings().data
   const perInvoice = salonSet?.staff_assignment === 'invoice'
   const knetRef = salonSet?.knet_reference !== false
+  const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
   useEffect(() => { document.body.classList.add('till'); return () => document.body.classList.remove('till') }, [])   // fits the window
   const [invStaff, setInvStaff] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('cash')
@@ -152,10 +154,11 @@ export default function POS() {
   const deposit = toFils(quote.data?.deposit ?? '0')   // paid online at booking; the server applies it first
   const total = toFils(quote.data?.total ?? '0') - deposit + safeFils(tip)
   const totalStr = fromFils(total)
-  const payments = (): { method: string; amount: string; reference?: string }[] => {
+  const payments = (): { method: string; amount: string; reference?: string; method_id?: number }[] => {
     if (total === 0n) return []
     if (mode === 'cash') return [{ method: 'cash', amount: totalStr }]
     if (mode === 'knet' || mode === 'transfer') return [{ method: mode, amount: totalStr, reference: ref }]
+    if (mode.startsWith('custom:')) return [{ method: 'custom', method_id: Number(mode.slice(7)), amount: totalStr, reference: ref }]
     if (mode === 'split') return [{ method: 'cash', amount: split.cash || '0' }, { method: 'knet', amount: split.card || '0', reference: ref }].filter((p) => safeFils(p.amount) > 0n)
     return paidNow && safeFils(paidNow) > 0n ? [{ method: 'cash', amount: paidNow }] : []
   }
@@ -296,6 +299,7 @@ export default function POS() {
 
           {total > 0n && <div className="pay">
             {(['cash', 'knet', 'transfer', 'split'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(`pos.m.${m}`)}</button>)}
+            {ownMethods.map((m) => <button key={m.id} className={mode === `custom:${m.id}` ? 'on' : ''} onClick={() => setMode(`custom:${m.id}`)}>{(i18n.language === 'en' && m.name_en) || m.name_ar}</button>)}
             {can('pos.credit_sale') && <button className={mode === 'credit' ? 'on' : ''} onClick={() => setMode('credit')}>{t('pos.m.credit')}</button>}
           </div>}
           {total > 0n && mode === 'cash' && <>
@@ -306,8 +310,8 @@ export default function POS() {
             <label className="field">{t('pos.m.cash')}<input className="input" dir="ltr" inputMode="decimal" value={split.cash} onChange={(e) => setSplit({ ...split, cash: e.target.value })} /></label>
             <label className="field">{t('pos.m.knet')}<input className="input" dir="ltr" inputMode="decimal" value={split.card} onChange={(e) => setSplit({ ...split, card: e.target.value })} /></label>
           </div>}
-          {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n)))) && total > 0n &&
-            <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : 'pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
+          {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n))) || ownMethods.some((m) => mode === `custom:${m.id}` && m.needs_reference)) && total > 0n &&
+            <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : mode.startsWith('custom:') ? 'pos.txRef' : 'pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
           {mode === 'credit' && <>
             <div className="small muted">{t('pos.creditHelp')}</div>
             <label className="field">{t('pos.paidNow')}<input className="input" dir="ltr" inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} /></label>

@@ -24,6 +24,7 @@ class AppState extends ChangeNotifier {
   J? branch;
   List<J> categories = [], services = [], staff = [], products = [];
   J? salonSettings;
+  List<J> payMethods = []; // the salon's own payment methods (Tabby, Deema…)
   J? shift; // the branch's open cash session, or null
   bool loading = false;
   bool offline = false; // last call could not reach the server: sales are kept on the tablet
@@ -79,6 +80,18 @@ class AppState extends ChangeNotifier {
   bool can(String p) => ((membership?['permissions'] as List?) ?? []).contains(p);
   /// The salon's country calling code (Settings), put before local mobile numbers.
   String get countryCode => '${salonSettings?['phone_country_code'] ?? '965'}';
+  List<J> get activePayMethods => payMethods.where((m) => m['is_active'] == true).toList();
+
+  /// The name of a payment's method: built-ins are translated by the caller (null), the salon's own by name.
+  String? ownMethodName(J p) {
+    if (p['method'] != 'custom' && !'${p['method']}'.startsWith('custom:')) return null;
+    final n = lang == 'en' && '${p['name_en'] ?? ''}'.isNotEmpty ? p['name_en'] : p['name_ar'];
+    if ('${n ?? ''}'.isNotEmpty) return '$n';
+    final id = p['method_id'] ?? int.tryParse('${p['method']}'.replaceFirst('custom:', ''));
+    final m = payMethods.where((x) => x['id'] == id).firstOrNull;
+    return m == null ? null : (lang == 'en' && '${m['name_en'] ?? ''}'.isNotEmpty ? '${m['name_en']}' : '${m['name_ar']}');
+  }
+
   bool get perInvoiceStaff => salonSettings?['staff_assignment'] == 'invoice';
   String get salonName => (membership?['tenant_name'] as String?) ?? '';
 
@@ -165,6 +178,7 @@ class AppState extends ChangeNotifier {
     services = asList(res[1]);
     staff = asList(res[2]);
     salonSettings = asJ(res[3]);
+    try { payMethods = asList(await cget('/pos/payment-methods')); } catch (_) {}
     await refreshBranch();
     loading = false;
     notifyListeners();
@@ -175,6 +189,7 @@ class AppState extends ChangeNotifier {
   Future<void> refreshSettings() async {
     try {
       salonSettings = asJ(await cget('/salon-settings'));
+      payMethods = asList(await cget('/pos/payment-methods'));
       notifyListeners();
     } catch (_) {}
   }

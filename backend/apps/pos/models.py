@@ -138,6 +138,23 @@ class CreditNoteLine(TenantScopedModel):
         constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="cnline_positive")]
 
 
+class PaymentMethod(TenantScopedModel):
+    """A payment method the salon adds itself (e.g. Tabby, Deema, a delivery app). Money taken with it is owed by
+    that provider until it settles: it goes to the 'other payment methods' clearing account."""
+    name_ar = models.CharField(max_length=40)
+    name_en = models.CharField(max_length=40, blank=True)
+    needs_reference = models.BooleanField(default=False)   # ask the cashier for a transaction number
+    is_active = models.BooleanField(default=True)
+    sort = models.PositiveSmallIntegerField(default=0)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["sort", "id"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_paymethod_tenant_id")]
+
+    def __str__(self):
+        return self.name_ar
+
+
 class Payment(TenantScopedModel):
     """Money in (receipt) or out (refund) against an invoice. Cash always belongs to an open drawer session."""
     class Direction(models.TextChoices):
@@ -150,12 +167,14 @@ class Payment(TenantScopedModel):
         TRANSFER = "transfer"  # bank transfer / link, confirmed manually
         ONLINE = "online"      # KlickPay payment link, confirmed by the gateway (D-017)
         DEPOSIT = "deposit"    # a booking deposit already paid online, applied at checkout
+        CUSTOM = "custom"      # one of the salon's own methods (custom_method)
 
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments")
     credit_note = models.ForeignKey(CreditNote, on_delete=models.PROTECT, null=True, blank=True, related_name="refunds")
     direction = models.CharField(max_length=3, choices=Direction.choices)
     method = models.CharField(max_length=8, choices=Method.choices)
+    custom_method = models.ForeignKey(PaymentMethod, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     amount = models.DecimalField(**MONEY)
     reference = models.CharField(max_length=60, blank=True)
     cash_session = models.ForeignKey(CashSession, on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
@@ -169,8 +188,15 @@ class Payment(TenantScopedModel):
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_positive"),
             models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="cash_needs_session"),
             # KNET may come without an approval number when the salon turned it off (SalonSettings.knet_reference)
-            models.CheckConstraint(condition=Q(method__in=["cash", "knet"]) | ~Q(reference=""), name="noncash_needs_reference"),
+            models.CheckConstraint(condition=Q(method__in=["cash", "knet", "custom"]) | ~Q(reference=""), name="noncash_needs_reference"),
+            models.CheckConstraint(condition=Q(method="custom", custom_method__isnull=False) | Q(~Q(method="custom"), custom_method__isnull=True),
+                                   name="custom_method_iff_custom"),
         ]
+
+    @property
+    def method_key(self) -> str:
+        """How reports group it: the method, or custom:<id> for a salon's own method."""
+        return f"custom:{self.custom_method_id}" if self.method == "custom" else self.method
 
 
 class PosDevice(TenantScopedModel):

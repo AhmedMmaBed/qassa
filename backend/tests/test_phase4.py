@@ -371,3 +371,43 @@ def test_open_price_product_takes_the_price_typed_at_the_till(salon):
     r = checkout(s, s["cashier"], [{"product_id": q["id"], "unit_price": "0.100"}], [{"method": "cash", "amount": "3.000"}], key="fx1")
     assert r.status_code == 201, r.content
     assert r.json()["lines"][0]["unit_price"] == "3.000"
+
+
+def test_one_step_purchase_new_supplier_new_product_paid_cash_from_drawer(salon):
+    """Stock arrives: one form adds the supplier and the product, puts it on the shelf, records the supplier's invoice
+    and pays it in cash from the drawer — the drawer's expected cash goes down by the same amount."""
+    s = salon
+    sess = open_drawer(s)
+    p = make_product(s, "OIL1")
+    body = {"branch_id": s["b"]["HAW"].id, "supplier_name": "مؤسسة الجمال",
+            "lines": [{"product_id": p["id"], "qty": "4", "unit_cost": "2.000"},
+                      {"new_product": {"name_ar": "صبغة بني", "kind": "supply"}, "qty": "10", "unit_cost": "0.750"}],
+            "pay": "cash"}
+    r = owner(s).post("/api/v1/inventory/purchases", body, format="json", HTTP_IDEMPOTENCY_KEY="pu1")
+    assert r.status_code == 201, r.content
+    grn = r.json()
+    assert grn["total"] == "15.500" and grn["supplier_name"] == "مؤسسة الجمال" and grn["bill"]["balance"] == "0.000"
+    assert balance(s, "INVENTORY_RETAIL") == D("8.000") and balance(s, "INVENTORY_SUPPLIES") == D("7.500")
+    assert balance(s, "GRNI") == 0 and balance(s, "AP_SUPPLIERS") == 0
+    assert balance(s, "CASH_DRAWER") == D("-15.500")   # (the float was not booked as income)
+    from apps.pos.models import CashSession
+    from apps.pos.services.sales import expected_cash
+    with tenant_context(s["t"].id):
+        assert expected_cash(CashSession.objects.get(id=sess["id"])) == D("20.000") - D("15.500")
+    # the same supplier name is reused, the new product is in the catalogue
+    names = [x["name_ar"] for x in owner(s).get("/api/v1/inventory/products").json()]
+    assert "صبغة بني" in names
+    assert len([x for x in owner(s).get("/api/v1/inventory/suppliers").json() if x["name"] == "مؤسسة الجمال"]) == 1
+    r = owner(s).post("/api/v1/inventory/purchases", {**body, "pay": "later", "lines": body["lines"][:1]}, format="json", HTTP_IDEMPOTENCY_KEY="pu2")
+    assert r.json()["supplier"] == grn["supplier"] and r.json()["bill"]["balance"] == "8.000"
+    assert balance(s, "AP_SUPPLIERS") == D("-8.000")
+    # pay the rest later, by transfer (a reference is required)
+    bill = r.json()["bill"]
+    assert owner(s).post(f"/api/v1/inventory/bills/{bill['id']}/payments", {"amount": "8.000", "method": "transfer"}, format="json",
+                         HTTP_IDEMPOTENCY_KEY="pu3").json()["error"]["code"] == "payment_reference_required"
+    assert owner(s).post(f"/api/v1/inventory/bills/{bill['id']}/payments", {"amount": "8.000", "method": "transfer", "reference": "T9"},
+                         format="json", HTTP_IDEMPOTENCY_KEY="pu4").status_code == 201
+    assert balance(s, "AP_SUPPLIERS") == 0
+    # a cashier may not buy stock
+    assert client_for(s["cashier"], s["t"]).post("/api/v1/inventory/purchases", body, format="json",
+                                                 HTTP_IDEMPOTENCY_KEY="pu5").status_code == 403

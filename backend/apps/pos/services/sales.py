@@ -41,6 +41,7 @@ class PaymentIn:
     method: str
     amount: Decimal
     reference: str = ""
+    method_id: int | None = None   # custom: which of the salon's own methods
 
 
 @dataclass
@@ -92,7 +93,8 @@ def expected_cash(session: CashSession) -> Decimal:
     def total(direction):
         return session.payments.filter(method="cash", direction=direction).aggregate(s=Sum("amount"))["s"] or ZERO
     tips_out = session.tip_payouts.filter(method="cash").aggregate(s=Sum("amount"))["s"] or ZERO   # tips handed out of the drawer
-    return money(session.opening_float + total("in") - total("out") - tips_out)
+    suppliers_out = session.supplier_payments.aggregate(s=Sum("amount"))["s"] or ZERO   # suppliers paid from the drawer
+    return money(session.opening_float + total("in") - total("out") - tips_out - suppliers_out)
 
 
 # Kuwaiti dinar notes and coins, largest first (value in KWD)
@@ -173,7 +175,15 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
             continue
         if p.method not in Payment.Method.values or p.method in {Payment.Method.ONLINE, Payment.Method.DEPOSIT}:   # only the system records these
             raise DomainError(code="payment_method_unknown")
-        if p.method != "cash" and not p.reference.strip() and (p.method != "knet" or _knet_reference_required()):
+        custom = None
+        if p.method == "custom":
+            from apps.pos.models import PaymentMethod
+            custom = PaymentMethod.objects.filter(id=p.method_id, is_active=True).first() if p.method_id else None
+            if custom is None:
+                raise DomainError(code="payment_method_unknown")
+            if custom.needs_reference and not p.reference.strip():
+                raise DomainError(code="payment_reference_required", details={"method": custom.name_ar})
+        elif p.method != "cash" and not p.reference.strip() and (p.method != "knet" or _knet_reference_required()):
             raise DomainError(code="payment_reference_required", details={"method": p.method})
         session = None
         if p.method == "cash":
@@ -183,7 +193,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
             if offline and session.status != CashSession.Status.OPEN:
                 offline.flags.append("drawer_closed_before_sync")
         pay = Payment.objects.create(branch_id=inv.branch_id, invoice=inv, direction="in", method=p.method, amount=amount,
-                                     reference=p.reference.strip(), cash_session=session,
+                                     custom_method=custom, reference=p.reference.strip(), cash_session=session,
                                      business_date=inv.business_date, received_by=user)
         # checkout: the sale's own date (offline: when it happened); a later collection: today
         ledger.post_payment(pay, inv, user, on=ledger.inv_date(inv) if at_checkout else None)
@@ -512,11 +522,9 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             amount = money(refund.amount)
             if amount > owed_back:
                 raise DomainError(code="refund_exceeds_paid", details={"max": str(max(owed_back, ZERO))})
-            if refund.method != "cash" and not refund.reference.strip() and (refund.method != "knet" or _knet_reference_required()):
-                raise DomainError(code="payment_reference_required")
-            session = None
-            if refund.method == "cash":
-                session = open_session_for(inv.branch_id) or _raise("no_open_session")
+            if refund.method != "cash":   # the salon's rule: money is given back in cash only (from the open drawer)
+                raise DomainError(code="refund_cash_only")
+            session = open_session_for(inv.branch_id) or _raise("no_open_session")
             pay = Payment.objects.create(branch_id=inv.branch_id, invoice=inv, credit_note=cn, direction="out",
                                          method=refund.method, amount=amount, reference=refund.reference.strip(),
                                          cash_session=session, business_date=today, received_by=user)

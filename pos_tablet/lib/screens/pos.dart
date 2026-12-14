@@ -110,18 +110,21 @@ class _PosScreenState extends State<PosScreen> {
           if (fils(cashPart.text) > 0) {'method': 'cash', 'amount': kd(fils(cashPart.text))},
           if (fils(knetPart.text) > 0) {'method': 'knet', 'amount': kd(fils(knetPart.text)), 'reference': ref.text.trim()},
         ];
-      default: return fils(tendered.text) > 0 ? [{'method': 'cash', 'amount': kd(fils(tendered.text))}] : []; // credit: optional part now
+      default:
+        if (mode.startsWith('custom:')) return [{'method': 'custom', 'method_id': int.parse(mode.substring(7)), 'amount': due, 'reference': ref.text.trim()}];
+        return fils(tendered.text) > 0 ? [{'method': 'cash', 'amount': kd(fils(tendered.text))}] : []; // credit: optional part now
     }
   }
 
   bool get knetRef => a.salonSettings?['knet_reference'] != false;
+  bool get customNeedsRef => mode.startsWith('custom:') && a.activePayMethods.any((m) => 'custom:${m['id']}' == mode && m['needs_reference'] == true);
 
   String? get blocker {
     if (a.shift == null) return 'no_open_session';
     if (lines.isEmpty) return '';
     if (pricesMissing) return 'price_required';
     if (quote == null || quoting) return '';
-    if ((mode == 'transfer' || (knetRef && (mode == 'knet' || (mode == 'split' && fils(knetPart.text) > 0)))) && ref.text.trim().isEmpty) return 'payment_reference_required';
+    if ((mode == 'transfer' || customNeedsRef || (knetRef && (mode == 'knet' || (mode == 'split' && fils(knetPart.text) > 0)))) && ref.text.trim().isEmpty) return 'payment_reference_required';
     if (mode == 'split' && fils(cashPart.text) + fils(knetPart.text) != total) return 'split';
     if (tipF > 0 && (tipStaff ?? invStaff) == null) return 'tip';
     return null;
@@ -484,6 +487,8 @@ class _PosScreenState extends State<PosScreen> {
       const SizedBox(height: 6),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final m in modes) ChoiceChip(label: Text(tr('m_$m')), selected: mode == m, onSelected: (_) => setState(() => mode = m)),
+        for (final m in a.activePayMethods) ChoiceChip(label: Text(a.ownMethodName({'method': 'custom:${m['id']}'}) ?? ''),
+            selected: mode == 'custom:${m['id']}', onSelected: (_) => setState(() => mode = 'custom:${m['id']}')),
       ]),
       const SizedBox(height: 8),
       if (mode == 'cash') ...[
@@ -499,10 +504,10 @@ class _PosScreenState extends State<PosScreen> {
           Expanded(child: TextField(controller: knetPart, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('knetPart')))),
         ]),
-      if (mode == 'transfer' || (knetRef && (mode == 'knet' || mode == 'split'))) ...[
+      if (mode == 'transfer' || (knetRef && (mode == 'knet' || mode == 'split')) || customNeedsRef) ...[
         const SizedBox(height: 8),
         TextField(controller: ref, textDirection: TextDirection.ltr, onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: mode == 'transfer' ? tr('transferRef') : tr('approval'))),
+            decoration: InputDecoration(labelText: mode == 'transfer' ? tr('transferRef') : mode.startsWith('custom:') ? tr('txRef') : tr('approval'))),
       ],
       if (mode == 'credit')
         TextField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),

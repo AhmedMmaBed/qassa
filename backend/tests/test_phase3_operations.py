@@ -195,15 +195,19 @@ def test_example_3_mixed_cash_and_knet(salon):
     assert client_for(s["owner"], s["t"]).patch("/api/v1/salon-settings", {"knet_reference": False}, format="json").json()["knet_reference"] is False
     r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "knet", "amount": "5.000"}], key="k3")
     assert r.status_code == 201, r.content
-    # and a return refunded on KNET needs no approval number either (the tablet's return screen)
+    # returns are refunded in cash only (the salon's rule): KNET is refused, cash from the drawer is accepted
     inv = r.json()
-    r = client_for(s["manager"], s["t"]).post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {
-        "reason": "غير راضية", "lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "5.000", "restock_qty": 0}],
-        "refund": {"method": "knet", "amount": "5.000", "reference": ""}}, format="json", HTTP_IDEMPOTENCY_KEY="ret-k3")
+    body = {"reason": "غير راضية", "lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "5.000", "restock_qty": 0}],
+            "refund": {"method": "knet", "amount": "5.000", "reference": ""}}
+    mgr = client_for(s["manager"], s["t"])
+    r = mgr.post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", body, format="json", HTTP_IDEMPOTENCY_KEY="ret-k3")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "refund_cash_only"
+    body["refund"] = {"method": "cash", "amount": "5.000"}
+    r = mgr.post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", body, format="json", HTTP_IDEMPOTENCY_KEY="ret-k4")
     assert r.status_code == 201, r.content
     out = r.json()
     assert out["credit_notes"][-1]["total"] == "5.000" and out["state"]["balance"] == "0.000"
-    assert any(p["direction"] == "out" and p["method"] == "knet" for p in out["payments"])
+    assert any(p["direction"] == "out" and p["method"] == "cash" for p in out["payments"])
 
 
 def test_example_4_credit_sale_then_collection(salon):
@@ -431,7 +435,17 @@ def test_knet_refund_after_settlement_is_owed_to_the_provider_until_deducted(sal
     r = m.post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {"lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "5.000"}],
                                                                    "reason": "x", "refund": {"method": "knet", "amount": "5.000", "reference": "RF1"}},
                format="json", HTTP_IDEMPOTENCY_KEY="rk")
-    assert r.status_code == 201, r.content
+    assert r.status_code == 422 and r.json()["error"]["code"] == "refund_cash_only"   # new returns: cash only
+    # a KNET refund recorded before that rule (or by the gateway) still books against the provider correctly
+    from apps.core.dates import business_date
+    from apps.pos.models import Invoice, Payment
+    from apps.pos.services import ledger
+    from apps.tenancy.context import tenant_context
+    with tenant_context(s["t"].id):
+        iv = Invoice.objects.get(id=inv["id"])
+        p = Payment.objects.create(branch_id=iv.branch_id, invoice=iv, direction="out", method="knet", amount=D("5.000"),
+                                   reference="RF1", business_date=business_date(), received_by=s["manager"])
+        ledger.post_payment(p, iv, s["manager"])
     assert balance(s, "KNET_CLEARING") == 0 and balance(s, "PSP_PAYABLE") == D("-5.000")     # owed to the provider
     # next settlement: 20 of new sales, provider deducts the 5 refund and 0.200 fees -> bank gets 14.800
     checkout(s, s["cashier"], [{"service_id": s["wash"].id}, {"service_id": s["cut"].id}],
@@ -509,3 +523,31 @@ def test_open_price_service_takes_the_price_typed_at_the_till(salon):
     r = checkout(s, s["cashier"], [{"service_id": s["wash"].id, "unit_price": "0.100"}], [{"method": "cash", "amount": "15.000"}], key="os2")
     assert r.status_code == 201, r.content
     assert r.json()["lines"][0]["unit_price"] != "0.100"
+
+
+def test_salon_payment_methods(salon):
+    """The owner adds a method (e.g. Tabby); the till sells with it; it books to 'other payment methods' clearing."""
+    s = salon
+    sess = open_drawer(s)
+    o = client_for(s["owner"], s["t"])
+    assert client_for(s["cashier"], s["t"]).post("/api/v1/pos/payment-methods", {"name_ar": "تابي"}, format="json").status_code == 403
+    tabby = o.post("/api/v1/pos/payment-methods", {"name_ar": "تابي", "name_en": "Tabby"}, format="json").json()
+    deema = o.post("/api/v1/pos/payment-methods", {"name_ar": "ديمة", "needs_reference": True}, format="json").json()
+    assert [m["name_ar"] for m in client_for(s["cashier"], s["t"]).get("/api/v1/pos/payment-methods").json()] == ["تابي", "ديمة"]
+    r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "custom", "method_id": tabby["id"], "amount": "5.000"}], key="tb1")
+    assert r.status_code == 201, r.content
+    pay = r.json()["payments"][0]
+    assert pay["method"] == "custom" and pay["name_ar"] == "تابي" and pay["name_en"] == "Tabby"
+    assert balance(s, "OTHER_PAYMENTS_CLEARING") == D("5.000")
+    # a method that asks for a transaction number
+    r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "custom", "method_id": deema["id"], "amount": "5.000"}], key="dm1")
+    assert r.json()["error"]["code"] == "payment_reference_required"
+    # unknown or switched-off methods are refused
+    assert checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "custom", "amount": "5.000"}], key="x1").json()["error"]["code"] == "payment_method_unknown"
+    o.patch(f"/api/v1/pos/payment-methods/{tabby['id']}", {"is_active": False}, format="json")
+    r = checkout(s, s["cashier"], [{"service_id": s["cut"].id}], [{"method": "custom", "method_id": tabby["id"], "amount": "5.000"}], key="tb2")
+    assert r.json()["error"]["code"] == "payment_method_unknown"
+    # the shift report shows it by name
+    rep = client_for(s["manager"], s["t"]).get(f"/api/v1/pos/sessions/{sess["id"]}/report").json()
+    row = next(p for p in rep["payments"] if p["method"].startswith("custom:"))
+    assert row["name_ar"] == "تابي" and row["net"] == "5.000"

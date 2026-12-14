@@ -8,6 +8,7 @@ import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { Head, Icon, nameOf, Stat } from '../components/ui'
 import { formatKWD } from '../money'
+import { methodLabel } from '../payMethods'
 
 type Sales = {
   from: string; to: string
@@ -105,7 +106,7 @@ export default function Reports() {
           <div className="card"><h2>{t('rep.daily')}</h2><Days days={d.days} lang={lang} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.top')}</h2><Bars rows={d.items.map((x) => [nameOf(x, lang), Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.byStaff')}</h2><Bars rows={d.staff.map((x) => [lang === 'en' && x.name_en ? x.name_en : x.name_ar, Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
-          <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.methods')}</h2><Bars rows={d.methods.map((x) => [t(`pos.m.${x.method}`), Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
+          <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.methods')}</h2><Bars rows={d.methods.map((x) => [methodLabel(x, t, lang), Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.peak')}</h2><Bars rows={d.hours.map((x) => [`${String(x.hour).padStart(2, '0')}:00`, x.invoices, String(x.invoices)])} /></div>
           {d.profit && <div className="card stmt"><h2>{t('rep.profit')}</h2>
             <div className="r"><span>{t('rep.sales')}</span><span className="money">{formatKWD(d.profit.sales, lang)}</span></div>

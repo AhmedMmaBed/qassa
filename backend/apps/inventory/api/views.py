@@ -105,6 +105,32 @@ class GrnIn(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
 
 
+class NewProductIn(serializers.Serializer):
+    name_ar = serializers.CharField(max_length=120)
+    name_en = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    kind = serializers.ChoiceField(choices=["retail", "supply"], default="retail")
+    sale_price = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
+
+
+class PurchaseLineIn(serializers.Serializer):
+    product_id = serializers.IntegerField(required=False, allow_null=True)
+    new_product = NewProductIn(required=False, allow_null=True)
+    qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
+    unit_cost = serializers.DecimalField(max_digits=18, decimal_places=6, min_value=0)
+
+
+class PurchaseIn(serializers.Serializer):
+    branch_id = serializers.IntegerField()
+    supplier_id = serializers.IntegerField(required=False, allow_null=True)
+    supplier_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    supplier_ref = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    lines = PurchaseLineIn(many=True)
+    pay = serializers.ChoiceField(choices=["later", "cash", "transfer"], default="later")
+    paid_amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
+
+
 class GrnOut(serializers.ModelSerializer):
     supplier_name = serializers.CharField(source="supplier.name")
     lines = serializers.SerializerMethodField()
@@ -146,6 +172,31 @@ class ReceiptsView(TenantAPIView):
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
 
 
+class PurchasesView(TenantAPIView):
+    """Stock arrived from a supplier: shelf + supplier invoice + (optional) payment, in one step."""
+    required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
+
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=GrnOut(many=True))
+    def get(self, request):
+        qs = _grns()
+        if request.query_params.get("branch_id"):
+            qs = qs.filter(branch=branch_for(request, int(request.query_params["branch_id"])))
+        return Response(GrnOut(qs[:100], many=True).data)
+
+    @extend_schema(request=PurchaseIn, responses={201: GrnOut})
+    @idempotent
+    def post(self, request):
+        s = PurchaseIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        grn = purchasing.purchase(
+            branch=branch_for(request, v["branch_id"]), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
+            supplier_ref=v["supplier_ref"], pay=v["pay"], paid_amount=v.get("paid_amount"), reference=v["reference"], notes=v["notes"],
+            lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), qty=x["qty"], unit_cost=x["unit_cost"])
+                   for x in v["lines"]])
+        return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
+
+
 class BillIn(serializers.Serializer):
     supplier_ref = serializers.CharField(max_length=60)
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
@@ -171,7 +222,8 @@ class ReceiptBillView(TenantAPIView):
 
 class BillPayIn(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
-    reference = serializers.CharField(max_length=60)
+    method = serializers.ChoiceField(choices=["transfer", "cash"], default="transfer")
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
 
 
 class BillPaymentView(TenantAPIView):

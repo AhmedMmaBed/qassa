@@ -26,10 +26,11 @@ export default function Inventory() {
   const moves = useQuery({ queryKey: ['moves', branch?.id], enabled: tab === 'moves' && !!branch, queryFn: () => api<Move[]>(`/inventory/moves?branch_id=${branch!.id}`) })
   const [pForm, setPForm] = useState<PForm | null>(null)
   const [adj, setAdj] = useState<{ product: Product; qty: string; reason: string; cause: string } | null>(null)
-  const [grn, setGrn] = useState<{ supplier_id: string; notes: string; lines: { product_id: string; qty: string; unit_cost: string }[] } | null>(null)
+  type PLine = { name: string; kind: 'retail' | 'supply'; qty: string; unit_cost: string }
+  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; notes: string; lines: PLine[] } | null>(null)
   const [grnKey, setGrnKey] = useState(() => crypto.randomUUID())
   const [bill, setBill] = useState<{ receipt: Receipt; supplier_ref: string; amount: string; due_date: string; accept_difference: boolean; note: string } | null>(null)
-  const [pay, setPay] = useState<{ receipt: Receipt; amount: string; reference: string } | null>(null)
+  const [pay, setPay] = useState<{ receipt: Receipt; amount: string; method: 'cash' | 'transfer'; reference: string } | null>(null)
   const [sup, setSup] = useState<{ name: string; phone: string } | null>(null)
   const done = () => { toast(t('common.saved')); setPForm(null); setAdj(null); setGrn(null); setBill(null); setPay(null); setSup(null); setGrnKey(crypto.randomUUID()) }
   const pSave = useSave<Product>([['products']], done)
@@ -43,7 +44,7 @@ export default function Inventory() {
     <>
       <Head title={t('nav.inventory')} sub={t('inv2.sub')}>
         {tab === 'products' && purchase && <button className="btn primary" onClick={() => { pSave.reset(); setPForm({ sku: '', name_ar: '', name_en: '', kind: 'retail', unit: 'pcs', sale_price: '', open_price: false, is_active: true }) }}><Icon name="plus" />{t('inv2.addProduct')}</button>}
-        {tab === 'receipts' && purchase && <button className="btn primary" onClick={() => { gSave.reset(); setGrn({ supplier_id: String(suppliers.data?.[0]?.id ?? ''), notes: '', lines: [{ product_id: '', qty: '', unit_cost: '' }] }) }}><Icon name="truck" />{t('inv2.receive')}</button>}
+        {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: 'later', reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
         {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
       <div className="tabs">{(['products', 'receipts', 'suppliers', 'moves'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
@@ -68,7 +69,7 @@ export default function Inventory() {
           <td className="n money">{formatKWD(r.total, lang)}</td>
           <td>{r.bill ? <><span className="code">{r.bill.supplier_ref}</span> {r.bill.balance === '0.000' ? <span className="pill good">{t('inv.paid')}</span> : <span className="pill warn">{formatKWD(r.bill.balance, lang)}</span>}</> : <span className="pill mute">{t('inv2.noBill')}</span>}</td>
           <td>{purchase && !r.bill && <button className="btn sm" onClick={() => { gSave.reset(); setBill({ receipt: r, supplier_ref: '', amount: r.total, due_date: '', accept_difference: false, note: '' }) }}>{t('inv2.recordBill')}</button>}
-            {purchase && r.bill && r.bill.balance !== '0.000' && <button className="btn sm" onClick={() => { gSave.reset(); setPay({ receipt: r, amount: r.bill!.balance, reference: '' }) }}>{t('inv2.pay')}</button>}</td></tr>)}
+            {purchase && r.bill && r.bill.balance !== '0.000' && <button className="btn sm" onClick={() => { gSave.reset(); setPay({ receipt: r, amount: r.bill!.balance, method: 'cash', reference: '' }) }}>{t('inv2.pay')}</button>}</td></tr>)}
           {receipts.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
       {tab === 'suppliers' && <div className="tw"><table><thead><tr><th>{t('inv2.supplier')}</th><th>{t('org.phone')}</th></tr></thead>
@@ -116,24 +117,43 @@ export default function Inventory() {
         </>}
       </Dialog>
 
-      <Dialog open={!!grn} wide title={t('inv2.receive')} onClose={() => setGrn(null)} busy={gSave.busy}
-        onSubmit={() => gSave.save({ path: '/inventory/receipts', idempotencyKey: grnKey, body: { branch_id: branch.id, supplier_id: Number(grn!.supplier_id), notes: grn!.notes,
-          lines: grn!.lines.filter((l) => l.product_id && l.qty).map((l) => ({ product_id: Number(l.product_id), qty: l.qty, unit_cost: l.unit_cost || '0' })) } })}>
-        {grn && <>
-          <label className="field">{t('inv2.supplier')}<select className="input" value={grn.supplier_id} onChange={(e) => setGrn({ ...grn, supplier_id: e.target.value })} required>
-            <option value="" disabled>—</option>{suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          {suppliers.data?.length === 0 && <div className="notice">{t('inv2.noSuppliers')}</div>}
-          {grn.lines.map((l, i) => <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
-            <select className="input" value={l.product_id} onChange={(e) => setGrn({ ...grn, lines: grn.lines.map((x, j) => (j === i ? { ...x, product_id: e.target.value } : x)) })}>
-              <option value="">{t('inv2.product')}</option>{products.data?.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{nameOf(p, lang)}</option>)}</select>
-            <input className="input" dir="ltr" inputMode="decimal" style={{ width: 90 }} placeholder={t('inv2.qty')} value={l.qty} onChange={(e) => setGrn({ ...grn, lines: grn.lines.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)) })} />
-            <input className="input" dir="ltr" inputMode="decimal" style={{ width: 120 }} placeholder={t('inv2.unitCost')} value={l.unit_cost} onChange={(e) => setGrn({ ...grn, lines: grn.lines.map((x, j) => (j === i ? { ...x, unit_cost: e.target.value } : x)) })} />
-          </div>)}
-          <button type="button" className="btn sm" onClick={() => setGrn({ ...grn, lines: [...grn.lines, { product_id: '', qty: '', unit_cost: '' }] })}><Icon name="plus" />{t('inv2.addLine')}</button>
+      <Dialog open={!!grn} wide title={t('inv2.newPurchase')} onClose={() => setGrn(null)} busy={gSave.busy} submitLabel={t('inv2.savePurchase')}
+        onSubmit={() => { const g = grn!; const sup = suppliers.data?.find((x) => x.name.trim() === g.supplier.trim())
+          gSave.save({ path: '/inventory/purchases', idempotencyKey: grnKey, body: { branch_id: branch.id, supplier_id: sup?.id ?? null, supplier_name: g.supplier,
+            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, notes: g.notes,
+            lines: g.lines.filter((l) => l.name.trim() && Number(l.qty) > 0).map((l) => { const p = products.data?.find((x) => x.name_ar === l.name.trim() || x.name_en === l.name.trim())
+              return { ...(p ? { product_id: p.id } : { new_product: { name_ar: l.name.trim(), kind: l.kind } }), qty: l.qty, unit_cost: l.unit_cost || '0' } }) } }) }}>
+        {grn && (() => { const known = (n: string) => products.data?.some((x) => x.name_ar === n.trim() || x.name_en === n.trim())
+          const total = grn.lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unit_cost) || 0), 0)
+          const upd = (i: number, v: Partial<PLine>) => setGrn({ ...grn, lines: grn.lines.map((x, j) => (j === i ? { ...x, ...v } : x)) })
+          return <>
+          <div className="two">
+            <label className="field">{t('inv2.supplier')}<input className="input" list="sup-list" value={grn.supplier} placeholder={t('inv2.supplierPh')} onChange={(e) => setGrn({ ...grn, supplier: e.target.value })} required />
+              <datalist id="sup-list">{suppliers.data?.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+              {grn.supplier.trim() && !suppliers.data?.some((x) => x.name.trim() === grn.supplier.trim()) && <span className="cap muted">{t('inv2.newSupplierNote')}</span>}</label>
+            <label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={grn.supplier_ref} onChange={(e) => setGrn({ ...grn, supplier_ref: e.target.value })} /></label>
+          </div>
+          <datalist id="prod-list">{products.data?.filter((p) => p.is_active).map((p) => <option key={p.id} value={nameOf(p, lang)} />)}</datalist>
+          <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('inv2.qty')}</th><th className="n">{t('inv2.unitCost')}</th><th className="n">{t('pos.total')}</th><th /></tr></thead>
+            <tbody>{grn.lines.map((l, i) => <tr key={i}>
+              <td><input className="input" list="prod-list" value={l.name} placeholder={t('inv2.productPh')} onChange={(e) => upd(i, { name: e.target.value })} />
+                {l.name.trim() && !known(l.name) && <div className="row" style={{ gap: 6, marginTop: 4 }}><span className="cap muted">{t('inv2.newProductNote')}</span>
+                  <select className="input" style={{ width: 'auto', padding: '2px 8px' }} value={l.kind} onChange={(e) => upd(i, { kind: e.target.value as PLine['kind'] })}>
+                    <option value="retail">{t('inv2.k.retail')}</option><option value="supply">{t('inv2.k.supply')}</option></select></div>}</td>
+              <td className="n"><input className="input" dir="ltr" inputMode="decimal" style={{ width: 80 }} value={l.qty} onChange={(e) => upd(i, { qty: e.target.value })} /></td>
+              <td className="n"><input className="input" dir="ltr" inputMode="decimal" style={{ width: 110 }} placeholder="0.000" value={l.unit_cost} onChange={(e) => upd(i, { unit_cost: e.target.value })} /></td>
+              <td className="n money">{formatKWD(((Number(l.qty) || 0) * (Number(l.unit_cost) || 0)).toFixed(3), lang)}</td>
+              <td>{grn.lines.length > 1 && <button type="button" className="btn ghost sm" onClick={() => setGrn({ ...grn, lines: grn.lines.filter((_, j) => j !== i) })}><Icon name="close" /></button>}</td>
+            </tr>)}</tbody></table></div>
+          <div className="row sb"><button type="button" className="btn sm" onClick={() => setGrn({ ...grn, lines: [...grn.lines, { name: '', kind: 'retail', qty: '1', unit_cost: '' }] })}><Icon name="plus" />{t('inv2.addLine')}</button>
+            <b className="money" style={{ fontSize: 18 }}>{t('pos.total')}: {formatKWD(total.toFixed(3), lang)}</b></div>
+          <div className="field">{t('inv2.howPaid')}<div className="seg">{(['cash', 'transfer', 'later'] as const).map((m) =>
+            <button type="button" key={m} className={grn.pay === m ? 'on' : ''} onClick={() => setGrn({ ...grn, pay: m })}>{t(`inv2.pay_${m}`)}</button>)}</div>
+            <span className="cap muted">{t(`inv2.pay_${grn.pay}_help`)}</span></div>
+          {grn.pay === 'transfer' && <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={grn.reference} onChange={(e) => setGrn({ ...grn, reference: e.target.value })} required /></label>}
           <label className="field">{t('cust.notes')}<input className="input" value={grn.notes} onChange={(e) => setGrn({ ...grn, notes: e.target.value })} /></label>
-          <div className="small muted">{t('inv2.receiveHelp')}</div>
           <ErrorText error={gSave.error} />
-        </>}
+        </> })()}
       </Dialog>
 
       <Dialog open={!!bill} title={t('inv2.recordBill')} onClose={() => setBill(null)} busy={gSave.busy}
@@ -157,12 +177,13 @@ export default function Inventory() {
       </Dialog>
 
       <Dialog open={!!pay} title={t('inv2.pay')} onClose={() => setPay(null)} busy={gSave.busy}
-        onSubmit={() => gSave.save({ path: `/inventory/bills/${pay!.receipt.bill!.id}/payments`, idempotencyKey: grnKey, body: { amount: pay!.amount, reference: pay!.reference } })}>
+        onSubmit={() => gSave.save({ path: `/inventory/bills/${pay!.receipt.bill!.id}/payments`, idempotencyKey: grnKey, body: { amount: pay!.amount, method: pay!.method, reference: pay!.reference } })}>
         {pay && <>
-          <div className="small muted">{t('inv2.payHelp')}</div>
+          <div className="seg">{(['cash', 'transfer'] as const).map((m) => <button type="button" key={m} className={pay.method === m ? 'on' : ''} onClick={() => setPay({ ...pay, method: m })}>{t(`inv2.pay_${m}`)}</button>)}</div>
+          <div className="small muted">{t(`inv2.pay_${pay.method}_help`)}</div>
           <div className="two">
             <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required /></label>
-            <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>
+            {pay.method === 'transfer' && <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
           </div>
           <ErrorText error={gSave.error} />
         </>}

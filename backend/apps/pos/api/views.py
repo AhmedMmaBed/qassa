@@ -105,7 +105,8 @@ class SaleLineIn(serializers.Serializer):
 
 
 class SalePaymentIn(serializers.Serializer):
-    method = serializers.ChoiceField(choices=["cash", "knet", "transfer"])
+    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom"])
+    method_id = serializers.IntegerField(required=False, allow_null=True)   # custom: the salon's own method
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
 
@@ -165,6 +166,15 @@ class PaymentOut(serializers.Serializer):
     reference = serializers.CharField()
     received_at = serializers.DateTimeField()
     credit_note_id = serializers.IntegerField(allow_null=True)
+    method_id = serializers.IntegerField(source="custom_method_id", allow_null=True)
+    name_ar = serializers.SerializerMethodField()
+    name_en = serializers.SerializerMethodField()
+
+    def get_name_ar(self, p) -> str:
+        return p.custom_method.name_ar if p.custom_method_id else ""
+
+    def get_name_en(self, p) -> str:
+        return (p.custom_method.name_en or p.custom_method.name_ar) if p.custom_method_id else ""
 
 
 class CreditNoteOut(serializers.Serializer):
@@ -209,7 +219,7 @@ class InvoiceOut(serializers.ModelSerializer):
 
 def _invoices():
     return Invoice.objects.select_related("customer", "beneficiary", "issued_by").prefetch_related(
-        "lines__credit_lines", "payments", "credit_notes")
+        "lines__credit_lines", "payments__custom_method", "credit_notes")
 
 
 def _invoice(request, pk):
@@ -443,3 +453,46 @@ class OfflineSaleActionView(TenantAPIView):
         else:
             raise DomainError(code="bad_action")
         return Response(_sale_out(OfflineSale.objects.select_related("device", "invoice").get(id=sale.id)))
+
+
+# ---------- the salon's own payment methods ----------
+
+class PaymentMethodSerializer(serializers.ModelSerializer):
+    class Meta:
+        from apps.pos.models import PaymentMethod
+        model = PaymentMethod
+        fields = ["id", "name_ar", "name_en", "needs_reference", "is_active", "sort"]
+
+
+class PaymentMethodsView(TenantAPIView):
+    """Every till reads the list; the owner adds and edits."""
+    required_permissions = {"GET": "pos.sell", "POST": "org.manage"}
+
+    @extend_schema(responses=PaymentMethodSerializer(many=True))
+    def get(self, request):
+        from apps.pos.models import PaymentMethod
+        return Response(PaymentMethodSerializer(PaymentMethod.objects.all(), many=True).data)
+
+    @extend_schema(request=PaymentMethodSerializer, responses={201: PaymentMethodSerializer})
+    def post(self, request):
+        from apps.audit.services.log import record as audit
+        s = PaymentMethodSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        m = s.save()
+        audit("pos.payment_method_added", tenant_id=request.tenant_id, actor=request.user, obj=m, data={"name": m.name_ar})
+        return Response(PaymentMethodSerializer(m).data, status=status.HTTP_201_CREATED)
+
+
+class PaymentMethodDetailView(TenantAPIView):
+    required_permissions = {"PATCH": "org.manage"}
+
+    @extend_schema(request=PaymentMethodSerializer, responses=PaymentMethodSerializer)
+    def patch(self, request, pk):
+        from apps.audit.services.log import record as audit
+        from apps.pos.models import PaymentMethod
+        m = get_object_or_404(PaymentMethod.objects.all(), pk=pk)
+        s = PaymentMethodSerializer(m, data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        audit("pos.payment_method_changed", tenant_id=request.tenant_id, actor=request.user, obj=m, data=dict(request.data))
+        return Response(s.data)

@@ -27,7 +27,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
   AppState get a => widget.app;
   late final lines = asList(widget.inv['lines']);
   final amt = <int, TextEditingController>{}, stock = <int, TextEditingController>{};
-  final reason = TextEditingController(), refundAmt = TextEditingController(), ref = TextEditingController();
+  final reason = TextEditingController(), refundAmt = TextEditingController();
   String how = 'cash';
   bool busy = false, refundTouched = false;
   final key = newKey();
@@ -35,7 +35,6 @@ class _ReturnScreenState extends State<ReturnScreen> {
 
   int left(J l) => fils('${l['line_total']}') - fils('${l['returned'] ?? '0'}');
   int get total => lines.fold(0, (s, l) => s + fils(amt[l['id']]!.text));
-  bool get knetRef => a.salonSettings?['knet_reference'] != false;
   String name(J l) => a.lang == 'en' && '${l['name_en'] ?? ''}'.isNotEmpty ? '${l['name_en']}' : '${l['name_ar']}';
 
   @override
@@ -57,7 +56,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
     if (picked.isEmpty) return setState(() => error = tr('nothingToReturn'));
     if (reason.text.trim().isEmpty) return setState(() => error = tr('reasonNeeded'));
     final r = fils(refundAmt.text);
-    final refund = how == 'none' || r <= 0 ? null : {'method': how, 'amount': kd(r), 'reference': how == 'cash' ? '' : ref.text.trim()};
+    final refund = how == 'none' || r <= 0 ? null : {'method': 'cash', 'amount': kd(r), 'reference': ''}; // refunds are cash only
     setState(() { busy = true; error = null; });
     try {
       final inv = asJ(await a.api.post('/pos/invoices/${widget.inv['id']}/credit-notes', {
@@ -130,7 +129,6 @@ class _ReturnScreenState extends State<ReturnScreen> {
         SegmentedButton<String>(
           segments: [
             ButtonSegment(value: 'cash', label: Text(method('cash'))),
-            ButtonSegment(value: 'knet', label: Text(method('knet'))),
             ButtonSegment(value: 'none', label: Text(tr('noRefund'))),
           ],
           selected: {how}, onSelectionChanged: (x) => setState(() => how = x.first)),
@@ -140,11 +138,8 @@ class _ReturnScreenState extends State<ReturnScreen> {
             SizedBox(width: 200, child: TextField(controller: refundAmt, onChanged: (_) => refundTouched = true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
                 decoration: InputDecoration(border: const OutlineInputBorder(), labelText: tr('refundAmt')))),
-            if (how == 'knet' && knetRef) ...[
-              const SizedBox(width: 12),
-              SizedBox(width: 200, child: TextField(controller: ref, textDirection: TextDirection.ltr,
-                  decoration: InputDecoration(border: const OutlineInputBorder(), labelText: tr('approval')))),
-            ],
+            const SizedBox(width: 12),
+            Expanded(child: Text(tr('refundCashOnly'), style: const TextStyle(fontSize: 13, color: Colors.black54))),
           ]),
         ],
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),

@@ -122,12 +122,20 @@ class SupplierBill(TenantScopedModel):
 
 
 class SupplierPayment(TenantScopedModel):
+    class Method(models.TextChoices):
+        TRANSFER = "transfer"   # bank / transfer: needs a reference
+        CASH = "cash"           # handed out of the branch's open cash drawer (lowers the expected cash)
+
     bill = models.ForeignKey(SupplierBill, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(**MONEY)
     paid_on = models.DateField()
-    reference = models.CharField(max_length=60)
+    method = models.CharField(max_length=8, choices=Method.choices, default=Method.TRANSFER)
+    cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="supplier_payments")
+    reference = models.CharField(max_length=60, blank=True)
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierpayment_positive")]
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierpayment_positive"),
+                       models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="supplierpay_cash_needs_session"),
+                       models.CheckConstraint(condition=Q(method="cash") | ~Q(reference=""), name="supplierpay_transfer_needs_ref")]

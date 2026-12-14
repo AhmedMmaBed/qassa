@@ -9,6 +9,7 @@ import '../state.dart';
 import 'invoices.dart';
 import 'pos.dart';
 import 'printer.dart';
+import 'purchases.dart';
 import 'shift.dart';
 
 class Home extends StatefulWidget {
@@ -53,6 +54,7 @@ class _HomeState extends State<Home> {
           if (a.can('pos.sell')) 'pos',
           if (a.can('cash.session.open')) 'shift',
           if (a.can('pos.invoices.view')) 'invoices',
+          if (a.can('inventory.purchase')) 'purchases',
           'settings',
         ];
         if (tab >= tabs.length) tab = 0;
@@ -62,12 +64,14 @@ class _HomeState extends State<Home> {
               icon: Badge(isLabelVisible: a.shift == null, backgroundColor: Colors.red, child: const Icon(Icons.lock_clock_outlined)),
               selectedIcon: const Icon(Icons.lock_clock), label: Text(tr('shift'))),
           'invoices': NavigationRailDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: Text(tr('invoices'))),
+          'purchases': NavigationRailDestination(icon: const Icon(Icons.local_shipping_outlined), selectedIcon: const Icon(Icons.local_shipping), label: Text(tr('purchases'))),
           'settings': NavigationRailDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: Text(tr('settings'))),
         };
         final page = <String, Widget>{
           'pos': PosScreen(app: a, goShift: () { final i = tabs.indexOf('shift'); if (i >= 0) setState(() => tab = i); }),
           'shift': ShiftScreen(app: a),
           'invoices': InvoicesScreen(app: a),
+          'purchases': PurchasesScreen(app: a),
           'settings': PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon, app: a),
         };
         return Scaffold(
