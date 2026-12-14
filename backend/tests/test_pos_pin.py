@@ -49,3 +49,15 @@ def test_pin_needs_device_and_locks(company_a):
 def test_mfa_users_cannot_set_pin(company_a):
     m = add_member(company_a[0], "mfa@pin.test", "cashier", company_a[2]["HAW"], mfa=True)
     assert client_for(m, company_a[0]).post("/api/v1/auth/pin", {"pin": "1234"}, format="json").status_code == 400
+
+
+def test_change_own_password(company_a):
+    t = company_a[0]
+    u = add_member(t, "pw@pin.test", "cashier", company_a[2]["HAW"])
+    c = client_for(u)
+    assert c.post("/api/v1/auth/password/change", {"current": "wrong", "new": "Another-Pass-2026!"}, format="json").status_code == 400
+    assert c.post("/api/v1/auth/password/change", {"current": "Staff-Pass-2026!", "new": "123"}, format="json").json()["error"]["code"] == "password_weak"
+    assert c.post("/api/v1/auth/password/change", {"current": "Staff-Pass-2026!", "new": "Another-Pass-2026!"}, format="json").status_code == 204
+    assert c.get("/api/v1/auth/me").status_code == 200   # still signed in
+    u.refresh_from_db()
+    assert u.check_password("Another-Pass-2026!")

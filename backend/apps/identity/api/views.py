@@ -251,6 +251,41 @@ class SetPasswordView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class ChangePasswordIn(serializers.Serializer):
+    current = serializers.CharField(trim_whitespace=False)
+    new = serializers.CharField(trim_whitespace=False, max_length=128)
+
+
+class ChangePasswordView(APIView):
+    """A signed-in user changes their own password (current password required). This session stays signed in;
+    remembered devices are forgotten, as with a reset."""
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "login"
+    from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+    throttle_classes = [ScopedRateThrottle]
+
+    @extend_schema(request=ChangePasswordIn, responses={204: None})
+    def post(self, request):
+        from django.contrib.auth import update_session_auth_hash
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+        s = ChangePasswordIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        user = request.user
+        if not user.check_password(s.validated_data["current"]):
+            return Response({"error": {"code": "invalid_credentials", "message": "", "details": {}}}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(s.validated_data["new"], user)
+        except ValidationError as e:
+            return Response({"error": {"code": "password_weak", "message": "", "details": {"reasons": e.messages}}}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(s.validated_data["new"])
+        user.save(update_fields=["password"])
+        update_session_auth_hash(request, user)
+        f2.revoke_all(user)
+        audit("auth.password_changed", actor=user, ip=request.META.get("REMOTE_ADDR"))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ForgotIn(serializers.Serializer):
     email = serializers.EmailField()
 

@@ -40,7 +40,7 @@ export default function Settings() {
     <>
       <Head title={t('nav.settings')} sub={t('set.sub')} />
       <div className="tabs">{(['gen', 'rcpt', 'tax', 'ntf', 'sub', 'data'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`set.tab.${x}`)}</button>)}</div>
-      {tab === 'gen' && <TwoStep />}
+      {tab === 'gen' && <><TwoStep /><ChangePassword /></>}
       {tab === 'gen' && f && <div className="card" style={{ maxWidth: 620, marginBottom: 14 }}>
         <h2>{t('set.staffMode')}</h2>
         <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('set.staffModeHelp')}</div>
@@ -83,6 +83,25 @@ export default function Settings() {
       </div>}
     </>
   )
+}
+
+/** Change your own password: current one, then the new one twice. */
+function ChangePassword() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [f, setF] = useState({ current: '', new: '', again: '' })
+  const s = useSave<null>([], () => { setF({ current: '', new: '', again: '' }); toast(t('set.pwChanged')) })
+  const mismatch = f.again !== '' && f.new !== f.again
+  return <div className="card" style={{ marginBottom: 14, maxWidth: 620 }}>
+    <h2>{t('set.pwTitle')}</h2>
+    <label className="field">{t('set.pwCurrent')}<input className="input" type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
+    <label className="field">{t('set.pwNew')}<input className="input" type="password" autoComplete="new-password" value={f.new} onChange={(e) => setF({ ...f, new: e.target.value })} /></label>
+    <label className="field">{t('set.pwAgain')}<input className="input" type="password" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></label>
+    {mismatch && <div className="cap" style={{ color: 'var(--danger)' }}>{t('errors.password_mismatch')}</div>}
+    <button className="btn primary" disabled={!f.current || !f.new || f.new !== f.again || s.busy}
+      onClick={() => s.save({ path: '/auth/password/change', body: { current: f.current, new: f.new } })}>{t('common.save')}</button>
+    <ErrorText error={s.error} />
+  </div>
 }
 
 /** Two-step verification is each user's choice (platform staff excepted); changing it asks for the password. */

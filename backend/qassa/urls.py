@@ -53,6 +53,7 @@ urlpatterns = [
     path(api + "auth/mfa/preference", auth.MfaPreferenceView.as_view()),
     path(api + "auth/password/set", auth.SetPasswordView.as_view()),
     path(api + "auth/password/forgot", auth.ForgotPasswordView.as_view()),
+    path(api + "auth/password/change", auth.ChangePasswordView.as_view()),
     path(api + "auth/logout", auth.LogoutView.as_view()),
     path(api + "auth/me", auth.MeView.as_view()),
     path(api + "auth/pin", pin.SetPinView.as_view()),
