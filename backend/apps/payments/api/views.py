@@ -203,8 +203,20 @@ class InvoiceOnlineRefundView(TenantAPIView):
         s = RefundIn(data=request.data)
         s.is_valid(raise_exception=True)
         inv = _invoice(request, pk)
+        from django.core.cache import cache
+        lock = f"online-refund:{inv.tenant_id}:{inv.id}"
+        if not cache.add(lock, 1, timeout=120):   # one refund at a time per invoice, or two clicks could both pass the check
+            raise DomainError(code="refund_in_progress")
+        try:
+            return self._refund(request, inv, s.validated_data)
+        finally:
+            cache.delete(lock)
+
+    def _refund(self, request, inv, v):
+        from apps.pos.services.sales import invoice_state
+        from apps.payments.services import refunds
         owed = -invoice_state(inv)["balance"]
-        amount = s.validated_data["amount"]
+        amount = v["amount"]
         pending = sum((r.amount for op in OnlinePayment.objects.filter(invoice=inv) for r in op.refunds.filter(status__in=["requested", "pending"])), 0)
         if amount <= 0 or amount > owed - pending:
             raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed - pending, 0))})
@@ -212,7 +224,7 @@ class InvoiceOnlineRefundView(TenantAPIView):
         for op in OnlinePayment.objects.filter(invoice=inv, status="paid").order_by("-id"):
             part = min(left, refunds.refundable(op))
             if part > 0:
-                out.append(refunds.request(op, part, reason=s.validated_data["reason"], user=request.user))
+                out.append(refunds.request(op, part, reason=v["reason"], user=request.user))
                 left -= part
             if left <= 0:
                 break

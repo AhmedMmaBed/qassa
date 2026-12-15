@@ -14,6 +14,19 @@ from apps.pos.services import reports
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 
+_NUMBER = __import__("re").compile(r"^[+-]?[\d.]+$")
+
+
+class _SafeCsv:
+    """Text a spreadsheet would run as a formula (=, +, -, @ at the start) gets a leading apostrophe. Numbers and phones stay as they are."""
+    def __init__(self, w):
+        self.w = w
+
+    def writerow(self, row):
+        self.w.writerow([("'" + x) if isinstance(x, str) and x[:1] in ("=", "+", "-", "@", "\t", "\r") and not _NUMBER.match(x) else x
+                         for x in row])
+
+
 def _range(request):
     try:
         d_to = date.fromisoformat(request.query_params.get("to") or business_date().isoformat())
@@ -97,7 +110,7 @@ class ExportView(TenantAPIView):
     def get(self, request, kind):
         from apps.audit.services.log import record as audit
         buf = io.StringIO()
-        w = csv.writer(buf)
+        w = _SafeCsv(csv.writer(buf))
         if kind == "customers":
             from apps.customers.models import Customer
             w.writerow(["id", "name", "phone", "email", "language", "whatsapp_opt_in", "marketing_opt_in", "beneficiaries", "created_at"])

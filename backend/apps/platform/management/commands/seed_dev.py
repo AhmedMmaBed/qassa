@@ -14,8 +14,9 @@ class Command(BaseCommand):
     help = "Create synthetic companies and staff for local development."
 
     def handle(self, *args, **opts):
-        if settings.ENVIRONMENT not in {"development", "test", "staging"}:
-            raise CommandError("seed_dev is disabled outside development/test/staging")
+        if settings.ENVIRONMENT not in {"development", "test", "staging"}:   # production: refuse quietly, never block start-up
+            self.stderr.write("seed_dev is disabled in production (SEED_PASSWORD is ignored; remove it)")
+            return
         password = os.environ.get("SEED_PASSWORD") or ("Dev-Only-Pass-2026" if settings.ENVIRONMENT != "staging" else "")
         if len(password) < 12:
             raise CommandError("staging requires SEED_PASSWORD (12+ characters)")

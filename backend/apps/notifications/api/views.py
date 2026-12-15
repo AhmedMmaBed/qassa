@@ -121,6 +121,9 @@ class InvoiceWhatsAppView(TenantAPIView):
     """Send the receipt summary from the salon's own number, now (the cashier's button). To the invoice's customer,
     or to a number the cashier types (the customer asked for it at the till, so no opt-in check)."""
     required_permissions = {"POST": "pos.invoices.view"}
+    throttle_scope = "send"   # the salon's own number must not become a spam cannon
+    from apps.core.throttling import AtomicScopedRateThrottle as _T
+    throttle_classes = [_T]
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):

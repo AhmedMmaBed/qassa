@@ -411,3 +411,22 @@ def test_one_step_purchase_new_supplier_new_product_paid_cash_from_drawer(salon)
     # a cashier may not buy stock
     assert client_for(s["cashier"], s["t"]).post("/api/v1/inventory/purchases", body, format="json",
                                                  HTTP_IDEMPOTENCY_KEY="pu5").status_code == 403
+
+
+def test_supplier_bills_follow_branch_access(salon):
+    """A buyer for one branch can't see or pay another branch's supplier invoices."""
+    s = salon
+    p = make_product(s, "OILX")
+    r = owner(s).post("/api/v1/inventory/purchases", {"branch_id": s["b"]["SAL"].id, "supplier_name": "مورد",
+                      "lines": [{"product_id": p["id"], "qty": "1", "unit_cost": "1.000"}], "pay": "later"},
+                      format="json", HTTP_IDEMPOTENCY_KEY="bb1")
+    assert r.status_code == 201, r.content
+    bill = r.json()["bill"]["id"]
+    buyer = add_member(s["t"], "buyer@haw.test", "cashier", s["b"]["HAW"])
+    with tenant_context(s["t"].id):
+        Membership.objects.filter(user=buyer).update(extra_permissions=["inventory.purchase", "inventory.view"])
+    c = client_for(buyer, s["t"])
+    assert c.get("/api/v1/inventory/purchases").json() == []
+    r = c.post(f"/api/v1/inventory/bills/{bill}/payments", {"amount": "1.000", "method": "transfer", "reference": "T"},
+               format="json", HTTP_IDEMPOTENCY_KEY="bb2")
+    assert r.status_code in (403, 422) and r.status_code != 201

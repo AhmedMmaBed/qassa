@@ -1,14 +1,15 @@
 """Staging-only accounts without MFA: refused in production, closed when the password is removed."""
-import pytest
-from django.core.management import CommandError, call_command
+from django.core.management import call_command
 
 from apps.identity.models import User
 
 
-def test_refused_in_production(db, settings):
+def test_production_only_switches_them_off(db, settings, monkeypatch):
     settings.ENVIRONMENT = "production"
-    with pytest.raises(CommandError):
-        call_command("e2e_users")
+    monkeypatch.setenv("E2E_PASSWORD", "a-long-staging-password")
+    User.objects.create_user("e2e-owner@qassa.test", "x-long-password-1", full_name="E2E")
+    call_command("e2e_users")   # does not fail the deploy
+    assert not User.objects.filter(email__startswith="e2e-", is_active=True).exists()
 
 
 def test_created_without_mfa_then_closed(company_a, settings, monkeypatch):

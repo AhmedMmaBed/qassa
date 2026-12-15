@@ -129,7 +129,10 @@ SESSION_COOKIE_AGE = 60 * 60 * 12
 SECURE_CONTENT_TYPE_NOSNIFF = True
 if env_bool("DJANGO_BEHIND_TLS_PROXY", False):  # TLS terminated by the platform proxy (Coolify/Traefik)
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # browsers keep to https for this host (no includeSubDomains: other apps share the parent domain)
+    SECURE_HSTS_SECONDS = int(env("DJANGO_HSTS_SECONDS", "31536000"))
 X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "same-origin"
 
 LANGUAGE_CODE = "ar"
 LANGUAGES = [("ar", "العربية"), ("en", "English")]
@@ -154,7 +157,8 @@ REST_FRAMEWORK = {
     # Proxies in front of Django that append to X-Forwarded-For (production: Traefik -> nginx = 2). Throttles then key on
     # the address Traefik saw, not on the client-controlled start of the header. Unset (dev): REMOTE_ADDR + whole header.
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
-    "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour")},
+    "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
+                                "send": env("THROTTLE_SEND", "60/hour")},
 }
 
 SPECTACULAR_SETTINGS = {

@@ -129,6 +129,8 @@ class Membership(models.Model):
         return self.is_active and code in self.permissions()
 
     def branch_ids(self):
+        if getattr(self, "pin_branch_id", None):   # a till PIN session: only the till's branch
+            return {self.pin_branch_id}
         if self.all_branches:
             return None  # None = every branch of the tenant
         return set(self.membershipbranch_set.values_list("branch_id", flat=True))

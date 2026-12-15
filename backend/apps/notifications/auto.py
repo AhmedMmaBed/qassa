@@ -170,16 +170,14 @@ def handle_receipt(ev):
 RECEIPT_FIELDS = ["salon", "branch", "customer", "number", "date", "services", "total", "paid", "points"]
 
 
-class _Keep(dict):
-    def __missing__(self, key):   # an unknown {word} is left as typed instead of failing the message
-        return "{" + key + "}"
+_FIELD = __import__("re").compile(r"\{([a-z_]{1,20})\}")
 
 
 def render_receipt(template: str, values: dict) -> str:
-    try:
-        out = template.format_map(_Keep(values))
-    except (ValueError, IndexError, AttributeError):   # stray braces: send the built-in text instead of nothing
+    """Only plain {word} is replaced (no format specs like {x:>999999}). Stray braces: "" so the built-in text is sent."""
+    if "{" in _FIELD.sub("", template) or "}" in _FIELD.sub("", template):
         return ""
+    out = _FIELD.sub(lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), template[:2000])
     return "\n".join(line.rstrip() for line in out.strip().splitlines())
 
 

@@ -4,7 +4,7 @@ With E2E_PASSWORD set (16+ chars): creates/refreshes
   e2e-owner@qassa.test — owner of the demo company "My Kids" (no MFA)
   e2e-ops@qassa.test   — platform staff (no MFA)
 Without E2E_PASSWORD: both accounts are deactivated (removing the variable in Coolify closes them on the next deploy).
-Refuses to run outside development/test/staging."""
+In production it only deactivates them (never fails the deploy). The platform-staff account needs E2E_PLATFORM_STAFF=1."""
 import os
 
 from django.conf import settings
@@ -20,12 +20,11 @@ class Command(BaseCommand):
     help = "Create or deactivate the staging-only test accounts (no MFA)."
 
     def handle(self, *args, **opts):
-        if settings.ENVIRONMENT not in {"development", "test", "staging"}:
-            raise CommandError("e2e_users never runs in production")
         password = os.environ.get("E2E_PASSWORD", "")
-        if not password:
+        if settings.ENVIRONMENT not in {"development", "test", "staging"} or not password:   # production: never; and switch them off
             n = User.objects.filter(email__in=[OWNER, OPS]).update(is_active=False)
-            self.stdout.write(f"E2E_PASSWORD not set: {n} test account(s) deactivated")
+            why = "production" if settings.ENVIRONMENT not in {"development", "test", "staging"} else "E2E_PASSWORD not set"
+            self.stdout.write(f"{why}: {n} test account(s) deactivated")
             return
         if len(password) < 16:
             raise CommandError("E2E_PASSWORD must be 16+ characters")
@@ -33,8 +32,12 @@ class Command(BaseCommand):
         if tenant is None:
             raise CommandError("demo company my-kids not found (run seed_dev first)")
         for email, staff in ((OWNER, False), (OPS, True)):
+            if staff and os.environ.get("E2E_PLATFORM_STAFF") != "1":
+                User.objects.filter(email=email).update(is_active=False)
+                continue
             u = User.objects.filter(email=email).first() or User.objects.create_user(email, password, full_name="E2E")
             u.set_password(password)
+            # the platform-staff test account exists only when explicitly asked for (it would have no second factor)
             u.is_active, u.mfa_required, u.is_platform_staff = True, False, staff
             u.save()
         u = User.objects.get(email=OWNER)

@@ -3,7 +3,12 @@
 The tablet is registered once for a branch with POST /pos/devices (the same device used for offline receipts) and
 keeps its id and secret. Sending them (header X-Device: "<id>.<secret>") the tablet may list the branch's staff who chose a PIN and sign one of
 them in with it. Each member chooses their own PIN while signed in (POST /auth/pin). Accounts that require MFA
-cannot use a PIN. Five wrong PINs lock that member's PIN for 5 minutes.
+cannot use a PIN, and neither can people who manage the salon (org.manage): they sign in with email and password.
+
+Guessing is limited three ways: per member (5 wrong PINs lock it, each lock longer than the last; after 15 the PIN
+is cleared and must be chosen again after a password sign-in), per tablet (20 wrong PINs an hour block the tablet's
+PIN sign-in) and per IP (the login throttle). A PIN session is pinned to this salon and branch: the server refuses it
+anywhere else (TenantAPIView, platform views).
 """
 import hmac
 from datetime import timedelta
@@ -21,7 +26,20 @@ from apps.tenancy.api.base import TenantAPIView
 from apps.pos.models import PosDevice
 from apps.tenancy.models import Membership
 
-MAX_FAILURES, LOCK = 5, timedelta(minutes=5)
+MAX_FAILURES, LOCK, CLEAR_AFTER = 5, timedelta(minutes=5), 15
+DEVICE_MAX_PER_HOUR = 20
+
+
+def _device_failures(device_id, add=False) -> int:
+    from django.core.cache import cache
+    key = f"pin-dev-fail:{device_id}"
+    if add:
+        try:
+            return cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, 3600)
+            return 1
+    return cache.get(key, 0)
 
 
 def _err(code, http=status.HTTP_400_BAD_REQUEST):
@@ -49,7 +67,7 @@ def _eligible(device):
     for m in (Membership.objects.select_related("user", "role").filter(tenant=device.tenant, is_active=True, user__is_active=True,
                                                                        user__mfa_required=False).exclude(pin_hash="")):
         ids = m.branch_ids()
-        if (ids is None or device.branch_id in ids) and m.has_perm("pos.sell"):
+        if (ids is None or device.branch_id in ids) and m.has_perm("pos.sell") and not m.has_perm("org.manage"):
             out.append(m)
     return out
 
@@ -68,6 +86,8 @@ class SetPinView(TenantAPIView):
             return _err("support_read_only", status.HTTP_403_FORBIDDEN)
         if request.user.mfa_required:
             return _err("pin_not_allowed_with_mfa")
+        if request.membership.has_perm("org.manage"):
+            return _err("pin_not_for_managers")
         m = request.membership
         m.pin_hash, m.pin_failures, m.pin_locked_until = make_password(s.validated_data["pin"]), 0, None
         m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])
@@ -105,22 +125,32 @@ class PinLoginView(APIView):
             return _err("device_not_registered", status.HTTP_401_UNAUTHORIZED)
         s = PinLoginIn(data=request.data)
         s.is_valid(raise_exception=True)
-        m = next((x for x in _eligible(d) if x.id == s.validated_data["membership_id"]), None)
-        if m is None:
-            return _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
-        now = timezone.now()
-        if m.pin_locked_until and m.pin_locked_until > now:
+        if _device_failures(d.id) >= DEVICE_MAX_PER_HOUR:
             return _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
-        if not check_password(s.validated_data["pin"], m.pin_hash):
-            m.pin_failures += 1
-            if m.pin_failures >= MAX_FAILURES:
-                m.pin_failures, m.pin_locked_until = 0, now + LOCK
-            m.save(update_fields=["pin_failures", "pin_locked_until"])
-            audit("auth.pin_failed", tenant_id=d.tenant_id, data={"membership": m.id, "device": d.id}, ip=request.META.get("REMOTE_ADDR"))
+        if not any(x.id == s.validated_data["membership_id"] for x in _eligible(d)):
             return _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
-        m.pin_failures, m.pin_locked_until = 0, None
-        m.save(update_fields=["pin_failures", "pin_locked_until"])
+        from django.db import transaction
+        now = timezone.now()
+        with transaction.atomic():   # the row lock makes parallel guesses count one by one
+            m = Membership.objects.select_for_update().select_related("user").get(id=s.validated_data["membership_id"])
+            if m.pin_locked_until and m.pin_locked_until > now:
+                return _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
+            if not m.pin_hash or not check_password(s.validated_data["pin"], m.pin_hash):
+                m.pin_failures += 1
+                if m.pin_failures >= CLEAR_AFTER:            # too many: the member chooses a new PIN after a password sign-in
+                    m.pin_hash, m.pin_failures, m.pin_locked_until = "", 0, None
+                elif m.pin_failures % MAX_FAILURES == 0:     # 5 → 5 min, 10 → 20 min
+                    m.pin_locked_until = now + LOCK * (4 ** (m.pin_failures // MAX_FAILURES - 1))
+                m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])
+                _device_failures(d.id, add=True)
+                audit("auth.pin_failed", tenant_id=d.tenant_id, data={"membership": m.id, "device": d.id, "failures": m.pin_failures},
+                      ip=request.META.get("REMOTE_ADDR"))
+                return _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
+            m.pin_failures, m.pin_locked_until = 0, None
+            m.save(update_fields=["pin_failures", "pin_locked_until"])
         login(request, m.user, backend="django.contrib.auth.backends.ModelBackend")
+        # this session may only be used in this salon, at this branch (see TenantAPIView / IsPlatformStaff)
+        request.session["pin_scope"] = {"tenant": d.tenant_id, "branch": d.branch_id}
         audit("auth.login", actor=m.user, tenant_id=d.tenant_id, data={"pin": True, "device": d.id}, ip=request.META.get("REMOTE_ADDR"))
         from apps.identity.api.views import me_payload
         return Response(me_payload(m.user, request))

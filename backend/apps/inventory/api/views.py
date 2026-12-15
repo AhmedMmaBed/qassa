@@ -154,12 +154,17 @@ def _grns():
     return GoodsReceipt.objects.select_related("supplier", "bill").prefetch_related("lines__product").order_by("-id")
 
 
+def _my_branches(request, qs):
+    mine = request.membership.branch_ids()
+    return qs if mine is None else qs.filter(branch_id__in=mine)
+
+
 class ReceiptsView(TenantAPIView):
     required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
 
     @extend_schema(responses=GrnOut(many=True))
     def get(self, request):
-        return Response(GrnOut(_grns()[:100], many=True).data)
+        return Response(GrnOut(_my_branches(request, _grns())[:100], many=True).data)
 
     @extend_schema(request=GrnIn, responses={201: GrnOut})
     @idempotent
@@ -178,7 +183,7 @@ class PurchasesView(TenantAPIView):
 
     @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=GrnOut(many=True))
     def get(self, request):
-        qs = _grns()
+        qs = _my_branches(request, _grns())
         if request.query_params.get("branch_id"):
             qs = qs.filter(branch=branch_for(request, int(request.query_params["branch_id"])))
         return Response(GrnOut(qs[:100], many=True).data)
@@ -212,6 +217,7 @@ class ReceiptBillView(TenantAPIView):
     @idempotent
     def post(self, request, pk):
         grn = get_object_or_404(_grns(), pk=pk)
+        branch_for(request, grn.branch_id)
         s = BillIn(data=request.data)
         s.is_valid(raise_exception=True)
         if s.validated_data["accept_difference"] and not request.membership.has_perm("accounting.journal.post"):
@@ -232,7 +238,8 @@ class BillPaymentView(TenantAPIView):
     @extend_schema(request=BillPayIn, responses={201: GrnOut})
     @idempotent
     def post(self, request, pk):
-        bill = get_object_or_404(SupplierBill.objects.all(), pk=pk)
+        bill = get_object_or_404(SupplierBill.objects.select_related("receipt"), pk=pk)
+        branch_for(request, bill.receipt.branch_id)
         s = BillPayIn(data=request.data)
         s.is_valid(raise_exception=True)
         purchasing.pay_bill(bill=bill, user=request.user, **s.validated_data)

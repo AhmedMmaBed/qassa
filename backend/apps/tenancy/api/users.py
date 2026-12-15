@@ -35,6 +35,24 @@ def check_grantable(actor: Membership, codes) -> set[str]:
     return codes
 
 
+def check_scope(actor: Membership, *, role=None, all_branches=None, branch_ids=None, discount=None):
+    """Nobody gives more than they have: a role's permissions, branch reach or discount limit beyond the actor's own."""
+    if actor.role.key == "owner":
+        return
+    if role is not None:
+        beyond = set(role.permissions) - actor.permissions()
+        if beyond:
+            raise DomainError(code="permission_not_yours", details={"codes": sorted(beyond)})
+    mine = actor.branch_ids()   # None = every branch
+    if mine is not None:
+        if all_branches:
+            raise DomainError(code="branch_not_yours")
+        if branch_ids and set(branch_ids) - mine:
+            raise DomainError(code="branch_not_yours")
+    if discount is not None and discount > actor.discount_limit_percent:
+        raise DomainError(code="discount_over_limit")
+
+
 class InviteIn(serializers.Serializer):
     email = serializers.EmailField()
     full_name = serializers.CharField(max_length=150)
@@ -76,6 +94,8 @@ class UsersView(TenantAPIView):
         role = Role.objects.filter(key=v["role"]).first() or _raise("role_unknown")
         if role.key == "owner" and request.membership.role.key != "owner":
             raise DomainError(code="owner_only")  # only an owner can add another owner
+        check_scope(request.membership, role=role, all_branches=v["all_branches"], branch_ids=v["branch_ids"],
+                    discount=v["discount_limit_percent"])
         phone = normalize_phone(v["phone"]) if v["phone"].strip() else ""
         with transaction.atomic():
             user = User.objects.filter(email=v["email"].lower()).first()
@@ -130,6 +150,15 @@ class UserDetailView(TenantAPIView):
         s = MemberIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
+        actor = request.membership
+        if actor.role.key != "owner":
+            # can't edit someone who reaches further than you do
+            theirs, mine = m.branch_ids(), actor.branch_ids()
+            if mine is not None and (theirs is None or theirs - mine):
+                raise DomainError(code="branch_not_yours")
+        check_scope(actor, role=(Role.objects.filter(key=v["role"]).first() if "role" in v else None),
+                    all_branches=v.get("all_branches"), branch_ids=v.get("branch_ids"),
+                    discount=v.get("discount_limit_percent"))
         with transaction.atomic():
             if "role" in v:
                 role = Role.objects.filter(key=v["role"]).first() or _raise("role_unknown")

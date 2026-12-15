@@ -40,7 +40,8 @@ urlpatterns = [
     path(api + "public/salon", PublicSalonView.as_view()),
     path(api + "public/salons/<slug:slug>", PublicSalonView.as_view()),
     path(api + "public/manifest", PublicManifestView.as_view()),
-    path("admin/", admin.site.urls),
+    # Django admin signs in with a password only (no second factor, no login throttle): development only
+    *([path("admin/", admin.site.urls)] if settings.DEBUG or settings.ENVIRONMENT in {"development", "test"} else []),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularRedocView.as_view(url_name="schema")),
     # identity

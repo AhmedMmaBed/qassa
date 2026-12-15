@@ -385,7 +385,12 @@
     "tip_method_unknown": "Unknown tip payout method.",
     "price_required": "Enter the product price",
     "phone_in_use": "This number belongs to another account",
-    "refund_cash_only": "Refunds are paid in cash only, from the cash drawer."
+    "refund_cash_only": "Refunds are paid in cash only, from the cash drawer.",
+    "pin_locked": "Too many wrong tries. Wait a few minutes and try again, or ask a manager.",
+    "pin_not_for_managers": "Quick PINs are for staff only. Managers sign in with email and password.",
+    "pin_not_allowed_with_mfa": "This account uses two-step sign-in; use email and password.",
+    "branch_not_yours": "You can’t give access to a branch you don’t have.",
+    "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

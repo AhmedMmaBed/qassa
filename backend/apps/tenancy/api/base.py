@@ -21,6 +21,9 @@ class TenantAPIView(APIView):
         raw = request.headers.get("X-Tenant", "")
         if not raw.isdigit():
             raise PermissionDenied("X-Tenant header is required")
+        pin = pin_scope(request)
+        if pin and int(raw) != pin["tenant"]:
+            raise PermissionDenied("A PIN sign-in is limited to its salon")
         if getattr(request, "domain_tenant_id", None) and int(raw) != request.domain_tenant_id:
             raise PermissionDenied("This address belongs to another salon")
         membership = (Membership.objects.select_related("role", "tenant")
@@ -41,6 +44,8 @@ class TenantAPIView(APIView):
         perm = self.required_permissions.get(request.method)
         if perm and not membership.has_perm(perm):
             raise PermissionDenied(f"Missing permission: {perm}")
+        if pin:   # signed in with a PIN at a till: that branch only, whatever the member's wider access
+            membership.pin_branch_id = pin["branch"]
         request.tenant_id = tenant.id
         request.membership = membership
         request.support_access = support
@@ -61,9 +66,17 @@ def support_membership(user, tenant_id):
     return Membership(user=user, tenant=acc.tenant, role=role, all_branches=True, is_active=True)
 
 
+def pin_scope(request):
+    """{tenant, branch} when this session was opened with a till PIN, else None."""
+    try:
+        return request.session.get("pin_scope")
+    except AttributeError:
+        return None
+
+
 class IsPlatformStaff(permissions.BasePermission):
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_platform_staff)
+        return bool(request.user and request.user.is_authenticated and request.user.is_platform_staff and not pin_scope(request))
 
 
 def branch_for(request, branch_id):
