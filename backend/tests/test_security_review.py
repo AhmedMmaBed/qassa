@@ -106,3 +106,11 @@ def test_admin_hidden_outside_development():
         assert not any(str(p.pattern).startswith("admin") for p in qassa.urls.urlpatterns)
     importlib.reload(qassa.urls)
     clear_url_caches()
+
+
+def test_only_a_manager_registers_a_tablet(company_a):
+    t, _, branches = company_a
+    cash = add_member(t, "till@sec.test", "cashier", branches["HAW"])
+    r = client_for(cash, t).post("/api/v1/pos/devices", {"branch_id": branches["HAW"].id, "name": "mine"}, format="json")
+    assert r.status_code == 403
+    _till(company_a)   # a branch manager can

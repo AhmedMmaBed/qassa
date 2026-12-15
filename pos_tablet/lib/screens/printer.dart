@@ -81,6 +81,11 @@ class _PrinterScreenState extends State<PrinterScreen> {
       body: v == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(20), children: [
+              if (widget.app != null && widget.app!.api.device == null) Card(color: const Color(0xFFFFF4E5), child: ListTile(
+                leading: const Icon(Icons.tablet_android_outlined),
+                title: Text(tr('tabletNotRegistered')),
+                subtitle: Text(tr('tabletNotRegisteredHelp')),
+              )),
               if (widget.app != null) Card(child: ListTile(
                 leading: const Icon(Icons.storefront_outlined),
                 title: Text(tr('salonSettings')),

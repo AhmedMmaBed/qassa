@@ -344,8 +344,10 @@ class DeviceIn(serializers.Serializer):
 
 
 class DevicesView(TenantAPIView):
-    """Register this browser for offline selling. The secret is returned once and kept only in that browser."""
-    required_permissions = {"GET": "pos.invoices.view", "POST": "pos.sell"}
+    """Register this browser/tablet for offline selling and staff PIN sign-in. The secret is returned once and kept only
+    on that device. Only a manager at the till (pos.discount.override: owner, branch manager) registers one: a device
+    signs receipts made without internet, so a cashier must not be able to mint their own."""
+    required_permissions = {"GET": "pos.invoices.view", "POST": "pos.discount.override"}
 
     @extend_schema(responses=dict)
     def get(self, request):

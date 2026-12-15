@@ -25,7 +25,8 @@ def drawer(s):
 
 
 def device(s, user=None):
-    r = client_for(user or s["cashier"], s["t"]).post("/api/v1/pos/devices", {"branch_id": s["b"]["HAW"].id, "name": "تابلت 1"}, format="json")
+    """Registered by the branch manager (a cashier can't); the cashier then sells on it."""
+    r = client_for(user or s["manager"], s["t"]).post("/api/v1/pos/devices", {"branch_id": s["b"]["HAW"].id, "name": "تابلت 1"}, format="json")
     assert r.status_code == 201
     return r.json()
 

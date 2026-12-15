@@ -151,8 +151,8 @@ class AppState extends ChangeNotifier {
     api.tenantId = membership!['tenant_id'] as int?;
     if (!offline) (await SharedPreferences.getInstance()).setString('me:${api.host}', jsonEncode(me));
     await loadSalon();
-    // register the tablet once (offline receipts, PIN sign-in), then send anything left from before
-    if (!offline && branch?['id'] != null && can('pos.sell')) {
+    // a manager's first sign-in registers the tablet (offline receipts, staff PIN sign-in); then send anything left
+    if (!offline && branch?['id'] != null && can('pos.discount.override')) {
       try {
         await store.ensureDevice(api, branch!['id'] as int);
       } catch (_) {}

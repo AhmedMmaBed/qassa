@@ -27,6 +27,7 @@ export function OfflineSetup() {
   }, [device, branch, tenant, online])
   if (!can('pos.sell') || !branch || membership?.support) return null
   // floating notices (see Pop): nothing here takes room on the till
+  if (!device && !can('pos.discount.override')) return <Pop id="offline-ask-manager" icon="shield">{t('off.askManager')}</Pop>
   if (!device) return (
     <Pop id="offline-enable" icon="shield"><div>{t('off.enableHelp')}</div>
       <div className="row" style={{ marginTop: 6 }}><button className="btn sm" disabled={busy} onClick={async () => {

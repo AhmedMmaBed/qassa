@@ -1516,7 +1516,8 @@
       "discount_over_limit": "Manual discount above the cashier's limit",
       "drawer_closed_before_sync": "The drawer closed before this receipt arrived — it may explain a drawer difference"
     },
-    "howItWorks": "How it works: each offline receipt gets the device's next number and a signature, and stays in the browser until the server has it. If a coupon, points or a package session were used meanwhile on another device, the receipt is posted at the amount paid and comes here for review."
+    "howItWorks": "How it works: each offline receipt gets the device's next number and a signature, and stays in the browser until the server has it. If a coupon, points or a package session were used meanwhile on another device, the receipt is posted at the amount paid and comes here for review.",
+    "askManager": "Offline selling isn't on for this device. A manager turns it on by signing in here once."
   },
   "rep": {
     "allBranches": "All branches",
