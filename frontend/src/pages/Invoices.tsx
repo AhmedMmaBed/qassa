@@ -14,6 +14,7 @@ import { useSalonSettings } from './Settings'
 import { formatKWD, fromFils } from '../money'
 import { safeFils } from './POS'
 import { printReceipt } from '../print'
+import { InvoiceInstallments } from '../installments'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
@@ -97,6 +98,7 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
         </div>}
         {wa === 'fallback' && <div className="notice">{t('inv.waFallback')}</div>}
         <ErrorText error={waErr} />
+        {inv.customer && inv.state.balance !== '0.000' && !inv.state.balance.startsWith('-') && <InvoiceInstallments invoiceId={inv.id} balance={inv.state.balance} hasCustomer />}
       </Dialog>
       <div id="printArea" hidden={!printing}>{body}</div>
     </>
@@ -165,6 +167,7 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
         {can('pos.return') && inv.state.balance.startsWith('-') && inv.payments.some((p) => p.method === 'online' && p.direction === 'in') && !onl &&
           <button type="button" className="btn" onClick={() => setOnl({ amount: inv.state.balance.slice(1), reason: '' })}><Icon name="undo" />{t('inv.onlineRefund')}</button>}
       </div>}
+      {mode === 'view' && <InvoiceInstallments invoiceId={id} balance={inv.state.balance} hasCustomer={!!inv.customer} />}
       {mode === 'view' && onl && <div className="card" style={{ padding: 10 }}>
         <div className="small muted">{t('inv.onlineRefundHelp')}</div>
         <div className="two">

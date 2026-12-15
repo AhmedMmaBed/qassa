@@ -11,6 +11,7 @@ import Bookings from './pages/Bookings'
 import Cash from './pages/Cash'
 import Customers from './pages/Customers'
 import Invoices from './pages/Invoices'
+import Installments from './pages/Installments'
 import POS from './pages/POS'
 import OfflinePOS from './pages/OfflinePOS'
 import OfflineReceipts from './pages/OfflineReceipts'
@@ -242,6 +243,7 @@ function TenantApp() {
       { path: '/pos', label: t('nav.pos'), icon: 'cart', show: can('pos.sell') },
       { path: '/bookings', label: t('nav.bookingsShort'), icon: 'calendar', show: can('booking.view'), badge: waiting },
       { path: '/invoices', label: t('nav.invoices'), icon: 'receipt', show: can('pos.invoices.view') },
+      { path: '/installments', label: t('nav.installments'), icon: 'calendar', show: can('pos.invoices.view') },
       { path: '/offline-receipts', label: t('nav.offline'), icon: 'refresh', show: can('pos.invoices.view') },
     ]],
     [t('nav.g.customers'), [
@@ -280,6 +282,7 @@ function TenantApp() {
         <Route path="/offline-receipts" element={<OfflineReceipts />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/invoices" element={<Invoices />} />
+        <Route path="/installments" element={<Installments />} />
         <Route path="/cash" element={<Cash />} />
         <Route path="/org" element={<Org />} />
         <Route path="/services" element={<Services />} />

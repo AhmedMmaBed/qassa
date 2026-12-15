@@ -57,7 +57,7 @@ export default function WhatsApp() {
   )
 }
 
-type Auto = { booking_confirmation: boolean; reminder: boolean; reminder_hours: number; receipt: boolean; feedback: boolean; google_review_url: string; winback: boolean; winback_days: number; winback_coupon: string; rebook: boolean
+type Auto = { booking_confirmation: boolean; reminder: boolean; reminder_hours: number; receipt: boolean; feedback: boolean; google_review_url: string; winback: boolean; winback_days: number; winback_coupon: string; rebook: boolean; installment_reminder: boolean; installment_days_before: number
   receipt_template_ar: string; receipt_template_en: string; receipt_default_ar: string; receipt_default_en: string; receipt_fields: string[] }
 
 /** The salon writes its own receipt message (Arabic and English); {fields} are filled from the invoice. */
@@ -117,6 +117,9 @@ function AutoMessages() {
         {[1, 2, 3, 6, 12, 24].map((h) => <option key={h} value={h}>{t('wa.auto.hoursN', { n: h })}</option>)}</select></label>}
       <label className="chk"><span>{t('wa.auto.receipt')}<small>{t('wa.auto.receiptHelp')}</small></span><input type="checkbox" className="sw" checked={d.receipt} disabled={s.busy} onChange={(e) => set({ receipt: e.target.checked })} /></label>
       <ReceiptWording d={d} save={(patch) => set(patch)} busy={s.busy} />
+      <label className="chk"><span>{t('wa.auto.inst')}<small>{t('wa.auto.instHelp', { n: d.installment_days_before })}</small></span><input type="checkbox" className="sw" checked={d.installment_reminder} disabled={s.busy} onChange={(e) => set({ installment_reminder: e.target.checked })} /></label>
+      {d.installment_reminder && <label className="field" style={{ maxWidth: 220 }}>{t('wa.auto.instDays')}<select className="input" value={d.installment_days_before} onChange={(e) => set({ installment_days_before: Number(e.target.value) })}>
+        {[0, 1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n === 0 ? t('wa.auto.instSameDay') : t('wa.auto.daysN', { n })}</option>)}</select></label>}
       <label className="chk"><span>{t('wa.auto.feedback')}<small>{t('wa.auto.feedbackHelp')}</small></span><input type="checkbox" className="sw" checked={d.feedback} disabled={s.busy} onChange={(e) => set({ feedback: e.target.checked })} /></label>
       {d.feedback && <label className="field">{t('wa.auto.reviewUrl')}<input className="input" dir="ltr" type="url" placeholder="https://g.page/r/…/review" defaultValue={d.google_review_url}
         onBlur={(e) => e.target.value !== d.google_review_url && set({ google_review_url: e.target.value.trim() })} /><small className="muted">{t('wa.auto.reviewUrlHelp')}</small></label>}

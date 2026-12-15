@@ -121,7 +121,8 @@
       "accounts": "Accounts"
     },
     "feedback": "Ratings",
-    "onlinePay": "Online payments"
+    "onlinePay": "Online payments",
+    "installments": "Instalments"
   },
   "org": {
     "entities": "Legal entities",
@@ -390,7 +391,15 @@
     "pin_not_for_managers": "Quick PINs are for staff only. Managers sign in with email and password.",
     "pin_not_allowed_with_mfa": "This account uses two-step sign-in; use email and password.",
     "branch_not_yours": "You can’t give access to a branch you don’t have.",
-    "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh."
+    "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh.",
+    "installments_need_customer": "Instalments need a customer on the invoice.",
+    "installments_exist": "This invoice already has instalments. Cancel the plan to change it.",
+    "installments_nothing_owed": "Nothing is owed on this invoice.",
+    "installments_must_add_up": "The instalments must add up to what is owed.",
+    "installments_parts_range": "Choose 2 to 24 instalments.",
+    "installments_date_past": "The first instalment can't be in the past.",
+    "installments_none": "This invoice has no instalment plan.",
+    "installments_all_paid": "All instalments are paid."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -841,7 +850,11 @@
       "daysN": "{{n}} days",
       "winbackCoupon": "Discount code in the message (optional)",
       "rebook": "“Time for the next visit”",
-      "rebookHelp": "A message when a service’s usual interval (set on Services) has passed and the customer hasn’t come back or booked. Marketing consent only."
+      "rebookHelp": "A message when a service’s usual interval (set on Services) has passed and the customer hasn’t come back or booked. Marketing consent only.",
+      "inst": "Instalment reminders",
+      "instHelp": "{{n}} day(s) before each instalment, then if late: after a day and after a week. Never once paid.",
+      "instDays": "Send before the date",
+      "instSameDay": "On the due date"
     },
     "tpl": {
       "title": "Receipt message wording",
@@ -1976,5 +1989,46 @@
     "tabSummary": "Summary",
     "tabStaff": "By staff",
     "total": "Total"
+  },
+  "inst": {
+    "title": "Instalment plan",
+    "sub": "Who owes instalments and when: late first, then upcoming.",
+    "left": "Left",
+    "late": "Late",
+    "due": "Due date",
+    "amount": "Instalment",
+    "leftCol": "Left",
+    "remind": "WhatsApp reminder",
+    "reminded": "Reminder sent to {{to}}",
+    "cancel": "Cancel plan",
+    "cancelConfirm": "Cancel the plan? The amount stays owed on the invoice.",
+    "cancelled": "Plan cancelled",
+    "made": "Instalments saved",
+    "make": "Split into instalments",
+    "parts": "Number of instalments",
+    "first": "First due",
+    "every": "Every",
+    "part": "Instalment {{n}}",
+    "save": "Save instalments",
+    "help": "No interest or fees. Any payment on the invoice settles the instalments in order, and a WhatsApp reminder goes out before each date.",
+    "next": "Next",
+    "nextAmount": "Amount",
+    "empty": "No instalments here.",
+    "ev": {
+      "month": "Month",
+      "2weeks": "2 weeks",
+      "week": "Week"
+    },
+    "show": {
+      "late": "Late",
+      "open": "Open",
+      "all": "All"
+    },
+    "st": {
+      "paid": "Paid",
+      "partial": "Part paid",
+      "due": "Upcoming",
+      "late": "Late"
+    }
   }
 }

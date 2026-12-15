@@ -37,8 +37,15 @@ TEXT = {
     "rebook": {
         "ar": "أهلاً {name} ✂️\nمضى {days} يوماً على آخر {service} لك في {salon} — وهذا عادةً موعد الزيارة التالية.\nاحجز من التطبيق أو راسلنا هنا لنحدد لك موعداً.",
         "en": "Hi {name} ✂️\nYour last {service} at {salon} was {days} days ago — it's usually time for the next one.\nBook in the app or message us here."},
+    "installment.due": {
+        "ar": "أهلاً {name} 🌸\nتذكير لطيف من {salon}: القسط {seq} من {count} بقيمة {amount} د.ك يستحق يوم {date}.\nالمتبقي على الفاتورة {number}: {left} د.ك.\nشكرًا لك 💚",
+        "en": "Hi {name} 🌸\nA gentle reminder from {salon}: instalment {seq} of {count}, {amount} KWD, is due on {date}.\nLeft on invoice {number}: {left} KWD.\nThank you 💚"},
+    "installment.late": {
+        "ar": "أهلاً {name} 🌸\nمن {salon}: القسط {seq} من {count} بقيمة {amount} د.ك كان مستحقًا يوم {date} ولم يُسدَّد بعد.\nالمتبقي على الفاتورة {number}: {left} د.ك.\nيسعدنا تسديده في زيارتك القادمة أو تواصلي معنا هنا.",
+        "en": "Hi {name} 🌸\nFrom {salon}: instalment {seq} of {count}, {amount} KWD, was due on {date} and is still open.\nLeft on invoice {number}: {left} KWD.\nYou can settle it on your next visit or message us here."},
 }
 FEEDBACK_DELAY = 2 * 3600
+LATE_AFTER = (1, 7)   # days after the due date a 'still open' reminder goes out (once each)
 
 
 def settings_for(tenant_id):
@@ -322,3 +329,62 @@ def handle_winback(ev):
                      else f"\nFor you: {v} off with code {cp.code} until {cp.valid_to:%d/%m}.")
         _send(ev.tenant_id, c, "winback", TEXT["winback"][lang].format(name=c.full_name.split(" ")[0], salon=c.tenant.name, offer=offer),
               "winback")
+
+
+# ---------- instalments ----------
+def installment_text(plan, row, lang=None, today=None) -> tuple[str, str]:
+    """(text, kind) for the part `row` of `plan` — 'late' once its date has passed."""
+    from decimal import Decimal
+    from apps.pos.services.installments import schedule
+    rows = schedule(plan, today)
+    c = plan.customer
+    lang = lang or c.preferred_language
+    kind = "installment.late" if row.status == "late" else "installment.due"
+    left = sum((r.left for r in rows), Decimal("0"))
+    text = TEXT[kind][lang].format(name=c.full_name.split(" ")[0], salon=plan.tenant.name, seq=row.seq, count=len(rows),
+                                   amount=f"{row.left:.3f}", date=row.due_date.strftime("%d/%m/%Y"), number=plan.invoice.number,
+                                   left=f"{left:.3f}")
+    return text, kind
+
+
+def queue_installments(today=None) -> int:
+    """Daily: remind before a part is due (installment_days_before) and, if still open, 1 and 7 days after. Each once."""
+    from apps.core.dates import business_date
+    from apps.pos.models import Installment
+    today = today or business_date()
+    n = 0
+    tenants = set(Installment.unscoped.filter(due_date__gte=today - timedelta(days=max(LATE_AFTER)),
+                                              due_date__lte=today + timedelta(days=14)).values_list("tenant_id", flat=True))
+    for tid in tenants:   # salons that never opened their message settings get the default (on, 2 days before)
+        with tenant_context(tid):
+            s = settings_for(tid)
+            if not s.installment_reminder:
+                continue
+            want = {today + timedelta(days=s.installment_days_before): "due"}
+            want.update({today - timedelta(days=d): f"late{d}" for d in LATE_AFTER})
+            for it in Installment.objects.filter(due_date__in=list(want), plan__customer__whatsapp_opt_in=True,
+                                                 plan__customer__is_active=True).only("id", "due_date"):
+                key = f"inst:{it.id}:{want[it.due_date]}"
+                if OutboxEvent.objects.filter(topic="wa.installment", dedupe_key=key).exists():
+                    continue
+                enqueue("wa.installment", {"installment_id": it.id, "on": today.isoformat()}, tenant_id=tid, dedupe_key=key)
+                n += 1
+    return n
+
+
+@outbox_handler("wa.installment")
+def handle_installment(ev):
+    from apps.pos.models import Installment
+    from apps.pos.services.installments import schedule
+    with tenant_context(ev.tenant_id):
+        it = Installment.objects.select_related("plan__customer", "plan__invoice", "plan__tenant").filter(id=ev.payload["installment_id"]).first()
+        if it is None or not settings_for(ev.tenant_id).installment_reminder:
+            return
+        from datetime import date
+        on = date.fromisoformat(ev.payload["on"]) if ev.payload.get("on") else None
+        row = next((r for r in schedule(it.plan, on) if r.id == it.id), None)
+        c = it.plan.customer
+        if row is None or row.status == "paid" or not (c.whatsapp_opt_in and c.is_active):
+            return   # paid meanwhile: nothing to remind
+        text, kind = installment_text(it.plan, row, today=on)
+        _send(ev.tenant_id, c, kind, text, f"installment {it.plan.invoice.number} #{row.seq}")

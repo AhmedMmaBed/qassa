@@ -62,6 +62,8 @@ class MessagingSettingsSerializer(serializers.Serializer):
     winback_days = serializers.IntegerField(min_value=14, max_value=365, required=False)
     winback_coupon = serializers.CharField(required=False, allow_blank=True, max_length=30)
     rebook = serializers.BooleanField(required=False)
+    installment_reminder = serializers.BooleanField(required=False)
+    installment_days_before = serializers.IntegerField(min_value=0, max_value=14, required=False)
     receipt_template_ar = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=False)
     receipt_template_en = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=False)
     receipt_default_ar = serializers.SerializerMethodField()

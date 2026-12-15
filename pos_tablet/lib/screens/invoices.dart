@@ -6,6 +6,7 @@ import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
 import '../whatsapp.dart';
+import 'installments.dart';
 import 'return.dart';
 
 class InvoicesScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   DateTime day = DateTime.now().toUtc().add(const Duration(hours: 3 - 4)); // Kuwait business day starts 04:00
   List<J> rows = [];
   bool loading = false;
+  bool plans = false;   // the instalments list instead of the day's invoices
   String? error;
 
   String get iso => '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
@@ -60,6 +62,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             else Text(r.text, textAlign: TextAlign.center, style: TextStyle(fontWeight: r.bold ? FontWeight.w800 : FontWeight.w400, fontSize: r.small ? 12 : 14)),
         ]))),
         actions: [
+          if (owesOrPlan(inv)) FilledButton.tonalIcon(onPressed: () async {
+            Navigator.pop(d);
+            await showPlan(context, a, inv);
+            _load();
+          }, icon: const Icon(Icons.calendar_month), label: Text('${tr('collect')} / ${tr('installments')}')),
           if (a.can('pos.return')) OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
             onPressed: () async {
@@ -85,14 +92,22 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     }
   }
 
+  bool owesOrPlan(J inv) => '${asJ(inv['state'] ?? {})['balance']}' != '0.000' && !'${asJ(inv['state'] ?? {})['balance']}'.startsWith('-');
+
   @override
   Widget build(BuildContext context) {
+    final toggle = SegmentedButton<bool>(
+      segments: [ButtonSegment(value: false, label: Text(tr('invoices'))), ButtonSegment(value: true, label: Text(tr('installments')))],
+      selected: {plans},
+      onSelectionChanged: (v) => setState(() => plans = v.first),
+    );
+    if (plans) return Column(children: [Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Row(children: [toggle])), Expanded(child: InstallmentsList(app: a))]);
     final sum = rows.fold<double>(0, (s, r) => s + (double.tryParse('${r['total']}') ?? 0));
     return Column(children: [
       Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
-          Text(tr('invoices'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          toggle,
           const Spacer(),
           OutlinedButton.icon(
             icon: const Icon(Icons.calendar_month),

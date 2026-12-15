@@ -49,6 +49,9 @@ class MessagingSettings(TenantScopedModel):
     winback = models.BooleanField(default=False)
     winback_days = models.PositiveSmallIntegerField(default=45)
     winback_coupon = models.CharField(max_length=30, blank=True)
+    # instalment reminders (a service message about money owed: WhatsApp consent is enough)
+    installment_reminder = models.BooleanField(default=True)
+    installment_days_before = models.PositiveSmallIntegerField(default=2)
     rebook = models.BooleanField(default=False)   # "time for the next cut" on each service's rebook_days (marketing consent)
     # the receipt message's wording, per language; blank = the built-in text. Placeholders: see auto.RECEIPT_FIELDS
     receipt_template_ar = models.TextField(blank=True, max_length=1000)
@@ -60,7 +63,8 @@ class MessagingSettings(TenantScopedModel):
                        models.CheckConstraint(condition=models.Q(reminder_hours__gte=1) & models.Q(reminder_hours__lte=48),
                                               name="reminder_hours_range"),
                        models.CheckConstraint(condition=models.Q(winback_days__gte=14) & models.Q(winback_days__lte=365),
-                                              name="winback_days_range")]
+                                              name="winback_days_range"),
+                       models.CheckConstraint(condition=models.Q(installment_days_before__lte=14), name="installment_days_before_range")]
 
 
 class Feedback(TenantScopedModel):

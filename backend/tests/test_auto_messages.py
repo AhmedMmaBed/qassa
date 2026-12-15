@@ -95,7 +95,7 @@ def test_settings_api(salon):
     c = client_for(owner, salon["t"])
     got = c.get("/api/v1/whatsapp/auto-settings").json()
     assert got["receipt_template_ar"] == "" and "{services}" in got["receipt_default_ar"]
-    assert {k: v for k, v in got.items() if not k.startswith("receipt")} == {"booking_confirmation": True, "reminder": True, "reminder_hours": 3,
+    assert {k: v for k, v in got.items() if not k.startswith("receipt")} == {"installment_reminder": True, "installment_days_before": 2, "booking_confirmation": True, "reminder": True, "reminder_hours": 3,
                                                                  "feedback": False, "google_review_url": "", "winback": False,
                                                                  "winback_days": 45, "winback_coupon": "", "rebook": False}
     assert got["receipt"] is False

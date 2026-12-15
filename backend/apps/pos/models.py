@@ -239,3 +239,25 @@ class OfflineSale(TenantScopedModel):
         constraints = [models.UniqueConstraint(fields=["tenant", "uuid"], name="uniq_offline_sale_uuid"),
                        models.UniqueConstraint(fields=["device", "seq"], name="uniq_offline_sale_seq")]
         ordering = ["device_id", "seq"]
+
+
+class InstallmentPlan(TenantScopedModel):
+    """An unpaid invoice balance split into dated instalments. No interest and no fees: it only schedules what is owed
+    and reminds the customer. Payments are ordinary invoice payments; they settle the instalments oldest first."""
+    invoice = models.OneToOneField(Invoice, on_delete=models.PROTECT, related_name="installment_plan")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="+")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Installment(TenantScopedModel):
+    plan = models.ForeignKey(InstallmentPlan, on_delete=models.CASCADE, related_name="items")
+    seq = models.PositiveSmallIntegerField()
+    due_date = models.DateField(db_index=True)
+    amount = models.DecimalField(**MONEY)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["seq"]
+        constraints = [models.UniqueConstraint(fields=["plan", "seq"], name="uniq_installment_seq"),
+                       models.CheckConstraint(condition=Q(amount__gt=0), name="installment_amount_positive")]

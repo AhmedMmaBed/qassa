@@ -498,3 +498,96 @@ class PaymentMethodDetailView(TenantAPIView):
         s.save()
         audit("pos.payment_method_changed", tenant_id=request.tenant_id, actor=request.user, obj=m, data=dict(request.data))
         return Response(s.data)
+
+
+
+# ---------- instalments ----------
+class InstallmentsIn(serializers.Serializer):
+    parts = serializers.IntegerField(min_value=2, max_value=24, required=False, default=3)
+    first_due = serializers.DateField()
+    every = serializers.ChoiceField(choices=["month", "2weeks", "week"], default="month")
+    amounts = serializers.ListField(child=serializers.DecimalField(max_digits=18, decimal_places=3), required=False, max_length=24)
+    note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+def _plans():
+    from apps.pos.models import InstallmentPlan
+    return InstallmentPlan.objects.select_related("invoice", "customer", "tenant").prefetch_related("items")
+
+
+class InvoiceInstallmentsView(TenantAPIView):
+    """The invoice's instalment plan: see it, create it (split what is owed), or cancel it (the debt stays)."""
+    required_permissions = {"GET": "pos.invoices.view", "POST": "pos.credit_sale", "DELETE": "pos.credit_sale"}
+
+    @extend_schema(responses=dict)
+    def get(self, request, pk):
+        from apps.pos.services.installments import plan_out
+        inv = _invoice(request, pk)
+        plan = _plans().filter(invoice=inv).first()
+        return Response({"plan": plan_out(plan) if plan else None})
+
+    @extend_schema(request=InstallmentsIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk):
+        from apps.pos.services import installments
+        inv = _invoice(request, pk)
+        s = InstallmentsIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        plan = installments.create_plan(inv, user=request.user, parts=v["parts"], first_due=v["first_due"], every=v["every"],
+                                        amounts=v.get("amounts"), note=v["note"])
+        return Response(installments.plan_out(_plans().get(id=plan.id)), status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        from apps.pos.services import installments
+        installments.cancel_plan(_invoice(request, pk), user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class InstallmentsView(TenantAPIView):
+    """Who owes what and when: late first, then the next due. ?show=late|open|all, optional branch_id."""
+    required_permissions = {"GET": "pos.invoices.view"}
+
+    @extend_schema(parameters=[OpenApiParameter("show", str), OpenApiParameter("branch_id", int)], responses=dict)
+    def get(self, request):
+        from apps.pos.services.installments import plan_out
+        qs = _plans().order_by("-id")
+        mine = request.membership.branch_ids()
+        if mine is not None:
+            qs = qs.filter(invoice__branch_id__in=mine)
+        if request.query_params.get("branch_id"):
+            qs = qs.filter(invoice__branch=branch_for(request, request.query_params["branch_id"]))
+        show = request.query_params.get("show", "open")
+        rows = [plan_out(p) for p in qs[:500]]
+        if show == "late":
+            rows = [r for r in rows if r["late"] != "0.000"]
+        elif show == "open":
+            rows = [r for r in rows if r["next"]]
+        rows.sort(key=lambda r: (r["late"] == "0.000", r["next"]["due_date"] if r["next"] else "9999"))
+        return Response(rows)
+
+
+class InstallmentRemindView(TenantAPIView):
+    """Send the reminder for the next open part now, from the salon's WhatsApp."""
+    required_permissions = {"POST": "pos.invoices.view"}
+    throttle_scope = "send"
+    from apps.core.throttling import AtomicScopedRateThrottle as _T
+    throttle_classes = [_T]
+
+    @extend_schema(request=None, responses=dict)
+    def post(self, request, pk):
+        from apps.identity.services.second_factor import mask
+        from apps.notifications import whatsapp
+        from apps.notifications.auto import installment_text
+        from apps.pos.services.installments import schedule
+        plan = get_object_or_404(_plans(), pk=pk)
+        branch_for(request, plan.invoice.branch_id)
+        row = next((r for r in schedule(plan) if r.status != "paid"), None)
+        if row is None:
+            raise DomainError(code="installments_all_paid")
+        if not plan.customer.whatsapp_opt_in:
+            raise DomainError(code="whatsapp_opted_out")
+        text, kind = installment_text(plan, row)
+        whatsapp.send_text(plan.customer.phone, text, kind=kind, preview=f"installment {plan.invoice.number} #{row.seq}")
+        return Response({"sent": True, "to": mask(plan.customer.phone), "text": text})
