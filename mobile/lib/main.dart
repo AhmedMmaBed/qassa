@@ -8,6 +8,7 @@ import 'config.dart';
 import 'l10n.dart';
 import 'screens/login.dart';
 import 'screens/shell.dart';
+import 'secure.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -22,9 +23,11 @@ Future<void> main() async {
 
 /// App state: language, the salon's catalog, the signed-in customer.
 class AppController extends ChangeNotifier {
-  AppController({required this.api, required this.prefs, this.locate = true});
+  AppController({required this.api, required this.prefs, this.locate = true})
+      : secrets = SecretStore(prefs);
   final Api api;
   final SharedPreferences prefs;
+  final SecretStore secrets;
   final bool locate;
   late String lang = prefs.getString('lang') ?? 'ar';
   Catalog? catalog;
@@ -44,7 +47,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       catalog = await api.catalog();
-      api.token = prefs.getString(_tokenKey());
+      api.token = await secrets.read(_tokenKey());
       if (api.token != null) {
         try {
           me = await api.me();
@@ -85,7 +88,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> signedIn(String token) async {
     api.token = token;
-    await prefs.setString(_tokenKey(), token);
+    await secrets.write(_tokenKey(), token);
     me = await api.me();
     notifyListeners();
     findNearest();
@@ -99,7 +102,7 @@ class AppController extends ChangeNotifier {
   Future<void> signOut({bool notify = true}) async {
     api.token = null;
     me = null;
-    await prefs.remove(_tokenKey());
+    await secrets.delete(_tokenKey());
     if (notify) notifyListeners();
   }
 
