@@ -222,4 +222,6 @@ class PublicServiceImageView(APIView):
             raise Http404
         r = FileResponse(svc.image.open("rb"), content_type="image/jpeg")
         r["Cache-Control"] = "public, max-age=604800, immutable"
+        r["X-Content-Type-Options"] = "nosniff"
+        r["X-Robots-Tag"] = "noindex"  # F6: marketing image; don't let it be search-indexed per tenant
         return r
