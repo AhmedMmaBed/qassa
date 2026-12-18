@@ -13,3 +13,13 @@ dump.rdb
 deploy/pwa/.last_build_id
 mobile/android/salon.properties
 backend/media/
+# Security artifacts: never commit generated bundles, keys, or scanner output
+*.bundle
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+sbom*.json
+trivy*.json
+gitleaks-report.json

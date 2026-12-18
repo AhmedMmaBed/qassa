@@ -1,0 +1,7 @@
+# Context for frontend/Dockerfile.
+.git
+.env
+.env.*
+node_modules
+dist
+*.log

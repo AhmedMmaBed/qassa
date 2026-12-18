@@ -1,12 +1,12 @@
 # Local development / CI. Production uses the same images with secrets from the platform's secret manager.
 services:
   db:
-    image: postgres:16
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
     environment: { POSTGRES_DB: qassa, POSTGRES_USER: qassa, POSTGRES_PASSWORD: qassa_dev }
     volumes: [pgdata:/var/lib/postgresql/data]
     ports: ["5432:5432"]
   redis:
-    image: redis:7
+    image: redis:7@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
     ports: ["6379:6379"]
   backend:
     build: { context: ./backend, args: { DEV: "1" } }
@@ -25,7 +25,7 @@ services:
     volumes: ["./backend:/app"]
     depends_on: [db, redis]
   frontend:
-    image: node:22-alpine
+    image: node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
     working_dir: /app
     command: sh -c "npm ci && npx vite --host 0.0.0.0"
     environment: { API_URL: "http://backend:8000" }

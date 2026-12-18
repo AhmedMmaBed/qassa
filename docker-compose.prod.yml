@@ -1,20 +1,46 @@
 # Staging/production stack (Coolify). Secrets come from the platform's environment, never from this file.
+#
+# Container hardening (R5): every service drops ALL Linux capabilities and adds back only what it needs,
+# runs with no-new-privileges, pins its base image by digest, bounds its logs, and sets pid/resource
+# limits. db and redis sit on an internal-only network (no route to the internet or the reverse proxy)
+# and publish no ports. Resource limits are starting points — tune them to the deployment host.
+# Rollback of network isolation: delete the two `networks:` blocks and the per-service `networks:` keys.
+x-logging: &logging
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
 services:
   db:
-    image: postgres:16
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
     environment:
       POSTGRES_DB: qassa
       POSTGRES_USER: qassa
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U qassa"], interval: 5s, retries: 20 }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # initdb chowns the data dir, then drops to postgres
+    pids_limit: 512
+    networks: [internal]
+    mem_limit: 1g
+    <<: *logging
   redis:
-    image: redis:7
+    image: redis:7@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # cache/queue only; no persistence to disk
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+    read_only: true
+    tmpfs: ["/data"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID]   # drops to the redis user at startup
+    pids_limit: 256
+    networks: [internal]
+    mem_limit: 512m
+    <<: *logging
   backend:
     build: { context: ., dockerfile: deploy/backend.Dockerfile }
     volumes: [media:/data/media]
-    command: sh -c "python manage.py migrate --noinput && python manage.py add_subdomains && if [ -n \"$$SEED_PASSWORD\" ]; then python manage.py seed_dev; fi && python manage.py e2e_users && exec gunicorn qassa.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"
+    command: sh -c "python manage.py migrate --noinput && python manage.py add_subdomains && if [ -n \"$$SEED_PASSWORD\" ]; then python manage.py seed_dev; fi && python manage.py e2e_users && exec gunicorn qassa.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --graceful-timeout 30 --max-requests 1000 --max-requests-jitter 100 --access-logfile -"
     environment: &env
       QASSA_ENV: ${QASSA_ENV:-staging}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
@@ -44,18 +70,48 @@ services:
       E2E_PASSWORD: ${E2E_PASSWORD:-}  # staging-only test accounts without MFA; unset = deactivated
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/version')"], interval: 10s, retries: 10, start_period: 90s }
+    read_only: true
+    tmpfs: ["/tmp"]        # large uploads buffer here; /data/media is the writable volume
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]        # gunicorn runs unprivileged on 8000; no capabilities required
+    pids_limit: 512
+    networks: [default, internal]
+    mem_limit: 1g
+    <<: *logging
   worker:
     build: { context: ., dockerfile: deploy/backend.Dockerfile }
     volumes: [media:/data/media]
-    command: celery -A qassa worker -B -l info
+    command: celery -A qassa worker -B -l info --schedule=/tmp/celerybeat-schedule   # beat schedule on tmpfs (read-only root)
     environment: *env
     depends_on: { backend: { condition: service_healthy } }
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    networks: [internal]
+    mem_limit: 1g
+    <<: *logging
   web:
     build: { context: ., dockerfile: deploy/web.Dockerfile }
     environment:
       PLATFORM_HOST: ${PLATFORM_HOST:?}  # space-separated names, e.g. "kuw1.com www.kuw1.com"
       NGINX_ENVSUBST_FILTER: PLATFORM_HOST  # only substitute this; keep nginx's own $variables
     depends_on: { backend: { condition: service_healthy } }
+    read_only: true
+    # nginx renders its config from a template at startup and writes caches/pid at runtime: all on tmpfs.
+    tmpfs: ["/var/cache/nginx", "/var/run", "/tmp", "/etc/nginx/conf.d"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]  # master binds :80 and drops workers to the nginx user
+    pids_limit: 256
+    networks: [default]
+    mem_limit: 256m
+    <<: *logging
+networks:
+  default:          # Coolify's reverse proxy attaches here to reach `web`
+  internal:
+    internal: true  # db + redis: no route off this network (no internet, not reachable by the proxy)
 volumes:
   pgdata:
   media:

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "comment": "Keeps base-image digests and dependencies current without losing the pins (R5). Renovate reads the visible tag next to each @sha256 digest and proposes digest bumps as PRs; enable the Renovate GitHub App on the repo. Covers Dockerfiles, docker-compose, pip, npm and GitHub Actions.",
+  "labels": ["dependencies", "security"],
+  "dockerfile": { "enabled": true },
+  "docker-compose": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "Digest-pinned base images: bump the sha256 while keeping the tag.",
+      "matchDatasources": ["docker"],
+      "pinDigests": true
+    },
+    {
+      "description": "Group and expedite security-relevant base-image and dependency updates.",
+      "matchDatasources": ["docker", "pypi", "npm"],
+      "matchUpdateTypes": ["pin", "digest", "patch"],
+      "groupName": "security and patch updates"
+    }
+  ],
+  "vulnerabilityAlerts": { "labels": ["security"], "automerge": false },
+  "github-actions": { "enabled": true }
+}
