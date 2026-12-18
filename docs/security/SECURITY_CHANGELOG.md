@@ -35,13 +35,15 @@
 - Backend: 241 → **257 passing**; `makemigrations --check` clean; no SQLite used for lock tests (real PostgreSQL + `transaction=True`).
 
 ### Preserving this work without push access
-This session is a read-only clone, so the branch is also exported as a verifiable git bundle:
+This session is a read-only clone, so the branch is exported as a verifiable, compact git bundle
+(`qassa-security-hardening.bundle`, ~129 KB — the 9 security commits only; it requires the base commit
+`62df97b`, which your repo already has). Import it into a normal clone of `ammarnabileg/qassa`:
 ```
-git clone qassa-security-hardening.bundle qassa-recovered     # fresh clone from the bundle
-# or, into an existing checkout that has 62df97b:
+git bundle verify qassa-security-hardening.bundle             # integrity check (reports base 62df97b required)
 git fetch qassa-security-hardening.bundle security/comprehensive-hardening:security/comprehensive-hardening
-git bundle verify qassa-security-hardening.bundle             # integrity check
+git switch security/comprehensive-hardening                   # the branch is now local
 ```
+Then push it to the (transferred) GitHub repo and open a PR into `main`.
 
 ### Known / deferred (owner)
 - Flutter runtime verification (`flutter analyze`/`test` on a device); enable branch protection + Dependabot; backup restore test; base-image digest pinning; audit-log append-only storage. See `RESIDUAL_RISK_REGISTER.md`.
