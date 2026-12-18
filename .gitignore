@@ -23,3 +23,6 @@ backend/media/
 sbom*.json
 trivy*.json
 gitleaks-report.json
+
+# Regenerable API-matrix intermediate (see API_SECURITY_INVENTORY.md for the committed copy)
+docs/security/_api_matrix.md
