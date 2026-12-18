@@ -28,9 +28,16 @@ Tick before/at go-live. ☐ = owner action, ✅ = already enforced in code.
 - ☐ Pin base images by digest; add `cap_drop: [ALL]`, `no-new-privileges`, resource limits; `read_only` where feasible.
 
 ## CI/CD & supply chain
-- ☐ Add `docs/security/ci/security.yml` (pip-audit, npm audit, semgrep, secret scan, SBOM).
-- ☐ Set workflow `permissions: contents: read`; SHA-pin third-party actions.
-- ☐ Enable Dependabot/Renovate; branch protection requiring CI + security + tests on `main`.
+- ✅ `.github/workflows/security.yml` committed (pip-audit, npm audit, semgrep, bandit, gitleaks, CycloneDX SBOM, Trivy container scan, named security-regression gates).
+- ✅ Workflow uses `permissions: contents: read`.
+- ☐ SHA-pin the third-party actions (`gitleaks/gitleaks-action`, `aquasecurity/trivy-action`) to verified commits before relying on them.
+- ☐ Enable Dependabot/Renovate (dependency + GitHub-Actions ecosystems).
+- ☐ **Branch protection on `main`** (owner, repo Settings → Branches):
+  - Require a pull request before merging; require ≥1 review; dismiss stale approvals.
+  - Require status checks to pass: `CI / backend`, `CI / frontend`, `CI / mobile`, and `Security / python-deps`, `js-deps`, `sast`, `secrets`, `container-scan`, `security-regression`.
+  - Require branches up to date before merge; require conversation resolution.
+  - Restrict force-pushes and deletions; apply to administrators.
+  - Policy: a new confirmed reachable High/Critical blocks merge; any exception needs a justification, owner, compensating control, and expiry recorded in `RESIDUAL_RISK_REGISTER.md`.
 
 ## Logging / monitoring
 - ✅ Audit trail for login failures, permission/role changes, device reg, KYC access, refunds, invoice cancellations, adjustments, exports, impersonation.
@@ -43,8 +50,9 @@ Tick before/at go-live. ☐ = owner action, ✅ = already enforced in code.
 - ☐ **Test a restore** into an isolated environment; verify tenant isolation + financial integrity post-restore. Define RPO/RTO (suggested RPO ≤ 24h, RTO ≤ 4h; tune to business).
 
 ## Mobile
-- ☐ Move customer token + tablet device secret to `flutter_secure_storage`.
-- ☐ Enable `dart pub audit` + `flutter analyze` in CI; exclude secrets from Android backup.
+- ✅ Customer token + tablet device secret moved to `flutter_secure_storage` with migration (N4, code).
+- ☐ Verify on a device/emulator: `flutter analyze` + `flutter test` for `mobile/` and `pos_tablet/` (no SDK in the audit env).
+- ☐ Confirm Android `dataExtractionRules`/`fullBackupContent` exclude the secure-storage prefs file from cleartext backup (Keystore-encrypted already, so defence-in-depth).
 
 ## Post-deploy verification
 - ☐ `https://kuw1.com/api/v1/version` shows the deployed commit.

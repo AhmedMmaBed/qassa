@@ -17,5 +17,31 @@
 - Backend: 231 → **241 passing**; `makemigrations --check` clean.
 - Frontend: `vite build` + `vitest` (9) pass.
 
+## Round 2 — 2026-12-18 (concurrency, KYC access, device storage, CI)
+
+### Fixed (verified with tests)
+- **R2 refund concurrency:** online refunds now take a `select_for_update` lock on the payment and recompute the refundable balance under it, with a durable idempotency key; sum of non-failed refunds can never exceed the payment. External gateway call made outside the lock. [`6806caf`]
+- **R3 concurrency:** points redemption serialised per customer (row lock) so points can't be double-spent; subscription branch/staff limit TOCTOU closed with a Subscription row lock + count under the lock; coupon/package/stock proven already row-locked. [`19f9dae`]
+- **F6 (real fix):** public service-image endpoint is fail-closed — a company host serves only its own salon's image, and a suspended salon's image is hidden on the platform host (matching the storefront). Device PIN auth shown non-exploitable by design (secret-bound, session pinned to the device's tenant). [`18845d6`]
+- **F5 (full remediation):** KYC officer links replaced by a revocable server-side grant (`KycAccessLink`): opaque token, 48h expiry, superseded when documents are re-sent, preview-safe (GET renders a confirmation page and consumes nothing; POST streams the file), every opening audited, DB composite FK binds a grant to its own salon's document. [`b4689eb`]
+- **N4:** Flutter customer token and tablet device HMAC secret moved to `flutter_secure_storage` with safe migration; offline queue preserved; logout clears the customer token. Code + static review (no Flutter SDK to run `analyze`). [`c40f6d6`]
+- **N5:** `.github/workflows/security.yml` added — least-privilege token; deps (pip-audit/npm audit), secret scan (gitleaks), SAST (semgrep/bandit), CycloneDX SBOM, Trivy container scan, and a named security-regression suite (isolation/payment/refund/offline/concurrency/file). Branch-protection recommendations in `PRODUCTION_HARDENING_CHECKLIST.md`.
+
+### Added
+- `backend/apps/payments/models.py::KycAccessLink` + migrations `0008` (refund idempotency), `0009`/`0010` (KYC access + tenant-integrity FK).
+- Tests: `test_security_refund_concurrency.py` (3), `test_security_concurrency_r3.py` (5), `test_security_f6_tenant_host.py` (4), `test_security_f5_kyc_access.py` (4) — all real-thread/two-tenant where relevant.
+
+### Tests (round 2)
+- Backend: 241 → **257 passing**; `makemigrations --check` clean; no SQLite used for lock tests (real PostgreSQL + `transaction=True`).
+
+### Preserving this work without push access
+This session is a read-only clone, so the branch is also exported as a verifiable git bundle:
+```
+git clone qassa-security-hardening.bundle qassa-recovered     # fresh clone from the bundle
+# or, into an existing checkout that has 62df97b:
+git fetch qassa-security-hardening.bundle security/comprehensive-hardening:security/comprehensive-hardening
+git bundle verify qassa-security-hardening.bundle             # integrity check
+```
+
 ### Known / deferred (owner)
-- Flutter secure storage for token + device secret; CI security gates + branch protection + Dependabot; refund/coupon concurrency locks; backup restore test; base-image digest pinning. See `RESIDUAL_RISK_REGISTER.md`.
+- Flutter runtime verification (`flutter analyze`/`test` on a device); enable branch protection + Dependabot; backup restore test; base-image digest pinning; audit-log append-only storage. See `RESIDUAL_RISK_REGISTER.md`.

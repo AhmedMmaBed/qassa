@@ -1,0 +1,113 @@
+# Qassa security CI (N5). Dependency, secret, static, container and SBOM gates, plus a named
+# security-regression suite that runs the isolation / payment / refund / offline / concurrency tests
+# against a real PostgreSQL + Redis. Keep this alongside ci.yml (which runs the full test suite).
+#
+# Hardening notes:
+#   * Least-privilege GITHUB_TOKEN (read-only; jobs that need more request it explicitly).
+#   * Pin third-party actions to a verified commit SHA before relying on them in production
+#     (the @vN tags below are placeholders for readability).
+#   * No secrets are exposed to pull_request builds; nothing here needs repository secrets.
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  python-deps:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt -r requirements-dev.txt
+
+  js-deps:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install semgrep bandit
+      - run: semgrep --config auto --error backend
+      - run: bandit -r backend/apps backend/qassa -ll
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2   # pin to a commit SHA in production
+
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install cyclonedx-bom
+      - run: cyclonedx-py requirements backend/requirements.txt -o /tmp/sbom-python.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom-python, path: /tmp/sbom-python.json }
+
+  container-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t qassa-backend:ci backend
+      - uses: aquasecurity/trivy-action@master   # pin to a commit SHA in production
+        with:
+          image-ref: qassa-backend:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: "true"
+          severity: HIGH,CRITICAL
+
+  security-regression:
+    # Named security gates. These run inside ci.yml's full pytest too; this job makes the
+    # release-blocking security tests explicit and independently enforceable.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_DB: qassa, POSTGRES_USER: qassa, POSTGRES_PASSWORD: qassa_dev }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U qassa" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    env:
+      QASSA_ENV: test
+      POSTGRES_HOST: localhost
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements-dev.txt }
+      - run: pip install -r requirements-dev.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - name: Tenant isolation + host/domain (F6)
+        run: pytest -p no:warnings --create-db tests/test_security_cross_tenant_idor.py tests/test_security_f6_tenant_host.py
+      - name: Payment + refund security, refund concurrency (R2)
+        run: pytest -p no:warnings tests/test_klickpay.py tests/test_security_refund_concurrency.py
+      - name: Coupon / package / points / stock / plan-limit concurrency (R3)
+        run: pytest -p no:warnings tests/test_security_concurrency_r3.py
+      - name: Offline POS integrity
+        run: pytest -p no:warnings tests/test_offline.py
+      - name: File + KYC document protection (F5)
+        run: pytest -p no:warnings tests/test_security_file_hardening.py tests/test_security_f5_kyc_access.py

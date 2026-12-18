@@ -10,11 +10,13 @@ Decision for commit range `62df97b..` on branch `security/comprehensive-hardenin
 | Cross-tenant isolation tests pass | ✅ PASS (`test_tenancy_isolation`, `test_security_cross_tenant_idor`) |
 | AuthN/AuthZ regression tests pass | ✅ PASS (`test_pos_pin`, `test_permissions_control`, `test_staff_second_factor`) |
 | Payment verification tests pass | ✅ PASS (`test_klickpay`) |
-| Refund concurrency tests pass | ⚠️ PARTIAL — refund amount guard tested; dedicated concurrency test not added (R2) |
+| Refund concurrency tests pass | ✅ PASS (`test_security_refund_concurrency` — 3 real-thread PostgreSQL tests) |
 | Offline replay/idempotency tests pass | ✅ PASS (`test_offline`) |
-| Subscription enforcement tests pass | ✅ PASS (existing plan-limit tests in `test_phase2_setup`/platform) |
-| Sensitive file protection tests pass | ✅ PASS (`test_security_file_hardening`) |
-| Existing backend tests pass | ✅ PASS (241) |
+| Subscription enforcement tests pass | ✅ PASS (plan-limit tests + `test_security_concurrency_r3::branch_limit` race) |
+| Sensitive file protection tests pass | ✅ PASS (`test_security_file_hardening`, `test_security_f5_kyc_access`) |
+| Coupon/package/points concurrency | ✅ PASS (`test_security_concurrency_r3` — 5 real-thread PostgreSQL tests) |
+| Tenant host/domain resolution (F6) | ✅ PASS (`test_security_f6_tenant_host` — 4 tests, two tenants) |
+| Existing backend tests pass | ✅ PASS (257) |
 | Frontend production build succeeds | ✅ PASS (`vite build`); ⚠️ `tsc -b` has pre-existing errors (N6) |
 | Flutter analysis/build succeeds | ⬜ NOT TESTED (no SDK) — run in CI |
 | Production config documented | ✅ `PRODUCTION_HARDENING_CHECKLIST.md` |
@@ -26,11 +28,11 @@ Decision for commit range `62df97b..` on branch `security/comprehensive-hardenin
 ## Decision
 **CONDITIONALLY READY.**
 
-Code-level security is in good shape and verified. Promotion to unrestricted production approval is conditional on the owner-side items:
-1. Deploy the branch (needs repo on owner's account + push access — this session is read-only).
+Code-level security is in good shape and verified (257 backend tests pass; R2, R3, F5, F6, N4 resolved in code this round). Promotion to unrestricted production approval is conditional on the owner-side items:
+1. Deploy the branch (needs repo on owner's account + push access — this session is read-only; see the git bundle in `SECURITY_CHANGELOG.md`).
 2. Revoke old Coolify token; remove `E2E_PASSWORD`/`SEED_PASSWORD` in prod.
-3. Add CI security gates + branch protection (N5).
+3. Enable the provided CI security workflow + branch protection + Dependabot (N5 — workflow committed; owner enables protection).
 4. Configure and **test-restore** backups (R11).
-5. Mobile secure-storage change (R1) and Flutter CI analysis.
+5. Run Flutter `analyze`/`test` in CI to verify the secure-storage change (N4 code done, device runtime pending).
 
-Mandatory gates that could not be tested here (Flutter, backup restore) are marked PENDING/NOT TESTED, so per policy the overall status is **conditional, not approved**.
+Mandatory gates that could not be tested here (Flutter runtime, backup restore) are marked PENDING/NOT TESTED, so per policy the overall status is **conditional, not approved**.
