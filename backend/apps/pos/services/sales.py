@@ -349,6 +349,12 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             customer = customer or appointment.customer
             beneficiary = beneficiary or appointment.beneficiary
 
+        if data.redeem_points and customer is not None:
+            # Serialise points redemption per customer: pts.redemption() reads an unlocked
+            # SUM over the ledger, so two parallel checkouts could both pass the balance
+            # check and together redeem more points than the customer holds. Locking the
+            # customer row here makes the balance read + negative entry write atomic.
+            Customer.objects.select_for_update().get(id=customer.id)
         planned = _plan_lines(data, branch, today, customer, offline)
         # the cashier's own discount limit applies to manual discounts only (not coupons, points or packages)
         max_pct = max((p["disc"] * 100 / p["gross"] for p in planned if "package" not in p and p["gross"] > 0), default=ZERO)

@@ -62,7 +62,7 @@ class StaffListView(TenantAPIView):
         s = StaffSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         with transaction.atomic():
-            check_limit(request.tenant_id, "staff", StaffMember.objects.filter(is_active=True).count())
+            check_limit(request.tenant_id, "staff", lambda: StaffMember.objects.filter(is_active=True).count())
             branch_ids = s.validated_data.pop("branch_ids", [])
             service_ids = s.validated_data.pop("service_ids", [])
             staff = StaffMember.objects.create(**s.validated_data)
@@ -82,7 +82,7 @@ class StaffDetailView(TenantAPIView):
             branch_ids = s.validated_data.pop("branch_ids", None)
             service_ids = s.validated_data.pop("service_ids", None)
             if s.validated_data.get("is_active") and not staff.is_active:
-                check_limit(request.tenant_id, "staff", StaffMember.objects.filter(is_active=True).count())
+                check_limit(request.tenant_id, "staff", lambda: StaffMember.objects.filter(is_active=True).count())
             for k, v in s.validated_data.items():
                 setattr(staff, k, v)
             staff.save()

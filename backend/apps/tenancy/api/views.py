@@ -60,7 +60,7 @@ class BranchesView(TenantAPIView):
         s.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
-                check_limit(request.tenant_id, "branches", Branch.objects.filter(is_active=True).count())
+                check_limit(request.tenant_id, "branches", lambda: Branch.objects.filter(is_active=True).count())
                 branch = s.save()
         except IntegrityError:
             raise DomainError(code="branch_code_exists")
@@ -72,15 +72,18 @@ class BranchDetailView(TenantAPIView):
 
     @extend_schema(request=BranchWrite, responses=BranchWrite)
     def patch(self, request, pk):
+        from django.db import transaction
         from rest_framework.generics import get_object_or_404
 
         from apps.platform.services.limits import check_limit
         branch = get_object_or_404(Branch.objects.all(), pk=pk)
         s = BranchWrite(branch, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
-        if s.validated_data.get("is_active") and not branch.is_active:
-            check_limit(request.tenant_id, "branches", Branch.objects.filter(is_active=True).count())
-        return Response(BranchWrite(s.save()).data)
+        with transaction.atomic():
+            if s.validated_data.get("is_active") and not branch.is_active:
+                check_limit(request.tenant_id, "branches", lambda: Branch.objects.filter(is_active=True).count())
+            saved = s.save()
+        return Response(BranchWrite(saved).data)
 
 
 class SubscriptionView(TenantAPIView):

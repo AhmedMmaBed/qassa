@@ -1,13 +1,24 @@
-"""Plan limits enforced on the server when branches or staff are added."""
+"""Plan limits enforced on the server when branches or staff are added.
+
+Concurrency: the subscription row is locked (SELECT ... FOR UPDATE) before the
+current usage is counted, so two parallel creations for the same tenant are
+serialised and cannot both pass the check and together exceed the plan limit
+(TOCTOU). The caller MUST already be inside transaction.atomic() and MUST keep
+the row locked through its own create/save; pass `current` as a callable so the
+count is taken AFTER the lock is held, inside the same transaction.
+"""
 from apps.core.errors import DomainError
 from apps.platform.models import Subscription
 
 
-def check_limit(tenant_id: int, kind: str, current: int):
-    sub = Subscription.objects.select_related("plan").filter(tenant_id=tenant_id).first()
+def check_limit(tenant_id: int, kind: str, current):
+    # of=("self",): lock only the subscription row, not the joined plan row.
+    sub = (Subscription.objects.select_for_update(of=("self",)).select_related("plan")
+           .filter(tenant_id=tenant_id).first())
     if sub is None:
         raise DomainError(code="no_subscription", message="Tenant has no subscription plan")
     limit = {"branches": sub.plan.max_branches, "staff": sub.plan.max_staff}[kind]
-    if current >= limit:
+    count = current() if callable(current) else current  # callable -> counted under the lock
+    if count >= limit:
         raise DomainError(code=f"plan_limit_{kind}", message=f"Plan allows {limit} {kind}",
                           details={"limit": limit, "plan": sub.plan.code})
