@@ -386,8 +386,16 @@ def test_contract_cycle_and_officer_links(salon, kp):
     r = p.post(f"/api/v1/platform/payments/accounts/{s['t'].id}/send-officer").json()
     assert r["documents"] == 4 and "/api/v1/public/kyc/" in r["text"]
     link = r["text"].split("/api/v1/public/kyc/")[1].split()[0]
-    assert APIClient().get(f"/api/v1/public/kyc/{link}").status_code == 200
+    # GET renders a confirmation page only (preview-safe, consumes nothing); the file comes on POST.
+    page = APIClient().get(f"/api/v1/public/kyc/{link}")
+    assert page.status_code == 200 and page["Content-Type"].startswith("text/html")
+    assert APIClient().post(f"/api/v1/public/kyc/{link}").status_code == 200
     assert APIClient().get(f"/api/v1/public/kyc/{link}x").status_code == 404
+    # re-sending supersedes (revokes) the old link
+    r2 = p.post(f"/api/v1/platform/payments/accounts/{s['t'].id}/send-officer").json()
+    assert APIClient().post(f"/api/v1/public/kyc/{link}").status_code == 404
+    link2 = r2["text"].split("/api/v1/public/kyc/")[1].split()[0]
+    assert APIClient().post(f"/api/v1/public/kyc/{link2}").status_code == 200
     # KlickPay's contract: platform uploads it, the salon downloads, signs and uploads it back
     r = p.post(f"/api/v1/platform/payments/accounts/{s['t'].id}/contract", {"file": pdf("contract.pdf")}, format="multipart").json()
     assert r["status"] == "contract"

@@ -80,10 +80,11 @@ def test_kyc_file_served_as_private_download(salon):
 # ---------- F5: officer link lifetime ----------
 
 def test_officer_link_expires_in_hours_not_days():
-    from apps.payments.api import views
-    assert hasattr(views, "OFFICER_HOURS")
-    assert views.OFFICER_HOURS <= 48
-    assert not hasattr(views, "OFFICER_DAYS")
+    from datetime import timedelta
+
+    from apps.payments.services import kyc
+    # The grant TTL now lives on the service (backed by a revocable DB record, not a 7-day signed URL).
+    assert kyc.OFFICER_TTL <= timedelta(hours=48)
 
 
 # ---------- decompression-bomb guard on service images ----------
