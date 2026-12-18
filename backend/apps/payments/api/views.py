@@ -222,10 +222,12 @@ class InvoiceOnlineRefundView(TenantAPIView):
         if amount <= 0 or amount > owed - pending:
             raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed - pending, 0))})
         out, left = [], amount
+        idem = request.headers.get("Idempotency-Key", "")
         for op in OnlinePayment.objects.filter(invoice=inv, status="paid").order_by("-id"):
             part = min(left, refunds.refundable(op))
             if part > 0:
-                out.append(refunds.request(op, part, reason=v["reason"], user=request.user))
+                key = f"{idem}:{op.id}" if idem else ""
+                out.append(refunds.request(op, part, reason=v["reason"], user=request.user, idempotency_key=key))
                 left -= part
             if left <= 0:
                 break

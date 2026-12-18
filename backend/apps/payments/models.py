@@ -149,6 +149,13 @@ class OnlineRefund(TenantScopedModel):
     created_at = models.DateTimeField(auto_now_add=True)
     settled_at = models.DateTimeField(null=True, blank=True)
     payment = models.OneToOneField("pos.Payment", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    # Durable dedupe: a retried refund request with the same key returns the first refund instead of making another.
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["online_payment", "idempotency_key"],
+                                               condition=models.Q(idempotency_key__gt=""),
+                                               name="uniq_refund_idempotency")]
 
 
 class GatewayEvent(TenantScopedModel):
