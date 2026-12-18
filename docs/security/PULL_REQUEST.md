@@ -1,0 +1,64 @@
+# Security: comprehensive hardening (tenant isolation, financial concurrency, KYC access, mobile secrets, CI)
+
+**Branch:** `security/comprehensive-hardening` → `main`
+**Base:** `62df97b` · **10 commits** · backend tests **231 → 257 passing**
+
+## Summary
+End-to-end security audit and hardening on an isolated environment (PostgreSQL 16 + Redis, synthetic data only — no production access). No critical or high-severity holes were found in the application logic; the isolation, auth, payment and offline layers are sound. This PR updates vulnerable dependencies, closes a set of standard issues, and adds a permanent security regression suite plus a CI security workflow.
+
+All findings, evidence and verification are under `docs/security/` (23 reports + SBOM). Risk-ranked; see `SECURITY_AUDIT_REPORT.md` and `RESIDUAL_RISK_REGISTER.md`.
+
+## What changed
+
+### Dependencies (F1–F4)
+- Django `5.2.18 → 5.2.20`, Pillow `12.3.0 → 13.0.0` — `pip-audit` now clean.
+- vite `→ 8.4.4`, react-router-dom `→ 7.18.8` — `npm audit` reports 0 vulnerabilities.
+
+### Financial concurrency (R2, R3)
+- **Refunds** take a `select_for_update` lock on the payment and recompute the refundable balance under it, with a durable idempotency key; the external gateway call is made outside the lock. Sum of non-failed refunds can never exceed the payment.
+- **Loyalty points** redemption serialised per customer (row lock) — no double-spend.
+- **Subscription branch/staff limits**: Subscription row locked and the usage counted under the lock, closing a count-then-create TOCTOU.
+- Coupon / package / stock paths confirmed already row-locked, now covered by tests.
+
+### KYC document access (F5)
+- Replaced the stateless 7-day signed URL with a revocable server-side grant (`KycAccessLink`): opaque token, 48h expiry, superseded when documents are re-sent. `GET` renders a confirmation page only (safe for WhatsApp/scanner link previews — consumes nothing); the file streams on explicit `POST`, recorded and audited. DB composite FK binds a grant to its own salon's document.
+
+### Tenant host resolution (F6)
+- Public service-image endpoint is now fail-closed: a company host serves only its own salon's image, and a suspended salon's image is hidden on the platform host (matching the storefront's 404 policy). Device PIN auth documented as non-exploitable by design (secret-bound; session pinned to the device's own tenant).
+
+### Mobile credential storage (N4)
+- Customer login token and tablet device HMAC secret moved to `flutter_secure_storage` (Keychain / Keystore-backed), with safe migration from `SharedPreferences`. Offline sale queue preserved; logout clears the customer token.
+
+### Upload / file hardening (N1–N3)
+- Magic-byte content validation on uploads (not just extension); sensitive documents served as private downloads (`no-store`, `attachment`, `noindex`, `nosniff`); decompression-bomb pixel cap on image processing.
+
+### CI security (N5)
+- `.github/workflows/security.yml`: least-privilege token; pip-audit, npm audit, semgrep, bandit, gitleaks, CycloneDX SBOM, Trivy container scan, and a named security-regression suite (isolation / payment / refund / offline / concurrency / file) against real PostgreSQL + Redis. Branch-protection recommendations in `PRODUCTION_HARDENING_CHECKLIST.md`.
+
+## Tests
+- Backend **257 passing** (was 231); 24 new security tests, incl. 8 real-thread PostgreSQL concurrency tests (no SQLite for lock verification). `makemigrations --check` clean.
+- `pip-audit` clean; `npm audit` 0; `vite build` succeeds.
+- New: `test_security_refund_concurrency.py` (3), `test_security_concurrency_r3.py` (5), `test_security_f6_tenant_host.py` (4), `test_security_f5_kyc_access.py` (4), `test_security_file_hardening.py` (8), `test_security_cross_tenant_idor.py` (2).
+
+## Migrations
+- `payments/0008` (refund idempotency key + partial unique constraint)
+- `payments/0009` (`KycAccessLink` model)
+- `payments/0010` (KYC access tenant-integrity composite FK)
+
+All additive and backward-compatible; no data migration, no destructive change.
+
+## Not verified here (environment limits)
+- Flutter runtime (`flutter analyze`/`test`) — no SDK; code + static review only. Runs in CI.
+- Live DAST (OWASP ZAP) and backup restore test — require infra access; tracked as owner actions.
+- Pre-existing `tsc` type errors in `installments` files (N6) — not introduced by this PR; `vite build` succeeds.
+
+## Owner actions before unrestricted production approval
+1. Revoke the old Coolify API token; remove `E2E_PASSWORD` / `SEED_PASSWORD` in production.
+2. Enable the security workflow checks + branch protection on `main` + Dependabot.
+3. Configure and test-restore backups.
+4. Run Flutter analysis/tests in CI.
+
+Readiness: **CONDITIONALLY READY** — code-level security verified; full approval pending the operational items above.
+
+## Rollback
+Revert the merge commit (or reset `main` to `62df97b`); migrations `0008`–`0010` are additive and safe to leave, or reverse with `migrate payments 0007`.
