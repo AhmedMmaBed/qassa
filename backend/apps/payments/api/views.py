@@ -5,7 +5,7 @@ import secrets
 
 from django.conf import settings
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse, HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from drf_spectacular.utils import OpenApiTypes, extend_schema
@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
+from apps.core.files import secure_file_response
 from apps.core.secrets import decrypt, encrypt
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
 from apps.payments.models import GatewayAccount, KycDocument, KycDocumentType, OnlinePayment
@@ -106,7 +107,7 @@ class ContractFileView(TenantAPIView):
         acc = kyc.account()
         if not acc.contract_file:
             _not_found()
-        return FileResponse(acc.contract_file.open("rb"), as_attachment=True, filename=acc.contract_name)
+        return secure_file_response(acc.contract_file.open("rb"), filename=acc.contract_name)
 
 
 class KycUploadView(TenantAPIView):
@@ -139,7 +140,7 @@ class KycFileView(TenantAPIView):
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request, pk):
         d = get_object_or_404(KycDocument.objects.all(), pk=pk)
-        return FileResponse(d.file.open("rb"), as_attachment=False, filename=d.original_name)
+        return secure_file_response(d.file.open("rb"), filename=d.original_name)
 
 
 class OnlinePaymentsView(TenantAPIView):
@@ -400,7 +401,7 @@ class PlatformKycFileView(APIView):
     def get(self, request, pk):
         d = get_object_or_404(KycDocument.unscoped.all(), pk=pk)
         audit("platform.kyc_viewed", tenant_id=d.tenant_id, actor=request.user, obj=d)
-        return FileResponse(d.file.open("rb"), as_attachment=False, filename=d.original_name)
+        return secure_file_response(d.file.open("rb"), filename=d.original_name)
 
 
 class PlatformPaymentsReportView(APIView):
@@ -467,10 +468,10 @@ class PlatformContractView(APIView):
             acc = kyc.account()
             if not acc.contract_file:
                 _not_found()
-            return FileResponse(acc.contract_file.open("rb"), as_attachment=True, filename=acc.contract_name)
+            return secure_file_response(acc.contract_file.open("rb"), filename=acc.contract_name)
 
 
-OFFICER_SALT, OFFICER_DAYS = "kyc-officer", 7
+OFFICER_SALT, OFFICER_HOURS = "kyc-officer", 48  # F5: identity-document links expire fast (was 7 days)
 
 
 class SendToOfficerView(APIView):
@@ -521,11 +522,11 @@ class PublicOfficerFileView(APIView):
     def get(self, request, token):
         from django.core import signing
         try:
-            data = signing.loads(token, salt=OFFICER_SALT, max_age=OFFICER_DAYS * 86400)
+            data = signing.loads(token, salt=OFFICER_SALT, max_age=OFFICER_HOURS * 3600)
         except signing.BadSignature:
             _not_found()
         d = KycDocument.unscoped.filter(id=data.get("d"), tenant_id=data.get("t"), is_current=True).first()
         if d is None:
             _not_found()
         audit("payments.kyc_opened_by_officer", tenant_id=d.tenant_id, obj=d, ip=request.META.get("REMOTE_ADDR"))
-        return FileResponse(d.file.open("rb"), as_attachment=False, filename=d.original_name)
+        return secure_file_response(d.file.open("rb"), filename=d.original_name)

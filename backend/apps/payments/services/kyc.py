@@ -54,6 +54,9 @@ def upload(doc_type_id, f, user) -> KycDocument:
         raise DomainError(code="kyc_file_type")
     if f.size > MAX_BYTES:
         raise DomainError(code="kyc_file_too_big")
+    # Trust the bytes, not the extension: a file renamed to .pdf whose content is HTML/script is rejected here.
+    from apps.core.files import validate_upload
+    validate_upload(f, ALLOWED)
     with transaction.atomic():
         KycDocument.objects.filter(doc_type=t, is_current=True).update(is_current=False)
         doc = KycDocument.objects.create(doc_type=t, file=f, original_name=f.name[:200], uploaded_by=user)
@@ -108,5 +111,5 @@ def contract_ok(acc) -> bool:
 def officer_message(acc, tenant, links) -> str:
     lines = [f"طلب فتح حساب KlickPay — {tenant.name} ({tenant.slug})", ""]
     lines += [f"• {name}: {url}" for name, url in links]
-    lines += ["", "الروابط صالحة لمدة 7 أيام."]
+    lines += ["", "الروابط صالحة لمدة 48 ساعة."]
     return "\n".join(lines)

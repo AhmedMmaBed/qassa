@@ -7,6 +7,7 @@ from django.core.files.base import ContentFile
 from apps.core.errors import DomainError
 
 MAX_IN = 8 * 1024 * 1024
+MAX_PIXELS = 40_000_000  # ~40 MP: refuse decompression-bomb images (tiny file, enormous dimensions)
 SIDE = 900
 
 
@@ -14,10 +15,14 @@ def store(service, f):
     if f.size > MAX_IN:
         raise DomainError(code="image_too_big")
     from PIL import Image, ImageOps, UnidentifiedImageError
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS  # Pillow raises DecompressionBombError beyond this
     try:
         img = Image.open(f)
-        img = ImageOps.exif_transpose(img).convert("RGB")
-    except (UnidentifiedImageError, OSError):
+        w, h = img.size
+        if w * h > MAX_PIXELS:
+            raise DomainError(code="image_invalid")
+        img = ImageOps.exif_transpose(img).convert("RGB")  # exif_transpose also strips orientation EXIF
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise DomainError(code="image_invalid")
     img.thumbnail((SIDE, SIDE))
     out = io.BytesIO()
