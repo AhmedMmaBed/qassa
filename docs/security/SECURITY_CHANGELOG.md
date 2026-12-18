@@ -45,5 +45,24 @@ git switch security/comprehensive-hardening                   # the branch is no
 ```
 Then push it to the (transferred) GitHub repo and open a PR into `main`.
 
+## Round 3 — 2026-12-18 (container hardening, R5)
+
+### Fixed (verified by config validation; build/scan run in CI)
+- **Base images digest-pinned** (`image:tag@sha256:…`) in `deploy/backend.Dockerfile`, `deploy/web.Dockerfile`, `backend/Dockerfile`, `frontend/Dockerfile`, and both compose files — reproducible builds; a republished tag can't change what ships. Tags kept so Renovate proposes digest bumps.
+- **Production backend image** is now multi-stage: a builder carries any build tooling; the final slim image has only the venv + app (no compilers/dev headers). Graceful `gunicorn` shutdown (bounded timeouts, worker recycling).
+- **Runtime hardening** on every prod service (`docker-compose.prod.yml`): `cap_drop: ALL` with only the minimal caps added back, `no-new-privileges`, read-only root filesystems with tmpfs for writable paths (backend, worker, redis, web), `pids_limit`, `mem_limit`, and bounded json-file logging.
+- **Service isolation:** `db` and `redis` moved to an **internal-only** Docker network — no internet route, not reachable by the reverse proxy, no published ports.
+- **`.dockerignore`** added at repo root, `backend/`, `frontend/` — keeps `.git`, dev deps, `mobile/`/`pos_tablet/`/`docs/`, secrets and generated bundles out of image layers.
+- **`renovate.json`** added for ongoing base-image digest + dependency updates (keeps the tag, bumps the digest). Branch-protection recommendations in `PRODUCTION_HARDENING_CHECKLIST.md`.
+
+### Added
+- `docs/security/PRODUCTION_DEPLOYMENT_RUNBOOK.md` — backup, migrations, Coolify env, credential rotation, deploy order, smoke tests, monitoring, rollback triggers/procedure, base-image update & rollback, downtime estimate.
+
+### Verification (round 3)
+- Backend **257 passing**; `makemigrations --check` clean (real PostgreSQL + Redis restarted mid-session after an environment reset — the failures seen were missing services, not code).
+- `docker compose config` validates `docker-compose.yml` and `docker-compose.prod.yml`; the rendered prod config confirms `cap_drop`, `no-new-privileges`, read-only roots and the internal-only db/redis network.
+- `pip-audit` clean; `npm audit` 0; `vitest` 9 passing; `vite build` succeeds.
+- **Not run here (no Docker daemon / Trivy in the audit env):** image builds, container startup/healthchecks, Trivy image scan — all wired into the CI `container-scan` job.
+
 ### Known / deferred (owner)
-- Flutter runtime verification (`flutter analyze`/`test` on a device); enable branch protection + Dependabot; backup restore test; base-image digest pinning; audit-log append-only storage. See `RESIDUAL_RISK_REGISTER.md`.
+- Flutter runtime verification (`flutter analyze`/`test` on a device); enable branch protection + Renovate/Dependabot; backup restore test; audit-log append-only storage; Coolify-host verification of the container network/privilege changes; Trivy image scan in CI. See `RESIDUAL_RISK_REGISTER.md`.
