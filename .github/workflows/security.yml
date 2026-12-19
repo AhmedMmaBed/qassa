@@ -46,7 +46,7 @@ jobs:
       # Exclude one advisory (audit) rule: the flagged urllib calls are server-to-server requests to
       # endpoints taken from trusted settings/DB (KlickPay, Coolify, WhatsApp), never user-controlled URLs
       # (reviewed in the integration audit). Every other rule stays blocking.
-      - run: semgrep --config auto --error --exclude-rule python.lang.security.audit.dynamic-urllib-use-detected backend
+      - run: semgrep --config auto --error --exclude-rule python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected backend
       - run: bandit -r backend/apps backend/qassa -ll
 
   secrets:

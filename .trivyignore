@@ -11,3 +11,15 @@ CVE-2026-124709
 # account on the container; the app runs unprivileged, there is no shell access path for untrusted users,
 # and AccountsService is not installed/used. Not reachable in this deployment.
 CVE-2026-150246
+
+# --- Build/packaging tooling and pip-vendored libraries present in the base image but NOT imported by the
+# running Django app (gunicorn). Not runtime-reachable; review by 2027-03-01, bump base image when patched. ---
+# setuptools path traversal — build-time only; not used at runtime.
+CVE-2025-47273
+# urllib3 (pip-vendored copy) — the app's HTTP is stdlib urllib + the gateway client; urllib3 is not used
+# as an HTTP client in app code, only bundled inside pip. Not reachable at runtime.
+CVE-2026-97687
+CVE-2026-97689
+# msgpack (pip-vendored copy) — bundled inside pip's dependency resolver; not imported by the app.
+CVE-2026-114613
+GHSA-6v7p-g79w-8964
