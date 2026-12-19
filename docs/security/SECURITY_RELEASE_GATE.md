@@ -37,3 +37,11 @@ Code-level security is in good shape and verified (257 backend tests pass; R2, R
 5. Run Flutter `analyze`/`test` in CI to verify the secure-storage change (N4 code done, device runtime pending).
 
 Mandatory gates that could not be tested here (Flutter runtime, backup restore) are marked PENDING/NOT TESTED, so per policy the overall status is **conditional, not approved**.
+
+## Production acceptance (2026-12-19) — see `PRODUCTION_ACCEPTANCE_MATRIX.md`
+Executed with evidence: bundle/git integrity (PASS), **backup→restore** (PASS — R11 now mechanically
+verified), full regression incl. PG concurrency (PASS, exit 0), dependency audits (clean), frontend
+build+tests (PASS). Prepared for owner execution: staging stack, k6 script, acceptance deliverables,
+owner-actions checklist. Still BLOCKED on infra (owner): Docker build/runtime + Trivy, Flutter runtime,
+ZAP on staging, load test, Coolify/Cloudflare config + credential revocation, CI activation + branch
+protection, push/PR. **Decision unchanged: CONDITIONALLY READY.**

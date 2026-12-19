@@ -66,3 +66,20 @@ Then push it to the (transferred) GitHub repo and open a PR into `main`.
 
 ### Known / deferred (owner)
 - Flutter runtime verification (`flutter analyze`/`test` on a device); enable branch protection + Renovate/Dependabot; backup restore test; audit-log append-only storage; Coolify-host verification of the container network/privilege changes; Trivy image scan in CI. See `RESIDUAL_RISK_REGISTER.md`.
+
+## Round 4 — 2026-12-19 (production acceptance)
+
+### Executed (evidence recorded)
+- **Phase 1 — bundle/git integrity:** SHA256 matches; `git bundle verify` OK; the 15 commits import into a clean `62df97b` baseline and reproduce the branch tip; no secrets/env/artifacts in the 74-file diff; bundle is git-ignored.
+- **Phase 10 — backup/restore:** real `pg_dump -Fc` → `pg_restore` into an independent DB with synthetic data (2 tenants); row counts and 113 migrations match; tenant→branch integrity intact; restored DB `migrate --check` exit 0. R11 mechanically verified (encryption/offsite/schedule remain owner steps).
+- **Phase 14 — final regression:** backend **257 passed** (exit 0), PG concurrency 8, tenant/F6, KYC/F5, payments/offline all exit 0; `pip-audit` clean; `tsc -b` exit 0; `vitest` 9; `npm run build` exit 0; `npm audit` 0; migrations clean.
+
+### Prepared (owner executes on infra)
+- `deploy/docker-compose.staging.yml` + staging env (Phase 2); `docs/security/perf/k6-staging.js` (Phase 9).
+- Acceptance deliverables: `PRODUCTION_ACCEPTANCE_REPORT.md`, `PRODUCTION_ACCEPTANCE_MATRIX.md`, `CONTAINER_RUNTIME_VERIFICATION.md`, `CONTAINER_SCAN_REPORT.md`, `DYNAMIC_SECURITY_TEST_REPORT.md`, `FLUTTER_RUNTIME_TEST_REPORT.md`, `BUSINESS_ACCEPTANCE_REPORT.md`, `PERFORMANCE_ACCEPTANCE_REPORT.md`, `BACKUP_RESTORE_TEST_REPORT.md`, `PRODUCTION_OWNER_ACTIONS.md`; runbook extended with staging + the Phase-15 deploy sequence.
+
+### Blocked in the audit environment (no daemon/Trivy/Flutter SDK/ZAP/k6/Coolify/Cloudflare/SMTP/repo-write)
+- Docker image build + runtime healthchecks (Phase 3), Trivy image scan (Phase 4), Flutter runtime (Phase 6), ZAP (Phase 7), load test (Phase 9), Coolify/Cloudflare config (Phases 11–12), CI activation + branch protection (Phase 5), push/PR (read-only clone). Each has an executable procedure in its report. **None marked PASS.**
+
+### Decision
+**CONDITIONALLY READY** — see `PRODUCTION_ACCEPTANCE_REPORT.md` and `PRODUCTION_OWNER_ACTIONS.md`.

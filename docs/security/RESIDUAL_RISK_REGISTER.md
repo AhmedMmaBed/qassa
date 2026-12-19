@@ -12,7 +12,7 @@
 | R8 | `api/docs` exposure in production | Low | Low | DevOps | — | restrict/auth-gate | before go-live |
 | R9 | Audit-log tamper resistance not enforced | Low/Med | Low | Backend/DevOps | audit writes present | append-only storage + retention policy | before go-live |
 | R10 | RLS not implemented (defence-in-depth) | Low | Low | Backend | composite FK + fail-closed manager | evaluate RLS behind tests | future |
-| R11 | Backups unverified | Med | — | DevOps | — | configure + restore test | before go-live |
+| R11 | Backups unverified | Med | — | DevOps | **MECHANICALLY VERIFIED** (Phase 10): real pg_dump→restore into an independent DB, integrity + 113 migrations + tenant→branch intact, restored DB `migrate --check` exit 0 | encrypt + offsite + schedule + failure alert; re-run on a production-sized copy | before go-live |
 | R12 | Pre-existing `tsc` errors (N6) | Info | — | Frontend | **RESOLVED** (this round): narrowed `i18n.language` to `'ar'\|'en'` in the two installments files; `npm run build` (tsc+vite) passes | — | closed |
 
 Any accepted exception must record: justification, owner, compensating control, expiry, and review date. No open **Confirmed Critical/High application** risks.

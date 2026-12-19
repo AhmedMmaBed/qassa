@@ -95,6 +95,35 @@ reproducible and a silently-republished tag cannot change what ships.
 **Rollback a base-image bump:** revert the one-line digest change (git revert the Renovate PR or restore the
 previous `@sha256`) and redeploy. Because only the digest changed, rollback is exact and isolated.
 
+## 8b. Staging deployment (Phase 2 — do this before every production release)
+Staging is a **separate** Coolify resource, never alongside production.
+1. Coolify → new resource → Docker Compose → `deploy/docker-compose.staging.yml`.
+2. Set staging env (names in `deploy/docker-compose.staging.yml`): a **staging-only** `DJANGO_SECRET_KEY`
+   (never the production key), a staging `POSTGRES_PASSWORD`, staging domain in `DJANGO_ALLOWED_HOSTS` /
+   `PLATFORM_HOST` / `QASSA_TENANT_BASE_DOMAIN` / `QASSA_PUBLIC_ADMIN_URL`. Leave WhatsApp disabled and
+   KlickPay on its sandbox URL. `SEED_PASSWORD`/`E2E_PASSWORD` may be set **on staging only** for synthetic data.
+3. Attach a staging domain + TLS; deploy. The backend seeds synthetic tenants on first boot.
+4. Run the acceptance suites against staging: container runtime checklist, ZAP, k6, business E2E.
+5. Staging uses independent volumes (`pgdata_staging`, `media_staging`) — it never touches production data.
+
+## 9b. Production deployment sequence (Phase 15 — owner-gated)
+1. Review and approve the PR. 2. Verify staging acceptance recorded. 3. Verify CI checks green.
+4. Confirm a fresh backup completed. 5. Confirm backup **restores** (re-run on a production-sized copy).
+6. Record the current production version (`/api/v1/version`). 7. Record current container image refs/digests.
+8. Review migration requirements (this release: additive `0008`–`0010`). 9. **Obtain explicit deploy approval.**
+10. Deploy the approved release. 11. Apply migrations (auto on backend start; `migrate --noinput`).
+12. Verify all five containers `healthy`. 13. Run post-deployment smoke tests (§5). 14. Watch errors/latency.
+15. Confirm business-transaction integrity (a sale, a refund, an offline sync, a KYC open). 16. Approve, or roll back.
+
+### Rollback triggers (any one → roll back)
+Authentication failures · tenant-isolation failures · incorrect payment behaviour · refund inconsistencies ·
+inventory inconsistencies · lost offline transactions · migration failure · significant API error-rate rise ·
+container restart loops · serious performance regression.
+
+Application rollback and database recovery are **separate** (see §7): roll the app back first (health-gated,
+near-zero downtime); only touch the DB if data integrity is affected, and never assume a migration reverses
+safely without a backup.
+
 ## 9. Network & privilege posture (reference)
 - `db` and `redis` sit on an **internal-only** Docker network: no internet route, not reachable by the proxy, no published ports.
 - Every service: `cap_drop: ALL` (minimal caps added back), `no-new-privileges`, non-root app processes,
