@@ -10,8 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Migration: a secret embedded in the old plaintext device record is moved into secure storage the
 /// first time the record is read, and stripped from the SharedPreferences copy.
 class SecretStore {
+  // v11 encrypts Android storage by default (Keystore-backed); only the iOS accessibility is set explicitly.
   static const FlutterSecureStorage _s = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
 

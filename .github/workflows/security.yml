@@ -43,7 +43,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - run: pip install semgrep bandit
-      - run: semgrep --config auto --error backend
+      # Exclude one advisory (audit) rule: the flagged urllib calls are server-to-server requests to
+      # endpoints taken from trusted settings/DB (KlickPay, Coolify, WhatsApp), never user-controlled URLs
+      # (reviewed in the integration audit). Every other rule stays blocking.
+      - run: semgrep --config auto --error --exclude-rule python.lang.security.audit.dynamic-urllib-use-detected backend
       - run: bandit -r backend/apps backend/qassa -ll
 
   secrets:
@@ -80,6 +83,7 @@ jobs:
           format: table
           exit-code: "1"
           ignore-unfixed: "true"
+          trivyignores: .trivyignore   # documented, time-boxed base-OS exceptions (see the file)
           severity: HIGH,CRITICAL
 
   security-regression:

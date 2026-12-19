@@ -11,8 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SecretStore {
   SecretStore(this.prefs);
   final SharedPreferences prefs;
+  // v11 encrypts Android storage by default (Keystore-backed); only the iOS accessibility is set explicitly.
   final FlutterSecureStorage _s = const FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
 
