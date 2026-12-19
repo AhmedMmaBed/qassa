@@ -13,6 +13,6 @@
 | R9 | Audit-log tamper resistance not enforced | Low/Med | Low | Backend/DevOps | audit writes present | append-only storage + retention policy | before go-live |
 | R10 | RLS not implemented (defence-in-depth) | Low | Low | Backend | composite FK + fail-closed manager | evaluate RLS behind tests | future |
 | R11 | Backups unverified | Med | — | DevOps | — | configure + restore test | before go-live |
-| R12 | Pre-existing `tsc` errors (N6) | Info | — | Frontend | build works via vite | fix lang typing; gate tsc in CI | housekeeping |
+| R12 | Pre-existing `tsc` errors (N6) | Info | — | Frontend | **RESOLVED** (this round): narrowed `i18n.language` to `'ar'\|'en'` in the two installments files; `npm run build` (tsc+vite) passes | — | closed |
 
 Any accepted exception must record: justification, owner, compensating control, expiry, and review date. No open **Confirmed Critical/High application** risks.

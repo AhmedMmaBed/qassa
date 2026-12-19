@@ -18,7 +18,7 @@ Decision for commit range `62df97b..` on branch `security/comprehensive-hardenin
 | Tenant host/domain resolution (F6) | ✅ PASS (`test_security_f6_tenant_host` — 4 tests, two tenants) |
 | Container hardening (R5) | ⚠️ PARTIAL — configs validate (`docker compose config`); image build + Trivy scan wired in CI but NOT run here (no daemon/scanner) |
 | Existing backend tests pass | ✅ PASS (257) |
-| Frontend production build succeeds | ✅ PASS (`vite build`); ⚠️ `tsc -b` has pre-existing errors (N6) |
+| Frontend production build succeeds | ✅ PASS (`npm run build` = `tsc -b` + `vite build`; N6 tsc errors fixed) |
 | Flutter analysis/build succeeds | ⬜ NOT TESTED (no SDK) — run in CI |
 | Production config documented | ✅ `PRODUCTION_HARDENING_CHECKLIST.md` |
 | Backup restoration verified | ⬜ PENDING (R11) |

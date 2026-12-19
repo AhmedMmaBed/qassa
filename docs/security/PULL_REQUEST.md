@@ -1,7 +1,7 @@
-# Security: comprehensive hardening (tenant isolation, financial concurrency, KYC access, mobile secrets, CI)
+# Security: comprehensive hardening (tenant isolation, financial concurrency, KYC access, mobile secrets, containers, CI)
 
 **Branch:** `security/comprehensive-hardening` → `main`
-**Base:** `62df97b` · **10 commits** · backend tests **231 → 257 passing**
+**Base:** `62df97b` · **15 commits** · backend tests **231 → 257 passing** · frontend `npm run build` passes (tsc + vite)
 
 ## Summary
 End-to-end security audit and hardening on an isolated environment (PostgreSQL 16 + Redis, synthetic data only — no production access). No critical or high-severity holes were found in the application logic; the isolation, auth, payment and offline layers are sound. This PR updates vulnerable dependencies, closes a set of standard issues, and adds a permanent security regression suite plus a CI security workflow.
@@ -32,6 +32,17 @@ All findings, evidence and verification are under `docs/security/` (23 reports +
 ### Upload / file hardening (N1–N3)
 - Magic-byte content validation on uploads (not just extension); sensitive documents served as private downloads (`no-store`, `attachment`, `noindex`, `nosniff`); decompression-bomb pixel cap on image processing.
 
+### Container hardening (R5)
+- All base images digest-pinned (`image:tag@sha256:…`) in both Dockerfiles and compose files; production backend is multi-stage (no build tooling in prod) with graceful gunicorn shutdown.
+- Every prod service: `cap_drop: ALL` + minimal caps, `no-new-privileges`, read-only root + tmpfs (backend/worker/redis/web), `pids_limit`, `mem_limit`, bounded logging.
+- `db` and `redis` on an internal-only network (no internet, not reachable by the proxy, no published ports). `.dockerignore` added; `renovate.json` keeps digests/deps current.
+
+### API authorization matrix
+- `scripts/audit_endpoints.py` + `API_SECURITY_INVENTORY.md`: all **167 endpoints** classified — 110 tenant (membership + RBAC), 23 platform-staff, 18 public, 10 customer-app, 6 self-only. No authorization gaps; the 5 unauthenticated object-level routes are each keyed by an unguessable token/reference.
+
+### Frontend typing (N6)
+- Narrowed `i18n.language` to `'ar' | 'en'` in the two installments files so `tsc -b` is clean and `npm run build` passes end to end.
+
 ### CI security (N5)
 - `.github/workflows/security.yml`: least-privilege token; pip-audit, npm audit, semgrep, bandit, gitleaks, CycloneDX SBOM, Trivy container scan, and a named security-regression suite (isolation / payment / refund / offline / concurrency / file) against real PostgreSQL + Redis. Branch-protection recommendations in `PRODUCTION_HARDENING_CHECKLIST.md`.
 
@@ -49,8 +60,8 @@ All additive and backward-compatible; no data migration, no destructive change.
 
 ## Not verified here (environment limits)
 - Flutter runtime (`flutter analyze`/`test`) — no SDK; code + static review only. Runs in CI.
+- Docker image builds, container startup/healthchecks, Trivy image scan — no daemon/scanner in the audit env; wired into the CI `container-scan` job. Compose files validate with `docker compose config`.
 - Live DAST (OWASP ZAP) and backup restore test — require infra access; tracked as owner actions.
-- Pre-existing `tsc` type errors in `installments` files (N6) — not introduced by this PR; `vite build` succeeds.
 
 ## Owner actions before unrestricted production approval
 1. Revoke the old Coolify API token; remove `E2E_PASSWORD` / `SEED_PASSWORD` in production.

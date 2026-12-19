@@ -42,7 +42,7 @@ export function StatusPill({ s }: { s: PlanItem['status'] }) {
 /** Inside the invoice: the plan if there is one, else the button to make one (what is owed, a customer, permission). */
 export function InvoiceInstallments({ invoiceId, balance, hasCustomer }: { invoiceId: number; balance: string; hasCustomer: boolean }) {
   const { t, i18n } = useTranslation()
-  const lang = i18n.language
+  const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
   const toast = useToast()
   const q = useQuery({ queryKey: ['inst', invoiceId], queryFn: () => api<{ plan: Plan | null }>(`/pos/invoices/${invoiceId}/installments`) })
