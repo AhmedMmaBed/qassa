@@ -15,10 +15,31 @@ production approval. Nothing here could be executed from the read-only audit env
   ```
 - [ ] Open a PR into `main` using `docs/security/PULL_REQUEST.md`. **Do not merge** until staging acceptance + CI pass.
 - [ ] Enable the Renovate GitHub App (config: `renovate.json`).
-- [ ] **Branch protection on `main`:** require PR + ≥1 review; require status checks `CI / backend|frontend|mobile`
-  and `Security / python-deps|js-deps|sast|secrets|container-scan|security-regression`; require up-to-date
-  branches + conversation resolution; block force-push and deletion; apply to admins.
-- [ ] Pin the third-party actions (`gitleaks/gitleaks-action`, `aquasecurity/trivy-action`) to reviewed commit SHAs.
+- [ ] **Branch protection on `main`** — this session's GitHub proxy forbids repo-settings writes (HTTP 403),
+  so apply it yourself. Solo-owner friendly (0 required approvals so you are not permanently blocked, but PR
+  + all 10 checks + conversation resolution required, enforced on admins). Run with an admin token:
+  ```bash
+  gh api -X PUT repos/AhmedMmaBed/qassa/branches/main/protection --input - <<'JSON'
+  {
+    "required_status_checks": {"strict": true, "contexts": ["backend","frontend","mobile","python-deps","js-deps","secrets","sbom","sast","container-scan","security-regression"]},
+    "enforce_admins": true,
+    "required_pull_request_reviews": {"required_approving_review_count": 0, "dismiss_stale_reviews": true},
+    "restrictions": null,
+    "required_conversation_resolution": true,
+    "allow_force_pushes": false,
+    "allow_deletions": false
+  }
+  JSON
+  ```
+  If you add a second trusted reviewer later, raise `required_approving_review_count` to 1. (UI equivalent:
+  Settings → Branches → Add rule for `main` → tick require PR, require status checks [select the 10 by name],
+  require conversation resolution, do not allow force pushes/deletions, include administrators.)
+- [ ] Pin the third-party actions to reviewed commit SHAs — this session cannot resolve them (proxy blocks
+  API access to those repos):
+  `gitleaks/gitleaks-action@v2` → pin to the SHA of its v2 release; `aquasecurity/trivy-action@master` →
+  pin to the SHA of its latest release tag. Replace the `@v2`/`@master` refs in `.github/workflows/security.yml`.
+- [ ] **Repository visibility:** the repo is currently **public**. If the source should be private, set it
+  private in Settings → General → Danger Zone (a visibility choice, independent of branch protection).
 
 ## 2. Secrets & credentials (Coolify)
 - [ ] **Revoke the old Coolify API token**; confirm it returns 401; set a new `COOLIFY_API_TOKEN`.
