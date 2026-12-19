@@ -17,24 +17,40 @@ class SecretStore {
   );
 
   Future<String?> read(String key) async {
-    final v = await _s.read(key: key);
-    if (v != null) return v;
-    final legacy = prefs.getString(key);
-    if (legacy != null) {
-      await _s.write(key: key, value: legacy);
-      await prefs.remove(key);
-      return legacy;
+    try {
+      final v = await _s.read(key: key);
+      if (v != null) return v;
+      final legacy = prefs.getString(key);
+      if (legacy != null) {
+        await _s.write(key: key, value: legacy);
+        await prefs.remove(key);
+        return legacy;
+      }
+      return null;
+    } catch (_) {
+      // Secure storage has no platform implementation (e.g. widget tests) or is unavailable on this
+      // device: fall back to the legacy prefs token rather than crash at boot. No new exposure — that
+      // token was already in SharedPreferences; writes below never fall back to plaintext.
+      return prefs.getString(key);
     }
-    return null;
   }
 
   Future<void> write(String key, String value) async {
-    await _s.write(key: key, value: value);
+    try {
+      await _s.write(key: key, value: value);
+    } catch (_) {
+      // Secure storage unavailable (widget tests / unsupported platform): do not persist the token in
+      // plaintext as a fallback. The session still works in-memory for this run.
+    }
     await prefs.remove(key); // make sure no plaintext copy lingers from an older build
   }
 
   Future<void> delete(String key) async {
-    await _s.delete(key: key);
+    try {
+      await _s.delete(key: key);
+    } catch (_) {
+      // ignore: nothing to clear if secure storage is unavailable
+    }
     await prefs.remove(key);
   }
 }

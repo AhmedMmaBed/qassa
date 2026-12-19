@@ -70,15 +70,15 @@ class MessagingSettingsSerializer(serializers.Serializer):
     receipt_default_en = serializers.SerializerMethodField()
     receipt_fields = serializers.SerializerMethodField()
 
-    def get_receipt_default_ar(self, _):
+    def get_receipt_default_ar(self, _) -> str:
         from apps.notifications.auto import TEXT
         return TEXT["receipt"]["ar"]
 
-    def get_receipt_default_en(self, _):
+    def get_receipt_default_en(self, _) -> str:
         from apps.notifications.auto import TEXT
         return TEXT["receipt"]["en"]
 
-    def get_receipt_fields(self, _):
+    def get_receipt_fields(self, _) -> list[str]:
         from apps.notifications.auto import RECEIPT_FIELDS
         return RECEIPT_FIELDS
 

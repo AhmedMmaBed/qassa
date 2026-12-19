@@ -16,6 +16,8 @@ from datetime import timedelta
 from django.contrib.auth import login
 from django.contrib.auth.hashers import check_password, make_password
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -79,6 +81,7 @@ class PinIn(serializers.Serializer):
 class SetPinView(TenantAPIView):
     """The signed-in member chooses (or changes) their own PIN for this salon."""
 
+    @extend_schema(request=PinIn, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         s = PinIn(data=request.data)
         s.is_valid(raise_exception=True)
@@ -100,6 +103,7 @@ class DeviceStaffView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         d = _device(request)
         if d is None:
@@ -119,6 +123,7 @@ class PinLoginView(APIView):
     from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
     throttle_classes = [ScopedRateThrottle]
 
+    @extend_schema(request=PinLoginIn, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         d = _device(request)
         if d is None:
