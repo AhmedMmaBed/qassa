@@ -33,6 +33,7 @@ def _http(method, url, headers, body=None):
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Accept": "application/json", "Content-Type": "application/json", **headers})
     try:
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted gateway settings/DB, not user input (server-to-server)
         with urllib.request.urlopen(req, timeout=20) as res:
             return res.status, json.loads(res.read() or b"{}")
     except urllib.error.HTTPError as e:

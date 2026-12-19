@@ -31,6 +31,7 @@ def _call(method, path, body=None):
                                  data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": f"Bearer {c['COOLIFY_API_TOKEN']}", "Content-Type": "application/json",
                                           "Accept": "application/json"})
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted COOLIFY_API_URL setting, not user input (server-to-server)
     with urllib.request.urlopen(req, timeout=30) as res:
         return json.loads(res.read() or b"{}")
 
