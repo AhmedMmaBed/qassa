@@ -1,7 +1,7 @@
 # Security: comprehensive hardening (tenant isolation, financial concurrency, KYC access, mobile secrets, containers, CI)
 
 **Branch:** `security/comprehensive-hardening` → `main`
-**Base:** `62df97b` · **15 commits** · backend tests **231 → 257 passing** · frontend `npm run build` passes (tsc + vite)
+**Base:** `62df97b` · **16 commits** · backend tests **231 → 257 passing** · frontend `npm run build` passes (tsc + vite) · backup/restore verified
 
 ## Summary
 End-to-end security audit and hardening on an isolated environment (PostgreSQL 16 + Redis, synthetic data only — no production access). No critical or high-severity holes were found in the application logic; the isolation, auth, payment and offline layers are sound. This PR updates vulnerable dependencies, closes a set of standard issues, and adds a permanent security regression suite plus a CI security workflow.
@@ -62,6 +62,16 @@ All additive and backward-compatible; no data migration, no destructive change.
 - Flutter runtime (`flutter analyze`/`test`) — no SDK; code + static review only. Runs in CI.
 - Docker image builds, container startup/healthchecks, Trivy image scan — no daemon/scanner in the audit env; wired into the CI `container-scan` job. Compose files validate with `docker compose config`.
 - Live DAST (OWASP ZAP) and backup restore test — require infra access; tracked as owner actions.
+
+## Production acceptance (final)
+A full acceptance pass was run. Executed with evidence: git-bundle integrity, a real PostgreSQL
+backup→restore (integrity + migrations verified), and the full regression (257 backend + frontend + audits,
+all exit 0). Prepared for owner execution: an isolated staging stack (`deploy/docker-compose.staging.yml`),
+a k6 load script, and acceptance reports under `docs/security/` (`PRODUCTION_ACCEPTANCE_REPORT.md`,
+`PRODUCTION_ACCEPTANCE_MATRIX.md`, container/scan/DAST/Flutter/business/performance/backup reports,
+`PRODUCTION_OWNER_ACTIONS.md`). Blocked on infrastructure (owner/CI): Docker image build+runtime, Trivy,
+Flutter runtime, ZAP, load test, Coolify/Cloudflare config, CI activation + branch protection. No
+unexecuted test is marked PASS.
 
 ## Owner actions before unrestricted production approval
 1. Revoke the old Coolify API token; remove `E2E_PASSWORD` / `SEED_PASSWORD` in production.
