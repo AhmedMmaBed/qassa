@@ -2052,5 +2052,34 @@
       "due": "Upcoming",
       "late": "Late"
     }
+  },
+  "loy2": {
+    "title": "Rewards programs",
+    "sub": "Loyalty programs and the public enrolment link",
+    "newProgram": "New program",
+    "name": "Program name",
+    "kind": "Type",
+    "status": "Status",
+    "version": "Version",
+    "slug": "Link name (slug)",
+    "enrollLink": "Enrolment link",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "publishFirst": "Publish first",
+    "publish": "Publish",
+    "published": "Program published",
+    "pointsPerKd": "Points per 1 KD",
+    "stampsTarget": "Stamps to a reward",
+    "k": {
+      "points": "Points",
+      "stamp": "Stamp card",
+      "cashback": "Cashback",
+      "tier": "Tiers"
+    },
+    "st": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    }
   }
 }

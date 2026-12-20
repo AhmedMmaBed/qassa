@@ -25,7 +25,7 @@ Verification: backend **265 passing** (6 new), `makemigrations --check` clean, O
 | Web wallet card (no wallet creds needed) | ✅ | `GET /api/v1/public/loyalty/card/{token}` — card state only, opaque token, no PII |
 | Feature-flag gating + rate-limited public endpoints | ✅ | `_require_flag`, `ScopedRateThrottle` |
 | Tests | ✅ | `tests/test_loyalty_api.py` (4): create/publish/enrol + dedupe, public enrol + web card + 404s, flag-off hides public |
-| Dashboard UI (programs tab + enrollment link) | 🟦 next | extends existing `pages/Loyalty.tsx` |
+| Dashboard UI (programs page: list/create/publish + copy enrolment link) | ✅ | `frontend/src/pages/LoyaltyPrograms.tsx`, nav + route in `App.tsx` |
 | Visual card designer | ⬜ Phase 2b | — |
 | Enrollment QR image download (PNG/SVG/PDF) | ⬜ Phase 2b | join URL available; QR rendering next |
 

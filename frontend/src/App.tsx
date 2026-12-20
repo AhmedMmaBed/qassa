@@ -34,6 +34,7 @@ import TrialBalance from './pages/TrialBalance'
 import WhatsApp from './pages/WhatsApp'
 import Inventory from './pages/Inventory'
 import Loyalty from './pages/Loyalty'
+import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
 import Users from './pages/Users'
@@ -229,6 +230,7 @@ function TenantApp() {
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: can('catalog.view') },
       { path: '/marketing', label: t('nav.offers'), icon: 'tag', show: can('catalog.view') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
+      { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
       { path: '/feedback', label: t('nav.feedback'), icon: 'star', show: can('customers.view') },
       { path: '/customers', label: t('nav.customers'), icon: 'users', show: can('customers.view') },
       { path: '/staff', label: t('nav.staff'), icon: 'user', show: can('staff.view') },
@@ -249,6 +251,7 @@ function TenantApp() {
     [t('nav.g.customers'), [
       { path: '/customers', label: t('nav.customers'), icon: 'users', show: can('customers.view') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
+      { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
       { path: '/feedback', label: t('nav.feedback'), icon: 'star', show: can('customers.view') },
       { path: '/marketing', label: t('nav.marketing'), icon: 'tag', show: can('catalog.view') && !canCo },
     ]],
@@ -291,6 +294,7 @@ function TenantApp() {
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/loyalty" element={<Loyalty />} />
+        <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />
         <Route path="/feedback" element={<Feedback />} />
         <Route path="/online-payments" element={<OnlinePayments />} />
         <Route path="/commissions" element={<Commissions />} />
