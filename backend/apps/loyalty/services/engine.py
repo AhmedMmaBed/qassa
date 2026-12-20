@@ -170,3 +170,109 @@ def rewards_enabled(tenant_id=None) -> bool:
     else:
         s = LoyaltySettings.objects.first()
     return bool(s and s.rewards_enabled)
+
+
+# ---------- manual adjustment ----------
+def adjust(membership, *, points_delta=0, stamps_delta=0, employee=None, reason="", idempotency_key="", branch=None):
+    """Authorised manual correction (staff scanner). Signed delta; fails closed if it would go negative."""
+    if points_delta == 0 and stamps_delta == 0:
+        raise DomainError(code="loyalty_adjust_empty")
+    entry, _ = _apply(membership.id, entry_type=LoyaltyLedger.Type.ADJUSTMENT, points_delta=points_delta,
+                      stamps_delta=stamps_delta, employee=employee, reason=reason, branch=branch,
+                      idempotency_key=idempotency_key)
+    return entry
+
+
+def reverse(membership, *, points=0, stamps=0, invoice=None, related=None, employee=None, reason="",
+            idempotency_key=""):
+    """Reduce a balance to undo an earlier earn (refund/return). Negative delta; capped by the caller so it
+    never drives the balance below zero (the membership has a non-negative check constraint)."""
+    if points < 0 or stamps < 0:
+        raise DomainError(code="loyalty_reverse_invalid")
+    if points == 0 and stamps == 0:
+        return None
+    entry, _ = _apply(membership.id, entry_type=LoyaltyLedger.Type.REVERSAL, points_delta=-points,
+                      stamps_delta=-stamps, invoice=invoice, related=related, employee=employee, reason=reason,
+                      idempotency_key=idempotency_key)
+    return entry
+
+
+# ---------- POS integration (Phase 3) ----------
+def active_points_program(tenant_id):
+    """The tenant's live POINTS program, if any (first published+active). Returns None when loyalty is off or
+    no points program is published — callers then skip silently so checkout is never blocked."""
+    return (LoyaltyProgram.unscoped.filter(tenant_id=tenant_id, kind=LoyaltyProgram.Kind.POINTS,
+                                           status=LoyaltyProgram.Status.PUBLISHED, is_active=True)
+            .order_by("id").first())
+
+
+def membership_for(program, customer_id):
+    return (LoyaltyMembership.unscoped.filter(tenant_id=program.tenant_id, program=program, customer_id=customer_id,
+                                              status=LoyaltyMembership.Status.ACTIVE).first())
+
+
+def earn_for_invoice(invoice, *, user=None):
+    """Award points for a finalised, paid invoice through the live POINTS program, once (idempotent by invoice
+    number). No-op — never raising past its own savepoint — when loyalty is off, no points program is live, or
+    the customer has no membership, so it can be called from checkout without ever blocking a sale.
+
+    Returns the ledger entry, or None when nothing was awarded."""
+    if not rewards_enabled(invoice.tenant_id) or invoice.customer_id is None:
+        return None
+    try:
+        with transaction.atomic():   # savepoint: a loyalty failure must not roll back the sale
+            program = active_points_program(invoice.tenant_id)
+            if program is None:
+                return None
+            m = membership_for(program, invoice.customer_id)
+            if m is None:
+                return None
+            points = points_for_amount(program, invoice.total)
+            if points <= 0:
+                return None
+            return earn(m, points=points, entry_type=LoyaltyLedger.Type.EARN, invoice=invoice,
+                        branch=invoice.branch, employee=user, idempotency_key=f"earn:{invoice.number}", reason="pos.sale")
+    except Exception:   # pragma: no cover - defence in depth; earning is non-critical to the financial record
+        import logging
+        logging.getLogger("loyalty").exception("earn_for_invoice failed for invoice %s", invoice.number)
+        return None
+
+
+def reverse_for_return(invoice, credit_note, *, user=None):
+    """Reverse earned points in proportion to a credit note, idempotent by credit-note number. Caps the
+    reversal so it never exceeds what was earned for the invoice nor the member's current balance (points may
+    already be spent — the remainder is left, and recorded in metadata). Savepoint-isolated like earn."""
+    from django.db.models import Sum
+    if not rewards_enabled(invoice.tenant_id) or invoice.customer_id is None:
+        return None
+    try:
+        with transaction.atomic():
+            earn_rows = LoyaltyLedger.unscoped.filter(tenant_id=invoice.tenant_id, invoice=invoice,
+                                                      entry_type=LoyaltyLedger.Type.EARN)
+            earned = earn_rows.aggregate(s=Sum("points_delta"))["s"] or 0
+            if earned <= 0:
+                return None
+            entry = earn_rows.first()
+            m = LoyaltyMembership.unscoped.filter(tenant_id=invoice.tenant_id, id=entry.membership_id).first()
+            if m is None:
+                return None
+            already = -(LoyaltyLedger.unscoped.filter(tenant_id=invoice.tenant_id, invoice=invoice,
+                        entry_type=LoyaltyLedger.Type.REVERSAL).aggregate(s=Sum("points_delta"))["s"] or 0)
+            inv_total = Decimal(str(invoice.total))
+            credited = Decimal(str(credit_note.total))
+            target = int((Decimal(earned) * credited / inv_total).to_integral_value(rounding="ROUND_FLOOR")) if inv_total > 0 else earned
+            want = min(target, earned - already)
+            if want <= 0:
+                return None
+            capped = min(want, m.points_balance)   # cannot go negative; spent points are not clawed back
+            meta = {"credit_note": credit_note.number, "wanted": want}
+            if capped < want:
+                meta["uncovered"] = want - capped   # points already spent before the refund
+            if capped <= 0:
+                return None
+            return reverse(m, points=capped, invoice=invoice, related=entry, employee=user,
+                           reason="pos.return", idempotency_key=f"reverse:{credit_note.number}")
+    except Exception:   # pragma: no cover
+        import logging
+        logging.getLogger("loyalty").exception("reverse_for_return failed for CN %s", credit_note.number)
+        return None

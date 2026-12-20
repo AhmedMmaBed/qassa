@@ -409,7 +409,11 @@
     "loyalty_reservation_mismatch": "الحجز غير متطابق",
     "loyalty_disabled_tenant": "موديول الولاء غير مُفعّل",
     "loyalty_slug_exists": "يوجد برنامج بنفس المُعرّف",
-    "customer_phone_required": "رقم هاتف العميل مطلوب"
+    "customer_phone_required": "رقم هاتف العميل مطلوب",
+    "loyalty_scan_empty": "أدخل بطاقة أو رقم أو هاتف للمسح",
+    "loyalty_earn_empty": "لا توجد نقاط أو أختام للإضافة",
+    "loyalty_adjust_empty": "لا يوجد تعديل",
+    "loyalty_reverse_invalid": "قيمة عكس غير صالحة"
   },
   "svc": {
     "sub": "الخدمات والأسعار التي تظهر في الكاشير والحجز",

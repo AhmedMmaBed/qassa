@@ -206,6 +206,10 @@ urlpatterns = [
     path(api + "loyalty/programs/<int:pk>/publish", rew.ProgramPublishView.as_view()),
     path(api + "loyalty/memberships", rew.MembershipsView.as_view()),
     path(api + "loyalty/memberships/<int:pk>", rew.MembershipDetailView.as_view()),
+    path(api + "loyalty/scan", rew.ScanView.as_view()),
+    path(api + "loyalty/earn", rew.ManualEarnView.as_view()),
+    path(api + "loyalty/redeem", rew.ManualRedeemView.as_view()),
+    path(api + "loyalty/adjust", rew.ManualAdjustView.as_view()),
     path(api + "public/loyalty/card/<str:token>", rew.PublicCardView.as_view()),   # before the slug routes below (must not be shadowed)
     path(api + "public/loyalty/<slug:merchant_slug>/<slug:program_slug>", rew.PublicProgramView.as_view()),
     path(api + "public/loyalty/<slug:merchant_slug>/<slug:program_slug>/join", rew.PublicJoinView.as_view()),

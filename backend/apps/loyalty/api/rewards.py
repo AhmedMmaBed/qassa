@@ -254,3 +254,137 @@ class PublicCardView(PublicView):
         return Response({"program": m.program.name_ar, "kind": m.program.kind, "branding": m.program.branding,
                          "number": m.number, "status": m.status, "points_balance": m.points_balance,
                          "stamps_balance": m.stamps_balance, "tier": m.tier, "recent": recent})
+
+
+# ---------------- staff scanner (Phase 3) ----------------
+def _find_membership(request, *, token="", number="", phone="", membership_id=None):
+    """Resolve a membership within the caller's tenant by id, QR token, number or customer phone. 404 (not a
+    leak) when nothing matches — a scan never confirms whether a phone/number belongs to this salon."""
+    qs = LoyaltyMembership.objects.select_related("customer", "program")
+    if membership_id:
+        return get_object_or_404(qs, pk=membership_id)
+    if token:
+        return get_object_or_404(qs, token=token)
+    if number:
+        return get_object_or_404(qs, number=number)
+    if phone:
+        try:
+            ph = normalize_phone(phone)
+        except Exception:
+            raise DomainError(code="customer_phone_required")
+        return get_object_or_404(qs, customer__phone=ph)
+    raise DomainError(code="loyalty_scan_empty")
+
+
+class ScanIn(serializers.Serializer):
+    token = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    number = serializers.CharField(max_length=24, required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+
+class ScanView(TenantAPIView):
+    """Identify a membership for the POS/staff scanner. Read-only: scanning never earns or redeems (spec §11)."""
+    required_permissions = {"POST": "loyalty.view"}
+
+    @extend_schema(request=ScanIn, responses=dict)
+    def post(self, request):
+        _require_flag(request)
+        s = ScanIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        m = _find_membership(request, token=v.get("token", ""), number=v.get("number", ""), phone=v.get("phone", ""))
+        return Response(_membership_out(m, detail=True))
+
+
+class ManualEarnIn(serializers.Serializer):
+    membership_id = serializers.IntegerField()
+    points = serializers.IntegerField(required=False, default=0, min_value=0)
+    stamps = serializers.IntegerField(required=False, default=0, min_value=0)
+    reason = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True)
+
+
+class ManualEarnView(TenantAPIView):
+    """Authorised manual award (staff scanner). Audited; idempotent by `reference` so a double-tap cannot
+    double-award."""
+    required_permissions = {"POST": "loyalty.earn_rewards"}
+
+    @extend_schema(request=ManualEarnIn, responses=dict)
+    @idempotent
+    def post(self, request):
+        _require_flag(request)
+        s = ManualEarnIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        if v["points"] <= 0 and v["stamps"] <= 0:
+            raise DomainError(code="loyalty_earn_empty")
+        m = _find_membership(request, membership_id=v["membership_id"])
+        key = f"manual-earn:{v['reference'].strip()}" if v.get("reference", "").strip() else ""
+        entry = engine.earn(m, points=v["points"], stamps=v["stamps"], employee=request.user,
+                            reason=v.get("reason", "manual"), idempotency_key=key)
+        _audit_manual(request, "loyalty.manual_earn", m, entry, v)
+        return Response(_membership_out(LoyaltyMembership.objects.get(id=m.id)))
+
+
+class ManualRedeemIn(serializers.Serializer):
+    membership_id = serializers.IntegerField()
+    points = serializers.IntegerField(required=False, default=0, min_value=0)
+    stamps = serializers.IntegerField(required=False, default=0, min_value=0)
+    reason = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True)
+
+
+class ManualRedeemView(TenantAPIView):
+    """Authorised manual redemption. Fails closed on insufficient balance; audited; idempotent by `reference`."""
+    required_permissions = {"POST": "loyalty.redeem_rewards"}
+
+    @extend_schema(request=ManualRedeemIn, responses=dict)
+    @idempotent
+    def post(self, request):
+        _require_flag(request)
+        s = ManualRedeemIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        m = _find_membership(request, membership_id=v["membership_id"])
+        key = f"manual-redeem:{v['reference'].strip()}" if v.get("reference", "").strip() else ""
+        entry = engine.redeem(m, points=v["points"], stamps=v["stamps"], employee=request.user,
+                              reason=v.get("reason", "manual"), idempotency_key=key)
+        _audit_manual(request, "loyalty.manual_redeem", m, entry, v)
+        return Response(_membership_out(LoyaltyMembership.objects.get(id=m.id)))
+
+
+class ManualAdjustIn(serializers.Serializer):
+    membership_id = serializers.IntegerField()
+    points_delta = serializers.IntegerField(required=False, default=0)
+    stamps_delta = serializers.IntegerField(required=False, default=0)
+    reason = serializers.CharField(max_length=200)
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True)
+
+
+class ManualAdjustView(TenantAPIView):
+    """Elevated manual correction (signed delta). Needs loyalty.adjust_balance; reason mandatory; audited."""
+    required_permissions = {"POST": "loyalty.adjust_balance"}
+
+    @extend_schema(request=ManualAdjustIn, responses=dict)
+    @idempotent
+    def post(self, request):
+        _require_flag(request)
+        s = ManualAdjustIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        if not v["reason"].strip():
+            raise DomainError(code="reason_required")
+        m = _find_membership(request, membership_id=v["membership_id"])
+        key = f"manual-adjust:{v['reference'].strip()}" if v.get("reference", "").strip() else ""
+        entry = engine.adjust(m, points_delta=v["points_delta"], stamps_delta=v["stamps_delta"],
+                              employee=request.user, reason=v["reason"].strip(), idempotency_key=key)
+        _audit_manual(request, "loyalty.manual_adjust", m, entry, v)
+        return Response(_membership_out(LoyaltyMembership.objects.get(id=m.id)))
+
+
+def _audit_manual(request, action, membership, entry, payload):
+    from apps.audit.services.log import record as audit
+    audit(action, tenant_id=request.tenant_id, actor=request.user, obj=membership,
+          data={"membership": membership.number, "program_id": membership.program_id,
+                "points": entry.points_delta if entry else 0, "stamps": entry.stamps_delta if entry else 0,
+                "reason": payload.get("reason", "")})

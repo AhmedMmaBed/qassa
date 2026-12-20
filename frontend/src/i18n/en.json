@@ -409,7 +409,11 @@
     "loyalty_reservation_mismatch": "Reservation does not match",
     "loyalty_disabled_tenant": "Loyalty module is not enabled",
     "loyalty_slug_exists": "A program with this slug already exists",
-    "customer_phone_required": "Customer phone is required"
+    "customer_phone_required": "Customer phone is required",
+    "loyalty_scan_empty": "Provide a card, number or phone to scan",
+    "loyalty_earn_empty": "Nothing to award",
+    "loyalty_adjust_empty": "Nothing to adjust",
+    "loyalty_reverse_invalid": "Invalid reversal amount"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

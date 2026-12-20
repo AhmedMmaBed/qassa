@@ -31,9 +31,21 @@ Verification: backend **265 passing** (6 new), `makemigrations --check` clean, O
 
 Verification (backend): 265 → **269 passing**; `makemigrations --check` clean; OpenAPI `--fail-on-warn` clean.
 
-## Phase 3 — POS integration ⬜ TODO
-Customer scan/lookup on checkout; automated earning on finalized paid sales (not on failed/cancelled/refunded);
-redemption with reservation→apply→finalize; refund/cancel reversal; manual staff scanner. Reuse offline queue.
+## Phase 3 — POS integration 🟦 IN PROGRESS (backend done)
+
+| Area | Status | Evidence |
+|------|--------|----------|
+| Automatic earning on finalized **paid** sale | ✅ | `engine.earn_for_invoice()` called from `sales.checkout()` and `sales.collect()` (credit sale earns once settled). Idempotent by `earn:{invoice.number}`; savepoint-isolated so a loyalty fault never rolls back or blocks the sale; only when `rewards_enabled` + a published POINTS program + an active membership exists (else silent no-op). |
+| No earn on failed/credit/no-membership | ✅ | credit sale earns nothing until paid; no membership → no ledger, sale still 201 (`test_loyalty_pos.py`) |
+| Proportional reversal on return/credit note | ✅ | `engine.reverse_for_return()` from `sales.credit_note()`; idempotent by `reverse:{cn.number}`, capped at earned and at current balance (spent points not clawed negative; `uncovered` recorded in metadata) |
+| Staff scanner API | ✅ | `POST /api/v1/loyalty/scan` (read-only identify), `/loyalty/earn`, `/loyalty/redeem`, `/loyalty/adjust` — permissioned, audited, idempotent by `reference` |
+| Permissions | ✅ | cashier/branch_manager earn+redeem (+adjust for branch_manager); adjust/reverse/manage elevated. Catalog + sync migration `tenancy/0014` |
+| Concurrency / double-spend | ✅ | engine `select_for_update` on membership + unique idempotency key (Phase-1 PG tests) |
+| Redemption **in the checkout money flow** (discount applied to invoice) | ⬜ Phase 3b | reserve→apply→finalize across the cart; manual `/redeem` endpoint covers staff-driven redemption today |
+| Staff scanner **UI** (PWA) | ⬜ Phase 3b | backend API complete; mobile-responsive scanner page next |
+| Offline earning queue | ⬜ Phase 3b | reuse existing offline sync; earn events keyed by invoice are already idempotent |
+
+Tests: `tests/test_loyalty_pos.py` (8, real PostgreSQL) — earn-once, no-block-without-membership, credit-sale-on-settle, proportional reversal, scan+earn+redeem+adjust, fail-closed on insufficient, elevated-permission gate, cross-tenant 404.
 
 ## Phase 4 — Digital wallets ⬜ TODO — BLOCKED on external credentials
 Apple Wallet (.pkpass signing: Pass Type ID + signing cert + WWDR + APNs) and Google Wallet (Issuer +
