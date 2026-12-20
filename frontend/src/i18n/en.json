@@ -884,7 +884,8 @@
       "products": "Products",
       "receipts": "Purchases",
       "suppliers": "Suppliers",
-      "moves": "Stock moves"
+      "moves": "Stock moves",
+      "payables": "Payables"
     },
     "k": {
       "retail": "Retail",
@@ -952,7 +953,18 @@
     "pay_later": "Later (on credit)",
     "pay_cash_help": "Taken out of the open shift's expected cash.",
     "pay_transfer_help": "Type the transfer reference.",
-    "pay_later_help": "Stays owed to the supplier; pay it later with “Pay”."
+    "pay_later_help": "Stays owed to the supplier; pay it later with “Pay”.",
+    "payablesRpt": {
+      "title": "Supplier payables (aging)",
+      "notDue": "Not due",
+      "d0_30": "1–30d",
+      "d31_60": "31–60d",
+      "d61_90": "61–90d",
+      "d90": "90d+",
+      "total": "Owed",
+      "grand": "Total owed",
+      "overdue": "{n}d overdue"
+    }
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",
