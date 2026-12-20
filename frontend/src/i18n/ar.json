@@ -399,7 +399,14 @@
     "installments_parts_range": "عدد الأقساط من 2 إلى 24.",
     "installments_date_past": "تاريخ أول قسط لا يمكن أن يكون في الماضي.",
     "installments_none": "لا توجد خطة تقسيط لهذه الفاتورة.",
-    "installments_all_paid": "كل الأقساط مسدَّدة."
+    "installments_all_paid": "كل الأقساط مسدَّدة.",
+    "loyalty_insufficient_balance": "رصيد الولاء غير كافٍ",
+    "loyalty_earn_negative": "قيمة كسب غير صحيحة",
+    "loyalty_bad_entry_type": "نوع حركة ولاء غير صحيح",
+    "loyalty_redeem_negative": "قيمة استبدال غير صحيحة",
+    "loyalty_redeem_empty": "لا يوجد ما يُستبدل",
+    "loyalty_reserve_invalid": "قيمة حجز غير صحيحة",
+    "loyalty_reservation_mismatch": "الحجز غير متطابق"
   },
   "svc": {
     "sub": "الخدمات والأسعار التي تظهر في الكاشير والحجز",

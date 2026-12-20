@@ -399,7 +399,14 @@
     "installments_parts_range": "Choose 2 to 24 instalments.",
     "installments_date_past": "The first instalment can't be in the past.",
     "installments_none": "This invoice has no instalment plan.",
-    "installments_all_paid": "All instalments are paid."
+    "installments_all_paid": "All instalments are paid.",
+    "loyalty_insufficient_balance": "Not enough loyalty balance",
+    "loyalty_earn_negative": "Invalid earn amount",
+    "loyalty_bad_entry_type": "Invalid loyalty entry type",
+    "loyalty_redeem_negative": "Invalid redeem amount",
+    "loyalty_redeem_empty": "Nothing to redeem",
+    "loyalty_reserve_invalid": "Invalid reservation amount",
+    "loyalty_reservation_mismatch": "Reservation does not match"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

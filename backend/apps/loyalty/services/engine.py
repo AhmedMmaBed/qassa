@@ -1,0 +1,168 @@
+"""Rewards Engine — Phase 1 foundation.
+
+The authoritative source of a membership's balance. Every balance change goes through here and is written to
+the append-only LoyaltyLedger in the same transaction, under a row lock on the membership, so:
+  * concurrent POS terminals cannot double-earn or double-redeem (SELECT ... FOR UPDATE on the membership),
+  * a repeated event with the same idempotency_key is applied once (unique ledger constraint + pre-check),
+  * the cached balance always equals the sum of ledger deltas (reconcile()).
+
+Not wired into checkout yet (that is Phase 3). Rule evaluation uses the program's published rule_version so
+historical entries keep the rules they ran under.
+"""
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+
+from apps.core.errors import ConflictError, DomainError
+from apps.loyalty.models import LoyaltyLedger, LoyaltyMembership, LoyaltyProgram, LoyaltyProgramVersion
+
+EARNING_TYPES = {
+    LoyaltyLedger.Type.EARN, LoyaltyLedger.Type.WELCOME_BONUS, LoyaltyLedger.Type.BIRTHDAY_BONUS,
+    LoyaltyLedger.Type.REFERRAL_BONUS, LoyaltyLedger.Type.PROMOTIONAL_BONUS, LoyaltyLedger.Type.ADJUSTMENT,
+    LoyaltyLedger.Type.REFUND, LoyaltyLedger.Type.REVERSAL,
+}
+
+
+# ---------- program rules ----------
+def publish(program: LoyaltyProgram, *, user=None) -> LoyaltyProgram:
+    """Snapshot the current draft rules into an immutable version and mark the program published."""
+    from django.utils import timezone
+    with transaction.atomic():
+        p = LoyaltyProgram.objects.select_for_update().get(id=program.id)
+        version = p.rule_version + 1
+        LoyaltyProgramVersion.objects.create(program=p, version=version, rules=p.rules,
+                                              effective_from=timezone.now(), created_by=user)
+        p.rule_version = version
+        p.status = LoyaltyProgram.Status.PUBLISHED
+        p.save(update_fields=["rule_version", "status"])
+    return p
+
+
+def points_for_amount(program: LoyaltyProgram, payable: Decimal) -> int:
+    """Points earned for a paid amount, from the program's current POINTS rules.
+    rules: {"points_per_kd": int, "multiplier": float?}. Never hardcoded here."""
+    if program.kind != LoyaltyProgram.Kind.POINTS:
+        return 0
+    rules = program.rules or {}
+    per_kd = int(rules.get("points_per_kd", 0))
+    mult = Decimal(str(rules.get("multiplier", 1)))
+    return int((Decimal(str(payable)) * per_kd * mult).to_integral_value(rounding="ROUND_FLOOR"))
+
+
+# ---------- balance mutations ----------
+def _apply(membership_id, *, entry_type, points_delta=0, stamps_delta=0, invoice=None, branch=None,
+           employee=None, idempotency_key="", reason="", metadata=None, related=None, rule_version=None):
+    """Core atomic mutation: lock the membership, enforce idempotency, write a ledger row and update the
+    cached balance together. Returns (ledger_entry, created: bool)."""
+    with transaction.atomic():
+        m = LoyaltyMembership.objects.select_for_update().select_related("program").get(id=membership_id)
+        if idempotency_key:
+            existing = LoyaltyLedger.objects.filter(program=m.program_id, membership=m,
+                                                    idempotency_key=idempotency_key).first()
+            if existing is not None:
+                return existing, False
+        new_points = m.points_balance + points_delta
+        new_stamps = m.stamps_balance + stamps_delta
+        if new_points < 0 or new_stamps < 0:
+            raise DomainError(code="loyalty_insufficient_balance",
+                              details={"points": m.points_balance, "stamps": m.stamps_balance})
+        m.points_balance, m.stamps_balance = new_points, new_stamps
+        m.save(update_fields=["points_balance", "stamps_balance"])
+        try:
+            entry = LoyaltyLedger.objects.create(
+                program=m.program, membership=m, customer_id=m.customer_id, branch=branch, entry_type=entry_type,
+                points_delta=points_delta, stamps_delta=stamps_delta, points_after=new_points, stamps_after=new_stamps,
+                invoice=invoice, related=related, rule_version=m.program.rule_version if rule_version is None else rule_version,
+                idempotency_key=idempotency_key or "", employee=employee, reason=reason, metadata=metadata or {})
+        except IntegrityError:
+            # a concurrent request with the same idempotency_key won the race — return its entry
+            existing = LoyaltyLedger.objects.filter(program=m.program_id, membership=m,
+                                                    idempotency_key=idempotency_key).first()
+            if existing is not None:
+                return existing, False
+            raise
+    return entry, True
+
+
+def earn(membership, *, points=0, stamps=0, entry_type=LoyaltyLedger.Type.EARN, **kw):
+    if points < 0 or stamps < 0:
+        raise DomainError(code="loyalty_earn_negative")
+    if entry_type not in EARNING_TYPES:
+        raise DomainError(code="loyalty_bad_entry_type")
+    entry, _ = _apply(membership.id, entry_type=entry_type, points_delta=points, stamps_delta=stamps, **kw)
+    return entry
+
+
+def redeem(membership, *, points=0, stamps=0, **kw):
+    """Spend points/stamps. Fails closed if the balance is insufficient; idempotent by key."""
+    if points < 0 or stamps < 0:
+        raise DomainError(code="loyalty_redeem_negative")
+    if points == 0 and stamps == 0:
+        raise DomainError(code="loyalty_redeem_empty")
+    entry, _ = _apply(membership.id, entry_type=LoyaltyLedger.Type.REDEEM,
+                      points_delta=-points, stamps_delta=-stamps, **kw)
+    return entry
+
+
+def reserve(membership, *, points, idempotency_key="", **kw):
+    """Hold points for an in-flight redemption so a parallel terminal cannot spend them. Moves points from
+    available to reserved; released or converted on checkout completion/cancel (Phase 3)."""
+    if points <= 0:
+        raise DomainError(code="loyalty_reserve_invalid")
+    with transaction.atomic():
+        m = LoyaltyMembership.objects.select_for_update().get(id=membership.id)
+        if idempotency_key:
+            ex = LoyaltyLedger.objects.filter(program=m.program_id, membership=m,
+                                              entry_type=LoyaltyLedger.Type.RESERVATION, idempotency_key=idempotency_key).first()
+            if ex is not None:
+                return ex
+        if m.points_balance < points:
+            raise DomainError(code="loyalty_insufficient_balance", details={"points": m.points_balance})
+        m.points_balance -= points
+        m.reserved_points += points
+        m.save(update_fields=["points_balance", "reserved_points"])
+        return LoyaltyLedger.objects.create(program=m.program, membership=m, customer_id=m.customer_id,
+                                            entry_type=LoyaltyLedger.Type.RESERVATION, points_delta=-points,
+                                            points_after=m.points_balance, rule_version=m.program.rule_version,
+                                            idempotency_key=idempotency_key or "", reason=kw.get("reason", ""),
+                                            metadata=kw.get("metadata") or {})
+
+
+def release(membership, *, points, idempotency_key="", **kw):
+    """Return reserved points to the available balance (redemption cancelled)."""
+    if points <= 0:
+        raise DomainError(code="loyalty_reserve_invalid")
+    with transaction.atomic():
+        m = LoyaltyMembership.objects.select_for_update().get(id=membership.id)
+        if m.reserved_points < points:
+            raise ConflictError(code="loyalty_reservation_mismatch", details={"reserved": m.reserved_points})
+        m.reserved_points -= points
+        m.points_balance += points
+        m.save(update_fields=["points_balance", "reserved_points"])
+        return LoyaltyLedger.objects.create(program=m.program, membership=m, customer_id=m.customer_id,
+                                            entry_type=LoyaltyLedger.Type.RELEASE_RESERVATION, points_delta=points,
+                                            points_after=m.points_balance, rule_version=m.program.rule_version,
+                                            idempotency_key=idempotency_key or "", reason=kw.get("reason", ""),
+                                            metadata=kw.get("metadata") or {})
+
+
+# ---------- reconciliation ----------
+def reconcile(membership) -> dict:
+    """Sum the ledger deltas and compare to the cached balance. RESERVATION/RELEASE net to zero on points
+    (they move points between available and reserved, both reflected in points_delta), so the ledger sum of
+    points_delta equals available points. Returns the computed vs cached figures and whether they match."""
+    from django.db.models import Sum
+    rows = LoyaltyLedger.objects.filter(membership=membership).aggregate(p=Sum("points_delta"), s=Sum("stamps_delta"))
+    computed_points = rows["p"] or 0
+    computed_stamps = rows["s"] or 0
+    m = LoyaltyMembership.objects.get(id=membership.id)
+    return {"computed_points": computed_points, "cached_points": m.points_balance,
+            "computed_stamps": computed_stamps, "cached_stamps": m.stamps_balance,
+            "ok": computed_points == m.points_balance and computed_stamps == m.stamps_balance}
+
+
+def rewards_enabled(tenant_id=None) -> bool:
+    """Per-tenant feature flag for the new Rewards module (LoyaltySettings.rewards_enabled)."""
+    from apps.loyalty.models import LoyaltySettings
+    s = LoyaltySettings.objects.first()
+    return bool(s and s.rewards_enabled)

@@ -44,6 +44,14 @@ PERMISSIONS = {
     "qayd.submission.record": "Record Qayd submission, receipt and result",
     "data.export": "Export data",
     "audit.view": "View the audit log",
+
+    # Loyalty & Rewards (الولاء والمكافآت)
+    "loyalty.view": "View loyalty programs, memberships and reports",
+    "loyalty.manage_programs": "Create, edit and publish loyalty programs and cards",
+    "loyalty.earn_rewards": "Record earned points/stamps at the POS",
+    "loyalty.redeem_rewards": "Redeem rewards at the POS",
+    "loyalty.adjust_balance": "Manually adjust a membership balance (audited)",
+    "loyalty.reverse_transaction": "Reverse a loyalty transaction",
 }
 
 ALL = set(PERMISSIONS)
