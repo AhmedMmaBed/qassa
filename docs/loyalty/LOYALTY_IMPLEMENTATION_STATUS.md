@@ -16,9 +16,20 @@ Living status of the phased build. Updated as phases land.
 
 Verification: backend **265 passing** (6 new), `makemigrations --check` clean, OpenAPI `--fail-on-warn` clean.
 
-## Phase 2 — Merchant management ⬜ TODO
-Programs CRUD API + dashboard; card designer; customer enrollment page (`/loyalty/join/...`) with restricted
-public schema; membership management; enrollment QR; **web wallet card** (works with no wallet credentials).
+## Phase 2 — Merchant management 🟦 IN PROGRESS (backend done)
+| Item | Status | Evidence |
+|---|---|---|
+| Programs API (list/create/update/**publish**) | ✅ | `apps/loyalty/api/rewards.py`, `GET/POST /api/v1/loyalty/programs`, `/programs/{id}`, `/programs/{id}/publish` |
+| Membership management (list/enrol/detail) | ✅ | `/api/v1/loyalty/memberships[/{id}]`; reuses an existing customer by phone, dup-safe |
+| Public enrollment (restricted schema) | ✅ | `GET /api/v1/public/loyalty/{merchant}/{program}` (preview, no PII), `POST …/join` (accept-terms, no data leak) |
+| Web wallet card (no wallet creds needed) | ✅ | `GET /api/v1/public/loyalty/card/{token}` — card state only, opaque token, no PII |
+| Feature-flag gating + rate-limited public endpoints | ✅ | `_require_flag`, `ScopedRateThrottle` |
+| Tests | ✅ | `tests/test_loyalty_api.py` (4): create/publish/enrol + dedupe, public enrol + web card + 404s, flag-off hides public |
+| Dashboard UI (programs tab + enrollment link) | 🟦 next | extends existing `pages/Loyalty.tsx` |
+| Visual card designer | ⬜ Phase 2b | — |
+| Enrollment QR image download (PNG/SVG/PDF) | ⬜ Phase 2b | join URL available; QR rendering next |
+
+Verification (backend): 265 → **269 passing**; `makemigrations --check` clean; OpenAPI `--fail-on-warn` clean.
 
 ## Phase 3 — POS integration ⬜ TODO
 Customer scan/lookup on checkout; automated earning on finalized paid sales (not on failed/cancelled/refunded);

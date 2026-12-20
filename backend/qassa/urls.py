@@ -16,6 +16,7 @@ from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
+from apps.loyalty.api import rewards as rew
 from apps.core.api_import import ImportView
 from apps.payments.api import views as pay
 from apps.notifications.api.feedback import FeedbackListView, PublicFeedbackView
@@ -199,6 +200,15 @@ urlpatterns = [
     path(api + "loyalty/coupons", loy.CouponsView.as_view()),
     path(api + "loyalty/coupons/<int:pk>", loy.CouponDetailView.as_view()),
     path(api + "customers/<int:pk>/wallet", loy.CustomerWalletView.as_view()),
+    # Loyalty & Rewards (Phase 2): merchant programs/memberships + public enrollment + web card
+    path(api + "loyalty/programs", rew.ProgramsView.as_view()),
+    path(api + "loyalty/programs/<int:pk>", rew.ProgramDetailView.as_view()),
+    path(api + "loyalty/programs/<int:pk>/publish", rew.ProgramPublishView.as_view()),
+    path(api + "loyalty/memberships", rew.MembershipsView.as_view()),
+    path(api + "loyalty/memberships/<int:pk>", rew.MembershipDetailView.as_view()),
+    path(api + "public/loyalty/card/<str:token>", rew.PublicCardView.as_view()),   # before the slug routes below (must not be shadowed)
+    path(api + "public/loyalty/<slug:merchant_slug>/<slug:program_slug>", rew.PublicProgramView.as_view()),
+    path(api + "public/loyalty/<slug:merchant_slug>/<slug:program_slug>/join", rew.PublicJoinView.as_view()),
     path(api + "commissions", stf.CommissionsView.as_view()),
     path(api + "staff/<int:pk>/payout", stf.CommissionPayoutView.as_view()),
     path(api + "staff/tips", stf.TipsView.as_view()),

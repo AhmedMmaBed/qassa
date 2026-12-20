@@ -162,7 +162,11 @@ def reconcile(membership) -> dict:
 
 
 def rewards_enabled(tenant_id=None) -> bool:
-    """Per-tenant feature flag for the new Rewards module (LoyaltySettings.rewards_enabled)."""
+    """Per-tenant feature flag for the new Rewards module (LoyaltySettings.rewards_enabled). Works with or
+    without an active tenant context: pass tenant_id to query unscoped (e.g. from public endpoints)."""
     from apps.loyalty.models import LoyaltySettings
-    s = LoyaltySettings.objects.first()
+    if tenant_id is not None:
+        s = LoyaltySettings.unscoped.filter(tenant_id=tenant_id).first()
+    else:
+        s = LoyaltySettings.objects.first()
     return bool(s and s.rewards_enabled)

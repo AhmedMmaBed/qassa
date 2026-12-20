@@ -1,0 +1,256 @@
+"""Loyalty & Rewards — Phase 2 API: merchant program/membership management, restricted public enrollment,
+and the public web-card. Gated by the per-tenant feature flag (LoyaltySettings.rewards_enabled).
+
+Public endpoints never reveal existing customer data and never, by the membership token alone, expose PII:
+the web card shows only non-personal card state (balances, program, membership number)."""
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers, status
+from rest_framework.generics import get_object_or_404
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.errors import DomainError
+from apps.core.services.infra import idempotent
+from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+from apps.customers.models import Customer
+from apps.customers.services.phone import normalize_phone
+from apps.loyalty.models import LoyaltyLedger, LoyaltyMembership, LoyaltyProgram
+from apps.loyalty.services import engine
+from apps.tenancy.api.base import TenantAPIView
+from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Tenant
+
+
+def _require_flag(request):
+    if not engine.rewards_enabled(request.tenant_id):
+        raise DomainError(code="loyalty_disabled_tenant", message="Loyalty module not enabled", details={})
+
+
+# ---------------- merchant ----------------
+class ProgramSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LoyaltyProgram
+        fields = ["id", "kind", "name_ar", "name_en", "slug", "status", "rules", "rule_version", "branding", "is_active"]
+        read_only_fields = ["status", "rule_version"]
+        validators = []
+
+
+class ProgramsView(TenantAPIView):
+    required_permissions = {"GET": "loyalty.view", "POST": "loyalty.manage_programs"}
+
+    @extend_schema(responses=ProgramSerializer(many=True))
+    def get(self, request):
+        _require_flag(request)
+        return Response(ProgramSerializer(LoyaltyProgram.objects.order_by("-is_active", "name_ar"), many=True).data)
+
+    @extend_schema(request=ProgramSerializer, responses={201: ProgramSerializer})
+    def post(self, request):
+        _require_flag(request)
+        s = ProgramSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        from django.db import IntegrityError, transaction
+        try:
+            with transaction.atomic():
+                p = s.save()
+        except IntegrityError:
+            raise DomainError(code="loyalty_slug_exists")
+        return Response(ProgramSerializer(p).data, status=status.HTTP_201_CREATED)
+
+
+class ProgramDetailView(TenantAPIView):
+    required_permissions = {"PATCH": "loyalty.manage_programs"}
+
+    @extend_schema(request=ProgramSerializer, responses=ProgramSerializer)
+    def patch(self, request, pk):
+        _require_flag(request)
+        p = get_object_or_404(LoyaltyProgram.objects.all(), pk=pk)
+        s = ProgramSerializer(p, data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(ProgramSerializer(p).data)
+
+
+class ProgramPublishView(TenantAPIView):
+    required_permissions = {"POST": "loyalty.manage_programs"}
+
+    @extend_schema(request=None, responses=ProgramSerializer)
+    def post(self, request, pk):
+        _require_flag(request)
+        p = get_object_or_404(LoyaltyProgram.objects.all(), pk=pk)
+        engine.publish(p, user=request.user)
+        return Response(ProgramSerializer(LoyaltyProgram.objects.get(id=p.id)).data)
+
+
+class EnrollIn(serializers.Serializer):
+    program_id = serializers.IntegerField()
+    customer_id = serializers.IntegerField(required=False, allow_null=True)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    full_name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+
+
+class MembershipsView(TenantAPIView):
+    """List memberships of a program, or enrol a customer (staff/POS). Reuses an existing customer by phone."""
+    required_permissions = {"GET": "loyalty.view", "POST": "loyalty.earn_rewards"}
+
+    @extend_schema(operation_id="loyalty_memberships_list",
+                   parameters=[OpenApiParameter("program_id", int, required=True)], responses=dict)
+    def get(self, request):
+        _require_flag(request)
+        qs = LoyaltyMembership.objects.filter(program_id=request.query_params["program_id"]).select_related("customer")[:200]
+        return Response([_membership_out(m) for m in qs])
+
+    @extend_schema(request=EnrollIn, responses={201: dict})
+    @idempotent
+    def post(self, request):
+        _require_flag(request)
+        s = EnrollIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        program = get_object_or_404(LoyaltyProgram.objects.all(), pk=v["program_id"])
+        customer = _resolve_customer(v.get("customer_id"), v.get("phone"), v.get("full_name"))
+        m, _ = _enroll(program, customer)
+        return Response(_membership_out(m), status=status.HTTP_201_CREATED)
+
+
+class MembershipDetailView(TenantAPIView):
+    required_permissions = {"GET": "loyalty.view"}
+
+    @extend_schema(operation_id="loyalty_membership_detail", responses=dict)
+    def get(self, request, pk):
+        _require_flag(request)
+        m = get_object_or_404(LoyaltyMembership.objects.select_related("customer", "program"), pk=pk)
+        return Response(_membership_out(m, detail=True))
+
+
+def _resolve_customer(customer_id, phone, full_name):
+    if customer_id:
+        return get_object_or_404(Customer.objects.all(), pk=customer_id)
+    if not phone:
+        raise DomainError(code="customer_phone_required")
+    ph = normalize_phone(phone)
+    c = Customer.objects.filter(phone=ph).first()
+    if c is None:
+        c = Customer.objects.create(full_name=(full_name or "").strip() or ph, phone=ph)
+    return c
+
+
+def _enroll(program, customer):
+    """Create the membership if the customer is not already enrolled in this program (dup-safe)."""
+    from django.db import IntegrityError, transaction
+    try:
+        with transaction.atomic():
+            m = LoyaltyMembership.objects.create(program=program, customer=customer)
+            return m, True
+    except IntegrityError:
+        return LoyaltyMembership.objects.get(program=program, customer=customer), False
+
+
+def _membership_out(m, detail=False):
+    out = {"id": m.id, "number": m.number, "token": m.token, "status": m.status, "program_id": m.program_id,
+           "points_balance": m.points_balance, "reserved_points": m.reserved_points, "stamps_balance": m.stamps_balance,
+           "tier": m.tier, "customer": {"id": m.customer_id, "name": m.customer.full_name, "phone": m.customer.phone}}
+    if detail:
+        out["ledger"] = [{"type": e.entry_type, "points": e.points_delta, "stamps": e.stamps_delta,
+                          "points_after": e.points_after, "reason": e.reason, "at": e.created_at}
+                         for e in m.ledger.order_by("-id")[:50]]
+    return out
+
+
+# ---------------- public (unauthenticated, restricted schema) ----------------
+class PublicView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "public"
+
+
+def _resolve_public_program(request, merchant_slug, program_slug):
+    """Tenant by slug (or the company host it was reached on), then the published program. Suspended salons
+    and unknown/unpublished programs 404 with no hint. Returns (tenant, program)."""
+    from django.http import Http404
+    tenant = Tenant.objects.exclude(status=Tenant.Status.SUSPENDED).filter(slug=merchant_slug).first()
+    if tenant is None:
+        raise Http404
+    if getattr(request, "domain_tenant_id", None) and request.domain_tenant_id != tenant.id:
+        raise Http404  # a company host can only serve its own salon
+    with tenant_context(tenant.id):
+        program = LoyaltyProgram.objects.filter(slug=program_slug, status=LoyaltyProgram.Status.PUBLISHED,
+                                                is_active=True).first()
+    if program is None or not engine.rewards_enabled(tenant.id):
+        raise Http404
+    return tenant, program
+
+
+class PublicProgramView(PublicView):
+    """Restricted public preview of a program for the enrollment page — merchant + program branding only."""
+    @extend_schema(responses=dict)
+    def get(self, request, merchant_slug, program_slug):
+        tenant, program = _resolve_public_program(request, merchant_slug, program_slug)
+        return Response({"merchant": tenant.name, "merchant_slug": tenant.slug, "program_slug": program.slug,
+                         "kind": program.kind, "name_ar": program.name_ar, "name_en": program.name_en,
+                         "branding": program.branding, "rules_public": _public_rules(program)})
+
+
+def _public_rules(program):
+    r = program.rules or {}
+    if program.kind == LoyaltyProgram.Kind.POINTS:
+        return {"points_per_kd": r.get("points_per_kd")}
+    if program.kind == LoyaltyProgram.Kind.STAMP:
+        return {"stamps_target": r.get("stamps_target")}
+    return {}
+
+
+class PublicJoinIn(serializers.Serializer):
+    full_name = serializers.CharField(max_length=120)
+    phone = serializers.CharField(max_length=20)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    accept_terms = serializers.BooleanField()
+    marketing_opt_in = serializers.BooleanField(required=False, default=False)
+
+    def validate_phone(self, v):
+        try:
+            return normalize_phone(v)
+        except Exception:
+            raise serializers.ValidationError("phone_invalid")
+
+    def validate_accept_terms(self, v):
+        if not v:
+            raise serializers.ValidationError("terms_required")
+        return v
+
+
+class PublicJoinView(PublicView):
+    """Public self-enrollment. Reuses an existing customer by phone without revealing whether one existed;
+    returns only the new membership's card token/number (never prior customer data)."""
+    @extend_schema(request=PublicJoinIn, responses={201: dict})
+    def post(self, request, merchant_slug, program_slug):
+        tenant, program = _resolve_public_program(request, merchant_slug, program_slug)
+        s = PublicJoinIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        with tenant_context(tenant.id):
+            c = Customer.objects.filter(phone=v["phone"]).first()
+            if c is None:
+                c = Customer.objects.create(full_name=v["full_name"].strip(), phone=v["phone"],
+                                            email=v.get("email", ""), marketing_opt_in=bool(v.get("marketing_opt_in")))
+            m, _created = _enroll(program, c)
+            return Response({"token": m.token, "number": m.number, "program": program.name_ar,
+                             "merchant": tenant.name}, status=status.HTTP_201_CREATED)
+
+
+class PublicCardView(PublicView):
+    """Public web card by opaque token. Shows card STATE only (balances, program, number) — no personal data,
+    so the token alone is not a key to the customer's identity (spec §10/§11)."""
+    @extend_schema(responses=dict)
+    def get(self, request, token):
+        from django.http import Http404
+        m = LoyaltyMembership.unscoped.select_related("program", "tenant").filter(token=token).first()
+        if m is None or not engine.rewards_enabled(m.tenant_id):
+            raise Http404
+        with tenant_context(m.tenant_id):
+            recent = [{"type": e.entry_type, "points": e.points_delta, "stamps": e.stamps_delta, "at": e.created_at}
+                      for e in m.ledger.filter(entry_type__in=["earn", "redeem", "welcome_bonus", "birthday_bonus"]).order_by("-id")[:10]]
+        return Response({"program": m.program.name_ar, "kind": m.program.kind, "branding": m.program.branding,
+                         "number": m.number, "status": m.status, "points_balance": m.points_balance,
+                         "stamps_balance": m.stamps_balance, "tier": m.tier, "recent": recent})

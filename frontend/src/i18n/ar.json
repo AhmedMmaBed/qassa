@@ -406,7 +406,10 @@
     "loyalty_redeem_negative": "قيمة استبدال غير صحيحة",
     "loyalty_redeem_empty": "لا يوجد ما يُستبدل",
     "loyalty_reserve_invalid": "قيمة حجز غير صحيحة",
-    "loyalty_reservation_mismatch": "الحجز غير متطابق"
+    "loyalty_reservation_mismatch": "الحجز غير متطابق",
+    "loyalty_disabled_tenant": "موديول الولاء غير مُفعّل",
+    "loyalty_slug_exists": "يوجد برنامج بنفس المُعرّف",
+    "customer_phone_required": "رقم هاتف العميل مطلوب"
   },
   "svc": {
     "sub": "الخدمات والأسعار التي تظهر في الكاشير والحجز",
