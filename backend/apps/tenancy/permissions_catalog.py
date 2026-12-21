@@ -44,6 +44,14 @@ PERMISSIONS = {
     "qayd.submission.record": "Record Qayd submission, receipt and result",
     "data.export": "Export data",
     "audit.view": "View the audit log",
+
+    # Loyalty & Rewards (الولاء والمكافآت)
+    "loyalty.view": "View loyalty programs, memberships and reports",
+    "loyalty.manage_programs": "Create, edit and publish loyalty programs and cards",
+    "loyalty.earn_rewards": "Record earned points/stamps at the POS",
+    "loyalty.redeem_rewards": "Redeem rewards at the POS",
+    "loyalty.adjust_balance": "Manually adjust a membership balance (audited)",
+    "loyalty.reverse_transaction": "Reverse a loyalty transaction",
 }
 
 ALL = set(PERMISSIONS)
@@ -57,11 +65,13 @@ ROLE_TEMPLATES = {
         "org.view", "catalog.view", "staff.view", "customers.view", "customers.manage",
         "booking.view", "booking.manage", "pos.invoices.view", "inventory.view",
         "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return",
-        "cash.session.open", "cash.variance.approve", "commission.view.all", "data.export"}},
+        "cash.session.open", "cash.variance.approve", "commission.view.all", "data.export",
+        "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards", "loyalty.adjust_balance"}},
     "cashier": {"name_ar": "كاشير واستقبال", "name_en": "Cashier / reception", "permissions": {
         "catalog.view", "staff.view", "customers.view", "customers.manage",
         "booking.view", "booking.manage", "pos.invoices.view", "inventory.view",
-        "pos.sell", "pos.discount.line", "cash.session.open"}},
+        "pos.sell", "pos.discount.line", "cash.session.open",
+        "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards"}},
     "service_provider": {"name_ar": "مقدم خدمة", "name_en": "Service provider", "permissions": {"catalog.view", "booking.view"}},
     "inventory_officer": {"name_ar": "مسؤول المخزون", "name_en": "Inventory officer", "permissions": {
         "inventory.adjust", "inventory.view", "inventory.purchase", "org.view", "catalog.view"}},

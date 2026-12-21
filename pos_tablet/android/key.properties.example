@@ -1,0 +1,9 @@
+# Copy to pos_tablet/android/key.properties on the build machine / CI (NEVER commit the real file).
+# Generate a release keystore once:
+#   keytool -genkey -v -keystore ~/qassa-pos-release.jks -keyalg RSA -keysize 2048 \
+#           -validity 10000 -alias qassa-pos
+# Keep the .jks and these passwords safe and backed up: lose them and you cannot ship a signed update.
+storeFile=/absolute/path/to/qassa-pos-release.jks
+storePassword=CHANGE_ME
+keyAlias=qassa-pos
+keyPassword=CHANGE_ME

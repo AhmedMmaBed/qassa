@@ -1,0 +1,34 @@
+# Build context for deploy/backend.Dockerfile and deploy/web.Dockerfile is the repo root.
+# Keep the context small and keep secrets, dev artifacts and unrelated apps out of image layers.
+.git
+.github
+.gitignore
+**/.env
+**/.env.*
+*.env
+**/__pycache__
+**/*.pyc
+**/.venv
+**/venv
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/node_modules
+frontend/dist
+**/.dart_tool
+**/build
+# Unrelated to the server/web images:
+mobile
+pos_tablet
+docs
+# Never ship generated bundles, keys, local db, scanner output or temp files:
+*.bundle
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+*.sqlite3
+*.log
+sbom*.json
+trivy*.json

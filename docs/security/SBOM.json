@@ -1,0 +1,9 @@
+{
+  "bomFormat": "CycloneDX-index",
+  "note": "Qassa SBOM is split per ecosystem; both are CycloneDX JSON.",
+  "components": [
+    { "ecosystem": "python",  "file": "SBOM-python.json",  "generator": "cyclonedx-py" },
+    { "ecosystem": "npm",      "file": "SBOM-frontend.json", "generator": "npm sbom --sbom-format cyclonedx" }
+  ],
+  "flutter": "not generated here (no Dart SDK); run 'dart pub deps --json' in CI"
+}

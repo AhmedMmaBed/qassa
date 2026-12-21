@@ -117,6 +117,57 @@ def bill_balance(bill) -> Decimal:
     return money(bill.amount - (bill.payments.aggregate(s=Sum("amount"))["s"] or 0))
 
 
+def payables(as_of=None) -> dict:
+    """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open
+    bill is. A bill's age is measured from its due_date (or its bill_date when no due date is set) relative
+    to `as_of` (today by default). Tenant-scoped through the default managers."""
+    from collections import defaultdict
+    today = as_of or business_date()
+    paid = dict(SupplierPayment.objects.values_list("bill_id").annotate(s=Sum("amount")).values_list("bill_id", "s"))
+    bills = (SupplierBill.objects.select_related("receipt__supplier")
+             .order_by("receipt__supplier__name", "bill_date"))
+    BUCKETS = ("not_due", "d0_30", "d31_60", "d61_90", "d90_plus")
+    by_sup = {}
+    totals = {b: Decimal("0") for b in BUCKETS}
+    grand = Decimal("0")
+    for bill in bills:
+        bal = money(bill.amount - (paid.get(bill.id) or 0))
+        if bal <= 0:
+            continue
+        due = bill.due_date or bill.bill_date
+        overdue = (today - due).days          # >0 = overdue, <=0 = not yet due
+        if overdue <= 0:
+            bucket = "not_due"
+        elif overdue <= 30:
+            bucket = "d0_30"
+        elif overdue <= 60:
+            bucket = "d31_60"
+        elif overdue <= 90:
+            bucket = "d61_90"
+        else:
+            bucket = "d90_plus"
+        sup = bill.receipt.supplier
+        row = by_sup.get(sup.id)
+        if row is None:
+            row = by_sup[sup.id] = {"supplier_id": sup.id, "supplier": sup.name, "phone": sup.phone,
+                                    "total": Decimal("0"), "buckets": {b: Decimal("0") for b in BUCKETS}, "bills": []}
+        row["total"] += bal
+        row["buckets"][bucket] += bal
+        row["bills"].append({"bill_id": bill.id, "receipt_id": bill.receipt_id, "number": bill.receipt.number,
+                             "supplier_ref": bill.supplier_ref, "bill_date": bill.bill_date.isoformat(),
+                             "due_date": bill.due_date.isoformat() if bill.due_date else None,
+                             "amount": str(bill.amount), "balance": str(bal),
+                             "overdue_days": overdue if overdue > 0 else 0, "bucket": bucket})
+        totals[bucket] += bal
+        grand += bal
+    suppliers = sorted(by_sup.values(), key=lambda r: r["total"], reverse=True)
+    for r in suppliers:
+        r["total"] = str(money(r["total"]))
+        r["buckets"] = {b: str(money(v)) for b, v in r["buckets"].items()}
+    return {"as_of": today.isoformat(), "suppliers": suppliers,
+            "totals": {b: str(money(v)) for b, v in totals.items()}, "grand_total": str(money(grand))}
+
+
 def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer") -> SupplierPayment:
     """Pay a supplier bill: by transfer (with a reference) or in cash from the branch's open drawer
     (the drawer's expected cash goes down by the same amount, so the count still balances)."""

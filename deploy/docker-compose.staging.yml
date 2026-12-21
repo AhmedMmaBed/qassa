@@ -1,0 +1,112 @@
+# Isolated STAGING stack for Qassa (Phase 2 of production acceptance). Standalone — does not touch the
+# production compose. Same images and container hardening as production, but with staging-safe defaults:
+# OTP echo on, WhatsApp disabled, KlickPay pointed at its STAGING sandbox, independent volumes, and
+# synthetic data. NEVER put production secrets or production data here. Deploy as a SEPARATE Coolify
+# resource/project (own domain, own DB/volumes), not alongside production.
+#
+# Owner deploy (Coolify): new resource → Docker Compose → this file → set the env below (staging values
+# only) → attach a staging domain → deploy. See docs/security/PRODUCTION_DEPLOYMENT_RUNBOOK.md §staging.
+x-logging: &logging
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  db:
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+    environment:
+      POSTGRES_DB: qassa
+      POSTGRES_USER: qassa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?staging db password}
+    volumes: [pgdata_staging:/var/lib/postgresql/data]   # independent from production
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U qassa"], interval: 5s, retries: 20 }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    pids_limit: 512
+    networks: [internal]
+    mem_limit: 1g
+    <<: *logging
+  redis:
+    image: redis:7@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+    read_only: true
+    tmpfs: ["/data"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID]
+    pids_limit: 256
+    networks: [internal]
+    mem_limit: 512m
+    <<: *logging
+  backend:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    volumes: [media_staging:/data/media]
+    # seed synthetic tenants on staging (SEED_PASSWORD set), then run the server
+    command: sh -c "python manage.py migrate --noinput && python manage.py add_subdomains && if [ -n \"$$SEED_PASSWORD\" ]; then python manage.py seed_dev; fi && python manage.py e2e_users && exec gunicorn qassa.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --graceful-timeout 30 --access-logfile -"
+    environment: &env
+      QASSA_ENV: staging
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?staging-only key, never the production key}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?},localhost
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?}
+      DJANGO_BEHIND_TLS_PROXY: "1"
+      TRUSTED_PROXY_COUNT: "2"
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      REDIS_URL: redis://redis:6379/1
+      QASSA_TENANT_BASE_DOMAIN: ${QASSA_TENANT_BASE_DOMAIN:?staging base domain}
+      QASSA_PUBLIC_ADMIN_URL: ${QASSA_PUBLIC_ADMIN_URL:?}
+      QASSA_MEDIA_ROOT: /data/media
+      # --- staging-safe: no real outbound integrations ---
+      KLICKPAY_STAGING_URL: ${KLICKPAY_STAGING_URL:-https://api.staging.klick-pay.com/v3}
+      KLICKPAY_PRODUCTION_URL: ""                       # never call production KlickPay from staging
+      QASSA_WHATSAPP_ADAPTER: ${QASSA_WHATSAPP_ADAPTER:-disabled}   # no real WhatsApp
+      QASSA_OTP_ECHO: "1"                               # staging only: OTP returned in the response for tests
+      SEED_PASSWORD: ${SEED_PASSWORD:-Seed-Pass-2026!}  # synthetic seed data on staging only
+      E2E_PASSWORD: ${E2E_PASSWORD:-E2e-Pass-2026!}     # synthetic test accounts on staging only
+      COOLIFY_API_URL: ""
+      COOLIFY_API_TOKEN: ""
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/version')"], interval: 10s, retries: 10, start_period: 90s }
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    networks: [default, internal]
+    mem_limit: 1g
+    <<: *logging
+  worker:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    volumes: [media_staging:/data/media]
+    command: celery -A qassa worker -B -l info --schedule=/tmp/celerybeat-schedule
+    environment: *env
+    depends_on: { backend: { condition: service_healthy } }
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    networks: [internal]
+    mem_limit: 1g
+    <<: *logging
+  web:
+    build: { context: .., dockerfile: deploy/web.Dockerfile }
+    environment:
+      PLATFORM_HOST: ${PLATFORM_HOST:?staging platform host, e.g. staging.kuw1.com}
+      NGINX_ENVSUBST_FILTER: PLATFORM_HOST
+    depends_on: { backend: { condition: service_healthy } }
+    read_only: true
+    tmpfs: ["/var/cache/nginx", "/var/run", "/tmp", "/etc/nginx/conf.d"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    pids_limit: 256
+    networks: [default]
+    mem_limit: 256m
+    <<: *logging
+networks:
+  default:
+  internal: { internal: true }
+volumes:
+  pgdata_staging:
+  media_staging:

@@ -1,10 +1,15 @@
 """Opening a salon's KlickPay merchant account through the platform (we act as KlickPay's agent): the salon uploads
 the documents, the platform accepts or rejects each one with a note, then enters the credentials KlickPay issued."""
+import secrets
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core.errors import DomainError
-from apps.payments.models import GatewayAccount, KycDocument, KycDocumentType
+from apps.payments.models import GatewayAccount, KycAccessLink, KycDocument, KycDocumentType
+
+OFFICER_TTL = timedelta(hours=48)   # F5: identity-document grants expire fast (was a 7-day signed URL)
 
 ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_BYTES = 8 * 1024 * 1024
@@ -54,6 +59,9 @@ def upload(doc_type_id, f, user) -> KycDocument:
         raise DomainError(code="kyc_file_type")
     if f.size > MAX_BYTES:
         raise DomainError(code="kyc_file_too_big")
+    # Trust the bytes, not the extension: a file renamed to .pdf whose content is HTML/script is rejected here.
+    from apps.core.files import validate_upload
+    validate_upload(f, ALLOWED)
     with transaction.atomic():
         KycDocument.objects.filter(doc_type=t, is_current=True).update(is_current=False)
         doc = KycDocument.objects.create(doc_type=t, file=f, original_name=f.name[:200], uploaded_by=user)
@@ -108,5 +116,49 @@ def contract_ok(acc) -> bool:
 def officer_message(acc, tenant, links) -> str:
     lines = [f"طلب فتح حساب KlickPay — {tenant.name} ({tenant.slug})", ""]
     lines += [f"• {name}: {url}" for name, url in links]
-    lines += ["", "الروابط صالحة لمدة 7 أيام."]
+    lines += ["", "الروابط صالحة لمدة 48 ساعة."]
     return "\n".join(lines)
+
+
+# ---------- officer access links (F5) ----------
+def mint_officer_links(acc, by) -> list[tuple[str, KycAccessLink]]:
+    """Revoke any still-live grants for this salon and mint one fresh, revocable 48h grant per current,
+    non-rejected document. Re-sending therefore supersedes old links (they stop working at once)."""
+    now = timezone.now()
+    with transaction.atomic():
+        KycAccessLink.objects.filter(revoked_at__isnull=True, expires_at__gt=now).update(revoked_at=now)
+        out = []
+        for t, d in checklist(acc):
+            if d is None or d.status == KycDocument.Status.REJECTED:
+                continue
+            link = KycAccessLink.objects.create(token=secrets.token_urlsafe(32), doc=d, created_by=by,
+                                                expires_at=now + OFFICER_TTL)
+            out.append((t.name_ar, link))
+    return out
+
+
+def resolve_link(token: str) -> KycAccessLink | None:
+    """The grant for a token if it is live (exists, not revoked, not expired). Unscoped: the officer has
+    no tenant context, but the grant itself names the document and its tenant."""
+    link = (KycAccessLink.unscoped.select_related("doc").filter(token=token).first()) if token else None
+    if link is None or not link.is_live(timezone.now()):
+        return None
+    return link
+
+
+def consume_link(link: KycAccessLink) -> KycDocument | None:
+    """Record a genuine (confirmed) opening and return the still-current document, atomically. Returns None
+    if the grant was revoked/expired between the page and the confirmation, or the document was superseded."""
+    now = timezone.now()
+    with transaction.atomic():
+        locked = KycAccessLink.unscoped.select_for_update().select_related("doc").filter(id=link.id).first()
+        if locked is None or not locked.is_live(now):
+            return None
+        doc = locked.doc
+        if not doc.is_current:
+            return None
+        locked.views += 1
+        if locked.confirmed_at is None:
+            locked.confirmed_at = now
+        locked.save(update_fields=["views", "confirmed_at"])
+        return doc

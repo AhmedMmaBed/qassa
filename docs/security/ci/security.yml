@@ -1,0 +1,49 @@
+# Qassa security CI — copy to .github/workflows/security.yml to enable.
+# Adds dependency, static, secret and SBOM gates. Least-privilege token; pin third-party actions to SHAs before relying on them.
+name: Security
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python-deps:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt
+  js-deps:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install semgrep bandit
+      - run: semgrep --config auto --error backend
+      - run: bandit -r backend/apps backend/qassa -ll
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2   # pin to a commit SHA in production
+  flutter-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+      - run: (cd mobile && dart pub get && dart pub audit) || true
+      - run: (cd pos_tablet && dart pub get && dart pub audit) || true

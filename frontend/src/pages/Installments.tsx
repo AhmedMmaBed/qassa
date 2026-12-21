@@ -14,7 +14,7 @@ import { safeFils } from './POS'
 
 export default function Installments() {
   const { t, i18n } = useTranslation()
-  const lang = i18n.language
+  const lang = i18n.language as 'ar' | 'en'
   const toast = useToast()
   const { branch } = useBranch()
   const [show, setShow] = useState<'late' | 'open' | 'all'>('open')

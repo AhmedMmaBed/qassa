@@ -16,15 +16,30 @@ def refundable(op) -> "money":
     return money(op.amount - done)
 
 
-def request(op, amount, *, reason, user=None) -> OnlineRefund:
+def request(op, amount, *, reason, user=None, idempotency_key="") -> OnlineRefund:
+    """Reserve and send a refund. Concurrency-safe: the payment row is locked while we re-check the
+    refundable balance and write the reservation row, so parallel partial refunds (and double-clicks)
+    can never together exceed the original payment. The external gateway call happens AFTER the lock
+    is released, so a DB row lock is never held across network I/O."""
     amount = money(amount)
-    if op.status != OnlinePayment.Status.PAID:
-        raise DomainError(code="refund_not_paid")
-    if amount <= 0 or amount > refundable(op):
-        raise DomainError(code="refund_too_much", details={"refundable": str(refundable(op))})
+    with transaction.atomic():
+        op = OnlinePayment.objects.select_for_update().get(id=op.id)
+        if op.status != OnlinePayment.Status.PAID:
+            raise DomainError(code="refund_not_paid")
+        if idempotency_key:   # a retried request returns the first refund instead of reserving again
+            existing = OnlineRefund.objects.filter(online_payment=op, idempotency_key=idempotency_key).first()
+            if existing is not None:
+                return existing
+        avail = refundable(op)   # recomputed UNDER the lock; counts requested/pending/success reservations
+        if amount <= 0 or amount > avail:
+            raise DomainError(code="refund_too_much", details={"refundable": str(avail)})
+        # The reservation row (status=requested) is itself counted by refundable(), so the next
+        # concurrent caller — which waits on the lock — sees this amount already taken.
+        r = OnlineRefund.objects.create(online_payment=op, amount=amount, reason=reason[:200], created_by=user,
+                                        idempotency_key=idempotency_key or "")
+        full = amount == op.amount and not op.refunds.exclude(id=r.id).exists()
     acc = GatewayAccount.objects.get()
-    r = OnlineRefund.objects.create(online_payment=op, amount=amount, reason=reason[:200], created_by=user)
-    code, d = klickpay.refund(acc, op.gateway_id, amount, full=amount == op.amount and not op.refunds.exclude(id=r.id).exists())
+    code, d = klickpay.refund(acc, op.gateway_id, amount, full=full)
     r.refund_reference = str(d.get("refund_reference") or "")[:80]
     if code == "REFUND_SUCCESS":
         r.save(update_fields=["refund_reference"])

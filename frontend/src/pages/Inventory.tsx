@@ -9,7 +9,9 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { formatKWD } from '../money'
 
-type Tab = 'products' | 'receipts' | 'suppliers' | 'moves'
+type Tab = 'products' | 'receipts' | 'suppliers' | 'moves' | 'payables'
+type PayablesRow = { supplier_id: number; supplier: string; phone: string; total: string; buckets: Record<string, string>; bills: { number: string; supplier_ref: string; due_date: string | null; balance: string; overdue_days: number }[] }
+type Payables = { as_of: string; suppliers: PayablesRow[]; totals: Record<string, string>; grand_total: string }
 type PForm = { id?: number; sku: string; name_ar: string; name_en: string; kind: 'retail' | 'supply'; unit: string; sale_price: string; open_price: boolean; is_active: boolean }
 type Move = { id: number; product: string; kind: string; qty: string; reason: string; ref: string; created_at: string; value?: string }
 
@@ -24,6 +26,7 @@ export default function Inventory() {
   const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => api<Supplier[]>('/inventory/suppliers') })
   const receipts = useQuery({ queryKey: ['receipts'], enabled: tab === 'receipts', queryFn: () => api<Receipt[]>('/inventory/receipts') })
   const moves = useQuery({ queryKey: ['moves', branch?.id], enabled: tab === 'moves' && !!branch, queryFn: () => api<Move[]>(`/inventory/moves?branch_id=${branch!.id}`) })
+  const payables = useQuery({ queryKey: ['payables'], enabled: tab === 'payables', queryFn: () => api<Payables>('/inventory/payables') })
   const [pForm, setPForm] = useState<PForm | null>(null)
   const [adj, setAdj] = useState<{ product: Product; qty: string; reason: string; cause: string } | null>(null)
   type PLine = { name: string; kind: 'retail' | 'supply'; qty: string; unit_cost: string }
@@ -47,7 +50,7 @@ export default function Inventory() {
         {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: 'later', reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
         {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
-      <div className="tabs">{(['products', 'receipts', 'suppliers', 'moves'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
+      <div className="tabs">{(['products', 'receipts', 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
 
       {tab === 'products' && <div className="tw"><table><thead><tr><th>{t('inv2.sku')}</th><th>{t('inv2.product')}</th><th>{t('inv2.kind')}</th><th className="n">{t('inv2.qty')}</th>
         {showCost && <th className="n">{t('inv2.avgCost')}</th>}<th className="n">{t('inv2.salePrice')}</th><th /></tr></thead>
@@ -81,6 +84,17 @@ export default function Inventory() {
           <td>{m.product}</td><td><span className="pill mute">{t(`inv2.mk.${m.kind}`)}</span></td>
           <td className="n num" style={{ color: Number(m.qty) < 0 ? 'var(--danger)' : 'var(--good-ink)' }}><bdi>{Number(m.qty) > 0 ? '+' : ''}{Number(m.qty)}</bdi></td>
           {showCost && <td className="n money">{m.value ? formatKWD(m.value, lang) : ''}</td>}<td className="small muted">{m.reason}</td></tr>)}</tbody></table></div>}
+
+      {tab === 'payables' && <div className="tw"><table><thead><tr><th>{t('inv2.supplier')}</th>
+        <th className="n">{t('inv2.payablesRpt.notDue')}</th><th className="n">{t('inv2.payablesRpt.d0_30')}</th><th className="n">{t('inv2.payablesRpt.d31_60')}</th>
+        <th className="n">{t('inv2.payablesRpt.d61_90')}</th><th className="n">{t('inv2.payablesRpt.d90')}</th><th className="n">{t('inv2.payablesRpt.total')}</th></tr></thead>
+        <tbody>{payables.data?.suppliers.map((r) => <tr key={r.supplier_id}><td>{r.supplier}{r.phone && <span className="small muted"> · {r.phone}</span>}</td>
+          {(['not_due', 'd0_30', 'd31_60', 'd61_90', 'd90_plus'] as const).map((b) => <td key={b} className="n money" style={b !== 'not_due' && Number(r.buckets[b]) > 0 ? { color: 'var(--danger)' } : undefined}>{Number(r.buckets[b]) > 0 ? formatKWD(r.buckets[b], lang) : '—'}</td>)}
+          <td className="n money"><b>{formatKWD(r.total, lang)}</b></td></tr>)}
+          {payables.data && payables.data.suppliers.length > 0 && <tr><td><b>{t('inv2.payablesRpt.grand')}</b></td>
+            {(['not_due', 'd0_30', 'd31_60', 'd61_90', 'd90_plus'] as const).map((b) => <td key={b} className="n money">{formatKWD(payables.data!.totals[b], lang)}</td>)}
+            <td className="n money"><b>{formatKWD(payables.data.grand_total, lang)}</b></td></tr>}
+          {payables.data?.suppliers.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
       <Dialog open={!!pForm} title={pForm?.id ? t('common.edit') : t('inv2.addProduct')} onClose={() => setPForm(null)} busy={pSave.busy}
         onSubmit={() => { const { id, ...body } = pForm!; pSave.save({ path: id ? `/inventory/products/${id}` : '/inventory/products', method: id ? 'PATCH' : 'POST', body: { ...body, sale_price: body.sale_price || null } }) }}>

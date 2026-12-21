@@ -96,6 +96,28 @@ class KycDocument(TenantScopedModel):
         constraints = [models.UniqueConstraint(fields=["tenant", "doc_type"], condition=models.Q(is_current=True), name="one_current_kyc_doc")]
 
 
+class KycAccessLink(TenantScopedModel):
+    """A revocable, short-lived grant that lets KlickPay's external accounts officer open ONE KYC document
+    without a platform login (F5). The URL carries only this row's opaque random token — not a signed blob —
+    so a grant can be revoked before it expires and every opening is attributable to it. A WhatsApp/scanner
+    link preview (GET/HEAD) only renders a confirmation page and consumes nothing; the document is streamed
+    solely on the explicit POST confirmation, which is what `confirmed_at`/`views` record."""
+    token = models.CharField(max_length=64, unique=True)
+    doc = models.ForeignKey(KycDocument, on_delete=models.CASCADE, related_name="access_links")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)   # first genuine (POST-confirmed) view
+    views = models.PositiveIntegerField(default=0)
+
+    class Meta(TenantScopedModel.Meta):
+        indexes = [models.Index(fields=["token"])]
+
+    def is_live(self, now) -> bool:
+        return self.revoked_at is None and self.expires_at > now
+
+
 class OnlinePayment(TenantScopedModel):
     class Status(models.TextChoices):
         CREATED = "created"      # link issued, nothing paid yet
@@ -149,6 +171,13 @@ class OnlineRefund(TenantScopedModel):
     created_at = models.DateTimeField(auto_now_add=True)
     settled_at = models.DateTimeField(null=True, blank=True)
     payment = models.OneToOneField("pos.Payment", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    # Durable dedupe: a retried refund request with the same key returns the first refund instead of making another.
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["online_payment", "idempotency_key"],
+                                               condition=models.Q(idempotency_key__gt=""),
+                                               name="uniq_refund_idempotency")]
 
 
 class GatewayEvent(TenantScopedModel):

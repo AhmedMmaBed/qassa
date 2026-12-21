@@ -270,6 +270,15 @@ class AdjustView(TenantAPIView):
         return Response({"qty": str(lvl.qty)}, status=status.HTTP_201_CREATED)
 
 
+class PayablesView(TenantAPIView):
+    """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open bill is."""
+    required_permissions = {"GET": "inventory.view"}
+
+    @extend_schema(responses=dict)
+    def get(self, request):
+        return Response(purchasing.payables())
+
+
 class MovesView(TenantAPIView):
     required_permissions = {"GET": "inventory.view"}
 

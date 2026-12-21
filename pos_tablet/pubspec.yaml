@@ -1,7 +1,7 @@
 name: qassa_pos
 description: "Qassa POS for tablets: the till with direct receipt printing."
 publish_to: 'none'
-version: 1.8.0+16
+version: 1.8.1+17
 
 environment:
   sdk: ^3.13.7
@@ -12,6 +12,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
   http: ^1.7.0
   intl: ^0.20.3
   package_info_plus: ^10.2.2

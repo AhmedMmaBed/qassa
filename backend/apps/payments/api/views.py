@@ -5,7 +5,7 @@ import secrets
 
 from django.conf import settings
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse, HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from drf_spectacular.utils import OpenApiTypes, extend_schema
@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
+from apps.core.files import secure_file_response
 from apps.core.secrets import decrypt, encrypt
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
 from apps.payments.models import GatewayAccount, KycDocument, KycDocumentType, OnlinePayment
@@ -106,7 +107,7 @@ class ContractFileView(TenantAPIView):
         acc = kyc.account()
         if not acc.contract_file:
             _not_found()
-        return FileResponse(acc.contract_file.open("rb"), as_attachment=True, filename=acc.contract_name)
+        return secure_file_response(acc.contract_file.open("rb"), filename=acc.contract_name)
 
 
 class KycUploadView(TenantAPIView):
@@ -139,7 +140,7 @@ class KycFileView(TenantAPIView):
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request, pk):
         d = get_object_or_404(KycDocument.objects.all(), pk=pk)
-        return FileResponse(d.file.open("rb"), as_attachment=False, filename=d.original_name)
+        return secure_file_response(d.file.open("rb"), filename=d.original_name)
 
 
 class OnlinePaymentsView(TenantAPIView):
@@ -221,10 +222,12 @@ class InvoiceOnlineRefundView(TenantAPIView):
         if amount <= 0 or amount > owed - pending:
             raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed - pending, 0))})
         out, left = [], amount
+        idem = request.headers.get("Idempotency-Key", "")
         for op in OnlinePayment.objects.filter(invoice=inv, status="paid").order_by("-id"):
             part = min(left, refunds.refundable(op))
             if part > 0:
-                out.append(refunds.request(op, part, reason=v["reason"], user=request.user))
+                key = f"{idem}:{op.id}" if idem else ""
+                out.append(refunds.request(op, part, reason=v["reason"], user=request.user, idempotency_key=key))
                 left -= part
             if left <= 0:
                 break
@@ -400,7 +403,7 @@ class PlatformKycFileView(APIView):
     def get(self, request, pk):
         d = get_object_or_404(KycDocument.unscoped.all(), pk=pk)
         audit("platform.kyc_viewed", tenant_id=d.tenant_id, actor=request.user, obj=d)
-        return FileResponse(d.file.open("rb"), as_attachment=False, filename=d.original_name)
+        return secure_file_response(d.file.open("rb"), filename=d.original_name)
 
 
 class PlatformPaymentsReportView(APIView):
@@ -467,20 +470,17 @@ class PlatformContractView(APIView):
             acc = kyc.account()
             if not acc.contract_file:
                 _not_found()
-            return FileResponse(acc.contract_file.open("rb"), as_attachment=True, filename=acc.contract_name)
-
-
-OFFICER_SALT, OFFICER_DAYS = "kyc-officer", 7
+            return secure_file_response(acc.contract_file.open("rb"), filename=acc.contract_name)
 
 
 class SendToOfficerView(APIView):
-    """Send KlickPay's accounts officer the salon's documents on WhatsApp: links that open each file for 7 days.
-    From the platform number when it is connected; otherwise the ready message comes back to send by hand."""
+    """Send KlickPay's accounts officer the salon's documents on WhatsApp: revocable links that open each file
+    for 48 hours (F5). Re-sending supersedes any earlier links. From the platform number when it is connected;
+    otherwise the ready message comes back to send by hand."""
     permission_classes = [IsPlatformStaff]
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, tenant_id):
-        from django.core import signing
         from django.utils import timezone
         from apps.notifications import whatsapp
         from apps.platform.models import PlatformSettings
@@ -492,10 +492,10 @@ class SendToOfficerView(APIView):
         base = settings.QASSA["PUBLIC_ADMIN_URL"].rstrip("/")
         with tenant_context(tenant_id):
             acc = kyc.account()
-            links = [(t.name_ar, f"{base}/api/v1/public/kyc/{signing.dumps({'d': d.id, 't': tenant_id}, salt=OFFICER_SALT)}")
-                     for t, d in kyc.checklist(acc) if d is not None and d.status != KycDocument.Status.REJECTED]
-            if not links:
+            grants = kyc.mint_officer_links(acc, request.user)   # revokes old grants, mints fresh 48h ones
+            if not grants:
                 raise DomainError(code="kyc_missing_documents", details={"missing": ["*"]})
+            links = [(name, f"{base}/api/v1/public/kyc/{link.token}") for name, link in grants]
             text = kyc.officer_message(acc, tenant, links)
             sent = False
             if whatsapp.platform_available():
@@ -506,26 +506,54 @@ class SendToOfficerView(APIView):
                     sent = False
             acc.sent_to_officer_at = timezone.now()
             acc.save(update_fields=["sent_to_officer_at", "updated_at"])
-            audit("platform.kyc_sent_to_officer", tenant_id=tenant_id, actor=request.user, obj=acc, data={"documents": len(links), "sent": sent})
+            audit("platform.kyc_sent_to_officer", tenant_id=tenant_id, actor=request.user, obj=acc,
+                  data={"documents": len(links), "sent": sent})
         return Response({"sent": sent, "phone": phone, "text": text, "documents": len(links)})
 
 
+# A deliberately minimal interstitial: link previews / scanners render this and consume nothing; only the
+# explicit POST streams the document. No document name or identity detail leaks into the page.
+_OFFICER_PAGE = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>KlickPay — مستند</title></head><body style="font-family:system-ui;margin:0;display:grid;place-items:center;min-height:100vh;background:#f6f8f6">
+<form method="post" style="text-align:center;padding:2rem"><p style="color:#333">مستند KYC الخاص بـ KlickPay. الرابط صالح لمدة محدودة.</p>
+<button type="submit" style="font-size:1rem;padding:.7rem 1.6rem;border:0;border-radius:8px;background:#0CD273;color:#fff;cursor:pointer">عرض المستند</button></form>
+</body></html>"""
+
+
 class PublicOfficerFileView(APIView):
-    """A document opened from the officer's WhatsApp link (signed, 7 days). Every opening is audited."""
+    """A document opened from the officer's WhatsApp link, backed by a revocable 48h grant (F5).
+
+    GET renders a confirmation page only — safe for WhatsApp/scanner link previews, which consume nothing.
+    POST (the officer pressing "view") validates the grant atomically, audits the opening, and streams the
+    file. The grant can be revoked before expiry and is superseded whenever the documents are re-sent."""
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "public"
 
-    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def _page(self):
+        from django.http import HttpResponse
+        r = HttpResponse(_OFFICER_PAGE, content_type="text/html; charset=utf-8")
+        r["Cache-Control"] = "no-store"
+        r["X-Robots-Tag"] = "noindex, nofollow"
+        r["X-Content-Type-Options"] = "nosniff"
+        return r
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request, token):
-        from django.core import signing
-        try:
-            data = signing.loads(token, salt=OFFICER_SALT, max_age=OFFICER_DAYS * 86400)
-        except signing.BadSignature:
+        if kyc.resolve_link(token) is None:   # 404 on a dead/forged token, no existence hint beyond that
             _not_found()
-        d = KycDocument.unscoped.filter(id=data.get("d"), tenant_id=data.get("t"), is_current=True).first()
+        return self._page()
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.BINARY})
+    def post(self, request, token):
+        link = kyc.resolve_link(token)
+        if link is None:
+            _not_found()
+        d = kyc.consume_link(link)
         if d is None:
             _not_found()
-        audit("payments.kyc_opened_by_officer", tenant_id=d.tenant_id, obj=d, ip=request.META.get("REMOTE_ADDR"))
-        return FileResponse(d.file.open("rb"), as_attachment=False, filename=d.original_name)
+        audit("payments.kyc_opened_by_officer", tenant_id=d.tenant_id, obj=d,
+              data={"link": link.id, "views": link.views + 1}, ip=request.META.get("REMOTE_ADDR"))
+        return secure_file_response(d.file.open("rb"), filename=d.original_name)

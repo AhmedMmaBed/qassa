@@ -70,7 +70,12 @@ class _StartState extends State<Start> {
       return;
     }
     final a = AppState(Api(host));
-    await a.loadDevice();
+    try {
+      await a.loadDevice();
+    } catch (_) {
+      // never leave the till stuck on the boot spinner: an unreadable device record means "not registered"
+      a.api.device = null;
+    }
     var ok = await a.resume().catchError((_) => false);
     // a registered tablet asks who is working each time it opens (when online; offline it keeps the last user)
     if (ok && a.api.device != null && !a.offline) {

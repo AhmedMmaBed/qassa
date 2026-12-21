@@ -399,7 +399,21 @@
     "installments_parts_range": "Choose 2 to 24 instalments.",
     "installments_date_past": "The first instalment can't be in the past.",
     "installments_none": "This invoice has no instalment plan.",
-    "installments_all_paid": "All instalments are paid."
+    "installments_all_paid": "All instalments are paid.",
+    "loyalty_insufficient_balance": "Not enough loyalty balance",
+    "loyalty_earn_negative": "Invalid earn amount",
+    "loyalty_bad_entry_type": "Invalid loyalty entry type",
+    "loyalty_redeem_negative": "Invalid redeem amount",
+    "loyalty_redeem_empty": "Nothing to redeem",
+    "loyalty_reserve_invalid": "Invalid reservation amount",
+    "loyalty_reservation_mismatch": "Reservation does not match",
+    "loyalty_disabled_tenant": "Loyalty module is not enabled",
+    "loyalty_slug_exists": "A program with this slug already exists",
+    "customer_phone_required": "Customer phone is required",
+    "loyalty_scan_empty": "Provide a card, number or phone to scan",
+    "loyalty_earn_empty": "Nothing to award",
+    "loyalty_adjust_empty": "Nothing to adjust",
+    "loyalty_reverse_invalid": "Invalid reversal amount"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -884,7 +898,8 @@
       "products": "Products",
       "receipts": "Purchases",
       "suppliers": "Suppliers",
-      "moves": "Stock moves"
+      "moves": "Stock moves",
+      "payables": "Payables"
     },
     "k": {
       "retail": "Retail",
@@ -952,7 +967,18 @@
     "pay_later": "Later (on credit)",
     "pay_cash_help": "Taken out of the open shift's expected cash.",
     "pay_transfer_help": "Type the transfer reference.",
-    "pay_later_help": "Stays owed to the supplier; pay it later with “Pay”."
+    "pay_later_help": "Stays owed to the supplier; pay it later with “Pay”.",
+    "payablesRpt": {
+      "title": "Supplier payables (aging)",
+      "notDue": "Not due",
+      "d0_30": "1–30d",
+      "d31_60": "31–60d",
+      "d61_90": "61–90d",
+      "d90": "90d+",
+      "total": "Owed",
+      "grand": "Total owed",
+      "overdue": "{n}d overdue"
+    }
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",
@@ -2029,6 +2055,35 @@
       "partial": "Part paid",
       "due": "Upcoming",
       "late": "Late"
+    }
+  },
+  "loy2": {
+    "title": "Rewards programs",
+    "sub": "Loyalty programs and the public enrolment link",
+    "newProgram": "New program",
+    "name": "Program name",
+    "kind": "Type",
+    "status": "Status",
+    "version": "Version",
+    "slug": "Link name (slug)",
+    "enrollLink": "Enrolment link",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "publishFirst": "Publish first",
+    "publish": "Publish",
+    "published": "Program published",
+    "pointsPerKd": "Points per 1 KD",
+    "stampsTarget": "Stamps to a reward",
+    "k": {
+      "points": "Points",
+      "stamp": "Stamp card",
+      "cashback": "Cashback",
+      "tier": "Tiers"
+    },
+    "st": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
     }
   }
 }

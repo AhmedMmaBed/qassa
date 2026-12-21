@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,6 +49,7 @@ class Fake {
 }
 
 Future<AppController> start(WidgetTester tester, Fake fake) async {
+  FlutterSecureStorage.setMockInitialValues({});
   SharedPreferences.setMockInitialValues({});
   final c = AppController(api: fake.api(), prefs: await SharedPreferences.getInstance(), locate: false);
   await tester.pumpWidget(QassaApp(controller: c));
@@ -98,7 +100,8 @@ void main() {
 
   testWidgets('booking flow starts with services and suggests the nearest branch', (tester) async {
     final fake = Fake();
-    SharedPreferences.setMockInitialValues({'token:${Uri.base.host}': 'T1'});
+    FlutterSecureStorage.setMockInitialValues({'token:${Uri.base.host}': 'T1'});
+    SharedPreferences.setMockInitialValues({});
     final c = AppController(api: fake.api(), prefs: await SharedPreferences.getInstance(), locate: false);
     await tester.pumpWidget(QassaApp(controller: c));
     await tester.pumpAndSettle();

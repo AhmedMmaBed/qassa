@@ -210,16 +210,37 @@ class ServiceImageView(TenantAPIView):
 
 
 class PublicServiceImageView(APIView):
-    """Service photo for the customer app and PWA. Public marketing content; cached by version in the URL."""
+    """Service photo for the customer app and PWA. Public marketing content; cached by version in the URL.
+
+    Tenant resolution is fail-closed (F6). The image is served only when the owning salon is itself
+    publicly visible, by exactly the same rule as the storefront (apps/tenancy/api/public.py):
+
+      * On a COMPANY host (domain_tenant_id set) the image MUST belong to that salon — a host for salon A
+        can never serve salon B's image, whatever service id is requested (hard cross-tenant isolation).
+      * On the PLATFORM host (the picker app selects a salon by slug, D-001) any salon's image is public
+        marketing content BUT a SUSPENDED salon stays hidden, with no 2xx that would reveal it exists —
+        matching the storefront's 404 policy. The previous guard skipped the tenant check entirely when
+        domain_tenant_id was falsy, so suspended salons' images leaked on the platform host.
+    """
     permission_classes = [AllowAny]
     authentication_classes = []
 
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request, pk):
         from django.http import FileResponse, Http404
+
+        from apps.tenancy.models import Tenant
         svc = Service.unscoped.filter(id=pk, is_active=True).exclude(image="").first()
-        if svc is None or (request.domain_tenant_id and svc.tenant_id != request.domain_tenant_id):
+        if svc is None:
+            raise Http404
+        # Company host: the image must belong to the salon that owns the host (fail-closed).
+        if request.domain_tenant_id and svc.tenant_id != request.domain_tenant_id:
+            raise Http404
+        # Any host: a suspended salon is hidden exactly like its storefront (no existence hint).
+        if not Tenant.objects.filter(id=svc.tenant_id).exclude(status=Tenant.Status.SUSPENDED).exists():
             raise Http404
         r = FileResponse(svc.image.open("rb"), content_type="image/jpeg")
         r["Cache-Control"] = "public, max-age=604800, immutable"
+        r["X-Content-Type-Options"] = "nosniff"
+        r["X-Robots-Tag"] = "noindex"  # marketing image; don't let it be search-indexed per tenant
         return r

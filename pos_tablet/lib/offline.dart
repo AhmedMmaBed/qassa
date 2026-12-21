@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'secure.dart';
 
 typedef J = Map<String, dynamic>;
 
@@ -41,12 +42,32 @@ class OfflineStore {
   OfflineStore(this.host);
   final String host;
   String get _dev => 'device:$host';
+  String get _secret => 'device-secret:$host';
   String get _q => 'queue:$host';
   String get _failed => 'failed:$host';
 
+  /// The device record with its secret merged back in from secure storage. The secret itself is never
+  /// kept in SharedPreferences; the metadata (id, branch_id, seq) is. A pre-upgrade record that still
+  /// embeds the secret is migrated into secure storage on first read and stripped from the plaintext copy.
   Future<J?> device() async {
-    final s = (await SharedPreferences.getInstance()).getString(_dev);
-    return s == null ? null : jsonDecode(s) as J;
+    final p = await SharedPreferences.getInstance();
+    final s = p.getString(_dev);
+    if (s == null) return null;
+    final d = jsonDecode(s) as J;
+    if (d['secret'] != null) {   // migrate a legacy plaintext secret, once
+      await SecretStore.write(_secret, d['secret'] as String);
+      d.remove('secret');
+      await p.setString(_dev, jsonEncode(d));
+    }
+    final secret = await SecretStore.read(_secret);
+    if (secret == null) return null;   // secret lost (e.g. wiped): treat as unregistered, re-register online
+    return {...d, 'secret': secret};
+  }
+
+  /// Persists only the non-sensitive device metadata; the secret stays in secure storage.
+  Future<void> _saveMeta(J d) async {
+    final meta = {...d}..remove('secret');
+    (await SharedPreferences.getInstance()).setString(_dev, jsonEncode(meta));
   }
 
   /// Registers this tablet for the branch once (needs internet and a signed-in seller).
@@ -54,9 +75,10 @@ class OfflineStore {
     final d = await device();
     if (d != null && d['branch_id'] == branchId) return d;
     final r = await api.post('/pos/devices', {'branch_id': branchId, 'name': 'Tablet'}) as Map;
-    final nd = <String, dynamic>{'id': r['id'], 'secret': r['secret'], 'branch_id': r['branch_id'], 'seq': 0};
-    (await SharedPreferences.getInstance()).setString(_dev, jsonEncode(nd));
-    return nd;
+    await SecretStore.write(_secret, r['secret'] as String);
+    final nd = <String, dynamic>{'id': r['id'], 'branch_id': r['branch_id'], 'seq': 0};
+    await _saveMeta(nd);
+    return {...nd, 'secret': r['secret']};
   }
 
   Future<List<J>> queue() async {
@@ -76,7 +98,7 @@ class OfflineStore {
     if (d == null) throw ApiError(0, 'offline_device_missing');
     final seq = (d['seq'] as int) + 1;
     d['seq'] = seq;
-    await p.setString(_dev, jsonEncode(d));
+    await _saveMeta(d);   // persist the bumped seq without ever writing the secret to SharedPreferences
     final payload = <String, dynamic>{...body, 'uuid': _uuid(), 'seq': seq, 'created_at': _now(), 'total': total};
     payload.remove('expected_total');
     final sig = Hmac(sha256, utf8.encode(d['secret'] as String)).convert(utf8.encode(canonical(payload))).toString();

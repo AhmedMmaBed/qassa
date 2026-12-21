@@ -349,6 +349,12 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             customer = customer or appointment.customer
             beneficiary = beneficiary or appointment.beneficiary
 
+        if data.redeem_points and customer is not None:
+            # Serialise points redemption per customer: pts.redemption() reads an unlocked
+            # SUM over the ledger, so two parallel checkouts could both pass the balance
+            # check and together redeem more points than the customer holds. Locking the
+            # customer row here makes the balance read + negative entry write atomic.
+            Customer.objects.select_for_update().get(id=customer.id)
         planned = _plan_lines(data, branch, today, customer, offline)
         # the cashier's own discount limit applies to manual discounts only (not coupons, points or packages)
         max_pct = max((p["disc"] * 100 / p["gross"] for p in planned if "package" not in p and p["gross"] > 0), default=ZERO)
@@ -442,6 +448,9 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                 deposits.refund_rest(deposit_op.id, inv.tenant_id, rest)   # outbox: runs after this commits
         if not is_credit and customer is not None:
             pts.earn(customer, inv)
+        if not is_credit and customer is not None:
+            from apps.loyalty.services import engine as rewards
+            rewards.earn_for_invoice(inv, user=user)   # new Rewards module; no-op/isolated when off or unconfigured
         if appointment is not None:
             Appointment.objects.filter(id=appointment.id).update(status=Appointment.Status.INVOICED, updated_at=timezone.now())
         audit("pos.invoice.issued", tenant_id=inv.tenant_id, actor=user, obj=inv,
@@ -465,6 +474,8 @@ def collect(inv: Invoice, payments: list[PaymentIn], *, user) -> list[Payment]:
         created = _take_payments(inv, payments, user, inv.branch_id)
         if inv.customer_id and invoice_state(inv)["balance"] == 0:
             pts.earn(inv.customer, inv)  # credit invoices earn points once fully paid
+            from apps.loyalty.services import engine as rewards
+            rewards.earn_for_invoice(inv, user=user)
         audit("pos.invoice.collected", tenant_id=inv.tenant_id, actor=user, obj=inv, data={"amount": str(paying)})
     return created
 
@@ -516,6 +527,8 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         commissions.reverse(cn, cn_lines, user)
         if inv.customer_id:
             pts.reverse_for_return(inv, cn)
+            from apps.loyalty.services import engine as rewards
+            rewards.reverse_for_return(inv, cn, user=user)
         if refund is not None and money(refund.amount) > 0:
             state = invoice_state(inv)
             owed_back = money(state["paid"] - (inv.total + inv.tip - state["credited"]))

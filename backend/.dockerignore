@@ -1,0 +1,16 @@
+# Context for backend/Dockerfile (dev/CI image).
+.git
+.env
+.env.*
+__pycache__
+**/__pycache__
+*.pyc
+.venv
+venv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+*.sqlite3
+*.log
+staticfiles
+media
