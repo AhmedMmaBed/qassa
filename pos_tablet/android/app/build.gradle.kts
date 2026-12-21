@@ -56,6 +56,7 @@ android {
             // Real release keystore when key.properties is present; debug key only as a dev fallback.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
