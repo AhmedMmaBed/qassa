@@ -17,7 +17,30 @@ jobs:
         with: { flutter-version: "3.47.8", channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter test
+      - name: Configure release signing (when keystore secrets are set)
+        working-directory: pos_tablet/android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSPW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYPW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$PWD/app/release.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$PWD/app/release.jks" "$KSPW" "$ALIAS" "$KEYPW" > key.properties
+            echo "✅ release keystore configured — APK will be release-signed"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set — APK will be DEBUG-signed (do not ship to salons)"
+          fi
       - run: flutter build apk --release
+      - name: Show signing certificate
+        working-directory: pos_tablet
+        run: |
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E 'Owner|Valid' || true
+          if keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -q 'CN=Android Debug'; then
+            echo "::warning::This APK is DEBUG-signed."
+          fi
       - uses: actions/upload-artifact@v4
         with: { name: qassa-pos-android, path: pos_tablet/build/app/outputs/flutter-apk/app-release.apk, retention-days: 14 }
   ios:
