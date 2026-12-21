@@ -15,7 +15,20 @@ class SecretStore {
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
 
-  static Future<String?> read(String key) => _s.read(key: key);
+  /// Returns null when the value is missing OR unreadable. After an Android backup restore the encrypted
+  /// entry comes back but its Keystore key does not, so decryption throws; we drop the undecryptable entry
+  /// and report "no secret" — the caller then treats the tablet as unregistered and re-registers online.
+  /// Never falls back to plaintext.
+  static Future<String?> read(String key) async {
+    try {
+      return await _s.read(key: key);
+    } catch (_) {
+      try {
+        await _s.delete(key: key);
+      } catch (_) {}
+      return null;
+    }
+  }
 
   static Future<void> write(String key, String value) => _s.write(key: key, value: value);
 
