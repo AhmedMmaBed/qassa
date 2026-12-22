@@ -21,6 +21,11 @@ bool get isAr => lang.value == 'ar';
 
 const _t = <String, List<String>>{
   // key: [Arabic, English]
+  'management': ['الإدارة', 'Management'],
+  'back': ['رجوع', 'Back'],
+  'refresh': ['تحديث', 'Refresh'],
+  'home': ['الرئيسية', 'Home'],
+  'backOfficeOffline': ['تعذّر فتح لوحة الإدارة. تأكد من الاتصال بالإنترنت.', 'Could not open the management dashboard. Check the internet connection.'],
   'enterSalon': ['أدخل عنوان الصالون', 'Enter the salon address'],
   'continue': ['متابعة', 'Continue'],
   'login': ['تسجيل الدخول', 'Sign in'],

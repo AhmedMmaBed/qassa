@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../update.dart';
 import '../state.dart';
+import 'backoffice.dart';
 import 'invoices.dart';
 import 'pos.dart';
 import 'printer.dart';
@@ -55,6 +56,7 @@ class _HomeState extends State<Home> {
           if (a.can('cash.session.open')) 'shift',
           if (a.can('pos.invoices.view')) 'invoices',
           if (a.can('inventory.purchase')) 'purchases',
+          if (canUseBackOffice(a)) 'management',
           'settings',
         ];
         if (tab >= tabs.length) tab = 0;
@@ -65,6 +67,7 @@ class _HomeState extends State<Home> {
               selectedIcon: const Icon(Icons.lock_clock), label: Text(tr('shift'))),
           'invoices': NavigationRailDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: Text(tr('invoices'))),
           'purchases': NavigationRailDestination(icon: const Icon(Icons.local_shipping_outlined), selectedIcon: const Icon(Icons.local_shipping), label: Text(tr('purchases'))),
+          'management': NavigationRailDestination(icon: const Icon(Icons.dashboard_outlined), selectedIcon: const Icon(Icons.dashboard), label: Text(tr('management'))),
           'settings': NavigationRailDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: Text(tr('settings'))),
         };
         final page = <String, Widget>{
@@ -72,6 +75,8 @@ class _HomeState extends State<Home> {
           'shift': ShiftScreen(app: a),
           'invoices': InvoicesScreen(app: a),
           'purchases': PurchasesScreen(app: a),
+          // keyed by the signed-in person, so switching user reopens it with the new session
+          'management': BackOfficeScreen(key: ValueKey('bo-${a.me?['id']}'), app: a),
           'settings': PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon, app: a),
         };
         return Scaffold(

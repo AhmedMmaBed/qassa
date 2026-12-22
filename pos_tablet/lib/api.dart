@@ -28,6 +28,9 @@ class Api {
   final Map<String, String> _cookies = {};
   int? tenantId;
 
+  /// The signed-in session's cookies, so the back-office web view opens as the same person (read-only copy).
+  Map<String, String> get cookies => Map.unmodifiable(_cookies);
+
   String get origin => host.startsWith('http') ? host : 'https://$host';   // a full URL is accepted for local testing
 
   Future<void> restore() async {
