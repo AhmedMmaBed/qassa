@@ -11,6 +11,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from apps.core.errors import DomainError
+from apps.core.http import USER_AGENT
 from apps.core.secrets import decrypt
 
 log = logging.getLogger("qassa.klickpay")
@@ -18,7 +19,7 @@ TOKEN_SECONDS = 45 * 60   # lifetime is not documented; refreshed early and agai
 
 
 class GatewayUnavailable(DomainError):
-    status_code = 502
+    status_code = 424   # not 502: Cloudflare replaces an origin 502/504 with its own page and the code is lost
     code = "gateway_unavailable"
 
 
@@ -31,7 +32,8 @@ def base_url(acc) -> str:
 
 def _http(method, url, headers, body=None):
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Accept": "application/json", "Content-Type": "application/json", **headers})
+                                 headers={"Accept": "application/json", "Content-Type": "application/json",
+                                          "User-Agent": USER_AGENT, **headers})
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted gateway settings/DB, not user input (server-to-server)
         with urllib.request.urlopen(req, timeout=20) as res:  # nosec B310 -- URL from trusted gateway settings/DB, not user input

@@ -127,7 +127,7 @@ def test_instance_token_instead_of_global_key_is_explained(gw, company_a, monkey
         raise whatsapp.GatewayForbidden(message="x", details={"status": 401})
     monkeypatch.setattr(whatsapp, "_call", forbidden)
     r = client_for(owner(t), t).post("/api/v1/whatsapp/connect")
-    assert r.status_code == 502 and r.json()["error"]["code"] == "whatsapp_gateway_key"
+    assert r.status_code == 424 and r.json()["error"]["code"] == "whatsapp_gateway_key"
 
 
 def test_status_page_still_loads_when_the_gateway_is_down(gw, company_a, monkeypatch):
@@ -143,3 +143,46 @@ def test_status_page_still_loads_when_the_gateway_is_down(gw, company_a, monkeyp
     r = c.get("/api/v1/whatsapp")
     assert r.status_code == 200
     assert r.json()["state"] == "connecting" and r.json()["gateway_error"] == "whatsapp_gateway_error"
+
+
+def _http_error(code, body):
+    import io
+    import urllib.error
+    return urllib.error.HTTPError("https://gw.test", code, "x", {}, io.BytesIO(body))
+
+
+@pytest.fixture
+def real_call(settings):
+    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "WHATSAPP_URL": "https://gw.test", "WHATSAPP_TOKEN": "k"}
+
+
+def test_gateway_calls_do_not_use_urllibs_blocked_user_agent(real_call, monkeypatch):
+    import io
+    seen = []
+    monkeypatch.setattr(whatsapp.urllib.request, "urlopen", lambda req, timeout: seen.append(req) or io.BytesIO(b"{}"))
+    whatsapp._call("GET", "/x")
+    assert seen[0].get_header("User-agent") == "QassaPOS/1.0"
+
+
+def test_cloudflare_block_is_not_reported_as_a_wrong_key(real_call, monkeypatch):
+    def blocked(req, timeout):
+        raise _http_error(403, b"error code: 1010\n")
+    monkeypatch.setattr(whatsapp.urllib.request, "urlopen", blocked)
+    with pytest.raises(whatsapp.GatewayError) as e:
+        whatsapp._call("GET", "/x")
+    assert e.value.code == "whatsapp_gateway_error"
+
+
+def test_connect_continues_when_the_instance_already_exists(real_call, company_a, monkeypatch):
+    import io
+    t, _, _ = company_a
+
+    def gateway(req, timeout):
+        if req.full_url.endswith("/instance/create"):
+            raise _http_error(403, b'{"response":{"message":["This name is already in use."]}}')
+        if "/instance/connect/" in req.full_url:
+            return io.BytesIO(b'{"base64":"data:image/png;base64,QR=="}')
+        return io.BytesIO(b'{"instance":{"state":"connecting"}}')
+    monkeypatch.setattr(whatsapp.urllib.request, "urlopen", gateway)
+    r = client_for(owner(t), t).post("/api/v1/whatsapp/connect")
+    assert r.status_code == 200 and r.json()["qr"].startswith("data:image/png")
