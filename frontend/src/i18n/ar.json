@@ -2085,5 +2085,10 @@
       "published": "منشور",
       "archived": "مؤرشف"
     }
+  },
+  "numpad": {
+    "done": "تم",
+    "clear": "تفريغ",
+    "close": "إغلاق"
   }
 }

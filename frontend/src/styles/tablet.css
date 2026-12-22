@@ -87,3 +87,15 @@ body.tablet .tleft,body.tablet .cart{height:auto;max-height:100%;overflow:auto}
 }
 @media (orientation:landscape) and (min-width:901px){body.tablet .tclose{display:none!important}}
 body.tablet .cart>*{flex-shrink:0}
+
+/* On-screen number pad (components/NumPadHost.tsx) — replaces the system keyboard on touch screens */
+.numpad-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+.numpad{width:100%;max-width:340px;background:var(--surface);border-radius:16px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.numpad-title{font-weight:600;margin-bottom:8px}
+.numpad-display{border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:30px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;min-height:58px}
+.numpad-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.numpad-actions{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin-top:8px}
+.numpad-key{min-height:60px;border:0;border-radius:12px;background:var(--brand-soft);color:inherit;font-size:24px;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+.numpad-actions .numpad-key{font-size:18px}
+.numpad-key:active{filter:brightness(.92)}
+.numpad-done{background:var(--brand);color:#fff}

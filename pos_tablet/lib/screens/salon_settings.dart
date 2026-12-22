@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../numpad.dart';
 
 class SalonSettingsScreen extends StatefulWidget {
   final AppState app;
@@ -158,7 +159,7 @@ class _SalonSettingsScreenState extends State<SalonSettingsScreen> {
               SwitchListTile(value: b['knet_reference'] ?? true, title: Text(tr('knetRefSetting')),
                   onChanged: (x) => setState(() => b['knet_reference'] = x)),
               const SizedBox(height: 8),
-              SizedBox(width: 220, child: TextField(controller: c['phone_country_code'], keyboardType: TextInputType.number,
+              SizedBox(width: 220, child: NumField(controller: c['phone_country_code'], keyboardType: TextInputType.number,
                   decoration: InputDecoration(border: const OutlineInputBorder(), labelText: tr('countryCode'), prefixText: '+'))),
               const Divider(height: 40),
               _PayMethods(app: a),

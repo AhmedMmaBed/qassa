@@ -2085,5 +2085,10 @@
       "published": "Published",
       "archived": "Archived"
     }
+  },
+  "numpad": {
+    "done": "Done",
+    "clear": "Clear",
+    "close": "Close"
   }
 }

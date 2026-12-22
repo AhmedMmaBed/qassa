@@ -6,6 +6,7 @@ import '../api.dart' show ApiError, newKey;
 import '../l10n.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../numpad.dart';
 import 'return.dart' show fils, kd;
 
 class PurchasesScreen extends StatefulWidget {
@@ -55,7 +56,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
         const SizedBox(height: 6),
         Text(tr(how == 'cash' ? 'payCashHelp' : 'payTransferHelp'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
         const SizedBox(height: 10),
-        TextField(controller: amt, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        NumField(controller: amt, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(border: const OutlineInputBorder(), labelText: tr('amount'))),
         if (how == 'transfer') ...[
           const SizedBox(height: 10),
@@ -228,11 +229,11 @@ class _NewPurchaseScreenState extends State<NewPurchaseScreen> {
             Row(children: [
               Expanded(flex: 4, child: _auto(lines[i].name, names, tr('product'))),
               const SizedBox(width: 8),
-              SizedBox(width: 90, child: TextField(controller: lines[i].qty, onChanged: (_) => setState(() {}), textDirection: TextDirection.ltr,
+              SizedBox(width: 90, child: NumField(controller: lines[i].qty, onChanged: (_) => setState(() {}), textDirection: TextDirection.ltr,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(border: const OutlineInputBorder(), isDense: true, labelText: tr('qty')))),
               const SizedBox(width: 8),
-              SizedBox(width: 120, child: TextField(controller: lines[i].cost, onChanged: (_) => setState(() {}), textDirection: TextDirection.ltr,
+              SizedBox(width: 120, child: NumField(controller: lines[i].cost, onChanged: (_) => setState(() {}), textDirection: TextDirection.ltr,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(border: const OutlineInputBorder(), isDense: true, labelText: tr('unitCost'), hintText: '0.000'))),
               const SizedBox(width: 8),

@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../numpad.dart';
 
 const notes = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250'];
 const coins = ['0.100', '0.050', '0.020', '0.010', '0.005'];
@@ -53,7 +54,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
     final c = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
       title: Text(tr('openShift')),
-      content: TextField(controller: c, autofocus: true, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      content: NumField(controller: c, autofocus: true, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(labelText: tr('float'), helperText: tr('floatHelp'))),
       actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('cancel'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('save')))],
     ));
@@ -85,7 +86,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
             for (final den in [...notes, ...coins])
               Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
                 SizedBox(width: 120, child: Text(denomLabel(den), style: const TextStyle(fontWeight: FontWeight.w700))),
-                SizedBox(width: 90, child: TextField(controller: counts[den], textDirection: TextDirection.ltr, keyboardType: TextInputType.number,
+                SizedBox(width: 90, child: NumField(controller: counts[den], textDirection: TextDirection.ltr, keyboardType: TextInputType.number,
                     onChanged: (_) => set(() {}))),
                 const Spacer(),
                 Text((int.tryParse(counts[den]!.text) ?? 0) > 0 ? kwd((double.parse(den) * (int.tryParse(counts[den]!.text) ?? 0)).toStringAsFixed(3)) : '—',
