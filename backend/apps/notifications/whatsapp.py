@@ -15,6 +15,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.core.errors import DomainError
+from apps.core.http import USER_AGENT
 from apps.notifications.models import WhatsAppChannel, WhatsAppMessage
 from apps.tenancy.context import get_tenant_id
 
@@ -27,13 +28,18 @@ class ChannelUnavailable(DomainError):
 
 
 class GatewayError(DomainError):
-    status_code = 502
+    # Not 502: Cloudflare replaces an origin 502/504 with its own page, so the error code never reached the screen.
+    status_code = 424
     code = "whatsapp_gateway_error"
 
 
 class GatewayForbidden(GatewayError):
     """The configured key is valid for one instance only (an instance token), not the gateway's global key."""
     code = "whatsapp_gateway_key"
+
+
+class InstanceExists(GatewayError):
+    """The instance was created by an earlier attempt that did not finish."""
 
 
 def adapter() -> str:
@@ -46,7 +52,8 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
     cfg = settings.QASSA
     req = urllib.request.Request(f"{cfg['WHATSAPP_URL'].rstrip('/')}{path}", method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json", "apikey": cfg["WHATSAPP_TOKEN"]})
+                                 headers={"Content-Type": "application/json", "User-Agent": USER_AGENT,
+                                          "apikey": cfg["WHATSAPP_TOKEN"]})
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted WHATSAPP_URL setting, not user input (server-to-server)
         with urllib.request.urlopen(req, timeout=10) as res:  # nosec B310 -- URL from trusted WHATSAPP_URL setting, not user input
@@ -55,6 +62,10 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
     except urllib.error.HTTPError as e:
         detail = e.read()[:300].decode(errors="replace")
         log.error("Evolution %s %s → %s %s", method, path, e.code, detail)
+        if e.code == 403 and "already in use" in detail:
+            raise InstanceExists(message="instance exists", details={"status": e.code})
+        if e.code == 403 and "error code: 10" in detail:   # refused by Cloudflare before reaching the gateway
+            raise GatewayError(message="blocked in front of the WhatsApp gateway", details={"status": e.code})
         if e.code in (401, 403):
             raise GatewayForbidden(message="The WhatsApp gateway key is not allowed to do this (global key needed)",
                                    details={"status": e.code})
@@ -81,7 +92,10 @@ def connect(tenant) -> dict:
     _require_gateway()
     ch = channel_for(tenant)
     if ch.state == WhatsAppChannel.State.NEW:
-        _call("POST", "/instance/create", {"instanceName": ch.instance_name, "qrcode": True, "integration": "WHATSAPP-BAILEYS"})
+        try:
+            _call("POST", "/instance/create", {"instanceName": ch.instance_name, "qrcode": True, "integration": "WHATSAPP-BAILEYS"})
+        except InstanceExists:
+            pass  # carry on and connect it
     data = _call("GET", f"/instance/connect/{ch.instance_name}")
     qr = data.get("base64") or (data.get("qrcode") or {}).get("base64")
     refresh(ch)

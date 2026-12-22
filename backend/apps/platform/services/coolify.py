@@ -9,6 +9,7 @@ import urllib.request
 
 from django.conf import settings
 
+from apps.core.http import USER_AGENT
 from apps.core.services.infra import enqueue, outbox_handler
 
 log = logging.getLogger("qassa.coolify")
@@ -30,7 +31,7 @@ def _call(method, path, body=None):
     req = urllib.request.Request(f"{c['COOLIFY_API_URL'].rstrip('/')}/api/v1{path}", method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": f"Bearer {c['COOLIFY_API_TOKEN']}", "Content-Type": "application/json",
-                                          "Accept": "application/json"})
+                                          "Accept": "application/json", "User-Agent": USER_AGENT})
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted COOLIFY_API_URL setting, not user input (server-to-server)
     with urllib.request.urlopen(req, timeout=30) as res:  # nosec B310 -- URL from trusted COOLIFY_API_URL setting, not user input
         return json.loads(res.read() or b"{}")
