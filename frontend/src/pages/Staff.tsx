@@ -27,8 +27,15 @@ export default function Staff() {
   const branchName = (id: number) => { const b = org.data?.branches.find((x) => x.id === id); return b ? nameOf(b, lang) : '' }
   const toggle = (k: 'branch_ids' | 'service_ids', id: number) =>
     setForm({ ...form!, [k]: form![k].includes(id) ? form![k].filter((x) => x !== id) : [...form![k], id] })
-  const open = (s?: StaffT) => { reset(); setForm(s ? { ...s } : { full_name_ar: '', full_name_en: '', phone: '', commission_percent: '0', is_active: true, branch_ids: [], service_ids: [] }) }
-  const submit = () => { const { id, ...body } = form!; save({ path: id ? `/staff/${id}` : '/staff', method: id ? 'PATCH' : 'POST', body }) }
+  // someone without a branch or a service never shows at the till, so a new person starts in every branch and saving says what is missing
+  const [missing, setMissing] = useState<string | null>(null)
+  const open = (s?: StaffT) => { reset(); setMissing(null); setForm(s ? { ...s } : { full_name_ar: '', full_name_en: '', phone: '', commission_percent: '0', is_active: true, branch_ids: org.data?.branches.filter((b) => b.is_active).map((b) => b.id) ?? [], service_ids: [] }) }
+  const submit = () => {
+    const { id, ...body } = form!
+    if (body.is_active && body.branch_ids.length === 0) { setMissing(t('staff.needBranch')); return }
+    setMissing(null)
+    save({ path: id ? `/staff/${id}` : '/staff', method: id ? 'PATCH' : 'POST', body })
+  }
 
   if (staff.isError) return <ErrorText error={staff.error} />
   // month performance (reference v-staff): services done and sales from issued invoices; commission due from the ledger
@@ -71,8 +78,10 @@ export default function Staff() {
             {org.data?.branches.map((b) => <label key={b.id}><input type="checkbox" checked={form.branch_ids.includes(b.id)} onChange={() => toggle('branch_ids', b.id)} />{nameOf(b, lang)}</label>)}</div></div>
           <div className="field">{t('staff.skills')}<div className="chips">
             {services.data?.filter((s) => s.is_active).map((s) => <label key={s.id}><input type="checkbox" checked={form.service_ids.includes(s.id)} onChange={() => toggle('service_ids', s.id)} />{nameOf(s, lang)}</label>)}
-            {services.data?.length === 0 && <span className="small muted">{t('staff.noServices')}</span>}</div></div>
+            {services.data?.length === 0 && <span className="small muted">{t('staff.noServices')}</span>}</div>
+            {!!services.data?.length && form.service_ids.length === 0 && <span className="small muted">{t('staff.noSkillsHint')}</span>}</div>
           {form.id && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /></label>}
+          {missing && <div className="notice bad" role="alert">{missing}</div>}
           <ErrorText error={error} />
         </>}
       </Dialog>

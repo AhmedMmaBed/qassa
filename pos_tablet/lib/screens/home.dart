@@ -22,27 +22,36 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with WidgetsBindingObserver {
   int tab = 0;
   Timer? _sync;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdate(context));
     // every 30 seconds: send receipts kept while offline (and notice when the connection is back)
     var ticks = 0;
     _sync = Timer.periodic(const Duration(seconds: 30), (_) {
       final a = widget.app;
       if (++ticks % 4 == 0 && !a.offline) a.refreshSettings(); // dashboard changes reach the till within ~2 minutes
+      if (ticks % 2 == 0 && !a.offline) a.refreshCatalog(); // new staff, services and prices: within a minute
       if (a.pending > 0 || a.offline) a.syncNow().then((_) { if (!a.offline) a.refreshShift(); });
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) widget.app.refreshCatalog(minAge: const Duration(seconds: 5));
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sync?.cancel();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     final a = widget.app;
@@ -79,7 +88,10 @@ class _HomeState extends State<Home> {
           child: Row(children: [
             NavigationRail(
               selectedIndex: tab,
-              onDestinationSelected: (i) => setState(() => tab = i),
+              onDestinationSelected: (i) {
+                setState(() => tab = i);
+                if (tabs[i] == 'pos') a.refreshCatalog(minAge: const Duration(seconds: 5));
+              },
               labelType: NavigationRailLabelType.all,
               backgroundColor: Colors.white,
               leading: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Image.asset('assets/logo.png', height: 44)),
@@ -140,6 +152,10 @@ class _TopBar extends StatelessWidget {
           else
             Text(app.name(app.branch ?? {}), style: const TextStyle(color: Colors.black54)),
           const Spacer(),
+          IconButton(tooltip: tr('refreshData'), icon: const Icon(Icons.refresh), onPressed: () async {
+            final ok = await app.refreshCatalog();
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(ok ? 'dataRefreshed' : 'dataRefreshFailed'))));
+          }),
           if (app.shift == null)
             Chip(avatar: const Icon(Icons.lock, color: Colors.red, size: 18), label: Text(tr('shiftClosed').split('—').first.trim()))
           else
