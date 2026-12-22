@@ -7,7 +7,7 @@ import { useSave } from '../components/hooks'
 import { Head, Icon, Stat, useToast } from '../components/ui'
 
 type Msg = { id: number; to: string; kind: string; preview: string; status: 'sent' | 'failed'; error: string; created_at: string }
-type St = { gateway: string; state: 'new' | 'connecting' | 'open' | 'close'; phone: string; checked_at: string | null; connected_at: string | null; messages: Msg[]; qr?: string | null }
+type St = { gateway: string; state: 'new' | 'connecting' | 'open' | 'close'; phone: string; checked_at: string | null; connected_at: string | null; messages: Msg[]; qr?: string | null; gateway_error?: string | null }
 
 const PILL = { open: 'good', connecting: 'warn', close: 'bad', new: 'mute' } as const
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
@@ -30,6 +30,7 @@ export default function WhatsApp() {
       </Head>
       <ErrorText error={st.error || connect.error || disconnect.error} />
       {s && s.gateway !== 'evolution' && <div className="notice"><Icon name="alert" />{t('wa.noGateway')}</div>}
+      {s?.gateway_error && <div className="notice"><Icon name="alert" />{t(`errors.${s.gateway_error}`)}</div>}
       {s && <div className="grid stats" style={{ marginBottom: 14 }}>
         <Stat label={t('wa.state')} value={<span className={`pill ${PILL[s.state]}`}>{t(`wa.st.${s.state}`)}</span>} />
         <Stat label={t('wa.number')} value={s.phone ? <bdi className="num" dir="ltr">+{s.phone}</bdi> : '—'} />

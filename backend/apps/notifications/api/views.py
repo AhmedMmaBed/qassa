@@ -2,6 +2,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from apps.core.errors import DomainError
 from apps.notifications import whatsapp
 from apps.notifications.models import WhatsAppChannel, WhatsAppMessage
 from apps.tenancy.api.base import TenantAPIView
@@ -26,9 +27,14 @@ class WhatsAppView(TenantAPIView):
     @extend_schema(responses=dict)
     def get(self, request):
         ch = WhatsAppChannel.objects.first()
+        gateway_error = None
         if ch is not None:
-            whatsapp.refresh(ch)
-        return Response(status_payload(request, ch))
+            try:
+                whatsapp.refresh(ch)
+            except DomainError as e:
+                # The gateway being down must not break the page: show the last known state and say why.
+                gateway_error = e.code
+        return Response({**status_payload(request, ch), "gateway_error": gateway_error})
 
 
 
