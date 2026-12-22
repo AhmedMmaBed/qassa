@@ -128,3 +128,18 @@ def test_instance_token_instead_of_global_key_is_explained(gw, company_a, monkey
     monkeypatch.setattr(whatsapp, "_call", forbidden)
     r = client_for(owner(t), t).post("/api/v1/whatsapp/connect")
     assert r.status_code == 502 and r.json()["error"]["code"] == "whatsapp_gateway_key"
+
+
+def test_status_page_still_loads_when_the_gateway_is_down(gw, company_a, monkeypatch):
+    """A down/unreachable gateway must not turn the status page into a server error (the web till read that 502 as
+    'no internet'): the last known state comes back with the reason."""
+    t, _, _ = company_a
+    c = client_for(owner(t), t)
+    c.post("/api/v1/whatsapp/connect")
+
+    def down(method, path, body=None):
+        raise whatsapp.GatewayError(message="WhatsApp gateway unreachable")
+    monkeypatch.setattr(whatsapp, "_call", down)
+    r = c.get("/api/v1/whatsapp")
+    assert r.status_code == 200
+    assert r.json()["state"] == "connecting" and r.json()["gateway_error"] == "whatsapp_gateway_error"

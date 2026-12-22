@@ -49,7 +49,7 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
                                  headers={"Content-Type": "application/json", "apikey": cfg["WHATSAPP_TOKEN"]})
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted WHATSAPP_URL setting, not user input (server-to-server)
-        with urllib.request.urlopen(req, timeout=15) as res:  # nosec B310 -- URL from trusted WHATSAPP_URL setting, not user input
+        with urllib.request.urlopen(req, timeout=10) as res:  # nosec B310 -- URL from trusted WHATSAPP_URL setting, not user input
             raw = res.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:

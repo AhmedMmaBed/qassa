@@ -40,9 +40,11 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     window.dispatchEvent(new CustomEvent('qassa:network', { detail: false }))   // the till switches to offline (D-013)
     throw new ApiError(0, 'network')
   }
-  window.dispatchEvent(new CustomEvent('qassa:network', { detail: ![502, 503, 504].includes(res.status) }))  // gateway errors = server unreachable
-  if (res.status === 204) return undefined as T
+  if (res.status === 204) { window.dispatchEvent(new CustomEvent('qassa:network', { detail: true })); return undefined as T }
   const data = await res.json().catch(() => ({}))
+  // A bare 502/503/504 from the proxy means the server is unreachable (the till goes offline). The same status with
+  // the app's own error body (e.g. the WhatsApp gateway is down) means the server answered: stay online.
+  window.dispatchEvent(new CustomEvent('qassa:network', { detail: !([502, 503, 504].includes(res.status) && !data?.error?.code) }))
   if (!res.ok) {
     const e = data?.error ?? {}
     throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {})
