@@ -6,6 +6,7 @@ import '../api.dart' show newKey;
 import '../l10n.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../numpad.dart';
 import 'return.dart' show fils, kd;
 
 String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -284,7 +285,7 @@ Future<bool> showCollect(BuildContext context, AppState a, J inv, {String? sugge
               selected: method == 'custom:${m['id']}', onSelected: (_) => set(() => method = 'custom:${m['id']}')),
         ]),
         const SizedBox(height: 10),
-        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
+        NumField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
             decoration: InputDecoration(labelText: tr('amount'), suffixText: isAr ? 'د.ك' : 'KWD')),
         if (needsRef) TextField(controller: ref, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('approval'))),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),

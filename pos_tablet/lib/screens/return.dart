@@ -7,6 +7,7 @@ import '../l10n.dart';
 import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
+import '../numpad.dart';
 
 /// Returns the updated invoice when a return was made, else null.
 Future<J?> showReturn(BuildContext context, AppState a, J inv) =>
@@ -110,11 +111,11 @@ class _ReturnScreenState extends State<ReturnScreen> {
               Text('${kwd(l['line_total'])} · ${tr('left')} ${kwd(kd(left(l)))}', style: const TextStyle(fontSize: 13)),
             ])),
             if (l['kind'] == 'product') ...[
-              SizedBox(width: 110, child: TextField(controller: stock[l['id']], keyboardType: TextInputType.number,
+              SizedBox(width: 110, child: NumField(controller: stock[l['id']], keyboardType: TextInputType.number,
                   decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), labelText: tr('restockQty')))),
               const SizedBox(width: 10),
             ],
-            SizedBox(width: 140, child: TextField(controller: amt[l['id']], enabled: left(l) > 0, onChanged: (_) => changed(),
+            SizedBox(width: 140, child: NumField(controller: amt[l['id']], enabled: left(l) > 0, onChanged: (_) => changed(),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
                 decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), hintText: kd(left(l))))),
           ]),
@@ -135,7 +136,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
         if (how != 'none') ...[
           const SizedBox(height: 12),
           Row(children: [
-            SizedBox(width: 200, child: TextField(controller: refundAmt, onChanged: (_) => refundTouched = true,
+            SizedBox(width: 200, child: NumField(controller: refundAmt, onChanged: (_) => refundTouched = true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
                 decoration: InputDecoration(border: const OutlineInputBorder(), labelText: tr('refundAmt')))),
             const SizedBox(width: 12),

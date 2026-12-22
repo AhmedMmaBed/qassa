@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import '../state.dart';
+import '../numpad.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.app, required this.onSignedIn, required this.onChangeSalon});
@@ -63,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ] else ...[
                   Text(tr('mfaHelp'), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  TextField(controller: code, textDirection: TextDirection.ltr, keyboardType: TextInputType.number, maxLength: 6,
+                  NumField(controller: code, textDirection: TextDirection.ltr, keyboardType: TextInputType.number, maxLength: 6,
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, letterSpacing: 8)),
                   if (methods.contains('whatsapp'))
                     TextButton(onPressed: busy ? null : () => run(() async { await widget.app.sendWhatsAppCode(); method = 'whatsapp'; }),

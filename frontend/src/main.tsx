@@ -7,6 +7,7 @@ import { ApiError } from './api/client'
 import App from './App'
 import { AuthProvider } from './auth'
 import { ToastProvider } from './components/ui'
+import { NumPadHost } from './components/NumPadHost'
 import './i18n'
 import './styles/design.css'
 import './styles/site.css'
@@ -29,7 +30,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter basename={BASE || undefined}><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></BrowserRouter>
+      <BrowserRouter basename={BASE || undefined}><AuthProvider><ToastProvider><App /><NumPadHost /></ToastProvider></AuthProvider></BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
 )

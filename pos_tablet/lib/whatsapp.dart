@@ -9,6 +9,7 @@ import 'api.dart';
 import 'l10n.dart';
 import 'receipts.dart';
 import 'state.dart';
+import 'numpad.dart';
 
 String receiptText(AppState s, J inv) {
   final en = s.lang == 'en';
@@ -52,7 +53,7 @@ Future<void> sendWhatsApp(BuildContext context, AppState s, J inv) async {
   final c = TextEditingController(text: localPart(cc, '${inv['customer_phone'] ?? ''}'));
   final phone = await showDialog<String>(context: context, builder: (d) => AlertDialog(
     title: Text(tr('whatsapp')),
-    content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
+    content: NumField(controller: c, autofocus: true, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
         decoration: InputDecoration(labelText: tr('mobile'), hintText: '9XXXXXXX', prefixText: '+$cc ')),
     actions: [
       TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('cancel'))),

@@ -16,3 +16,17 @@
 | R12 | Pre-existing `tsc` errors (N6) | Info | — | Frontend | **RESOLVED** (this round): narrowed `i18n.language` to `'ar'\|'en'` in the two installments files; `npm run build` (tsc+vite) passes | — | closed |
 
 Any accepted exception must record: justification, owner, compensating control, expiry, and review date. No open **Confirmed Critical/High application** risks.
+
+## DEP-PILLOW-2026-12 — Pillow ImageMath divide/modulo crash (accepted, time-limited)
+
+| Field | Value |
+|---|---|
+| Advisory | GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 |
+| Package | Pillow 13.0.0 (latest release on 2026-12-22; no fixed version published) |
+| Issue | `ImageMath` integer `/` and `%` with `INT32_MIN` and `-1` trigger a hardware divide exception (process crash) |
+| Reachability in Qassa | Not reachable: `grep ImageMath backend/` finds no use. Uploads are decoded and re-encoded, never passed to `ImageMath`. |
+| Impact if reached | Denial of service of one gunicorn worker (restarted automatically); no data exposure |
+| Compensating controls | Upload size/dimension limits and decompression-bomb guard already in place |
+| CI handling | `pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9` in `.github/workflows/security.yml` |
+| Owner | Project owner |
+| Review / expiry | 2027-01-15 — upgrade Pillow as soon as a fixed release exists, then remove the ignore |

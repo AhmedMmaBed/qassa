@@ -11,6 +11,7 @@ import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
 import '../whatsapp.dart';
+import '../numpad.dart';
 
 class Line {
   Line({required this.kind, required this.item, this.staffId, this.openPrice = false});
@@ -435,7 +436,7 @@ class _PosScreenState extends State<PosScreen> {
             ]),
             Row(children: [
               if (l.openPrice) ...[
-                Expanded(child: TextField(controller: l.price, autofocus: true, textDirection: TextDirection.ltr,
+                Expanded(child: NumField(controller: l.price, autofocus: true, textDirection: TextDirection.ltr,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => changed(),
                     decoration: InputDecoration(labelText: tr('enterPrice'), fillColor: Colors.white, filled: true))),
                 const SizedBox(width: 8),
@@ -465,7 +466,7 @@ class _PosScreenState extends State<PosScreen> {
       OutlinedButton.icon(onPressed: _pickCustomer, icon: const Icon(Icons.person_search), label: Text(tr('customer'))),
       const SizedBox(height: 8),
       // a walk-in without a saved customer can still get the receipt on WhatsApp
-      TextField(controller: waPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
+      NumField(controller: waPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr,
           decoration: InputDecoration(labelText: tr('waReceiptPhone'), prefixText: '+${a.countryCode} ', prefixIcon: const Icon(Icons.chat_outlined), isDense: true)),
     ]);
   }
@@ -492,16 +493,16 @@ class _PosScreenState extends State<PosScreen> {
       ]),
       const SizedBox(height: 8),
       if (mode == 'cash') ...[
-        TextField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        NumField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('tendered'))),
         if (tendered.text.isNotEmpty && quote != null && changeDue >= 0) _kv(tr('change'), kwd(kd(changeDue)), bold: true, color: const Color(0xFF067C44)),
       ],
       if (mode == 'split')
         Row(children: [
-          Expanded(child: TextField(controller: cashPart, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          Expanded(child: NumField(controller: cashPart, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('cashPart')))),
           const SizedBox(width: 8),
-          Expanded(child: TextField(controller: knetPart, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          Expanded(child: NumField(controller: knetPart, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('knetPart')))),
         ]),
       if (mode == 'transfer' || (knetRef && (mode == 'knet' || mode == 'split')) || customNeedsRef) ...[
@@ -510,7 +511,7 @@ class _PosScreenState extends State<PosScreen> {
             decoration: InputDecoration(labelText: mode == 'transfer' ? tr('transferRef') : mode.startsWith('custom:') ? tr('txRef') : tr('approval'))),
       ],
       if (mode == 'credit')
-        TextField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        NumField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('payNow'))),
     ]);
   }
@@ -551,7 +552,7 @@ class _CustomerDialogState extends State<_CustomerDialog> {
               ? Column(mainAxisSize: MainAxisSize.min, children: [
                   TextField(controller: name, decoration: InputDecoration(labelText: tr('fullName'))),
                   const SizedBox(height: 8),
-                  TextField(controller: phone, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('phone'), hintText: '5xxxxxxx')),
+                  NumField(controller: phone, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('phone'), hintText: '5xxxxxxx')),
                   if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
                 ])
               : Column(mainAxisSize: MainAxisSize.min, children: [
