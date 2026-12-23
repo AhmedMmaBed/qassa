@@ -4,6 +4,13 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — public site for search engines (docs/website/SEO.md)
+- The home page is plain HTML (Arabic at `/`, English at `/en`) with five landing pages; prices, trial length and contact details still come from the platform console, within a minute.
+- Titles, descriptions, canonical and hreflang links, share images, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`.
+### Changed
+- Wrong addresses on the platform host return a real 404; sign-in and back-office pages are marked noindex.
+- Signed-out visitors on a back-office address see the sign-in page (it was the marketing page).
+- The offline till's saved page can no longer be replaced by a public page.
 ### Added — public blog
 - `/blog` (Arabic) and `/blog/en` (English) on the platform address: plain HTML built from `content/blog`, with RSS and `sitemap-blog.xml`. How to write: `docs/website/BLOG.md`.
 - A contact request that started from an article names it in the message.

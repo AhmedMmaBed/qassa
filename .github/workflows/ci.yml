@@ -43,6 +43,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:blog
+      # every kind of address (public pages, app, API, salons' sites) against the real nginx config
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nginx
+      - run: python3 deploy/test_nginx.py
+        working-directory: .
 
   web-routes:   # the real web image: blog, app, API and salon addresses must not take each other's paths
     runs-on: ubuntu-latest

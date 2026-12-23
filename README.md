@@ -6,6 +6,7 @@ Multi-tenant POS, booking and accounting system for kids', men's and women's sal
 |---|---|---|
 | Backend API | Python 3.13, Django 5.2 LTS, DRF 3.18, PostgreSQL 16, Redis, Celery | `backend/` |
 | Web (back-office, POS, finance) | React 19 + TypeScript + Vite (Node 22) | `frontend/` |
+| Public site (kuw1.com) | Plain HTML built from React templates, live prices by nginx — `docs/website/SEO.md` | `frontend/site/` |
 | Customer app + PWA | Flutter 3.47 (Android / iOS / Web-PWA) — `tool/build.sh <apk\|ipa\|web> <debug\|release> [API_URL]` | `mobile/` |
 | Design & decisions | | `docs/ARCHITECTURE.md` |
 | API spec (OpenAPI 3) | generated | `docs/openapi.yaml` |
@@ -37,6 +38,7 @@ Dev users after `seed_dev` (password printed by the command, default `Dev-Only-P
 ```bash
 cd backend && pytest            # needs PostgreSQL (creates test_qassa)
 cd frontend && npm test && npx tsc -b
+cd frontend && npm run build && cd .. && python3 deploy/test_nginx.py   # needs nginx
 cd mobile && flutter analyze && flutter test
 ```
 

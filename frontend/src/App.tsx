@@ -1,4 +1,4 @@
-import { BASE, here, link } from './base'
+import { here, link } from './base'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -22,7 +22,6 @@ import Login from './pages/Login'
 import Org from './pages/Org'
 import { PlatformPlans, PlatformTenants } from './pages/Platform'
 import { PlatformBilling, PlatformHome, PlatformLeads, PlatformSettingsPage, PlatformSupport } from './pages/PlatformConsole'
-import Landing from './pages/Landing'
 import Reports, { CompanyHome, Home } from './pages/Reports'
 import Settings, { useTraining } from './pages/Settings'
 import Support from './pages/Support'
@@ -168,7 +167,7 @@ export default function App() {
   if (here() === '/set-password') return <SetPassword />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
-  if (!me) return here() === '/login' || BASE ? <Login /> : <Landing />
+  if (!me) return <Login />   // the public site is plain HTML served by nginx (frontend/site)
 
   if (me.is_platform_staff && !membership?.support) {
     return (
