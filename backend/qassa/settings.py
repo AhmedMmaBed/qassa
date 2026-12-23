@@ -189,6 +189,10 @@ QASSA = {
     # Show the login code in the API response — ONLY for testing environments without a WhatsApp channel.
     "OTP_ECHO": env_bool("QASSA_OTP_ECHO", ENVIRONMENT in {"development", "test"}) and ENVIRONMENT != "production",
     "OTP_TTL_SECONDS": 300,
+    # App store reviewers: this number signs in with this fixed 6-digit code, in this salon, while it is in training mode
+    "REVIEW_SALON": env("QASSA_REVIEW_SALON", ""),
+    "REVIEW_PHONE": env("QASSA_REVIEW_PHONE", ""),
+    "REVIEW_CODE": env("QASSA_REVIEW_CODE", ""),
     # the platform's own WhatsApp number (Evolution instance) — staff login codes, platform notices
     "PLATFORM_WA_INSTANCE": env("QASSA_PLATFORM_WA_INSTANCE", ""),
     "TRUSTED_DEVICE_DAYS": int(env("QASSA_TRUSTED_DEVICE_DAYS", "60")),

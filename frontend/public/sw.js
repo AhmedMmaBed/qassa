@@ -10,7 +10,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request
   const url = new URL(req.url)
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')
+      || /^\/(privacy|delete-account)$/.test(url.pathname)) return   // plain pages: must not replace the saved app shell
   if (req.mode === 'navigate') {   // newest app when online, last one when not
     e.respondWith(fetch(req).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(SHELL, copy)); return r })
       .catch(() => caches.match(SHELL)))

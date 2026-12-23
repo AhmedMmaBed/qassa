@@ -205,6 +205,8 @@
     "permission_price_change": "ليس لديك صلاحية تحديد الأسعار",
     "customer_phone_exists": "يوجد عميل برقم الموبايل نفسه",
     "phone_invalid": "رقم الموبايل غير صحيح",
+    "account_has_debt": "على حسابك فاتورة غير مدفوعة. ادفعها في الصالون أولاً ثم احذف الحساب",
+    "account_visit_open": "عندك زيارة لم تنتهِ بعد. حاول بعد الدفع",
     "beneficiary_self_exists": "العميل مضاف كمستفيد بالفعل",
     "plan_no_custom_domain": "الباقة لا تسمح بدومين خاص",
     "domain_reserved": "هذا الدومين محجوز للمنصة",
