@@ -163,15 +163,55 @@ class AppState extends ChangeNotifier {
     if (!offline) await syncNow();
   }
 
-  Future<void> loadSalon() async {
-    loading = true;
-    notifyListeners();
+  /// The branches this person works in; stays on the current one while they still may use it.
+  Future<void> _loadBranches() async {
     final org = asJ(await cget('/org'));
     final ids = (membership!['branch_ids'] as List?)?.cast<int>() ?? [];
     branches = asList(org['branches']).where((b) => b['is_active'] == true && (membership!['all_branches'] == true || ids.contains(b['id']))).toList();
     final p = await SharedPreferences.getInstance();
-    final saved = p.getInt('branch:${api.host}');
+    final saved = branch?['id'] ?? p.getInt('branch:${api.host}');
     branch = branches.firstWhere((b) => b['id'] == saved, orElse: () => branches.isNotEmpty ? branches.first : <String, dynamic>{});
+  }
+
+  /// Re-reads what this person may do, so a permission changed on the dashboard shows at this till without signing in
+  /// again. Returns false when it could not be read; the last known permissions then stay.
+  Future<bool> refreshAccess() async {
+    final before = me;
+    if (before == null) return false;
+    try {
+      final m = asJ(await api.get('/auth/me'));
+      if (me?['id'] != before['id'] || m['id'] != before['id']) return false; // someone else signed in meanwhile
+      final mine = asList(m['memberships']).where((x) => x['tenant_id'] == api.tenantId).firstOrNull;
+      me = m;
+      membership = mine ?? {...?membership, 'permissions': <String>[]}; // no longer works here
+      (await SharedPreferences.getInstance()).setString('me:${api.host}', jsonEncode(me));
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The refresh button: permissions, branches, services, staff, products, settings and the shift.
+  Future<bool> refreshAll() async {
+    if (!await refreshAccess()) return false;
+    try {
+      final was = branch?['id'];
+      await _loadBranches();
+      if (branch?['id'] != was) await refreshBranch();
+    } catch (_) {
+      return false;
+    }
+    final ok = await refreshCatalog();
+    await refreshSettings();
+    await refreshShift();
+    return ok && !offline;
+  }
+
+  Future<void> loadSalon() async {
+    loading = true;
+    notifyListeners();
+    await _loadBranches();
     final res = await Future.wait([
       cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'),
       cget('/salon-settings'),
