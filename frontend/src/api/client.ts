@@ -69,6 +69,17 @@ export async function openFile(path: string) {
   if (w) w.location.href = url; else window.open(url, '_blank')
 }
 
+/** Save a file the server makes, with the session and tenant like api(). */
+export async function download(path: string, name: string) {
+  const headers: Record<string, string> = {}
+  if (tenantId) headers['X-Tenant'] = String(tenantId)
+  const res = await fetch('/api/v1' + path, { credentials: 'include', headers })
+  if (!res.ok) { const e = (await res.json().catch(() => ({})))?.error ?? {}; throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {}) }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+}
+
 /** Multipart upload (spreadsheet import); same tenant, CSRF and error handling as api(). */
 export async function upload<T>(path: string, form: FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', 'X-CSRFToken': await ensureCsrf(), 'Idempotency-Key': crypto.randomUUID() }

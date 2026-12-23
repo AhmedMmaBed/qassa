@@ -40,6 +40,7 @@ from apps.platform.api import console as con
 from apps.pos.api import manage
 from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
+from apps.reporting import api as rrep
 from apps.customers.api import views as cust
 from apps.staff.api import views as stf
 from apps.features.api import views as feat
@@ -183,6 +184,11 @@ urlpatterns = [
     path(api + "pos/quote", pos.QuoteView.as_view()),
     path(api + "reports/sales", rep.SalesReportView.as_view()),
     path(api + "reports/branches", rep.BranchesReportView.as_view()),
+    path(api + "reports/retail", rrep.RetailReportsView.as_view()),
+    path(api + "reports/retail/<slug:code>", rrep.RetailReportView.as_view()),
+    path(api + "reports/retail/<slug:code>/file", rrep.RetailReportFileView.as_view()),
+    path(api + "insights", rrep.InsightsView.as_view()),
+    path(api + "insights/together/<int:pk>", rrep.TogetherView.as_view()),
     path(api + "training/go-live", GoLiveView.as_view()),
     path(api + "salon-settings", rep.SalonSettingsView.as_view()),
     path(api + "pos/payment-methods", pos.PaymentMethodsView.as_view()),

@@ -111,3 +111,9 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 - `GET /manage/summary?date&branch_id` (feature `management_app`): the day; each part only with its permission.
 - `GET /manage/approvals`: what the caller may decide on. Decisions use the existing endpoints of each document.
 - Members have `places` (warehouse ids, `0` = shop floor, empty = everywhere). A movement elsewhere answers 403; giving someone a place you do not have yourself answers 422 `place_not_yours`; lists leave the rest out.
+
+## Reports and insights (phase 10)
+- `GET /reports/retail` (feature `retail_reports`): the reports the caller may open, each with its group, names, note and the filters it knows.
+- `GET /reports/retail/{code}?from&to&compare=previous|year&branch_id&warehouse_id&product_id&category_id&brand_id&supplier_id&days&sort&page`: `columns` (key, type, both names), `rows` (100 a page), `totals`, `facts`. A filter the report does not know is ignored and not listed in `filters`. Cost columns are left out without `report.view.cost_profit`.
+- `GET /reports/retail/{code}/file?type=xlsx|csv&lang=ar|en`: the whole report, up to 50,000 rows. Needs `data.export` as well; written to the audit log.
+- `GET /insights?branch_id&only` (feature `insights`): what deserves a look, with the figures behind it. `GET /insights/together/{product}`: up to five products often bought with one.

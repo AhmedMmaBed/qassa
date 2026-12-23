@@ -614,7 +614,9 @@
     "offline_save_failed": "The sale was not saved on this device. Do not hand over the goods; try again.",
     "place_not_yours": "You can’t give access to a place you don’t handle.",
     "task_closed": "This task is already closed",
-    "document_unknown": "That document is not in this branch"
+    "document_unknown": "That document is not in this branch",
+    "filter_invalid": "One of the filters is not valid.",
+    "export_too_large": "The report is too large to export. Choose a shorter period, a branch or a category."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -3761,5 +3763,67 @@
       "shelf": "Shelf work",
       "other": "Other"
     }
+  },
+  "rrep": {
+    "title": "Retail reports",
+    "sub": "Sales, stock, purchasing and finance",
+    "g": {
+      "sales": "Sales and profit",
+      "stock": "Stock",
+      "buying": "Purchasing",
+      "finance": "Finance"
+    },
+    "pick": "Report",
+    "total": "Total",
+    "print": "Print / PDF",
+    "period": "Period",
+    "s": {
+      "custom": "Custom",
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "This month",
+      "last": "Last month",
+      "quarter": "Last 90 days",
+      "year": "This year"
+    },
+    "compare": "Compare with",
+    "none": "No comparison",
+    "previous": "The period before",
+    "lastYear": "Same period last year",
+    "against": "Compared with",
+    "branch": "Branch",
+    "allMine": "All branches",
+    "place": "Place",
+    "category": "Category",
+    "brand": "Brand",
+    "supplier": "Supplier",
+    "product": "Product",
+    "anyProduct": "All products",
+    "within": "Expiring within",
+    "nDays": "{{n}} days",
+    "all": "All",
+    "empty": "Nothing to show for this selection.",
+    "rows": "{{n}} rows",
+    "cut": "The first {{n}} of {{all}} rows. Use Excel for the whole report."
+  },
+  "ins": {
+    "title": "Alerts and suggestions",
+    "sub": "Worked out from your own records only; nothing is sent outside",
+    "asOf": "As of",
+    "none": "Nothing needs your attention now.",
+    "l": {
+      "urgent": "Important",
+      "look": "Worth a look",
+      "info": "For information"
+    },
+    "report": "Full report",
+    "request": "Make a purchase request",
+    "requestHint": "Change the quantities, or enter 0 to leave a product out. The request is approved as usual.",
+    "requestNote": "From the reorder suggestions",
+    "requested": "Purchase request sent",
+    "qty": "Quantity",
+    "more": "Show all ({{n}})",
+    "less": "Show less",
+    "first": "Showing the first {{n}} of {{all}}"
   }
 }

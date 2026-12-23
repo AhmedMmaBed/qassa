@@ -110,3 +110,18 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 .labprev .lp{font-weight:700;font-size:var(--p)}
 .labprev .lc{font-size:var(--c);letter-spacing:.06em}
 @media print{body.labels>*:not(.labsheet){display:none!important}body.labels .labsheet{display:block}body.labels .labprev{border:0;border-radius:0;break-after:page;break-inside:avoid}body.labels .labprev:last-child{break-after:auto}}
+.rrep{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.rrep>section{min-width:0}
+.rlist{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding:10px}
+.rlist h3{font-size:12px;color:var(--muted);margin:10px 8px 4px}
+.rlist .btn{display:block;width:100%;text-align:start;padding:7px 8px;font-size:13px;font-weight:500;white-space:normal}
+.rlist .btn.on{background:var(--brand-soft);color:var(--brand-700);font-weight:700}
+.rpick{display:none}
+.rfilters{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;margin:10px 0 12px}
+.rfilters .field{margin:0;min-width:0}
+.reptab .sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:inherit}
+.reptab .sort:hover{text-decoration:underline}
+.reptab tfoot th{border-top:2px solid var(--line-strong);background:var(--surface-2)}
+@media (max-width:1500px){.rrep{grid-template-columns:minmax(0,1fr)}.rlist{display:none}.rpick{display:block}}
+.rrep .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.rrep .stat .v{font-size:19px;white-space:nowrap}

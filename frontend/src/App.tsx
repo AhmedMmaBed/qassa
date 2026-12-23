@@ -50,6 +50,8 @@ import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
+import Insights from './reporting/Insights'
+import RetailReports from './reporting/RetailReports'
 import Products from './pages/Products'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
@@ -63,6 +65,9 @@ import Tax from './accounting/Tax'
 import XbrlReport from './pages/XbrlReport'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
 
+/** Any of these opens at least one retail report; the server decides which. */
+const REPORT_PERMS = ['pos.invoices.view', 'inventory.view', 'accounting.view', 'report.view.cost_profit']
+
 const ellipsis = { display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
 
 type NavItem = { path: string; label: string; icon: string; show: boolean; badge?: number }
@@ -74,6 +79,8 @@ function Shell({ biz, plat, title, sub, groups, children }: {
   const { me, membership, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
+  // The closest entry: /reports/retail is not also /reports.
+  const at = groups.flatMap(([, items]) => items).filter((x) => x.show && loc.pathname.startsWith(x.path)).reduce((a, x) => (x.path.length > a.length ? x.path : a), '')
   const [open, setOpen] = useState(false)
   useBizTheme(biz)
   const { company, branch, setCompany } = useBranch()
@@ -88,7 +95,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
           const vis = items.filter((x) => x.show)
           return vis.length ? <div key={g}>
             <div className="grp">{g}</div>
-            {vis.map((x) => <button key={x.path} className={loc.pathname.startsWith(x.path) ? 'on' : ''}
+            {vis.map((x) => <button key={x.path} className={x.path === at ? 'on' : ''}
               onClick={() => { nav(x.path); setOpen(false) }}><Icon name={x.icon} /><span>{x.label}</span>{!!x.badge && <span className="badge">{x.badge}</span>}</button>)}
           </div> : null
         })}
@@ -267,6 +274,8 @@ function TenantApp() {
       { path: '/company', label: t('nav.overview'), icon: 'chart', show: true },
       { path: '/org', label: t('nav.branchesNav'), icon: 'store', show: true },
       { path: '/reports', label: t('nav.branchReports'), icon: 'trend', show: true },
+      { path: '/reports/retail', label: t('rrep.title'), icon: 'chart', show: has('retail_reports') && REPORT_PERMS.some(can) },
+      { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
     ]],
     [t('nav.g.central'), [
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
@@ -316,6 +325,8 @@ function TenantApp() {
       { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
       { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: canCash },
       { path: '/reports', label: t('nav.reports'), icon: 'chart', show: can('pos.invoices.view') },
+      { path: '/reports/retail', label: t('rrep.title'), icon: 'chart', show: has('retail_reports') && REPORT_PERMS.some(can) },
+      { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
     ...(canCo ? [] : [
@@ -364,6 +375,8 @@ function TenantApp() {
         <Route path="/home" element={<Home />} />
         <Route path="/company" element={<CompanyHome />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/reports/retail" element={<RetailReports />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/features" element={<OwnerFeatures />} />
         <Route path="/whatsapp" element={<WhatsApp />} />

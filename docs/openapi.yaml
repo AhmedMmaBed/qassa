@@ -3542,6 +3542,59 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/v1/insights:
+    get:
+      operationId: v1_insights_retrieve
+      description: What deserves a look today, for the company or one branch. Worked
+        out on the spot from the company's own records.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: only
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/insights/together/{id}:
+    get:
+      operationId: v1_insights_together_retrieve
+      description: 'What is often bought with one product: a suggestion for the cashier
+        or the shelf.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/inventory/adjust:
     post:
       operationId: v1_inventory_adjust_create
@@ -7827,6 +7880,33 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/public/site/{lang}/{part}:
+    get:
+      operationId: v1_public_site_part_retrieve
+      description: 'One piece of a marketing page as HTML (or text). Empty when there
+        is nothing to show: the page keeps its own text.'
+      parameters:
+      - in: path
+        name: lang
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: part
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            text/html:
+              schema:
+                type: string
+          description: ''
   /api/v1/purchasing/history:
     get:
       operationId: v1_purchasing_history_retrieve
@@ -8538,6 +8618,183 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/reports/retail:
+    get:
+      operationId: retail_reports_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+          description: ''
+  /api/v1/reports/retail/{code}:
+    get:
+      operationId: v1_reports_retail_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: brand_id
+        schema:
+          type: integer
+      - in: query
+        name: category_id
+        schema:
+          type: integer
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: compare
+        schema:
+          type: string
+          enum:
+          - previous
+          - year
+      - in: query
+        name: days
+        schema:
+          type: integer
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - ar
+          - en
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+      - in: query
+        name: sort
+        schema:
+          type: string
+        description: a column's key; - before it for the largest first
+      - in: query
+        name: supplier_id
+        schema:
+          type: integer
+      - in: query
+        name: to
+        schema:
+          type: string
+      - in: query
+        name: warehouse_id
+        schema:
+          type: integer
+        description: 0 = shop floor
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/reports/retail/{code}/file:
+    get:
+      operationId: v1_reports_retail_file_retrieve
+      description: The whole report as .xlsx or .csv. Recorded in the audit log.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: brand_id
+        schema:
+          type: integer
+      - in: query
+        name: category_id
+        schema:
+          type: integer
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: compare
+        schema:
+          type: string
+          enum:
+          - previous
+          - year
+      - in: query
+        name: days
+        schema:
+          type: integer
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - ar
+          - en
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+      - in: query
+        name: supplier_id
+        schema:
+          type: integer
+      - in: query
+        name: to
+        schema:
+          type: string
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - csv
+          - xlsx
+      - in: query
+        name: warehouse_id
+        schema:
+          type: integer
+        description: 0 = shop floor
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/reports/sales:
     get:

@@ -15,7 +15,7 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 | 7 Accounting and tax | yes | `tests/test_retail_accounting.py`; browser run of cash flow, account movements, stock cost, books check, settlement of an own method, adding an activity's accounts, tax registration and rates, a taxed sale and receipt, a taxed purchase, the return (Arabic desktop) | accountant: every phase 7 entry and the tax return (ACCOUNTING_RULES); a tax adviser before any company registers |
 | 8 Hardware and offline | yes | `tests/test_retail_offline.py`, `retail.test.ts` (60 carts equal to the server's), `hardware.test.ts`, `bridge/` tests; browser run of devices, tests, labels, both kinds of customer screen, a weighed sale, an offline sale and its sync (Arabic desktop) with a pretend printer and scale | a real printer, drawer, label printer, scale and scanner; a signed installer for the bridge |
 | 9 PDA and management apps | yes | `tests/test_retail_handheld.py`, `flutter test` in `pda/`; browser run of a web build of the app and of the dashboard's Tasks and Users screens (PDA_APPLICATION lists what was clicked) | an APK and iOS build, handhelds, a label printer; a Firebase account for push notifications |
-| 10 Reports and insights | no | | |
+| 10 Reports and insights | yes | `tests/test_retail_reports.py` (every report opened, sorted, compared and exported; figures against the ledger and the stock cards), `reporting.test.ts`; browser run of the reports, sorting, comparison, print, Excel, the insights and a purchase request made from them (Arabic desktop and phone, English desktop) | a shop's real history to judge the alert limits; accountant: the KPI definitions in REPORTS |
 | 11 Regression, security, performance | no | | |
 
 ## Known gaps
@@ -33,5 +33,6 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 - Phase 8: nothing was run on a physical device (HARDWARE_INTEGRATION). USB printing, labels through the browser's print window, offline group prices, points and split
   payment are covered by tests or the build only, not clicked through.
 - Phase 9: no build for Android or iOS was made here and nothing ran on a handheld. Push notifications and approval of expenses are not built (PDA_APPLICATION).
+- Phase 10: the coming season needs a year of sales and was tested only for its silence without one. Products often bought together are not offered at the till; the endpoint exists. PDF is the browser's own print to PDF.
 - Baseline finding on `main`, not caused by this branch: `test_concurrent_bookings_for_the_same_slot_only_one_wins`
   can fail now and then with a PostgreSQL deadlock (once in five runs).
