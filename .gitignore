@@ -5,6 +5,7 @@ __pycache__/
 backend/staticfiles/
 frontend/node_modules/
 frontend/dist/
+frontend/site-dist/
 frontend/dist-blog/
 *.log
 .env

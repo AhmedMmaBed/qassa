@@ -54,8 +54,12 @@ for path, kind in [("/blog/rss.xml", "<rss"), ("/blog/en/rss.xml", "<rss"), ("/s
     s, b, h = get(PLATFORM, path)
     check(f"{path} is XML", s == 200 and kind in b and "xml" in h["content-type"], (s, h["content-type"]))
 
-# --- everything else on the platform address is unchanged
-for path in ["/", "/login", "/platform/home", "/pay/abc", "/blogger"]:
+# --- everything else on the platform address (all of it: deploy/test_nginx.py)
+s, b, _ = get(PLATFORM, "/")
+check("/ is the public site", s == 200 and not is_react(b) and 'action="/api/v1/public/leads"' in b, (s, b[:80]))
+s, b, _ = get(PLATFORM, "/blogger")
+check("/blogger is a real 404", s == 404 and not is_react(b), s)
+for path in ["/login", "/platform/home", "/pay/abc"]:
     s, b, _ = get(PLATFORM, path)
     check(f"{path} is the React app", s == 200 and is_react(b), (s, b[:80]))
 for host in (PLATFORM, SALON):
