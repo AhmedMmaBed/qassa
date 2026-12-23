@@ -27,15 +27,25 @@ class OtpThrottled(DomainError):
     code = "otp_throttled"
 
 
+def is_reviewer(tenant, phone: str) -> bool:
+    """The app stores' reviewers must sign in, from abroad and without our WhatsApp. One number, set by the platform
+    in the environment, takes a fixed code, and only while its salon is in training mode: such a salon has no real
+    customers and sends no messages, so the code opens nothing real."""
+    cfg = settings.QASSA
+    return bool(tenant.training and len(cfg.get("REVIEW_CODE", "")) == 6 and cfg.get("REVIEW_PHONE")
+                and tenant.slug == cfg.get("REVIEW_SALON") and phone == cfg["REVIEW_PHONE"])
+
+
 def request_code(tenant, phone: str, *, lang="ar", ip=None) -> dict:
     now = timezone.now()
     recent = OtpChallenge.objects.filter(phone=phone, created_at__gte=now - WINDOW).order_by("-created_at")
     if recent.count() >= PER_WINDOW or (recent and now - recent[0].created_at < COOLDOWN):
         raise OtpThrottled(message="Too many codes requested; wait a little")
-    code = f"{secrets.randbelow(10**6):06d}"
+    reviewer = is_reviewer(tenant, phone)
+    code = settings.QASSA["REVIEW_CODE"] if reviewer else f"{secrets.randbelow(10**6):06d}"
     text = (f"كود الدخول لـ {tenant.name}: {code}\nصالح لمدة 5 دقائق. لا تشاركه مع أحد." if lang == "ar"
             else f"Your {tenant.name} login code: {code}\nValid for 5 minutes. Do not share it.")
-    channel = whatsapp.send_text(phone, text, kind="otp")  # raises whatsapp_unavailable; code text is never logged
+    channel = "review" if reviewer else whatsapp.send_text(phone, text, kind="otp")  # raises whatsapp_unavailable; code text is never logged
     OtpChallenge.objects.create(phone=phone, code_hash=make_password(code), channel=channel, ip=ip,
                                 expires_at=now + timedelta(seconds=settings.QASSA["OTP_TTL_SECONDS"]))
     out = {"sent": True, "channel": channel, "expires_in": settings.QASSA["OTP_TTL_SECONDS"]}

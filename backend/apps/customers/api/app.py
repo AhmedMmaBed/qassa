@@ -26,6 +26,7 @@ from apps.core.money import money
 from apps.core.services.infra import idempotent
 from apps.customers.models import Beneficiary, Customer
 from apps.customers.services import otp
+from apps.customers.services.erase import erase
 from apps.customers.services.phone import normalize_phone
 from apps.tenancy.api.public import resolve
 from apps.tenancy.context import set_context
@@ -161,6 +162,14 @@ class MeView(AppView):
     @extend_schema(responses=dict)
     def get(self, request):
         return Response(me_payload(request.customer))
+
+
+class MeDeleteView(AppView):
+    """The customer deletes their own account at this salon. For good; asked for by the app stores."""
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request):
+        erase(request.customer)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MyBeneficiariesView(AppView):

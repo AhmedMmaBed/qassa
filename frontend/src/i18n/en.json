@@ -205,6 +205,8 @@
     "permission_price_change": "You may not set prices",
     "customer_phone_exists": "A customer with this phone already exists",
     "phone_invalid": "Invalid phone number",
+    "account_has_debt": "You have an unpaid invoice. Pay it at the salon first, then delete the account",
+    "account_visit_open": "You have a visit in progress. Try again after paying",
     "beneficiary_self_exists": "The customer is already a beneficiary",
     "plan_no_custom_domain": "The plan does not include a custom domain",
     "domain_reserved": "This domain is reserved",

@@ -169,3 +169,82 @@ def test_open_price_service_is_shown_without_a_price(app):
     cat = APIClient(HTTP_HOST="kids.qassa.test").get("/api/v1/app/catalog").json()
     s = next(x for x in cat["services"] if x["id"] == cut.id)
     assert s["open_price"] is True and s["price"] == ""
+def _book(app, c, me, key="b1"):
+    day = (timezone.localtime() + timedelta(days=2)).date().isoformat()
+    q = {"branch_id": app["b"]["HAW"].id, "service_id": app["cut"].id, "date": day}
+    slot = c.get("/api/v1/app/slots", q).json()["slots"][0]
+    r = c.post("/api/v1/app/bookings", {"branch_id": q["branch_id"], "service_id": q["service_id"], "starts_at": slot["starts_at"],
+                                        "beneficiary_id": me["beneficiaries"][0]["id"], "notes": "حساسية من الشامبو"},
+               format="json", HTTP_IDEMPOTENCY_KEY=key)
+    assert r.status_code == 201, r.content
+    return r.json()
+
+
+def test_customer_deletes_their_account(app):
+    c = authed(app, login(app))
+    me = c.get("/api/v1/app/me").json()
+    bk = _book(app, c, me)
+    assert c.post("/api/v1/app/me/delete").status_code == 204
+    assert c.get("/api/v1/app/me").status_code in (401, 403)   # the old login is dead
+    with tenant_context(app["t"].id):
+        from apps.core.models import IdempotencyRecord
+        from apps.customers.models import Beneficiary, Customer
+        a = Appointment.objects.get(id=bk["id"])
+        assert a.status == "cancelled" and a.notes == ""
+        row = Customer.objects.get(id=me["id"])
+        assert "سارة" not in row.full_name and "55550001" not in row.phone and not row.is_active and not row.whatsapp_opt_in
+        assert not Beneficiary.objects.filter(full_name__in=["سارة", "يوسف"]).exists()
+        assert not OtpChallenge.objects.filter(phone="96555550001").exists()
+        assert not IdempotencyRecord.objects.filter(path="/api/v1/app/bookings").exists()
+    # the same number starts again with a new, empty account
+    c2 = authed(app, login(app, name="أم سارة"))
+    assert c2.get("/api/v1/app/me").json()["id"] != me["id"] and c2.get("/api/v1/app/bookings").json() == []
+
+
+def test_deleting_an_account_touches_nobody_else(app):
+    other = authed(app, login(app, phone="55550009", name="خالد"))
+    before = other.get("/api/v1/app/me").json()
+    bk = _book(app, other, before, key="o1")
+    assert authed(app, login(app)).post("/api/v1/app/me/delete").status_code == 204
+    assert other.get("/api/v1/app/me").json() == before
+    assert [b["id"] for b in other.get("/api/v1/app/bookings").json()] == [bk["id"]]
+    assert app["c"].post("/api/v1/app/me/delete").status_code in (401, 403)   # nobody signed in
+
+
+def test_account_is_not_deleted_during_a_visit_or_with_a_debt(app, monkeypatch):
+    c = authed(app, login(app))
+    me = c.get("/api/v1/app/me").json()
+    bk = _book(app, c, me)
+    with tenant_context(app["t"].id):
+        Appointment.objects.filter(id=bk["id"]).update(status="arrived")
+    assert c.post("/api/v1/app/me/delete").json()["error"]["code"] == "account_visit_open"
+    monkeypatch.setattr("apps.customers.services.erase.owes", lambda customer: True)
+    assert c.post("/api/v1/app/me/delete").json()["error"]["code"] == "account_has_debt"
+    assert c.get("/api/v1/app/me").json() == me
+
+
+def test_store_reviewer_code_works_only_in_the_training_salon(app, settings):
+    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "disabled", "OTP_ECHO": False,
+                      "REVIEW_SALON": app["t"].slug, "REVIEW_PHONE": "96555550777", "REVIEW_CODE": "480213"}
+    def ask(phone):
+        return app["c"].post("/api/v1/app/otp/request", {"phone": phone}, format="json")
+    assert app["t"].training is False and ask("55550777").status_code == 503   # a live salon: like anyone else
+    from apps.customers.services import otp
+    app["t"].training = True   # in memory only: the database never lets a live salon back into training
+    assert otp.is_reviewer(app["t"], "96555550777") and not otp.is_reviewer(app["t"], "96555550778")
+    settings.QASSA = {**settings.QASSA, "REVIEW_CODE": ""}
+    assert not otp.is_reviewer(app["t"], "96555550777")   # not configured: off
+
+
+def test_store_reviewer_signs_in(settings):
+    from tests.conftest import make_company
+    t = make_company("Demo", "owner@demo.test", training=True)[0]
+    settings.PLATFORM_HOSTS = ["qassa.test", "testserver"]
+    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "disabled", "OTP_ECHO": False,
+                      "REVIEW_SALON": t.slug, "REVIEW_PHONE": "96555550777", "REVIEW_CODE": "480213"}
+    c = APIClient(HTTP_HOST="qassa.test", HTTP_X_SALON=t.slug)
+    r = c.post("/api/v1/app/otp/request", {"phone": "55550777"}, format="json")
+    assert r.status_code == 200 and "debug_code" not in r.json(), r.content
+    assert c.post("/api/v1/app/otp/verify", {"phone": "55550777", "code": "111111"}, format="json").status_code == 422
+    assert c.post("/api/v1/app/otp/verify", {"phone": "55550777", "code": "480213"}, format="json").json()["new"] is True
+    assert c.post("/api/v1/app/otp/request", {"phone": "55550778"}, format="json").status_code != 200   # any other number

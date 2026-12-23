@@ -227,6 +227,7 @@ urlpatterns = [
     path(api + "app/otp/verify", capp.OtpVerifyView.as_view()),
     path(api + "app/register", capp.RegisterView.as_view()),
     path(api + "app/me", capp.MeView.as_view()),
+    path(api + "app/me/delete", capp.MeDeleteView.as_view()),
     path(api + "app/me/beneficiaries", capp.MyBeneficiariesView.as_view()),
     path(api + "app/catalog", capp.CatalogView.as_view()),
     path(api + "app/slots", capp.SlotsView.as_view()),

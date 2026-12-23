@@ -47,6 +47,9 @@ services:
       QASSA_WHATSAPP_URL: ${QASSA_WHATSAPP_URL:-}
       QASSA_WHATSAPP_TOKEN: ${QASSA_WHATSAPP_TOKEN:-}
       QASSA_OTP_ECHO: ${QASSA_OTP_ECHO:-0}  # staging only; ignored in production
+      QASSA_REVIEW_SALON: ${QASSA_REVIEW_SALON:-}    # app store reviewers: slug of a salon in training mode,
+      QASSA_REVIEW_PHONE: ${QASSA_REVIEW_PHONE:-}    #   number with country code (965…),
+      QASSA_REVIEW_CODE: ${QASSA_REVIEW_CODE:-}      #   and a fixed 6-digit code; ignored outside training
       QASSA_PLATFORM_WA_INSTANCE: ${QASSA_PLATFORM_WA_INSTANCE:-}
       SEED_STAFF_PHONE: ${SEED_STAFF_PHONE:-}
       E2E_PASSWORD: ${E2E_PASSWORD:-}  # staging-only test accounts without MFA; unset = deactivated

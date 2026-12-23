@@ -15,6 +15,9 @@ server {
   root /usr/share/nginx/html/admin;
   client_max_body_size 10m;
   location ~ ^/(api|admin|static)/ { include /etc/nginx/conf.d/proxy.inc; }
+  # policy pages the app stores link to: plain files, no app needed
+  location = /privacy { default_type text/html; alias /usr/share/nginx/html/admin/legal/privacy.html; add_header Cache-Control "no-cache"; }
+  location = /delete-account { default_type text/html; alias /usr/share/nginx/html/admin/legal/delete-account.html; add_header Cache-Control "no-cache"; }
   # React build (base /_q/): fingerprinted files cached, the service worker kept fresh and allowed to control the app root
   location = /_q/sw.js { alias /usr/share/nginx/html/admin/sw.js; add_header Cache-Control "no-cache"; add_header Service-Worker-Allowed "/"; }
   location ^~ /_q/ { alias /usr/share/nginx/html/admin/; add_header Cache-Control "public, max-age=3600"; }
@@ -29,6 +32,9 @@ server {
   root /usr/share/nginx/html/pwa;
   client_max_body_size 10m;
   location /api/ { include /etc/nginx/conf.d/proxy.inc; }
+  # policy pages the app stores link to: plain files, no app needed
+  location = /privacy { default_type text/html; alias /usr/share/nginx/html/admin/legal/privacy.html; add_header Cache-Control "no-cache"; }
+  location = /delete-account { default_type text/html; alias /usr/share/nginx/html/admin/legal/delete-account.html; add_header Cache-Control "no-cache"; }
   # React build (base /_q/): fingerprinted files cached, the service worker kept fresh and allowed to control the app root
   location = /_q/sw.js { alias /usr/share/nginx/html/admin/sw.js; add_header Cache-Control "no-cache"; add_header Service-Worker-Allowed "/"; }
   location ^~ /_q/ { alias /usr/share/nginx/html/admin/; add_header Cache-Control "public, max-age=3600"; }
