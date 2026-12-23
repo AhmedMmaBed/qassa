@@ -49,4 +49,4 @@ Go over the price list with each branch manager. The same service can cost more 
 2. Collect feedback from staff.
 3. Move the other branches once problems are solved.
 
-For common questions about moving, see the [home page](/#signup).
+For common questions about moving, see the [home page](/en#signup).
