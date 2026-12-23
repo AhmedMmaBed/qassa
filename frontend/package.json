@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node site/build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:blog": "node blog/build.mjs",
+    "blog:dev": "node blog/serve.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.104.5",
@@ -26,9 +28,11 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "jsdom": "^31.3.0",
+    "marked": "^18.4.4",
     "oxlint": "^1.88.0",
     "typescript": "~6.0.3",
     "vite": "8.4.4",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "yaml": "^2.9.1"
   }
 }
