@@ -87,7 +87,7 @@ You set a rate per staff member and the cashier picks who did each service. Comm
 
 ![Commission statement listing each invoice, its amount and the commission earned, using sample data](commission-details-en.webp)
 
-Current limits: one rate per person, on the net service value. Tiers and material deductions have to be worked out outside the system.
+Current limits: one rate per person, on the net service value. Tiers and material deductions have to be worked out outside the system. More on the [commissions page](/en/salon-commissions).
 
 ## FAQ
 

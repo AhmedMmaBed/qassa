@@ -87,7 +87,7 @@ Change one thing a week so you can see what it did.
 - One visit can include several services in order, each with its own staff member.
 - Customers can book free times from the salon's app, and the booking lands on the same board.
 
-Qassa does not add a buffer automatically, so include turnaround in the service duration as in step 2.
+Qassa does not add a buffer automatically, so include turnaround in the service duration as in step 2. More on the [bookings page](/en/salon-booking).
 
 ## FAQ
 

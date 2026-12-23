@@ -27,7 +27,7 @@ Five no-shows a week at an average of KWD 12:
 
 5 × 12 × 4.33 = **KWD 259.800 a month**.
 
-Treat this as an upper estimate, because walk-ins fill some empty slots. Try your own figures in the [no-show calculator](/#calc).
+Treat this as an upper estimate, because walk-ins fill some empty slots. Try your own figures in the [no-show calculator](/en#calc).
 
 ## Do reminders really work?
 

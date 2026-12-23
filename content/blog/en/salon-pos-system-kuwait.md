@@ -89,14 +89,14 @@ If your cashier can finish without help, the system fits your team.
 
 ## How Qassa fits this list
 
-Qassa is built for kids', men's and women's salons in Kuwait. It covers checkout, bookings and walk-ins, commissions, packages and points, stock and suppliers, accounts and multiple branches. It runs on a tablet or laptop, a thermal printer is optional, and selling can continue offline once you enable it on that device.
+Qassa is built for [kids'](/en/kids-salon-pos), [men's](/en/barber-pos) and [women's](/en/ladies-salon-pos) salons in Kuwait. It covers checkout, bookings and walk-ins, commissions, packages and points, stock and suppliers, accounts and multiple branches. It runs on a tablet or laptop, a thermal printer is optional, and selling can continue offline once you enable it on that device.
 
-Two things to be clear about. Your KNET terminal stays separate, and the cashier records its approval number on the invoice. Features also differ by plan, so check the [pricing page](/#price).
+Two things to be clear about. Your KNET terminal stays separate, and the cashier records its approval number on the invoice. Features also differ by plan, so check the [pricing page](/en#price).
 
 ## FAQ
 
 ### How much does a salon POS cost in Kuwait?
-It depends on branches, staff and features. Compare a full year including hardware and setup. Qassa's current prices are on the [pricing page](/#price).
+It depends on branches, staff and features. Compare a full year including hardware and setup. Qassa's current prices are on the [pricing page](/en#price).
 
 ### Do I need one with only two chairs?
 Not always. If you work alone and know your daily takings, a spreadsheet may do. You need more once staff earn commission, several people handle cash, or bookings start to clash.
