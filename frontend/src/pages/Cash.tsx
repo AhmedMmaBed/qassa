@@ -150,10 +150,10 @@ export default function Cash() {
       <Head title={t('nav.cash')} sub={t('cash.sub')}>
         <RegisterPicker />
         {has('registers') && can('org.manage') && <button className="btn" onClick={() => setCounters(true)}><Icon name="settings" />{t('till.registers')}</button>}
-        {retail && open && <><button className="btn" onClick={() => { moveS.reset(); setMove({ kind: 'drop', amount: '', note: '' }) }}><Icon name="wallet" />{t('till.moveCash')}</button>
+        {retail && open && can('cash.session.open') && <><button className="btn" onClick={() => { moveS.reset(); setMove({ kind: 'drop', amount: '', note: '' }) }}><Icon name="wallet" />{t('till.moveCash')}</button>
           <button className="btn" onClick={() => setReport(open.id)}><Icon name="printer" />{t('till.xReport')}</button></>}
-        {!open && <button className="btn primary" onClick={() => { openS.reset(); setOpening('') }}><Icon name="key" />{t('cash.openBtn')}</button>}
-        {open && <button className="btn primary" onClick={() => { closeS.reset(); setClosing({ counts: {}, notes: '' }) }}><Icon name="shield" />{t('cash.closeBtn')}</button>}
+        {!open && can('cash.session.open') && <button className="btn primary" onClick={() => { openS.reset(); setOpening('') }}><Icon name="key" />{t('cash.openBtn')}</button>}
+        {open && can('cash.session.open') && <button className="btn primary" onClick={() => { closeS.reset(); setClosing({ counts: {}, notes: '' }) }}><Icon name="shield" />{t('cash.closeBtn')}</button>}
       </Head>
       <ErrorText error={list.error || approve.error} />
       {open && <div className="grid stats" style={{ marginBottom: 14 }}>
@@ -162,7 +162,7 @@ export default function Cash() {
         <Stat label={t('cash.expected')} value={formatKWD(open.expected_now ?? '0', lang)} />
         <Stat label={t('cash.status')} value={<span className="pill good">{t('cash.open')}</span>} />
       </div>}
-      {!open && !list.isPending && <div className="notice"><Icon name="info" />{t('cash.closedNotice')}</div>}
+      {!open && !list.isPending && can('cash.session.open') && <div className="notice"><Icon name="info" />{t('cash.closedNotice')}</div>}
       <h2 style={{ margin: '18px 0 10px' }}>{t('cash.history')}</h2>
       <div className="tw"><table><thead><tr><th>{t('cash.openedAt')}</th><th>{t('cash.closedAt')}</th><th className="n">{t('cash.float')}</th><th className="n">{t('cash.expected')}</th><th className="n">{t('cash.counted')}</th><th className="n">{t('cash.variance')}</th><th>{t('org.status')}</th><th /></tr></thead>
         <tbody>{list.data?.map((s) => <tr key={s.id}>

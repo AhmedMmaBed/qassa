@@ -15,7 +15,8 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 class TenantAPIView(APIView):
     required_feature: str | None = None        # e.g. "barcode": refused with feature_disabled when the company cannot use it
-    required_permissions: dict[str, str] = {}  # e.g. {"GET": "accounting.view", "POST": "accounting.journal.post"}
+    # e.g. {"GET": "accounting.view", "POST": "accounting.journal.post"}; a tuple means any one of them is enough
+    required_permissions: dict[str, str | tuple[str, ...]] = {}
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)  # authentication, throttling
@@ -46,8 +47,9 @@ class TenantAPIView(APIView):
             # because a manager's PIN session has fewer permissions
             membership.pin_branch_id = pin["branch"]
         perm = self.required_permissions.get(request.method)
-        if perm and not membership.has_perm(perm):
-            raise PermissionDenied(f"Missing permission: {perm}")
+        any_of = (perm,) if isinstance(perm, str) else perm
+        if any_of and not any(membership.has_perm(p) for p in any_of):
+            raise PermissionDenied(f"Missing permission: {' or '.join(any_of)}")
         request.tenant_id = tenant.id
         request.membership = membership
         request.support_access = support

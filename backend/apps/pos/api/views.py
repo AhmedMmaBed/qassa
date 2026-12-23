@@ -46,7 +46,8 @@ class CloseIn(serializers.Serializer):
 
 
 class SessionsView(TenantAPIView):
-    required_permissions = {"GET": "cash.session.open", "POST": "cash.session.open"}
+    # whoever approves a drawer difference must be able to see it, even if they never open a drawer
+    required_permissions = {"GET": ("cash.session.open", "cash.variance.approve"), "POST": "cash.session.open"}
 
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=SessionOut(many=True))
     def get(self, request):
@@ -77,7 +78,7 @@ class SessionCloseView(TenantAPIView):
 
 class SessionReportView(TenantAPIView):
     """The shift report printed at close (and reprintable later): totals, payments, returns, drawer count, per staff."""
-    required_permissions = {"GET": "cash.session.open"}
+    required_permissions = {"GET": ("cash.session.open", "cash.variance.approve")}
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
