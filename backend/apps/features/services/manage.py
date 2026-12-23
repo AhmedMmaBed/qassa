@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
+from apps.tenancy.context import forget
 from apps.features.models import (LIMITS, Activity, BranchFeature, BranchProfile, Feature, FeatureGrant, PlanFeature, PlanLimit, TenantFeature,
                                   TenantLimit, TenantProfile)
 
@@ -119,6 +120,7 @@ def end_grant(tenant, code: str, *, actor, reason: str):
     if not reason.strip():
         raise DomainError(code="reason_required")
     n = FeatureGrant.objects.filter(tenant=tenant, feature=feature(code), ended_at__isnull=True).update(ended_at=timezone.now())
+    forget()
     if not n:
         raise DomainError(code="grant_unknown", details={"feature": code})
     audit("tenant.feature_grant_ended", tenant_id=tenant.id, actor=actor, obj=tenant, reason=reason, data={"feature": code})

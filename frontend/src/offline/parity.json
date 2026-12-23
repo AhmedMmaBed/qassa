@@ -1,8 +1,8 @@
 {
 "bundle": {
-"generated_at": "2026-12-23T15:02:25.983314+00:00",
+"generated_at": "2026-12-23T17:33:02.000786+00:00",
 "business_date": "2026-12-23",
-"branch_id": 3,
+"branch_id": 428,
 "services": [],
 "products": [],
 "plans": [],
@@ -27,13 +27,13 @@
 "retail": {
 "products": [
 {
-"id": 12,
+"id": 41393,
 "sku": "P0001",
 "name_ar": "P0",
 "name_en": "",
 "type": "simple",
 "open_price": false,
-"category": 20,
+"category": 1766,
 "brand": null,
 "parent": null,
 "fav": false,
@@ -48,7 +48,7 @@
 "max_disc": null,
 "units": [
 {
-"id": 3,
+"id": 11,
 "name_ar": "كرتون",
 "name_en": "Carton",
 "factor": "24",
@@ -63,7 +63,7 @@
 "0.335"
 ]
 ],
-"3": [
+"11": [
 [
 "1",
 "7.500"
@@ -71,7 +71,7 @@
 ]
 },
 "group_prices": {
-"1": {
+"17": {
 "": [
 [
 "1",
@@ -79,7 +79,7 @@
 1
 ]
 ],
-"3": [
+"11": [
 [
 "1",
 "7.200",
@@ -90,7 +90,7 @@
 }
 },
 {
-"id": 13,
+"id": 41394,
 "sku": "P0002",
 "name_ar": "P1",
 "name_en": "",
@@ -121,13 +121,13 @@
 }
 },
 {
-"id": 14,
+"id": 41395,
 "sku": "P0003",
 "name_ar": "P2",
 "name_en": "",
 "type": "weighted",
 "open_price": false,
-"category": 21,
+"category": 1767,
 "brand": null,
 "parent": null,
 "fav": false,
@@ -156,7 +156,7 @@
 ]
 },
 "group_prices": {
-"1": {
+"17": {
 "": [
 [
 "0.001",
@@ -173,7 +173,7 @@
 }
 },
 {
-"id": 15,
+"id": 41396,
 "sku": "P0004",
 "name_ar": "P3",
 "name_en": "",
@@ -209,13 +209,13 @@
 }
 },
 {
-"id": 16,
+"id": 41397,
 "sku": "P0005",
 "name_ar": "P4",
 "name_en": "",
 "type": "simple",
 "open_price": false,
-"category": 21,
+"category": 1767,
 "brand": null,
 "parent": null,
 "fav": false,
@@ -230,7 +230,7 @@
 "max_disc": null,
 "units": [
 {
-"id": 4,
+"id": 12,
 "name_ar": "box",
 "name_en": "Box",
 "factor": "12",
@@ -250,7 +250,7 @@
 1
 ]
 ],
-"4": [
+"12": [
 [
 "1",
 "0.638",
@@ -260,7 +260,7 @@
 }
 },
 {
-"id": 17,
+"id": 41398,
 "sku": "P0006",
 "name_ar": "P5",
 "name_en": "",
@@ -290,7 +290,7 @@
 ]
 },
 "group_prices": {
-"1": {
+"17": {
 "": [
 [
 "0.01",
@@ -304,44 +304,44 @@
 ],
 "categories": [
 {
-"id": 15,
+"id": 1761,
 "parent": null,
 "name_ar": "مشروبات",
 "name_en": "Beverages"
 },
 {
-"id": 16,
+"id": 1762,
 "parent": null,
 "name_ar": "ألبان وأجبان",
 "name_en": "Dairy"
 },
 {
-"id": 17,
+"id": 1763,
 "parent": null,
 "name_ar": "خضار وفواكه",
 "name_en": "Fruit and vegetables"
 },
 {
-"id": 18,
+"id": 1764,
 "parent": null,
 "name_ar": "معلبات",
 "name_en": "Canned food"
 },
 {
-"id": 19,
+"id": 1765,
 "parent": null,
 "name_ar": "منظفات",
 "name_en": "Cleaning"
 },
 {
-"id": 20,
+"id": 1766,
 "parent": null,
 "name_ar": "طعام",
 "name_en": ""
 },
 {
-"id": 21,
-"parent": 20,
+"id": 1767,
+"parent": 1766,
 "name_ar": "جبن",
 "name_en": ""
 }
@@ -349,7 +349,7 @@
 "scales": [],
 "offers": [
 {
-"id": 1,
+"id": 50,
 "name_ar": "cat",
 "name_en": "",
 "kind": "percent",
@@ -365,14 +365,14 @@
 "in": [
 {
 "p": null,
-"c": 20,
+"c": 1766,
 "b": null
 }
 ],
 "out": []
 },
 {
-"id": 2,
+"id": 51,
 "name_ar": "amt",
 "name_en": "",
 "kind": "amount",
@@ -387,7 +387,7 @@
 "under": false,
 "in": [
 {
-"p": 17,
+"p": 41398,
 "c": null,
 "b": null
 }
@@ -395,7 +395,7 @@
 "out": []
 },
 {
-"id": 3,
+"id": 52,
 "name_ar": "low",
 "name_en": "",
 "kind": "price",
@@ -410,7 +410,7 @@
 "under": false,
 "in": [
 {
-"p": 13,
+"p": 41394,
 "c": null,
 "b": null
 }
@@ -418,7 +418,7 @@
 "out": []
 },
 {
-"id": 4,
+"id": 53,
 "name_ar": "third",
 "name_en": "",
 "kind": "percent",
@@ -433,12 +433,12 @@
 "under": false,
 "in": [
 {
-"p": 13,
+"p": 41394,
 "c": null,
 "b": null
 },
 {
-"p": 15,
+"p": 41396,
 "c": null,
 "b": null
 }
@@ -465,13 +465,13 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.936",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0.005"
@@ -493,7 +493,7 @@
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
@@ -514,13 +514,13 @@
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "12.500",
@@ -535,25 +535,25 @@
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "1.436",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
@@ -563,13 +563,13 @@
 "coupon": "",
 "quote": {
 "subtotal": "18.838",
-"discount_total": "4.946",
-"total": "13.892",
+"discount_total": "4.945",
+"total": "13.893",
 "tax_total": "1.812"
 },
 "each": [
 "8.333",
-"1.172",
+"1.173",
 "4.187",
 "0.200"
 ]
@@ -577,37 +577,37 @@
 {
 "lines": [
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "2.19",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "3",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "111.965",
@@ -618,76 +618,76 @@
 "each": [
 "29.295",
 "0.186",
-"2.026",
+"2.027",
 "33.712",
-"21.505"
+"21.504"
 ]
 },
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "5",
 "discount": "0.005"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0.005"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "1.459",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.18",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "44.467",
-"discount_total": "6.174",
-"total": "38.293",
-"tax_total": "4.995"
+"discount_total": "6.175",
+"total": "38.292",
+"tax_total": "4.994"
 },
 "each": [
 "0.233",
 "33.713",
 "3.448",
-"0.733",
+"0.732",
 "0.166"
 ]
 },
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.6",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
@@ -710,31 +710,31 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.36",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "6",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "127.211",
@@ -752,31 +752,31 @@
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
 },
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "2.56",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.578",
 "discount": "0"
@@ -793,33 +793,33 @@
 "each": [
 "23.126",
 "7.250",
-"19.687",
+"19.688",
 "1.869",
-"7.268"
+"7.267"
 ]
 },
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "2.43",
 "discount": "0"
 },
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "1",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "67.433",
@@ -836,25 +836,25 @@
 {
 "lines": [
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.951",
 "discount": "0.005"
@@ -869,70 +869,70 @@
 "tax_total": "3.830"
 },
 "each": [
-"1.674",
+"1.675",
 "12.206",
 "7.750",
-"7.733"
+"7.732"
 ]
 },
 {
 "lines": [
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "3.094",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "52.563",
-"discount_total": "4.136",
-"total": "48.427",
-"tax_total": "6.316"
+"discount_total": "4.137",
+"total": "48.426",
+"tax_total": "6.315"
 },
 "each": [
 "3.000",
 "1.575",
 "36.250",
-"7.602"
+"7.601"
 ]
 },
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "3",
 "discount": "0.005"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
@@ -942,12 +942,12 @@
 "coupon": "",
 "quote": {
 "subtotal": "35.959",
-"discount_total": "11.708",
-"total": "24.251",
+"discount_total": "11.707",
+"total": "24.252",
 "tax_total": "3.163"
 },
 "each": [
-"0.875",
+"0.876",
 "0.250",
 "23.126"
 ]
@@ -955,31 +955,31 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.56",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "3.73",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "81.777",
@@ -997,19 +997,19 @@
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "4",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "15.052",
@@ -1025,13 +1025,13 @@
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "0.159",
@@ -1046,19 +1046,19 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "1.27",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0.005"
@@ -1073,48 +1073,48 @@
 "tax_total": "6.531"
 },
 "each": [
-"0.857",
+"0.858",
 "15.500",
-"33.713"
+"33.712"
 ]
 },
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.71",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "4",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "74.136",
-"discount_total": "23.466",
-"total": "50.670",
+"discount_total": "23.465",
+"total": "50.671",
 "tax_total": "6.609"
 },
 "each": [
-"1.312",
+"1.313",
 "0.706",
 "46.252",
 "2.400"
@@ -1123,13 +1123,13 @@
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "0.208",
 "discount": "0"
@@ -1139,19 +1139,19 @@
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "1.011",
-"discount_total": "0.167",
-"total": "0.844",
+"discount_total": "0.168",
+"total": "0.843",
 "tax_total": "0.110"
 },
 "each": [
-"0.279",
-"0.565"
+"0.280",
+"0.563"
 ]
 },
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
@@ -1172,19 +1172,19 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.546",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
@@ -1207,31 +1207,31 @@
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.341",
 "discount": "0.005"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "2",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.57",
 "discount": "0.005"
@@ -1256,19 +1256,19 @@
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "1.853",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "20.937",
@@ -1284,31 +1284,31 @@
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "6",
 "discount": "0.005"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "1.139",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.66",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "73.662",
@@ -1317,28 +1317,28 @@
 "tax_total": "6.078"
 },
 "each": [
-"43.014",
+"43.015",
 "0.279",
-"2.689",
+"2.688",
 "0.611"
 ]
 },
 {
 "lines": [
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.64",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "1.913",
@@ -1354,13 +1354,13 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "1.262",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "3.666",
@@ -1375,37 +1375,37 @@
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "1.84",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "91.453",
@@ -1424,25 +1424,25 @@
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "3.22",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0.005"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
@@ -1466,53 +1466,53 @@
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "0.621",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "2.016",
-"discount_total": "0.242",
-"total": "1.774",
+"discount_total": "0.243",
+"total": "1.773",
 "tax_total": "0.231"
 },
 "each": [
 "0.200",
-"1.574"
+"1.573"
 ]
 },
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "1.49",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "1.881",
 "discount": "0.005"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "2",
 "discount": "0.005"
@@ -1528,40 +1528,40 @@
 },
 "each": [
 "1.011",
-"5.097",
+"5.098",
 "0.186",
-"13.485"
+"13.484"
 ]
 },
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "2.68",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0.005"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "0.412",
 "discount": "0.005"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "4",
 "discount": "0"
 }
@@ -1585,13 +1585,13 @@
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "0.600",
@@ -1606,13 +1606,13 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.66",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "0.657",
@@ -1627,7 +1627,7 @@
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
@@ -1648,19 +1648,19 @@
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "3.88",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "4.461",
@@ -1676,31 +1676,31 @@
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "6",
 "discount": "0.005"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "65.103",
@@ -1718,25 +1718,25 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.888",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "6",
 "discount": "0.005"
@@ -1746,12 +1746,12 @@
 "coupon": "",
 "quote": {
 "subtotal": "50.412",
-"discount_total": "4.066",
-"total": "46.346",
+"discount_total": "4.065",
+"total": "46.347",
 "tax_total": "6.045"
 },
 "each": [
-"8.142",
+"8.143",
 "36.250",
 "0.200",
 "1.754"
@@ -1760,7 +1760,7 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
@@ -1781,19 +1781,19 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "2.6",
 "discount": "0.005"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "3.787",
@@ -1809,37 +1809,37 @@
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "2",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "2",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.37",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "43.698",
@@ -1858,14 +1858,14 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.11",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "3",
 "discount": "0"
 }
@@ -1879,32 +1879,32 @@
 "tax_total": "0.228"
 },
 "each": [
-"0.075",
-"1.674"
+"0.076",
+"1.673"
 ]
 },
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 16,
-"unit_id": 4,
+"product_id": 41397,
+"unit_id": 12,
 "qty": "1",
 "discount": "0.005"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
@@ -1928,7 +1928,7 @@
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
@@ -1949,13 +1949,13 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "1.77",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
@@ -1977,25 +1977,25 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "16.985",
@@ -2005,69 +2005,69 @@
 },
 "each": [
 "2.776",
-"1.216",
-"7.747"
+"1.217",
+"7.746"
 ]
 },
 {
 "lines": [
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "4",
 "discount": "0.005"
 },
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "3.115",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.29",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "145.522",
 "discount_total": "38.860",
 "total": "106.662",
-"tax_total": "13.913"
+"tax_total": "13.912"
 },
 "each": [
-"43.014",
+"43.015",
 "26.970",
-"29.295",
-"7.118",
-"0.265"
+"29.296",
+"7.117",
+"0.264"
 ]
 },
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "6",
 "discount": "0.005"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "46.662",
@@ -2082,19 +2082,19 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "3.34",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
@@ -2117,13 +2117,13 @@
 {
 "lines": [
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "1.22",
 "discount": "0.005"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
@@ -2138,26 +2138,26 @@
 "tax_total": "2.129"
 },
 "each": [
-"0.823",
-"15.500"
+"0.824",
+"15.499"
 ]
 },
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
@@ -2172,63 +2172,63 @@
 "tax_total": "1.207"
 },
 "each": [
-"1.363",
-"0.140",
+"1.364",
+"0.139",
 "7.750"
 ]
 },
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "3.265",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "57.275",
-"discount_total": "19.627",
-"total": "37.648",
+"discount_total": "19.628",
+"total": "37.647",
 "tax_total": "4.910"
 },
 "each": [
-"0.046",
+"0.047",
 "28.676",
 "1.465",
-"7.461"
+"7.459"
 ]
 },
 {
 "lines": [
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
@@ -2250,19 +2250,19 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.352",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "3",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
@@ -2285,13 +2285,13 @@
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
@@ -2313,19 +2313,19 @@
 {
 "lines": [
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "4",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "2",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
@@ -2335,12 +2335,12 @@
 "coupon": "",
 "quote": {
 "subtotal": "26.395",
-"discount_total": "8.506",
-"total": "17.889",
+"discount_total": "8.505",
+"total": "17.890",
 "tax_total": "2.334"
 },
 "each": [
-"1.172",
+"1.173",
 "16.667",
 "0.050"
 ]
@@ -2348,47 +2348,47 @@
 {
 "lines": [
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.622",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 12,
+"product_id": 41393,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
 },
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "",
 "quote": {
 "subtotal": "112.458",
-"discount_total": "23.413",
-"total": "89.045",
+"discount_total": "23.414",
+"total": "89.044",
 "tax_total": "11.614"
 },
 "each": [
 "0.300",
-"6.443",
+"6.442",
 "38.544",
 "0.258",
 "43.500"
@@ -2397,13 +2397,13 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.764",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.43",
 "discount": "0"
@@ -2425,66 +2425,66 @@
 {
 "lines": [
 {
-"product_id": 12,
-"unit_id": 3,
+"product_id": 41393,
+"unit_id": 11,
 "qty": "1",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "5",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.3",
 "discount": "0"
 }
 ],
-"group": 1,
+"group": 17,
 "coupon": "SEVEN",
 "quote": {
 "subtotal": "65.314",
 "discount_total": "23.331",
 "total": "41.983",
-"tax_total": "5.476"
+"tax_total": "5.475"
 },
 "each": [
-"5.859",
-"35.846",
+"5.860",
+"35.845",
 "0.278"
 ]
 },
 {
 "lines": [
 {
-"product_id": 13,
+"product_id": 41394,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 16,
+"product_id": 41397,
 "unit_id": null,
 "qty": "1",
 "discount": "0.005"
 },
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.55",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "3",
 "discount": "0.005"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "0.14",
 "discount": "0"
@@ -2509,19 +2509,19 @@
 {
 "lines": [
 {
-"product_id": 14,
+"product_id": 41395,
 "unit_id": null,
 "qty": "2.932",
 "discount": "0"
 },
 {
-"product_id": 15,
+"product_id": 41396,
 "unit_id": null,
 "qty": "6",
 "discount": "0"
 },
 {
-"product_id": 17,
+"product_id": 41398,
 "unit_id": null,
 "qty": "2.28",
 "discount": "0.005"
@@ -2536,9 +2536,9 @@
 "tax_total": "6.815"
 },
 "each": [
-"7.687",
+"7.688",
 "43.015",
-"1.543"
+"1.542"
 ]
 }
 ]

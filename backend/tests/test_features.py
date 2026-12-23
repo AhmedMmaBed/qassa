@@ -350,3 +350,17 @@ def test_branch_rows_stay_in_their_company(company_a, company_b):
     assert c.get(f"/api/v1/org/branches/{bb['HAW'].id}/features").status_code in (403, 404, 422)
     assert c.patch(f"/api/v1/org/branches/{bb['HAW'].id}/features", {"pos_mode": "fast"}, format="json").status_code in (403, 404, 422)
     assert c.get(f"/api/v1/features?branch_id={bb['HAW'].id}").status_code in (403, 404, 422)
+
+
+def test_a_request_works_the_features_out_once_and_again_after_a_change(db):
+    from apps.tenancy.context import start_memo
+    t = make_shop()
+    start_memo(True)
+    try:
+        first = resolve(t.id)
+        assert resolve(t.id) is first and has(t.id, "barcode")
+        manage.set_tenant_feature(t, "barcode", enabled=False, actor=None)
+        assert not has(t.id, "barcode")
+    finally:
+        start_memo(False)
+    assert resolve(t.id) is not resolve(t.id)

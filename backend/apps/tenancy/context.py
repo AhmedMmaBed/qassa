@@ -7,6 +7,28 @@ _membership = ContextVar("membership", default=None)
 _register: ContextVar[int | None] = ContextVar("register", default=None)   # the till this request came from (header X-Register)
 
 
+# what one request has already worked out (the features in use): None outside requests, so tasks, commands and tests always read afresh
+_memo: ContextVar[dict | None] = ContextVar("memo", default=None)
+
+
+def remember(key, work):
+    kept = _memo.get()
+    if kept is None:
+        return work()
+    if key not in kept:
+        kept[key] = work()
+    return kept[key]
+
+
+def forget():
+    if _memo.get() is not None:
+        _memo.set({})
+
+
+def start_memo(on: bool):
+    _memo.set({} if on else None)
+
+
 def get_tenant_id() -> int | None:
     return _tenant_id.get()
 

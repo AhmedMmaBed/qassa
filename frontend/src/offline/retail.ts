@@ -152,8 +152,14 @@ function plan(o: ShopOffer, items: Item[]): [Item, bigint][] {
 
 export function allocate(total: bigint, weights: bigint[]): bigint[] {
   const sum = weights.reduce((a, w) => a + w, 0n)
-  const parts = weights.slice(0, -1).map((w) => half(total * w, sum))
-  return [...parts, total - parts.reduce((a, x) => a + x, 0n)]
+  let run = 0n, done = 0n
+  return weights.map((w, i) => {        // cumulative, like core/money.allocate: no share is below zero or above its line
+    run += w
+    const upto = i === weights.length - 1 || sum === 0n ? total : total * run / sum
+    const part = upto - done
+    done = upto
+    return part
+  })
 }
 
 // ---------- the bill ----------

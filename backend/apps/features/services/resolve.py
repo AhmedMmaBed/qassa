@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.core.errors import DomainError
 from apps.features.models import (Activity, BranchFeature, BranchProfile, Feature, FeatureGrant, PlanFeature, TenantFeature, TenantProfile)
+from apps.tenancy.context import remember
 
 
 class FeatureDisabled(DomainError):
@@ -45,6 +46,11 @@ def _close(state, feats):
 
 
 def resolve(tenant_id: int, branch_id: int | None = None) -> Resolution:
+    """Asked several times by every sale: worked out once for each request, and again after any change to the features (see signals)."""
+    return remember(("features", tenant_id, branch_id or None), lambda: _resolve(tenant_id, branch_id))
+
+
+def _resolve(tenant_id: int, branch_id: int | None = None) -> Resolution:
     feats, entitled, settings = _tenant_features(tenant_id)
     profile = TenantProfile.objects.select_related("activity").filter(tenant_id=tenant_id).first()
     activity, mode = (profile.activity, profile.pos_mode or profile.activity.pos_mode) if profile else (None, "salon")
