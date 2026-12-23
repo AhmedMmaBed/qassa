@@ -17,7 +17,27 @@ All schema changes are additive except one type change. No row is deleted and no
 * **Old tablets:** the API still returns `qty` as a number.
 * **Rollback:** possible while every quantity is whole. Once a fractional sale exists, going back would lose data: restore from backup or fix forward.
 
+## Tested
+On a copy of `main` with 2.8 million invented rows (figures in PERFORMANCE_REPORT):
+
+| | Result |
+|---|---|
+| Forward, 41 migrations | 65 s. Every value of every old column identical, except permissions added to roles |
+| Back again, all 41 | 142 s. Identical, and `main` runs on it without a further migration |
+| Backup and restore | identical, with every trigger and constraint |
+
+The live database is far smaller, but its server is slower too: measure on a copy of it, not from this table.
+
 ## Before release
-1. Back up, restore the backup to a staging database, run the migrations there and time them.
-2. Compare counts and sums of invoices, lines, payments, stock and journal before and after.
-3. Release with every retail feature off, then grant one pilot tenant.
+1. Back up. Restore the backup to a staging database, run the migrations there and time them.
+2. Compare counts and sums of invoices, lines, payments, stock and journal before and after; run `check_books` on both.
+3. Choose a time when the shops are closed: `pos_invoiceline` is locked while it is rewritten.
+4. Release with every retail feature off, then grant one pilot company.
+
+## If something goes wrong
+| When | Do |
+|---|---|
+| A migration fails | each one runs in a transaction: fix and run again, or migrate back to the previous one |
+| After release, before any shop used a retail feature | deploy the previous version after migrating back (`migrate <app> <last number on main>` for each app) |
+| After a shop sold by weight, used batches or a new document | going back would lose real documents. Switch the feature off for everyone and fix forward |
+| Data is damaged | restore the backup to a new database, compare, then switch over. Never over the live one |

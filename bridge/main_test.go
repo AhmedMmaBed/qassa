@@ -12,7 +12,8 @@ import (
 	"testing"
 )
 
-const key = "0123456789abcdef0123456789abcdef"
+var key = strings.Repeat("k", 32)
+
 const page = "https://shop.example.com"
 
 func ask(s *server, method, path string, body []byte, change func(*http.Request)) *httptest.ResponseRecorder {

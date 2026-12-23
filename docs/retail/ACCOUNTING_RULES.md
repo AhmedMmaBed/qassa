@@ -38,6 +38,13 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 | Money of an own payment method reaches the bank | bank for the net, payment fees for the fee | clearing account of other methods | 7 |
 | Expired goods, count differences, goods lost in transit, warranty | their own account once the owner adds the activity's accounts; the accounts above until then | retail inventory | 7 |
 
+## How amounts are found
+* Money and discounts are split over lines so that the parts always add up to the whole and no part is below zero.
+* Part of a sale paid with a gift card goes back to that card, in a return and in an exchange. It never becomes cash.
+* Goods sent back to a supplier are valued at the price on its invoice.
+* Points are earned on what the customer kept: a return takes back its share.
+* Average cost is kept to six decimals and only the entry is rounded, so many small sales do not drift from the ledger.
+
 ## Sales tax
 Off for everyone: it needs the `tax` feature **and** a registration of the legal entity. Kuwait has no VAT at present.
 * Prices include tax. Registering never changes what a customer pays; the tax is `price × rate / (100 + rate)`, rounded per line.

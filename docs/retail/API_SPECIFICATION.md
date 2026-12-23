@@ -14,6 +14,7 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 | Prices | `/retail/price-lists`, `/retail/prices/bulk` | `inventory.view` | `catalog.price.change` |
 | Import | `/imports`, `…/check`, `…/commit`, `…/errors` | `inventory.adjust` and the kind's own permission | same |
 
+* 409 `busy_try_again`: too many people changed the same rows at once. Nothing was saved; send the same request again with the same key.
 * Costs are only present for `report.view.cost_profit`.
 * Quantities are JSON numbers in `qty` (old clients) and exact text in `quantity`.
 * A bulk price change without `apply: true` is a preview and writes nothing.

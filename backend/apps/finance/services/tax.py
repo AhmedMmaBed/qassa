@@ -208,6 +208,8 @@ def pay_filing(filing, *, paid_on, reference, user) -> TaxPayment:
         due = f.output - f.input
         if f.id in reversed_ids(FILING) or not due or TaxPayment.objects.filter(filing=f).exists():
             raise DomainError(code="tax_nothing_due")
+        if paid_on > accounting_date():
+            raise DomainError(code="bad_dates")
         if paid_on < f.date_to:
             raise DomainError(code="tax_period_invalid", details={"from": str(f.date_to)})
         p = TaxPayment.objects.create(filing=f, paid_on=paid_on, reference=reference.strip(), created_by=user)

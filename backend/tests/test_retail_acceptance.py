@@ -331,3 +331,59 @@ def test_three_companies_in_three_trades(company_a):
         assert x.get(API + "retail/products").status_code == 403
         x.credentials(HTTP_X_TENANT=str(other.id))
     assert mine not in [p["id"] for p in c[phones.id].get(API + "retail/products").json()["results"]] and Product.unscoped.filter(id=mine, tenant=grocery).exists()
+
+
+def test_the_same_step_from_two_desks(transactional_db):
+    """Receiving, transfers, counts and payments pressed twice in the same moment, by two people or by one with a bad connection."""
+    with tenant_context((t := make_shop()).id):
+        s = Shop(t)
+        other = Branch.objects.create(legal_entity=s.main.legal_entity, name_ar="الثاني", code="B2", business_type="retail")
+        item, sup = s.product("منتج", "5.000"), Supplier.objects.create(name="S")
+
+        def twice(path, body=None, key=None):
+            """Both answers, the accepted one first."""
+            got, gate = [], threading.Barrier(2)
+
+            def desk():
+                try:
+                    c = client_for(s.owner, t)
+                    gate.wait()
+                    r = c.post(API + path, body or {}, **({"HTTP_IDEMPOTENCY_KEY": key} if key else {}))
+                    got.append((r.status_code, r.json()))
+                finally:
+                    connection.close()
+            desks = [threading.Thread(target=desk) for _ in range(2)]
+            for x in desks:
+                x.start()
+            for x in desks:
+                x.join()
+            return sorted(got, key=lambda x: x[0])
+
+        def once(path, body=None):
+            a, b = twice(path, body)
+            assert a[0] in (200, 201) and b[0] in (409, 422), (path, a, b)
+            return a[1]
+        order = s.post("purchasing/orders", {"branch_id": s.main.id, "supplier_id": sup.id, "lines": [{"product_id": item.id, "qty": "20", "unit_cost": "2.000"}]})
+        s.post(f"purchasing/orders/{order['id']}/submit")
+        once(f"purchasing/orders/{order['id']}/approve")
+        once(f"purchasing/orders/{order['id']}/receive", {"lines": [{"line_id": order["lines"][0]["id"], "qty": "20"}]})
+        assert level(item, s.main).qty == 20
+        tr = s.post("stock/transfers", {"from_branch_id": s.main.id, "to_branch_id": other.id, "lines": [{"product_id": item.id, "qty": "5"}]})
+        for step in ("approve", "send", "receive"):
+            once(f"stock/transfers/{tr['id']}/{step}")
+        assert (level(item, s.main).qty, level(item, other).qty) == (15, 5)
+        n = s.post("stock/counts", {"branch_id": s.main.id, "scope": "products", "product_ids": [item.id]})
+        s.post(f"stock/counts/{n['id']}/entries", {"entries": [{"client_id": str(uuid.uuid4()), "product_id": item.id, "qty": "14"}]})
+        s.post(f"stock/counts/{n['id']}/submit")
+        once(f"stock/counts/{n['id']}/approve")
+        assert level(item, s.main).qty == 14
+        s.open()
+        # one press sent twice by the network: one invoice, and both answers name it or the second says to wait
+        a, b = twice("pos/checkout", s.cart([{"product_id": item.id, "qty": "1"}]) | {"payments": [{"method": "cash", "amount": "5.000"}]}, key="same-press")
+        assert a[0] == 201 and (b[0] == 409 or b[1]["id"] == a[1]["id"]) and Invoice.objects.count() == 1
+        person = s.post("customers", {"full_name": "Buyer", "phone": "55550019"})["id"]
+        s.c.patch(API + f"customers/{person}", {"credit_limit": "50.000"})
+        s.sell([{"product_id": item.id, "qty": "2"}], ("cash", "2.000"), customer_id=person)
+        once(f"customers/{person}/payments", {"branch_id": s.main.id, "method": "cash", "amount": "8.000"})
+        assert s.get(f"customers/{person}/account")["owed"] == "0.000" and balance("AR_CUSTOMERS") == 0
+        s.books()

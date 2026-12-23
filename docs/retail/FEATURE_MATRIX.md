@@ -1,6 +1,7 @@
 # Feature matrix
 
 Generated from `backend/apps/features/catalogue.py` (the starter list; the platform console may change it later).
+`ecommerce`, `delivery` and `pharmacy` are listed but not built: they are switched off for everyone.
 **Baseline** features exist for every company today. The others need a plan or an agreement.
 
 | Feature | Group | Needs | Kind |

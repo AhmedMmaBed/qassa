@@ -16,12 +16,12 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 | 8 Hardware and offline | yes | `tests/test_retail_offline.py`, `retail.test.ts` (60 carts equal to the server's), `hardware.test.ts`, `bridge/` tests; browser run of devices, tests, labels, both kinds of customer screen, a weighed sale, an offline sale and its sync (Arabic desktop) with a pretend printer and scale | a real printer, drawer, label printer, scale and scanner; a signed installer for the bridge |
 | 9 PDA and management apps | yes | `tests/test_retail_handheld.py`, `flutter test` in `pda/`; browser run of a web build of the app and of the dashboard's Tasks and Users screens (PDA_APPLICATION lists what was clicked) | an APK and iOS build, handhelds, a label printer; a Firebase account for push notifications |
 | 10 Reports and insights | yes | `tests/test_retail_reports.py` (every report opened, sorted, compared and exported; figures against the ledger and the stock cards), `reporting.test.ts`; browser run of the reports, sorting, comparison, print, Excel, the insights and a purchase request made from them (Arabic desktop and phone, English desktop) | a shop's real history to judge the alert limits; accountant: the KPI definitions in REPORTS |
-| 11 Regression, security, performance | no | | |
+| 11 Regression, security, performance | yes | the whole suite, eight acceptance scenarios, migrations both ways and a restore, 100,000 products and 2.1 million lines (TEST_PLAN, SECURITY_REVIEW, PERFORMANCE_REPORT) | staging copy of the real data; an outside penetration test |
 
 ## Known gaps
 - Phase 2: the variants, price list, bulk price and image dialogs are built and covered by API tests, but were not clicked through in a browser.
-- The catalogue already lists features of later phases. A feature that is not built must be switched off for everyone
-  (`is_active = false`) before this branch is merged.
+- Online channels, delivery and pharmacy dispensing are not built. They are in the catalogue and switched off for everyone (`is_active = false`).
+  ARCHITECTURE has the design for channels; pharmacy waits for its legal requirements.
 - Currencies are limited to those with three decimals (KWD, BHD, OMR, JOD), because the money engine rounds to three.
 - Phase 4: products tracked by serial number cannot be sold offline. Warranty screens are covered by API tests only.
 - Phase 5: orders and quotations are printed or read out to suppliers; nothing is sent to them automatically. A wrong landed cost cannot be undone
@@ -36,3 +36,23 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 - Phase 10: the coming season needs a year of sales and was tested only for its silence without one. Products often bought together are not offered at the till; the endpoint exists. PDF is the browser's own print to PDF.
 - Baseline finding on `main`, not caused by this branch: `test_concurrent_bookings_for_the_same_slot_only_one_wins`
   can fail now and then with a PostgreSQL deadlock (once in five runs).
+
+## Release readiness
+**The code is ready for review and for a staging copy. It is not ready for customers yet**, because of what only people and devices can settle:
+
+| Needed | Who | Blocks |
+|---|---|---|
+| Review and approval of the merge | owner | everything |
+| A rehearsal of the migrations on a staging copy of the real database | owner, with whoever runs the server | release |
+| Entries and policies read by a qualified accountant (ACCOUNTING_RULES has the questions) | accountant | the first retail customer |
+| Which plans include which features, and prices | owner | selling it |
+| The shop's own printer, drawer, scale, scanner and handheld | pilot shop | promising that hardware |
+| A signed installer for the bridge | owner (certificate) | network printers at customers |
+| An outside penetration test | outside company | selling widely |
+| Legal opinion on expiry of gift cards | lawyer | cards that expire |
+| Tax adviser | adviser | any company registering for tax |
+| Firebase account | owner | push notifications only |
+
+Salons are not affected: every new feature is off for them and their tests pass unchanged.
+
+Suggested order: review → staging copy → merge with everything off → one pilot shop for two weeks → open to others.

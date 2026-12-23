@@ -51,9 +51,10 @@ A move between two places of one branch is immediate. A transfer between branche
 * The till cannot take payment until every tracked piece is named. A return names the pieces that came back.
 * With the IMEI feature on, a 15-digit number with a wrong check digit is refused.
 * The warranty runs from the sale date. A claim is `open → repair → done` with an outcome. A replacement leaves stock as a loss and keeps the
-  original end date.
+  original end date. From then on it stands in the place of the sold piece: it is the one that can be returned.
 
 ## Limits today
+* A manual adjustment with the reason "count", made while a stocktake of the same product waits for approval, is not merged with it. Two stocktakes are.
 * Products tracked by serial number are not offered by the offline till; they need a connection.
 * Batch cost is information only.
 

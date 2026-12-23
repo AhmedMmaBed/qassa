@@ -236,6 +236,8 @@ def test_filing_paying_and_taking_back(taxed, monkeypatch):
     books(e)
     assert tax.tax_return(e, today, today)["due"] == "4.000"
     f2 = tax.file_return(e, date_to=today, reference="Q", user=owner)
+    with pytest.raises(DomainError):
+        tax.pay_filing(f2, paid_on=today + timedelta(days=1), reference="T1", user=owner)
     tax.pay_filing(f2, paid_on=today, reference="T1", user=owner)
     assert balance("TAX_PAYABLE") == 0 and balance("BANK") == D("-4.000")
     for call in (lambda: tax.pay_filing(f2, paid_on=today, reference="T2", user=owner), lambda: tax.cancel_filing(f2, reason="x", user=owner), lambda: tax.pay_filing(f, paid_on=today, reference="T", user=owner)):
