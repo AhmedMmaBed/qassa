@@ -408,8 +408,8 @@ def test_one_step_purchase_new_supplier_new_product_paid_cash_from_drawer(salon)
     assert owner(s).post(f"/api/v1/inventory/bills/{bill['id']}/payments", {"amount": "8.000", "method": "transfer", "reference": "T9"},
                          format="json", HTTP_IDEMPOTENCY_KEY="pu4").status_code == 201
     assert balance(s, "AP_SUPPLIERS") == 0
-    # a cashier may not buy stock
-    assert client_for(s["cashier"], s["t"]).post("/api/v1/inventory/purchases", body, format="json",
+    # someone without the permission may not buy stock
+    assert client_for(add_member(s["t"], "sp@k.test", "service_provider", branch=s["b"]["HAW"]), s["t"]).post("/api/v1/inventory/purchases", body, format="json",
                                                  HTTP_IDEMPOTENCY_KEY="pu5").status_code == 403
 
 

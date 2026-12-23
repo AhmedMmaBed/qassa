@@ -72,13 +72,13 @@ ROLE_TEMPLATES = {
         "reporting.statements.approve", "qayd.export", "qayd.submission.record"}},
     "branch_manager": {"name_ar": "مدير الفرع", "name_en": "Branch manager", "permissions": {
         "org.view", "catalog.view", "staff.view", "customers.view", "customers.manage",
-        "booking.view", "booking.manage", "pos.invoices.view", "inventory.view",
+        "booking.view", "booking.manage", "pos.invoices.view", "inventory.view", "inventory.purchase",
         "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return",
         "cash.session.open", "cash.variance.approve", "commission.view.all", "data.export",
         "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards", "loyalty.adjust_balance"}},
     "cashier": {"name_ar": "كاشير واستقبال", "name_en": "Cashier / reception", "permissions": {
         "catalog.view", "staff.view", "customers.view", "customers.manage",
-        "booking.view", "booking.manage", "pos.invoices.view", "inventory.view",
+        "booking.view", "booking.manage", "pos.invoices.view", "inventory.view", "inventory.purchase",
         "pos.sell", "pos.discount.line", "cash.session.open",
         "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards"}},
     "service_provider": {"name_ar": "مقدم خدمة", "name_en": "Service provider", "permissions": {"catalog.view", "booking.view"}},
