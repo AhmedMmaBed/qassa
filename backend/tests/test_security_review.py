@@ -56,7 +56,8 @@ def test_a_managers_pin_only_runs_the_till(company_a):
     dev.credentials(HTTP_X_TENANT=str(t.id))
     assert dev.get("/api/v1/pos/sessions", {"branch_id": branches["HAW"].id}).status_code == 200
     # the server refuses the rest, whatever the screen shows; the same person with the password is allowed
-    for path in ("/api/v1/users", "/api/v1/roles", "/api/v1/accounting/accounts"):
+    accounts = f"/api/v1/accounting/accounts?legal_entity_id={branches['HAW'].legal_entity_id}"
+    for path in ("/api/v1/users", "/api/v1/roles", accounts):
         assert dev.get(path).status_code == 403, path
         assert full.get(path).status_code == 200, path
     new = {"email": "x@sec.test", "full_name": "x", "role": "owner", "all_branches": True, "password": "Strong-Pass-2026!"}
