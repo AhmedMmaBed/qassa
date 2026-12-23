@@ -10,6 +10,7 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
 import { printReceipt } from '../print'
+import { useTraining } from './Settings'
 import { methodLabel, usePayMethods } from '../payMethods'
 
 // Kuwaiti notes and coins (same list as the server)
@@ -34,6 +35,7 @@ type Report = { branch: string; branch_en: string; status: string; opened_at: st
 /** End-of-shift report: printed on the 72 mm receipt printer when the drawer is closed, and reprintable from the history. */
 function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  const training = useTraining()
   const lang = i18n.language as 'ar' | 'en'
   const { membership } = useAuth()
   const q = useQuery({ queryKey: ['shift-report', id], queryFn: () => api<Report>(`/pos/sessions/${id}/report`) })
@@ -53,7 +55,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     return c ? (lang === 'en' && c.name_en) || c.name_ar : m === 'split' ? t('shift.split') : m === 'credit' ? t('shift.creditShort') : t(`pos.m.${m}`) }
   const hm = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? 'ar-KW' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' })
   const staffBody = r && <div id="receipt">
-    <div className="rc"><b>{membership?.tenant_name}</b><div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.staffTitle')}</b>
+    <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.staffTitle')}</b>
       <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div></div>
     {r.staff_detail.map((s) => <div key={s.staff_id}>
       <hr /><div className="r"><b>{lang === 'en' ? s.name_en : s.name_ar}</b><b><bdi>{s.count}</bdi> {t('shift.salesN')}</b></div>
@@ -66,7 +68,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     <div className="rc cap">{t('shift.printedAt')} {dt(new Date().toISOString(), lang)}</div>
   </div>
   const body = r && <div id="receipt">
-    <div className="rc"><b>{membership?.tenant_name}</b><div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.title')}</b>
+    <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.title')}</b>
       <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div>
       <div className="cap">{t('shift.openedBy')}: {r.opened_by}{r.closed_by && <> · {t('shift.closedBy')}: {r.closed_by}</>}</div></div>
     <hr />

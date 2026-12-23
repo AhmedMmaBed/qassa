@@ -8,6 +8,7 @@ from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
+from apps.tenancy.api.training import GoLiveView
 from apps.platform.api import views as plat
 from apps.tenancy.api import views as org
 from apps.tenancy.api import users as usr
@@ -134,6 +135,7 @@ urlpatterns = [
     path(api + "pos/quote", pos.QuoteView.as_view()),
     path(api + "reports/sales", rep.SalesReportView.as_view()),
     path(api + "reports/branches", rep.BranchesReportView.as_view()),
+    path(api + "training/go-live", GoLiveView.as_view()),
     path(api + "salon-settings", rep.SalonSettingsView.as_view()),
     path(api + "pos/payment-methods", pos.PaymentMethodsView.as_view()),
     path(api + "pos/payment-methods/<int:pk>", pos.PaymentMethodDetailView.as_view()),

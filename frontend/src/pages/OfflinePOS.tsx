@@ -8,6 +8,7 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { applyToBundle, getBundle, recordSale, totals, type Bundle, type OLine } from '../offline/engine'
 import { useOffline } from '../offline/OfflineProvider'
 import { printReceipt } from '../print'
+import { useTraining } from './Settings'
 
 const safeFils = (v: string) => { try { return v.trim() ? toFils(v) : 0n } catch { return -1n } }
 
@@ -15,6 +16,7 @@ const safeFils = (v: string) => { try { return v.trim() ? toFils(v) : 0n } catch
  *  in this browser until the server has it. Credit sales and new customers need the connection. */
 export default function OfflinePOS() {
   const { t, i18n } = useTranslation()
+  const training = useTraining()
   const lang = i18n.language as 'ar' | 'en'
   const { membership, can } = useAuth()
   const { branch } = useBranch()
@@ -81,7 +83,7 @@ export default function OfflinePOS() {
   if (done) return (
     <div className="card" style={{ maxWidth: 420, margin: '0 auto' }}>
       <div id="receipt">
-        <div className="rc"><b>{membership.tenant_name}</b><div>{name(branch)}</div>{textLines(fillReceipt(lang === 'en' ? b.receipt_header_en || b.receipt_header_ar : b.receipt_header_ar, rv))}<div className="cap">{String(done.ref)} · {new Date(String(done.at)).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></div>
+        <div className="rc"><b>{membership.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{name(branch)}</div>{textLines(fillReceipt(lang === 'en' ? b.receipt_header_en || b.receipt_header_ar : b.receipt_header_ar, rv))}<div className="cap">{String(done.ref)} · {new Date(String(done.at)).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></div>
         <div className="notice" style={{ margin: '8px 0' }}>{t('off.provisional')}</div>
         {(done.lines as { name: string; qty: number; price: string; staff?: string }[]).map((l, i) => <div className="r" key={i}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{l.name}{l.staff && <span className="cap muted"> · {l.staff}</span>}</span><span className="money">{formatKWD(fromFils(toFils(l.price) * BigInt(l.qty)), lang)}</span></div>)}
         <hr />

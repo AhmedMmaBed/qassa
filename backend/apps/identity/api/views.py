@@ -45,7 +45,7 @@ def me_payload(user, request=None):
     return {
         "id": user.id, "email": user.email, "full_name": user.full_name, "language": user.preferred_language,
         "is_platform_staff": user.is_platform_staff and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,
-        "memberships": [{"tenant_id": m.tenant_id, "tenant_name": m.tenant.name, "tenant_status": m.tenant.status,
+        "memberships": [{"tenant_id": m.tenant_id, "tenant_name": m.tenant.name, "tenant_status": m.tenant.status, "training": m.tenant.training,
                          "tenant_business_type": m.tenant.default_business_type,
                          "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                          "permissions": sorted(m.permissions()), "all_branches": m.all_branches,
@@ -60,7 +60,7 @@ def _support(user):
     for acc in active_support(user):
         m = support_membership(user, acc.tenant_id)
         if m:
-            out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status,
+            out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status, "training": acc.tenant.training,
                         "tenant_business_type": acc.tenant.default_business_type, "role": "support",
                         "role_name": {"ar": "دعم فني (قراءة فقط)", "en": "Support (read-only)"},
                         "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [],
@@ -69,7 +69,7 @@ def _support(user):
 
 
 MembershipOut = inline_serializer("MembershipOut", {
-    "tenant_id": serializers.IntegerField(), "tenant_name": serializers.CharField(), "tenant_status": serializers.CharField(),
+    "tenant_id": serializers.IntegerField(), "tenant_name": serializers.CharField(), "tenant_status": serializers.CharField(), "training": serializers.BooleanField(),
     "tenant_business_type": serializers.CharField(),
     "role": serializers.CharField(), "role_name": serializers.DictField(), "permissions": serializers.ListField(child=serializers.CharField()),
     "all_branches": serializers.BooleanField(), "branch_ids": serializers.ListField(child=serializers.IntegerField()),

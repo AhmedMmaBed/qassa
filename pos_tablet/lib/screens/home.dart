@@ -109,6 +109,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             const VerticalDivider(width: 1),
             Expanded(child: Column(children: [
               _TopBar(app: a),
+              if (a.training)
+                Material(color: const Color(0xFFEDE7FF), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: Row(children: [
+                  const Icon(Icons.school_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tr('trainingBanner'), style: const TextStyle(fontWeight: FontWeight.w700))),
+                ]))),
               if (a.offline || a.pending > 0)
                 Material(
                   color: a.offline ? const Color(0xFFFFF4D6) : const Color(0xFFEAFBF2),

@@ -234,6 +234,8 @@ const _t = <String, List<String>>{
   'refreshData': ['تحديث الخدمات والموظفين', 'Refresh services and staff'],
   'dataRefreshed': ['تم تحديث الخدمات والموظفين والمنتجات', 'Services, staff and products updated'],
   'dataRefreshFailed': ['تعذّر التحديث — تحقّق من الإنترنت', 'Could not refresh — check the internet'],
+  'trainingBanner': ['وضع التدريب: جرّب كما تريد، لا شيء هنا حقيقي', 'Training mode: practise freely, nothing here is real'],
+  'trainingReceipt': ['تدريب — ليست فاتورة حقيقية', 'TRAINING — not a real invoice'],
   'returnNoPerm': ['المرتجع يحتاج صلاحية. بدّل المستخدم إلى المدير، أو يفعّلها مالك الصالون لدورك.', 'Returns need permission. Switch to a manager, or the owner can enable it for your role.'],
   'searchInvoice': ['ابحث برقم الفاتورة أو اسم العميل أو هاتفه', 'Search by invoice no., customer or phone'],
   'chooseSupplier': ['اختر المورد', 'Choose the supplier'],

@@ -17,7 +17,11 @@ from apps.tenancy.context import tenant_context
 
 def required(price) -> "money":
     """The deposit for a booking of this price under the salon's policy (0 = none)."""
+    from apps.tenancy.context import get_tenant_id
+    from apps.tenancy.services.training import in_training
     acc = GatewayAccount.objects.first()
+    if in_training(get_tenant_id()):
+        return money(0)
     if acc is None or acc.status != GatewayAccount.Status.ACTIVE or acc.deposit_mode == "off" or not price:
         return money(0)
     value = acc.deposit_value if acc.deposit_mode == "fixed" else price * acc.deposit_value / 100

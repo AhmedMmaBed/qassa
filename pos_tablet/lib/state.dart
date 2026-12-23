@@ -93,6 +93,8 @@ class AppState extends ChangeNotifier {
   }
 
   bool get perInvoiceStaff => salonSettings?['staff_assignment'] == 'invoice';
+  /// Practising before opening (Settings on the dashboard): shown on every screen and printed on every receipt.
+  bool get training => (salonSettings?['training'] ?? membership?['training']) == true;
   String get salonName => (membership?['tenant_name'] as String?) ?? '';
 
   /// Session from a previous run: is it still signed in?

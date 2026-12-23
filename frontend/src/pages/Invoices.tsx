@@ -10,7 +10,7 @@ import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
-import { useSalonSettings } from './Settings'
+import { useSalonSettings, useTraining } from './Settings'
 import { formatKWD, fromFils } from '../money'
 import { safeFils } from './POS'
 import { printReceipt } from '../print'
@@ -23,6 +23,7 @@ const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 
 export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: () => void }) {
   const salon = useSalonSettings()
   const { t, i18n } = useTranslation()
+  const training = useTraining()
   const lang = i18n.language as 'ar' | 'en'
   const { membership } = useAuth()
   const { branch } = useBranch()
@@ -62,7 +63,7 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
   const bottom = fillReceipt(lang === 'en' ? sd?.receipt_footer_en : sd?.receipt_footer_ar, rv) || t('inv.thanks')
   const body = (
     <div id="receipt">
-      <div className="rc"><b>{membership?.tenant_name}</b><div>{branch ? nameOf(branch, lang) : ''}</div>{textLines(top)}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
+      <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{branch ? nameOf(branch, lang) : ''}</div>{textLines(top)}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
       <hr />
       {inv.lines.map((l) => <div className="r" key={l.id}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
         {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}</span><span className="money">{formatKWD(l.line_total, lang)}</span></div>)}

@@ -24,7 +24,7 @@ import { PlatformPlans, PlatformTenants } from './pages/Platform'
 import { PlatformBilling, PlatformHome, PlatformLeads, PlatformSettingsPage, PlatformSupport } from './pages/PlatformConsole'
 import Landing from './pages/Landing'
 import Reports, { CompanyHome, Home } from './pages/Reports'
-import Settings from './pages/Settings'
+import Settings, { useTraining } from './pages/Settings'
 import Support from './pages/Support'
 import { api, type Appointment } from './api/client'
 import Services from './pages/Services'
@@ -89,6 +89,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
         {membership?.support && <SupportBanner />}
+        {membership && <TrainingBanner />}
         {membership && !membership.support && <OfflineBanner />}
         <main>{children}</main>
       </div>
@@ -100,6 +101,15 @@ function Shell({ biz, plat, title, sub, groups, children }: {
 function TillRoute() {
   const { online } = useOffline()
   return online ? <POS /> : <OfflinePOS />
+}
+
+function TrainingBanner() {
+  const { t } = useTranslation()
+  const { membership } = useAuth()
+  const nav = useNavigate()
+  if (!useTraining()) return null
+  return <div className="notice" style={{ margin: '12px 16px 0' }}><Icon name="info" /><span className="grow">{t('train.banner')}</span>
+    {membership?.role === 'owner' && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
 }
 
 function SupportBanner() {

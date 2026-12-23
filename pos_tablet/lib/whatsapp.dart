@@ -14,7 +14,7 @@ import 'numpad.dart';
 String receiptText(AppState s, J inv) {
   final en = s.lang == 'en';
   final b = StringBuffer()
-    ..writeln(s.salonName)
+    ..writeln(s.training ? '${s.salonName}\n${tr('trainingReceipt')}' : s.salonName)
     ..writeln('${en ? 'Invoice' : 'فاتورة'} ${inv['number']}')
     ..writeln(when(inv['issued_at'] as String?))
     ..writeln('');
