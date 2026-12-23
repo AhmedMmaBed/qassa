@@ -7,6 +7,7 @@ from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.api.views import company_wide, own_branch
 from apps.accounting.models import Account, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, ReportVersion
 from apps.accounting.services import finance
 from apps.core.errors import DomainError
@@ -26,13 +27,10 @@ def _date(v, name="date"):
         raise DomainError(f"{name} must be YYYY-MM-DD", code="bad_dates")
 
 
-def _company_wide(request):
-    if request.membership.branch_ids() is not None:
-        raise DomainError("Company-wide statements need access to all branches", code="all_branches_required")
-
-
 def _branch(request, branch_id):
+    """The branch asked for, if it is one of the member's; none means the whole company."""
     if not branch_id:
+        company_wide(request)
         return None
     b = get_object_or_404(Branch.objects.all(), pk=branch_id)
     allowed = request.membership.branch_ids()
@@ -101,7 +99,9 @@ class ExpensePayView(TenantAPIView):
     def post(self, request, pk):
         s = PayIn(data=request.data)
         s.is_valid(raise_exception=True)
-        e = finance.pay_accrued(get_object_or_404(Expense.objects.all(), pk=pk), user=request.user, **s.validated_data)
+        e = get_object_or_404(Expense.objects.all(), pk=pk)
+        own_branch(request, e.branch_id)
+        e = finance.pay_accrued(e, user=request.user, **s.validated_data)
         return Response(ExpenseOut(Expense.objects.select_related("account").get(id=e.id)).data)
 
 
@@ -133,7 +133,10 @@ class AssetsView(TenantAPIView):
     def get(self, request):
         from apps.core.dates import business_date
         today = business_date()
-        return Response([_asset_out(a, today) for a in FixedAsset.objects.filter(legal_entity=_entity(request))])
+        qs, allowed = FixedAsset.objects.filter(legal_entity=_entity(request)), request.membership.branch_ids()
+        if allowed is not None:
+            qs = qs.filter(branch_id__in=allowed)
+        return Response([_asset_out(a, today) for a in qs])
 
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], request=AssetIn, responses={201: dict})
     @idempotent
@@ -156,6 +159,7 @@ class DepreciationView(TenantAPIView):
 
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], request=DepreciationIn, responses=dict)
     def post(self, request):
+        company_wide(request)
         s = DepreciationIn(data=request.data)
         s.is_valid(raise_exception=True)
         return Response(finance.run_depreciation(_entity(request), _date(s.validated_data["month"] + "-01", "month"), request.user))
@@ -176,6 +180,7 @@ class SettlementsView(TenantAPIView):
 
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], responses=dict)
     def get(self, request):
+        company_wide(request)
         entity = _entity(request)
         rows = [{"id": s.id, "channel": s.channel, "settled_on": s.settled_on, "gross": str(s.gross), "fees": str(s.fees),
                  "net": str(s.gross - s.fees), "reference": s.reference} for s in ClearingSettlement.objects.filter(legal_entity=entity)[:200]]
@@ -184,6 +189,7 @@ class SettlementsView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], request=SettlementIn, responses={201: dict})
     @idempotent
     def post(self, request):
+        company_wide(request)
         from django.db import IntegrityError
         s = SettlementIn(data=request.data)
         s.is_valid(raise_exception=True)
@@ -202,8 +208,6 @@ class IncomeStatementView(TenantAPIView):
                                OpenApiParameter("to", str, required=True), OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
         branch = _branch(request, request.query_params.get("branch_id"))
-        if branch is None:
-            _company_wide(request)
         return Response(finance.income_statement(_entity(request), _date(request.query_params.get("from"), "from"),
                                                  _date(request.query_params.get("to"), "to"), branch.id if branch else None))
 
@@ -213,7 +217,7 @@ class BalanceSheetView(TenantAPIView):
 
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True), OpenApiParameter("as_of", str, required=True)], responses=dict)
     def get(self, request):
-        _company_wide(request)
+        company_wide(request)
         return Response(finance.balance_sheet(_entity(request), _date(request.query_params.get("as_of"), "as_of")))
 
 
@@ -241,10 +245,12 @@ class YearCloseView(TenantAPIView):
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
+        company_wide(request)
         return Response(finance.closing_preview(get_object_or_404(FiscalYear.objects.all(), pk=pk)))
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):
+        company_wide(request)
         from apps.accounting.api.views import _open_drawers
         je = finance.close_year(get_object_or_404(FiscalYear.objects.all(), pk=pk), request.user, period_checks=[_open_drawers])
         return Response({"entry": je.number}, status=status.HTTP_201_CREATED)
@@ -260,6 +266,7 @@ class YearReopenView(TenantAPIView):
 
     @extend_schema(request=YearReopenIn, responses=dict)
     def post(self, request, pk):
+        company_wide(request)
         s = YearReopenIn(data=request.data)
         s.is_valid(raise_exception=True)
         rev = finance.reopen_year(get_object_or_404(FiscalYear.objects.all(), pk=pk), request.user, s.validated_data["reason"])
@@ -280,6 +287,7 @@ class ReportVersionsView(TenantAPIView):
     @extend_schema(operation_id="v1_accounting_report_versions_list",
                    parameters=[OpenApiParameter("legal_entity_id", int, required=True)], responses=dict)
     def get(self, request):
+        company_wide(request)
         return Response([{"id": r.id, "kind": r.kind, "params": r.params, "note": r.note, "sha256": r.sha256,
                           "created_at": r.created_at, "created_by": r.created_by.full_name or r.created_by.email}
                          for r in ReportVersion.objects.filter(legal_entity=_entity(request)).select_related("created_by")[:200]])
@@ -287,7 +295,7 @@ class ReportVersionsView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], request=FreezeIn, responses={201: dict})
     def post(self, request):
         from apps.accounting.services import xbrl
-        _company_wide(request)
+        company_wide(request)
         s = FreezeIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
@@ -310,6 +318,7 @@ class ReportVersionDetailView(TenantAPIView):
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
+        company_wide(request)
         rv = get_object_or_404(ReportVersion.objects.select_related("created_by"), pk=pk)
         return Response({"id": rv.id, "kind": rv.kind, "params": rv.params, "data": rv.data, "sha256": rv.sha256,
                          "intact": finance.verify(rv), "note": rv.note, "created_at": rv.created_at,

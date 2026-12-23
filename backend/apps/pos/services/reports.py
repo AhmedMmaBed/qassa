@@ -1,4 +1,5 @@
 """Operational reports from issued documents (invoices, credit notes, payments) — reference screens v-rep, v-c-home, v-c-rep.
+Sales follow the salon's business day (until 04:00); the profit part comes from the ledger and follows its calendar dates.
 Money in strings; cost and profit only for members allowed to see them (report.view.cost_profit)."""
 from collections import defaultdict
 from datetime import date, timedelta
@@ -26,6 +27,8 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
         inv, cn, pay = inv.filter(branch_id__in=branch_ids), cn.filter(invoice__branch_id__in=branch_ids), pay.filter(branch_id__in=branch_ids)
         lines = lines.filter(invoice__branch_id__in=branch_ids)
     agg = inv.aggregate(total=Sum("total"), n=Count("id"), disc=Sum("discount_total"), tips=Sum("tip"), customers=Count("customer", distinct=True))
+    # a session paid with a package is priced and "discounted" to zero on its invoice: prepaid, not a discount
+    prepaid = lines.filter(redeemed_package__isnull=False).aggregate(s=Sum("discount"))["s"] or ZERO
     returns = cn.aggregate(s=Sum("total"))["s"] or ZERO
     gross = agg["total"] or ZERO
     net = gross - returns
@@ -56,41 +59,16 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
     out = {
         "from": d_from.isoformat(), "to": d_to.isoformat(),
         "stats": {"sales": _s(net), "invoices": agg["n"], "average": _s(net / agg["n"] if agg["n"] else ZERO),
-                  "discounts": _s(agg["disc"]), "returns": _s(returns), "tips": _s(agg["tips"]), "customers": agg["customers"]},
+                  "discounts": _s((agg["disc"] or ZERO) - prepaid), "returns": _s(returns), "tips": _s(agg["tips"]), "customers": agg["customers"]},
         "days": series, "items": items, "staff": staff,
         "methods": [{"method": k, "name_ar": names[k][0], "name_en": names[k][1], "total": _s(v)} for k, v in sorted(methods.items(), key=lambda x: -x[1])],
         "hours": [{"hour": h, "invoices": hours[h]} for h in sorted(hours)],
     }
     if show_cost:
-        out["profit"] = _profit(d_from, d_to, branch_ids, net, lines, cn)
+        # profit is never worked out from sales here: a package sold, a deposit or money collected is not yet revenue
+        from apps.accounting.services.finance import profit_summary
+        out |= profit_summary(d_from, d_to, branch_ids)
     return out
-
-
-def _profit(d_from, d_to, branch_ids, net_sales, lines, cn):
-    """A return counts in its own period, like its credit note: cost of what went back on the shelf and the commission taken back."""
-    from apps.accounting.models import Expense, JournalLine
-    from apps.accounting.services.finance import expense_reversals
-    from apps.pos.models import CreditNoteLine
-    from apps.staff.models import CommissionEntry
-    cogs = sum((l.unit_cost * l.qty for l in lines.filter(kind="product").only("unit_cost", "qty")), Decimal("0"))
-    cogs -= sum((c.invoice_line.unit_cost * c.restock_qty for c in
-                 CreditNoteLine.objects.filter(credit_note__in=cn, restock_qty__gt=0).select_related("invoice_line")), Decimal("0"))
-    # accruals of the invoices in range, less reversals of the credit notes in range (payouts settle the payable, not an expense)
-    com = CommissionEntry.objects.filter(invoice_line__invoice__business_date__gte=d_from,
-                                         invoice_line__invoice__business_date__lte=d_to, kind="accrual")
-    back = CommissionEntry.objects.filter(kind="reversal", reference__in=cn.values("number"))
-    undone = JournalLine.objects.filter(entry__in=expense_reversals().filter(entry_date__gte=d_from, entry_date__lte=d_to), debit__gt=0)
-    exp = Expense.objects.filter(expense_date__gte=d_from, expense_date__lte=d_to)
-    if branch_ids is not None:
-        com = com.filter(invoice_line__invoice__branch_id__in=branch_ids)
-        exp = exp.filter(branch_id__in=branch_ids)
-        undone = undone.filter(entry__branch_id__in=branch_ids)
-    commissions = (com.aggregate(s=Sum("amount"))["s"] or ZERO) + (back.aggregate(s=Sum("amount"))["s"] or ZERO)
-    expenses = (exp.aggregate(s=Sum("amount"))["s"] or ZERO) - (undone.aggregate(s=Sum("debit"))["s"] or ZERO)
-    cogs = cogs.quantize(Decimal("0.001"))
-    return {"sales": _s(net_sales), "cogs": _s(cogs), "commissions": _s(commissions), "expenses": _s(expenses),
-            "net": _s(net_sales - cogs - commissions - expenses),
-            "note": "operational view; the income statement (accounting) is the reference"}
 
 
 def branches(*, today: date, month_start: date, branch_ids: list[int] | None) -> list[dict]:
