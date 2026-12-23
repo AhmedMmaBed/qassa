@@ -42,6 +42,7 @@ export default function Inventory() {
   const sSave = useSave<Supplier>([['suppliers']], done)
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
+  const editProduct = purchase && ['inventory.adjust', 'catalog.price.change', 'accounting.setup'].some(can)
   if (!branch) return <p className="muted">{t('common.loading')}</p>
   return (
     <>
@@ -62,7 +63,7 @@ export default function Inventory() {
           <td className="n money">{p.open_price ? <span className="pill info">{t('inv2.openPrice')}</span> : p.sale_price ? formatKWD(p.sale_price, lang) : '—'}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>
             {can('inventory.adjust') && <button className="btn sm" onClick={() => { aSave.reset(); setAdj({ product: p, qty: '', reason: '', cause: 'count' }) }}>{t('inv2.adjust')}</button>}
-            {purchase && <button className="btn sm" onClick={() => { pSave.reset(); setPForm({ ...p, sale_price: p.sale_price ?? '', open_price: !!p.open_price }) }}>{t('common.edit')}</button>}</td></tr> })}
+            {editProduct && <button className="btn sm" onClick={() => { pSave.reset(); setPForm({ ...p, sale_price: p.sale_price ?? '', open_price: !!p.open_price }) }}>{t('common.edit')}</button>}</td></tr> })}
           {products.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
       {tab === 'receipts' && <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('inv2.supplier')}</th><th>{t('acc.date')}</th><th>{t('inv.items')}</th><th className="n">{t('pos.total')}</th><th>{t('inv2.bill')}</th><th /></tr></thead>

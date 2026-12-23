@@ -57,10 +57,14 @@ class ProductsView(TenantAPIView):
 
 
 class ProductDetailView(TenantAPIView):
+    """Editing a product changes what customers pay, so recording purchases at the till is not enough for it."""
     required_permissions = {"PATCH": "inventory.purchase"}
+    EDITORS = ("inventory.adjust", "catalog.price.change", "accounting.setup")
 
     @extend_schema(request=ProductSerializer, responses=ProductSerializer)
     def patch(self, request, pk):
+        if not any(request.membership.has_perm(x) for x in self.EDITORS):
+            raise PermissionDenied("Editing products needs a stock or price permission")
         p = get_object_or_404(Product.objects.all(), pk=pk)
         s = ProductSerializer(p, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
