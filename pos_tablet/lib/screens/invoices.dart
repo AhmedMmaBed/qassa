@@ -23,6 +23,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   bool loading = false;
   bool plans = false;   // the instalments list instead of the day's invoices
   String? error;
+  final search = TextEditingController();
 
   String get iso => '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
 
@@ -34,14 +35,36 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
 
   Future<void> _load() async {
     if (a.branch == null) return;
+    final q = search.text.trim(); // a search looks at every day, not only the chosen one
     setState(() { loading = true; error = null; });
     try {
-      final r = asList(await a.api.get('/pos/invoices?branch_id=${a.branch!['id']}&date=$iso'));
+      final r = asList(await a.api.get('/pos/invoices?branch_id=${a.branch!['id']}&${q.isEmpty ? 'date=$iso' : 'q=${Uri.encodeQueryComponent(q)}'}'));
+      if (!mounted || q != search.text.trim()) return; // an older search answered late
       setState(() => rows = r);
     } catch (e) {
-      setState(() => error = errText(e));
+      if (mounted) setState(() => error = errText(e));
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _return(J row) async {
+    if (!a.can('pos.return')) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('returnNoPerm'))));
+      return;
+    }
+    try {
+      final inv = asJ(await a.api.get('/pos/invoices/${row['id']}'));
+      if (!mounted) return;
+      if (await showReturn(context, a, inv) != null) _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errText(e))));
     }
   }
 
@@ -108,13 +131,18 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         padding: const EdgeInsets.all(16),
         child: Row(children: [
           toggle,
-          const Spacer(),
+          const SizedBox(width: 12),
+          Expanded(child: TextField(controller: search, textInputAction: TextInputAction.search, onSubmitted: (_) => _load(),
+              decoration: InputDecoration(border: const OutlineInputBorder(), isDense: true, hintText: tr('searchInvoice'),
+                  prefixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _load),
+                  suffixIcon: IconButton(icon: const Icon(Icons.close), onPressed: () { search.clear(); _load(); })))),
+          const SizedBox(width: 12),
           OutlinedButton.icon(
             icon: const Icon(Icons.calendar_month),
             label: Text(iso, textDirection: TextDirection.ltr),
             onPressed: () async {
               final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2024), lastDate: DateTime.now().add(const Duration(days: 1)));
-              if (d != null) { day = d; _load(); }
+              if (d != null) { day = d; search.clear(); _load(); }
             },
           ),
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
@@ -141,6 +169,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           Text(kwd(r['total']), textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w800)),
                           const SizedBox(width: 10),
                           Chip(label: Text(paid ? tr('paid') : tr('unpaid')), backgroundColor: paid ? const Color(0xFFDDF6E8) : const Color(0xFFFFF2D6)),
+                          const SizedBox(width: 10),
+                          OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
+                              onPressed: () => _return(r), icon: const Icon(Icons.undo), label: Text(tr('returnBtn'))),
                         ]),
                       ));
                     },

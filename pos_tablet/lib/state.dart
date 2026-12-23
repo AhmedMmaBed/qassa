@@ -194,6 +194,29 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  DateTime _catalogAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Re-reads services, staff and products, so someone added on the dashboard shows at this till without signing in
+  /// again. Skipped when it was read less than [minAge] ago. Returns false when nothing could be read.
+  Future<bool> refreshCatalog({Duration minAge = Duration.zero}) async {
+    if (branch?['id'] == null || DateTime.now().difference(_catalogAt) < minAge) return true;
+    _catalogAt = DateTime.now();
+    final id = branch!['id'];
+    try {
+      final res = await Future.wait([
+        cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'), cget('/inventory/products?branch_id=$id'),
+      ]);
+      categories = asList(res[0]);
+      services = asList(res[1]);
+      staff = asList(res[2]);
+      if (branch?['id'] == id) products = asList(res[3]); // the branch may have been switched meanwhile
+      notifyListeners();
+      return !offline;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> setBranch(J b) async {
     branch = b;
     (await SharedPreferences.getInstance()).setInt('branch:${api.host}', b['id'] as int);

@@ -463,6 +463,8 @@
     "skills": "Services (skills)",
     "servicesCount": "services",
     "branches": "Branches",
+    "needBranch": "Choose at least one branch, or this person will not show at the till.",
+    "noSkillsHint": "Choose the services they perform, or they will not show for a service at the till.",
     "noServices": "Add services first",
     "rate": "Commission",
     "monthCount": "Services this month",

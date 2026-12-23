@@ -20,6 +20,7 @@ void main() {
     final a = AppState(Api(url!));
     final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
     late J inv;
+    var history = <J>[];
     await tester.runAsync(() async {
       expect(await a.login(Platform.environment['QASSA_TEST_USER']!, Platform.environment['QASSA_TEST_PASS']!), isNull);
       if (a.shift == null) {
@@ -46,14 +47,35 @@ void main() {
         child: const Text('go')))))));
     await tester.tap(find.text('go'));
     for (var i = 0; i < 20; i++) { await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100))); await tester.pump(); }
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'مورد التجربة $stamp');
-    await tester.enterText(find.widgetWithText(TextField, 'المنتج'), 'صبغة تجربة $stamp');
-    await tester.pump();
-    expect(find.text('مستلزمات خدمات'), findsOneWidget); // asked what kind the new product is
-    await tester.tap(find.text('مستلزمات خدمات'));
-    await tester.enterText(find.widgetWithText(TextField, 'الكمية'), '6');
-    await tester.enterText(find.widgetWithText(TextField, 'سعر الشراء'), '1.250');
+    Future<void> pad(Finder field, String digits) async { // numbers are typed on the on-screen pad
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      final d = find.byType(Dialog).last;
+      Finder k(String t) => find.descendant(of: d, matching: find.widgetWithText(FilledButton, t));
+      await tester.tap(k('تفريغ'));
+      for (final c in digits.split('')) { await tester.tap(k(c)); }
+      await tester.pump();
+      await tester.tap(k('تم'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('مورد جديد'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'المورد'), 'مورد التجربة $stamp');
+    await tester.tap(find.text('إضافة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('منتج جديد'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'المنتج'), 'شامبو تجربة $stamp');
+    await pad(find.widgetWithText(TextField, 'سعر الشراء'), '1.250');
+    await tester.tap(find.text('إضافة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اكتب سعر البيع'), findsOneWidget); // without a price it would never show at the till
+    await pad(find.widgetWithText(TextField, 'سعر البيع'), '3');
+    await tester.tap(find.text('إضافة'));
+    await tester.pumpAndSettle();
+    await pad(find.widgetWithText(TextField, 'الكمية'), '6');
     await tester.pump();
     expect(find.textContaining('7.500'), findsWidgets);
     await tester.tap(find.textContaining('حفظ المشتريات'));
@@ -64,9 +86,17 @@ void main() {
       final p = list.firstWhere((x) => x['supplier_name'] == 'مورد التجربة $stamp');
       expect(p['total'], '7.500');
       expect(asJ(p['bill'])['balance'], '0.000');
+      await a.refreshBranch();
+      expect(a.sellableProducts.any((x) => x['name_ar'] == 'شامبو تجربة $stamp'), isTrue, reason: 'on sale at the till');
+      history = list;
       // ignore: avoid_print
       print('sold with ${inv['payments'][0]['name_ar']} on ${inv['number']}; purchase ${p['number']} paid');
     });
+    // the next delivery: "buy again" fills the supplier, product, quantity and last cost
+    await tester.pumpWidget(MaterialApp(home: NewPurchaseScreen(key: UniqueKey(), app: a, history: history, again: history.firstWhere((x) => x['supplier_name'] == 'مورد التجربة $stamp'))));
+    for (var i = 0; i < 20; i++) { await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100))); await tester.pump(); }
+    expect(find.textContaining('7.500'), findsWidgets);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30)); // past the message and the request timeout timers
   }, skip: url == null);
