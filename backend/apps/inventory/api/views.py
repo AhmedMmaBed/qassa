@@ -262,6 +262,7 @@ class AdjustView(TenantAPIView):
     required_permissions = {"POST": "inventory.adjust"}
 
     @extend_schema(request=AdjustIn, responses={201: dict})
+    @idempotent
     def post(self, request):
         s = AdjustIn(data=request.data)
         s.is_valid(raise_exception=True)

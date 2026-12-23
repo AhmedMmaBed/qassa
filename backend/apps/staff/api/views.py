@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
+from apps.core.services.infra import idempotent
 from apps.platform.services.limits import check_limit
 from apps.staff.models import StaffBranch, StaffMember, StaffSkill
 from apps.tenancy.api.base import TenantAPIView
@@ -119,6 +120,7 @@ class CommissionPayoutView(TenantAPIView):
     required_permissions = {"POST": "commission.pay"}
 
     @extend_schema(request=PayoutIn, responses={201: dict})
+    @idempotent
     def post(self, request, pk):
         from apps.staff.services import commissions
         from apps.tenancy.api.base import branch_for
@@ -153,6 +155,7 @@ class TipPayoutView(TenantAPIView):
     required_permissions = {"POST": "commission.pay"}
 
     @extend_schema(request=TipPayoutIn, responses={201: dict})
+    @idempotent
     def post(self, request, pk):
         from apps.staff.services import tips
         from apps.tenancy.api.base import branch_for

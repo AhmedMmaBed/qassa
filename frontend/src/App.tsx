@@ -212,12 +212,15 @@ function TenantApp() {
   const appts = useQuery({ enabled: !company && !!branch && can('booking.view'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
     queryFn: () => api<Appointment[]>(`/booking/appointments?branch_id=${branch!.id}&date=${today}`) })
   const waiting = (appts.data ?? []).filter((a) => a.status === 'booked' || a.status === 'arrived' || a.status === 'in_service').length
+  // the bank, the KNET clearing account and manual entries belong to the whole company: the server refuses them to a member of some branches
+  const wholeCompany = !!membership.all_branches
+  const canCash = can('cash.session.open') || can('cash.variance.approve')
   const acc = (all: boolean): NavItem[] => [
     { path: '/accounting/statements', label: t('nav.statements'), icon: 'chart', show: can('accounting.view') && all },
     { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
     { path: '/accounting/assets', label: t('nav.assets'), icon: 'box', show: can('accounting.view') },
-    { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') },
-    { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') },
+    { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') && wholeCompany },
+    { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
@@ -272,7 +275,7 @@ function TenantApp() {
     [t('nav.g.accounts'), [
       { path: '/staff', label: t('nav.staff'), icon: 'user', show: can('staff.view') },
       { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
-      { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: can('cash.session.open') },
+      { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: canCash },
       { path: '/reports', label: t('nav.reports'), icon: 'chart', show: can('pos.invoices.view') },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
@@ -285,8 +288,8 @@ function TenantApp() {
   const home = company ? '/company' : '/home'
   // a page typed into the address bar that this person may not open: back to their home page
   const here = groups.flatMap(([, items]) => items).filter((x) => x.path === loc.pathname)
-  const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/cash': 'cash.session.open', '/inventory': 'inventory.view' }
-  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname]))
+  const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/inventory': 'inventory.view' }
+  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash)
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   return (
     <Shell biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups}>
