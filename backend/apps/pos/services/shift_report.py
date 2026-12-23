@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
 
-from apps.core.money import money
+from apps.core.money import money, qty_number
 from apps.pos.models import CashSession, CreditNote, Invoice, InvoiceLine, Payment
 
 ZERO = Decimal("0")
@@ -56,7 +56,7 @@ def shift_report(session: CashSession) -> dict:
         "counted_cash": _s(session.counted_cash) if session.counted_cash is not None else None,
         "variance": _s(session.variance) if session.variance is not None else None, "variance_status": session.variance_status,
         "staff": [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"] or r["staff__full_name_ar"],
-                   "invoices": r["invoices"], "services": r["services"] or 0, "sales": _s(r["sales"])} for r in staff],
+                   "invoices": r["invoices"], "services": qty_number(r["services"]), "sales": _s(r["sales"])} for r in staff],
     }
 
 

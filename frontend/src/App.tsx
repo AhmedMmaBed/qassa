@@ -34,11 +34,13 @@ import Staff from './pages/Staff'
 import Subscription from './pages/Subscription'
 import TrialBalance from './pages/TrialBalance'
 import WhatsApp from './pages/WhatsApp'
+import Imports from './pages/Imports'
 import Inventory from './pages/Inventory'
 import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
+import Products from './pages/Products'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import Rate from './pages/Rate'
@@ -273,7 +275,9 @@ function TenantApp() {
     ]],
     [t('nav.g.services'), [
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') && !canCo },
+      { path: '/products', label: t('ret.title'), icon: 'tag', show: has('product_catalogue') && can('inventory.view') },
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
+      { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [
       { path: '/staff', label: t('nav.staff'), icon: 'user', show: can('staff.view') },
@@ -308,6 +312,8 @@ function TenantApp() {
         <Route path="/staff" element={<Staff />} />
         <Route path="/customers" element={<Customers />} />
         <Route path="/inventory" element={<Inventory />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/imports" element={<Imports />} />
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/loyalty" element={<Loyalty />} />
         <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />

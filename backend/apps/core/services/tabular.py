@@ -11,8 +11,8 @@ def _norm(h) -> str:
     return " ".join(str(h or "").strip().lower().replace("_", " ").split())
 
 
-def read_rows(upload, aliases: dict[str, set[str]]) -> list[dict]:
-    """aliases: canonical key -> accepted header spellings. Returns [{key: str value}] with the sheet's row number in '_row'."""
+def read_table(upload, max_rows: int | None = None) -> list[list]:
+    """The sheet as it is: a list of rows of raw cells, the header first."""
     name = (upload.name or "").lower()
     raw = upload.read()
     if name.endswith(".xlsx"):
@@ -38,6 +38,25 @@ def read_rows(upload, aliases: dict[str, set[str]]) -> list[dict]:
         table.pop(0)
     if not table:
         raise DomainError(code="import_empty")
+    if max_rows is not None and len(table) - 1 > max_rows:
+        raise DomainError(code="import_too_many", details={"max": max_rows})
+    return table
+
+
+def cell_text(v) -> str:
+    """A cell as text: a barcode typed as a number keeps its digits, a date becomes YYYY-MM-DD."""
+    if v is None:
+        return ""
+    if hasattr(v, "isoformat"):
+        return v.isoformat()[:10]
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+    return str(v).strip()
+
+
+def read_rows(upload, aliases: dict[str, set[str]]) -> list[dict]:
+    """aliases: canonical key -> accepted header spellings. Returns [{key: str value}] with the sheet's row number in '_row'."""
+    table = read_table(upload)
     lookup = {_norm(a): key for key, names in aliases.items() for a in names | {key}}
     cols = {i: lookup[_norm(h)] for i, h in enumerate(table[0]) if _norm(h) in lookup}
     if not cols:

@@ -1,7 +1,8 @@
 from datetime import date
+from decimal import Decimal
 
 from django.db.models import Q
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
+from apps.core.money import qty_number, qty_text
 from apps.core.services.infra import idempotent
 from apps.pos.models import CashSession, Invoice
 from apps.pos.services import sales
@@ -93,12 +95,24 @@ class SessionApproveView(TenantAPIView):
         return Response(SessionOut(sales.approve_variance(session, request.user, request.membership)).data)
 
 
+@extend_schema_field(float)
+class QtyField(serializers.Field):
+    """2 for two pieces, 1.25 for a kilo and a quarter: a JSON number, as the tills already read it."""
+    def __init__(self, **kw):
+        super().__init__(read_only=True, **kw)
+
+    def to_representation(self, value):
+        return qty_number(value)
+
+
 class SaleLineIn(serializers.Serializer):
     service_id = serializers.IntegerField(required=False, allow_null=True)
     product_id = serializers.IntegerField(required=False, allow_null=True)
     package_plan_id = serializers.IntegerField(required=False, allow_null=True)
     redeem_package_id = serializers.IntegerField(required=False, allow_null=True)
-    qty = serializers.IntegerField(min_value=1, max_value=50, default=1)
+    qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"), default="1")   # services and packages: 1 to 50, whole
+    unit_id = serializers.IntegerField(required=False, allow_null=True)   # products: the packing it is sold in
+    barcode = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     discount = serializers.DecimalField(**AMOUNT, min_value=0, default="0")
     staff_id = serializers.IntegerField(required=False, allow_null=True)
     unit_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # open-price products only
@@ -140,7 +154,9 @@ class InvoiceLineOut(serializers.Serializer):
     staff_id = serializers.IntegerField(allow_null=True)
     name_ar = serializers.CharField()
     name_en = serializers.CharField()
-    qty = serializers.IntegerField()
+    qty = QtyField()
+    quantity = serializers.SerializerMethodField()   # the same, exact, as text
+    unit_name = serializers.CharField()
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
     line_total = serializers.DecimalField(**AMOUNT)
@@ -153,6 +169,9 @@ class InvoiceLineOut(serializers.Serializer):
 
     def get_staff_name_en(self, obj) -> str:
         return (obj.staff.full_name_en or obj.staff.full_name_ar) if obj.staff_id else ""
+
+    def get_quantity(self, obj) -> str:
+        return qty_text(obj.qty)
 
     def get_returned(self, obj) -> str:
         return str(sum((c.amount for c in obj.credit_lines.all()), 0))
@@ -310,7 +329,7 @@ class InvoicePaymentsView(TenantAPIView):
 class ReturnLineIn(serializers.Serializer):
     invoice_line_id = serializers.IntegerField()
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
-    restock_qty = serializers.IntegerField(min_value=0, default=0)
+    restock_qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0, default="0")
 
 
 class CreditNoteIn(serializers.Serializer):

@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from apps.core.money import qty_text
 from apps.core.models import OutboxEvent
 from apps.core.services.infra import enqueue, outbox_handler
 from apps.tenancy.context import tenant_context
@@ -199,7 +200,7 @@ def receipt_values(inv, lang: str) -> dict:
         staff = ""
         if ln.staff_id:
             staff = (ln.staff.full_name_en if en and ln.staff.full_name_en else ln.staff.full_name_ar) or ""
-        qty = f"{ln.qty}× " if ln.qty > 1 else ""
+        qty = f"{qty_text(ln.qty)}{f' {ln.unit_name}' if ln.unit_name else ''}× " if ln.qty != 1 or ln.unit_name else ""
         rows.append(f"• {qty}{name}{f' ({staff})' if staff else ''} — {ln.line_total}")
     bal = points.balance(inv.customer) if inv.customer_id else 0
     paid = [p.method if p.method != "custom" else f"custom:{p.custom_method.name_en if en and p.custom_method.name_en else p.custom_method.name_ar}"

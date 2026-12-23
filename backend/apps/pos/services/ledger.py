@@ -42,7 +42,7 @@ def post_invoice(inv, lines, user):
 
 def post_cogs(inv, lines, user):
     """Products sold: Dr COGS_PRODUCTS / Cr INVENTORY_RETAIL at the average cost taken from the stock move (§6.2 ex. 2)."""
-    cost = money(sum((ln.unit_cost * ln.qty for ln in lines if ln.kind == "product"), Decimal("0")))
+    cost = money(sum((ln.unit_cost * ln.base_qty for ln in lines if ln.kind == "product"), Decimal("0")))
     if cost <= 0:
         return None
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=inv_date(inv), user=user, kind="auto",
@@ -115,7 +115,7 @@ def post_credit_note(cn, inv, cn_lines, user):
                        event_type="credit_note.issued", memo=f"Credit note {cn.number} for {inv.number}",
                        lines=[*[Line(role, debit=v, branch_id=inv.branch_id, description=cn.number) for role, v in debits.items()],
                               Line("AR_CUSTOMERS", credit=cn.total, branch_id=inv.branch_id, description=cn.number)])
-    restock = money(sum((c.invoice_line.unit_cost * c.restock_qty for c in cn_lines if c.restock_qty), Decimal("0")))
+    restock = money(sum((c.invoice_line.unit_cost * c.restock_qty * c.invoice_line.unit_factor for c in cn_lines if c.restock_qty), Decimal("0")))
     if restock > 0:
         post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
                    branch_id=inv.branch_id, source_type="pos.credit_note", source_id=str(cn.id), event_type="credit_note.restock",

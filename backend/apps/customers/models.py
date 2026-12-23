@@ -5,7 +5,19 @@ from django.db import models
 from apps.tenancy.scoping import TenantScopedModel
 
 
+class CustomerGroup(TenantScopedModel):
+    name_ar = models.CharField(max_length=80)
+    name_en = models.CharField(max_length=80, blank=True)
+    wholesale = models.BooleanField(default=False)    # buys at the products' wholesale price
+    is_active = models.BooleanField(default=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_custgroup_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "name_ar"], name="uniq_custgroup_name")]
+
+
 class Customer(TenantScopedModel):
+    group = models.ForeignKey(CustomerGroup, on_delete=models.PROTECT, null=True, blank=True, related_name="customers")
     full_name = models.CharField(max_length=120)
     phone = models.CharField(max_length=16)  # E.164 without "+", e.g. 96555551234
     email = models.EmailField(blank=True)

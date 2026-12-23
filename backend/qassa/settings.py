@@ -57,7 +57,7 @@ INSTALLED_APPS = [
     "apps.pos",
     "apps.platform",
     "apps.payments",
-    "apps.features",
+    "apps.features", "apps.imports",
 ]
 
 MIDDLEWARE = [
@@ -172,7 +172,8 @@ SPECTACULAR_SETTINGS = {
                             "TicketStatusEnum": "apps.platform.models.SupportTicket.Status",
                             "LeadStatusEnum": "apps.platform.models.Lead.Status",
                             "ExpensePaidFromEnum": "apps.accounting.models.Expense.PaidFrom",
-                            "AssetPaidFromEnum": [("bank", "bank"), ("payable", "payable")]},
+                            "AssetPaidFromEnum": [("bank", "bank"), ("payable", "payable")],
+                            "BarcodeKindEnum": "apps.inventory.models.Barcode.Kind", "ProductKindEnum": "apps.inventory.models.Product.Kind"},
     "TITLE": "Qassa POS API",
     "VERSION": "0.1.0",
     "DESCRIPTION": "Multi-tenant salon POS & accounting API. Tenant-scoped endpoints require the X-Tenant header.",

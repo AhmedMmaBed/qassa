@@ -12,7 +12,7 @@ from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.core.services.infra import next_number
 from apps.inventory.models import GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
-from apps.inventory.services import stock
+from apps.inventory.services import products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
 
@@ -28,11 +28,13 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
     if not lines:
         raise DomainError(code="receipt_empty")
     supplier = Supplier.objects.filter(id=supplier_id, is_active=True).first() or _raise("supplier_unknown")
-    products = {p.id: p for p in Product.objects.filter(id__in=[ln.product_id for ln in lines], is_active=True)}
+    found = {p.id: p for p in Product.objects.filter(id__in=[ln.product_id for ln in lines], is_active=True)}
     today = accounting_date()   # goods arrive on a calendar date, not a shift
     planned, by_role, total = [], {}, Decimal("0")
     for ln in lines:
-        p = products.get(ln.product_id) or _raise("product_unknown")
+        p = found.get(ln.product_id) or _raise("product_unknown")
+        if not p.stocked:
+            raise DomainError(code="product_not_stocked", details={"product": p.name_ar})
         qty, cost = Decimal(ln.qty), Decimal(ln.unit_cost)
         if qty <= 0 or cost < 0:
             raise DomainError(code="stock_qty_invalid")
@@ -224,11 +226,9 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
                 kind = np.get("kind") if np.get("kind") in Product.Kind.values else Product.Kind.RETAIL
                 p = Product.objects.filter(name_ar=name, is_active=True).first()
                 if p is None:
-                    n = Product.objects.count() + 1
-                    while Product.objects.filter(sku=f"P{n:04d}").exists():
-                        n += 1
+                    products.check_limit(branch.tenant_id)
                     price = np.get("sale_price")
-                    p = Product.objects.create(sku=f"P{n:04d}", name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
+                    p = Product.objects.create(sku=products.next_sku(), name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
                                                sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None)
                 pid = p.id
             ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost))
@@ -258,6 +258,8 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count") -> Sto
     if not reason.strip():
         raise DomainError(code="reason_required")
     p = Product.objects.filter(id=product_id).first() or _raise("product_unknown")
+    if not p.stocked:
+        raise DomainError(code="product_not_stocked", details={"product": p.name_ar})
     qty = Decimal(qty_delta)
     with transaction.atomic():
         if qty > 0:

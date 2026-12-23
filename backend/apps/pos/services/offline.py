@@ -153,13 +153,13 @@ def _post(device, sale_payload, at, ref, user, membership):
         if not x.get("redeem_package_id"):
             continue
         pkg = CustomerPackage.objects.filter(id=x["redeem_package_id"], customer_id=p.get("customer_id"), voided=False).first()
-        still_ok = pkg is not None and pkg.sessions_left >= int(x.get("qty", 1)) and pkg.expires_on >= day
+        still_ok = pkg is not None and pkg.sessions_left >= Decimal(str(x.get("qty", 1))) and pkg.expires_on >= day
         if not still_ok:
             # the session was used up meanwhile (e.g. on another device): the visit stays free, as charged, for review
             x.pop("redeem_package_id")
-            x["discount"] = str(money(Decimal(str(x["unit_price"])) * int(x.get("qty", 1))))
+            x["discount"] = str(money(Decimal(str(x["unit_price"])) * Decimal(str(x.get("qty", 1)))))
     def net(x):
-        return money(Decimal(str(x["unit_price"])) * int(x.get("qty", 1))) - money(Decimal(str(x.get("discount") or 0)))
+        return money(Decimal(str(x["unit_price"])) * Decimal(str(x.get("qty", 1)))) - money(Decimal(str(x.get("discount") or 0)))
     payable = [x for x in lines if not x.get("redeem_package_id") and net(x) > 0]
     gross = [net(x) for x in payable]
     extra = money(sum(gross, Decimal("0")) - expected)

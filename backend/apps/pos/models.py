@@ -1,11 +1,15 @@
 """Point of sale. Money is numeric(18,3). An issued invoice is never edited: corrections are credit notes.
 Prices are copied onto the line at issue time, so later price changes never touch it."""
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Round
 
 from apps.tenancy.scoping import TenantScopedModel
 
 MONEY = dict(max_digits=18, decimal_places=3)
+QTY3 = Decimal("0.001")
 
 
 class CashSession(TenantScopedModel):
@@ -92,7 +96,11 @@ class InvoiceLine(TenantScopedModel):
     staff = models.ForeignKey("staff.StaffMember", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     name_ar = models.CharField(max_length=120)
     name_en = models.CharField(max_length=120, blank=True)
-    qty = models.PositiveSmallIntegerField()
+    qty = models.DecimalField(max_digits=12, decimal_places=3)      # in the unit it was sold in
+    unit_name = models.CharField(max_length=40, blank=True)         # empty = the product's own unit
+    unit_factor = models.DecimalField(max_digits=12, decimal_places=3, default=1)   # stock units in one sold unit
+    price_rule = models.JSONField(default=dict, blank=True)         # why this price: the rule the pricing engine applied
+    components = models.JSONField(default=list, blank=True)         # a bundle: what left the stock, and at what cost
     unit_price = models.DecimalField(**MONEY)
     discount = models.DecimalField(**MONEY)
     line_total = models.DecimalField(**MONEY)
@@ -100,14 +108,19 @@ class InvoiceLine(TenantScopedModel):
     class Meta(TenantScopedModel.Meta):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "id"], name="uniq_invline_tenant_id"),
-            models.CheckConstraint(condition=Q(qty__gte=1), name="invline_qty_positive"),
+            models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_factor__gt=0), name="invline_qty_positive"),
             models.CheckConstraint(name="invline_kind_target", condition=(
                 Q(kind="service", service__isnull=False, product__isnull=True, package_plan__isnull=True)
                 | Q(kind="product", product__isnull=False, service__isnull=True, package_plan__isnull=True)
                 | Q(kind="package", package_plan__isnull=False, product__isnull=True))),
-            models.CheckConstraint(condition=Q(line_total=F("qty") * F("unit_price") - F("discount")), name="invline_math"),
+            models.CheckConstraint(condition=Q(line_total=Round(F("qty") * F("unit_price"), precision=3) - F("discount")), name="invline_math"),
             models.CheckConstraint(condition=Q(discount__gte=0) & Q(line_total__gte=0), name="invline_non_negative"),
         ]
+
+    @property
+    def base_qty(self):
+        """What left the shelf, in stock units. `unit_cost` is the cost of one of them."""
+        return (self.qty * self.unit_factor).quantize(QTY3, ROUND_HALF_UP)
 
 
 class CreditNote(TenantScopedModel):
@@ -132,10 +145,10 @@ class CreditNoteLine(TenantScopedModel):
     credit_note = models.ForeignKey(CreditNote, on_delete=models.PROTECT, related_name="lines")
     invoice_line = models.ForeignKey(InvoiceLine, on_delete=models.PROTECT, related_name="credit_lines")
     amount = models.DecimalField(**MONEY)
-    restock_qty = models.PositiveSmallIntegerField(default=0)  # products returned in sellable condition
+    restock_qty = models.DecimalField(max_digits=12, decimal_places=3, default=0)  # products returned in sellable condition
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="cnline_positive")]
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0) & Q(restock_qty__gte=0), name="cnline_positive")]
 
 
 class PaymentMethod(TenantScopedModel):

@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.inventory.models import GoodsReceipt, Product, StockLevel, StockMove, Supplier, SupplierBill
-from apps.inventory.services import purchasing
+from apps.inventory.services import products, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 
@@ -40,7 +40,7 @@ class ProductsView(TenantAPIView):
         branch_id = int(request.query_params["branch_id"]) if request.query_params.get("branch_id") else None
         if branch_id:
             branch_for(request, branch_id)
-        qs = Product.objects.prefetch_related("levels").order_by("kind", "name_ar")
+        qs = Product.objects.exclude(type="variable").prefetch_related("levels").order_by("kind", "name_ar")
         return Response(ProductSerializer(qs, many=True, context={
             "branch_id": branch_id, "show_cost": request.membership.has_perm("report.view.cost_profit")}).data)
 
@@ -50,7 +50,9 @@ class ProductsView(TenantAPIView):
         s.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
+                products.check_limit(request.tenant_id)
                 p = s.save()
+                products.log_prices(p, {}, request.user)
         except IntegrityError:
             raise DomainError(code="sku_exists")
         return Response(ProductSerializer(p).data, status=status.HTTP_201_CREATED)
@@ -68,9 +70,13 @@ class ProductDetailView(TenantAPIView):
         p = get_object_or_404(Product.objects.all(), pk=pk)
         s = ProductSerializer(p, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
+        before = {f: getattr(p, f) for f in products.PRICE_FIELDS}
         try:
             with transaction.atomic():
+                if s.validated_data.get("is_active") and not p.is_active:
+                    products.check_limit(request.tenant_id)
                 s.save()
+                products.log_prices(p, before, request.user)
         except IntegrityError:
             raise DomainError(code="sku_exists")
         return Response(ProductSerializer(p).data)

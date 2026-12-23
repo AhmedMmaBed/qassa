@@ -6,9 +6,10 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.core.errors import DomainError
-from apps.customers.models import Beneficiary, Customer
+from apps.customers.models import Beneficiary, Customer, CustomerGroup
 from apps.customers.services.phone import normalize_phone
 from apps.tenancy.api.base import TenantAPIView
+from apps.tenancy.context import get_tenant_id
 
 
 class BeneficiarySerializer(serializers.ModelSerializer):
@@ -24,8 +25,13 @@ class CustomerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Customer
         fields = ["id", "full_name", "phone", "email", "preferred_language", "whatsapp_opt_in", "marketing_opt_in",
-                  "notes", "is_active", "created_at", "beneficiaries", "add_self"]
+                  "notes", "is_active", "created_at", "beneficiaries", "add_self", "group"]
         read_only_fields = ["created_at"]
+
+    def get_fields(self):
+        f = super().get_fields()
+        f["group"].queryset = CustomerGroup.objects.filter(is_active=True) if get_tenant_id() else CustomerGroup.unscoped.none()
+        return f
 
     def validate_phone(self, value):
         try:

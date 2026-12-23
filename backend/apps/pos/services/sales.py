@@ -1,7 +1,7 @@
 """Checkout, collections, returns and the cash drawer. Prices always come from the server's price list."""
 from dataclasses import dataclass, field
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
@@ -13,7 +13,8 @@ from apps.catalog.models import Service
 from apps.catalog.services.pricing import price_on
 from apps.core.dates import business_date
 from apps.core.errors import ConflictError, DomainError
-from apps.core.money import money
+from apps.core.money import cost as unit_cost
+from apps.core.money import money, qty_text
 from apps.core.services.infra import next_number
 from apps.customers.models import Beneficiary, Customer
 from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment
@@ -27,13 +28,18 @@ ZERO = Decimal("0.000")
 @dataclass
 class LineIn:
     service_id: int | None = None
-    qty: int = 1
+    qty: Decimal = Decimal("1")
     discount: Decimal = ZERO
     staff_id: int | None = None
     product_id: int | None = None          # a retail product
     package_plan_id: int | None = None     # sell a package
     redeem_package_id: int | None = None   # pay this service with one session of the customer's package
     unit_price: Decimal | None = None      # offline sync only: the price the customer was charged (D-013)
+    unit_id: int | None = None             # products: sold in this packing (ProductUnit), e.g. a carton
+    barcode: str = ""                      # products: what was scanned; a scale's price label fixes the line's total
+
+    def __post_init__(self):
+        self.qty = Decimal(str(self.qty))  # offline receipts carry it as a number or as text
 
 
 @dataclass
@@ -204,28 +210,51 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
 # ---------- checkout ----------
 def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
     """Price every line from the server's data. Returns planned lines: dicts with everything needed to write them."""
-    from apps.inventory.models import Product, StockLevel
+    from apps.inventory.models import Product, ProductUnit, StockLevel
     from apps.loyalty.models import CustomerPackage, PackagePlan
-    planned = []
+    from apps.inventory.services import pricing
+    planned, pricer = [], None
     for i, ln in enumerate(data.lines):
-        if ln.qty < 1 or ln.qty > 50:
+        if not ln.product_id and (ln.qty < 1 or ln.qty > 50 or ln.qty != ln.qty.to_integral_value()):
             raise DomainError(code="qty_invalid", details={"position": i})
         if ln.staff_id and not StaffMember.objects.filter(id=ln.staff_id).exists():
             raise DomainError(code="staff_unknown", details={"position": i})
         disc = money(ln.discount or 0)
         if ln.product_id:
-            p = Product.objects.filter(id=ln.product_id, is_active=True, kind=Product.Kind.RETAIL).first()
-            if p is None or (p.sale_price is None and not p.open_price):
+            p = Product.objects.select_related("base_unit").filter(id=ln.product_id, is_active=True, kind=Product.Kind.RETAIL).first()
+            if p is None or p.type == Product.Type.VARIABLE:
+                raise DomainError(code="product_unknown", details={"position": i})
+            unit = None
+            if ln.unit_id:
+                unit = ProductUnit.objects.select_related("unit").filter(id=ln.unit_id, product=p, is_active=True, for_sale=True).first()
+                if unit is None:
+                    raise DomainError(code="unit_unknown", details={"position": i})
+            pricer = pricer or pricing.Pricer(branch, customer, today)
+            label = _label_price(ln, p, pricer, unit)
+            _check_qty(ln.qty, p, unit, i)
+            quoted = pricer.price(p, ln.qty, unit)
+            if quoted.amount is None and not p.open_price:
                 raise DomainError(code="product_unknown", details={"position": i})
             if p.open_price:   # priced at the till: the cashier's price is the line's price
                 if ln.unit_price is None or money(ln.unit_price) <= 0:
                     raise DomainError(code="price_required", details={"position": i})
                 price = money(ln.unit_price)
-            lvl = StockLevel.objects.filter(branch=branch, product=p).first()
-            if lvl is None or lvl.qty < ln.qty:
-                raise DomainError(code="stock_insufficient", details={"position": i, "available": str(lvl.qty if lvl else 0)})
-            planned.append(dict(kind="product", product=p, name_ar=p.name_ar, name_en=p.name_en,
-                                price=price if p.open_price else _offline_price(offline, ln, p.sale_price, i), ln=ln, disc=disc))
+            factor = unit.factor if unit else Decimal("1")
+            base = (ln.qty * factor).quantize(Decimal("0.001"), ROUND_HALF_UP)
+            if base <= 0:
+                raise DomainError(code="qty_invalid", details={"position": i})
+            needs = ([(p, base)] if p.stocked else
+                     [(c.component, (c.qty * base).quantize(Decimal("0.001"), ROUND_HALF_UP)) for c in p.components.select_related("component")]
+                     if p.type == Product.Type.BUNDLE else [])
+            for item, need in needs:
+                lvl = StockLevel.objects.filter(branch=branch, product=item).first()
+                if lvl is None or lvl.qty < need:
+                    raise DomainError(code="stock_insufficient", details={"position": i, "product": item.name_ar, "available": str(lvl.qty if lvl else 0)})
+            price = price if p.open_price else _offline_price(offline, ln, quoted.amount, i)
+            floor = pricing.base_unit_floor(p, factor)
+            planned.append(dict(kind="product", product=p, name_ar=p.name_ar, name_en=p.name_en, price=price, ln=ln, disc=disc, needs=needs, floor=floor,
+                                factor=factor, unit_name=unit.unit.name_ar if unit else "", label=label,
+                                rule={"rule": "open_price"} if p.open_price else quoted.rule if quoted.rule.get("rule") != "product_price" else {}))
             continue
         if ln.package_plan_id:
             plan = PackagePlan.objects.select_related("service__category").filter(id=ln.package_plan_id, is_active=True).first()
@@ -274,9 +303,34 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
         planned.append(dict(kind="service", service=svc, name_ar=svc.name_ar, name_en=svc.name_en, price=price, ln=ln, disc=disc))
     for p in planned:
         p["gross"] = money(p["price"] * p["ln"].qty)
+        if p.get("label"):      # the scale printed the total: the rounding of the weight is not the cashier's discount
+            p["promo"] = max(p["gross"] - p["label"], ZERO)
         if p["disc"] < 0 or p["disc"] > p["gross"]:
             raise DomainError(code="discount_invalid")
     return planned
+
+
+def _check_qty(qty, product, unit, position):
+    """Whole pieces unless the unit it is sold in can be split (kilo, metre)."""
+    decimals = unit.unit.decimals if unit else product.base_unit.decimals if product.base_unit_id else 0
+    whole_only = Decimal("50") if product.base_unit_id is None else Decimal("99999")   # a plain salon product keeps its old limit
+    if qty <= 0 or qty > whole_only or qty != qty.quantize(Decimal(1).scaleb(-decimals)):
+        raise DomainError(code="qty_invalid", details={"position": position, "decimals": decimals})
+
+
+def _label_price(ln, product, pricer, unit):
+    """A scale label that carries the price: the quantity follows from it. Read again here, never trusted from the screen."""
+    if not ln.barcode or unit is not None or product.type != "weighted":
+        return None
+    from apps.inventory.services import barcodes
+    hit = barcodes.scan(ln.barcode)
+    if hit["product"].id != product.id or hit["price"] is None:
+        return None
+    unit_price = pricer.price(product, Decimal("1")).amount
+    if not unit_price:
+        return None
+    ln.qty = (hit["price"] / unit_price).quantize(Decimal("0.001"), ROUND_UP)
+    return hit["price"]
 
 
 def _offline_price(offline, ln, server_price, position):
@@ -289,13 +343,25 @@ def _offline_price(offline, ln, server_price, position):
     return charged
 
 
+def _too_cheap(p) -> bool:
+    """The cashier's own discount takes a product under its minimum price or over its largest discount."""
+    if not p.get("product") or p["disc"] <= 0:
+        return False
+    limit = p["product"].max_discount_percent
+    return (limit is not None and p["disc"] * 100 > limit * p["gross"]) or (p["floor"] is not None and p["gross"] - p["disc"] < money(p["floor"] * p["ln"].qty))
+
+
+def _net(p):
+    return p["gross"] - p["disc"] - p.get("promo", ZERO)
+
+
 def _apply_promotions(planned, data, customer, today):
     """Coupon and points discounts, spread over the payable lines in proportion (not on package redemptions)."""
     from apps.core.money import allocate
     from apps.loyalty.models import Coupon
     from apps.loyalty.services import points as pts
-    payable = [p for p in planned if "package" not in p and p["gross"] - p["disc"] > 0]
-    base = money(sum((p["gross"] - p["disc"] for p in payable), ZERO))
+    payable = [p for p in planned if "package" not in p and _net(p) > 0]
+    base = money(sum((_net(p) for p in payable), ZERO))
     coupon, coupon_disc, points, points_disc = None, ZERO, 0, ZERO
     if data.coupon_code.strip():
         coupon = Coupon.objects.select_for_update().filter(code__iexact=data.coupon_code.strip(), is_active=True).first()
@@ -312,9 +378,9 @@ def _apply_promotions(planned, data, customer, today):
         points, points_disc = pts.redemption(customer, data.redeem_points, money(base - coupon_disc))
     extra = money(coupon_disc + points_disc)
     if extra > 0 and payable:
-        weights = [p["gross"] - p["disc"] for p in payable]
+        weights = [_net(p) for p in payable]
         for p, share in zip(payable, allocate(extra, weights)):
-            p["promo"] = share
+            p["promo"] = p.get("promo", ZERO) + share
     return coupon, coupon_disc, points, points_disc
 
 
@@ -365,6 +431,12 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             elif not membership.has_perm("pos.discount.override"):
                 raise DomainError(code="discount_over_limit", details={"limit": str(membership.discount_limit_percent)})
             approved_by = user
+        if any(_too_cheap(p) for p in planned):    # the product's own floor: same approval as passing the cashier's limit
+            if offline is not None and not membership.has_perm("pos.discount.override"):
+                offline.flags.append("price_below_minimum")
+            elif not membership.has_perm("pos.discount.override"):
+                raise DomainError(code="price_below_minimum")
+            approved_by = user
         coupon, coupon_disc, points, points_disc = _apply_promotions(planned, data, customer, today)
         for p in planned:
             p["disc"] = money(p["disc"] + p.get("promo", ZERO))
@@ -408,15 +480,21 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
         lines = []
         for p in planned:
             ln = p["ln"]
-            cost = ZERO
-            if p["kind"] == "product":
-                move = stock.issue(branch_id=branch.id, product_id=p["product"].id, qty=ln.qty, source=("pos.invoice", inv.id), user=user)
+            cost, parts = ZERO, []
+            for item, need in p.get("needs", ()):
+                move = stock.issue(branch_id=branch.id, product_id=item.id, qty=need, source=("pos.invoice", inv.id), user=user)
                 cost = move.unit_cost
+                if item.id != p["product"].id:
+                    parts.append({"product_id": item.id, "name_ar": item.name_ar, "qty": str(need), "unit_cost": str(move.unit_cost)})
+            if parts:
+                base = (ln.qty * p["factor"]).quantize(Decimal("0.001"), ROUND_HALF_UP)
+                cost = unit_cost(sum((Decimal(x["qty"]) * Decimal(x["unit_cost"]) for x in parts), ZERO) / base)
             line = InvoiceLine.objects.create(
                 invoice=inv, kind=p["kind"], service=p.get("service") if p["kind"] != "product" else None,
                 product=p.get("product"), package_plan=p.get("plan"), redeemed_package=p.get("package"),
                 staff_id=ln.staff_id, name_ar=p["name_ar"], name_en=p["name_en"], qty=ln.qty, unit_price=p["price"],
-                discount=p["disc"], line_total=p["total"], unit_cost=cost)
+                discount=p["disc"], line_total=p["total"], unit_cost=cost, unit_name=p.get("unit_name", ""), unit_factor=p.get("factor", 1),
+                price_rule=p.get("rule", {}), components=parts)
             if p["kind"] == "package":
                 plan = p["plan"]
                 CustomerPackage.objects.create(customer=customer, plan=plan, service=plan.service, sold_on_line=line,
@@ -424,7 +502,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                                                session_value=money(line.line_total / plan.sessions),
                                                expires_on=today + __import__("datetime").timedelta(days=plan.validity_days))
             if "package" in p:
-                CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=p["package"].sessions_left - ln.qty)
+                CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=p["package"].sessions_left - int(ln.qty))
             lines.append(line)
         ledger.post_invoice(inv, lines, user)
         ledger.post_cogs(inv, lines, user)
@@ -496,7 +574,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         total, planned = ZERO, []
         for item in lines:
             line_id, amount = item[0], money(item[1])
-            restock = int(item[2]) if len(item) > 2 and item[2] else 0
+            restock = Decimal(str(item[2])) if len(item) > 2 and item[2] else Decimal("0")
             ln = inv_lines.get(line_id) or _raise("invoice_line_unknown")
             already = ln.credit_lines.aggregate(s=Sum("amount"))["s"] or ZERO
             if amount <= 0 or amount > ln.line_total - already:
@@ -518,8 +596,10 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         cn_lines = []
         for ln, amount, restock in planned:
             cn_lines.append(CreditNoteLine.objects.create(credit_note=cn, invoice_line=ln, amount=amount, restock_qty=restock))
-            if restock:
-                stock.receive(branch_id=inv.branch_id, product_id=ln.product_id, qty=restock, unit_cost=ln.unit_cost,
+            back = ([(x["product_id"], Decimal(x["qty"]) * restock / ln.qty, Decimal(x["unit_cost"])) for x in ln.components] if ln.components
+                    else [(ln.product_id, restock * ln.unit_factor, ln.unit_cost)] if ln.kind == "product" and ln.product.stocked else [])
+            for product_id, qty, unit in back if restock else ():
+                stock.receive(branch_id=inv.branch_id, product_id=product_id, qty=qty.quantize(Decimal("0.001"), ROUND_HALF_UP), unit_cost=unit,
                               kind="return", source=("pos.credit_note", cn.id), user=user, reason=reason)
             if ln.kind == "package":
                 CustomerPackage.objects.filter(sold_on_line=ln).update(voided=True, sessions_left=0)
@@ -558,6 +638,7 @@ def quote(data: CheckoutIn) -> dict:
         planned = _plan_lines(data, data.branch, business_date(), customer)
         coupon, coupon_disc, points, points_disc = _apply_promotions(planned, data, customer, business_date())
         for p in planned:
+            p["low"] = _too_cheap(p)
             p["disc"] = money(p["disc"] + p.get("promo", ZERO))
         subtotal = money(sum((p["gross"] for p in planned), ZERO))
         discount = money(sum((p["disc"] for p in planned), ZERO))
@@ -568,4 +649,5 @@ def quote(data: CheckoutIn) -> dict:
     return {"subtotal": str(subtotal), "discount_total": str(discount), "total": str(money(subtotal - discount)),
             "deposit": str(min(dep.amount, money(subtotal - discount))) if dep else "0.000",
             "coupon_discount": str(coupon_disc), "points": points, "points_discount": str(points_disc),
-            "lines": [{"total": str(money(p["gross"] - p["disc"]))} for p in planned]}
+            "lines": [{"total": str(money(p["gross"] - p["disc"])), "unit_price": str(p["price"]), "qty": qty_text(p["ln"].qty),
+                       "rule": p.get("rule", {}), "needs_approval": p["low"]} for p in planned]}

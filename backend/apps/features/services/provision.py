@@ -7,6 +7,15 @@ from apps.features.models import BranchProfile, TenantFeature, TenantProfile
 from apps.features.services import manage, resolve
 
 
+def _catalogue(act):
+    """The activity's own sections and units, to rename or remove."""
+    from apps.inventory.models import ProductCategory
+    from apps.inventory.services.units import ensure_units
+    ensure_units(act.units)
+    for i, (ar, en) in enumerate(act.categories):
+        ProductCategory.objects.create(name_ar=ar, name_en=en, sort=i)
+
+
 @transaction.atomic
 def provision(tenant, *, activity: str, branch_activities: dict[int, str], features: list[str] | None, payment_methods: list[dict], actor):
     act = manage.activity(activity)
@@ -21,6 +30,8 @@ def provision(tenant, *, activity: str, branch_activities: dict[int, str], featu
     for branch_id, code in branch_activities.items():
         if code != activity:
             BranchProfile.objects.create(branch_id=branch_id, activity=manage.activity(code))
+    if act.business_type == "retail":
+        _catalogue(act)
     from apps.pos.models import PaymentMethod
     for i, m in enumerate(payment_methods):
         PaymentMethod.objects.create(name_ar=m["name_ar"], name_en=m.get("name_en", ""), needs_reference=m.get("needs_reference", False), sort=i)

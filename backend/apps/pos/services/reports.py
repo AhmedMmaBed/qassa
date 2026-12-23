@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.db.models import Count, Sum
 from django.utils import timezone
 
+from apps.core.money import qty_number
 from apps.pos.models import CashSession, CreditNote, Invoice, InvoiceLine, Payment
 
 ZERO = Decimal("0.000")
@@ -38,7 +39,7 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
     while d <= d_to and len(series) < 400:
         series.append({"date": d.isoformat(), "total": _s(days.get(d))})
         d += timedelta(days=1)
-    items = [{"name_ar": r["name_ar"], "name_en": r["name_en"], "qty": r["q"], "total": _s(r["t"])}
+    items = [{"name_ar": r["name_ar"], "name_en": r["name_en"], "qty": qty_number(r["q"]), "total": _s(r["t"])}
              for r in lines.values("name_ar", "name_en").annotate(q=Sum("qty"), t=Sum("line_total")).order_by("-t")[:10]]
     staff = [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"], "count": r["n"], "total": _s(r["t"])}
              for r in lines.filter(staff__isnull=False).values("staff_id", "staff__full_name_ar", "staff__full_name_en")
@@ -69,7 +70,7 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
 def _profit(d_from, d_to, branch_ids, net_sales, lines):
     from apps.accounting.models import Expense
     from apps.staff.models import CommissionEntry
-    cogs = sum((l.unit_cost * l.qty for l in lines.filter(kind="product").only("unit_cost", "qty")), Decimal("0"))
+    cogs = sum((l.unit_cost * l.base_qty for l in lines.filter(kind="product").only("unit_cost", "qty", "unit_factor")), Decimal("0"))
     # accruals and reversals of the invoices in range (payouts are not an expense, they settle the payable)
     com = CommissionEntry.objects.filter(invoice_line__invoice__business_date__gte=d_from,
                                          invoice_line__invoice__business_date__lte=d_to).exclude(kind="payout")

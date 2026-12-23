@@ -15,6 +15,8 @@ from apps.tenancy.api import users as usr
 from apps.tenancy.api.public import PublicManifestView, PublicSalonView
 from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
+from apps.imports.api import views as imp
+from apps.inventory.api import retail
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
 from apps.loyalty.api import rewards as rew
@@ -198,6 +200,38 @@ urlpatterns = [
     path(api + "users/<int:pk>/resend", usr.UserResendView.as_view()),
     path(api + "roles", usr.RolesView.as_view()),
     path(api + "roles/<int:pk>", usr.RoleDetailView.as_view()),
+    path(api + "retail/categories", retail.CategoriesView.as_view()),
+    path(api + "retail/categories/<int:pk>", retail.CategoryView.as_view()),
+    path(api + "retail/brands", retail.BrandsView.as_view()),
+    path(api + "retail/brands/<int:pk>", retail.BrandView.as_view()),
+    path(api + "retail/units", retail.UnitsView.as_view()),
+    path(api + "retail/units/standard", retail.StandardUnitsView.as_view()),
+    path(api + "retail/units/<int:pk>", retail.UnitView.as_view()),
+    path(api + "retail/customer-groups", retail.GroupsView.as_view()),
+    path(api + "retail/customer-groups/<int:pk>", retail.GroupView.as_view()),
+    path(api + "retail/scale-formats", retail.ScaleFormatsView.as_view()),
+    path(api + "retail/scale-formats/<int:pk>", retail.ScaleFormatView.as_view()),
+    path(api + "retail/products", retail.RetailProductsView.as_view()),
+    path(api + "retail/products/<int:pk>", retail.RetailProductView.as_view()),
+    path(api + "retail/products/<int:pk>/variants", retail.VariantsView.as_view()),
+    path(api + "retail/products/<int:pk>/barcodes", retail.ProductBarcodesView.as_view()),
+    path(api + "retail/products/<int:pk>/image", retail.ProductImageView.as_view()),
+    path(api + "retail/products/<int:pk>/prices", retail.PriceHistoryView.as_view()),
+    path(api + "retail/barcodes/<int:pk>", retail.BarcodeView.as_view()),
+    path(api + "retail/scan", retail.ScanView.as_view()),
+    path(api + "retail/prices/bulk", retail.BulkPriceView.as_view()),
+    path(api + "retail/prices/check", retail.PriceCheckView.as_view()),
+    path(api + "retail/price-lists", retail.PriceListsView.as_view()),
+    path(api + "retail/price-lists/<int:pk>", retail.PriceListView.as_view()),
+    path(api + "retail/reorder", retail.ReorderView.as_view()),
+    path(api + "public/product-images/<uuid:key>", retail.PublicProductImageView.as_view()),
+    path(api + "imports", imp.ImportsView.as_view()),
+    path(api + "imports/kinds", imp.ImportKindsView.as_view()),
+    path(api + "imports/templates/<str:kind>", imp.ImportTemplateView.as_view()),
+    path(api + "imports/<int:pk>", imp.ImportJobView.as_view()),
+    path(api + "imports/<int:pk>/check", imp.ImportCheckView.as_view()),
+    path(api + "imports/<int:pk>/commit", imp.ImportCommitView.as_view()),
+    path(api + "imports/<int:pk>/errors", imp.ImportErrorsView.as_view()),
     path(api + "inventory/products", inv.ProductsView.as_view()),
     path(api + "inventory/products/<int:pk>", inv.ProductDetailView.as_view()),
     path(api + "inventory/suppliers", inv.SuppliersView.as_view()),

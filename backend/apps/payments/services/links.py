@@ -53,8 +53,9 @@ def create_invoice_link(inv, user) -> OnlinePayment:
     base = settings.QASSA["PUBLIC_ADMIN_URL"].rstrip("/")
     c = inv.customer
     email = c.email or f"no-reply@{settings.TENANT_BASE_DOMAIN}"   # KlickPay requires one; confirm this with them (D-017)
-    items = [{"item_code": str(ln.id), "item_name": ln.name_ar[:100] or inv.number, "item_quantity": int(ln.qty),
-              "item_unit_price": float(ln.unit_price), "item_total_price": float(ln.line_total), "item_currency": "KWD"}
+    whole = {ln.id: ln.qty == ln.qty.to_integral_value() for ln in inv.lines.all()}   # the gateway takes whole quantities only
+    items = [{"item_code": str(ln.id), "item_name": ln.name_ar[:100] or inv.number, "item_quantity": int(ln.qty) if whole[ln.id] else 1,
+              "item_unit_price": float(ln.unit_price if whole[ln.id] else ln.line_total), "item_total_price": float(ln.line_total), "item_currency": "KWD"}
              for ln in inv.lines.all()] if balance == inv.total else [
         {"item_code": inv.number, "item_name": inv.number, "item_quantity": 1, "item_unit_price": float(balance),
          "item_total_price": float(balance), "item_currency": "KWD"}]
