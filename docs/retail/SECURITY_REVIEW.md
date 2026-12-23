@@ -40,10 +40,8 @@ critical or high severity is known in the new code.**
 
 Locks are taken in one order (see ARCHITECTURE). A deadlock that still happens is retried up to three times, then answered with 409 `busy_try_again`; nothing is half saved.
 
-## Kinds of faults found by the review and fixed on this branch
-Rounding that could leave a share below zero; the same line listed twice in one return; lists that gave more to a user of one branch than the user may see; price fields
-reachable through an older screen; an offline refusal that did not reach the review list; a replaced serial number that could not come back; a payment date in the future.
-Each has a regression test, most in `test_retail_hardening.py`.
+## Findings
+Each finding was fixed on this branch with a regression test. The list was given to the owner directly.
 
 ## Accepted for now
 * The offline snapshot (customers, prices) is stored in the browser without encryption of its own. Use disk encryption and a locked account on each till.
