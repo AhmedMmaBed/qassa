@@ -67,6 +67,7 @@ class NginxTest(unittest.TestCase):
                      ("proxy_cache_valid 200 1m", "proxy_cache_valid 200 1s")]:
             assert a in conf, a
             conf = conf.replace(a, b)
+        conf = conf.replace("/usr/share/nginx/html/blog-site", str(SITE.with_name("dist-blog")))   # once the blog is there
         (cls.tmp / "site.conf").write_text(conf)
         mime = next(p for p in ("/etc/nginx/mime.types", "/usr/local/nginx/conf/mime.types", "/opt/homebrew/etc/nginx/mime.types") if pathlib.Path(p).exists())
         (cls.tmp / "nginx.conf").write_text(
