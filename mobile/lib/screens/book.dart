@@ -162,7 +162,7 @@ class _BookFlowState extends State<BookFlow> {
           const SizedBox(height: 6),
           if (slots == null && error == null) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
           if (slots != null && list.isEmpty) Notice(t('no_slots')),
-          GridView.count(crossAxisCount: 4, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 6, crossAxisSpacing: 6, childAspectRatio: 2.2,
+          GridView.extent(maxCrossAxisExtent: 100, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 6, crossAxisSpacing: 6, childAspectRatio: 2.2,
               children: [for (final s in list) DChip(label: s['time'] as String, center: true, on: slot == s['starts_at'],
                   onTap: () => setState(() { slot = s['starts_at'] as String; step = 3; }))]),
         ]);

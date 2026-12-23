@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qassa_pos/api.dart';
 import 'package:qassa_pos/l10n.dart' as l10n;
-import 'package:qassa_pos/receipts.dart';
 import 'package:qassa_pos/screens/installments.dart';
 import 'package:qassa_pos/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';

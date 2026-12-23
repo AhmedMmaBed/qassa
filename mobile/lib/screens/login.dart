@@ -121,6 +121,8 @@ class _LoginScreenState extends State<LoginScreen> {
             ...body,
             if (error != null) Notice(t(error!), bad: true),
             Center(child: TextButton(onPressed: c.toggleLang, child: Text('🌐 ${t('language')}', style: const TextStyle(color: Tokens.ink, fontWeight: FontWeight.w600)))),
+            if (c.canPickSalon) Center(child: TextButton(onPressed: c.leaveSalon, child: Text(t('change_salon')))),
+            PrivacyLink(label: t('privacy')),
           ])))),
       );
     }

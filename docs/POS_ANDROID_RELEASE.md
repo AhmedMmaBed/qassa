@@ -35,7 +35,12 @@ new client has no such issue.
 After cutting a signed release, bump `version:` in `pos_tablet/pubspec.yaml` (e.g. `1.8.1+17`)
 so the in-app self-update (`https://kuw1.com/_q/apps/`) detects the new build.
 
-## Not verified here
-Build/APK/device runtime could not be executed in the cloud review environment (no Flutter
-SDK). Run `flutter analyze`, `flutter test`, and a real `--release` build + install on a test
-tablet before handing it to a client.
+## Check the key before giving an APK to a salon
+```bash
+scripts/check_android_signature.sh pos_tablet/build/app/outputs/flutter-apk/app-release.apk
+```
+It must say "signed with the Qassa release key"; the build workflow runs the same check.
+
+## Google Play and the App Store
+Use the **Store build** workflow, not this APK: store files have no self-update and exclude phones.
+See [docs/store](store/README.md), above all the note on Play App Signing.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:geolocator/geolocator.dart';
@@ -7,6 +8,7 @@ import 'api.dart';
 import 'config.dart';
 import 'l10n.dart';
 import 'screens/login.dart';
+import 'screens/salon.dart';
 import 'screens/shell.dart';
 import 'secure.dart';
 import 'theme.dart';
@@ -16,19 +18,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   // A salon's own app is locked to it (SALON_SLUG). On a company's domain the host names the salon.
-  // Elsewhere (platform store app, local testing) ?salon=<slug>.
-  final slug = Config.salonSlug.isNotEmpty ? Config.salonSlug : Uri.base.queryParameters['salon'];
+  // Elsewhere: ?salon=<slug> (local testing), or the salon chosen in the platform's store app (D-014).
+  final slug = Config.salonSlug.isNotEmpty ? Config.salonSlug : Uri.base.queryParameters['salon'] ?? (kIsWeb ? null : prefs.getString(salonKey));
   runApp(QassaApp(controller: AppController(api: Api(salonSlug: slug), prefs: prefs)));
 }
 
+const salonKey = 'salon.slug';
+
 /// App state: language, the salon's catalog, the signed-in customer.
 class AppController extends ChangeNotifier {
-  AppController({required this.api, required this.prefs, this.locate = true})
+  AppController({required this.api, required this.prefs, this.locate = true, this.canPickSalon = !kIsWeb && Config.salonSlug == ''})
       : secrets = SecretStore(prefs);
   final Api api;
   final SharedPreferences prefs;
   final SecretStore secrets;
   final bool locate;
+  /// The platform's store app: the customer enters their salon. Never on the web or in a salon's own app.
+  final bool canPickSalon;
   late String lang = prefs.getString('lang') ?? 'ar';
   Catalog? catalog;
   Me? me;
@@ -45,6 +51,12 @@ class AppController extends ChangeNotifier {
     booting = true;
     fatal = null;
     notifyListeners();
+    if (canPickSalon && api.salonSlug == null) {
+      fatal = 'no_salon';
+      booting = false;
+      notifyListeners();
+      return;
+    }
     try {
       catalog = await api.catalog();
       api.token = await secrets.read(_tokenKey());
@@ -64,6 +76,32 @@ class AppController extends ChangeNotifier {
     if (me != null) findNearest();
   }
 
+  Future<void> pickSalon(String slug) async {
+    api.salonSlug = slug;
+    api.token = null;
+    me = null;
+    lat = lng = null;
+    await boot();
+    if (fatal == null) await prefs.setString(salonKey, slug);
+  }
+
+  /// Back to the salon screen. The login of the previous salon stays saved under that salon.
+  Future<void> leaveSalon() async {
+    await prefs.remove(salonKey);
+    api.salonSlug = null;
+    api.token = null;
+    me = null;
+    catalog = null;
+    lat = lng = null;
+    fatal = 'no_salon';
+    notifyListeners();
+  }
+
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    await signOut();
+  }
+
   /// Ask for the location once; the server sorts branches nearest first and marks the recommended one.
   Future<void> findNearest() async {
     if (!locate || lat != null) return;
@@ -75,9 +113,10 @@ class AppController extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(timeLimit: Duration(seconds: 10)));
-      lat = pos.latitude;
-      lng = pos.longitude;
+      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 10)));
+      // about 1 km: enough to order branches, and all that leaves the phone
+      lat = double.parse(pos.latitude.toStringAsFixed(2));
+      lng = double.parse(pos.longitude.toStringAsFixed(2));
       catalog = await api.catalog(lat: lat, lng: lng);
       notifyListeners();
     } catch (_) {
@@ -142,7 +181,7 @@ class _QassaAppState extends State<QassaApp> {
         home: c.booting
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
             : c.fatal != null
-                ? FatalScreen(c: c)
+                ? (c.fatal == 'no_salon' && c.canPickSalon ? SalonScreen(c: c) : FatalScreen(c: c))
                 : c.me == null
                     ? LoginScreen(c: c)
                     : Shell(c: c),

@@ -69,6 +69,7 @@ const _t = <String, List<String>>{
   'later': ['لاحقًا', 'Later'],
   'updateNow': ['تحديث الآن', 'Update now'],
   'updateFailed': ['تعذّر التحقق من التحديثات.', 'Could not check for updates.'],
+  'privacy': ['سياسة الخصوصية', 'Privacy policy'],
   'checkUpdate': ['التحقق من التحديثات', 'Check for updates'],
   'clear': ['تفريغ', 'Clear'],
   'customer': ['العميل (اختياري)', 'Customer (optional)'],

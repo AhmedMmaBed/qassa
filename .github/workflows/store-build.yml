@@ -1,0 +1,76 @@
+# The files for Google Play (.aab) and the App Store (.ipa). By hand only; nothing here is sent to a store.
+# Android needs the ANDROID_KEYSTORE_* secrets. The iPhone/iPad job runs only when asked for, and needs (see docs/store/README.md):
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (an App Store Connect API key with the Admin role).
+# The iOS part has not run yet: there is no Apple account.
+name: Store build
+on:
+  workflow_dispatch:
+    inputs:
+      app: { description: "Which app", type: choice, options: [customer, pos], required: true }
+      build_number: { description: "Build number, higher than the last one uploaded (empty = the one in pubspec.yaml)", required: false, default: "" }
+      ios: { description: "Also build the signed iPhone/iPad file (needs the Apple secrets)", type: boolean, default: false }
+permissions: { contents: read }
+env:
+  DIR: ${{ inputs.app == 'pos' && 'pos_tablet' || 'mobile' }}
+  # pos: the update check is off (the store updates the app) and phones are excluded
+  STORE_BUILD: "true"
+  BUILD_NUMBER: ${{ inputs.build_number }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - name: Signing key
+        env: { KS: "${{ secrets.ANDROID_KEYSTORE_BASE64 }}", KSP: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}", KA: "${{ secrets.ANDROID_KEY_ALIAS }}", KP: "${{ secrets.ANDROID_KEY_PASSWORD }}" }
+        run: |
+          [ -n "$KS" ] || { echo "::error::No ANDROID_KEYSTORE_BASE64 secret: Google Play refuses debug-signed files"; exit 1; }
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/release.jks" "$KSP" "$KA" "$KP" > "$DIR/android/key.properties"
+      - run: scripts/store_args.sh "$DIR" "$BUILD_NUMBER" > args.txt && cat args.txt
+      - run: cd "$DIR" && flutter pub get && flutter test
+      - run: cd "$DIR" && xargs flutter build appbundle --release < ../args.txt
+      - run: scripts/check_android_signature.sh "$DIR/build/app/outputs/bundle/release/app-release.aab"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ inputs.app }}-google-play", path: "${{ env.DIR }}/build/app/outputs/bundle/release/app-release.aab", retention-days: 14 }
+  ios:
+    if: inputs.ios
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - name: App Store Connect key
+        env: { P8: "${{ secrets.ASC_KEY_P8_BASE64 }}", KEY: "${{ secrets.ASC_KEY_ID }}", ISS: "${{ secrets.ASC_ISSUER_ID }}", TEAM: "${{ secrets.APPLE_TEAM_ID }}" }
+        run: |
+          [ -n "$P8" ] && [ -n "$KEY" ] && [ -n "$ISS" ] && [ -n "$TEAM" ] || { echo "::error::Apple secrets are missing, see docs/store/README.md"; exit 1; }
+          echo "$P8" | base64 -d > "$RUNNER_TEMP/asc.p8"
+      - run: xcodebuild -version && scripts/store_args.sh "$DIR" "$BUILD_NUMBER" > args.txt && cat args.txt
+      - run: cd "$DIR" && flutter pub get && xargs flutter build ios --release --config-only --no-codesign < ../args.txt
+      - name: Archive and sign
+        env: { KEY: "${{ secrets.ASC_KEY_ID }}", ISS: "${{ secrets.ASC_ISSUER_ID }}", TEAM: "${{ secrets.APPLE_TEAM_ID }}" }
+        run: |
+          cd "$DIR/ios"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISS")
+          xcodebuild archive -workspace Runner.xcworkspace -scheme Runner -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" DEVELOPMENT_TEAM="$TEAM" "${auth[@]}"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/out" -exportOptionsPlist "$RUNNER_TEMP/export.plist" "${auth[@]}"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ inputs.app }}-app-store", path: "${{ runner.temp }}/out/*.ipa", retention-days: 14 }
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"
