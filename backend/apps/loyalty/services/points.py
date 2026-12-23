@@ -60,10 +60,16 @@ def earn(customer, invoice):
     first = not PointsEntry.objects.filter(customer=customer, kind="earn").exists()
     tier = tier_for(cfg, lifetime(customer))
     mul = Decimal(str(tier["mul"])) if tier else Decimal(1)
-    points = math.floor(invoice.total * cfg.points_per_kd * mul)
+    points = math.floor(kept(invoice) * cfg.points_per_kd * mul)   # what came back before the rest was paid was never paid for
     record(customer, points, "earn", invoice=invoice)
     if first and cfg.welcome_points and not PointsEntry.objects.filter(customer=customer, kind="gift", note="welcome").exists():
         record(customer, cfg.welcome_points, "gift", note="welcome")
+
+
+def kept(invoice, at=None) -> Decimal:
+    """The invoice less what had been returned from it (by `at`)."""
+    back = invoice.credit_notes.all() if at is None else invoice.credit_notes.filter(issued_at__lt=at)
+    return max(invoice.total - (back.aggregate(s=Sum("total"))["s"] or Decimal("0")), Decimal("0"))
 
 
 def birthday_gifts(today) -> int:
@@ -106,10 +112,11 @@ def expire_inactive(today) -> int:
 
 
 def reverse_for_return(invoice, credit_note):
-    earned = PointsEntry.objects.filter(invoice=invoice, kind="earn").aggregate(s=Sum("points"))["s"] or 0
-    if earned and invoice.total:
-        take = math.ceil(earned * credit_note.total / invoice.total)
+    entry = PointsEntry.objects.filter(invoice=invoice, kind="earn").first()
+    base = kept(invoice, entry.created_at) if entry else 0
+    if base:
+        # the share of everything returned since, less what was already taken back: many small returns do not each round up
         already = -(PointsEntry.objects.filter(invoice=invoice, kind="reverse").aggregate(s=Sum("points"))["s"] or 0)
-        take = min(take, earned - already)
+        take = min(math.ceil(entry.points * (base - kept(invoice)) / base), entry.points) - already
         if take > 0:
             record(invoice.customer, -take, "reverse", invoice=invoice, note=credit_note.number)

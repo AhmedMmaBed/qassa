@@ -42,6 +42,7 @@ export default function Inventory() {
   const sSave = useSave<Supplier>([['suppliers']], done)
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
+  const changePrice = can('catalog.price.change')
   const editProduct = purchase && ['inventory.adjust', 'catalog.price.change', 'accounting.setup'].some(can)
   if (!branch) return <p className="muted">{t('common.loading')}</p>
   return (
@@ -51,7 +52,7 @@ export default function Inventory() {
         {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: 'later', reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
         {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
-      <div className="tabs">{(['products', 'receipts', 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
+      <div className="tabs">{(['products', ...(purchase || showCost ? ['receipts' as Tab] : []), 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
 
       {tab === 'products' && <div className="tw"><table><thead><tr><th>{t('inv2.sku')}</th><th>{t('inv2.product')}</th><th>{t('inv2.kind')}</th><th className="n">{t('inv2.qty')}</th>
         {showCost && <th className="n">{t('inv2.avgCost')}</th>}<th className="n">{t('inv2.salePrice')}</th><th /></tr></thead>
@@ -111,10 +112,10 @@ export default function Inventory() {
           </div>
           <div className="two">
             <label className="field">{t('inv2.unit')}<input className="input" value={pForm.unit} onChange={(e) => setPForm({ ...pForm, unit: e.target.value })} /></label>
-            {pForm.kind === 'retail' && !pForm.open_price && <label className="field">{t('inv2.salePrice')} (KWD)<input className="input" dir="ltr" inputMode="decimal" value={pForm.sale_price} onChange={(e) => setPForm({ ...pForm, sale_price: e.target.value })} /></label>}
+            {pForm.kind === 'retail' && !pForm.open_price && <label className="field">{t('inv2.salePrice')} (KWD)<input className="input" dir="ltr" inputMode="decimal" disabled={!!pForm.id && !changePrice} value={pForm.sale_price} onChange={(e) => setPForm({ ...pForm, sale_price: e.target.value })} /></label>}
           </div>
           {pForm.kind === 'retail' && <label className="chk"><span>{t('inv2.openPriceQ')}<div className="cap muted">{t('inv2.openPriceHelp')}</div></span>
-            <input type="checkbox" className="sw" checked={pForm.open_price} onChange={(e) => setPForm({ ...pForm, open_price: e.target.checked })} /></label>}
+            <input type="checkbox" className="sw" disabled={!!pForm.id && !changePrice} checked={pForm.open_price} onChange={(e) => setPForm({ ...pForm, open_price: e.target.checked })} /></label>}
           {pForm.id && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={pForm.is_active} onChange={(e) => setPForm({ ...pForm, is_active: e.target.checked })} /></label>}
           <ErrorText error={pSave.error} />
         </>}

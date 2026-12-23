@@ -65,6 +65,7 @@ def _control_accounts(entity, single_entity):
 
 def check_books(entity) -> list[dict]:
     """Differences found, as {check, expected, actual, difference | documents}. An empty list means the books agree."""
+    from apps.pos.models import CreditNote, InvoiceLine
     from apps.tenancy.models import LegalEntity
     out = []
     posted = JournalEntry.objects.filter(legal_entity=entity, status=JournalEntry.Status.POSTED)
@@ -79,6 +80,10 @@ def check_books(entity) -> list[dict]:
         missing = list(docs.annotate(key=Cast("pk", CharField())).filter(~Exists(entries)).values_list("pk", flat=True)[:20])
         if missing:
             out.append({"check": f"{name}_without_entry", "documents": missing})
+    over = list(CreditNote.objects.filter(invoice__legal_entity=entity, lines__invoice_line__in=InvoiceLine.objects.annotate(
+        back=Sum("credit_lines__amount")).filter(back__gt=F("line_total")).values("pk")).distinct().order_by("pk").values_list("number", flat=True)[:20])
+    if over:
+        out.append({"check": "returned_more_than_sold", "documents": over})
     accounts = dict(AccountRoleMapping.objects.filter(legal_entity=entity).values_list("role", "account_id"))
     balances = {r["account_id"]: r["d"] - r["c"] for r in JournalLine.objects.filter(entry__in=posted).values("account_id").annotate(d=Sum("debit"), c=Sum("credit"))}
     for role, expected in _control_accounts(entity, LegalEntity.objects.count() == 1):

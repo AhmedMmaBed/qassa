@@ -57,7 +57,7 @@ class ProductsView(TenantAPIView):
 
 
 class ProductDetailView(TenantAPIView):
-    """Editing a product changes what customers pay, so recording purchases at the till is not enough for it."""
+    """Recording purchases at the till is not enough to edit a product, and its price needs the price permission itself."""
     required_permissions = {"PATCH": "inventory.purchase"}
     EDITORS = ("inventory.adjust", "catalog.price.change", "accounting.setup")
 
@@ -68,6 +68,9 @@ class ProductDetailView(TenantAPIView):
         p = get_object_or_404(Product.objects.all(), pk=pk)
         s = ProductSerializer(p, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
+        priced = any(f in s.validated_data and s.validated_data[f] != getattr(p, f) for f in ("sale_price", "open_price"))
+        if priced and not request.membership.has_perm("catalog.price.change"):
+            raise PermissionDenied("Changing prices needs the price permission")
         try:
             with transaction.atomic():
                 s.save()
@@ -163,8 +166,12 @@ def _my_branches(request, qs):
     return qs if mine is None else qs.filter(branch_id__in=mine)
 
 
+# purchase documents show what the salon pays: for whoever records purchases or may see costs
+SEE_PURCHASES = ("inventory.purchase", "report.view.cost_profit")
+
+
 class ReceiptsView(TenantAPIView):
-    required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
+    required_permissions = {"GET": SEE_PURCHASES, "POST": "inventory.purchase"}
 
     @extend_schema(responses=GrnOut(many=True))
     def get(self, request):
@@ -183,7 +190,7 @@ class ReceiptsView(TenantAPIView):
 
 class PurchasesView(TenantAPIView):
     """Stock arrived from a supplier: shelf + supplier invoice + (optional) payment, in one step."""
-    required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
+    required_permissions = {"GET": SEE_PURCHASES, "POST": "inventory.purchase"}
 
     @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=GrnOut(many=True))
     def get(self, request):
@@ -276,8 +283,9 @@ class AdjustView(TenantAPIView):
 
 
 class PayablesView(TenantAPIView):
-    """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open bill is."""
-    required_permissions = {"GET": "inventory.view"}
+    """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open bill is.
+    All branches together, so recording purchases at one till is not enough."""
+    required_permissions = {"GET": "report.view.cost_profit"}
 
     @extend_schema(responses=dict)
     def get(self, request):
