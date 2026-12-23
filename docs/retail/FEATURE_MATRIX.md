@@ -31,12 +31,12 @@ Generated from `backend/apps/features/catalogue.py` (the starter list; the platf
 | Price lists (`price_lists`) | products | product_catalogue | paid |
 | Wholesale pricing (`wholesale_pricing`) | products | price_lists, customer_groups | paid |
 | Import center (`import_center`) | products | product_catalogue | paid |
-| Warehouses (`warehouses`) | stock | — | paid |
+| Warehouses (`warehouses`) | stock | product_catalogue | paid |
 | Stock transfers (`stock_transfers`) | stock | warehouses | paid |
-| Stocktaking (`stocktaking`) | stock | — | paid |
-| Batch tracking (`batches`) | stock | — | paid |
+| Stocktaking (`stocktaking`) | stock | product_catalogue | paid |
+| Batch tracking (`batches`) | stock | product_catalogue | paid |
 | Expiry tracking (`expiry`) | stock | batches | paid |
-| Serial numbers (`serials`) | stock | — | paid |
+| Serial numbers (`serials`) | stock | product_catalogue | paid |
 | IMEI tracking (`imei`) | stock | serials | paid |
 | Warranty (`warranty`) | stock | serials | paid |
 | Purchase orders (`purchase_orders`) | stock | purchasing | paid |

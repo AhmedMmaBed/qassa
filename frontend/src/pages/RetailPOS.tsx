@@ -15,8 +15,8 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { OfflineSetup } from '../offline/OfflineSetup'
 import { usePayMethods } from '../payMethods'
 import { RegisterPicker, useRegister } from '../register'
-import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, saveKeys, settle, trimQty, type Action, type CartLine, type Payment } from '../till/cart'
-import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
+import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
+import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, PiecesDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
 import { Receipt } from './Invoices'
 import { safeFils, useOpenSession } from './POS'
 import { catTree, useCategories, type RProduct } from './Products'
@@ -73,6 +73,8 @@ export default function RetailPOS() {
   const [win, setWin] = useState<'held' | 'invoices' | 'keys' | 'approval' | 'hold' | 'quote' | 'more' | null>(null)
   const [exchangeFrom, setExchangeFrom] = useState<Invoice | null>(null)
   const [model, setModel] = useState<RProduct | null>(null)
+  const [pieces, setPieces] = useState<string | null>(null)          // the cart line whose serial numbers are being picked
+  const [quotePieces, setQuotePieces] = useState<Record<number, string[]>>({})
   const [label, setLabel] = useState('')
   const [days, setDays] = useState('7')
   const [text, setText] = useState('')
@@ -116,7 +118,7 @@ export default function RetailPOS() {
 
   const locked = !!quoteDoc
   const change = useCallback((f: (l: CartLine[]) => CartLine[]) => { setLines(f); setKey(crypto.randomUUID()); setApproval(null) }, [])
-  const pick = (p: RProduct) => { if (locked) return; if (p.type === 'variable') { setModel(p); return } change((l) => addProduct(l, p)); setText(''); setModel(null); scanRef.current?.focus() }
+  const pick = (p: RProduct) => { if (locked) return; if (p.type === 'variable') { setModel(p); return } change((l) => addProduct(l, p)); setText(''); setModel(null); if (p.track_serial) setPieces(`p${p.id}`); else scanRef.current?.focus() }
   // scans are taken one after the other, however fast they come
   const scan = (raw: string) => {
     const code = raw.trim()
@@ -124,9 +126,11 @@ export default function RetailPOS() {
     setText(''); setScanErr(null)
     queue.current = queue.current.then(async () => {
       try {
-        const r = await api<{ product: RProduct; unit_id: number | null; qty: string | null; label_price: string | null }>(`/retail/scan?branch_id=${branch.id}&code=${encodeURIComponent(code)}`)
+        const r = await api<{ product: RProduct; unit_id: number | null; qty: string | null; label_price: string | null; serial: string | null; serial_status: string | null }>(`/retail/scan?branch_id=${branch.id}&code=${encodeURIComponent(code)}`)
         if (r.product.type === 'variable') { setModel(r.product); return }
-        change((l) => addProduct(l, r.product, { unit_id: r.unit_id, qty: r.qty ?? '1', label: r.label_price !== null ? code : undefined })); beep(true)
+        if (r.serial && r.serial_status !== 'in_stock') throw new ApiError(422, r.serial_status === 'sold' ? 'serial_sold' : 'serial_not_here', '', { serial: r.serial })
+        change((l) => addProduct(l, r.product, { unit_id: r.unit_id, qty: r.qty ?? '1', label: r.label_price !== null ? code : undefined, serial: r.serial ?? undefined })); beep(true)
+        if (r.product.track_serial && !r.serial) setPieces(`p${r.product.id}`)
       } catch (e) {
         if (e instanceof ApiError && e.code === 'barcode_unknown') {      // typed a name, not a code: one match is enough
           const s = await api<{ results: RProduct[] }>(`/retail/products?till=true&page_size=2&branch_id=${branch.id}&q=${encodeURIComponent(code)}`).catch(() => null)
@@ -139,7 +143,7 @@ export default function RetailPOS() {
   }
 
   // ---- money
-  const cartBody = quoteDoc ? { branch_id: branch?.id, customer_id: customer?.id ?? null, lines: [], quotation_id: quoteDoc.id }
+  const cartBody = quoteDoc ? { branch_id: branch?.id, customer_id: customer?.id ?? null, lines: Object.entries(quotePieces).map(([id, serials]) => ({ product_id: Number(id), qty: '1', serials })), quotation_id: quoteDoc.id }
     : { branch_id: branch?.id, customer_id: customer?.id ?? exchange?.invoice.customer ?? null, coupon_code: coupon.trim(), redeem_points: Number(points) || 0, lines: lines.map(lineBody) }
   const bodyKey = JSON.stringify(cartBody)
   const asked = useDebounced(bodyKey, 150)
@@ -162,7 +166,7 @@ export default function RetailPOS() {
   const credit = toFils(store.data?.balance ?? '0')
 
   const reset = useCallback(() => {
-    setLines([]); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setExchange(null); setLeftover('cash')
+    setLines([]); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
     setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
   }, [])
   const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations']]
@@ -171,10 +175,12 @@ export default function RetailPOS() {
   const saveQuote = useSave<Quotation>([['quotations']], (d) => { toast(t('till.quoteDone', { n: d.number })); reset(); nav('/quotations', { state: { open: d.id } }) })
   const bossNeeded = [sale.error, saveQuote.error].some((e) => e instanceof ApiError && NEEDS_BOSS.includes(e.code)) && !can('pos.discount.override')
 
+  const needsPieces = sale.error instanceof ApiError && sale.error.code === 'serials_required'
   const needsDrawer = session.data === null
   const refsOk = rows.every((p) => p.fils === 0n || !refNeeded(p.method) || p.reference.trim())
   const creditOk = !rows.some((p) => p.method === 'credit' && p.fils > 0n) || !!customer
-  const canPay = fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
+  const piecesOk = !!quoteDoc || lines.every((l) => piecesMissing(l) === 0)
+  const canPay = piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
   const checkout = () => {
     if (!canPay) return
     const body = { ...cartBody, expected_total: q!.total, note, approval: approval?.token ?? '', payments: paymentsBody(pays, due) }
@@ -199,7 +205,7 @@ export default function RetailPOS() {
     scan: () => { scanRef.current?.focus(); scanRef.current?.select() }, customer: () => document.getElementById('till-customer')?.focus(),
     hold: () => { if (has('held_sales') && lines.length && !quoteDoc && !exchange) setWin('hold') }, held: () => { if (has('held_sales')) setWin('held') }, invoices: () => { if (can('pos.invoices.view')) setWin('invoices') },
     cash: () => one('cash'), knet: () => one('knet'), pay: checkout, removeLast: () => { if (!locked && lines.length) remove(lines[lines.length - 1]) }, clear }
-  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(win || receipt || model || exchangeFrom) }
+  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(win || receipt || model || exchangeFrom || pieces) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const { acts: a, keys: k, busy } = latest.current
@@ -225,14 +231,15 @@ export default function RetailPOS() {
     onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(text) } if (e.key === 'Escape') setText('') }} /></div>
 
   const cart = <div className="tw rtable"><table><thead><tr><th>{t('till.item')}</th><th>{t('pos.qty')}</th><th className="n">{t('svc.price')}</th>{mayDiscount && !locked && <th className="n">{t('pos.discount')}</th>}<th className="n">{t('till.lineTotal')}</th><th /></tr></thead>
-    <tbody>{quoteDoc && quoteDoc.lines.map((l, i) => <tr key={i}><td><b>{nameOf(l, lang)}</b></td><td><bdi>{l.qty}</bdi> {l.unit_name}</td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.total, lang)}</td><td /></tr>)}
+    <tbody>{quoteDoc && quoteDoc.lines.map((l, i) => <tr key={i}><td><b>{nameOf(l, lang)}</b>{(needsPieces || quotePieces[l.product_id]) && <div><button type="button" className={`pill ${quotePieces[l.product_id] ? 'info' : 'bad'}`} onClick={() => setPieces(`q${l.product_id}`)}>{quotePieces[l.product_id] ? <bdi>{quotePieces[l.product_id].join(', ')}</bdi> : t('till.pickPieces')}</button></div>}</td><td><bdi>{l.qty}</bdi> {l.unit_name}</td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.total, lang)}</td><td /></tr>)}
       {!quoteDoc && lines.map((l, i) => { const r = fresh ? q!.lines[i] : undefined; const promo = r?.rule?.rule; return <tr key={l.key}>
         <td><b>{nameOf(l.product, lang)}</b><div className="cap muted"><bdi>{l.product.sku}</bdi>{l.product.stocked && l.product.stock !== null && <> · {t('till.inStock', { n: l.product.stock })}</>}
-          {promo && !['override', 'open_price', 'product_price'].includes(promo) && <> · <span className="pill info">{t('till.specialPrice')}</span></>}{r?.needs_approval && !can('pos.discount.override') && !approval && <> · <span className="pill warn">{t('till.needsApproval')}</span></>}</div></td>
-        <td><div className="qty"><button type="button" aria-label="-" disabled={!!l.barcode} onClick={() => safeFils(l.qty) > 1000n ? set(l.key, { qty: trimQty(fromFils(safeFils(l.qty) - 1000n)) }) : remove(l)}>−</button>
-          <input className="input" dir="ltr" inputMode="decimal" aria-label={t('pos.qty')} readOnly={!!l.barcode} value={l.qty} aria-invalid={!goodQty(l.qty, 3)} onFocus={(e) => e.target.select()} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d.]/g, '') })}
+          {promo && !['override', 'open_price', 'product_price'].includes(promo) && <> · <span className="pill info">{t('till.specialPrice')}</span></>}{r?.needs_approval && !can('pos.discount.override') && !approval && <> · <span className="pill warn">{t('till.needsApproval')}</span></>}</div>
+          {(l.product.track_serial || (l.product.type === 'bundle' && (needsPieces || !!l.serials?.length))) && <button type="button" className={`pill ${piecesMissing(l) > 0 || (l.product.type === 'bundle' && !l.serials?.length) ? 'bad' : 'info'}`} onClick={() => setPieces(l.key)}>{l.serials?.length ? <bdi>{l.serials.join(', ')}</bdi> : t('till.pickPieces')}</button>}</td>
+        <td><div className="qty"><button type="button" aria-label="-" disabled={!!l.barcode || (l.product.track_serial && !l.unit_id)} onClick={() => safeFils(l.qty) > 1000n ? set(l.key, { qty: trimQty(fromFils(safeFils(l.qty) - 1000n)) }) : remove(l)}>−</button>
+          <input className="input" dir="ltr" inputMode="decimal" aria-label={t('pos.qty')} readOnly={!!l.barcode || (l.product.track_serial && !l.unit_id)} value={l.qty} aria-invalid={!goodQty(l.qty, 3)} onFocus={(e) => e.target.select()} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d.]/g, '') })}
             onKeyDown={(e) => { if (e.key === 'Enter') scanRef.current?.focus() }} />
-          <button type="button" aria-label="+" disabled={!!l.barcode} onClick={() => set(l.key, { qty: addQty(l.qty, '1') })}>+</button></div>
+          <button type="button" aria-label="+" disabled={!!l.barcode || (l.product.track_serial && !l.unit_id)} onClick={() => set(l.key, { qty: addQty(l.qty, '1') })}>+</button></div>
           {sellUnits(l).length > 0 && !l.barcode ? <select className="input mini" aria-label={t('till.unit')} value={l.unit_id ?? ''} onChange={(e) => set(l.key, { unit_id: Number(e.target.value) || null })}>
             <option value="">{lang === 'en' && l.product.unit_name_en ? l.product.unit_name_en : l.product.unit_name}</option>{sellUnits(l).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)} ({trimQty(u.factor)})</option>)}</select> : <span className="cap muted">{unitName(l)}</span>}</td>
         <td className="n">{l.unit_price !== undefined ? <input className="input mini" dir="ltr" inputMode="decimal" autoFocus placeholder="0.000" aria-label={t('pos.enterPrice')} value={l.unit_price} onChange={(e) => set(l.key, { unit_price: e.target.value })} />
@@ -310,6 +317,7 @@ export default function RetailPOS() {
           {rows.some((p) => p.method === 'credit' && p.fils > 0n) && <div className="small muted">{t('pos.creditHelp')}</div>}
         </>}
         {approval && <div className="notice info"><Icon name="shield" />{t('till.approvedBy', { name: approval.by })}</div>}
+        {!piecesOk && <div className="notice">{t('till.piecesFirst')}</div>}
         <ErrorText error={sale.error} />
         {bossNeeded && !approval && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}
         <button id="checkout" className="btn brand lg" disabled={!canPay} onClick={checkout}>{sale.busy ? t('common.loading') : exchange ? t('till.finishExchange') : t('pos.checkout')} <kbd>{keys.pay}</kbd></button>
@@ -324,6 +332,13 @@ export default function RetailPOS() {
     {win === 'keys' && <KeysDialog keys={keys} onClose={() => setWin(null)} onSave={(k) => { saveKeys(k); setKeys(k); setWin(null) }} />}
     {win === 'approval' && <ApprovalDialog onClose={() => setWin(null)} onApproved={(token, by) => { setApproval({ token, by }); sale.reset(); saveQuote.reset(); setWin(null) }} />}
     {model && <VariantDialog model={model} branch={branch.id} onPick={pick} onClose={() => setModel(null)} />}
+    {pieces && (() => {      // p…: just added, q…: a quotation line, otherwise the line's key
+      const close = () => { setPieces(null); setTimeout(() => scanRef.current?.focus(), 50) }
+      if (pieces.startsWith('q') && quoteDoc) { const l = quoteDoc.lines.find((x) => x.product_id === Number(pieces.slice(1))); return l && <PiecesDialog branch={branch.id} line={{ product: { id: l.product_id, name_ar: l.name_ar, name_en: l.name_en, track_serial: true }, serials: quotePieces[l.product_id] }} onClose={close}
+        onSave={(v) => { setQuotePieces({ ...quotePieces, [l.product_id]: v }); setKey(crypto.randomUUID()); sale.reset(); close() }} /> }
+      const l = lines.find((x) => x.key === pieces || pieces === `p${x.product.id}`)
+      return l && <PiecesDialog key={l.key} line={l} branch={branch.id} need={l.product.track_serial && l.unit_id ? piecesMissing(l) + (l.serials?.length ?? 0) : undefined} onClose={close} onSave={(v) => { change((all) => all.map((x) => (x.key === l.key ? withSerials(x, v) : x))); sale.reset(); close() }} />
+    })()}
     <Dialog open={win === 'hold'} title={t('till.hold')} onClose={() => setWin(null)} busy={hold.busy} submitLabel={t('till.hold')}
       onSubmit={() => hold.save({ path: `/pos/held?branch_id=${branch.id}`, body: { label, cart: { lines, customer, note }, total: q?.total ?? '0' } })}>
       <label className="field">{t('till.holdLabel')}<input className="input" autoFocus maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} /></label><ErrorText error={hold.error} /></Dialog>

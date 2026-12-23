@@ -19,11 +19,11 @@ export type RProduct = {
   decimals: number; sale_price: string | null; open_price: boolean; is_active: boolean; stocked: boolean; stock: string | null; reorder_level: string | null; image_url: string
   barcodes: { id: number; code: string; kind: string; product_unit: number | null; is_primary: boolean }[]
   units: { id: number; unit: number; name_ar: string; name_en: string; factor: string; decimals: number; price: string | null; for_sale: boolean; for_purchase: boolean }[]
-  variant_count: number; avg_cost?: string | null; purchase_price?: string | null
+  track_serial: boolean; track_batch: boolean; stored?: string | null; variant_count: number; avg_cost?: string | null; purchase_price?: string | null
 }
 type Full = RProduct & {
   description_ar: string; wholesale_price: string | null; min_price: string | null; max_discount_percent: string | null; min_stock: string | null; max_stock: string | null
-  is_favorite: boolean; track_serial: boolean; track_batch: boolean; track_expiry: boolean; warranty_months: number; plu: string; origin_country: string; default_supplier: number | null
+  is_favorite: boolean; track_expiry: boolean; warranty_months: number; plu: string; origin_country: string; default_supplier: number | null
   components: { component: number; name_ar: string; qty: string }[]; variants: RProduct[]
 }
 type Page<T> = { count: number; page: number; page_size: number; results: T[] }

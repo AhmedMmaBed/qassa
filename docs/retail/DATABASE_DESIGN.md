@@ -38,3 +38,18 @@ Resolution: active in the catalogue → granted by plan or agreement → its req
 
 `Invoice.note`, `CreditNote.cash_session`, payment method `store`, `PosDevice.register` and `Product.is_favorite` were added.
 All of them are empty for existing salons. Held carts, quotations, movements and credit are erased when training mode ends; registers are kept.
+
+## Phase 4: stock
+| Table | Purpose | Notable rules |
+|---|---|---|
+| `Warehouse` | place in a branch | one hidden transit place per branch; counted against the `warehouses` limit |
+| `StockLocation`, `ProductLocation` | shelves | no quantity |
+| `StockLevel` (extended) | `warehouse` (empty = shop floor), `reserved` | one row per branch, place and product; never below zero |
+| `StockMove` (extended) | `warehouse`, new kinds transfer, damage, expiry | append only |
+| `Batch`, `BatchLevel`, `StockMoveBatch` | batch, what is left of it per place, what a move took | number unique per product |
+| `Serial`, `StockMoveSerial` | one piece and its history | number unique per company |
+| `WarrantyClaim`, `WarrantyEvent` | claim and its steps | steps are append only |
+| `StockTransfer`, `StockTransferLine` | requested, approved, sent, received, returned, lost | |
+| `StockCount`, `…Member`, `…Line`, `…Entry` | count, who may count, one line per product or batch, each scan | entries are append only, `client_id` unique |
+
+Existing stock keeps `warehouse = NULL`, so nothing moves when the migration runs.

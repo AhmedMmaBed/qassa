@@ -2,8 +2,8 @@
 import { fromFils, toFils } from '../money'
 import type { RProduct } from '../pages/Products'
 
-export type CartProduct = Pick<RProduct, 'id' | 'sku' | 'name_ar' | 'name_en' | 'sale_price' | 'open_price' | 'image_url' | 'decimals' | 'unit_name' | 'unit_name_en' | 'units' | 'stock' | 'stocked' | 'attributes'>
-export type CartLine = { key: string; product: CartProduct; unit_id: number | null; qty: string; discount: string; unit_price?: string; override_price?: string; barcode?: string }
+export type CartProduct = Pick<RProduct, 'id' | 'sku' | 'name_ar' | 'name_en' | 'sale_price' | 'open_price' | 'image_url' | 'decimals' | 'unit_name' | 'unit_name_en' | 'units' | 'stock' | 'stocked' | 'attributes' | 'type' | 'track_serial'>
+export type CartLine = { key: string; product: CartProduct; unit_id: number | null; qty: string; discount: string; unit_price?: string; override_price?: string; barcode?: string; serials?: string[] }
 export type Payment = { key: string; method: string; amount: string | null; reference: string }     // amount null: whatever is left
 export type Totals = { paid: bigint; left: bigint; change: bigint }
 
@@ -14,18 +14,27 @@ export const addQty = (a: string, b: string) => trimQty(fromFils(safe(a) + safe(
 export const goodQty = (v: string, decimals: number) => new RegExp(decimals > 0 ? `^\\d{1,9}(\\.\\d{1,${decimals}})?$` : '^\\d{1,9}$').test(v) && safe(v) > 0n
 
 const slim = (p: RProduct | CartProduct): CartProduct => ({ id: p.id, sku: p.sku, name_ar: p.name_ar, name_en: p.name_en, sale_price: p.sale_price, open_price: p.open_price, image_url: p.image_url,
-  decimals: p.decimals, unit_name: p.unit_name, unit_name_en: p.unit_name_en, units: p.units, stock: p.stock, stocked: p.stocked, attributes: p.attributes })
+  decimals: p.decimals, unit_name: p.unit_name, unit_name_en: p.unit_name_en, units: p.units, stock: p.stock, stocked: p.stocked, attributes: p.attributes, type: p.type, track_serial: p.track_serial })
 
 /** The same product in the same unit raises its quantity. A price label from a scale, a typed price or an open price stays its own line. */
-export function addProduct(lines: CartLine[], p: RProduct | CartProduct, o: { unit_id?: number | null; qty?: string; label?: string } = {}, key: string = crypto.randomUUID()): CartLine[] {
+export function addProduct(lines: CartLine[], p: RProduct | CartProduct, o: { unit_id?: number | null; qty?: string; label?: string; serial?: string } = {}, key: string = crypto.randomUUID()): CartLine[] {
   const unit_id = o.unit_id ?? null
   const qty = trimQty(o.qty ?? '1')
   const same = !o.label && !p.open_price ? lines.find((l) => l.product.id === p.id && l.unit_id === unit_id && !l.barcode && l.override_price === undefined) : undefined
+  if (p.track_serial) {        // sold piece by piece: the quantity is the number of pieces scanned
+    const mine = o.serial ? [o.serial] : []
+    if (same) return lines.map((l) => (l === same ? withSerials(l, [...new Set([...(l.serials ?? []), ...mine])]) : l))
+    return [...lines, { key, product: slim(p), unit_id, qty: '1', discount: '', serials: mine, ...(p.open_price ? { unit_price: '' } : {}) }]
+  }
   if (same) return lines.map((l) => (l === same ? { ...l, qty: addQty(l.qty, qty) } : l))
   return [...lines, { key, product: slim(p), unit_id, qty, discount: '', ...(p.open_price ? { unit_price: '' } : {}), ...(o.label ? { barcode: o.label } : {}) }]
 }
 
-export const lineBody = (l: CartLine) => ({ product_id: l.product.id, unit_id: l.unit_id, qty: l.qty, discount: l.discount || '0', ...(l.barcode ? { barcode: l.barcode } : {}),
+export const withSerials = (l: CartLine, serials: string[]): CartLine => ({ ...l, serials, ...(l.product.track_serial && !l.unit_id ? { qty: String(Math.max(serials.length, 1)) } : {}) })
+/** Pieces still to be named before the line can be sold. A held cart from before tracking has none yet. */
+export const piecesMissing = (l: CartLine) => { if (!l.product.track_serial) return 0; const f = l.unit_id ? Number(l.product.units.find((u) => u.id === l.unit_id)?.factor ?? 1) : 1; return Number(l.qty) * f - (l.serials?.length ?? 0) }
+
+export const lineBody = (l: CartLine) => ({ product_id: l.product.id, unit_id: l.unit_id, qty: l.qty, discount: l.discount || '0', ...(l.barcode ? { barcode: l.barcode } : {}), ...(l.serials?.length ? { serials: l.serials } : {}),
   ...(l.unit_price !== undefined ? { unit_price: l.unit_price || null } : {}), ...(l.override_price ? { override_price: l.override_price } : {}) })
 
 export const lineReady = (l: CartLine) => goodQty(l.qty, l.unit_id ? l.product.units.find((u) => u.id === l.unit_id)?.decimals ?? 0 : l.product.decimals)

@@ -454,6 +454,20 @@ def run_prices(rows, ctx):
     _each(rows, ctx, one)
 
 
+def _day(row, key):
+    """A date written as 2027-03-31 or 31/03/2027."""
+    from datetime import datetime
+    text = str(row.get(key, "") or "").strip()[:10]
+    if not text:
+        return None
+    for form in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(text, form).date()
+        except ValueError:
+            pass
+    raise Bad("date_invalid", text)
+
+
 def run_opening_stock(rows, ctx):
     """What is on the shelf on the first day, at cost: stock moves and one entry (Dr inventory / Cr opening balances) through the
     usual posting service. Only for products that never had a movement in the branch, so it cannot count anything twice."""
@@ -466,7 +480,7 @@ def run_opening_stock(rows, ctx):
     branch = Branch.objects.get(id=ctx.options["branch_id"])
     source = ("inventory.opening", ctx.options["job_id"])
     values = {}
-    moved = set(StockMove.objects.filter(branch=branch).values_list("product_id", flat=True))
+    moved, seen = set(StockMove.objects.filter(branch=branch).values_list("product_id", flat=True)), set()
 
     def one(row):
         p, unit = _find_product(ctx, row)
@@ -477,15 +491,21 @@ def run_opening_stock(rows, ctx):
             raise Bad("cost_missing")
         if not p.stocked:
             raise Bad("product_not_stocked", p.sku)
-        if p.track_serial or p.track_batch:
+        piece, lot = row.get("serial", ""), row.get("batch", "")
+        if (p.track_serial and not piece) or (p.track_batch and not lot):
             raise Bad("tracked_product", p.sku)
-        if p.id in moved:
+        if p.id in moved or (p.id in seen and not (p.track_serial or p.track_batch)):      # one row per batch or per piece
             raise Bad("stock_already_moved", p.sku)
         if unit is not None:
             qty, cost = qty * unit.factor, cost / unit.factor
-        m = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost.quantize(Decimal("0.000001"), "ROUND_HALF_UP"), source=source,
-                          user=ctx.user, reason="opening stock")
-        moved.add(p.id)
+        expires = _day(row, "expires_on")
+        try:
+            m = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost.quantize(Decimal("0.000001"), "ROUND_HALF_UP"), source=source,
+                              user=ctx.user, reason="opening stock", serials=[{"serial": piece, "serial2": row.get("serial2", "")}] if p.track_serial else None,
+                              batches=[{"number": lot, "expires_on": expires, "qty": qty}] if p.track_batch else None)
+        except DomainError as e:
+            raise Bad(e.code, piece or lot or p.sku)
+        seen.add(p.id)
         values[INV_ROLE[p.kind]] = values.get(INV_ROLE[p.kind], Decimal("0")) + m.value
         ctx.created += 1
     _each(rows, ctx, one)
@@ -567,7 +587,9 @@ KINDS = {k.code: k for k in [
     Kind("prices", [SKU, BAR, Col("sale_price", "سعر البيع", "Sale price", ("السعر", "price"), sample="0.450"), Col("wholesale_price", "سعر الجملة", "Wholesale price", ("wholesale",)),
                     Col("min_price", "أقل سعر", "Minimum price", ("min price",))], run_prices, "catalog.price.change"),
     Kind("opening_stock", [SKU, BAR, Col("qty", "الكمية", "Quantity", ("العدد", "stock"), True, "24"),
-                           Col("unit_cost", "تكلفة الوحدة", "Unit cost", ("التكلفة", "cost", "سعر الشراء"), True, "0.320")], run_opening_stock, "accounting.journal.post",
+                           Col("unit_cost", "تكلفة الوحدة", "Unit cost", ("التكلفة", "cost", "سعر الشراء"), True, "0.320"),
+                           Col("batch", "رقم التشغيلة", "Batch number", ("batch", "lot", "التشغيلة")), Col("expires_on", "تاريخ الصلاحية", "Expiry date", ("expiry", "الصلاحية")),
+                           Col("serial", "الرقم التسلسلي", "Serial number", ("serial", "imei", "السيريال")), Col("serial2", "IMEI 2", "IMEI 2")], run_opening_stock, "accounting.journal.post",
          needs_branch=True, all_or_nothing=True),
     Kind("customers", [NAME, Col("phone", "الهاتف", "Phone", ("الموبايل", "mobile", "tel"), True, "55551234"), Col("email", "الإيميل", "Email", ("البريد",)),
                        Col("group", "المجموعة", "Group"), Col("notes", "ملاحظات", "Notes")], run_customers, "customers.manage"),

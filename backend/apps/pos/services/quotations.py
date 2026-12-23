@@ -53,8 +53,9 @@ def apply(data, today) -> Quotation:
         raise DomainError(code="quotation_not_open")
     if q.valid_until < today:
         raise DomainError(code="quotation_expired")
+    pieces = {ln.product_id: ln.serials for ln in data.lines if ln.serials}       # which pieces are handed over is known only now
     data.lines = [LineIn(product_id=x["product_id"], unit_id=x["unit_id"], qty=x["qty"], discount=Decimal(x["discount"]), fixed_price=Decimal(x["unit_price"]),
-                         unit_price=Decimal(x["unit_price"])) for x in q.lines]
+                         unit_price=Decimal(x["unit_price"]), serials=pieces.get(x["product_id"], [])) for x in q.lines]
     return q
 
 

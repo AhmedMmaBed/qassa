@@ -7460,6 +7460,893 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/stock/alerts:
+    get:
+      operationId: v1_stock_alerts_retrieve
+      description: 'Counts for the stock screen: expired and near-expiry batches,
+        held batches, low stock, transfers and counts waiting.'
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/batches:
+    get:
+      operationId: batches_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: days
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: show
+        schema:
+          type: string
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/batches/{id}:
+    get:
+      operationId: batches_one
+      description: 'One batch: where it is, how it moved and which invoices it went
+        out on; blocking or recalling it stops its sale at once.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_stock_batches_partial_update
+      description: 'One batch: where it is, how it moved and which invoices it went
+        out on; blocking or recalling it stops its sale at once.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBatchStatusIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBatchStatusIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBatchStatusIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/batches/assign:
+    post:
+      operationId: v1_stock_batches_assign_create
+      description: Say which batch the stock already on the shelf belongs to. Nothing
+        moves.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignBatchIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignBatchIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignBatchIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/counts:
+    get:
+      operationId: stock_counts_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_stock_counts_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CountIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CountIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/counts/{id}:
+    get:
+      operationId: stock_counts_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: show
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/counts/{id}/{action}:
+    post:
+      operationId: stock_counts_step
+      description: submit, recount, approve (corrects the stock and the ledger), cancel.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CountStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CountStepIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/counts/{id}/entries:
+    post:
+      operationId: v1_stock_counts_entries_create
+      description: Scans from one device, in order. Each is answered on its own, so
+        one unknown barcode does not hold back the rest.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountEntriesIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CountEntriesIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CountEntriesIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/levels:
+    get:
+      operationId: stock_levels
+      description: 'What is where: on hand, reserved, available, and the value for
+        people who see costs.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/locations:
+    get:
+      operationId: v1_stock_locations_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: warehouse_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Location'
+          description: ''
+    post:
+      operationId: v1_stock_locations_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewLocation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewLocation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewLocation'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Location'
+          description: ''
+  /api/v1/stock/locations/{id}:
+    patch:
+      operationId: v1_stock_locations_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLocation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLocation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLocation'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Location'
+          description: ''
+    delete:
+      operationId: v1_stock_locations_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/stock/places:
+    get:
+      operationId: v1_stock_places_retrieve
+      description: 'Everywhere goods can be asked from or sent to: names only, also
+        of branches the member does not work in.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/relocate:
+    post:
+      operationId: v1_stock_relocate_create
+      description: Move goods at once between the shelf and the warehouses of one
+        branch.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelocateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RelocateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RelocateIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/serials:
+    get:
+      operationId: serials_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      - in: query
+        name: warehouse_id
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_stock_serials_create
+      description: Write down the numbers of pieces that are already on the shelf.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignSerialsIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignSerialsIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignSerialsIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/serials/{id}:
+    get:
+      operationId: serials_one
+      description: 'The whole life of one piece: every move, the invoice, the warranty
+        and its claims.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/transfers:
+    get:
+      operationId: stock_transfers_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_stock_transfers_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransferIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransferIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/transfers/{id}:
+    get:
+      operationId: stock_transfers_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/transfers/{id}/{action}:
+    post:
+      operationId: stock_transfers_step
+      description: approve, send (the sender's branch), receive (the receiver's),
+        settle a difference, cancel.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransferStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransferStepIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/warehouses:
+    get:
+      operationId: v1_stock_warehouses_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Warehouse'
+          description: ''
+    post:
+      operationId: v1_stock_warehouses_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewWarehouse'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewWarehouse'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewWarehouse'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+          description: ''
+  /api/v1/stock/warehouses/{id}:
+    patch:
+      operationId: v1_stock_warehouses_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWarehouse'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWarehouse'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWarehouse'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+          description: ''
+  /api/v1/stock/warranty:
+    get:
+      operationId: warranty_claims_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_stock_warranty_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClaimIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClaimIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/warranty/{id}:
+    patch:
+      operationId: v1_stock_warranty_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedClaimStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedClaimStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedClaimStepIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/subscription:
     get:
       operationId: v1_subscription_retrieve
@@ -7948,6 +8835,18 @@ components:
           allOf:
           - $ref: '#/components/schemas/CauseEnum'
           default: count
+        warehouse_id:
+          type: integer
+          nullable: true
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceIn'
+          maxItems: 2000
       required:
       - branch_id
       - product_id
@@ -8146,6 +9045,56 @@ components:
       description: |-
         * `bank` - bank
         * `payable` - payable
+    AssignBatchIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        product_id:
+          type: integer
+        number:
+          type: string
+          maxLength: 60
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+        made_on:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - branch_id
+      - number
+      - product_id
+      - qty
+    AssignSerialsIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        product_id:
+          type: integer
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 2000
+      required:
+      - branch_id
+      - product_id
+      - serials
     BarcodeAddIn:
       type: object
       properties:
@@ -8209,6 +9158,44 @@ components:
         * `BHD` - BHD
         * `OMR` - OMR
         * `JOD` - JOD
+    BatchIn:
+      type: object
+      properties:
+        batch_id:
+          type: integer
+          nullable: true
+        number:
+          type: string
+          default: ''
+          maxLength: 60
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+        made_on:
+          type: string
+          format: date
+          nullable: true
+        supplier_ref:
+          type: string
+          default: ''
+          maxLength: 60
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+      required:
+      - qty
+    BatchStatusInStatusEnum:
+      enum:
+      - active
+      - blocked
+      - recalled
+      type: string
+      description: |-
+        * `active` - Active
+        * `blocked` - Blocked
+        * `recalled` - Recalled
     Beneficiary:
       type: object
       properties:
@@ -8600,12 +9587,14 @@ components:
       - consumed
       - damaged
       - shrinkage
+      - expired
       type: string
       description: |-
         * `count` - count
         * `consumed` - consumed
         * `damaged` - damaged
         * `shrinkage` - shrinkage
+        * `expired` - expired
     ChangePasswordIn:
       type: object
       properties:
@@ -8715,6 +9704,31 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
       required:
       - full_name
+    ClaimIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        serial:
+          type: string
+          maxLength: 60
+        problem:
+          type: string
+          maxLength: 300
+      required:
+      - branch_id
+      - problem
+      - serial
+    ClaimStepInStatusEnum:
+      enum:
+      - open
+      - repair
+      - done
+      type: string
+      description: |-
+        * `open` - Open
+        * `repair` - Repair
+        * `done` - Done
     CloseIn:
       type: object
       properties:
@@ -8758,6 +9772,104 @@ components:
       required:
       - component
       - qty
+    CountEntriesIn:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountEntryIn'
+      required:
+      - entries
+    CountEntryIn:
+      type: object
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          default: ''
+          maxLength: 64
+        product_id:
+          type: integer
+          nullable: true
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        batch_id:
+          type: integer
+          nullable: true
+        batch_number:
+          type: string
+          default: ''
+          maxLength: 60
+      required:
+      - client_id
+    CountIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          default: full
+        blind:
+          type: boolean
+          default: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        category_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 500
+        location_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 500
+        product_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 5000
+        membership_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 100
+        size:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 50
+      required:
+      - branch_id
+    CountStepIn:
+      type: object
+      properties:
+        line_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 5000
+        uncounted:
+          allOf:
+          - $ref: '#/components/schemas/UncountedEnum'
+          default: keep
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
     Coupon:
       type: object
       properties:
@@ -9360,6 +10472,9 @@ components:
       properties:
         branch_id:
           type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
         supplier_id:
           type: integer
         lines:
@@ -9387,6 +10502,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceIn'
+          maxItems: 2000
       required:
       - product_id
       - qty
@@ -9665,6 +10789,16 @@ components:
           readOnly: true
         unit_name:
           type: string
+        batches:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        serials:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
         unit_price:
           type: string
           format: decimal
@@ -9687,6 +10821,7 @@ components:
           type: string
           readOnly: true
       required:
+      - batches
       - discount
       - id
       - kind
@@ -9698,6 +10833,7 @@ components:
       - quantity
       - redeemed_package_id
       - returned
+      - serials
       - service_id
       - staff_id
       - staff_name_ar
@@ -10097,6 +11233,43 @@ components:
       - debit
       - description
       - line_no
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        warehouse:
+          type: integer
+          readOnly: true
+          nullable: true
+        code:
+          type: string
+          maxLength: 30
+        name:
+          type: string
+          maxLength: 80
+        products:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        product_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+          maxItems: 5000
+      required:
+      - branch
+      - code
+      - id
+      - products
+      - warehouse
     Login:
       type: object
       properties:
@@ -10393,6 +11566,51 @@ components:
         * `set` - set
         * `percent` - percent
         * `amount` - amount
+    NewLocation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        warehouse:
+          type: integer
+          readOnly: true
+          nullable: true
+        code:
+          type: string
+          maxLength: 30
+        name:
+          type: string
+          maxLength: 80
+        products:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        product_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+          maxItems: 5000
+        branch_id:
+          type: integer
+          writeOnly: true
+        warehouse_id:
+          type: integer
+          writeOnly: true
+          nullable: true
+      required:
+      - branch
+      - branch_id
+      - code
+      - id
+      - products
+      - warehouse
     NewProductIn:
       type: object
       properties:
@@ -10422,6 +11640,40 @@ components:
       description: |-
         * `retail` - retail
         * `supply` - supply
+    NewWarehouse:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        branch_name_en:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/WarehouseKindEnum'
+          default: storage
+        is_active:
+          type: boolean
+        branch_id:
+          type: integer
+          writeOnly: true
+      required:
+      - branch
+      - branch_id
+      - branch_name
+      - branch_name_en
+      - id
+      - name
     NullEnum:
       enum:
       - null
@@ -10451,6 +11703,18 @@ components:
       required:
       - branches
       - legal_entities
+    OutcomeEnum:
+      enum:
+      - repaired
+      - replaced
+      - refunded
+      - rejected
+      type: string
+      description: |-
+        * `repaired` - Repaired
+        * `replaced` - Replaced
+        * `refunded` - Refunded
+        * `rejected` - Rejected
     OwnMethodIn:
       type: object
       properties:
@@ -10582,6 +11846,14 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+    PatchedBatchStatusIn:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/BatchStatusInStatusEnum'
+        reason:
+          type: string
+          maxLength: 200
     PatchedBeneficiary:
       type: object
       properties:
@@ -10684,6 +11956,24 @@ components:
           maxLength: 120
         is_active:
           type: boolean
+    PatchedClaimStepIn:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ClaimStepInStatusEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        outcome:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/OutcomeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        replacement:
+          type: string
+          default: ''
+          maxLength: 60
     PatchedCoupon:
       type: object
       properties:
@@ -10923,6 +12213,37 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedLocation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        warehouse:
+          type: integer
+          readOnly: true
+          nullable: true
+        code:
+          type: string
+          maxLength: 30
+        name:
+          type: string
+          maxLength: 80
+        products:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        product_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+          maxItems: 5000
     PatchedMemberIn:
       type: object
       properties:
@@ -11187,6 +12508,15 @@ components:
           type: boolean
         is_active:
           type: boolean
+        track_batch:
+          type: boolean
+          readOnly: true
+        track_expiry:
+          type: boolean
+          readOnly: true
+        track_serial:
+          type: boolean
+          readOnly: true
         stock:
           type: object
           additionalProperties: {}
@@ -11642,6 +12972,30 @@ components:
           minimum: 0
         is_active:
           type: boolean
+    PatchedWarehouse:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        branch_name_en:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/WarehouseKindEnum'
+          default: storage
+        is_active:
+          type: boolean
     PayEnum:
       enum:
       - later
@@ -11778,6 +13132,40 @@ components:
           default: ar
       required:
       - phone
+    PieceIn:
+      type: object
+      properties:
+        serial:
+          type: string
+          maxLength: 60
+        serial2:
+          type: string
+          default: ''
+          maxLength: 60
+      required:
+      - serial
+    PieceLineIn:
+      type: object
+      properties:
+        product_id:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 2000
+      required:
+      - product_id
+      - qty
     PinIn:
       type: object
       properties:
@@ -12078,6 +13466,15 @@ components:
           type: boolean
         is_active:
           type: boolean
+        track_batch:
+          type: boolean
+          readOnly: true
+        track_expiry:
+          type: boolean
+          readOnly: true
+        track_serial:
+          type: boolean
+          readOnly: true
         stock:
           type: object
           additionalProperties: {}
@@ -12089,6 +13486,9 @@ components:
       - name_ar
       - sku
       - stock
+      - track_batch
+      - track_expiry
+      - track_serial
     ProductCategory:
       type: object
       properties:
@@ -12252,6 +13652,9 @@ components:
       properties:
         branch_id:
           type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
         supplier_id:
           type: integer
           nullable: true
@@ -12305,6 +13708,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceIn'
+          maxItems: 2000
       required:
       - qty
       - unit_cost
@@ -12536,6 +13948,28 @@ components:
         * `self` - Self
         * `child` - Child
         * `other` - Other
+    RelocateIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        from_warehouse_id:
+          type: integer
+          nullable: true
+        to_warehouse_id:
+          type: integer
+          nullable: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 200
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceLineIn'
+      required:
+      - branch_id
+      - lines
     ReplyIn:
       type: object
       properties:
@@ -12706,6 +14140,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           default: '0.000'
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 500
       required:
       - amount
       - invoice_line_id
@@ -12793,6 +14233,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 500
     SalePaymentIn:
       type: object
       properties:
@@ -12911,6 +14357,20 @@ components:
             $ref: '#/components/schemas/HourIn'
       required:
       - hours
+    ScopeEnum:
+      enum:
+      - full
+      - category
+      - location
+      - products
+      - cycle
+      type: string
+      description: |-
+        * `full` - Full
+        * `category` - Category
+        * `location` - Location
+        * `products` - Products
+        * `cycle` - Cycle
     Service:
       type: object
       properties:
@@ -13678,6 +15138,103 @@ components:
         * `cash` - cash
         * `bank` - bank
         * `payroll` - payroll
+    TransferIn:
+      type: object
+      properties:
+        from_branch_id:
+          type: integer
+        from_warehouse_id:
+          type: integer
+          nullable: true
+        to_branch_id:
+          type: integer
+        to_warehouse_id:
+          type: integer
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferLineIn'
+      required:
+      - from_branch_id
+      - lines
+      - to_branch_id
+    TransferLineIn:
+      type: object
+      properties:
+        product_id:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+      required:
+      - product_id
+      - qty
+    TransferStepIn:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferStepLine'
+          nullable: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
+    TransferStepLine:
+      type: object
+      properties:
+        line_id:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 2000
+        found:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          default: '0.000'
+        returned:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          default: '0.000'
+        lost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          default: '0.000'
+        lost_serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 2000
+        returned_serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 2000
+      required:
+      - line_id
     TrialBalance:
       type: object
       properties:
@@ -13710,6 +15267,14 @@ components:
             additionalProperties: {}
       required:
       - devices
+    UncountedEnum:
+      enum:
+      - keep
+      - zero
+      type: string
+      description: |-
+        * `keep` - keep
+        * `zero` - zero
     Unit:
       type: object
       properties:
@@ -13805,6 +15370,50 @@ components:
       required:
       - code
       - phone
+    Warehouse:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        branch_name_en:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/WarehouseKindEnum'
+          default: storage
+        is_active:
+          type: boolean
+      required:
+      - branch
+      - branch_name
+      - branch_name_en
+      - id
+      - name
+    WarehouseKindEnum:
+      enum:
+      - storage
+      - central
+      - damaged
+      - quarantine
+      - transit
+      type: string
+      description: |-
+        * `storage` - Storage
+        * `central` - Central
+        * `damaged` - Damaged
+        * `quarantine` - Quarantine
+        * `transit` - Transit
     XbrlMappingIn:
       type: object
       properties:

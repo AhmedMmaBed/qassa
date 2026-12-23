@@ -37,3 +37,19 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 * An approval is made with the manager's PIN on an enrolled device. It is signed, valid for five minutes, for one permission, one branch and one
   cashier, and is used up by the sale it allows. A sale that fails gives it back.
 * `cash-sessions/…/report` returns `kind: "X"` while the shift is open and `"Z"` with a number once closed.
+
+## Stock control (phase 4), all under `/stock`
+| Area | Path | Feature | Permission |
+|---|---|---|---|
+| Balances, alerts | `/levels`, `/alerts` | `product_catalogue` | `inventory.view` |
+| Warehouses, shelves | `/warehouses[/{id}]`, `/places`, `/locations[/{id}]` | `warehouses` | read `inventory.view`, write `org.manage` or `inventory.adjust` |
+| Move inside a branch | `/relocate` | `warehouses` | `inventory.transfer` |
+| Transfers | `/transfers[/{id}[/approve, send, receive, settle, cancel]]` | `stock_transfers` | `inventory.transfer`, approval `inventory.transfer.approve` |
+| Counts | `/counts[/{id}[/entries, submit, recount, approve, cancel]]` | `stocktaking` | `inventory.count`, approval `inventory.count.approve` |
+| Batches | `/batches[/{id}]`, `/batches/assign` | `batches` | read `inventory.view`, write `inventory.adjust` |
+| Serial numbers | `/serials[/{id}]` | `serials` | same |
+| Warranty | `/warranty[/{id}]` | `warranty` | read `inventory.view`, open `pos.sell`, update `pos.return` |
+
+* Receiving, adjusting and opening stock take `batches: [{number, expires_on, qty}]` and `serials` per line. Sale and return lines take `serials`.
+* `/pos/scan` recognises a serial number and answers with `serial` and `serial_status`.
+* `/counts/{id}/entries` takes a list and answers per entry; one refused entry does not lose the others.

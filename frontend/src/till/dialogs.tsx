@@ -10,6 +10,7 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { useOffline } from '../offline/OfflineProvider'
 import type { RProduct } from '../pages/Products'
 import { InvoiceDialog } from '../pages/Invoices'
+import { SerialInput } from '../stock/common'
 import { allowedKey, DEFAULT_KEYS, keyName, type Action, type CartLine } from './cart'
 
 export type HeldCart = { lines: CartLine[]; customer: Customer | null; note: string }
@@ -40,7 +41,7 @@ export function HeldDialog({ branch, onResume, onClose }: { branch: number; onRe
   </Dialog>
 }
 
-export type Exchange = { invoice: Invoice; returns: { invoice_line_id: number; amount: string; restock_qty: string }[]; reason: string; worth: bigint }
+export type Exchange = { invoice: Invoice; returns: { invoice_line_id: number; amount: string; restock_qty: string; serials: string[] }[]; reason: string; worth: bigint }
 
 /** Find an invoice by number, phone or name: reprint, return, collect or exchange. */
 export function InvoiceFinder({ branch, onExchange, onClose }: { branch: number; onExchange?: (inv: Invoice) => void; onClose: () => void }) {
@@ -67,6 +68,7 @@ export function ExchangeDialog({ invoice, onPick, onClose }: { invoice: Invoice;
   const lang = i18n.language as 'ar' | 'en'
   const [qty, setQty] = useState<Record<number, string>>({})
   const [damaged, setDamaged] = useState<Record<number, boolean>>({})
+  const [pieces, setPieces] = useState<Record<number, string[]>>({})
   const [reason, setReason] = useState('')
   const rows = invoice.lines.filter((l) => toFils(l.line_total) > toFils(l.returned))
   const worth = (l: Invoice['lines'][number]) => {
@@ -77,18 +79,36 @@ export function ExchangeDialog({ invoice, onPick, onClose }: { invoice: Invoice;
   const picked = rows.filter((l) => worth(l) > 0n)
   const total = picked.reduce((a, l) => a + worth(l), 0n)
   const owed = total - toFils(invoice.state.balance)          // an unpaid invoice is settled first
-  return <Dialog open title={t('till.exchangeOf', { n: invoice.number })} onClose={onClose} submitLabel={t('till.chooseNew')} busy={!picked.length || !reason.trim() || rows.some((l) => toFilsSafe(qty[l.id]) > toFils(String(l.qty)))}
+  return <Dialog open title={t('till.exchangeOf', { n: invoice.number })} onClose={onClose} submitLabel={t('till.chooseNew')} busy={!picked.length || !reason.trim() || rows.some((l) => toFilsSafe(qty[l.id]) > toFils(String(l.qty)) || (!!l.serials?.length && !damaged[l.id] && toFilsSafe(qty[l.id]) > 0n && (pieces[l.id]?.length ?? 0) !== Number(qty[l.id])))}
     onSubmit={() => onPick({ invoice, reason: reason.trim(), worth: owed > 0n ? owed : 0n,
-      returns: picked.map((l) => ({ invoice_line_id: l.id, amount: fromFils(worth(l)), restock_qty: l.kind === 'product' && !damaged[l.id] ? qty[l.id] : '0' })) })}>
+      returns: picked.map((l) => ({ invoice_line_id: l.id, amount: fromFils(worth(l)), restock_qty: l.kind === 'product' && !damaged[l.id] ? qty[l.id] : '0', serials: damaged[l.id] ? [] : pieces[l.id] ?? [] })) })}>
     <p className="small muted">{t('till.exchangeHelp')}</p>
     <div className="list">{rows.map((l) => <div className="li" key={l.id}><div className="grow"><b>{nameOf(l, lang)}</b><div className="cap muted"><bdi>{l.qty}</bdi> {l.unit_name} · {formatKWD(l.line_total, lang)}</div>
-      {l.kind === 'product' && toFilsSafe(qty[l.id]) > 0n && <label className="cap row"><input type="checkbox" checked={!!damaged[l.id]} onChange={(e) => setDamaged({ ...damaged, [l.id]: e.target.checked })} />{t('till.damaged')}</label>}</div>
+      {l.kind === 'product' && toFilsSafe(qty[l.id]) > 0n && <label className="cap row"><input type="checkbox" checked={!!damaged[l.id]} onChange={(e) => setDamaged({ ...damaged, [l.id]: e.target.checked })} />{t('till.damaged')}</label>}
+      {!!l.serials?.length && !damaged[l.id] && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => { setPieces({ ...pieces, [l.id]: v }); setQty({ ...qty, [l.id]: v.length ? String(v.length) : '' }) }} />}</div>
       <label className="field" style={{ width: 90 }}>{t('till.back')}<input className="input" dir="ltr" inputMode="decimal" value={qty[l.id] ?? ''} placeholder="0" onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} /></label></div>)}</div>
     <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
     <div className="tot big"><span>{t('till.worth')}</span><span className="money">{formatKWD(owed > 0n ? owed : 0n, lang)}</span></div>
   </Dialog>
 }
 const toFilsSafe = (v?: string) => { try { return toFils(v) } catch { return 0n } }
+
+/** Which pieces of the line came back. */
+export function PieceChoice({ line, value, onChange }: { line: Invoice['lines'][number]; value: string[]; onChange: (v: string[]) => void }) {
+  const { t } = useTranslation()
+  return <div><div className="cap muted">{t('stk.whichPieces')}</div><div className="row chips">{line.serials!.map((s) => { const on = value.includes(s.serial); return <button type="button" key={s.id} aria-pressed={on} className={`pill ${on ? 'good' : 'mute'}`}
+    onClick={() => onChange(on ? value.filter((x) => x !== s.serial) : [...value, s.serial])}><bdi>{s.serial}</bdi></button> })}</div></div>
+}
+
+/** The serial numbers of a cart line: scanned, or picked from what is on the shelf by whoever may see the stock. */
+export function PiecesDialog({ line, branch, need, onSave, onClose }: { line: { product: { id: number; name_ar: string; name_en: string; track_serial?: boolean }; serials?: string[] }; branch: number; need?: number; onSave: (v: string[]) => void; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const { can } = useAuth()
+  const [v, setV] = useState(line.serials ?? [])
+  const q = useQuery({ queryKey: ['serials', 'till', branch, line.product.id], enabled: can('inventory.view') && !!line.product.track_serial, queryFn: () => api<{ results: { serial: string }[] }>(`/stock/serials?branch_id=${branch}&warehouse_id=0&product_id=${line.product.id}&status=in_stock&page_size=200`) })
+  return <Dialog open title={`${t('stk.serials')}: ${nameOf(line.product, i18n.language)}`} onClose={onClose} onSubmit={() => onSave(v)} submitLabel={t('till.useThem')} busy={!v.length || (need !== undefined && v.length !== need)}>
+    <SerialInput autoFocus value={v} onChange={setV} need={need} known={q.data?.results.map((s) => s.serial)} /></Dialog>
+}
 
 /** A manager types their PIN here; the cashier stays signed in. Works only on a registered till. */
 export function ApprovalDialog({ onApproved, onClose }: { onApproved: (token: string, by: string) => void; onClose: () => void }) {

@@ -266,7 +266,7 @@ class ExchangeView(TenantAPIView):
         branch = branch_for(request, v["cart"]["branch_id"])
         cart = {**v["cart"], "customer_id": v["cart"].get("customer_id") or inv.customer_id}
         with approval.approved(v["cart"]["approval"], **pos.approval_scope(request, branch)) as approver:
-            new = sales.exchange(inv, returns=[(x["invoice_line_id"], x["amount"], x["restock_qty"]) for x in v["returns"]], reason=v["reason"],
+            new = sales.exchange(inv, returns=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["returns"]], reason=v["reason"],
                                  data=pos.cart_of(cart, branch, approver), leftover=v["leftover"], user=request.user, membership=request.membership)
         return Response(pos.InvoiceOut(pos._invoices().get(id=new.id)).data, status=status.HTTP_201_CREATED)
 

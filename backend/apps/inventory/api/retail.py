@@ -22,7 +22,8 @@ from apps.core.money import qty_text
 from apps.customers.models import Customer, CustomerGroup
 from apps.features.services import resolve
 from apps.inventory.models import (Barcode, Brand, PriceChange, PriceList, PriceListItem, Product, ProductCategory, ProductUnit, ScaleFormat,
-                                   StockLevel, Supplier, Unit)
+                                   StockLevel, Supplier, Unit, Warehouse)
+from apps.inventory.services.stock import find_serial
 from apps.inventory.services import barcodes, pricing
 from apps.inventory.services import products as svc
 from apps.inventory.services.units import STANDARD, ensure_units
@@ -263,19 +264,22 @@ class RetailProductIn(serializers.ModelSerializer):
 def _products():
     return (Product.objects.select_related("category", "brand", "base_unit", "default_supplier")
             .prefetch_related(Prefetch("units", ProductUnit.objects.filter(is_active=True).select_related("unit")), "barcodes",
-                              "components__component", "supplier_items__supplier", "levels", "variants"))
+                              "components__component", "supplier_items__supplier", "levels__warehouse", "variants"))
 
 
 def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
     s = lambda v: str(v) if v is not None else None     # noqa: E731
-    levels = [lv for lv in p.levels.all() if branch_id is None or lv.branch_id == branch_id]
+    here = [lv for lv in p.levels.all() if branch_id is None or lv.branch_id == branch_id]
+    levels = [lv for lv in here if lv.warehouse_id is None]                         # the shelf: what a till can sell
+    stored = [lv for lv in here if lv.warehouse_id and lv.warehouse.kind in Warehouse.GOOD]
     out = {"id": p.id, "sku": p.sku, "name_ar": p.name_ar, "name_en": p.name_en, "type": p.type, "kind": p.kind, "parent": p.parent_id,
            "attributes": p.attributes, "category": p.category_id, "category_name": p.category.name_ar if p.category_id else "",
            "category_name_en": (p.category.name_en or p.category.name_ar) if p.category_id else "",
            "brand": p.brand_id, "brand_name": p.brand.name_ar if p.brand_id else "", "base_unit": p.base_unit_id,
            "unit_name": p.base_unit.name_ar if p.base_unit_id else "", "unit_name_en": (p.base_unit.name_en or p.base_unit.name_ar) if p.base_unit_id else "",
            "decimals": p.base_unit.decimals if p.base_unit_id else 0, "sale_price": s(p.sale_price), "open_price": p.open_price,
-           "is_active": p.is_active, "stocked": p.stocked, "stock": qty_text(sum((lv.qty for lv in levels), Decimal("0"))) if p.stocked else None,
+           "is_active": p.is_active, "stocked": p.stocked, "stock": qty_text(sum((lv.available for lv in levels), Decimal("0"))) if p.stocked else None,
+           "stored": qty_text(sum((lv.qty for lv in stored), Decimal("0"))) if p.stocked else None, "track_serial": p.track_serial, "track_batch": p.track_batch,
            "is_favorite": p.is_favorite, "reorder_level": s(p.reorder_level), "image_url": f"/api/v1/public/product-images/{p.image_key}" if p.image_key else "",
            "barcodes": [{"id": b.id, "code": b.code, "kind": b.kind, "product_unit": b.product_unit_id, "is_primary": b.is_primary}
                         for b in sorted(p.barcodes.all(), key=lambda b: (not b.is_primary, b.id))],
@@ -283,12 +287,12 @@ def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
                       "decimals": u.unit.decimals, "price": s(u.price), "for_sale": u.for_sale, "for_purchase": u.for_purchase} for u in p.units.all()],
            "variant_count": len(p.variants.all()) if p.type == "variable" else 0}
     if cost:
-        out |= {"purchase_price": s(p.purchase_price), "avg_cost": s(max((lv.avg_cost for lv in levels), default=None))}
+        out |= {"purchase_price": s(p.purchase_price), "avg_cost": s(max((lv.avg_cost for lv in here), default=None))}
     if full:
         out |= {"names": p.names, "tags": p.tags, "description_ar": p.description_ar, "description_en": p.description_en,
                 "origin_country": p.origin_country, "tax_category": p.tax_category, "default_supplier": p.default_supplier_id,
                 "wholesale_price": s(p.wholesale_price), "min_price": s(p.min_price), "max_discount_percent": s(p.max_discount_percent),
-                "min_stock": s(p.min_stock), "max_stock": s(p.max_stock), "track_serial": p.track_serial, "track_batch": p.track_batch,
+                "min_stock": s(p.min_stock), "max_stock": s(p.max_stock),
                 "track_expiry": p.track_expiry, "warranty_months": p.warranty_months, "plu": p.plu,
                 "components": [{"component": c.component_id, "name_ar": c.component.name_ar, "qty": qty_text(c.qty)} for c in p.components.all()],
                 "supplier_items": [{"supplier": x.supplier_id, "name": x.supplier.name, "code": x.code, **({"cost": s(x.cost)} if cost else {})}
@@ -461,13 +465,21 @@ class ScanView(TenantAPIView):
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
         resolve.require(request.tenant_id, "barcode", branch_id=branch.id)
-        hit = barcodes.scan(request.query_params.get("code"))
+        code, serial = request.query_params.get("code"), None
+        try:
+            hit = barcodes.scan(code)
+        except DomainError:
+            serial = find_serial(code)            # the piece's own number was scanned instead of the product's barcode
+            if serial is None:
+                raise
+            hit = {"product": serial.product, "unit": None, "qty": None, "price": None}
         cust = request.query_params.get("customer_id", "")
         customer = Customer.objects.select_related("group").filter(id=cust).first() if cust.isdigit() else None
         p, unit = _products().get(id=hit["product"].id), hit["unit"]
         qty = hit["qty"] or Decimal("1")
         price = pricing.Pricer(branch, customer).price(p, qty, unit)
-        return Response({"product": product_out(p, branch_id=branch.id), "unit_id": unit.id if unit else None, "qty": qty_text(hit["qty"]) if hit["qty"] else None,
+        return Response({"product": product_out(p, branch_id=branch.id), "serial": serial.serial if serial else None,
+                         "serial_status": serial.status if serial else None, "unit_id": unit.id if unit else None, "qty": qty_text(hit["qty"]) if hit["qty"] else None,
                          "label_price": str(hit["price"]) if hit["price"] is not None else None,
                          "price": str(price.amount) if price.amount is not None else None, "rule": price.rule})
 
@@ -699,7 +711,7 @@ class ReorderView(TenantAPIView):
 
     @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
-        levels, b, mine = StockLevel.objects.all(), request.query_params.get("branch_id"), request.membership.branch_ids()
+        levels, b, mine = StockLevel.objects.filter(Q(warehouse=None) | Q(warehouse__kind__in=Warehouse.GOOD)), request.query_params.get("branch_id"), request.membership.branch_ids()
         if b:
             levels = levels.filter(branch=branch_for(request, b))
         elif mine is not None:

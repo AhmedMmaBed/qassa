@@ -119,6 +119,7 @@ class SaleLineIn(serializers.Serializer):
     staff_id = serializers.IntegerField(required=False, allow_null=True)
     unit_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # open-price products only
     override_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # retail POS: needs pos.discount.override or an approval
+    serials = serializers.ListField(child=serializers.CharField(max_length=60), required=False, default=list, max_length=500)   # products tracked piece by piece
 
 
 class SalePaymentIn(serializers.Serializer):
@@ -179,6 +180,8 @@ class InvoiceLineOut(serializers.Serializer):
     qty = QtyField()
     quantity = serializers.SerializerMethodField()   # the same, exact, as text
     unit_name = serializers.CharField()
+    batches = serializers.ListField(child=serializers.DictField())
+    serials = serializers.ListField(child=serializers.DictField())
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
     line_total = serializers.DecimalField(**AMOUNT)
@@ -347,6 +350,7 @@ class ReturnLineIn(serializers.Serializer):
     invoice_line_id = serializers.IntegerField()
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     restock_qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0, default="0")
+    serials = serializers.ListField(child=serializers.CharField(max_length=60), required=False, default=list, max_length=500)   # which pieces came back
 
 
 class CreditNoteIn(serializers.Serializer):
@@ -368,7 +372,7 @@ class InvoiceCreditNotesView(TenantAPIView):
         refund = sales.PaymentIn(**v["refund"]) if v.get("refund") else None
         if refund and refund.method == "cash" and not request.membership.has_perm("pos.sell"):
             raise PermissionDenied("Cash refunds need POS access")
-        sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"]) for x in v["lines"]], reason=v["reason"],
+        sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
                           refund=refund, user=request.user)
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 

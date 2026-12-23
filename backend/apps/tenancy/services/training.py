@@ -11,6 +11,9 @@ from apps.core.errors import DomainError
 from apps.tenancy.models import Tenant
 
 ERASED = [
+    "inventory_stockcountentry", "inventory_stockcountline", "inventory_stockcountmember", "inventory_stockcount",
+    "inventory_stocktransferline", "inventory_stocktransfer", "inventory_warrantyevent", "inventory_warrantyclaim",
+    "inventory_stockmoveserial", "inventory_serial", "inventory_stockmovebatch", "inventory_batchlevel", "inventory_batch",
     "pos_storecreditentry", "pos_quotation", "pos_heldsale", "pos_cashmovement",
     "pos_installment", "pos_installmentplan", "pos_offlinesale", "pos_payment", "pos_creditnoteline", "pos_creditnote",
     "pos_invoiceline", "pos_invoice", "pos_cashsession",
@@ -32,7 +35,8 @@ KEPT = [
     "staff_staffmember", "staff_staffbranch", "staff_staffskill", "staff_timeoff", "staff_workinghours",
     "inventory_product", "inventory_supplier", "inventory_productcategory", "inventory_brand", "inventory_unit", "inventory_productunit",
     "inventory_barcode", "inventory_scaleformat", "inventory_bundleitem", "inventory_supplieritem", "inventory_pricelist", "inventory_pricelistitem",
-    "inventory_pricechange", "customers_customergroup", "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register",
+    "inventory_pricechange", "customers_customergroup", "inventory_warehouse", "inventory_stocklocation", "inventory_productlocation",
+    "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register",
     "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
     "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping",
     "notifications_messagingsettings", "notifications_whatsappchannel",

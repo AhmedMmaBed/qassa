@@ -7,13 +7,15 @@ import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
+import { useFeatures } from '../features'
 import { formatKWD } from '../money'
+import { batchBody, PlaceSelect, TrackIn, usable, useWarehouses, type BatchRow } from '../stock/common'
 
 type Tab = 'products' | 'receipts' | 'suppliers' | 'moves' | 'payables'
 type PayablesRow = { supplier_id: number; supplier: string; phone: string; total: string; buckets: Record<string, string>; bills: { number: string; supplier_ref: string; due_date: string | null; balance: string; overdue_days: number }[] }
 type Payables = { as_of: string; suppliers: PayablesRow[]; totals: Record<string, string>; grand_total: string }
 type PForm = { id?: number; sku: string; name_ar: string; name_en: string; kind: 'retail' | 'supply'; unit: string; sale_price: string; open_price: boolean; is_active: boolean }
-type Move = { id: number; product: string; kind: string; qty: string; reason: string; ref: string; created_at: string; value?: string }
+type Move = { id: number; product: string; kind: string; qty: string; reason: string; place?: string; ref: string; created_at: string; value?: string }
 
 export default function Inventory() {
   const { t, i18n } = useTranslation()
@@ -29,8 +31,8 @@ export default function Inventory() {
   const payables = useQuery({ queryKey: ['payables'], enabled: tab === 'payables', queryFn: () => api<Payables>('/inventory/payables') })
   const [pForm, setPForm] = useState<PForm | null>(null)
   const [adj, setAdj] = useState<{ product: Product; qty: string; reason: string; cause: string } | null>(null)
-  type PLine = { name: string; kind: 'retail' | 'supply'; qty: string; unit_cost: string }
-  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; notes: string; lines: PLine[] } | null>(null)
+  type PLine = { name: string; kind: 'retail' | 'supply'; qty: string; unit_cost: string; batches?: BatchRow[]; serials?: string[] }
+  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; notes: string; warehouse?: string; lines: PLine[] } | null>(null)
   const [grnKey, setGrnKey] = useState(() => crypto.randomUUID())
   const [bill, setBill] = useState<{ receipt: Receipt; supplier_ref: string; amount: string; due_date: string; accept_difference: boolean; note: string } | null>(null)
   const [pay, setPay] = useState<{ receipt: Receipt; amount: string; method: 'cash' | 'transfer'; reference: string } | null>(null)
@@ -40,6 +42,8 @@ export default function Inventory() {
   const aSave = useSave<unknown>([['products'], ['moves']], done)
   const gSave = useSave<Receipt>([['receipts'], ['products'], ['moves']], done)
   const sSave = useSave<Supplier>([['suppliers']], done)
+  const { has } = useFeatures(branch?.id)
+  const houses = useWarehouses(branch?.id, !!branch && has('warehouses'))
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
   const editProduct = purchase && ['inventory.adjust', 'catalog.price.change', 'accounting.setup'].some(can)
@@ -62,7 +66,7 @@ export default function Inventory() {
           {showCost && <td className="n money">{p.stock.avg_cost ? formatKWD(Number(p.stock.avg_cost).toFixed(3), lang) : '—'}</td>}
           <td className="n money">{p.open_price ? <span className="pill info">{t('inv2.openPrice')}</span> : p.sale_price ? formatKWD(p.sale_price, lang) : '—'}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>
-            {can('inventory.adjust') && <button className="btn sm" onClick={() => { aSave.reset(); setAdj({ product: p, qty: '', reason: '', cause: 'count' }) }}>{t('inv2.adjust')}</button>}
+            {can('inventory.adjust') && !p.track_batch && !p.track_serial && <button className="btn sm" onClick={() => { aSave.reset(); setAdj({ product: p, qty: '', reason: '', cause: 'count' }) }}>{t('inv2.adjust')}</button>}
             {editProduct && <button className="btn sm" onClick={() => { pSave.reset(); setPForm({ ...p, sale_price: p.sale_price ?? '', open_price: !!p.open_price }) }}>{t('common.edit')}</button>}</td></tr> })}
           {products.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
@@ -82,7 +86,7 @@ export default function Inventory() {
 
       {tab === 'moves' && <div className="tw"><table><thead><tr><th>{t('inv.time')}</th><th>{t('inv2.product')}</th><th>{t('inv2.moveKind')}</th><th className="n">{t('inv2.qty')}</th>{showCost && <th className="n">{t('inv2.value')}</th>}<th>{t('book.reason')}</th></tr></thead>
         <tbody>{moves.data?.map((m) => <tr key={m.id}><td className="num">{new Date(m.created_at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })}</td>
-          <td>{m.product}</td><td><span className="pill mute">{t(`inv2.mk.${m.kind}`)}</span></td>
+          <td>{m.product}{m.place && <span className="cap muted"> · {m.place}</span>}</td><td><span className="pill mute">{t(`inv2.mk.${m.kind}`)}</span></td>
           <td className="n num" style={{ color: Number(m.qty) < 0 ? 'var(--danger)' : 'var(--good-ink)' }}><bdi>{Number(m.qty) > 0 ? '+' : ''}{Number(m.qty)}</bdi></td>
           {showCost && <td className="n money">{m.value ? formatKWD(m.value, lang) : ''}</td>}<td className="small muted">{m.reason}</td></tr>)}</tbody></table></div>}
 
@@ -135,10 +139,11 @@ export default function Inventory() {
       <Dialog open={!!grn} wide title={t('inv2.newPurchase')} onClose={() => setGrn(null)} busy={gSave.busy} submitLabel={t('inv2.savePurchase')}
         onSubmit={() => { const g = grn!; const sup = suppliers.data?.find((x) => x.name.trim() === g.supplier.trim())
           gSave.save({ path: '/inventory/purchases', idempotencyKey: grnKey, body: { branch_id: branch.id, supplier_id: sup?.id ?? null, supplier_name: g.supplier,
-            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, notes: g.notes,
+            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, notes: g.notes, warehouse_id: Number(g.warehouse) || null,
             lines: g.lines.filter((l) => l.name.trim() && Number(l.qty) > 0).map((l) => { const p = products.data?.find((x) => x.name_ar === l.name.trim() || x.name_en === l.name.trim())
-              return { ...(p ? { product_id: p.id } : { new_product: { name_ar: l.name.trim(), kind: l.kind } }), qty: l.qty, unit_cost: l.unit_cost || '0' } }) } }) }}>
+              return { ...(p ? { product_id: p.id } : { new_product: { name_ar: l.name.trim(), kind: l.kind } }), qty: l.qty, unit_cost: l.unit_cost || '0', ...(p?.track_batch ? { batches: batchBody(p, l.batches ?? [], l.qty) } : {}), ...(p?.track_serial ? { serials: l.serials ?? [] } : {}) } }) } }) }}>
         {grn && (() => { const known = (n: string) => products.data?.some((x) => x.name_ar === n.trim() || x.name_en === n.trim())
+          const tracked = (n: string) => products.data?.find((x) => (x.track_batch || x.track_serial) && (x.name_ar === n.trim() || x.name_en === n.trim()))
           const total = grn.lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unit_cost) || 0), 0)
           const upd = (i: number, v: Partial<PLine>) => setGrn({ ...grn, lines: grn.lines.map((x, j) => (j === i ? { ...x, ...v } : x)) })
           return <>
@@ -148,13 +153,15 @@ export default function Inventory() {
               {grn.supplier.trim() && !suppliers.data?.some((x) => x.name.trim() === grn.supplier.trim()) && <span className="cap muted">{t('inv2.newSupplierNote')}</span>}</label>
             <label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={grn.supplier_ref} onChange={(e) => setGrn({ ...grn, supplier_ref: e.target.value })} /></label>
           </div>
+          {usable(houses.data).length > 0 && <PlaceSelect label={t('stk.receiveInto')} value={grn.warehouse ?? ''} onChange={(warehouse) => setGrn({ ...grn, warehouse })} warehouses={houses.data} />}
           <datalist id="prod-list">{products.data?.filter((p) => p.is_active).map((p) => <option key={p.id} value={nameOf(p, lang)} />)}</datalist>
           <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('inv2.qty')}</th><th className="n">{t('inv2.unitCost')}</th><th className="n">{t('pos.total')}</th><th /></tr></thead>
             <tbody>{grn.lines.map((l, i) => <tr key={i}>
               <td><input className="input" list="prod-list" value={l.name} placeholder={t('inv2.productPh')} onChange={(e) => upd(i, { name: e.target.value })} />
                 {l.name.trim() && !known(l.name) && <div className="row" style={{ gap: 6, marginTop: 4 }}><span className="cap muted">{t('inv2.newProductNote')}</span>
                   <select className="input" style={{ width: 'auto', padding: '2px 8px' }} value={l.kind} onChange={(e) => upd(i, { kind: e.target.value as PLine['kind'] })}>
-                    <option value="retail">{t('inv2.k.retail')}</option><option value="supply">{t('inv2.k.supply')}</option></select></div>}</td>
+                    <option value="retail">{t('inv2.k.retail')}</option><option value="supply">{t('inv2.k.supply')}</option></select></div>}
+                {tracked(l.name) && <TrackIn product={tracked(l.name)!} qty={l.qty} batches={l.batches ?? []} serials={l.serials ?? []} onChange={(v) => upd(i, v)} />}</td>
               <td className="n"><input className="input" dir="ltr" inputMode="decimal" style={{ width: 80 }} value={l.qty} onChange={(e) => upd(i, { qty: e.target.value })} /></td>
               <td className="n"><input className="input" dir="ltr" inputMode="decimal" style={{ width: 110 }} placeholder="0.000" value={l.unit_cost} onChange={(e) => upd(i, { unit_cost: e.target.value })} /></td>
               <td className="n money">{formatKWD(((Number(l.qty) || 0) * (Number(l.unit_cost) || 0)).toFixed(3), lang)}</td>

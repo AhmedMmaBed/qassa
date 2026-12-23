@@ -43,6 +43,7 @@ import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
+import Stock, { STOCK_FEATURES } from './pages/Stock'
 import Products from './pages/Products'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
@@ -285,6 +286,7 @@ function TenantApp() {
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') && !canCo },
       { path: '/products', label: t('ret.title'), icon: 'tag', show: has('product_catalogue') && can('inventory.view') },
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
+      { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [
@@ -322,6 +324,7 @@ function TenantApp() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/stock" element={<Stock />} />
         <Route path="/imports" element={<Imports />} />
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/loyalty" element={<Loyalty />} />

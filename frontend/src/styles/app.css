@@ -68,3 +68,12 @@ body.tablet .imp{display:none}
 }
 .rpos .cart #checkout:disabled{opacity:1;border-color:transparent;background:var(--surface-2);color:var(--muted)}
 .rtable td:first-child{white-space:normal;min-width:96px}
+/* stock control */
+.alerts:empty{display:none}
+.alerts{margin-bottom:12px}
+button.notice{border:0;cursor:pointer;font:inherit;text-align:start}
+.chips{flex-wrap:wrap;gap:6px;margin-top:6px}
+button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
+.li.top{align-items:flex-start}
+.trk{display:grid;gap:6px;margin-top:6px}
+.trk .row{flex-wrap:nowrap}

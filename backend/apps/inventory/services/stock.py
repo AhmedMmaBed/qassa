@@ -1,48 +1,298 @@
-"""Stock movements at weighted-average cost. All writes lock the branch/product level row."""
+"""Stock movements at weighted-average cost. All writes lock the level row: one product in one place.
+
+A place is a branch's shop floor (no warehouse) or one of its warehouses. Batches and serial numbers say which pieces moved;
+they never change the value, which is always the average cost of the place."""
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Sum
 
+from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
-from apps.inventory.models import StockLevel, StockMove
+from apps.features.services import resolve
+from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial
 
 COST_Q = Decimal("0.000001")
+ZERO = Decimal("0")
+Kind = StockMove.Kind
 
 
-def _level(branch_id, product_id) -> StockLevel:
-    StockLevel.objects.get_or_create(branch_id=branch_id, product_id=product_id)
-    return StockLevel.objects.select_for_update().get(branch_id=branch_id, product_id=product_id)
+def _level(branch_id, product_id, warehouse_id=None) -> StockLevel:
+    at = dict(branch_id=branch_id, product_id=product_id, warehouse_id=warehouse_id)
+    StockLevel.objects.get_or_create(**at)
+    return StockLevel.objects.select_for_update().get(**at)
 
 
-def receive(*, branch_id, product_id, qty, unit_cost, kind=StockMove.Kind.RECEIPT, source=("", ""), user=None, reason="") -> StockMove:
-    """Stock in at a cost; the average cost is re-weighted."""
+def tracking(product_id) -> dict:
+    return Product.objects.values("track_batch", "track_expiry", "track_serial", "name_ar").get(id=product_id)
+
+
+def _write(lvl, *, kind, qty, unit_cost, value, source, user, reason, batches=(), serials=()) -> StockMove:
+    m = StockMove.objects.create(branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id, product_id=lvl.product_id, kind=kind, qty=qty, unit_cost=unit_cost,
+                                 value=value, source_type=source[0], source_id=str(source[1]), created_by=user, reason=reason)
+    sign = 1 if qty > 0 else -1
+    for b, q in batches:
+        StockMoveBatch.objects.create(move=m, batch=b, qty=sign * q)
+    for s in serials:
+        StockMoveSerial.objects.create(move=m, serial=s)
+    m.took_batches, m.took_serials = list(batches), list(serials)
+    return m
+
+
+def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=("", ""), user=None, reason="",
+            warehouse_id=None, batches=None, serials=None, supplier_id=None) -> StockMove:
+    """Stock in at a cost; the average cost is re-weighted. batches: [{batch | number, expires_on, made_on, supplier_ref, qty}];
+    serials: Serial rows coming back, or texts / {serial, serial2} for new ones."""
     qty, unit_cost = Decimal(qty), Decimal(unit_cost)
     if qty <= 0 or unit_cost < 0:
         raise DomainError(code="stock_qty_invalid")
     with transaction.atomic():
-        lvl = _level(branch_id, product_id)
+        lvl = _level(branch_id, product_id, warehouse_id)
+        track = tracking(product_id)
         new_qty = lvl.qty + qty
         lvl.avg_cost = ((lvl.qty * lvl.avg_cost + qty * unit_cost) / new_qty).quantize(COST_Q, ROUND_HALF_UP)
         lvl.qty = new_qty
         lvl.save(update_fields=["qty", "avg_cost"])
-        return StockMove.objects.create(branch_id=branch_id, product_id=product_id, kind=kind, qty=qty, unit_cost=unit_cost,
-                                        value=money(qty * unit_cost), source_type=source[0], source_id=str(source[1]),
-                                        created_by=user, reason=reason)
+        got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
+        items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
+        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=money(qty * unit_cost), source=source, user=user, reason=reason,
+                      batches=got, serials=items)
 
 
-def issue(*, branch_id, product_id, qty, kind=StockMove.Kind.SALE, source=("", ""), user=None, reason="") -> StockMove:
-    """Stock out at the current average cost. Refuses to go below zero."""
+def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=None, reason="",
+          warehouse_id=None, batches=None, serials=None, release=ZERO) -> StockMove:
+    """Stock out at the current average cost. Refuses to go below zero, or below what is reserved for somebody else.
+    release: how much of the reservation this very issue uses. batches: [{batch, qty}]; left out, the batch that expires
+    first goes first, and expired or blocked ones are never picked."""
     qty = Decimal(qty)
     if qty <= 0:
         raise DomainError(code="stock_qty_invalid")
     with transaction.atomic():
-        lvl = _level(branch_id, product_id)
-        if lvl.qty < qty:
+        lvl = _level(branch_id, product_id, warehouse_id)
+        track = tracking(product_id)
+        lvl.reserved -= release
+        if lvl.available < qty:
             raise DomainError(code="stock_insufficient", message="Not enough stock",
-                              details={"product": product_id, "available": str(lvl.qty)})
+                              details={"product": product_id, "name": track["name_ar"], "available": str(lvl.available)})
+        taken = _batches_out(lvl, track, qty, batches) if track["track_batch"] else []
+        items = _serials_out(lvl, track, qty, serials, kind) if track["track_serial"] else []
         lvl.qty -= qty
-        lvl.save(update_fields=["qty"])
-        return StockMove.objects.create(branch_id=branch_id, product_id=product_id, kind=kind, qty=-qty, unit_cost=lvl.avg_cost,
-                                        value=-money(qty * lvl.avg_cost), source_type=source[0], source_id=str(source[1]),
-                                        created_by=user, reason=reason)
+        lvl.save(update_fields=["qty", "reserved"])
+        return _write(lvl, kind=kind, qty=-qty, unit_cost=lvl.avg_cost, value=-money(qty * lvl.avg_cost), source=source, user=user, reason=reason,
+                      batches=taken, serials=items)
+
+
+def move(*, product_id, qty, src, dst, source, user, reason="", batches=None, serials=None, release=ZERO) -> tuple[StockMove, StockMove]:
+    """From one place to another at the sender's cost. src/dst: (branch_id, warehouse_id). Posts nothing: see transfers.py."""
+    if src == dst:
+        raise DomainError(code="transfer_same_place")
+    with transaction.atomic():
+        for branch_id, wh in sorted((src, dst), key=lambda x: (x[0], x[1] or 0)):     # always the same order: two opposite moves cannot block each other
+            _level(branch_id, product_id, wh)
+        out = issue(branch_id=src[0], warehouse_id=src[1], product_id=product_id, qty=qty, kind=Kind.TRANSFER, source=source, user=user, reason=reason,
+                    batches=batches, serials=serials, release=release)
+        back = receive(branch_id=dst[0], warehouse_id=dst[1], product_id=product_id, qty=qty, unit_cost=out.unit_cost, kind=Kind.TRANSFER, source=source,
+                       user=user, reason=reason, batches=[{"batch": b, "qty": q} for b, q in out.took_batches], serials=out.took_serials)
+        return out, back
+
+
+def reserve(*, branch_id, product_id, warehouse_id, qty):
+    """Hold stock for a transfer (a negative qty lets it go)."""
+    lvl = _level(branch_id, product_id, warehouse_id)
+    if qty > lvl.available:
+        raise DomainError(code="stock_insufficient", details={"product": product_id, "name": tracking(product_id)["name_ar"], "available": str(lvl.available)})
+    lvl.reserved += qty
+    lvl.save(update_fields=["reserved"])
+
+
+# ---------- batches ----------
+def batch_for(product_id, number, *, expires_on=None, made_on=None, supplier_ref="", cost=None, supplier_id=None, need_expiry=False) -> Batch:
+    number = str(number or "").strip()
+    if not number:
+        raise DomainError(code="batch_required")
+    b = Batch.objects.filter(product_id=product_id, number=number).first()
+    if b is not None:
+        if expires_on and b.expires_on and expires_on != b.expires_on:
+            raise DomainError(code="batch_expiry_differs", details={"batch": number, "expires_on": b.expires_on.isoformat()})
+        return b
+    if need_expiry and not expires_on:
+        raise DomainError(code="expiry_required", details={"batch": number})
+    if made_on and expires_on and made_on > expires_on:
+        raise DomainError(code="batch_dates_invalid", details={"batch": number})
+    return Batch.objects.create(product_id=product_id, number=number, expires_on=expires_on, made_on=made_on, supplier_ref=supplier_ref or "",
+                                unit_cost=cost, supplier_id=supplier_id)
+
+
+def unbatched(lvl: StockLevel) -> Decimal:
+    return lvl.qty - (lvl.batches.aggregate(s=Sum("qty"))["s"] or ZERO)
+
+
+def _add_to_batch(lvl, batch, qty):
+    row, _ = BatchLevel.objects.get_or_create(level=lvl, batch=batch)
+    row.qty += qty
+    row.save(update_fields=["qty"])
+
+
+def _batches_in(lvl, track, qty, rows, *, strict, cost, supplier_id):
+    if not track["track_batch"]:
+        return []
+    out, total = [], ZERO
+    for r in rows or ():
+        q = Decimal(str(r["qty"]))
+        if q <= 0:
+            raise DomainError(code="stock_qty_invalid")
+        b = r.get("batch") or batch_for(lvl.product_id, r.get("number"), expires_on=r.get("expires_on"), made_on=r.get("made_on"),
+                                        supplier_ref=r.get("supplier_ref", ""), cost=cost, supplier_id=supplier_id, need_expiry=track["track_expiry"])
+        if b.product_id != lvl.product_id:
+            raise DomainError(code="batch_unknown")
+        _add_to_batch(lvl, b, q)
+        out.append((b, q))
+        total += q
+    if total > qty or (strict and total != qty):
+        raise DomainError(code="batch_required" if not rows else "batch_qty_mismatch", details={"product": track["name_ar"], "qty": str(qty), "batches": str(total)})
+    return out
+
+
+def _batches_out(lvl, track, qty, rows):
+    here = {x.batch_id: x for x in lvl.batches.select_related("batch").filter(qty__gt=0)}
+    old = lvl.qty - sum((x.qty for x in here.values()), ZERO)         # from before batches were tracked
+    if rows is not None:                     # chosen by a person: any batch, expired ones too (that is how they are thrown away)
+        want = {}
+        for r in rows:
+            bid = r["batch"].id if isinstance(r["batch"], Batch) else int(r["batch"])
+            want[bid] = want.get(bid, ZERO) + Decimal(str(r["qty"]))
+        total = sum(want.values(), ZERO)
+        if any(q <= 0 for q in want.values()) or total > qty or qty - total > old:
+            raise DomainError(code="batch_qty_mismatch", details={"product": track["name_ar"], "qty": str(qty), "batches": str(total)})
+        picks = [(here.get(bid), q) for bid, q in want.items()]
+        for x, q in picks:
+            if x is None or x.qty < q:
+                raise DomainError(code="batch_insufficient", details={"product": track["name_ar"], "batch": x.batch.number if x else "", "available": str(x.qty if x else 0)})
+    else:
+        left, picks = qty - min(old, qty), []       # the old stock is sold first
+        for x in sorted((x for x in here.values() if sellable(x.batch)), key=lambda x: (x.batch.expires_on or date.max, x.batch_id)):
+            if left <= 0:
+                break
+            picks.append((x, min(left, x.qty)))
+            left -= picks[-1][1]
+        if left > 0:
+            raise DomainError(code="stock_expired", message="What is left is expired or blocked", details={"product": track["name_ar"], "available": str(qty - left)})
+    for x, q in picks:
+        x.qty -= q
+        x.save(update_fields=["qty"])
+    return [(x.batch, q) for x, q in picks]
+
+
+def sellable(b: Batch, on=None) -> bool:
+    return b.status == Batch.Status.ACTIVE and (b.expires_on is None or b.expires_on >= (on or business_date()))
+
+
+# ---------- serial numbers ----------
+def clean_serial(text) -> str:
+    s = "".join(str(text or "").split()).upper()
+    if not s or len(s) > 60:
+        raise DomainError(code="serial_invalid", details={"serial": s[:60]})
+    return s
+
+
+def valid_imei(s: str) -> bool:
+    if not (s.isascii() and s.isdigit() and len(s) == 15):
+        return False
+    return sum(d if i % 2 == 0 else sum(divmod(d * 2, 10)) for i, d in enumerate(map(int, s))) % 10 == 0
+
+
+def find_serial(text) -> Serial | None:
+    try:
+        s = clean_serial(text)
+    except DomainError:
+        return None
+    return Serial.objects.filter(serial=s).first() or Serial.objects.filter(serial2=s).first()
+
+
+def _pair(x):
+    if isinstance(x, dict):
+        return clean_serial(x.get("serial")), clean_serial(x["serial2"]) if x.get("serial2") else ""
+    return clean_serial(x), ""
+
+
+def _serials_in(lvl, track, qty, rows, *, new):
+    if not track["track_serial"]:
+        return []
+    rows = list(rows or ())
+    if len(rows) != qty:
+        raise DomainError(code="serials_required", details={"product": track["name_ar"], "qty": str(qty), "given": len(rows)})
+    out = []
+    for x in rows:
+        if isinstance(x, Serial):
+            s = x
+        else:
+            first, second = _pair(x)
+            s = find_serial(first) or (find_serial(second) if second else None)
+            if s is not None and not (new and s.status == Serial.Status.OUT and s.product_id == lvl.product_id):
+                raise DomainError(code="serial_exists", details={"serial": first})
+            if s is None and any(len(n) == 15 and n.isdigit() and not valid_imei(n) for n in (first, second)) and resolve.has(lvl.tenant_id, "imei", lvl.branch_id):
+                raise DomainError(code="imei_invalid", details={"serial": first})        # a mistyped digit is caught here, not at the repair desk
+            if second and (second == first or (s is None and Serial.objects.filter(serial2=second).exists())):
+                raise DomainError(code="serial_exists", details={"serial": second})
+            if s is None:
+                try:
+                    with transaction.atomic():
+                        s = Serial.objects.create(product_id=lvl.product_id, serial=first, serial2=second, branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id)
+                except IntegrityError:                     # another till added it at the same moment
+                    raise DomainError(code="serial_exists", details={"serial": first})
+        if s.product_id != lvl.product_id:
+            raise DomainError(code="serial_unknown", details={"serial": s.serial})
+        s.status, s.branch_id, s.warehouse_id, s.sold_line, s.sold_on, s.warranty_until = Serial.Status.IN_STOCK, lvl.branch_id, lvl.warehouse_id, None, None, None
+        s.save(update_fields=["status", "branch", "warehouse", "sold_line", "sold_on", "warranty_until"])
+        out.append(s)
+    return out
+
+
+def _serials_out(lvl, track, qty, rows, kind):
+    rows = list(rows or ())
+    if len(rows) != qty:
+        raise DomainError(code="serials_required", details={"product": track["name_ar"], "qty": str(qty), "given": len(rows)})
+    out, seen = [], set()
+    for x in rows:
+        s = x if isinstance(x, Serial) else find_serial(x)
+        s = Serial.objects.select_for_update().filter(id=s.id, product_id=lvl.product_id).first() if s else None
+        if s is None:
+            raise DomainError(code="serial_unknown", details={"serial": str(getattr(x, "serial", x))[:60]})
+        if s.id in seen or s.status != Serial.Status.IN_STOCK or s.branch_id != lvl.branch_id or s.warehouse_id != lvl.warehouse_id:
+            raise DomainError(code="serial_sold" if s.status == Serial.Status.SOLD else "serial_not_here", details={"serial": s.serial})
+        seen.add(s.id)
+        if kind != Kind.TRANSFER:
+            s.status = Serial.Status.SOLD if kind == Kind.SALE else Serial.Status.OUT
+            s.save(update_fields=["status"])
+        out.append(s)
+    return out
+
+
+def assign_batch(*, level: StockLevel, number, qty, user, **dates) -> Batch:
+    """Name the batch of stock that is already on the shelf. Nothing moves."""
+    qty = Decimal(qty)
+    with transaction.atomic():
+        lvl = StockLevel.objects.select_for_update().get(id=level.id)
+        track = tracking(lvl.product_id)
+        if not track["track_batch"]:
+            raise DomainError(code="not_tracked")
+        if qty <= 0 or qty > unbatched(lvl):
+            raise DomainError(code="stock_insufficient", details={"available": str(unbatched(lvl))})
+        b = batch_for(lvl.product_id, number, need_expiry=track["track_expiry"], cost=lvl.avg_cost, **dates)
+        _add_to_batch(lvl, b, qty)
+        return b
+
+
+def assign_serials(*, level: StockLevel, serials, user) -> list[Serial]:
+    """Write down the serial numbers of pieces that are already on the shelf. Nothing moves."""
+    with transaction.atomic():
+        lvl = StockLevel.objects.select_for_update().get(id=level.id)
+        track = tracking(lvl.product_id)
+        if not track["track_serial"]:
+            raise DomainError(code="not_tracked")
+        have = Serial.objects.filter(product_id=lvl.product_id, branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id, status=Serial.Status.IN_STOCK).count()
+        if have + len(serials) > lvl.qty:
+            raise DomainError(code="serials_too_many", details={"free": str(lvl.qty - have)})
+        return _serials_in(lvl, track, Decimal(len(serials)), serials, new=False)

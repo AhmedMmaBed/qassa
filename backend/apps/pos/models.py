@@ -136,6 +136,8 @@ class InvoiceLine(TenantScopedModel):
     unit_factor = models.DecimalField(max_digits=12, decimal_places=3, default=1)   # stock units in one sold unit
     price_rule = models.JSONField(default=dict, blank=True)         # why this price: the rule the pricing engine applied
     components = models.JSONField(default=list, blank=True)         # a bundle: what left the stock, and at what cost
+    batches = models.JSONField(default=list, blank=True)            # [{"id", "number", "expires_on", "qty"}] taken from the shelf
+    serials = models.JSONField(default=list, blank=True)            # [{"id", "serial", "serial2", "warranty_until"}]
     unit_price = models.DecimalField(**MONEY)
     discount = models.DecimalField(**MONEY)
     line_total = models.DecimalField(**MONEY)

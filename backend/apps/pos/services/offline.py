@@ -96,10 +96,10 @@ def bundle(branch, membership) -> dict:
         if p is not None or s.open_price:
             services.append({"id": s.id, "name_ar": s.name_ar, "name_en": s.name_en, "price": str(p or "0"), "open_price": s.open_price,
                              "category": s.category.name_ar})
-    stock = dict(StockLevel.objects.filter(branch=branch).values_list("product_id", "qty"))
+    stock = dict(StockLevel.objects.filter(branch=branch, warehouse=None).values_list("product_id", "qty"))
     products = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.sale_price or "0"), "open_price": p.open_price,
                  "qty": str(stock.get(p.id, 0))}
-                for p in Product.objects.filter(Q(sale_price__isnull=False) | Q(open_price=True), is_active=True, kind="retail")]
+                for p in Product.objects.filter(Q(sale_price__isnull=False) | Q(open_price=True), is_active=True, kind="retail", track_serial=False)]
     plans = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.price), "sessions": p.sessions, "service_id": p.service_id}
              for p in PackagePlan.objects.select_related("service__category").filter(is_active=True, service__category__business_type=branch.business_type)]
     coupons = [{"code": c.code, "kind": c.kind, "value": str(c.value), "min_total": str(c.min_total),

@@ -18,6 +18,7 @@ from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
 from apps.pos.api import retail as till
 from apps.inventory.api import retail
+from apps.inventory.api import stock as stk
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
 from apps.loyalty.api import rewards as rew
@@ -236,6 +237,28 @@ urlpatterns = [
     path(api + "retail/price-lists", retail.PriceListsView.as_view()),
     path(api + "retail/price-lists/<int:pk>", retail.PriceListView.as_view()),
     path(api + "retail/reorder", retail.ReorderView.as_view()),
+    path(api + "stock/levels", stk.StockView.as_view()),
+    path(api + "stock/alerts", stk.StockAlertsView.as_view()),
+    path(api + "stock/warehouses", stk.WarehousesView.as_view()),
+    path(api + "stock/warehouses/<int:pk>", stk.WarehouseView.as_view()),
+    path(api + "stock/places", stk.PlacesView.as_view()),
+    path(api + "stock/locations", stk.LocationsView.as_view()),
+    path(api + "stock/locations/<int:pk>", stk.LocationView.as_view()),
+    path(api + "stock/relocate", stk.RelocateView.as_view()),
+    path(api + "stock/transfers", stk.TransfersView.as_view()),
+    path(api + "stock/transfers/<int:pk>", stk.TransferView.as_view()),
+    path(api + "stock/transfers/<int:pk>/<str:action>", stk.TransferStepView.as_view()),
+    path(api + "stock/counts", stk.CountsView.as_view()),
+    path(api + "stock/counts/<int:pk>", stk.CountView.as_view()),
+    path(api + "stock/counts/<int:pk>/entries", stk.CountEntriesView.as_view()),
+    path(api + "stock/counts/<int:pk>/<str:action>", stk.CountStepView.as_view()),
+    path(api + "stock/batches", stk.BatchesView.as_view()),
+    path(api + "stock/batches/assign", stk.AssignBatchView.as_view()),
+    path(api + "stock/batches/<int:pk>", stk.BatchView.as_view()),
+    path(api + "stock/serials", stk.SerialsView.as_view()),
+    path(api + "stock/serials/<int:pk>", stk.SerialView.as_view()),
+    path(api + "stock/warranty", stk.ClaimsView.as_view()),
+    path(api + "stock/warranty/<int:pk>", stk.ClaimView.as_view()),
     path(api + "public/product-images/<uuid:key>", retail.PublicProductImageView.as_view()),
     path(api + "imports", imp.ImportsView.as_view()),
     path(api + "imports/kinds", imp.ImportKindsView.as_view()),

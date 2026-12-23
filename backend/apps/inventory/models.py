@@ -1,7 +1,7 @@
 """Products, stock per branch at weighted-average cost, suppliers and purchasing (architecture §6.2 examples 2, 8).
 Stock never goes negative (policy default). Moves are immutable; corrections are new moves."""
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.tenancy.scoping import TenantScopedModel
 
@@ -259,16 +259,66 @@ class PriceChange(TenantScopedModel):
         indexes = [models.Index(fields=["tenant", "product", "changed_at"])]
 
 
+class Warehouse(TenantScopedModel):
+    """A place that keeps its own stock, always under a branch (that is whose books the goods are in). The branch's shop floor
+    is not a warehouse: it is every level without one, so a company that never adds a warehouse works as before."""
+    class Kind(models.TextChoices):
+        STORAGE = "storage"
+        CENTRAL = "central"          # supplies the other branches
+        DAMAGED = "damaged"
+        QUARANTINE = "quarantine"
+        TRANSIT = "transit"          # made by the system: goods that left this branch and have not arrived
+    GOOD = ("storage", "central")
+
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="warehouses")
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.STORAGE)
+    is_active = models.BooleanField(default=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_warehouse_tenant_id"),
+                       models.UniqueConstraint(fields=["branch", "name"], name="uniq_warehouse_name"),
+                       models.UniqueConstraint(fields=["branch"], condition=Q(kind="transit"), name="uniq_transit_per_branch")]
+
+
+class StockLocation(TenantScopedModel):
+    """An aisle, shelf or bin: where to find a product. Quantities are kept per warehouse, not per shelf."""
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="locations")   # empty = shop floor
+    code = models.CharField(max_length=30)
+    name = models.CharField(max_length=80, blank=True)
+    products = models.ManyToManyField(Product, through="ProductLocation", related_name="locations")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_location_tenant_id"),
+                       models.UniqueConstraint(fields=["branch", "warehouse", "code"], name="uniq_location_code", nulls_distinct=False)]
+
+
+class ProductLocation(TenantScopedModel):
+    location = models.ForeignKey(StockLocation, on_delete=models.CASCADE, related_name="+")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="+")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["location", "product"], name="uniq_product_location")]
+
+
 class StockLevel(TenantScopedModel):
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="levels")      # empty = shop floor
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="levels")
     qty = models.DecimalField(**QTY, default=0)
+    reserved = models.DecimalField(**QTY, default=0)     # promised to a transfer: still here, not for sale
     avg_cost = models.DecimalField(**COST, default=0)
+
+    @property
+    def available(self):
+        return self.qty - self.reserved
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
-            models.UniqueConstraint(fields=["branch", "product"], name="uniq_stock_level"),
+            models.UniqueConstraint(fields=["branch", "product", "warehouse"], name="uniq_stock_level", nulls_distinct=False),
             models.CheckConstraint(condition=Q(qty__gte=0), name="stock_not_negative"),
+            models.CheckConstraint(condition=Q(reserved__gte=0) & Q(reserved__lte=F("qty")), name="stock_reserved_valid"),
         ]
 
 
@@ -279,8 +329,12 @@ class StockMove(TenantScopedModel):
         RETURN = "return"
         ADJUST = "adjust"
         CONSUME = "consume"
+        TRANSFER = "transfer"
+        DAMAGE = "damage"
+        EXPIRY = "expiry"
 
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="moves")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="moves")
     kind = models.CharField(max_length=8, choices=Kind.choices)
     qty = models.DecimalField(**QTY)              # + in, − out
@@ -293,7 +347,8 @@ class StockMove(TenantScopedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.CheckConstraint(condition=~Q(qty=0), name="stockmove_nonzero")]
+        constraints = [models.CheckConstraint(condition=~Q(qty=0), name="stockmove_nonzero"),
+                       models.UniqueConstraint(fields=["tenant", "id"], name="uniq_stockmove_tenant_id")]
         indexes = [models.Index(fields=["tenant", "branch", "product", "created_at"])]
 
 
@@ -310,6 +365,7 @@ class GoodsReceipt(TenantScopedModel):
     number = models.CharField(max_length=24)
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="receipts")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     received_on = models.DateField()
     total = models.DecimalField(**MONEY)
     notes = models.CharField(max_length=300, blank=True)
@@ -365,3 +421,254 @@ class SupplierPayment(TenantScopedModel):
         constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierpayment_positive"),
                        models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="supplierpay_cash_needs_session"),
                        models.CheckConstraint(condition=Q(method="cash") | ~Q(reference=""), name="supplierpay_transfer_needs_ref")]
+
+
+# ---------- batches ----------
+class Batch(TenantScopedModel):
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        BLOCKED = "blocked"      # held back, e.g. waiting for a check
+        RECALLED = "recalled"
+
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="batches")
+    number = models.CharField(max_length=60)
+    supplier_ref = models.CharField(max_length=60, blank=True)
+    supplier = models.ForeignKey("Supplier", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    made_on = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
+    unit_cost = models.DecimalField(**COST, null=True, blank=True)     # what this batch was bought for; stock is valued at the average cost
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.ACTIVE)
+    status_reason = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_batch_tenant_id"),
+                       models.UniqueConstraint(fields=["product", "number"], name="uniq_batch_number"),
+                       models.CheckConstraint(condition=Q(made_on__isnull=True) | Q(expires_on__isnull=True) | Q(expires_on__gte=F("made_on")),
+                                              name="batch_dates_order")]
+        indexes = [models.Index(fields=["tenant", "expires_on"])]
+
+
+class BatchLevel(TenantScopedModel):
+    """How much of a level is of this batch. The rest of the level (stock from before batches were tracked) has none."""
+    level = models.ForeignKey(StockLevel, on_delete=models.PROTECT, related_name="batches")
+    batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="levels")
+    qty = models.DecimalField(**QTY, default=0)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["level", "batch"], name="uniq_batch_level"),
+                       models.CheckConstraint(condition=Q(qty__gte=0), name="batch_not_negative")]
+
+
+class StockMoveBatch(TenantScopedModel):
+    move = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="batches")
+    batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="moves")
+    qty = models.DecimalField(**QTY)      # signed like the move
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=~Q(qty=0), name="movebatch_nonzero")]
+
+
+# ---------- serial numbers and warranty ----------
+class Serial(TenantScopedModel):
+    class Status(models.TextChoices):
+        IN_STOCK = "in_stock"
+        SOLD = "sold"
+        OUT = "out"              # damaged, lost or sent back to the supplier
+
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="serials")
+    serial = models.CharField(max_length=60)
+    serial2 = models.CharField(max_length=60, blank=True)      # a phone's second IMEI
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.IN_STOCK)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")            # where it is, or was last
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    sold_line = models.ForeignKey("pos.InvoiceLine", on_delete=models.PROTECT, null=True, blank=True, related_name="serial_items")
+    sold_on = models.DateField(null=True, blank=True)
+    warranty_until = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_serial_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "serial"], name="uniq_serial"),
+                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2=""), name="uniq_serial2")]
+        indexes = [models.Index(fields=["tenant", "product", "status"])]
+
+
+class StockMoveSerial(TenantScopedModel):
+    move = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="serials")
+    serial = models.ForeignKey(Serial, on_delete=models.PROTECT, related_name="moves")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["move", "serial"], name="uniq_move_serial")]
+
+
+class WarrantyClaim(TenantScopedModel):
+    class Status(models.TextChoices):
+        OPEN = "open"
+        REPAIR = "repair"        # with the workshop or the provider
+        DONE = "done"
+
+    class Outcome(models.TextChoices):
+        REPAIRED = "repaired"
+        REPLACED = "replaced"
+        REFUNDED = "refunded"
+        REJECTED = "rejected"
+
+    number = models.CharField(max_length=24)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    serial = models.ForeignKey(Serial, on_delete=models.PROTECT, related_name="claims")
+    problem = models.CharField(max_length=300)
+    in_warranty = models.BooleanField()
+    status = models.CharField(max_length=6, choices=Status.choices, default=Status.OPEN)
+    outcome = models.CharField(max_length=8, choices=Outcome.choices, blank=True)
+    replacement = models.ForeignKey(Serial, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_claim_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_claim_number"),
+                       models.UniqueConstraint(fields=["serial"], condition=~Q(status="done"), name="uniq_open_claim"),
+                       models.CheckConstraint(condition=Q(status="done", closed_at__isnull=False) & ~Q(outcome="") | ~Q(status="done") & Q(outcome=""),
+                                              name="claim_outcome_when_done")]
+
+
+class WarrantyEvent(TenantScopedModel):
+    claim = models.ForeignKey(WarrantyClaim, on_delete=models.PROTECT, related_name="events")
+    status = models.CharField(max_length=6)
+    note = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["id"]
+
+
+# ---------- transfers ----------
+class StockTransfer(TenantScopedModel):
+    class Status(models.TextChoices):
+        REQUESTED = "requested"
+        APPROVED = "approved"        # the goods are reserved
+        SENT = "sent"                # in transit
+        REVIEW = "review"            # arrived with a difference
+        DONE = "done"
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=24)
+    from_branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    from_warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    to_branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    to_warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.REQUESTED)
+    note = models.CharField(max_length=300, blank=True)
+    requested_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    requested_at = models.DateTimeField(auto_now_add=True)
+    approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    approved_at = models.DateTimeField(null=True)
+    sent_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    sent_at = models.DateTimeField(null=True)
+    received_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    received_at = models.DateTimeField(null=True)
+    closed_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_transfer_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_transfer_number")]
+        indexes = [models.Index(fields=["tenant", "status"])]
+
+
+class StockTransferLine(TenantScopedModel):
+    transfer = models.ForeignKey(StockTransfer, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    qty = models.DecimalField(**QTY)                       # asked for
+    approved = models.DecimalField(**QTY, default=0)       # reserved until it is sent
+    sent = models.DecimalField(**QTY, default=0)
+    received = models.DecimalField(**QTY, default=0)
+    lost = models.DecimalField(**QTY, default=0)           # written off after review
+    returned = models.DecimalField(**QTY, default=0)       # went back to the sender after review
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_transferline_tenant_id"),
+                       models.UniqueConstraint(fields=["transfer", "product"], name="uniq_transfer_product"),
+                       models.CheckConstraint(condition=Q(qty__gt=0) & Q(approved__gte=0) & Q(received__gte=0) & Q(lost__gte=0) & Q(returned__gte=0)
+                                              & Q(sent__gte=F("received") + F("lost") + F("returned")), name="transferline_quantities")]
+
+
+# ---------- counting ----------
+class StockCount(TenantScopedModel):
+    class Scope(models.TextChoices):
+        FULL = "full"
+        CATEGORY = "category"
+        LOCATION = "location"
+        PRODUCTS = "products"
+        CYCLE = "cycle"              # the products counted longest ago
+
+    class Status(models.TextChoices):
+        COUNTING = "counting"
+        REVIEW = "review"
+        APPROVED = "approved"
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=24)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    scope = models.CharField(max_length=8, choices=Scope.choices, default=Scope.FULL)
+    blind = models.BooleanField(default=True)      # the people counting do not see what the system expects
+    note = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.COUNTING)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    submitted_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    submitted_at = models.DateTimeField(null=True)
+    closed_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_count_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_count_number")]
+
+
+class StockCountMember(TenantScopedModel):
+    """Who was asked to count. Nobody listed = anyone allowed to count."""
+    count = models.ForeignKey(StockCount, on_delete=models.CASCADE, related_name="members")
+    membership = models.ForeignKey("tenancy.Membership", on_delete=models.PROTECT, related_name="+")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["count", "membership"], name="uniq_count_member")]
+
+
+class StockCountLine(TenantScopedModel):
+    """One product (or one batch of it) to count. `expected` is what the system held at the moment of the last entry, so a sale
+    during the count does not turn into a difference: the correction is counted − expected, applied to whatever is there then."""
+    count = models.ForeignKey(StockCount, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    batch = models.ForeignKey(Batch, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    round = models.PositiveSmallIntegerField(default=1)      # a recount starts a new round; older entries stay as history
+    counted = models.DecimalField(**QTY, null=True)
+    expected = models.DecimalField(**QTY, null=True)
+    moved = models.BooleanField(default=False)               # stock moved between its first and last entry: worth a recount
+    counted_at = models.DateTimeField(null=True)
+    adjusted = models.DecimalField(**QTY, null=True)         # what the approval changed
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_countline_tenant_id"),
+                       models.UniqueConstraint(fields=["count", "product", "batch"], name="uniq_count_line", nulls_distinct=False)]
+
+
+class StockCountEntry(TenantScopedModel):
+    """One thing somebody typed or scanned. Never changed: a mistake is corrected by a minus entry or a recount."""
+    line = models.ForeignKey(StockCountLine, on_delete=models.PROTECT, related_name="entries")
+    round = models.PositiveSmallIntegerField()
+    qty = models.DecimalField(**QTY)
+    system_qty = models.DecimalField(**QTY)
+    serial = models.ForeignKey(Serial, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    client_id = models.UUIDField()                           # made by the device: the same scan sent twice counts once
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "client_id"], name="uniq_count_entry_client"),
+                       models.UniqueConstraint(fields=["line", "round", "serial"], condition=Q(serial__isnull=False), name="uniq_count_serial"),
+                       models.CheckConstraint(condition=~Q(qty=0), name="countentry_nonzero")]

@@ -15,6 +15,7 @@ import { useSalonSettings, useTraining } from './Settings'
 import { formatKWD, fromFils } from '../money'
 import { safeFils } from './POS'
 import { printReceipt } from '../print'
+import { PieceChoice } from '../till/dialogs'
 import { InvoiceInstallments } from '../installments'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
@@ -68,7 +69,8 @@ export function Receipt({ invoice: inv, onClose, gift = false }: { invoice: Invo
       <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{branch ? nameOf(branch, lang) : ''}</div>{textLines(top)}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
       <hr />
       {inv.lines.map((l) => <div className="r" key={l.id}><span>{(l.qty > 1 || l.unit_name) && <><bdi>{l.qty}</bdi>{l.unit_name ? ` ${l.unit_name}` : ''} × </>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
-        {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}</span>{!noPrices && <span className="money">{formatKWD(l.line_total, lang)}</span>}</div>)}
+        {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}
+        {l.serials?.map((s) => <span key={s.id} className="cap" style={{ display: 'block' }}>S/N <bdi>{s.serial}</bdi>{s.serial2 && <> / <bdi>{s.serial2}</bdi></>}{s.warranty_until && <> · {t('stk.warrantyTo')} <bdi>{s.warranty_until}</bdi></>}</span>)}</span>{!noPrices && <span className="money">{formatKWD(l.line_total, lang)}</span>}</div>)}
       <hr />
       {noPrices ? <div className="rc"><b>{t('till.giftReceipt')}</b></div> : <>
       {inv.discount_total !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(inv.discount_total, lang)}</span></div>}
@@ -122,6 +124,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const [pay, setPay] = useState({ method: 'cash', amount: '', reference: '' })
   const [ret, setRet] = useState<Record<number, string>>({})
   const [restock, setRestock] = useState<Record<number, string>>({})
+  const [pieces, setPieces] = useState<Record<number, string[]>>({})
   const [reason, setReason] = useState('')
   const [refund, setRefund] = useState({ method: 'cash', amount: '', reference: '' })
   const [key, setKey] = useState(() => crypto.randomUUID())
@@ -145,7 +148,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay] } })
     : mode === 'return'
       ? () => credit.save({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, body: {
-        reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0' })),
+        reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0', serials: pieces[Number(lid)] ?? [] })),
         refund: safeFils(refund.amount) > 0n ? refund : null } })
       : undefined
   return (
@@ -159,10 +162,12 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       <div className="tw"><table><thead><tr><th>{t('svc.service')}</th><th>{t('pos.qty')}</th><th className="n">{t('svc.price')}</th><th className="n">{t('pos.discount')}</th><th className="n">{t('pos.total')}</th>
         {mode === 'return' && <th className="n">{t('inv.returnAmount')}</th>}</tr></thead>
         <tbody>{inv.lines.map((l) => { const left = fromFils(safeFils(l.line_total) - safeFils(l.returned)); return <tr key={l.id}>
-          <td>{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}{l.returned !== '0' && l.returned !== '0.000' && <> <span className="pill warn">{t('inv.returned')} {formatKWD(l.returned, lang)}</span></>}</td>
+          <td>{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}{l.returned !== '0' && l.returned !== '0.000' && <> <span className="pill warn">{t('inv.returned')} {formatKWD(l.returned, lang)}</span></>}
+            {!!l.serials?.length && <div className="cap muted"><bdi>{l.serials.map((s) => s.serial).join(', ')}</bdi></div>}{!!l.batches?.length && <div className="cap muted">{t('stk.batchNo')}: <bdi>{l.batches.map((b) => b.number).join(', ')}</bdi></div>}</td>
           <td><bdi>{l.qty}</bdi></td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.discount, lang)}</td><td className="n money">{formatKWD(l.line_total, lang)}</td>
           {mode === 'return' && <td className="n"><input className="input" dir="ltr" inputMode="decimal" placeholder={left} style={{ width: 100 }} value={ret[l.id] ?? ''} onChange={(e) => setRet({ ...ret, [l.id]: e.target.value })} />
-            {l.kind === 'product' && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} step="any" style={{ width: 64 }} value={restock[l.id] ?? ''} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}</td>}
+            {l.kind === 'product' && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} step="any" readOnly={!!l.serials?.length} style={{ width: 64 }} value={restock[l.id] ?? ''} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}
+            {!!l.serials?.length && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => { setPieces({ ...pieces, [l.id]: v }); setRestock({ ...restock, [l.id]: v.length ? String(v.length) : '' }) }} />}</td>}
         </tr> })}</tbody></table></div>
       <div className="list">
         {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}

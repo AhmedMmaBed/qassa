@@ -40,6 +40,7 @@ class LineIn:
     override_price: Decimal | None = None  # products: a price typed over the list price; needs approval
     fixed_price: Decimal | None = None     # set by the server only: the price promised in a quotation
     barcode: str = ""                      # products: what was scanned; a scale's price label fixes the line's total
+    serials: list[str] = field(default_factory=list)   # products tracked piece by piece: which pieces are sold
 
     def __post_init__(self):
         self.qty = Decimal(str(self.qty))  # offline receipts carry it as a number or as text
@@ -304,9 +305,9 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
                      [(c.component, (c.qty * base).quantize(Decimal("0.001"), ROUND_HALF_UP)) for c in p.components.select_related("component")]
                      if p.type == Product.Type.BUNDLE else [])
             for item, need in needs if need_stock else ():
-                lvl = StockLevel.objects.filter(branch=branch, product=item).first()
-                if lvl is None or lvl.qty < need:
-                    raise DomainError(code="stock_insufficient", details={"position": i, "product": item.name_ar, "available": str(lvl.qty if lvl else 0)})
+                lvl = StockLevel.objects.filter(branch=branch, product=item, warehouse=None).first()
+                if lvl is None or lvl.available < need:
+                    raise DomainError(code="stock_insufficient", details={"position": i, "product": item.name_ar, "available": str(lvl.available if lvl else 0)})
             price = price if p.open_price else _offline_price(offline, ln, quoted.amount, i)
             rule = {"rule": "open_price"} if p.open_price else quoted.rule if quoted.rule.get("rule") != "product_price" else {}
             changed = False
@@ -455,7 +456,7 @@ def _apply_promotions(planned, data, customer, today):
 
 
 def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None = None) -> Invoice:
-    from apps.inventory.services import stock
+    from apps.inventory.services import stock, tracked
     from apps.loyalty.models import CustomerPackage
     from apps.loyalty.services import points as pts
     from apps.staff.services import commissions
@@ -560,12 +561,17 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
         lines = []
         for p in planned:
             ln = p["ln"]
-            cost, parts = ZERO, []
+            cost, parts, pieces, own = ZERO, [], [], {"batches": [], "serials": []}
             for item, need in p.get("needs", ()):
-                move = stock.issue(branch_id=branch.id, product_id=item.id, qty=need, source=("pos.invoice", inv.id), user=user)
-                cost = move.unit_cost
+                move = stock.issue(branch_id=branch.id, product_id=item.id, qty=need, source=("pos.invoice", inv.id), user=user,
+                                   serials=tracked.of_product(ln.serials, item) if item.track_serial else None)
+                cost, track = move.unit_cost, tracked.snapshot(move, item, today)
+                pieces += [(x, item) for x in move.took_serials]
                 if item.id != p["product"].id:
-                    parts.append({"product_id": item.id, "name_ar": item.name_ar, "qty": str(need), "unit_cost": str(move.unit_cost)})
+                    parts.append({"product_id": item.id, "name_ar": item.name_ar, "qty": str(need), "unit_cost": str(move.unit_cost),
+                                  **{k: v for k, v in track.items() if v}})
+                else:
+                    own = track
             if parts:
                 base = (ln.qty * p["factor"]).quantize(Decimal("0.001"), ROUND_HALF_UP)
                 cost = unit_cost(sum((Decimal(x["qty"]) * Decimal(x["unit_cost"]) for x in parts), ZERO) / base)
@@ -574,7 +580,8 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                 product=p.get("product"), package_plan=p.get("plan"), redeemed_package=p.get("package"),
                 staff_id=ln.staff_id, name_ar=p["name_ar"], name_en=p["name_en"], qty=ln.qty, unit_price=p["price"],
                 discount=p["disc"], line_total=p["total"], unit_cost=cost, unit_name=p.get("unit_name", ""), unit_factor=p.get("factor", 1),
-                price_rule=p.get("rule", {}), components=parts)
+                price_rule=p.get("rule", {}), components=parts, **own)
+            tracked.sold(pieces, line, today)
             if p["kind"] == "package":
                 plan = p["plan"]
                 CustomerPackage.objects.create(customer=customer, plan=plan, service=plan.service, sold_on_line=line,
@@ -639,10 +646,10 @@ def collect(inv: Invoice, payments: list[PaymentIn], *, user) -> list[Payment]:
 
 
 def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: PaymentIn | None, user) -> CreditNote:
-    """Return part or all of an invoice. lines: (invoice_line_id, amount[, restock_qty]).
+    """Return part or all of an invoice. lines: (invoice_line_id, amount[, restock_qty[, serials]]).
     Products may go back to stock at their original cost; commissions and earned points are reversed in proportion;
     a sold package can be returned only while unused."""
-    from apps.inventory.services import stock
+    from apps.inventory.services import stock, tracked
     from apps.loyalty.models import CustomerPackage
     from apps.loyalty.services import points as pts
     from apps.staff.services import commissions
@@ -665,7 +672,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
                 pkg = CustomerPackage.objects.select_for_update().get(sold_on_line=ln)
                 if pkg.sessions_left != pkg.sessions_total or amount != ln.line_total:
                     raise DomainError(code="package_already_used", message="A package can be returned in full only before any use")
-            planned.append((ln, amount, restock))
+            planned.append((ln, amount, restock, item[3] if len(item) > 3 else None))
             total += amount
         if not planned:
             raise DomainError(code="return_empty")
@@ -674,13 +681,18 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         cn = CreditNote.objects.create(invoice=inv, number=f"CN-{today.year}-{seq:06d}", reason=reason.strip(),
                                        total=money(total), business_date=today, issued_by=user, cash_session=_shift_of(inv.branch_id))
         cn_lines = []
-        for ln, amount, restock in planned:
+        for ln, amount, restock, serials in planned:
+            before = ln.credit_lines.aggregate(s=Sum("restock_qty"))["s"] or ZERO
             cn_lines.append(CreditNoteLine.objects.create(credit_note=cn, invoice_line=ln, amount=amount, restock_qty=restock))
-            back = ([(x["product_id"], Decimal(x["qty"]) * restock / ln.qty, Decimal(x["unit_cost"])) for x in ln.components] if ln.components
-                    else [(ln.product_id, restock * ln.unit_factor, ln.unit_cost)] if ln.kind == "product" and ln.product.stocked else [])
-            for product_id, qty, unit in back if restock else ():
-                stock.receive(branch_id=inv.branch_id, product_id=product_id, qty=qty.quantize(Decimal("0.001"), ROUND_HALF_UP), unit_cost=unit,
-                              kind="return", source=("pos.credit_note", cn.id), user=user, reason=reason)
+            back = ([(x["product_id"], Decimal(x["qty"]) / ln.qty, Decimal(x["unit_cost"]), x) for x in ln.components] if ln.components
+                    else [(ln.product_id, ln.unit_factor, ln.unit_cost, {"batches": ln.batches, "serials": ln.serials})]
+                    if ln.kind == "product" and ln.product.stocked else [])
+            for product_id, per_unit, unit, track in back if restock else ():
+                qty = (restock * per_unit).quantize(Decimal("0.001"), ROUND_HALF_UP)
+                stock.receive(branch_id=inv.branch_id, product_id=product_id, qty=qty, unit_cost=unit,
+                              kind="return", source=("pos.credit_note", cn.id), user=user, reason=reason,
+                              batches=tracked.batches_back(track.get("batches"), before * per_unit, qty),
+                              serials=tracked.serials_back(track.get("serials"), ln, qty, serials))
             if ln.kind == "package":
                 CustomerPackage.objects.filter(sold_on_line=ln).update(voided=True, sessions_left=0)
         ledger.post_credit_note(cn, inv, cn_lines, user)

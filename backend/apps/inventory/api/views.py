@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
+from apps.inventory.api.stock import BatchIn, batch_rows, warehouse_for
 from apps.inventory.models import GoodsReceipt, Product, StockLevel, StockMove, Supplier, SupplierBill
 from apps.inventory.services import products, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
@@ -19,13 +20,14 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "sku", "name_ar", "name_en", "kind", "unit", "sale_price", "open_price", "is_active", "stock"]
+        fields = ["id", "sku", "name_ar", "name_en", "kind", "unit", "sale_price", "open_price", "is_active", "track_batch", "track_expiry", "track_serial", "stock"]
+        read_only_fields = ["track_batch", "track_expiry", "track_serial"]
         validators = []
 
     def get_stock(self, obj) -> dict:
         """Quantity (and average cost for people allowed to see costs) at the requested branch."""
         branch_id = self.context.get("branch_id")
-        lvl = next((x for x in obj.levels.all() if x.branch_id == branch_id), None) if branch_id else None
+        lvl = next((x for x in obj.levels.all() if x.branch_id == branch_id and x.warehouse_id is None), None) if branch_id else None
         out = {"qty": str(lvl.qty if lvl else 0)}
         if self.context.get("show_cost"):
             out["avg_cost"] = str(lvl.avg_cost if lvl else 0)
@@ -102,14 +104,29 @@ class SuppliersView(TenantAPIView):
         return Response(SupplierSerializer(s.save()).data, status=status.HTTP_201_CREATED)
 
 
+class PieceIn(serializers.Serializer):
+    serial = serializers.CharField(max_length=60)
+    serial2 = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+
+    def to_internal_value(self, data):
+        return super().to_internal_value({"serial": data} if isinstance(data, str) else data)
+
+
+def _tracked(lines):
+    return [{**x, "batches": batch_rows(x["batches"])} for x in lines]
+
+
 class GrnLineIn(serializers.Serializer):
     product_id = serializers.IntegerField()
     qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
     unit_cost = serializers.DecimalField(max_digits=18, decimal_places=6, min_value=0)
+    batches = BatchIn(many=True, required=False, default=list)          # products tracked by batch
+    serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)   # products tracked piece by piece
 
 
 class GrnIn(serializers.Serializer):
     branch_id = serializers.IntegerField()
+    warehouse_id = serializers.IntegerField(required=False, allow_null=True)
     supplier_id = serializers.IntegerField()
     lines = GrnLineIn(many=True)
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
@@ -127,10 +144,13 @@ class PurchaseLineIn(serializers.Serializer):
     new_product = NewProductIn(required=False, allow_null=True)
     qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
     unit_cost = serializers.DecimalField(max_digits=18, decimal_places=6, min_value=0)
+    batches = BatchIn(many=True, required=False, default=list)
+    serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)
 
 
 class PurchaseIn(serializers.Serializer):
     branch_id = serializers.IntegerField()
+    warehouse_id = serializers.IntegerField(required=False, allow_null=True)
     supplier_id = serializers.IntegerField(required=False, allow_null=True)
     supplier_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     supplier_ref = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
@@ -182,8 +202,9 @@ class ReceiptsView(TenantAPIView):
         s = GrnIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        grn = purchasing.receive_goods(branch=branch_for(request, v["branch_id"]), supplier_id=v["supplier_id"], user=request.user,
-                                       notes=v["notes"], lines=[purchasing.ReceiptLineIn(**x) for x in v["lines"]])
+        branch = branch_for(request, v["branch_id"])
+        grn = purchasing.receive_goods(branch=branch, supplier_id=v["supplier_id"], user=request.user, warehouse=warehouse_for(branch, v.get("warehouse_id")),
+                                       notes=v["notes"], lines=[purchasing.ReceiptLineIn(**x) for x in _tracked(v["lines"])])
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
 
 
@@ -204,11 +225,12 @@ class PurchasesView(TenantAPIView):
         s = PurchaseIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
+        branch = branch_for(request, v["branch_id"])
         grn = purchasing.purchase(
-            branch=branch_for(request, v["branch_id"]), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
+            branch=branch, warehouse=warehouse_for(branch, v.get("warehouse_id")), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
             supplier_ref=v["supplier_ref"], pay=v["pay"], paid_amount=v.get("paid_amount"), reference=v["reference"], notes=v["notes"],
-            lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), qty=x["qty"], unit_cost=x["unit_cost"])
-                   for x in v["lines"]])
+            lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), qty=x["qty"], unit_cost=x["unit_cost"],
+                                             batches=x["batches"], serials=x["serials"]) for x in _tracked(v["lines"])])
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
 
 
@@ -261,7 +283,10 @@ class AdjustIn(serializers.Serializer):
     product_id = serializers.IntegerField()
     qty_delta = serializers.DecimalField(max_digits=12, decimal_places=3)
     reason = serializers.CharField(max_length=200)
-    cause = serializers.ChoiceField(choices=["count", "consumed", "damaged", "shrinkage"], default="count")
+    cause = serializers.ChoiceField(choices=["count", "consumed", "damaged", "shrinkage", "expired"], default="count")
+    warehouse_id = serializers.IntegerField(required=False, allow_null=True)
+    batches = BatchIn(many=True, required=False, default=list)
+    serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)
 
 
 class AdjustView(TenantAPIView):
@@ -274,9 +299,11 @@ class AdjustView(TenantAPIView):
         v = s.validated_data
         if v["qty_delta"] == 0:
             raise DomainError(code="stock_qty_invalid")
-        move = purchasing.adjust(branch=branch_for(request, v["branch_id"]), product_id=v["product_id"], qty_delta=v["qty_delta"], cause=v["cause"],
+        branch = branch_for(request, v["branch_id"])
+        pieces = v["serials"] if v["qty_delta"] > 0 else [x["serial"] for x in v["serials"]]
+        move = purchasing.adjust(branch=branch, warehouse=warehouse_for(branch, v.get("warehouse_id")), batches=batch_rows(v["batches"]) or None, serials=pieces, product_id=v["product_id"], qty_delta=v["qty_delta"], cause=v["cause"],
                                  reason=v["reason"], user=request.user)
-        lvl = StockLevel.objects.get(branch_id=move.branch_id, product_id=move.product_id)
+        lvl = StockLevel.objects.get(branch_id=move.branch_id, product_id=move.product_id, warehouse_id=move.warehouse_id)
         return Response({"qty": str(lvl.qty)}, status=status.HTTP_201_CREATED)
 
 
@@ -295,10 +322,10 @@ class MovesView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True), OpenApiParameter("product_id", int)], responses=dict)
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        qs = StockMove.objects.filter(branch=branch).select_related("product").order_by("-id")
+        qs = StockMove.objects.filter(branch=branch).select_related("product", "warehouse").order_by("-id")
         if request.query_params.get("product_id"):
             qs = qs.filter(product_id=request.query_params["product_id"])
         show_cost = request.membership.has_perm("report.view.cost_profit")
-        return Response([{"id": m.id, "product": m.product.name_ar, "kind": m.kind, "qty": str(m.qty), "reason": m.reason,
+        return Response([{"id": m.id, "product": m.product.name_ar, "kind": m.kind, "qty": str(m.qty), "place": m.warehouse.name if m.warehouse_id else "", "reason": m.reason,
                           "ref": m.source_type, "created_at": m.created_at, **({"value": str(m.value)} if show_cost else {})}
                          for m in qs[:200]])

@@ -487,7 +487,46 @@
     "store_credit_offline": "Store credit needs an internet connection",
     "store_credit_needs_customer": "Choose the customer first to use store credit",
     "store_credit_not_enough": "The customer's store credit is not enough",
-    "exchange_other_entity": "Exchange in a branch of the same legal entity"
+    "exchange_other_entity": "Exchange in a branch of the same legal entity",
+    "batch_dates_invalid": "The production date must be before the expiry date",
+    "batch_expiry_differs": "This batch is already recorded with another expiry date",
+    "batch_insufficient": "The batch does not have enough stock",
+    "batch_qty_mismatch": "The batch quantities do not add up to the quantity",
+    "batch_required": "Enter the batch number for {{product}}",
+    "batch_unknown": "Batch not found",
+    "claim_outcome_needed": "Choose the outcome before closing the claim",
+    "claim_replacement_needed": "Enter the serial number of the replacement",
+    "count_empty": "There is nothing to count in this selection",
+    "count_not_yours": "This count is assigned to other people",
+    "count_out_of_scope": "{{product}} is not part of this count",
+    "count_price_label": "This scale label carries a price; type the weight instead",
+    "expiry_required": "Enter the expiry date for {{product}}",
+    "member_unknown": "Team member not found",
+    "not_tracked": "This product is not tracked this way",
+    "serial_counted": "This serial number was already counted",
+    "serial_exists": "Serial number {{serial}} is already recorded",
+    "serial_invalid": "Invalid serial number: {{serial}}",
+    "imei_invalid": "Invalid IMEI: {{serial}}",
+    "serial_not_here": "Piece {{serial}} is not at this location",
+    "serial_not_sold": "This piece has not been sold",
+    "serial_scan_needed": "Count {{product}} by scanning each serial number",
+    "serial_sold": "Piece {{serial}} is already sold",
+    "serial_unknown": "Serial number {{serial}} was not found",
+    "serials_required": "Choose the serial numbers for {{product}}: {{qty}} needed, {{given}} given",
+    "serials_too_many": "More serial numbers than pieces without one",
+    "stock_expired": "The remaining stock of {{product}} is expired or on hold",
+    "transfer_difference_open": "Say what happened to every missing item",
+    "transfer_line_unknown": "This item is not on the transfer",
+    "transfer_more_than_sent": "More received than was sent",
+    "transfer_other_entity": "The branches belong to different companies; record it as a sale and a purchase",
+    "transfer_same_place": "Both places are the same",
+    "warehouse_in_use": "The warehouse has an open transfer or count",
+    "warehouse_not_empty": "The warehouse still holds stock; move it first",
+    "warehouse_unknown": "Warehouse not found or inactive",
+    "transfer_wrong_status": "The transfer has moved on; refresh the page",
+    "count_wrong_status": "This count is no longer in that state",
+    "claim_open": "This piece already has an open claim",
+    "claim_closed": "This claim is closed"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -987,7 +1026,10 @@
       "sale": "Sale",
       "return": "Return",
       "adjust": "Adjustment",
-      "consume": "Consumption"
+      "consume": "Consumption",
+      "transfer": "Transfer",
+      "damage": "Damage",
+      "expiry": "Expiry"
     },
     "addProduct": "New product",
     "addSupplier": "New supplier",
@@ -1022,7 +1064,8 @@
       "count": "Count difference",
       "consumed": "Supplies used",
       "damaged": "Damaged",
-      "shrinkage": "Shrinkage / lost"
+      "shrinkage": "Shrinkage / lost",
+      "expired": "Expired"
     },
     "billDiff": "The bill differs from the receipt by {{v}}.",
     "acceptDiff": "Accept the difference (accountant)",
@@ -1930,7 +1973,11 @@
     "g_stock": "Stock and marketing",
     "g_money": "Reports and commissions",
     "g_acc": "Accounting",
-    "g_admin": "Administration"
+    "g_admin": "Administration",
+    "inventory_transfer": "Move stock and request transfers",
+    "inventory_transfer_approve": "Approve transfers and settle differences",
+    "inventory_count": "Count stock",
+    "inventory_count_approve": "Approve counts and correct stock"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -2485,7 +2532,15 @@
       "number_invalid": "The number is not valid",
       "price_missing": "Price is missing",
       "stock_already_moved": "The product already has stock moves, use a stock count",
-      "tracked_product": "The product has serials or expiry dates, add it by receiving"
+      "tracked_product": "This product is tracked: fill in the batch or serial number column",
+      "date_invalid": "The date is not valid",
+      "serial_exists": "Serial number is already recorded",
+      "serials_required": "Choose the serial numbers for",
+      "batch_required": "Enter the batch number for",
+      "expiry_required": "Enter the expiry date for",
+      "batch_expiry_differs": "This batch is already recorded with another expiry date",
+      "serial_invalid": "Invalid serial number",
+      "imei_invalid": "Invalid IMEI"
     }
   },
   "till": {
@@ -2595,6 +2650,243 @@
       "expired": "Expired"
     },
     "giftReceipt": "Gift receipt",
-    "lineTotal": "Total"
+    "lineTotal": "Total",
+    "pickPieces": "Choose the piece",
+    "useThem": "Done",
+    "piecesFirst": "Choose the serial numbers before taking payment"
+  },
+  "stk": {
+    "title": "Stock control",
+    "sub": "Balances, transfers, counts, expiry and warranty",
+    "tab": {
+      "levels": "Balances",
+      "transfers": "Transfers",
+      "counts": "Counts",
+      "batches": "Batches and expiry",
+      "serials": "Serial numbers",
+      "warranty": "Warranty",
+      "places": "Warehouses and shelves"
+    },
+    "alert": {
+      "expired": "{{n}} expired batches",
+      "near": "{{n}} batches expire within 30 days",
+      "held": "{{n}} batches on hold"
+    },
+    "pick": "Search by name or scan a barcode",
+    "floor": "Shop floor",
+    "floorHelp": "What the till sells from",
+    "place": "Place",
+    "allPlaces": "All places",
+    "onHand": "On hand",
+    "reserved": "Reserved",
+    "available": "Available",
+    "value": "Value",
+    "low": "{{n}} products at reorder level",
+    "move": "Move stock",
+    "moveNow": "Move now",
+    "moveHelp": "An immediate move inside this branch. The stock value does not change.",
+    "needWarehouse": "Add a warehouse first",
+    "from": "From",
+    "to": "To",
+    "dir": {
+      "out": "Take out",
+      "in": "Add"
+    },
+    "warehouses": "Warehouses",
+    "warehousesHelp": "Each warehouse has its own balance. The till sells from the shop floor only.",
+    "addWarehouse": "New warehouse",
+    "name": "Name",
+    "code": "Code",
+    "k": {
+      "floor": "Shop floor",
+      "storage": "Storage",
+      "central": "Central",
+      "damaged": "Damaged",
+      "quarantine": "Quarantine",
+      "transit": "In transit"
+    },
+    "kh": {
+      "storage": "Good stock, ready to move to the shop floor",
+      "central": "Supplies the other branches",
+      "damaged": "Not counted as available or towards the reorder level",
+      "quarantine": "Waiting for a check or a decision"
+    },
+    "shelves": "Shelves",
+    "shelvesHelp": "Where each product lives, for finding it and counting by shelf.",
+    "addShelf": "New shelf",
+    "deleteShelf": "Delete shelf",
+    "shelfProduct": "Add a product to this shelf",
+    "newTransfer": "Request a transfer",
+    "transferHelp": "It is requested, approved and reserved, then sent and received.",
+    "sendRequest": "Send request",
+    "requested": "{{n}} created",
+    "ts": {
+      "open": "Open",
+      "requested": "Requested",
+      "approved": "Approved",
+      "sent": "Sent",
+      "review": "Difference",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "st": {
+      "requested": "Requested",
+      "approved": "Approved",
+      "sent": "Sent",
+      "received": "Received",
+      "closed": "Closed"
+    },
+    "asked": "Asked",
+    "arrived": "Arrived",
+    "lost": "Lost",
+    "found": "Arrived after all",
+    "returned": "Back at sender",
+    "missing": "{{n}} missing",
+    "do": {
+      "approve": "Approve and reserve",
+      "send": "Send the goods",
+      "receive": "Receive",
+      "settle": "Settle the difference"
+    },
+    "doHelp": {
+      "approve": "The approved quantity is reserved at the sender and cannot be sold.",
+      "send": "Enter what was really loaded.",
+      "receive": "Enter what really arrived. Anything missing goes to review.",
+      "settle": "Split what is missing: arrived after all, back at the sender, or lost (recorded as a loss)."
+    },
+    "cancelTransfer": "Cancel transfer",
+    "serials": "Serial numbers",
+    "serial": "Serial number",
+    "scanSerial": "Scan a serial number",
+    "pickSerial": "Pick from stock ({{n}})",
+    "batchNo": "Batch number",
+    "expiry": "Expiry date",
+    "made": "Production date",
+    "moreBatches": "Another batch",
+    "whichBatch": "From which batch?",
+    "autoBatch": "Leave empty to take the nearest expiry first",
+    "expired": "Expired",
+    "daysLeft": "{{n}} days",
+    "receiveInto": "Receive into",
+    "newCount": "New count",
+    "startCount": "Start counting",
+    "scope": "Scope",
+    "progress": "Progress",
+    "startedBy": "Started by",
+    "sc": {
+      "full": "Everything",
+      "category": "Chosen categories",
+      "location": "Chosen shelves",
+      "products": "Chosen products",
+      "cycle": "Cycle count"
+    },
+    "sch": {
+      "full": "Everything with stock at this place",
+      "category": "Products in the chosen categories",
+      "location": "Products placed on the chosen shelves",
+      "products": "Add the products one by one",
+      "cycle": "The products counted longest ago, chosen for you"
+    },
+    "howMany": "How many products?",
+    "blind": "Blind count",
+    "blindHelp": "People counting do not see the recorded quantity",
+    "whoCounts": "Who counts? (everyone if none chosen)",
+    "cs": {
+      "open": "Open",
+      "all": "All",
+      "counting": "Counting",
+      "review": "Review",
+      "approved": "Approved",
+      "cancelled": "Cancelled"
+    },
+    "back": "Back",
+    "diffs": "{{n}} differences",
+    "submitCount": "Hand in",
+    "recount": "Recount {{n}}",
+    "recountOne": "Recount",
+    "approveCount": "Approve and correct stock",
+    "cancelCount": "Cancel count",
+    "scanCount": "Scan a barcode or serial number",
+    "countHelp": "Each scan adds to what was counted. To correct a mistake, enter a negative quantity.",
+    "waiting": "Sending {{n}}",
+    "waitingOffline": "{{n}} scans are kept on this device, waiting for a connection",
+    "retry": "Try again",
+    "view": {
+      "counted": "Counted",
+      "left": "Not yet",
+      "differences": "Differences",
+      "all": "All"
+    },
+    "counted": "Counted",
+    "expected": "Recorded",
+    "difference": "Difference",
+    "round": "Round {{n}}",
+    "moved": "Moved during the count",
+    "typeQty": "Type quantity",
+    "addQty": "Add",
+    "addQtyHelp": "{{n}} counted so far. This is added to it.",
+    "approveHelp": "Stock will be corrected for {{n}} differences with recorded adjustments. Sales made during the count are allowed for.",
+    "zeroRest": "Treat {{n}} uncounted products as zero",
+    "zeroHelp": "Otherwise their stock stays as it is",
+    "bs": {
+      "stock": "In stock",
+      "near": "Expiring soon",
+      "expired": "Expired",
+      "held": "On hold",
+      "all": "All"
+    },
+    "within": "Within",
+    "findBatch": "Batch number or product",
+    "hold": {
+      "active": "Active",
+      "blocked": "Blocked",
+      "recalled": "Recalled"
+    },
+    "setHold": {
+      "active": "Release for sale",
+      "blocked": "Block",
+      "recalled": "Recall"
+    },
+    "holdHelp": {
+      "active": "The batch can be sold again in every branch.",
+      "blocked": "It stops being sold at once in every branch.",
+      "recalled": "It stops being sold at once; the buyers are listed below."
+    },
+    "noneLeft": "None left",
+    "soldOn": "Sold on {{n}} invoices",
+    "history": "History",
+    "assign": {
+      "batch": "Name a batch for existing stock",
+      "serial": "Record numbers for existing stock"
+    },
+    "assignHelp": "For stock that was here before tracking began. The balance does not change.",
+    "findSerial": "Serial number, IMEI or product",
+    "ps": {
+      "in_stock": "In stock",
+      "sold": "Sold",
+      "out": "Out"
+    },
+    "warrantyTo": "Warranty until",
+    "ended": "Ended",
+    "inWarranty": "Under warranty until {{d}}",
+    "outWarranty": "Warranty ended on {{d}}",
+    "newClaim": "Warranty claim",
+    "claimDone": "{{n}} recorded",
+    "problem": "Problem",
+    "wc": {
+      "open": "Received",
+      "repair": "In repair",
+      "done": "Closed"
+    },
+    "outcome": "Outcome",
+    "wo": {
+      "repaired": "Repaired",
+      "replaced": "Replaced",
+      "refunded": "Refunded",
+      "rejected": "Rejected"
+    },
+    "replacement": "Replacement piece",
+    "replacementHelp": "It leaves stock as a loss and keeps the same warranty end.",
+    "whichPieces": "Pieces going back to stock"
   }
 }

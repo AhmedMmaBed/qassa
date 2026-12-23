@@ -11,7 +11,7 @@ A computed price never goes below the product's minimum. Issued invoices keep th
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.core.money import money
 from apps.features.services.resolve import resolve
@@ -80,7 +80,7 @@ class Pricer:
         return Price(money(p.sale_price * factor), {"rule": "product_price"})
 
     def _cost(self, p) -> Decimal | None:
-        avg = StockLevel.objects.filter(branch=self.branch, product=p, avg_cost__gt=0).values_list("avg_cost", flat=True).first()
+        avg = StockLevel.objects.filter(branch=self.branch, product=p, avg_cost__gt=0).order_by(F("warehouse_id").asc(nulls_first=True)).values_list("avg_cost", flat=True).first()
         return avg if avg is not None else p.purchase_price
 
     def price(self, p: Product, qty=Decimal("1"), unit: ProductUnit | None = None) -> Price:
