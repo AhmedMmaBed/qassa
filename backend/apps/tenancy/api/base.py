@@ -41,11 +41,12 @@ class TenantAPIView(APIView):
             raise PermissionDenied("Tenant is suspended")
         if request.method in WRITE_METHODS and not tenant.writable:
             raise PermissionDenied("Tenant is read-only")
+        if pin:   # signed in with a PIN at a till: that branch only, whatever the member's wider access; before the permission check,
+            # because a manager's PIN session has fewer permissions
+            membership.pin_branch_id = pin["branch"]
         perm = self.required_permissions.get(request.method)
         if perm and not membership.has_perm(perm):
             raise PermissionDenied(f"Missing permission: {perm}")
-        if pin:   # signed in with a PIN at a till: that branch only, whatever the member's wider access
-            membership.pin_branch_id = pin["branch"]
         request.tenant_id = tenant.id
         request.membership = membership
         request.support_access = support

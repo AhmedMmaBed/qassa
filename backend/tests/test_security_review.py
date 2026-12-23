@@ -1,4 +1,4 @@
-"""Fixes from the security review: PIN sessions are pinned to their salon and branch, managers can't use a PIN,
+"""Fixes from the security review: PIN sessions are pinned to their salon and branch, a manager's PIN only runs the till,
 no one hands out more than they have, branch checks on supplier bills, CSV formulas, receipt templates, admin hidden."""
 from django.test import override_settings
 from django.urls import clear_url_caches
@@ -39,11 +39,28 @@ def test_pin_session_stays_in_its_salon_and_branch(company_a, company_b):
     assert dev.get("/api/v1/pos/sessions", {"branch_id": company_b[2]["HAW"].id}).status_code == 403    # not the other salon
 
 
-def test_managers_cannot_use_a_pin(company_a):
-    t = company_a[0]
+def test_a_managers_pin_only_runs_the_till(company_a):
+    t, _, branches = company_a
     owner = Membership.objects.get(tenant=t, role__key="owner").user
-    r = client_for(owner, t).post("/api/v1/auth/pin", {"pin": "1234"}, format="json")
-    assert r.status_code == 400 and r.json()["error"]["code"] == "pin_not_for_managers"
+    owner.full_name = owner.email.split("@")[0]   # how _pin_in finds the person in the tablet's list
+    owner.save(update_fields=["full_name"])
+    full = client_for(owner, t)
+    assert full.post("/api/v1/auth/pin", {"pin": "4826"}, format="json").status_code == 200
+    dev = _till(company_a)
+    r, _ = _pin_in(dev, owner.email, "4826")
+    assert r.status_code == 200, r.content
+    m = r.json()["memberships"][0]
+    assert {"pos.sell", "pos.return", "inventory.purchase"} <= set(m["permissions"])
+    assert m["branch_ids"] == [branches["HAW"].id] and m["all_branches"] is False
+    assert not {"org.manage", "users.manage", "accounting.view", "catalog.price.change", "audit.view", "data.export"} & set(m["permissions"])
+    dev.credentials(HTTP_X_TENANT=str(t.id))
+    assert dev.get("/api/v1/pos/sessions", {"branch_id": branches["HAW"].id}).status_code == 200
+    # the server refuses the rest, whatever the screen shows; the same person with the password is allowed
+    for path in ("/api/v1/users", "/api/v1/roles", "/api/v1/accounting/accounts"):
+        assert dev.get(path).status_code == 403, path
+        assert full.get(path).status_code == 200, path
+    new = {"email": "x@sec.test", "full_name": "x", "role": "owner", "all_branches": True, "password": "Strong-Pass-2026!"}
+    assert dev.post("/api/v1/users", new, format="json").status_code == 403
 
 
 def test_pin_lock_grows_and_pin_is_cleared(company_a):
