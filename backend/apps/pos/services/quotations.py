@@ -9,7 +9,6 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money, qty_text
 from apps.core.services.infra import next_number
-from apps.customers.models import Customer
 from apps.pos.models import Quotation
 
 
@@ -22,7 +21,7 @@ def create(data, *, valid_days: int, customer_name: str, user, membership) -> Qu
     today = business_date()
     customer = None
     if data.customer_id:
-        customer = Customer.objects.filter(id=data.customer_id).first() or sales._raise("customer_unknown")
+        customer = sales._customer(data.customer_id) or sales._raise("customer_unknown")
     with transaction.atomic():
         planned = sales._plan_lines(data, data.branch, today, customer, need_stock=False)
         by = data.approver or (membership if membership.has_perm("pos.discount.override") else None)

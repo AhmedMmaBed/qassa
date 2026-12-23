@@ -7,6 +7,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError, type Customer, type Invoice, type Quote, type Wallet } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { cardBody, cardReady, checkCard, InvoiceCards, NewCardDialog, type NewCard } from '../crm/GiftCards'
+import { useDebounced } from '../till/useDebounced'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Pop, PopStack, useToast } from '../components/ui'
@@ -25,12 +27,6 @@ import type { Quotation } from './Quotations'
 
 const NEEDS_BOSS = ['discount_over_limit', 'price_override_forbidden', 'price_below_minimum']
 const cashOnly = (): Payment[] => [{ key: 'first', method: 'cash', amount: null, reference: '' }]
-
-function useDebounced<T>(value: T, ms: number) {
-  const [v, setV] = useState(value)
-  useEffect(() => { const h = setTimeout(() => setV(value), ms); return () => clearTimeout(h) }, [value, ms])
-  return v
-}
 
 /** A short sound, so the cashier hears a bad scan without looking up. */
 function beep(good: boolean) {
@@ -59,6 +55,11 @@ export default function RetailPOS() {
 
   const [lines, setLines] = useState<CartLine[]>([])
   const [customer, setCustomer] = useState<Customer | null>(null)
+  const [cards, setCards] = useState<NewCard[]>([])            // gift cards being sold; never kept on the device
+  const [newCard, setNewCard] = useState(false)
+  const [sold, setSold] = useState<number | null>(null)         // the invoice whose new cards are to be handed over
+  const [giftErr, setGiftErr] = useState<unknown>(null)
+  const [giftLeft, setGiftLeft] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [coupon, setCoupon] = useState('')
   const [points, setPoints] = useState('')
@@ -144,10 +145,10 @@ export default function RetailPOS() {
 
   // ---- money
   const cartBody = quoteDoc ? { branch_id: branch?.id, customer_id: customer?.id ?? null, lines: Object.entries(quotePieces).map(([id, serials]) => ({ product_id: Number(id), qty: '1', serials })), quotation_id: quoteDoc.id }
-    : { branch_id: branch?.id, customer_id: customer?.id ?? exchange?.invoice.customer ?? null, coupon_code: coupon.trim(), redeem_points: Number(points) || 0, lines: lines.map(lineBody) }
+    : { branch_id: branch?.id, customer_id: customer?.id ?? exchange?.invoice.customer ?? null, coupon_code: coupon.trim(), redeem_points: Number(points) || 0, lines: [...lines.map(lineBody), ...cards.map(cardBody)] }
   const bodyKey = JSON.stringify(cartBody)
   const asked = useDebounced(bodyKey, 150)
-  const ready = !!quoteDoc || (lines.length > 0 && lines.every(lineReady))
+  const ready = !!quoteDoc || (lines.length + cards.length > 0 && lines.every(lineReady) && cards.every(cardReady))
   const quote = useQuery({ queryKey: ['quote', asked], enabled: !!branch && ready && asked === bodyKey, retry: false, placeholderData: (d) => d,
     queryFn: () => api<Quote>('/pos/quote', { method: 'POST', body: JSON.parse(asked) }) })
   const fresh = ready && asked === bodyKey && !!quote.data && !quote.isFetching && !quote.error
@@ -159,18 +160,19 @@ export default function RetailPOS() {
   const rows = settle(pays, due)
   const cashDue = rows.filter((p) => p.method === 'cash').reduce((a, p) => a + p.fils, 0n)
   const back = tendered ? safeFils(tendered) - cashDue : null
-  const refNeeded = (m: string) => m === 'transfer' || (m === 'knet' && settings?.knet_reference !== false) || ownMethods.some((x) => m === `custom:${x.id}` && x.needs_reference)
+  const refNeeded = (m: string) => m === 'transfer' || m === 'gift' || (m === 'knet' && settings?.knet_reference !== false) || ownMethods.some((x) => m === `custom:${x.id}` && x.needs_reference)
   const wallet = useQuery({ queryKey: ['wallet', customer?.id], enabled: !!customer, queryFn: () => api<Wallet>(`/customers/${customer!.id}/wallet`) })
   const store = useQuery({ queryKey: ['store-credit', customer?.id, branch?.id], enabled: !!customer && !!branch && has('store_credit') && can('customers.view'),
     queryFn: () => api<{ balance: string }>(`/customers/${customer!.id}/store-credit?branch_id=${branch!.id}`) })
   const credit = toFils(store.data?.balance ?? '0')
+  const account = useQuery({ queryKey: ['account', customer?.id], enabled: !!customer && has('credit_limits') && can('customers.view'), queryFn: () => api<{ owed: string; left: string | null }>(`/customers/${customer!.id}/account`) })
 
   const reset = useCallback(() => {
-    setLines([]); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
+    setLines([]); setCards([]); setGiftErr(null); setGiftLeft(null); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
     setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
   }, [])
-  const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations']]
-  const sale = useSave<Invoice>(refresh, (inv) => { setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
+  const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
+  const sale = useSave<Invoice>(refresh, (inv) => { if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
   const hold = useSave<unknown>([['held']], () => { toast(t('till.heldDone')); reset() })
   const saveQuote = useSave<Quotation>([['quotations']], (d) => { toast(t('till.quoteDone', { n: d.number })); reset(); nav('/quotations', { state: { open: d.id } }) })
   const bossNeeded = [sale.error, saveQuote.error].some((e) => e instanceof ApiError && NEEDS_BOSS.includes(e.code)) && !can('pos.discount.override')
@@ -196,16 +198,28 @@ export default function RetailPOS() {
   const lineTotals = (l: CartLine[]) => l.map((x) => `${nameOf(x.product, lang)} × ${x.qty}`)
   const report = (kind: 'line' | 'cart', items: CartLine[]) => { if (items.length) api('/pos/voids', { method: 'POST', body: { branch_id: branch!.id, kind, items: lineTotals(items).slice(0, 100), total: kind === 'cart' ? q?.total ?? '0' : '0' } }).catch(() => undefined) }
   const remove = (l: CartLine) => { report('line', [l]); change((all) => all.filter((x) => x.key !== l.key)) }
-  const clear = () => { if (!lines.length && !quoteDoc && !exchange) return; report('cart', lines); reset() }
+  const clear = () => { if (!lines.length && !cards.length && !quoteDoc && !exchange) return; report('cart', lines); reset() }
   const set = (k: string, p: Partial<CartLine>) => change((all) => all.map((l) => (l.key === k ? { ...l, ...p } : l)))
   const one = (method: string) => { setPays([{ key: crypto.randomUUID(), method, amount: null, reference: '' }]); setTendered('') }
   const split = pays.length > 1
+  // what the card holds decides how much of the bill it pays; the rest stays for another method
+  const takeCard = async (code: string) => {
+    setGiftErr(null); setGiftLeft(null)
+    try {
+      const c = await checkCard(code)
+      if (c.status !== 'active') throw new ApiError(422, 'gift_card_not_active', '')
+      if (c.expired) throw new ApiError(422, 'gift_card_expired', '', { on: c.expires_on })
+      setGiftLeft(c.balance)
+      const has_ = toFils(c.balance), row = rows.find((p) => p.method === 'gift')
+      if (row && has_ < row.fils) setPays([...pays.filter((p) => p.method !== 'gift' && p.amount !== null), { ...row, reference: code, amount: c.balance }, { key: crypto.randomUUID(), method: 'cash', amount: null, reference: '' }])
+    } catch (e) { setGiftErr(e) }
+  }
 
   const acts: Record<Action, () => void> = {
     scan: () => { scanRef.current?.focus(); scanRef.current?.select() }, customer: () => document.getElementById('till-customer')?.focus(),
-    hold: () => { if (has('held_sales') && lines.length && !quoteDoc && !exchange) setWin('hold') }, held: () => { if (has('held_sales')) setWin('held') }, invoices: () => { if (can('pos.invoices.view')) setWin('invoices') },
+    hold: () => { if (has('held_sales') && lines.length && !cards.length && !quoteDoc && !exchange) setWin('hold') }, held: () => { if (has('held_sales')) setWin('held') }, invoices: () => { if (can('pos.invoices.view')) setWin('invoices') },
     cash: () => one('cash'), knet: () => one('knet'), pay: checkout, removeLast: () => { if (!locked && lines.length) remove(lines[lines.length - 1]) }, clear }
-  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(win || receipt || model || exchangeFrom || pieces) }
+  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(win || receipt || sold || newCard || model || exchangeFrom || pieces) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const { acts: a, keys: k, busy } = latest.current
@@ -225,7 +239,7 @@ export default function RetailPOS() {
   const sellUnits = (l: CartLine) => l.product.units.filter((u) => u.for_sale || u.id === l.unit_id)
   const mayDiscount = can('pos.discount.line') || can('pos.discount.override')
   const methods: [string, string][] = [['cash', t('pos.m.cash')], ['knet', t('pos.m.knet')], ['transfer', t('pos.m.transfer')], ...ownMethods.map((m): [string, string] => [`custom:${m.id}`, (lang === 'en' && m.name_en) || m.name_ar]),
-    ...(credit > 0n ? [['store', `${t('pos.m.store')} (${formatKWD(credit, lang)})`] as [string, string]] : []), ...(can('pos.credit_sale') ? [['credit', t('pos.m.credit')] as [string, string]] : [])]
+    ...(credit > 0n ? [['store', `${t('pos.m.store')} (${formatKWD(credit, lang)})`] as [string, string]] : []), ...(has('gift_cards') && cards.length === 0 ? [['gift', t('pos.m.gift')] as [string, string]] : []), ...(can('pos.credit_sale') && cards.length === 0 ? [['credit', t('pos.m.credit')] as [string, string]] : [])]
 
   const scanBox = <div className="scanbox"><Icon name="search" /><input ref={scanRef} id="till-scan" className="input" autoFocus autoComplete="off" disabled={locked} placeholder={t('till.scan')} aria-label={t('till.scan')} value={text}
     onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(text) } if (e.key === 'Escape') setText('') }} /></div>
@@ -234,7 +248,7 @@ export default function RetailPOS() {
     <tbody>{quoteDoc && quoteDoc.lines.map((l, i) => <tr key={i}><td><b>{nameOf(l, lang)}</b>{(needsPieces || quotePieces[l.product_id]) && <div><button type="button" className={`pill ${quotePieces[l.product_id] ? 'info' : 'bad'}`} onClick={() => setPieces(`q${l.product_id}`)}>{quotePieces[l.product_id] ? <bdi>{quotePieces[l.product_id].join(', ')}</bdi> : t('till.pickPieces')}</button></div>}</td><td><bdi>{l.qty}</bdi> {l.unit_name}</td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.total, lang)}</td><td /></tr>)}
       {!quoteDoc && lines.map((l, i) => { const r = fresh ? q!.lines[i] : undefined; const promo = r?.rule?.rule; return <tr key={l.key}>
         <td><b>{nameOf(l.product, lang)}</b><div className="cap muted"><bdi>{l.product.sku}</bdi>{l.product.stocked && l.product.stock !== null && <> · {t('till.inStock', { n: l.product.stock })}</>}
-          {promo && !['override', 'open_price', 'product_price'].includes(promo) && <> · <span className="pill info">{t('till.specialPrice')}</span></>}{r?.needs_approval && !can('pos.discount.override') && !approval && <> · <span className="pill warn">{t('till.needsApproval')}</span></>}</div>
+          {promo && !['override', 'open_price', 'product_price'].includes(promo) && <> · <span className="pill info">{t('till.specialPrice')}</span></>}{r?.offers?.map((o) => <span key={o.id}> · <span className="pill good" style={{ whiteSpace: 'normal' }}>{nameOf(o, lang)} -{formatKWD(o.amount, lang)}</span></span>)}{r?.needs_approval && !can('pos.discount.override') && !approval && <> · <span className="pill warn">{t('till.needsApproval')}</span></>}</div>
           {(l.product.track_serial || (l.product.type === 'bundle' && (needsPieces || !!l.serials?.length))) && <button type="button" className={`pill ${piecesMissing(l) > 0 || (l.product.type === 'bundle' && !l.serials?.length) ? 'bad' : 'info'}`} onClick={() => setPieces(l.key)}>{l.serials?.length ? <bdi>{l.serials.join(', ')}</bdi> : t('till.pickPieces')}</button>}</td>
         <td><div className="qty"><button type="button" aria-label="-" disabled={!!l.barcode || (l.product.track_serial && !l.unit_id)} onClick={() => safeFils(l.qty) > 1000n ? set(l.key, { qty: trimQty(fromFils(safeFils(l.qty) - 1000n)) }) : remove(l)}>−</button>
           <input className="input" dir="ltr" inputMode="decimal" aria-label={t('pos.qty')} readOnly={!!l.barcode || (l.product.track_serial && !l.unit_id)} value={l.qty} aria-invalid={!goodQty(l.qty, 3)} onFocus={(e) => e.target.select()} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d.]/g, '') })}
@@ -249,7 +263,9 @@ export default function RetailPOS() {
         {mayDiscount && <td className="n"><input className="input mini" dir="ltr" inputMode="decimal" placeholder="0" aria-label={t('pos.discount')} value={l.discount} onChange={(e) => set(l.key, { discount: e.target.value.replace(/[^\d.]/g, '') })} /></td>}
         <td className="n money"><b>{r ? formatKWD(r.total, lang) : '…'}</b></td>
         <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => remove(l)}><Icon name="close" /></button></td></tr> })}
-      {!quoteDoc && lines.length === 0 && <tr><td colSpan={6} className="empty">{t('till.empty')}</td></tr>}</tbody></table></div>
+      {!quoteDoc && cards.map((c) => <tr key={c.key}><td><b>{t('gift.card')}</b><div className="cap muted">{c.recipient}{c.code && <> <bdi dir="ltr">****{c.code.slice(-4)}</bdi></>}</div></td><td>1</td><td className="n money">{formatKWD(c.amount, lang)}</td>{mayDiscount && <td />}<td className="n money"><b>{formatKWD(c.amount, lang)}</b></td>
+        <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => { setCards(cards.filter((x) => x !== c)); setKey(crypto.randomUUID()) }}><Icon name="close" /></button></td></tr>)}
+      {!quoteDoc && lines.length + cards.length === 0 && <tr><td colSpan={6} className="empty">{t('till.empty')}</td></tr>}</tbody></table></div>
 
   const tile = (p: RProduct) => { const none = p.stocked && p.type !== 'variable' && Number(p.stock ?? 0) <= 0; return <button type="button" key={p.id} className="item" disabled={none || locked} onClick={() => pick(p)}>
     {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <span className="ic"><Icon name="box" /></span>}<b>{nameOf(p, lang)}</b>
@@ -261,6 +277,7 @@ export default function RetailPOS() {
       <RegisterPicker />
       {has('held_sales') && <HeldButton branch={branch.id} onClick={() => setWin('held')} label={t('till.held')} />}
       {can('pos.invoices.view') && <button className="btn" onClick={() => setWin('invoices')}><Icon name="receipt" />{t('till.invoices')}</button>}
+      {has('gift_cards') && !locked && !exchange && <button className="btn" onClick={() => setNewCard(true)}><Icon name="gift" />{t('gift.sellShort')}</button>}
       {has('quotations') && <Link className="btn" to="/quotations"><Icon name="file" />{t('till.quotations')}</Link>}
       <button className="btn ghost" aria-label={t('till.keys')} title={t('till.keys')} onClick={() => setWin('keys')}><Icon name="settings" /></button>
     </Head>
@@ -288,7 +305,8 @@ export default function RetailPOS() {
       <div className="card cart">
         <div className="row sb"><h2>{t('pos.invoice')}{lines.length > 0 && <span className="cap muted"> · {t('till.items', { n: lines.length })}</span>}</h2><button className="btn ghost sm danger" onClick={clear}>{t('pos.clear')}</button></div>
         <CustomerBox customer={customer} inputId="till-customer" onChange={(c) => { setCustomer(c); setPoints(''); setKey(crypto.randomUUID()); if (!c) setPays((x) => x.filter((p) => p.method !== 'store').length ? x.filter((p) => p.method !== 'store') : cashOnly()) }}>
-          <div className="cap muted">{(wallet.data?.points ?? 0) > 0 && <>⭐ <bdi>{wallet.data!.points}</bdi> {t('pos.pointsUnit')}</>}{credit > 0n && <> · {t('pos.m.store')} {formatKWD(credit, lang)}</>}</div></CustomerBox>
+          <div className="cap muted">{[(wallet.data?.points ?? 0) > 0 && `⭐ ${wallet.data!.points} ${t('pos.pointsUnit')}`, credit > 0n && `${t('pos.m.store')} ${formatKWD(credit, lang)}`, account.data && toFils(account.data.owed) > 0n && `${t('crm.owes')} ${formatKWD(account.data.owed, lang)}`,
+            account.data?.left != null && `${t('crm.left')} ${formatKWD(account.data.left, lang)}`].filter(Boolean).join(' · ')}</div></CustomerBox>
         {tiles && cart}
         {!locked && has('product_catalogue') && <details><summary className="small muted">{t('till.moreOptions')}</summary><div className="two" style={{ marginTop: 8 }}>
           <input className="input" dir="ltr" placeholder={t('pos.coupon')} aria-label={t('pos.coupon')} style={{ textTransform: 'uppercase' }} value={coupon} onChange={(e) => setCoupon(e.target.value)} />
@@ -297,6 +315,7 @@ export default function RetailPOS() {
         <ErrorText error={ready ? quote.error : null} />
         {q && toFils(q.discount_total) > 0n && <><div className="tot"><span className="muted">{t('pos.subtotal')}</span><span className="money">{formatKWD(q.subtotal, lang)}</span></div>
           <div className="tot"><span className="muted">{t('pos.discount')}</span><span className="money">-{formatKWD(q.discount_total, lang)}</span></div></>}
+        {q?.offers?.map((o) => <div className="cap muted" key={o.id}><Icon name="tag" /> {nameOf(o, lang)}: <span className="money">{formatKWD(o.amount, lang)}</span></div>)}
         {exchange && <div className="tot"><span className="muted">{t('till.worth')}</span><span className="money">-{formatKWD(worth, lang)}</span></div>}
         <div className="tot big" aria-live="polite"><span>{giveBack > 0n && q ? t('till.giveBack') : t('pos.total')}</span><span className="money">{q ? formatKWD(giveBack > 0n ? giveBack : due, lang) : formatKWD('0.000', lang)}</span></div>
         {giveBack > 0n && q && has('store_credit') && (customer || exchange?.invoice.customer) && <div className="seg"><button type="button" className={leftover === 'cash' ? 'on' : ''} onClick={() => setLeftover('cash')}>{t('till.backCash')}</button>
@@ -308,7 +327,9 @@ export default function RetailPOS() {
           {split && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span>
             <input className="input mini" dir="ltr" inputMode="decimal" aria-label={t('inv.amount')} value={p.amount ?? fromFils(p.fils)} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, amount: e.target.value } : x)))} />
             <button type="button" className="btn ghost sm" aria-label={t('till.remove')} onClick={() => { const left = pays.filter((x) => x.key !== p.key); setPays(left.length === 1 ? [{ ...left[0], amount: null }] : left) }}><Icon name="close" /></button></div>)}
-          {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}
+          {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => p.method === 'gift' ? <div className="field" key={p.key}>{t('gift.number')}<div className="row" style={{ flexWrap: 'nowrap' }}><input className="input grow" dir="ltr" autoFocus autoComplete="off" aria-label={t('gift.number')} value={p.reference} onChange={(e) => { setGiftErr(null); setGiftLeft(null); setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x))) }} onKeyDown={(e) => { if (e.key === 'Enter' && p.reference.trim()) { e.preventDefault(); takeCard(p.reference.trim()) } }} />
+              <button type="button" className="btn sm" disabled={!p.reference.trim()} onClick={() => takeCard(p.reference.trim())}>{t('gift.check')}</button></div>{giftLeft !== null && <small>{t('gift.balance')}: <b className="money">{formatKWD(giftLeft, lang)}</b></small>}<ErrorText error={giftErr} /></div>
+            : <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}
             <input className="input" dir="ltr" value={p.reference} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x)))} /></label>)}
           {!split && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}
           {cashDue > 0n && <div className="two"><label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') checkout() }} /></label>
@@ -321,8 +342,8 @@ export default function RetailPOS() {
         <ErrorText error={sale.error} />
         {bossNeeded && !approval && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}
         <button id="checkout" className="btn brand lg" disabled={!canPay} onClick={checkout}>{sale.busy ? t('common.loading') : exchange ? t('till.finishExchange') : t('pos.checkout')} <kbd>{keys.pay}</kbd></button>
-        {!locked && !exchange && <div className="row">{has('held_sales') && <button type="button" className="btn grow" disabled={!lines.length} onClick={() => setWin('hold')}><Icon name="clock" />{t('till.hold')}</button>}
-          {has('quotations') && <button type="button" className="btn grow" disabled={!lines.length || !lines.every(lineReady)} onClick={() => setWin('quote')}><Icon name="file" />{t('till.makeQuote')}</button>}</div>}
+        {!locked && !exchange && <div className="row">{has('held_sales') && <button type="button" className="btn grow" disabled={!lines.length || cards.length > 0} onClick={() => setWin('hold')}><Icon name="clock" />{t('till.hold')}</button>}
+          {has('quotations') && <button type="button" className="btn grow" disabled={!lines.length || cards.length > 0 || !lines.every(lineReady)} onClick={() => setWin('quote')}><Icon name="file" />{t('till.makeQuote')}</button>}</div>}
       </div>
     </div>
 
@@ -347,6 +368,8 @@ export default function RetailPOS() {
       {!customer && <label className="field">{t('cust.name')}<input className="input" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} /></label>}
       <label className="field">{t('till.validDays')}<input className="input" dir="ltr" type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} /></label>
       <ErrorText error={saveQuote.error} />{bossNeeded && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}</Dialog>
+    {newCard && <NewCardDialog onClose={() => setNewCard(false)} onAdd={(c) => { setCards([...cards, c]); setKey(crypto.randomUUID()); setNewCard(false); setPays((x) => { const l = x.filter((p) => p.method !== 'gift' && p.method !== 'credit'); return l.length ? l : cashOnly() }) }} />}
+    {sold && !receipt && <InvoiceCards invoice={sold} onClose={() => { setSold(null); setTimeout(() => scanRef.current?.focus(), 50) }} />}
     {receipt && <Receipt invoice={receipt} gift onClose={() => { setReceipt(null); qc.invalidateQueries({ queryKey: ['till-favs'] }); setTimeout(() => scanRef.current?.focus(), 50) }} />}
   </div>
 }

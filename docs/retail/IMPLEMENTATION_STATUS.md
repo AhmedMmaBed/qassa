@@ -11,7 +11,7 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 | 3 Retail POS | yes | `tests/test_retail_till.py`, `cart.test.ts`; browser run of scan, hold, resume, sale, exchange, quotation, manager approval, split payment, variants, X report (Arabic desktop), till and drawer (English phone) | accountant: store credit and exchanges go through the customer wallet account |
 | 4 Inventory | yes | `tests/test_retail_stock.py`, `countQueue.test.ts`, `cart.test.ts`; browser run of balances, moving stock, a transfer with a shortage, a blind count, batches, serial numbers, a sale by serial number (Arabic desktop) | accountant: transfer, loss and warranty entries (ACCOUNTING_RULES) |
 | 5 Procurement | yes | `tests/test_retail_procurement.py`; browser run of an order by the carton, approval, partial receiving with a batch and invoice, a return, freight, a supplier statement, a request, comparing two quotations (Arabic desktop), new order (phone) | accountant: supplier return, refund and landed cost entries (ACCOUNTING_RULES) |
-| 6 Promotions, loyalty, credit | no | | |
+| 6 Promotions, loyalty, credit | yes | `tests/test_retail_promotions.py`; browser run of offers and codes, an offer in the till, selling, spending, refunding and replacing a gift card, credit limit, statement and its print, payment on account, merge, segments (Arabic desktop), some screens on a phone and in English | accountant: gift card entries and expired balances (ACCOUNTING_RULES); a lawyer on expiry of gift cards |
 | 7 Accounting and tax | no | | accountant's review |
 | 8 Hardware and offline | no | | real devices |
 | 9 PDA and management apps | no | | Flutter SDK, devices |
@@ -29,5 +29,7 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 - Phase 4: products tracked by serial number cannot be sold offline. Warranty screens are covered by API tests only.
 - Phase 5: orders and quotations are printed or read out to suppliers; nothing is sent to them automatically. A wrong landed cost cannot be undone
   from a screen: it needs a correcting journal entry. Orders of a branch are approved by anyone with the permission; there are no approval limits by amount.
+- Phase 6: points rules, coupon limits per customer, a price list for one customer, group credit fields and the addresses and consents tabs are covered by API
+  tests or by the build only, not clicked through. Consents are recorded; sending campaigns to a segment is not built.
 - Baseline finding on `main`, not caused by this branch: `test_concurrent_bookings_for_the_same_slot_only_one_wins`
   can fail now and then with a PostgreSQL deadlock (once in five runs).

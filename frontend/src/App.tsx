@@ -16,6 +16,8 @@ import Installments from './pages/Installments'
 import POS from './pages/POS'
 import RetailPOS from './pages/RetailPOS'
 import Quotations from './pages/Quotations'
+import Promotions from './crm/Promotions'
+import GiftCards from './crm/GiftCards'
 import OfflinePOS from './pages/OfflinePOS'
 import OfflineReceipts from './pages/OfflineReceipts'
 import { useRegister } from './register'
@@ -256,6 +258,8 @@ function TenantApp() {
     [t('nav.g.central'), [
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
       { path: '/marketing', label: t('nav.offers'), icon: 'tag', show: can('catalog.view') },
+      { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
       { path: '/feedback', label: t('nav.feedback'), icon: 'star', show: can('customers.view') },
@@ -278,6 +282,8 @@ function TenantApp() {
     ]],
     [t('nav.g.customers'), [
       { path: '/customers', label: t('nav.customers'), icon: 'users', show: can('customers.view') },
+      { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
       { path: '/feedback', label: t('nav.feedback'), icon: 'star', show: can('customers.view') },
@@ -330,6 +336,8 @@ function TenantApp() {
         <Route path="/purchasing" element={<Purchasing />} />
         <Route path="/imports" element={<Imports />} />
         <Route path="/marketing" element={<Marketing />} />
+        <Route path="/promotions" element={<Promotions />} />
+        <Route path="/gift-cards" element={<GiftCards />} />
         <Route path="/loyalty" element={<Loyalty />} />
         <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />
         <Route path="/feedback" element={<Feedback />} />

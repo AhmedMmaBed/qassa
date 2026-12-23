@@ -9,7 +9,7 @@ from django.db.models import Count, Sum
 from django.utils import timezone
 
 from apps.core.money import qty_number
-from apps.pos.models import CashSession, CreditNote, Invoice, InvoiceLine, Payment
+from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment
 
 ZERO = Decimal("0.000")
 
@@ -32,18 +32,28 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
     prepaid = lines.filter(redeemed_package__isnull=False).aggregate(s=Sum("discount"))["s"] or ZERO
     returns = cn.aggregate(s=Sum("total"))["s"] or ZERO
     gross = agg["total"] or ZERO
+    # a gift card sold is money owed in goods; it becomes a sale when it is spent
+    cards = lines.filter(kind="giftcard")
+    cards_back = CreditNoteLine.objects.filter(credit_note__in=cn, invoice_line__kind="giftcard")
+    sold = (cards.aggregate(s=Sum("line_total"))["s"] or ZERO)
+    sold_back = cards_back.aggregate(s=Sum("amount"))["s"] or ZERO
+    gross, returns = gross - sold, returns - sold_back
     net = gross - returns
     days = defaultdict(lambda: ZERO)
     for d, t in inv.values_list("business_date").annotate(t=Sum("total")):
         days[d] += t
     for d, t in cn.values_list("business_date").annotate(t=Sum("total")):
         days[d] -= t
+    for d, t in cards.values_list("invoice__business_date").annotate(t=Sum("line_total")):
+        days[d] -= t
+    for d, t in cards_back.values_list("credit_note__business_date").annotate(t=Sum("amount")):
+        days[d] += t
     series, d = [], d_from
     while d <= d_to and len(series) < 400:
         series.append({"date": d.isoformat(), "total": _s(days.get(d))})
         d += timedelta(days=1)
     items = [{"name_ar": r["name_ar"], "name_en": r["name_en"], "qty": qty_number(r["q"]), "total": _s(r["t"])}
-             for r in lines.values("name_ar", "name_en").annotate(q=Sum("qty"), t=Sum("line_total")).order_by("-t")[:10]]
+             for r in lines.exclude(kind="giftcard").values("name_ar", "name_en").annotate(q=Sum("qty"), t=Sum("line_total")).order_by("-t")[:10]]
     staff = [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"], "count": r["n"], "total": _s(r["t"])}
              for r in lines.filter(staff__isnull=False).values("staff_id", "staff__full_name_ar", "staff__full_name_en")
              .annotate(n=Count("id"), t=Sum("line_total")).order_by("-t")[:15]]
@@ -60,7 +70,7 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
     out = {
         "from": d_from.isoformat(), "to": d_to.isoformat(),
         "stats": {"sales": _s(net), "invoices": agg["n"], "average": _s(net / agg["n"] if agg["n"] else ZERO),
-                  "discounts": _s((agg["disc"] or ZERO) - prepaid), "returns": _s(returns), "tips": _s(agg["tips"]), "customers": agg["customers"]},
+                  "discounts": _s((agg["disc"] or ZERO) - prepaid), "returns": _s(returns), "tips": _s(agg["tips"]), "customers": agg["customers"], "gift_cards": _s(sold - sold_back)},
         "days": series, "items": items, "staff": staff,
         "methods": [{"method": k, "name_ar": names[k][0], "name_en": names[k][1], "total": _s(v)} for k, v in sorted(methods.items(), key=lambda x: -x[1])],
         "hours": [{"hour": h, "invoices": hours[h]} for h in sorted(hours)],
@@ -85,7 +95,10 @@ def branches(*, today: date, month_start: date, branch_ids: list[int] | None) ->
         def net(frm):
             t = Invoice.objects.filter(branch=b, business_date__gte=frm, business_date__lte=today).aggregate(s=Sum("total"))["s"] or ZERO
             r = CreditNote.objects.filter(invoice__branch=b, business_date__gte=frm, business_date__lte=today).aggregate(s=Sum("total"))["s"] or ZERO
-            return t - r
+            g = InvoiceLine.objects.filter(invoice__branch=b, kind="giftcard", invoice__business_date__gte=frm, invoice__business_date__lte=today).aggregate(s=Sum("line_total"))["s"] or ZERO
+            gr = CreditNoteLine.objects.filter(invoice_line__kind="giftcard", invoice_line__invoice__branch=b, credit_note__business_date__gte=frm,
+                                               credit_note__business_date__lte=today).aggregate(s=Sum("amount"))["s"] or ZERO
+            return t - r - g + gr
         out.append({"branch_id": b.id, "name_ar": b.name_ar, "name_en": b.name_en, "business_type": b.business_type, "address": b.address,
                     "invoices_month": Invoice.objects.filter(branch=b, business_date__gte=month_start, business_date__lte=today).count(),
                     "today": _s(net(today)), "invoices_today": Invoice.objects.filter(branch=b, business_date=today).count(),

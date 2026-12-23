@@ -107,7 +107,16 @@ class QtyField(serializers.Field):
         return qty_number(value)
 
 
+class GiftCardIn(serializers.Serializer):
+    amount = serializers.DecimalField(**AMOUNT, min_value=Decimal("0.001"))
+    code = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")    # a printed card's own number; empty = the system makes one
+    expires_on = serializers.DateField(required=False, allow_null=True)
+    recipient = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    message = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
 class SaleLineIn(serializers.Serializer):
+    gift_card = GiftCardIn(required=False, allow_null=True)
     service_id = serializers.IntegerField(required=False, allow_null=True)
     product_id = serializers.IntegerField(required=False, allow_null=True)
     package_plan_id = serializers.IntegerField(required=False, allow_null=True)
@@ -123,7 +132,7 @@ class SaleLineIn(serializers.Serializer):
 
 
 class SalePaymentIn(serializers.Serializer):
-    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom", "store"])
+    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom", "store", "gift"])   # gift: the card's code is the reference
     method_id = serializers.IntegerField(required=False, allow_null=True)   # custom: the salon's own method
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
@@ -147,8 +156,8 @@ class CheckoutIn(serializers.Serializer):
 
     def validate_lines(self, lines):
         for ln in lines:
-            if sum(1 for k in ("service_id", "product_id", "package_plan_id") if ln.get(k)) != 1:
-                raise serializers.ValidationError("each line needs exactly one of service_id, product_id, package_plan_id")
+            if sum(1 for k in ("service_id", "product_id", "package_plan_id", "gift_card") if ln.get(k)) != 1:
+                raise serializers.ValidationError("each line needs exactly one of service_id, product_id, package_plan_id, gift_card")
         return lines
 
 
@@ -182,6 +191,7 @@ class InvoiceLineOut(serializers.Serializer):
     unit_name = serializers.CharField()
     batches = serializers.ListField(child=serializers.DictField())
     serials = serializers.ListField(child=serializers.DictField())
+    promotions = serializers.ListField(child=serializers.DictField())
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
     line_total = serializers.DecimalField(**AMOUNT)

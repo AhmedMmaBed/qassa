@@ -1,8 +1,8 @@
 """The one place that decides what a product costs a customer, and says which rule decided.
 
 Order (first that applies wins):
-1. a price list that matches branch, customer group and date. Among several: higher priority; then one made for the
-   customer's group; then one made for the branch; then an item for the product before its category before everything;
+1. a price list that matches branch, customer, customer group and date. Among several: higher priority; then one made for
+   this customer; then one made for the customer's group; then one made for the branch; then an item for the product before its category before everything;
    then the larger quantity step; then the newest item.
 2. the product's wholesale price, for a customer whose group buys wholesale.
 3. the price typed on the unit (carton).
@@ -29,7 +29,7 @@ class Pricer:
 
     def __init__(self, branch, customer=None, on=None, group=None):
         from apps.core.dates import business_date
-        self.branch, self.on = branch, on or business_date()
+        self.branch, self.on, self.customer = branch, on or business_date(), customer
         self.features = resolve(branch.tenant_id, branch.id).usable
         self.group = group or (customer.group if customer is not None and customer.group_id else None)
         if self.group is not None and (not self.group.is_active or "customer_groups" not in self.features):
@@ -42,6 +42,7 @@ class Pricer:
         d = self.on
         qs = (PriceList.objects.filter(is_active=True).filter(Q(branch__isnull=True) | Q(branch=self.branch))
               .filter(Q(valid_from__isnull=True) | Q(valid_from__lte=d)).filter(Q(valid_to__isnull=True) | Q(valid_to__gte=d))
+              .filter(Q(customer__isnull=True) | Q(customer=self.customer) if self.customer else Q(customer__isnull=True))
               .filter(Q(customer_group__isnull=True) | Q(customer_group=self.group) if self.group else Q(customer_group__isnull=True)))
         self.lists = {x.id: x for x in qs}
         if not self.lists:
@@ -68,7 +69,7 @@ class Pricer:
                 if it.min_qty > (qty if it.product_unit_id else base_qty):
                     continue
                 pl = self.lists[it.price_list_id]
-                yield (-pl.priority, pl.customer_group_id is None, pl.branch_id is None, depth, it.product_unit_id is None, -it.min_qty, -it.id), pl, it
+                yield (-pl.priority, pl.customer_id is None, pl.customer_group_id is None, pl.branch_id is None, depth, it.product_unit_id is None, -it.min_qty, -it.id), pl, it
 
     def _normal(self, p, unit, factor) -> Price:
         if self.group is not None and self.group.wholesale and p.wholesale_price is not None and "wholesale_pricing" in self.features:

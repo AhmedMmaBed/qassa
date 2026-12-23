@@ -1877,6 +1877,113 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/v1/customers/{id}/account:
+    get:
+      operationId: v1_customers_account_retrieve
+      description: What the customer owes, by how late it is, and the limit.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_customers_account_partial_update
+      description: What the customer owes, by how late it is, and the limit.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCreditIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCreditIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCreditIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{id}/addresses:
+    get:
+      operationId: customer_addresses
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Address'
+          description: ''
+    post:
+      operationId: v1_customers_addresses_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Address'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Address'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Address'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
   /api/v1/customers/{id}/beneficiaries:
     post:
       operationId: v1_customers_beneficiaries_create
@@ -1908,6 +2015,150 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Beneficiary'
+          description: ''
+  /api/v1/customers/{id}/consents:
+    get:
+      operationId: v1_customers_consents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{id}/history:
+    get:
+      operationId: v1_customers_history_retrieve
+      description: 'What the customer bought: totals, the goods they take most, and
+        the invoices.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{id}/merge:
+    post:
+      operationId: v1_customers_merge_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/{id}/payments:
+    post:
+      operationId: v1_customers_payments_create
+      description: One amount against everything the customer owes this company, oldest
+        first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountPaymentIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountPaymentIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountPaymentIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/{id}/statement:
+    get:
+      operationId: v1_customers_statement_retrieve
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/customers/{id}/store-credit:
     get:
@@ -1958,6 +2209,83 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/addresses/{id}:
+    patch:
+      operationId: v1_customers_addresses_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAddress'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAddress'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAddress'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+    delete:
+      operationId: v1_customers_addresses_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/debtors:
+    get:
+      operationId: v1_customers_debtors_retrieve
+      description: Everyone who owes, the most first.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/customers/duplicates:
+    get:
+      operationId: v1_customers_duplicates_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/kids:
     get:
       operationId: v1_customers_kids_retrieve
@@ -1980,6 +2308,118 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/customers/segments:
+    get:
+      operationId: customer_segments
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Segment'
+          description: ''
+    post:
+      operationId: v1_customers_segments_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Segment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Segment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Segment'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Segment'
+          description: ''
+  /api/v1/customers/segments/{id}:
+    get:
+      operationId: customer_segment
+      description: Who is in it now.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_customers_segments_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSegment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSegment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSegment'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Segment'
+          description: ''
+    delete:
+      operationId: v1_customers_segments_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/export/{kind}:
     get:
       operationId: v1_export_retrieve
@@ -2084,6 +2524,146 @@ paths:
         and the latest answers, low ones first to act on.'
       tags:
       - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/gift-cards:
+    get:
+      operationId: v1_gift_cards_retrieve
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/gift-cards/{id}:
+    get:
+      operationId: gift_card_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/gift-cards/{id}/{action}:
+    post:
+      operationId: gift_card_step
+      description: block, reopen or replace.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CardStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CardStepIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/gift-cards/{id}/code:
+    post:
+      operationId: v1_gift_cards_code_create
+      description: The code of a card made within the last day (a replacement, or
+        a sale whose paper was lost).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/gift-cards/check:
+    post:
+      operationId: v1_gift_cards_check_create
+      description: What is on a card. The code travels in the body, never in an address
+        that would be written to logs.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiftCardCheckIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GiftCardCheckIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GiftCardCheckIn'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -2811,6 +3391,57 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/loyalty/earn-rules:
+    get:
+      operationId: loyalty_earn_rules
+      description: Goods whose points are multiplied. Saved as a whole list.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarnRule'
+          description: ''
+    post:
+      operationId: v1_loyalty_earn_rules_create
+      description: Goods whose points are multiplied. Saved as a whole list.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/EarnRule'
+          application/x-www-form-urlencoded:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/EarnRule'
+          multipart/form-data:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/EarnRule'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EarnRule'
           description: ''
   /api/v1/loyalty/memberships:
     get:
@@ -4952,6 +5583,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvoiceOut'
           description: ''
+  /api/v1/pos/invoices/{id}/gift-cards:
+    post:
+      operationId: v1_pos_invoices_gift_cards_create
+      description: 'The cards an invoice sold, with their codes while they can still
+        be read: for the paper or message given to the buyer.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/pos/invoices/{id}/installments:
     get:
       operationId: v1_pos_invoices_installments_retrieve
@@ -5694,6 +6348,193 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/promotions:
+    get:
+      operationId: promotions_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Promotion'
+          description: ''
+    post:
+      operationId: v1_promotions_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Promotion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Promotion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Promotion'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Promotion'
+          description: ''
+  /api/v1/promotions/{id}:
+    get:
+      operationId: promotions_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Promotion'
+          description: ''
+    patch:
+      operationId: v1_promotions_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPromotion'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Promotion'
+          description: ''
+    delete:
+      operationId: v1_promotions_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/promotions/{id}/codes:
+    get:
+      operationId: v1_promotions_codes_retrieve
+      description: Many one-time codes for one offer, in one go.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_promotions_codes_create
+      description: Many one-time codes for one offer, in one go.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodesIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodesIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodesIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/promotions/{id}/uses:
+    get:
+      operationId: v1_promotions_uses_retrieve
+      description: Which invoices got the offer, newest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/public/feedback/{token}:
     get:
       operationId: v1_public_feedback_retrieve
@@ -9431,6 +10272,28 @@ components:
         * `needs_changes` - Needs Changes
         * `active` - Active
         * `suspended` - Suspended
+    AccountPaymentIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/SalePaymentInMethodEnum'
+        method_id:
+          type: integer
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        reference:
+          type: string
+          default: ''
+          maxLength: 60
+        branch_id:
+          type: integer
+      required:
+      - amount
+      - branch_id
+      - method
     AccountTypeEnum:
       enum:
       - asset
@@ -9523,6 +10386,27 @@ components:
         * `men` - men
         * `women` - women
         * `retail` - retail
+    Address:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 40
+        details:
+          type: string
+          maxLength: 300
+        phone:
+          type: string
+          maxLength: 16
+        is_default:
+          type: boolean
+      required:
+      - details
+      - id
+      - label
     AdjustIn:
       type: object
       properties:
@@ -10195,6 +11079,18 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    CardStepIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+        code:
+          type: string
+          default: ''
+          maxLength: 40
+      required:
+      - reason
     CartVoidIn:
       type: object
       properties:
@@ -10443,6 +11339,40 @@ components:
         notes:
           type: string
           default: ''
+    CodesIn:
+      type: object
+      properties:
+        count:
+          type: integer
+          maximum: 1000
+          minimum: 1
+        prefix:
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[A-Za-z0-9]{0,8}$
+          - type: string
+            maxLength: 0
+        max_uses:
+          type: integer
+          minimum: 1
+          nullable: true
+          default: 1
+        per_customer:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          nullable: true
+        valid_from:
+          type: string
+          format: date
+        valid_to:
+          type: string
+          format: date
+      required:
+      - count
+      - valid_from
+      - valid_to
     CollectIn:
       type: object
       properties:
@@ -10603,6 +11533,17 @@ components:
           readOnly: true
         is_active:
           type: boolean
+        promotion:
+          type: integer
+          nullable: true
+        customer:
+          type: integer
+          nullable: true
+        per_customer:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
       required:
       - code
       - id
@@ -10615,10 +11556,12 @@ components:
       enum:
       - percent
       - amount
+      - promo
       type: string
       description: |-
         * `percent` - Percent
         * `amount` - Amount
+        * `promo` - Promo
     CreditNoteIn:
       type: object
       properties:
@@ -10710,12 +11653,53 @@ components:
         group:
           type: integer
           nullable: true
+        kind:
+          $ref: '#/components/schemas/CustomerKindEnum'
+        company_name:
+          type: string
+          maxLength: 120
+        tax_number:
+          type: string
+          maxLength: 30
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+        referred_by:
+          type: integer
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        payment_days:
+          type: integer
+          readOnly: true
+          nullable: true
+        merged_into:
+          type: integer
+          readOnly: true
+          nullable: true
       required:
       - beneficiaries
       - created_at
+      - credit_limit
       - full_name
       - id
+      - merged_into
+      - payment_days
       - phone
+    CustomerKindEnum:
+      enum:
+      - person
+      - company
+      type: string
+      description: |-
+        * `person` - Person
+        * `company` - Company
     DebitApplyIn:
       type: object
       properties:
@@ -10797,6 +11781,32 @@ components:
       description: |-
         * `subdomain` - Subdomain
         * `custom` - Custom
+    EarnRule:
+      type: object
+      properties:
+        product:
+          type: integer
+          nullable: true
+        category:
+          type: integer
+          nullable: true
+        brand:
+          type: integer
+          nullable: true
+        id:
+          type: integer
+          readOnly: true
+        multiplier:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        name_ar:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - multiplier
+      - name_ar
     EnrollIn:
       type: object
       properties:
@@ -11125,6 +12135,39 @@ components:
       description: |-
         * `m` - m
         * `f` - f
+    GiftCardCheckIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 60
+      required:
+      - code
+    GiftCardIn:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        code:
+          type: string
+          default: ''
+          maxLength: 40
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+        recipient:
+          type: string
+          default: ''
+          maxLength: 120
+        message:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - amount
     GoLiveIn:
       type: object
       properties:
@@ -11287,6 +12330,16 @@ components:
           type: boolean
         is_active:
           type: boolean
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        payment_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+          nullable: true
       required:
       - id
       - name_ar
@@ -11509,6 +12562,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        promotions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
         unit_price:
           type: string
           format: decimal
@@ -11539,6 +12597,7 @@ components:
       - name_ar
       - name_en
       - product_id
+      - promotions
       - qty
       - quantity
       - redeemed_package_id
@@ -12192,6 +13251,17 @@ components:
       - tenant_name
       - tenant_status
       - training
+    MergeIn:
+      type: object
+      properties:
+        other_id:
+          type: integer
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - other_id
+      - reason
     MessageOut:
       type: object
       properties:
@@ -12752,6 +13822,23 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+    PatchedAddress:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 40
+        details:
+          type: string
+          maxLength: 300
+        phone:
+          type: string
+          maxLength: 16
+        is_default:
+          type: boolean
     PatchedBatchStatusIn:
       type: object
       properties:
@@ -12915,6 +14002,30 @@ components:
           readOnly: true
         is_active:
           type: boolean
+        promotion:
+          type: integer
+          nullable: true
+        customer:
+          type: integer
+          nullable: true
+        per_customer:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+    PatchedCreditIn:
+      type: object
+      properties:
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        payment_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+          nullable: true
     PatchedCustomer:
       type: object
       properties:
@@ -12959,6 +14070,36 @@ components:
           default: true
         group:
           type: integer
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/CustomerKindEnum'
+        company_name:
+          type: string
+          maxLength: 120
+        tax_number:
+          type: string
+          maxLength: 30
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+        referred_by:
+          type: integer
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          readOnly: true
+          nullable: true
+        payment_days:
+          type: integer
+          readOnly: true
+          nullable: true
+        merged_into:
+          type: integer
+          readOnly: true
           nullable: true
     PatchedDepositIn:
       type: object
@@ -13055,6 +14196,16 @@ components:
           type: boolean
         is_active:
           type: boolean
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        payment_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+          nullable: true
     PatchedIndustry:
       type: object
       properties:
@@ -13363,6 +14514,12 @@ components:
         customer_group:
           type: integer
           nullable: true
+        customer:
+          type: integer
+          nullable: true
+        customer_name:
+          type: string
+          readOnly: true
         priority:
           type: integer
           maximum: 32767
@@ -13479,6 +14636,119 @@ components:
         branding: {}
         is_active:
           type: boolean
+    PatchedPromotion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/PromotionKindEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        buy_qty:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        get_qty:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        min_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        min_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        max_times:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+        max_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        max_uses:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+        max_uses_per_customer:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+        budget:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        branches:
+          type: array
+          items:
+            type: integer
+          maxItems: 200
+        customer_groups:
+          type: array
+          items:
+            type: integer
+          maxItems: 200
+        valid_from:
+          type: string
+          format: date
+          nullable: true
+        valid_to:
+          type: string
+          format: date
+          nullable: true
+        weekdays:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+        time_from:
+          type: string
+          format: time
+          nullable: true
+        time_to:
+          type: string
+          format: time
+          nullable: true
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        combine:
+          type: boolean
+        with_coupon:
+          type: boolean
+        on_special_price:
+          type: boolean
+        below_minimum:
+          type: boolean
+        needs_code:
+          type: boolean
+        is_active:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromotionItemIn'
+          writeOnly: true
     PatchedRegister:
       type: object
       properties:
@@ -13709,6 +14979,17 @@ components:
           minimum: 0
         is_active:
           type: boolean
+    PatchedSegment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        rules:
+          $ref: '#/components/schemas/RulesIn'
     PatchedService:
       type: object
       properties:
@@ -13784,6 +15065,14 @@ components:
         expiry_months:
           type: integer
           maximum: 32767
+          minimum: 0
+        earn_min_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        referral_points:
+          type: integer
+          maximum: 2147483647
           minimum: 0
     PatchedStaff:
       type: object
@@ -14311,6 +15600,12 @@ components:
         customer_group:
           type: integer
           nullable: true
+        customer:
+          type: integer
+          nullable: true
+        customer_name:
+          type: string
+          readOnly: true
         priority:
           type: integer
           maximum: 32767
@@ -14334,6 +15629,7 @@ components:
           type: integer
           readOnly: true
       required:
+      - customer_name
       - id
       - item_count
       - name
@@ -14528,6 +15824,165 @@ components:
         * `draft` - Draft
         * `published` - Published
         * `archived` - Archived
+    Promotion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/PromotionKindEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        buy_qty:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        get_qty:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        min_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        min_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        max_times:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+        max_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        max_uses:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+        max_uses_per_customer:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+        budget:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        branches:
+          type: array
+          items:
+            type: integer
+          maxItems: 200
+        customer_groups:
+          type: array
+          items:
+            type: integer
+          maxItems: 200
+        valid_from:
+          type: string
+          format: date
+          nullable: true
+        valid_to:
+          type: string
+          format: date
+          nullable: true
+        weekdays:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+        time_from:
+          type: string
+          format: time
+          nullable: true
+        time_to:
+          type: string
+          format: time
+          nullable: true
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        combine:
+          type: boolean
+        with_coupon:
+          type: boolean
+        on_special_price:
+          type: boolean
+        below_minimum:
+          type: boolean
+        needs_code:
+          type: boolean
+        is_active:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromotionItemIn'
+          writeOnly: true
+      required:
+      - id
+      - kind
+      - name_ar
+      - value
+    PromotionItemIn:
+      type: object
+      properties:
+        product:
+          type: integer
+          nullable: true
+        category:
+          type: integer
+          nullable: true
+        brand:
+          type: integer
+          nullable: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          default: in
+        qty:
+          type: integer
+          maximum: 999
+          minimum: 1
+          default: 1
+    PromotionKindEnum:
+      enum:
+      - percent
+      - amount
+      - price
+      - buy_get
+      - mix
+      - bundle
+      - basket_percent
+      - basket_amount
+      type: string
+      description: |-
+        * `percent` - Percent
+        * `amount` - Amount
+        * `price` - Price
+        * `buy_get` - Buy Get
+        * `mix` - Mix
+        * `bundle` - Bundle
+        * `basket_percent` - Basket Percent
+        * `basket_amount` - Basket Amount
     PublicBranch:
       type: object
       properties:
@@ -15225,6 +16680,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/QuotePickIn'
+    RoleEnum:
+      enum:
+      - in
+      - get
+      - out
+      type: string
+      description: |-
+        * `in` - In
+        * `get` - Get
+        * `out` - Out
     RoleIn:
       type: object
       properties:
@@ -15242,9 +16707,52 @@ components:
             maxLength: 60
       required:
       - name_ar
+    RulesIn:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            type: integer
+          maxItems: 100
+        kind:
+          oneOf:
+          - $ref: '#/components/schemas/CustomerKindEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+          maxItems: 10
+        min_spent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        min_visits:
+          type: integer
+          minimum: 0
+          nullable: true
+        within_days:
+          type: integer
+          maximum: 3650
+          minimum: 1
+          nullable: true
+        away_days:
+          type: integer
+          maximum: 3650
+          minimum: 1
+          nullable: true
+        marketing:
+          type: boolean
     SaleLineIn:
       type: object
       properties:
+        gift_card:
+          allOf:
+          - $ref: '#/components/schemas/GiftCardIn'
+          nullable: true
         service_id:
           type: integer
           nullable: true
@@ -15319,6 +16827,7 @@ components:
       - transfer
       - custom
       - store
+      - gift
       type: string
       description: |-
         * `cash` - cash
@@ -15326,6 +16835,7 @@ components:
         * `transfer` - transfer
         * `custom` - custom
         * `store` - store
+        * `gift` - gift
     SalonSettings:
       type: object
       properties:
@@ -15425,6 +16935,21 @@ components:
         * `location` - Location
         * `products` - Products
         * `cycle` - Cycle
+    Segment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        rules:
+          $ref: '#/components/schemas/RulesIn'
+      required:
+      - id
+      - name
+      - rules
     Service:
       type: object
       properties:
@@ -15657,6 +17182,14 @@ components:
         expiry_months:
           type: integer
           maximum: 32767
+          minimum: 0
+        earn_min_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        referral_points:
+          type: integer
+          maximum: 2147483647
           minimum: 0
     SettlementIn:
       type: object

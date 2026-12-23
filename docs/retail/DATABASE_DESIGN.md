@@ -65,3 +65,16 @@ Existing stock keeps `warehouse = NULL`, so nothing moves when the migration run
 
 `GoodsReceipt.order` and `GoodsReceiptLine.order_line` link deliveries to an order. `SupplierBill` belongs to a receipt, or to a supplier and a branch.
 `SupplierPayment.method = debit` is a debit note used on a bill: it settles the bill and posts nothing.
+
+## Phase 6: promotions and customers
+| Table | Holds | Notes |
+|---|---|---|
+| `Promotion`, `PromotionItem` | an offer and what it covers | |
+| `PromotionUse` | what an offer gave (+) and what a return took back (−) | immutable; limits and budgets are sums of it |
+| `EarnRule` | points multiplier for a product, category or brand | |
+| `GiftCard`, `GiftCardEntry` | a card and its movements | entries are immutable; the balance is their sum |
+| `CustomerAddress`, `CustomerSegment` | addresses, saved filters | |
+| `ConsentEvent` | each change of a customer's consent | immutable |
+
+`CustomerGroup` and `Customer` carry credit limit and days. `Customer.merged_into` points to the customer that was kept.
+`InvoiceLine.promotions` keeps the offers used, with their names and amounts at the time.

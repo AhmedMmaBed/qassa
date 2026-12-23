@@ -206,6 +206,7 @@ class PriceList(TenantScopedModel):
     name = models.CharField(max_length=80)
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     customer_group = models.ForeignKey("customers.CustomerGroup", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # agreed with one customer
     priority = models.PositiveSmallIntegerField(default=10)
     valid_from = models.DateField(null=True, blank=True)
     valid_to = models.DateField(null=True, blank=True)     # last day included

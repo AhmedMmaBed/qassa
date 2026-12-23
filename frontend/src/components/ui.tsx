@@ -1,5 +1,6 @@
 /** Building blocks that reproduce the approved design's markup (reference/salon-pos-demo). */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { asset } from '../base'
 import { useTranslation } from 'react-i18next'
 
@@ -62,6 +63,9 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   return <div className="card stat"><div className="small muted">{label}</div><div className="v">{value}</div>{sub != null && <div className="cap muted">{sub}</div>}</div>
 }
 
+/** A form cannot hold another form: a dialog opened from inside one is drawn beside it. */
+const InDialog = createContext(false)
+
 /** Native <dialog> with the design's header/body/footer. `onSubmit` keeps it open until the promise resolves. */
 export function Dialog({ open, title, wide, onClose, onSubmit, submitLabel, busy, children }: {
   open: boolean; title: string; wide?: boolean; onClose: () => void; onSubmit?: () => void; submitLabel?: string
@@ -75,16 +79,18 @@ export function Dialog({ open, title, wide, onClose, onSubmit, submitLabel, busy
     if (open && !d.open) d.showModal()
     if (!open && d.open) d.close()
   }, [open])
-  const submit = (e: FormEvent) => { e.preventDefault(); onSubmit?.() }
-  return (
-    <dialog ref={ref} className={wide ? 'wide' : ''} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose() }}>
+  const nested = useContext(InDialog)
+  const submit = (e: FormEvent) => { e.preventDefault(); e.stopPropagation(); onSubmit?.() }      // a dialog opened from another one must not submit it
+  const box = (
+    <dialog ref={ref} className={wide ? 'wide' : ''} onClose={(e) => { if (e.target === e.currentTarget) onClose() }} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose() }}>
       <form onSubmit={submit}>
         <div className="mh"><h2>{title}</h2><button type="button" className="btn ghost sm" aria-label={t('common.close')} onClick={onClose}><Icon name="close" /></button></div>
-        <div className="mb">{open && children}</div>
+        <div className="mb">{open && <InDialog.Provider value={true}>{children}</InDialog.Provider>}</div>
         {onSubmit && <div className="mf"><button className="btn primary" disabled={busy}>{submitLabel ?? t('common.save')}</button><button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button></div>}
       </form>
     </dialog>
   )
+  return nested ? createPortal(box, document.body) : box
 }
 
 const ToastCtx = createContext<(m: string) => void>(() => undefined)

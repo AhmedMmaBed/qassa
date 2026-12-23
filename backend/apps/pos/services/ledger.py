@@ -8,10 +8,10 @@ from apps.core.money import money
 from apps.core.dates import accounting_date, business_date
 
 METHOD_ROLE = {"cash": "CASH_DRAWER", "knet": "KNET_CLEARING", "transfer": "BANK", "online": "GATEWAY_CLEARING", "deposit": "CUSTOMER_DEPOSITS",
-               "custom": "OTHER_PAYMENTS_CLEARING", "store": "CUSTOMER_WALLET"}
+               "custom": "OTHER_PAYMENTS_CLEARING", "store": "CUSTOMER_WALLET", "gift": "GIFT_CARDS"}
 
 
-REVENUE_ROLE = {"service": "SERVICE_REVENUE", "product": "PRODUCT_REVENUE", "package": "CONTRACT_LIABILITY_PACKAGES"}
+REVENUE_ROLE = {"service": "SERVICE_REVENUE", "product": "PRODUCT_REVENUE", "package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}
 
 
 def inv_date(inv):
@@ -29,7 +29,8 @@ def _by_role(pairs):
 
 def post_invoice(inv, lines, user):
     """Dr AR_CUSTOMERS / Cr revenue by line kind (services, products) — or the package liability for packages sold
-    (§6.2 ex. 5: collection is not revenue). Net of discounts (§6.3)."""
+    (§6.2 ex. 5: collection is not revenue),
+    and the gift card liability for gift cards sold. Net of discounts (§6.3)."""
     if inv.total == 0:
         return None
     credits = _by_role((REVENUE_ROLE[ln.kind], ln.line_total) for ln in lines)
@@ -119,7 +120,7 @@ def post_payment(p, inv, user, on=None):
 def post_credit_note(cn, inv, cn_lines, user):
     """Dr SALES_RETURNS (or the package liability for an unused package) / Cr AR_CUSTOMERS; products put back on the
     shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at their original cost (§6.2 ex. 7)."""
-    debits = _by_role(("CONTRACT_LIABILITY_PACKAGES" if c.invoice_line.kind == "package" else "SALES_RETURNS", c.amount) for c in cn_lines)
+    debits = _by_role(({"package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}.get(c.invoice_line.kind, "SALES_RETURNS"), c.amount) for c in cn_lines)
     entry = post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
                        branch_id=inv.branch_id, source_type="pos.credit_note", source_id=str(cn.id),
                        event_type="credit_note.issued", memo=f"Credit note {cn.number} for {inv.number}",

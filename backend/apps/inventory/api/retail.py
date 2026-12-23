@@ -68,6 +68,11 @@ def _page(request, qs, serialize):
     return {"count": qs.count(), "page": page, "page_size": size, "results": serialize(qs[(page - 1) * size:page * size])}
 
 
+def paged(request, qs, one) -> dict:
+    """A page of rows, each turned into a dict by `one`."""
+    return _page(request, qs, lambda rows: [one(x) for x in rows])
+
+
 # ---------- simple lists ----------
 class ProductCategorySerializer(serializers.ModelSerializer):
     parent = Ref(ProductCategory, required=False, allow_null=True)
@@ -109,7 +114,17 @@ class UnitSerializer(serializers.ModelSerializer):
 class GroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomerGroup
-        fields = ["id", "name_ar", "name_en", "wholesale", "is_active"]
+        fields = ["id", "name_ar", "name_en", "wholesale", "is_active", "credit_limit", "payment_days"]
+        extra_kwargs = {"credit_limit": {"min_value": 0}, "payment_days": {"max_value": 365}}
+
+    def validate(self, d):
+        """Credit terms are for whoever may set them; the rest of a group is ordinary customer work."""
+        request = self.context.get("request")
+        if any(k in d and d[k] != getattr(self.instance, k, None) for k in ("credit_limit", "payment_days")):
+            if request is None or not request.membership.has_perm("customers.credit"):
+                raise PermissionDenied("Missing permission: customers.credit")
+            resolve.require(request.tenant_id, "credit_limits")
+        return d
 
 
 class ScaleFormatSerializer(serializers.ModelSerializer):
@@ -136,7 +151,7 @@ class _ListView(TenantAPIView):
         return Response(self.serializer(self.model.objects.order_by(*self.order), many=True).data)
 
     def post(self, request):
-        s = self.serializer(data=request.data)
+        s = self.serializer(data=request.data, context={"request": request})
         s.is_valid(raise_exception=True)
         return Response(self.serializer(_save(s, self.exists_code)).data, status=status.HTTP_201_CREATED)
 
@@ -146,7 +161,7 @@ class _ItemView(TenantAPIView):
     exists_code = "name_exists"
 
     def patch(self, request, pk):
-        s = self.serializer(get_object_or_404(self.model.objects.all(), pk=pk), data=request.data, partial=True)
+        s = self.serializer(get_object_or_404(self.model.objects.all(), pk=pk), data=request.data, partial=True, context={"request": request})
         s.is_valid(raise_exception=True)
         return Response(self.serializer(_save(s, self.exists_code)).data)
 
@@ -589,12 +604,17 @@ class PriceListItemIn(serializers.Serializer):
 class PriceListSerializer(serializers.ModelSerializer):
     branch = Ref(Branch, required=False, allow_null=True)
     customer_group = Ref(CustomerGroup, required=False, allow_null=True)
+    customer = Ref(Customer, required=False, allow_null=True)
+    customer_name = serializers.SerializerMethodField()
     items = PriceListItemIn(many=True, required=False, write_only=True)
     item_count = serializers.SerializerMethodField()
 
     class Meta:
         model = PriceList
-        fields = ["id", "name", "branch", "customer_group", "priority", "valid_from", "valid_to", "is_active", "items", "item_count"]
+        fields = ["id", "name", "branch", "customer_group", "customer", "customer_name", "priority", "valid_from", "valid_to", "is_active", "items", "item_count"]
+
+    def get_customer_name(self, obj) -> str:
+        return obj.customer.full_name if obj.customer_id else ""
 
     def get_item_count(self, obj) -> int:
         return obj.items.count()
@@ -618,6 +638,8 @@ def _write_list(request, s) -> PriceList:
     group = s.validated_data.get("customer_group")
     if group is not None:
         resolve.require(request.tenant_id, "wholesale_pricing" if group.wholesale else "customer_groups")
+    if s.validated_data.get("customer"):
+        resolve.require(request.tenant_id, "customer_groups")
     if s.validated_data.get("branch"):
         branch_for(request, s.validated_data["branch"].id)
     with transaction.atomic():

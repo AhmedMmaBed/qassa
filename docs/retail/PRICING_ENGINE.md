@@ -33,3 +33,6 @@ Every change of sale, wholesale, minimum, purchase, unit or list price writes an
 ## Scale labels
 A scale barcode carries the weight or the price. With a price label, the printed total is what the customer pays;
 the weight is worked out from it, so shelf label and receipt agree.
+
+## Offers
+Offers are worked out after the unit price and the cashier's discount: see PROMOTIONS_ENGINE. A price list may belong to one customer.

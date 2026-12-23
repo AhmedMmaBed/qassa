@@ -119,6 +119,7 @@ class InvoiceLine(TenantScopedModel):
         SERVICE = "service"
         PRODUCT = "product"
         PACKAGE = "package"      # a package sold (prepaid sessions)
+        GIFTCARD = "giftcard"    # a gift card sold: money owed in goods, not revenue
 
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="lines")
     kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.SERVICE)
@@ -135,6 +136,7 @@ class InvoiceLine(TenantScopedModel):
     unit_name = models.CharField(max_length=40, blank=True)         # empty = the product's own unit
     unit_factor = models.DecimalField(max_digits=12, decimal_places=3, default=1)   # stock units in one sold unit
     price_rule = models.JSONField(default=dict, blank=True)         # why this price: the rule the pricing engine applied
+    promotions = models.JSONField(default=list, blank=True)         # [{"id", "name_ar", "name_en", "amount"}] offers inside `discount`
     components = models.JSONField(default=list, blank=True)         # a bundle: what left the stock, and at what cost
     batches = models.JSONField(default=list, blank=True)            # [{"id", "number", "expires_on", "qty"}] taken from the shelf
     serials = models.JSONField(default=list, blank=True)            # [{"id", "serial", "serial2", "warranty_until"}]
@@ -149,6 +151,7 @@ class InvoiceLine(TenantScopedModel):
             models.CheckConstraint(name="invline_kind_target", condition=(
                 Q(kind="service", service__isnull=False, product__isnull=True, package_plan__isnull=True)
                 | Q(kind="product", product__isnull=False, service__isnull=True, package_plan__isnull=True)
+                | Q(kind="giftcard", service__isnull=True, product__isnull=True, package_plan__isnull=True)
                 | Q(kind="package", package_plan__isnull=False, product__isnull=True))),
             models.CheckConstraint(condition=Q(line_total=Round(F("qty") * F("unit_price"), precision=3) - F("discount")), name="invline_math"),
             models.CheckConstraint(condition=Q(discount__gte=0) & Q(line_total__gte=0), name="invline_non_negative"),
@@ -219,6 +222,7 @@ class Payment(TenantScopedModel):
         ONLINE = "online"      # KlickPay payment link, confirmed by the gateway (D-017)
         DEPOSIT = "deposit"    # a booking deposit already paid online, applied at checkout
         STORE = "store"        # the customer's store credit, or goods given back in an exchange
+        GIFT = "gift"          # a gift card
         CUSTOM = "custom"      # one of the salon's own methods (custom_method)
 
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
@@ -322,13 +326,67 @@ class StoreCreditEntry(TenantScopedModel):
     legal_entity = models.ForeignKey("tenancy.LegalEntity", on_delete=models.PROTECT, related_name="+")
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="store_credit")
     amount = models.DecimalField(**MONEY)       # + given, - used
-    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="store_credit_entry")
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, null=True, blank=True, related_name="store_credit_entry")
+    note = models.CharField(max_length=80, blank=True)      # why, when no payment moved it (two customers joined)
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
         ordering = ["id"]
-        constraints = [models.CheckConstraint(condition=~Q(amount=0), name="storecredit_not_zero")]
+        constraints = [models.CheckConstraint(condition=~Q(amount=0), name="storecredit_not_zero"),
+                       models.CheckConstraint(condition=Q(payment__isnull=False) | ~Q(note=""), name="storecredit_has_reason")]
+
+
+class GiftCard(TenantScopedModel):
+    """Whoever holds the code can spend it, so the code itself is readable for a day only; after that its hash and last four characters remain.
+    The balance is the sum of its entries, and all balances together equal the GIFT_CARDS account."""
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        BLOCKED = "blocked"      # lost or under question; can be opened again
+        VOID = "void"            # returned, or replaced by another card
+
+    legal_entity = models.ForeignKey("tenancy.LegalEntity", on_delete=models.PROTECT, related_name="+")
+    code_hash = models.CharField(max_length=64)
+    last4 = models.CharField(max_length=4)
+    code_enc = models.TextField(blank=True)           # encrypted, emptied after a day (gift_cards.forget_codes)
+    digital = models.BooleanField(default=True)       # False: a printed card with its own number
+    amount = models.DecimalField(**MONEY)             # what it was sold for
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.ACTIVE)
+    expires_on = models.DateField(null=True, blank=True)     # last day it can be spent
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="gift_cards")
+    recipient = models.CharField(max_length=120, blank=True)
+    message = models.CharField(max_length=300, blank=True)
+    sold_on_line = models.OneToOneField(InvoiceLine, on_delete=models.PROTECT, null=True, blank=True, related_name="gift_card")
+    replaces = models.OneToOneField("self", on_delete=models.PROTECT, null=True, blank=True, related_name="replaced_by")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_giftcard_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "code_hash"], name="uniq_giftcard_code"),
+                       models.CheckConstraint(condition=Q(amount__gt=0), name="giftcard_positive"),
+                       models.CheckConstraint(condition=Q(sold_on_line__isnull=False) | Q(replaces__isnull=False), name="giftcard_has_origin")]
+
+
+class GiftCardEntry(TenantScopedModel):
+    """One change of a card's balance, never edited."""
+    class Kind(models.TextChoices):
+        SOLD = "sold"
+        SPENT = "spent"
+        REFUND = "refund"       # goods paid with it came back
+        RETURNED = "returned"   # the card itself was returned unused
+        MOVED = "moved"         # to or from the card that replaced it
+
+    card = models.ForeignKey(GiftCard, on_delete=models.PROTECT, related_name="entries")
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    amount = models.DecimalField(**MONEY)
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, null=True, blank=True, related_name="gift_entry")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["id"]
+        constraints = [models.CheckConstraint(condition=~Q(amount=0), name="giftentry_not_zero")]
 
 
 class HeldSale(TenantScopedModel):

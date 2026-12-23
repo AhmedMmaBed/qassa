@@ -224,7 +224,7 @@ def earn_for_invoice(invoice, *, user=None):
             program = active_points_program(invoice.tenant_id)
             if program is None:
                 return None
-            m = membership_for(program, invoice.customer_id)
+            m = membership_for(program, invoice.customer.current.id)
             if m is None:
                 return None
             points = points_for_amount(program, invoice.total)

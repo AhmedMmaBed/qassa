@@ -11,7 +11,7 @@ from apps.booking.models import Appointment
 from apps.booking.services.appointments import set_status
 from apps.core.errors import DomainError
 from apps.core.models import IdempotencyRecord
-from apps.customers.models import Beneficiary, Customer, OtpChallenge
+from apps.customers.models import Beneficiary, Customer, CustomerAddress, OtpChallenge
 
 NAME = "عميل محذوف"
 
@@ -19,12 +19,12 @@ NAME = "عميل محذوف"
 def owes(customer: Customer) -> bool:
     from apps.pos.models import Invoice
     from apps.pos.services.sales import invoice_state
-    return any(invoice_state(i)["balance"] > 0 for i in Invoice.objects.filter(customer=customer, is_credit=True))
+    return any(invoice_state(i)["balance"] > 0 for i in Invoice.objects.filter(customer_id__in=customer.all_ids, is_credit=True))
 
 
 def erase(customer: Customer) -> None:
     from apps.notifications.models import Feedback, WhatsAppMessage
-    from apps.pos.models import InstallmentPlan
+    from apps.pos.models import GiftCard, InstallmentPlan
     with transaction.atomic():
         c = Customer.objects.select_for_update().get(id=customer.id)
         if not c.is_active:
@@ -45,6 +45,11 @@ def erase(customer: Customer) -> None:
         OtpChallenge.objects.filter(phone=c.phone).delete()
         WhatsAppMessage.objects.filter(to=c.phone).update(to="", preview="")
         Beneficiary.objects.filter(customer=c).update(full_name=NAME, birth_date=None, gender="", notes="", is_active=False)
+        for d in Customer.objects.filter(merged_into=c):       # duplicates joined to them are the same person
+            Customer.objects.filter(id=d.id).update(full_name=NAME, phone=f"x{d.id}", email="", notes="", company_name="", tax_number="", tags=[])
+        CustomerAddress.objects.filter(customer_id__in=c.all_ids).delete()
+        GiftCard.objects.filter(customer=c).update(recipient="", message="")
+        c.company_name, c.tax_number, c.tags = "", "", []
         c.full_name, c.phone, c.email, c.notes = NAME, f"x{c.id}", "", ""
         c.whatsapp_opt_in = c.marketing_opt_in = c.is_active = False
         c.save()

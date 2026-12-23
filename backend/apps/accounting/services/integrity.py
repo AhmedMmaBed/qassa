@@ -49,7 +49,7 @@ def _control_accounts(entity, single_entity):
     """(role, what the documents say its balance is) — debit balances positive."""
     from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.loyalty.models import CustomerPackage
-    from apps.pos.models import CreditNote, Invoice, Payment
+    from apps.pos.models import CreditNote, GiftCardEntry, Invoice, Payment, StoreCreditEntry
     from apps.staff.models import CommissionEntry, TipPayout
     inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
     yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
@@ -68,6 +68,8 @@ def _control_accounts(entity, single_entity):
                         .annotate(used=Sum(F("redemptions__unit_price") * F("redemptions__qty"))).values_list("sold_on_line__line_total", "used")):
         owed += total - (used or ZERO)
     yield "CONTRACT_LIABILITY_PACKAGES", -owed
+    yield "GIFT_CARDS", -_sum(GiftCardEntry.objects.filter(card__legal_entity=entity))
+    yield "CUSTOMER_WALLET", -_sum(StoreCreditEntry.objects.filter(legal_entity=entity))
     if single_entity:   # kept per employee, not per legal entity
         yield "TIPS_PAYABLE", -(_sum(Invoice.objects.filter(tip_staff__isnull=False), "tip") - _sum(TipPayout.objects.all()))
         yield "COMMISSIONS_PAYABLE", -_sum(CommissionEntry.objects.all())

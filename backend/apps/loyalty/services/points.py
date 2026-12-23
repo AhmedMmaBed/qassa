@@ -39,7 +39,7 @@ def redemption(customer, wanted: int, payable: Decimal) -> tuple[int, Decimal]:
 
 def lifetime(customer) -> int:
     """Points ever earned (purchases and gifts, net of returns) — what the tier is based on; redemptions don't lower it."""
-    return PointsEntry.objects.filter(customer=customer, kind__in=["earn", "reverse", "gift"]).aggregate(s=Sum("points"))["s"] or 0
+    return PointsEntry.objects.filter(customer_id__in=customer.all_ids, kind__in=["earn", "reverse", "gift"]).aggregate(s=Sum("points"))["s"] or 0
 
 
 def tier_for(cfg, earned: int):
@@ -57,13 +57,55 @@ def earn(customer, invoice):
     cfg = settings_for()
     if cfg is None or not cfg.enabled or PointsEntry.objects.filter(invoice=invoice, kind="earn").exists():
         return
-    first = not PointsEntry.objects.filter(customer=customer, kind="earn").exists()
+    first = not PointsEntry.objects.filter(customer_id__in=customer.all_ids, kind="earn").exists()
     tier = tier_for(cfg, lifetime(customer))
     mul = Decimal(str(tier["mul"])) if tier else Decimal(1)
-    points = math.floor(invoice.total * cfg.points_per_kd * mul)
+    worth = _worth(invoice)
+    if worth <= 0 or worth < cfg.earn_min_total:
+        return
+    points = math.floor(worth * cfg.points_per_kd * mul)
     record(customer, points, "earn", invoice=invoice)
     if first and cfg.welcome_points and not PointsEntry.objects.filter(customer=customer, kind="gift", note="welcome").exists():
         record(customer, cfg.welcome_points, "gift", note="welcome")
+    if first:
+        _referral(customer, invoice, cfg)
+
+
+def _worth(invoice) -> Decimal:
+    """What the invoice earns on: its total, less gift cards (their goods earn when they are bought), with the multipliers of the shop's rules."""
+    from apps.inventory.models import ProductCategory
+    from apps.loyalty.models import EarnRule
+    lines = list(invoice.lines.select_related("product"))
+    rules = list(EarnRule.objects.all()) if any(ln.product_id for ln in lines) else []
+    if not rules and all(ln.kind != "giftcard" for ln in lines):
+        return invoice.total
+    parents = dict(ProductCategory.objects.values_list("id", "parent_id")) if rules else {}
+    by = {(k, getattr(r, f"{k}_id")): r.multiplier for r in rules for k in ("product", "category", "brand") if getattr(r, f"{k}_id")}
+
+    def times(p):
+        for key in (("product", p.id), ("product", p.parent_id)):
+            if key in by:
+                return by[key]
+        c, seen = p.category_id, set()
+        while c and c not in seen:
+            if ("category", c) in by:
+                return by["category", c]
+            seen.add(c)
+            c = parents.get(c)
+        return by.get(("brand", p.brand_id), Decimal(1))
+    return sum((ln.line_total * (times(ln.product) if ln.product_id else 1) for ln in lines if ln.kind != "giftcard"), Decimal("0"))
+
+
+def _referral(customer, invoice, cfg):
+    """Someone brought this customer: both get the gift, once. Tied to the invoice, so returning all of it takes both back."""
+    if not cfg.referral_points or not customer.referred_by_id:
+        return
+    by = customer.referred_by.current
+    note = f"referral:{customer.id}"
+    if by.id == customer.id or not by.is_active or PointsEntry.objects.filter(kind="gift", note=note).exists():
+        return
+    for who in (customer, by):
+        record(who, cfg.referral_points, "gift", invoice=invoice, note=note)
 
 
 def birthday_gifts(today) -> int:
@@ -105,11 +147,22 @@ def expire_inactive(today) -> int:
     return n
 
 
-def reverse_for_return(invoice, credit_note):
+def reverse_for_return(invoice, credit_note, credited=None):
+    """`credited`: everything returned from the invoice so far, this credit note included."""
+    from apps.features.services import resolve
+    holder, whole = invoice.customer.current, credited is not None and credited >= invoice.total
     earned = PointsEntry.objects.filter(invoice=invoice, kind="earn").aggregate(s=Sum("points"))["s"] or 0
     if earned and invoice.total:
         take = math.ceil(earned * credit_note.total / invoice.total)
         already = -(PointsEntry.objects.filter(invoice=invoice, kind="reverse").aggregate(s=Sum("points"))["s"] or 0)
         take = min(take, earned - already)
         if take > 0:
-            record(invoice.customer, -take, "reverse", invoice=invoice, note=credit_note.number)
+            record(holder, -take, "reverse", invoice=invoice, note=credit_note.number)
+    if whole:
+        for g in PointsEntry.objects.filter(invoice=invoice, kind="gift").select_related("customer"):
+            record(g.customer.current, -g.points, "reverse", invoice=invoice, note=credit_note.number)
+    # points that paid for goods now returned come back too, in the same share (companies on the advanced offers)
+    if invoice.points_redeemed and invoice.total and credited is not None and resolve.has(invoice.tenant_id, "promotions"):
+        back = PointsEntry.objects.filter(invoice=invoice, kind="restore").aggregate(s=Sum("points"))["s"] or 0
+        due = invoice.points_redeemed if whole else math.floor(invoice.points_redeemed * credited / invoice.total)
+        record(holder, due - back, "restore", invoice=invoice, note=credit_note.number)

@@ -24,6 +24,11 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 | Goods sent back before the invoice | goods received not invoiced, at the price paid | same | 5 |
 | Debit note used on another bill | none: both sides are payables of the same supplier | | 5 |
 | Supplier gives money back | bank or cash drawer | payables | 5 |
+| Gift card sold | cash, bank … | gift cards (a liability) | 6 |
+| Gift card spent | gift cards | sales, as for any payment | 6 |
+| Goods paid with a card come back | sales returns | gift cards | 6 |
+| Offer or coupon discount | none of its own: sales are posted net of discounts | | 6 |
+| Payment on account | as an ordinary payment of each invoice | | 6 |
 
 ## Questions for the accountant
 1. Is the customer wallet account (a liability) the right home for store credit, or should it have its own account?
@@ -32,3 +37,4 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 4. Is weighted average per place acceptable, or must cost be averaged over the whole company?
 5. Goods sent back leave at average cost and the difference to the price paid goes to cost of sales. Should it have its own account?
 6. Should freight and customs on goods already sold go to cost of sales, or to an expense account?
+7. When may the balance of an expired gift card be taken to income, if at all?

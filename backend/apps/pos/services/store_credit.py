@@ -26,5 +26,13 @@ def check(customer, legal_entity_id, spending) -> None:
         raise DomainError(code="store_credit_not_enough", details={"balance": str(have)})
 
 
+def move(source, target, note, user) -> None:
+    """Two customers became one: what the shop owes the first is now owed to the second. The ledger does not change."""
+    for r in StoreCreditEntry.objects.filter(customer=source).values("legal_entity_id").annotate(s=Sum("amount")):
+        if r["s"]:
+            for who, amount in ((source, -r["s"]), (target, r["s"])):
+                StoreCreditEntry.objects.create(legal_entity_id=r["legal_entity_id"], customer=who, amount=amount, note=note, created_by=user)
+
+
 def record(customer, amount, payment, user) -> StoreCreditEntry:
     return StoreCreditEntry.objects.create(legal_entity_id=payment.invoice.legal_entity_id, customer=customer, amount=money(amount), payment=payment, created_by=user)

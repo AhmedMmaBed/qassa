@@ -6,6 +6,7 @@ import { api, upload } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
+import { CustomerBox } from '../till/dialogs'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useFeatures } from '../features'
@@ -319,7 +320,7 @@ function BulkDialog({ onClose }: { onClose: () => void }) {
 }
 
 // ---------- price lists ----------
-type PList = { id: number; name: string; branch: number | null; customer_group: number | null; priority: number; valid_from: string | null; valid_to: string | null; is_active: boolean; item_count: number }
+type PList = { id: number; name: string; branch: number | null; customer_group: number | null; customer?: number | null; customer_name?: string; priority: number; valid_from: string | null; valid_to: string | null; is_active: boolean; item_count: number }
 type PItem = { product: number | null; product_name: string; category: number | null; product_unit: number | null; min_qty: string; method: string; value: string }
 
 function PriceLists({ edit }: { edit: boolean }) {
@@ -334,7 +335,7 @@ function PriceLists({ edit }: { edit: boolean }) {
     <Head title={t('ret.priceLists')} sub={t('ret.priceListsSub')}>{edit && <button className="btn primary" onClick={() => setOpen('new')}><Icon name="plus" />{t('ret.newList')}</button>}</Head>
     <ErrorText error={q.error} />
     <div className="tw"><table><thead><tr><th>{t('common.name')}</th><th>{t('ret.forBranch')}</th><th>{t('ret.forGroup')}</th><th>{t('ret.period')}</th><th className="n">{t('ret.priority')}</th><th className="n">{t('ret.rules')}</th><th /></tr></thead>
-      <tbody>{q.data?.map((x) => <tr key={x.id}><td><b>{x.name}</b>{!x.is_active && <> <span className="pill mute">{t('common.inactive')}</span></>}</td><td>{nm(branches, x.branch, t('ret.all'))}</td><td>{nm(groups.data, x.customer_group, t('ret.all'))}</td>
+      <tbody>{q.data?.map((x) => <tr key={x.id}><td><b>{x.name}</b>{!x.is_active && <> <span className="pill mute">{t('common.inactive')}</span></>}</td><td>{nm(branches, x.branch, t('ret.all'))}</td><td>{x.customer_name || nm(groups.data, x.customer_group, t('ret.all'))}</td>
         <td className="num small">{x.valid_from || x.valid_to ? <bdi>{x.valid_from ?? '…'} → {x.valid_to ?? '…'}</bdi> : t('ret.always')}</td><td className="n num">{x.priority}</td><td className="n num">{x.item_count}</td>
         <td><button className="btn sm" onClick={() => setOpen(x.id)}>{edit ? t('common.edit') : t('ret.view')}</button></td></tr>)}
         {q.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('ret.noLists')}</td></tr>}</tbody></table></div>
@@ -348,21 +349,24 @@ function PriceListDialog({ id, edit, groups, onClose }: { id: number | null; edi
   const toast = useToast()
   const { branches } = useBranch()
   const cats = useCategories()
+  const hasGroups = useFeatures().has('customer_groups')
   const q = useQuery({ queryKey: ['r-plist', id], enabled: id !== null, staleTime: 0, gcTime: 0, queryFn: () => api<PList & { items: PItem[] }>(`/retail/price-lists/${id}`) })
   const [edited, setEdited] = useState<(Omit<PList, 'id' | 'item_count'> & { items: PItem[] }) | null>(null)
-  const blank = { name: '', branch: null, customer_group: null, priority: 10, valid_from: null, valid_to: null, is_active: true, items: [] as PItem[] }
+  const blank = { name: '', branch: null, customer_group: null, customer: null as number | null, customer_name: '', priority: 10, valid_from: null, valid_to: null, is_active: true, items: [] as PItem[] }
   const f = edited ?? (id === null ? blank : q.data)
   const { save, busy, error } = useSave<unknown>([['r-plists']], () => { toast(t('common.saved')); onClose() })
   if (!f) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   const set = (p: Partial<typeof blank> | Partial<PList>) => setEdited({ ...f, ...p } as typeof edited)
   const item = (i: number, p: Partial<PItem>) => set({ items: f.items.map((x, j) => (j === i ? { ...x, ...p } : x)) })
-  const body = { name: f.name, branch: f.branch, customer_group: f.customer_group, priority: f.priority, valid_from: f.valid_from || null, valid_to: f.valid_to || null, is_active: f.is_active,
+  const body = { name: f.name, branch: f.branch, customer_group: f.customer ? null : f.customer_group, ...(f.customer !== undefined ? { customer: f.customer } : {}), priority: f.priority, valid_from: f.valid_from || null, valid_to: f.valid_to || null, is_active: f.is_active,
     items: f.items.map((x) => ({ product: x.product, category: x.category, product_unit: x.product_unit, min_qty: x.min_qty || '0', method: x.method, value: x.value })) }
   return <Dialog open wide title={f.name || t('ret.newList')} onClose={onClose} busy={busy} onSubmit={edit ? () => save({ path: id ? `/retail/price-lists/${id}` : '/retail/price-lists', method: id ? 'PATCH' : 'POST', body }) : undefined}>
     <div className="two"><label className="field">{t('common.name')}<input className="input" required value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <label className="field">{t('ret.priority')}<input className="input" type="number" min={0} max={1000} value={f.priority} onChange={(e) => set({ priority: Number(e.target.value) })} /></label></div>
     <div className="two"><label className="field">{t('ret.forBranch')}<select className="input" value={f.branch ?? ''} onChange={(e) => set({ branch: e.target.value ? Number(e.target.value) : null })}><option value="">{t('ret.all')}</option>{branches.map((b) => <option key={b.id} value={b.id}>{nameOf(b, lang)}</option>)}</select></label>
       <label className="field">{t('ret.forGroup')}<select className="input" value={f.customer_group ?? ''} onChange={(e) => set({ customer_group: e.target.value ? Number(e.target.value) : null })}><option value="">{t('ret.all')}</option>{groups.map((g) => <option key={g.id} value={g.id}>{nameOf(g, lang)}</option>)}</select></label></div>
+    {hasGroups && <div className="field">{t('crm.forCustomer')}{f.customer ? <div className="row"><b className="grow">{f.customer_name}</b>{edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => set({ customer: null, customer_name: '' })}><Icon name="close" /></button>}</div>
+      : edit && <CustomerBox customer={null} inputId="plist-customer" onChange={(c) => c && set({ customer: c.id, customer_name: c.full_name, customer_group: null })} />}</div>}
     <div className="two"><label className="field">{t('ret.from')}<input className="input" type="date" value={f.valid_from ?? ''} onChange={(e) => set({ valid_from: e.target.value })} /></label>
       <label className="field">{t('ret.to')}<input className="input" type="date" value={f.valid_to ?? ''} onChange={(e) => set({ valid_to: e.target.value })} /></label></div>
     <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={f.is_active} onChange={(e) => set({ is_active: e.target.checked })} /></label>
@@ -381,7 +385,7 @@ function PriceListDialog({ id, edit, groups, onClose }: { id: number | null; edi
 
 // ---------- the shop's own lists ----------
 type Row = { id: number; name_ar?: string; name_en?: string; is_active: boolean; [k: string]: unknown }
-type Field = { key: string; label: string; kind?: 'text' | 'num' | 'bool' | 'parent' | 'holds'; req?: boolean; show?: boolean }
+type Field = { key: string; label: string; kind?: 'text' | 'num' | 'bool' | 'parent' | 'holds' | 'opt'; req?: boolean; show?: boolean }
 
 function Lists({ edit }: { edit: boolean }) {
   const { t } = useTranslation()
@@ -392,7 +396,7 @@ function Lists({ edit }: { edit: boolean }) {
     <SmallList path="categories" qk="r-cats" title={t('ret.categories')} edit={edit} fields={[ar, en, { key: 'parent', label: t('ret.parent'), kind: 'parent' }]} />
     <SmallList path="brands" qk="r-brands" title={t('ret.brands')} edit={edit} fields={[ar, en, { key: 'manufacturer', label: t('ret.manufacturer'), show: true }]} />
     <SmallList path="units" qk="r-units" title={t('ret.units')} edit={edit} standard fields={[{ key: 'code', label: t('ret.code'), req: true, show: true }, ar, en, { key: 'decimals', label: t('ret.decimals'), kind: 'num', show: true }]} />
-    {has('customer_groups') && can('customers.view') && <SmallList path="customer-groups" qk="r-groups" title={t('ret.groups')} edit={can('customers.manage')} fields={[ar, en, ...(has('wholesale_pricing') ? [{ key: 'wholesale', label: t('ret.groupWholesale'), kind: 'bool', show: true } as Field] : [])]} />}
+    {has('customer_groups') && can('customers.view') && <SmallList path="customer-groups" qk="r-groups" title={t('ret.groups')} edit={can('customers.manage')} fields={[ar, en, ...(has('wholesale_pricing') ? [{ key: 'wholesale', label: t('ret.groupWholesale'), kind: 'bool', show: true } as Field] : []), ...(has('credit_limits') && can('customers.credit') ? [{ key: 'credit_limit', label: t('crm.limit'), kind: 'opt', show: true }, { key: 'payment_days', label: t('crm.days'), kind: 'opt', show: true }] as Field[] : [])]} />}
     {has('weighed_products') && <SmallList path="scale-formats" qk="r-scales" title={t('ret.scales')} help={t('ret.scalesHelp')} edit={edit} fields={[{ key: 'prefix', label: t('ret.prefix'), req: true, show: true }, { key: 'item_digits', label: t('ret.itemDigits'), kind: 'num', show: true },
       { key: 'holds', label: t('ret.holds'), kind: 'holds', show: true }, { key: 'value_digits', label: t('ret.valueDigits'), kind: 'num', show: true }, { key: 'value_decimals', label: t('ret.valueDecimals'), kind: 'num', show: true }]} />}
   </div>
@@ -406,7 +410,7 @@ function SmallList({ path, qk, title, help, fields, edit, standard }: { path: st
   const { save, busy, error, reset } = useSave<unknown>([[qk]], () => setF(null))
   const DEF: Record<string, unknown> = path === 'scale-formats' ? { prefix: '20', item_digits: 5, holds: 'weight', value_digits: 5, value_decimals: 3 } : path === 'units' ? { decimals: 0 } : {}
   const rows = path === 'categories' ? catTree((q.data ?? []) as unknown as RCategory[]) as unknown as (Row & { depth: number })[] : (q.data ?? []) as (Row & { depth?: number })[]
-  const cell = (r: Row, x: Field) => (x.kind === 'bool' ? (r[x.key] ? t('common.yes') : '—') : x.kind === 'holds' ? t(`ret.holdsKind.${r[x.key]}`) : String(r[x.key] || (r[x.key] === 0 ? 0 : '—')))
+  const cell = (r: Row, x: Field) => (x.kind === 'bool' ? (r[x.key] ? t('common.yes') : '—') : x.kind === 'holds' ? t(`ret.holdsKind.${r[x.key]}`) : x.kind === 'opt' ? String(r[x.key] ?? '—') : String(r[x.key] || (r[x.key] === 0 ? 0 : '—')))
   const shown = fields.filter((x) => x.show)
   return <section className="card"><div className="head"><div><h2>{title}</h2>{help && <div className="small muted">{help}</div>}</div>{edit && <div className="row">
     {standard && <button className="btn sm" disabled={busy} onClick={() => save({ path: '/retail/units/standard' })}>{t('ret.standardUnits')}</button>}
@@ -422,7 +426,7 @@ function SmallList({ path, qk, title, help, fields, edit, standard }: { path: st
       {f && <>{fields.map((x) => x.kind === 'bool' ? <label className="chk" key={x.key}>{x.label}<input type="checkbox" className="sw" checked={!!f[x.key]} onChange={(e) => setF({ ...f, [x.key]: e.target.checked })} /></label>
         : <label className="field" key={x.key}>{x.label}{x.kind === 'parent' ? <select className="input" value={String(f.parent ?? '')} onChange={(e) => setF({ ...f, parent: e.target.value ? Number(e.target.value) : null })}><option value="">—</option><CatOptions rows={((q.data ?? []) as unknown as RCategory[]).filter((c) => c.id !== f.id)} /></select>
           : x.kind === 'holds' ? <select className="input" value={String(f.holds)} onChange={(e) => setF({ ...f, holds: e.target.value })}>{['weight', 'price'].map((h) => <option key={h} value={h}>{t(`ret.holdsKind.${h}`)}</option>)}</select>
-            : <input className="input" type={x.kind === 'num' ? 'number' : 'text'} min={0} required={x.req} value={String(f[x.key] ?? '')} onChange={(e) => setF({ ...f, [x.key]: x.kind === 'num' ? Number(e.target.value) : e.target.value })} />}</label>)}
+            : <input className="input" type={x.kind === 'num' ? 'number' : 'text'} min={0} required={x.req} value={String(f[x.key] ?? '')} onChange={(e) => setF({ ...f, [x.key]: x.kind === 'num' ? Number(e.target.value) : x.kind === 'opt' ? e.target.value || null : e.target.value })} />}</label>)}
         <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={!!f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} /></label><ErrorText error={error} /></>}
     </Dialog></section>
 }

@@ -69,3 +69,16 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 * An order's quantities are in the unit it was written in; received quantities are in the product's own unit. More than was ordered is refused.
 * An order shows `match`: `waiting` (invoice missing), `different`, or `ok`.
 * A return without named batches takes those its own receipt brought; serial numbers must come from that receipt.
+
+## Promotions and customers (phase 6)
+| Area | Path | Feature |
+|---|---|---|
+| Offers | `/promotions[/{id}[/uses, codes]]` | `promotions` |
+| Points rules | `/loyalty/earn-rules` | `promotions` |
+| Gift cards | `/gift-cards[/{id}[/code, block, reopen, replace]]`, `/gift-cards/check`, `/pos/invoices/{id}/gift-cards` | `gift_cards` |
+| Customer account | `/customers/{id}/account, statement, payments`, `/customers/debtors` | `credit_limits` |
+| Customer file | `/customers/{id}/history, addresses, consents, merge`, `/customers/duplicates`, `/customers/segments` | `customer_groups` |
+
+* Sale payments accept `method: gift` with the card's code as `reference`. A sale line may carry `gift_card` to sell one.
+* A code is never part of an idempotent answer: those are stored. It is read with a separate call.
+* `refund` on a credit note is explicit. The screen sends `method: gift` when a card paid and nothing was typed.

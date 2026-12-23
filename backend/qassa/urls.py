@@ -17,12 +17,15 @@ from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
 from apps.pos.api import retail as till
+from apps.pos.api import gift_cards as gift
+from apps.customers.api import crm
 from apps.inventory.api import retail
 from apps.inventory.api import procurement as proc
 from apps.inventory.api import stock as stk
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
 from apps.loyalty.api import rewards as rew
+from apps.loyalty.api import promotions as promo
 from apps.core.api_import import ImportView
 from apps.payments.api import views as pay
 from apps.notifications.api.feedback import FeedbackListView, PublicFeedbackView
@@ -214,6 +217,29 @@ urlpatterns = [
     path(api + "pos/approvals", till.ApprovalsView.as_view()),
     path(api + "pos/voids", till.CartVoidsView.as_view()),
     path(api + "customers/<int:pk>/store-credit", till.StoreCreditView.as_view()),
+    path(api + "customers/<int:pk>/account", crm.AccountView.as_view()),
+    path(api + "customers/<int:pk>/statement", crm.StatementView.as_view()),
+    path(api + "customers/<int:pk>/payments", crm.AccountPaymentView.as_view()),
+    path(api + "customers/<int:pk>/history", crm.HistoryView.as_view()),
+    path(api + "customers/<int:pk>/addresses", crm.AddressesView.as_view()),
+    path(api + "customers/addresses/<int:pk>", crm.AddressView.as_view()),
+    path(api + "customers/<int:pk>/consents", crm.ConsentsView.as_view()),
+    path(api + "customers/<int:pk>/merge", crm.MergeView.as_view()),
+    path(api + "customers/duplicates", crm.DuplicatesView.as_view()),
+    path(api + "customers/debtors", crm.DebtorsView.as_view()),
+    path(api + "customers/segments", crm.SegmentsView.as_view()),
+    path(api + "customers/segments/<int:pk>", crm.SegmentView.as_view()),
+    path(api + "gift-cards", gift.GiftCardsView.as_view()),
+    path(api + "gift-cards/check", gift.GiftCardCheckView.as_view()),
+    path(api + "gift-cards/<int:pk>", gift.GiftCardView.as_view()),
+    path(api + "gift-cards/<int:pk>/code", gift.GiftCardCodeView.as_view()),
+    path(api + "gift-cards/<int:pk>/<str:action>", gift.GiftCardStepView.as_view()),
+    path(api + "pos/invoices/<int:pk>/gift-cards", gift.InvoiceGiftCardsView.as_view()),
+    path(api + "promotions", promo.PromotionsView.as_view()),
+    path(api + "promotions/<int:pk>", promo.PromotionView.as_view()),
+    path(api + "promotions/<int:pk>/uses", promo.PromotionUsesView.as_view()),
+    path(api + "promotions/<int:pk>/codes", promo.PromotionCodesView.as_view()),
+    path(api + "loyalty/earn-rules", promo.EarnRulesView.as_view()),
     path(api + "retail/categories", retail.CategoriesView.as_view()),
     path(api + "retail/categories/<int:pk>", retail.CategoryView.as_view()),
     path(api + "retail/brands", retail.BrandsView.as_view()),

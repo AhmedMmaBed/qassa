@@ -329,7 +329,7 @@ class StoreCreditView(TenantAPIView):
         branch = branch_for(request, request.query_params.get("branch_id"))
         rows = customer.store_credit.select_related("payment__invoice").filter(legal_entity_id=branch.legal_entity_id).order_by("-id")[:50]
         return Response({"balance": str(store_credit.balance(customer, branch.legal_entity_id)),
-                         "entries": [{"amount": str(e.amount), "invoice": e.payment.invoice.number, "at": e.created_at} for e in rows]})
+                         "entries": [{"amount": str(e.amount), "invoice": e.payment.invoice.number if e.payment_id else e.note, "at": e.created_at} for e in rows]})
 
 
 class CartVoidIn(serializers.Serializer):

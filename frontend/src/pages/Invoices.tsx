@@ -9,10 +9,11 @@ import { useAuth } from '../auth'
 import { useBranch } from '../branch'
 import { useFeatures } from '../features'
 import { ErrorText } from '../components/ErrorText'
+import { InvoiceCards } from '../crm/GiftCards'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useSalonSettings, useTraining } from './Settings'
-import { formatKWD, fromFils } from '../money'
+import { formatKWD, fromFils, toFils } from '../money'
 import { safeFils } from './POS'
 import { printReceipt } from '../print'
 import { PieceChoice } from '../till/dialogs'
@@ -70,6 +71,7 @@ export function Receipt({ invoice: inv, onClose, gift = false }: { invoice: Invo
       <hr />
       {inv.lines.map((l) => <div className="r" key={l.id}><span>{(l.qty > 1 || l.unit_name) && <><bdi>{l.qty}</bdi>{l.unit_name ? ` ${l.unit_name}` : ''} × </>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
         {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}
+        {!noPrices && l.promotions?.map((o) => <span key={o.id} className="cap" style={{ display: 'block' }}>{nameOf(o, lang)}</span>)}
         {l.serials?.map((s) => <span key={s.id} className="cap" style={{ display: 'block' }}>S/N <bdi>{s.serial}</bdi>{s.serial2 && <> / <bdi>{s.serial2}</bdi></>}{s.warranty_until && <> · {t('stk.warrantyTo')} <bdi>{s.warranty_until}</bdi></>}</span>)}</span>{!noPrices && <span className="money">{formatKWD(l.line_total, lang)}</span>}</div>)}
       <hr />
       {noPrices ? <div className="rc"><b>{t('till.giftReceipt')}</b></div> : <>
@@ -120,7 +122,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const { can } = useAuth()
   const toast = useToast()
   const q = useQuery({ queryKey: ['invoice', id], queryFn: () => api<Invoice>(`/pos/invoices/${id}`) })
-  const [mode, setMode] = useState<'view' | 'collect' | 'return' | 'receipt'>('view')
+  const [mode, setMode] = useState<'view' | 'collect' | 'return' | 'receipt' | 'cards'>('view')
   const [pay, setPay] = useState({ method: 'cash', amount: '', reference: '' })
   const [ret, setRet] = useState<Record<number, string>>({})
   const [restock, setRestock] = useState<Record<number, string>>({})
@@ -142,14 +144,19 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const inv = q.data
   if (!inv) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   if (mode === 'receipt') return <Receipt invoice={inv} gift={has('retail_pos')} onClose={() => setMode('view')} />
+  if (mode === 'cards') return <InvoiceCards invoice={id} onClose={() => setMode('view')} />
   const retTotal = Object.values(ret).reduce((a, v) => a + safeFils(v), 0n)
+  // What a gift card paid goes back to the card even when no refund was typed.
+  const onCard = inv.payments.filter((p) => p.method === 'gift').reduce((a, p) => a + (p.direction === 'in' ? 1n : -1n) * toFils(p.amount), 0n)
+  const owed = retTotal - toFils(inv.state.balance)
+  const toCard = safeFils(refund.amount) > 0n || onCard <= 0n || owed <= 0n ? 0n : owed < onCard ? owed : onCard
   const submit = mode === 'collect'
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
       ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay] } })
     : mode === 'return'
       ? () => credit.save({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, body: {
         reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0', serials: pieces[Number(lid)] ?? [] })),
-        refund: safeFils(refund.amount) > 0n ? refund : null } })
+        refund: safeFils(refund.amount) > 0n ? refund : toCard > 0n ? { method: 'gift', amount: fromFils(toCard), reference: '' } : null } })
       : undefined
   return (
     <Dialog open wide title={inv.number} onClose={onClose} onSubmit={submit} busy={collect.busy || credit.busy}
@@ -176,6 +183,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       </div>
       {mode === 'view' && <div className="row">
         <button type="button" className="btn" onClick={() => setMode('receipt')}><Icon name="printer" />{t('inv.receipt')}</button>
+        {has('gift_cards') && can('pos.sell') && inv.lines.some((l) => l.kind === 'giftcard') && <button type="button" className="btn" onClick={() => setMode('cards')}><Icon name="gift" />{t('gift.title')}</button>}
         {can('pos.sell') && inv.state.balance !== '0.000' && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setMode('collect') }}>{t('inv.collect')}</button>}
         {can('pos.return') && <button type="button" className="btn danger" onClick={() => setMode('return')}><Icon name="undo" />{t('inv.return')}</button>}
         {onExchange && inv.lines.some((l) => l.kind === 'product') && <button type="button" className="btn" onClick={() => onExchange(inv)}><Icon name="refresh" />{t('till.exchange')}</button>}
@@ -204,11 +212,12 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
         <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
         <div className="two">
-          <div className="field">{t('inv.refundMethod')}{has('store_credit') && inv.customer ? <select className="input" value={refund.method} onChange={(e) => setRefund({ ...refund, method: e.target.value })}>
-            <option value="cash">{t('pos.m.cash')}</option><option value="store">{t('pos.m.store')}</option></select>
+          <div className="field">{t('inv.refundMethod')}{(has('store_credit') && inv.customer) || inv.payments.some((p) => p.method === 'gift') ? <select className="input" value={refund.method} onChange={(e) => setRefund({ ...refund, method: e.target.value })}>
+            <option value="cash">{t('pos.m.cash')}</option>{has('store_credit') && inv.customer && <option value="store">{t('pos.m.store')}</option>}{inv.payments.some((p) => p.method === 'gift') && <option value="gift">{t('pos.m.gift')}</option>}</select>
             : <><div className="input" style={{ background: 'var(--surface-2)' }}>{t('pos.m.cash')}</div><span className="cap muted">{t('inv.refundCashOnly')}</span></>}</div>
           <label className="field">{t('inv.refundAmount')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></label>
         </div>
+        {inv.payments.some((p) => p.method === 'gift') && <div className="notice info"><Icon name="info" /><span>{t('gift.refundHelp')} {toCard > 0n && <b className="money">{formatKWD(toCard, lang)}</b>}</span></div>}
         <div className="small muted">{t('inv.returnHelp')}</div>
       </>}
       <ErrorText error={collect.error || credit.error} />
