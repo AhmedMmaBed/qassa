@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only debug/profile builds get INTERNET from the Flutter template; without it a release build cannot reach the server. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Nearest branch. Approximate only: the app never needs the exact position. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.network" android:required="false"/>
+
     <application
         android:label="${appName}"
         android:name="${applicationName}"

@@ -1,0 +1,115 @@
+# نصوص وصور المتجر
+
+الاسم لازم يكون متاح عند آبل. لو «Qassa» محجوز، البديل مكتوب جنبه.
+
+## 1. تطبيق الحجز
+
+- الفئة: Google **Beauty**، Apple **Lifestyle**
+- الموقع: `https://kuw1.com`، والخصوصية: `https://kuw1.com/privacy`
+
+### العربي
+**الاسم:** قصّة - حجز صالونات
+**العنوان الفرعي (Apple):** احجز موعدك في ثوانٍ
+**الوصف القصير (Google):** احجز موعدك أو موعد طفلك في صالونك المفضل، واختر الفرع والموظف والوقت.
+**الكلمات المفتاحية (Apple):** صالون,حجز,موعد,حلاقة,أطفال,قص شعر,تسريحة,الكويت,حلاق,تجميل
+**الوصف:**
+```
+قصّة يربطك بصالونك مباشرة. اكتب كود الصالون أو رابطه مرة واحدة، وابدأ الحجز.
+
+• احجز الخدمة والفرع والموظف والوقت المناسب
+• أضف أطفالك واحجز لكل واحد باسمه
+• شاهد حجوزاتك القادمة وألغِها من التطبيق
+• اعرف الأسعار ومدة الخدمة قبل الحجز
+• تابع نقاطك وباقاتك إذا كان صالونك يقدمها
+• الدخول برقم جوالك ورمز على واتساب، بدون كلمة مرور
+• عربي وإنجليزي
+
+التطبيق للصالونات المشتركة في نظام قصّة. اطلب الكود من صالونك.
+```
+
+### English
+**Name:** Qassa - Salon Booking
+**Subtitle (Apple):** Book your salon visit
+**Short description (Google):** Book a visit for you or your child at your salon: branch, stylist and time.
+**Keywords (Apple):** salon,booking,appointment,haircut,barber,kids,kuwait,hair,beauty,stylist
+**Description:**
+```
+Qassa connects you to your salon. Enter the salon's code or link once and start booking.
+
+• Choose the service, branch, stylist and time
+• Add your children and book for each by name
+• See your upcoming bookings and cancel them in the app
+• Know the price and duration before you book
+• Follow your points and packages if your salon offers them
+• Sign in with your mobile number and a WhatsApp code, no password
+• Arabic and English
+
+For salons that use the Qassa system. Ask your salon for its code.
+```
+
+## 2. الكاشير
+
+- الفئة: **Business** في المتجرين. تابلت وآيباد فقط.
+
+### العربي
+**الاسم:** قصّة كاشير
+**العنوان الفرعي (Apple):** كاشير الصالونات
+**الوصف القصير (Google):** كاشير للصالونات على التابلت: مبيعات وورديات وفواتير وطباعة، حتى بدون إنترنت.
+**الكلمات المفتاحية (Apple):** كاشير,صالون,نقاط بيع,فواتير,وردية,طابعة,مبيعات,الكويت,حلاقة
+**الوصف:**
+```
+كاشير قصّة لموظفي الصالونات المشتركة في نظام قصّة.
+
+• بيع الخدمات والمنتجات بلمسات قليلة
+• فتح الوردية وإغلاقها مع تقرير للدرج
+• البحث في الفواتير والمرتجعات والأقساط
+• تسجيل المشتريات والموردين
+• طباعة الفاتورة على طابعات البلوتوث والشبكة
+• البيع مستمر عند انقطاع الإنترنت، ثم تُرسل الفواتير تلقائياً
+• صلاحيات لكل موظف ودخول سريع بالرمز
+• عربي وإنجليزي
+
+يحتاج إلى حساب من صالون مشترك في قصّة. لا يمكن إنشاء حساب من التطبيق.
+```
+
+### English
+**Name:** Qassa POS
+**Subtitle (Apple):** The till for salons
+**Short description (Google):** Salon till for tablets: sales, shifts, invoices and printing, even offline.
+**Keywords (Apple):** pos,till,salon,cashier,receipt,printer,sales,kuwait,barber,invoice
+**Description:**
+```
+Qassa POS is for staff of salons that use the Qassa system.
+
+• Sell services and products in a few taps
+• Open and close shifts with a drawer report
+• Search invoices, returns and instalments
+• Record purchases and suppliers
+• Print receipts on Bluetooth and network printers
+• Keep selling when the internet is down; sales are sent when it returns
+• Permissions for each employee and quick PIN sign-in
+• Arabic and English
+
+Needs an account from a salon that uses Qassa. Accounts cannot be created in the app.
+```
+
+## 3. الصور
+
+الصور في `screenshots/` من شاشات التطبيق نفسها ببيانات وهمية، مرسومة على الكمبيوتر مش من جهاز. تنفع للرفع كمقاسات، والأفضل تتبدل بصور من جهاز حقيقي بعد الاختبار الداخلي. النسخة الموجودة عربي بس.
+
+| المطلوب | المقاس | الموجود |
+|---|---|---|
+| Apple آيفون 6.9 (الحجز) | 1320×2868 | ✅ 5: `customer/iphone69_*` |
+| Apple آيباد 13 (الحجز) | 2064×2752 | ✅ 5: `customer/ipad13_*` |
+| Apple آيباد 13 (الكاشير) | 2752×2064 | ✅ 4: `pos/ipad13_*` |
+| Google موبايل (الحجز) | 1080×1920 | ✅ 5: `customer/android_*` |
+| Google تابلت 10 | 1920×1200 | ✅ `customer/tablet10_*` (5) و `pos/tablet10_*` (4) |
+| Google تابلت 7 | 1920×1200 | ✅ `pos/tablet7_*` (4). للحجز استخدم صور 10 |
+| Google أيقونة | 512×512 | ✅ `graphics/*_play_icon_512.png` |
+| Google بانر | 1024×500 | ✅ `graphics/*_play_feature_1024x500.png`، بسيط: الشعار بس |
+| Apple أيقونة | 1024×1024 | ✅ جوه التطبيق |
+| صور إنجليزي | نفس المقاسات | اختياري |
+
+لو جوجل طلبت صور موبايل للكاشير، استخدم صور التابلت. من أبريل 2027 آبل بتطلب مقاس إضافي للتطبيقات المبنية بـ iOS 27.1 SDK.
+
+إعادة رسم صور الكاشير: `pos_tablet/tool/screens/shots_test.dart` (التعليمات أول الملف).

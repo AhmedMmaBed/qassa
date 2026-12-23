@@ -10,6 +10,7 @@ import 'l10n.dart';
 import 'screens/home.dart';
 import 'screens/pin.dart';
 import 'screens/login.dart';
+import 'screens/printer.dart' show openPrivacy;
 import 'state.dart';
 
 Future<void> main() async {
@@ -149,6 +150,7 @@ class _SalonSetupState extends State<SalonSetup> {
                   },
                   child: Padding(padding: const EdgeInsets.all(12), child: Text(tr('continue'), style: const TextStyle(fontSize: 18))),
                 ),
+                TextButton(onPressed: openPrivacy, child: Text(tr('privacy'))),
               ]),
             ),
           ),

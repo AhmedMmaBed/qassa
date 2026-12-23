@@ -102,7 +102,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800))),
                   IconButton(tooltip: tr('switchUser'), icon: const Icon(Icons.switch_account_outlined), onPressed: widget.onLock),
-                  IconButton(tooltip: tr('checkUpdate'), icon: const Icon(Icons.system_update), onPressed: () => checkUpdate(context, quiet: false)),
+                  if (selfUpdates) IconButton(tooltip: tr('checkUpdate'), icon: const Icon(Icons.system_update), onPressed: () => checkUpdate(context, quiet: false)),
                   ValueListenableBuilder(valueListenable: appVersion, builder: (_, v, __) => Text('v$v', style: const TextStyle(fontSize: 11, color: Colors.black54))),
                 ]),
               ))),

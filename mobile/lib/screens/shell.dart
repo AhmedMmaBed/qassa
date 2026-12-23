@@ -43,7 +43,10 @@ class _ShellState extends State<Shell> {
           for (final (i, (label, icon)) in [(t('tab_home'), Icons.home_outlined), (t('tab_book'), Icons.event_available_outlined),
             (t('tab_bookings'), Icons.receipt_long_outlined), (t('tab_account'), Icons.person_outline)].indexed)
             Expanded(child: InkWell(
-              onTap: () => setState(() => tab = i),
+              onTap: () => setState(() {
+                if (i != tab && (i == 0 || i == 2)) bookingsVersion++;   // load the bookings again: one may have just been made
+                tab = i;
+              }),
               child: Padding(padding: const EdgeInsets.fromLTRB(0, 8, 0, 10), child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, size: 22, color: tab == i ? b.dark : Tokens.muted),
                 Text(label, style: TextStyle(fontSize: 11, color: tab == i ? b.dark : Tokens.muted, fontWeight: tab == i ? FontWeight.w700 : FontWeight.w400)),
@@ -163,7 +166,7 @@ class _HomeTabState extends State<HomeTab> {
           const SizedBox(height: 20),
           Text(t('categories'), style: title18),
           const SizedBox(height: 8),
-          GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          GridView.extent(maxCrossAxisExtent: 150, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),   // 3 on a phone, more on a tablet
               mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: .9, children: [
             for (final x in cats) Material(color: Tokens.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
                 side: const BorderSide(color: Tokens.line)), child: InkWell(borderRadius: BorderRadius.circular(16),
@@ -371,8 +374,34 @@ class AccountTab extends StatelessWidget {
           icon: const Icon(Icons.add, size: 18), label: Text(t('add_child')))),
         const SizedBox(height: 24),
         OutlinedButton(onPressed: c.signOut, child: Text(t('logout'))),
+        if (c.canPickSalon) ...[const SizedBox(height: 8), OutlinedButton(onPressed: c.leaveSalon, child: Text(t('change_salon')))],
+        const SizedBox(height: 16),
+        TextButton(key: const Key('delete_account'), onPressed: () => _delete(context),
+            child: Text(t('delete_account'), style: const TextStyle(color: Color(0xFFB93A46)))),
+        PrivacyLink(label: t('privacy')),
       ])),
     ]);
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final t = c.t;
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(t('delete_account')),
+      content: Text(t('delete_body')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('keep_account'))),
+        TextButton(key: const Key('delete_confirm'), onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('delete_confirm'), style: const TextStyle(color: Color(0xFFB93A46)))),
+      ],
+    ));
+    if (ok != true) return;
+    try {
+      await c.deleteAccount();
+      messenger.showSnackBar(SnackBar(content: Text(t('deleted'))));
+    } on ApiError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(t(errKey(e.code)))));
+    }
   }
 }
 

@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — Google Play and App Store
+- Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
+- Till: store builds without self-update, tablets only; iPad only on iOS.
+### Fixed
+- Customer app for Android could not reach the server (no INTERNET permission) and had the default Flutter icon.
+- A new booking did not show in the bookings tab until the app was opened again.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
 

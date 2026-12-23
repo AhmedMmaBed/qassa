@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import 'config.dart';
 import 'theme.dart';
 
 /// Widgets reproducing the approved customer-app design (reference/salon-pos-demo/assets/css/customer-app.css).
@@ -37,6 +40,16 @@ class PhHead extends StatelessWidget {
   }
 }
 
+/// Both stores ask for the privacy policy inside the app as well as on the listing.
+class PrivacyLink extends StatelessWidget {
+  const PrivacyLink({super.key, required this.label});
+  final String label;
+  @override
+  Widget build(BuildContext context) => Center(child: TextButton(
+        onPressed: () => launchUrl(Uri.parse(Config.privacyUrl), mode: LaunchMode.externalApplication),
+        child: Text(label, style: const TextStyle(color: Tokens.muted, fontSize: 12, decoration: TextDecoration.underline))));
+}
+
 /// `.scard`: tappable row card.
 class SCard extends StatelessWidget {
   const SCard({super.key, required this.child, this.onTap, this.selected = false, this.leading});
@@ -69,14 +82,16 @@ class DChip extends StatelessWidget {
   final bool on, center;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) {
+    final text = Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? Tokens.surface : Tokens.ink));
+    return Material(
         color: on ? Tokens.ink : Tokens.surface,
         shape: StadiumBorder(side: BorderSide(color: on ? Tokens.ink : Tokens.lineStrong)),
         child: InkWell(customBorder: const StadiumBorder(), onTap: onTap,
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                child: Text(label, textAlign: center ? TextAlign.center : null,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? Tokens.surface : Tokens.ink)))),
+                child: center ? Align(widthFactor: 1, heightFactor: 1, child: text) : text)),
       );
+  }
 }
 
 /// `.steps`: progress bar of the booking flow.

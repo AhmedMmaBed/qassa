@@ -34,11 +34,13 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 not set — APK will be DEBUG-signed (do not ship to salons)"
           fi
       - run: flutter build apk --release
-      - name: Show signing certificate
-        working-directory: pos_tablet
+      - name: Check the signing certificate (must be the key already on the salons' tablets)
+        working-directory: .
+        env: { SIGNED: "${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}" }
         run: |
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E 'Owner|Valid' || true
-          if keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -q 'CN=Android Debug'; then
+          if [ "$SIGNED" = "true" ]; then
+            scripts/check_android_signature.sh pos_tablet/build/app/outputs/flutter-apk/app-release.apk
+          else
             echo "::warning::This APK is DEBUG-signed."
           fi
       - uses: actions/upload-artifact@v4
