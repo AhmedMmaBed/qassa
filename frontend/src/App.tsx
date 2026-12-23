@@ -19,6 +19,10 @@ import Quotations from './pages/Quotations'
 import Promotions from './crm/Promotions'
 import GiftCards from './crm/GiftCards'
 import OfflinePOS from './pages/OfflinePOS'
+import CustomerDisplay from './display/CustomerDisplay'
+import Devices from './hardware/Devices'
+import HardwareHost from './hardware/HardwareHost'
+import Labels from './hardware/Labels'
 import OfflineReceipts from './pages/OfflineReceipts'
 import { useRegister } from './register'
 import { OfflineProvider, useOffline } from './offline/OfflineProvider'
@@ -115,8 +119,9 @@ function TillRoute() {
   const { online } = useOffline()
   const { branch } = useBranch()
   const { has, mode, ready } = useFeatures(branch?.id)
-  if (online && !ready) return null
-  return !online ? <OfflinePOS /> : has('retail_pos') && mode !== 'salon' ? <RetailPOS /> : <POS />
+  const [busy, setBusy] = useState(false)      // a receipt made offline is still on the screen: let the cashier finish with it
+  if (online && !busy && !ready) return null
+  return !online || busy ? <OfflinePOS onBusy={setBusy} /> : has('retail_pos') && mode !== 'salon' ? <RetailPOS /> : <POS />
 }
 
 function TrainingBanner() {
@@ -184,6 +189,7 @@ export default function App() {
   if (here() === '/set-password') return <SetPassword />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
+  if (/^\/display(\/|$)/.test(here())) return <CustomerDisplay />
   if (!me) return here() === '/login' || BASE ? <Login /> : <Landing />
 
   if (me.is_platform_staff && !membership?.support) {
@@ -216,7 +222,7 @@ export default function App() {
   }
 
   if (!membership) return <TenantPicker />
-  return <BranchProvider canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><TenantApp /></OfflineProvider></BranchProvider>
+  return <BranchProvider canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><TenantApp /></OfflineProvider></BranchProvider>
 }
 
 function TenantApp() {
@@ -250,6 +256,7 @@ function TenantApp() {
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
+    { path: '/devices', label: t('hw.title'), icon: 'printer', show: !company && (has('hardware') || has('customer_display')) && can('pos.sell') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
     { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
@@ -299,6 +306,7 @@ function TenantApp() {
     [t('nav.g.services'), [
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') && !canCo },
       { path: '/products', label: t('ret.title'), icon: 'tag', show: has('product_catalogue') && can('inventory.view') },
+      { path: '/labels', label: t('lab.title'), icon: 'scan', show: has('barcode') && can('inventory.view') },
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
       { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && can('inventory.view') },
@@ -339,6 +347,8 @@ function TenantApp() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/devices" element={<Devices />} />
+        <Route path="/labels" element={<Labels />} />
         <Route path="/stock" element={<Stock />} />
         <Route path="/purchasing" element={<Purchasing />} />
         <Route path="/imports" element={<Imports />} />

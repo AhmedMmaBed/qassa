@@ -10,6 +10,10 @@ import { useBranch } from '../branch'
 import { cardBody, cardReady, checkCard, InvoiceCards, NewCardDialog, type NewCard } from '../crm/GiftCards'
 import { useDebounced } from '../till/useDebounced'
 import { ErrorText } from '../components/ErrorText'
+import { NOTHING, useDisplay, type Shown } from '../display/publish'
+import { direct, openDrawer, useHardware } from '../hardware/hardware'
+import { weighs, WeighButton } from '../hardware/WeighButton'
+import { inApp, printReceipt } from '../print'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Pop, PopStack, useToast } from '../components/ui'
 import { useFeatures } from '../features'
@@ -167,12 +171,31 @@ export default function RetailPOS() {
   const credit = toFils(store.data?.balance ?? '0')
   const account = useQuery({ queryKey: ['account', customer?.id], enabled: !!customer && has('credit_limits') && can('customers.view'), queryFn: () => api<{ owed: string; left: string | null }>(`/customers/${customer!.id}/account`) })
 
+  // ---- the customer's screen, the drawer and the receipt printer
+  const hw = useHardware()
+  const [thanks, setThanks] = useState<{ total: string; change: string } | null>(null)
+  useEffect(() => { if (!thanks) return; const h = window.setTimeout(() => setThanks(null), 8000); return () => window.clearTimeout(h) }, [thanks])
+  const counter = lines.length + cards.length > 0 || !!quoteDoc
+  const shown: Shown = counter && q ? { ...NOTHING, status: 'cart', subtotal: q.subtotal, discount: q.discount_total, total: q.total, offers: (q.offers ?? []).map((o) => ({ name: nameOf(o, lang), amount: o.amount })),
+    lines: q.lines.map((r, i) => { const l = quoteDoc ? undefined : lines[i], d = quoteDoc?.lines[i]; return { name: l ? nameOf(l.product, lang) : d ? nameOf(d, lang) : t('gift.card'), qty: r.qty ?? l?.qty ?? '1', unit: l ? l.product.units.find((u) => u.id === l.unit_id)?.name_ar ?? l.product.unit_name : d?.unit_name ?? '', price: r.unit_price ?? '0', total: r.total } }) }
+    : thanks && !counter ? { ...NOTHING, status: 'paid', ...thanks } : NOTHING
+  useDisplay(shown)
+  const handled = useRef(0)
+  const finished = (inv: Invoice) => {
+    if (handled.current === inv.id) return      // one receipt, one print, one opening of the drawer
+    handled.current = inv.id
+    const p = hw.receipt, cash = inv.payments.some((x) => x.method === 'cash' && x.direction === 'in')
+    if (inApp() || !direct(p)) return
+    if (p.settings.auto) printReceipt(() => undefined, { drawer: cash }).catch(() => undefined)
+    else if (p.settings.drawer && cash) openDrawer(p).catch(() => undefined)
+  }
+
   const reset = useCallback(() => {
     setLines([]); setCards([]); setGiftErr(null); setGiftLeft(null); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
     setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
   }, [])
   const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
-  const sale = useSave<Invoice>(refresh, (inv) => { if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
+  const sale = useSave<Invoice>(refresh, (inv) => { setThanks({ total: inv.total, change: back !== null && back > 0n ? fromFils(back) : '0.000' }); if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
   const hold = useSave<unknown>([['held']], () => { toast(t('till.heldDone')); reset() })
   const saveQuote = useSave<Quotation>([['quotations']], (d) => { toast(t('till.quoteDone', { n: d.number })); reset(); nav('/quotations', { state: { open: d.id } }) })
   const bossNeeded = [sale.error, saveQuote.error].some((e) => e instanceof ApiError && NEEDS_BOSS.includes(e.code)) && !can('pos.discount.override')
@@ -254,6 +277,7 @@ export default function RetailPOS() {
           <input className="input" dir="ltr" inputMode="decimal" aria-label={t('pos.qty')} readOnly={!!l.barcode || (l.product.track_serial && !l.unit_id)} value={l.qty} aria-invalid={!goodQty(l.qty, 3)} onFocus={(e) => e.target.select()} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d.]/g, '') })}
             onKeyDown={(e) => { if (e.key === 'Enter') scanRef.current?.focus() }} />
           <button type="button" aria-label="+" disabled={!!l.barcode || (l.product.track_serial && !l.unit_id)} onClick={() => set(l.key, { qty: addQty(l.qty, '1') })}>+</button></div>
+          {weighs(l) && <WeighButton onWeight={(w) => set(l.key, { qty: w })} />}
           {sellUnits(l).length > 0 && !l.barcode ? <select className="input mini" aria-label={t('till.unit')} value={l.unit_id ?? ''} onChange={(e) => set(l.key, { unit_id: Number(e.target.value) || null })}>
             <option value="">{lang === 'en' && l.product.unit_name_en ? l.product.unit_name_en : l.product.unit_name}</option>{sellUnits(l).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)} ({trimQty(u.factor)})</option>)}</select> : <span className="cap muted">{unitName(l)}</span>}</td>
         <td className="n">{l.unit_price !== undefined ? <input className="input mini" dir="ltr" inputMode="decimal" autoFocus placeholder="0.000" aria-label={t('pos.enterPrice')} value={l.unit_price} onChange={(e) => set(l.key, { unit_price: e.target.value })} />
@@ -371,7 +395,7 @@ export default function RetailPOS() {
       <ErrorText error={saveQuote.error} />{bossNeeded && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}</Dialog>
     {newCard && <NewCardDialog onClose={() => setNewCard(false)} onAdd={(c) => { setCards([...cards, c]); setKey(crypto.randomUUID()); setNewCard(false); setPays((x) => { const l = x.filter((p) => p.method !== 'gift' && p.method !== 'credit'); return l.length ? l : cashOnly() }) }} />}
     {sold && !receipt && <InvoiceCards invoice={sold} onClose={() => { setSold(null); setTimeout(() => scanRef.current?.focus(), 50) }} />}
-    {receipt && <Receipt invoice={receipt} gift onClose={() => { setReceipt(null); qc.invalidateQueries({ queryKey: ['till-favs'] }); setTimeout(() => scanRef.current?.focus(), 50) }} />}
+    {receipt && <Receipt invoice={receipt} gift onOpen={() => finished(receipt)} onClose={() => { setReceipt(null); qc.invalidateQueries({ queryKey: ['till-favs'] }); setTimeout(() => scanRef.current?.focus(), 50) }} />}
   </div>
 }
 

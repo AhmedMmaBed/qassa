@@ -39,7 +39,7 @@ KEPT = [
     "inventory_product", "inventory_supplier", "inventory_productcategory", "inventory_brand", "inventory_unit", "inventory_productunit",
     "inventory_barcode", "inventory_scaleformat", "inventory_bundleitem", "inventory_supplieritem", "inventory_pricelist", "inventory_pricelistitem",
     "inventory_pricechange", "customers_customergroup", "customers_customersegment", "inventory_warehouse", "inventory_stocklocation", "inventory_productlocation",
-    "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register",
+    "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register", "pos_posdisplay", "pos_hardwaredevice", "pos_deviceevent",
     "loyalty_promotion", "loyalty_promotionitem", "loyalty_earnrule", "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
     "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping", "finance_taxsetup", "finance_taxrate",
     "notifications_messagingsettings", "notifications_whatsappchannel",

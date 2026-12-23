@@ -44,6 +44,7 @@ class LineIn:
     fixed_price: Decimal | None = None     # set by the server only: the price promised in a quotation
     barcode: str = ""                      # products: what was scanned; a scale's price label fixes the line's total
     gift_card: dict | None = None          # sell a gift card: {amount, code, expires_on, recipient, message}
+    offers: list[dict] = field(default_factory=list)   # offline sync only: the offers the till gave on this line [{id, amount}]
     serials: list[str] = field(default_factory=list)   # products tracked piece by piece: which pieces are sold
 
     def __post_init__(self):
@@ -311,7 +312,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
                 if unit is None:
                     raise DomainError(code="unit_unknown", details={"position": i})
             pricer = pricer or pricing.Pricer(branch, customer, today)
-            label = _label_price(ln, p, pricer, unit)
+            label = _label_price(ln, p, pricer, unit, offline)
             _check_qty(ln.qty, p, unit, i)
             quoted = pricer.price(p, ln.qty, unit)
             if quoted.amount is None and not p.open_price:
@@ -412,7 +413,7 @@ def _check_qty(qty, product, unit, position):
         raise DomainError(code="qty_invalid", details={"position": position, "decimals": decimals})
 
 
-def _label_price(ln, product, pricer, unit):
+def _label_price(ln, product, pricer, unit, offline=None):
     """A scale label that carries the price: the quantity follows from it. Read again here, never trusted from the screen."""
     if not ln.barcode or unit is not None or product.type != "weighted":
         return None
@@ -420,7 +421,7 @@ def _label_price(ln, product, pricer, unit):
     hit = barcodes.scan(ln.barcode)
     if hit["product"].id != product.id or hit["price"] is None:
         return None
-    unit_price = pricer.price(product, Decimal("1")).amount
+    unit_price = money(ln.unit_price) if offline and ln.unit_price is not None else pricer.price(product, Decimal("1")).amount
     if not unit_price:
         return None
     ln.qty = (hit["price"] / unit_price).quantize(Decimal("0.001"), ROUND_UP)
@@ -500,7 +501,7 @@ def _apply_promotions(planned, data, customer, today, *, lock=False, offline=Non
     from apps.loyalty.services import promotions
     out = Benefits()
     coupon = _coupon(data.coupon_code.strip(), customer, today, offline is None) if data.coupon_code.strip() else None
-    if offline is None:       # an offline receipt already says what was paid
+    if offline is None:       # an offline receipt says which offers it gave
         goods = [promotions.Item(key=i, product=p["product"], qty=p["ln"].qty, factor=p["factor"], net=_net(p),
                                  room=None if p["floor"] is None else max(_net(p) - money(p["floor"] * p["ln"].qty), ZERO),
                                  special=p["rule"].get("rule") in {"price_list", "wholesale"})
@@ -510,6 +511,9 @@ def _apply_promotions(planned, data, customer, today, *, lock=False, offline=Non
             for it in goods:
                 planned[it.key]["promo"] = planned[it.key].get("promo", ZERO) + it.off
                 planned[it.key]["offers"] = it.offers
+    else:
+        from apps.pos.services import offline_retail
+        out.offers = offline_retail.take_offers(planned, offline)
     payable = [p for p in planned if "package" not in p and p["kind"] != "giftcard" and _net(p) > 0]
     base = money(sum((_net(p) for p in payable), ZERO))
     if coupon is not None:

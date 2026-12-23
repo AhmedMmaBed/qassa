@@ -160,7 +160,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
                                 "send": env("THROTTLE_SEND", "60/hour"),
-                                "gift_check": "30/min"},
+                                "gift_check": "30/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }
 
 SPECTACULAR_SETTINGS = {
@@ -175,6 +175,7 @@ SPECTACULAR_SETTINGS = {
                             "ExpensePaidFromEnum": "apps.accounting.models.Expense.PaidFrom",
                             "AssetPaidFromEnum": [("bank", "bank"), ("payable", "payable")],
                             "BarcodeKindEnum": "apps.inventory.models.Barcode.Kind", "ProductKindEnum": "apps.inventory.models.Product.Kind",
+                            "DeviceKindEnum": "apps.pos.models.HardwareDevice.Kind",
                             "WarehouseKindEnum": "apps.inventory.models.Warehouse.Kind",
                             "SupplierRefundMethodEnum": [("transfer", "transfer"), ("cash", "cash")],
                             "SalePaymentInMethodEnum": [(m, m) for m in ("cash", "knet", "transfer", "custom", "store", "gift")],

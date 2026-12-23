@@ -5971,6 +5971,238 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/pos/display-state:
+    post:
+      operationId: v1_pos_display_state_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShownCartIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShownCartIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShownCartIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/pos/displays:
+    get:
+      operationId: v1_pos_displays_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Display'
+          description: ''
+    post:
+      operationId: v1_pos_displays_create
+      description: The link is answered once, here; only its hash is kept.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisplayIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DisplayIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DisplayIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/pos/displays/{id}:
+    delete:
+      operationId: v1_pos_displays_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/pos/hardware:
+    get:
+      operationId: v1_pos_hardware_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HardwareDevice'
+          description: ''
+    post:
+      operationId: v1_pos_hardware_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HardwareIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HardwareIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HardwareIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareDevice'
+          description: ''
+  /api/v1/pos/hardware/{id}:
+    patch:
+      operationId: v1_pos_hardware_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedHardwareDevice'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedHardwareDevice'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedHardwareDevice'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareDevice'
+          description: ''
+    delete:
+      operationId: v1_pos_hardware_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/pos/hardware/{id}/events:
+    get:
+      operationId: v1_pos_hardware_events_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeviceEvent'
+          description: ''
+    post:
+      operationId: v1_pos_hardware_events_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceEvent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceEvent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceEvent'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceEvent'
+          description: ''
   /api/v1/pos/held:
     get:
       operationId: v1_pos_held_list
@@ -7161,6 +7393,27 @@ paths:
       - v1
       security:
       - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/public/display/{token}:
+    get:
+      operationId: v1_public_display_retrieve
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
       responses:
         '200':
           content:
@@ -11444,6 +11697,26 @@ components:
         * `active` - Active
         * `blocked` - Blocked
         * `recalled` - Recalled
+    BaudEnum:
+      enum:
+      - 1200
+      - 2400
+      - 4800
+      - 9600
+      - 19200
+      - 38400
+      - 57600
+      - 115200
+      type: integer
+      description: |-
+        * `1200` - 1200
+        * `2400` - 2400
+        * `4800` - 4800
+        * `9600` - 9600
+        * `19200` - 19200
+        * `38400` - 38400
+        * `57600` - 57600
+        * `115200` - 115200
     Beneficiary:
       type: object
       properties:
@@ -12045,6 +12318,14 @@ components:
             $ref: '#/components/schemas/SalePaymentIn'
       required:
       - payments
+    CommandEnum:
+      enum:
+      - W
+      - S
+      - SI
+      - ENQ
+      type: string
+      description: "* `` - \n* `W` - W\n* `S` - S\n* `SI` - SI\n* `ENQ` - ENQ"
     CommitIn:
       type: object
       properties:
@@ -12393,11 +12674,124 @@ components:
           pattern: ^\d{4}-\d{2}$
       required:
       - month
+    DeviceEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        action:
+          type: string
+          maxLength: 12
+        ok:
+          type: boolean
+        detail:
+          type: string
+          maxLength: 200
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        by:
+          type: string
+          readOnly: true
+      required:
+      - action
+      - at
+      - by
+      - id
+      - ok
     DeviceIn:
       type: object
       properties:
         branch_id:
           type: integer
+        name:
+          type: string
+          maxLength: 60
+      required:
+      - branch_id
+      - name
+    DeviceKindEnum:
+      enum:
+      - receipt
+      - label
+      - scale
+      - scanner
+      type: string
+      description: |-
+        * `receipt` - Receipt
+        * `label` - Label
+        * `scale` - Scale
+        * `scanner` - Scanner
+    DeviceSettingsIn:
+      type: object
+      description: Every setting any device has; one that is not named here is refused
+        by being left out.
+      properties:
+        paper:
+          $ref: '#/components/schemas/PaperEnum'
+        cut:
+          type: boolean
+        drawer:
+          type: boolean
+        auto:
+          type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        dpi:
+          $ref: '#/components/schemas/DpiEnum'
+        width_mm:
+          type: integer
+          maximum: 110
+          minimum: 15
+        height_mm:
+          type: integer
+          maximum: 200
+          minimum: 10
+        gap_mm:
+          type: integer
+          maximum: 10
+          minimum: 0
+        baud:
+          $ref: '#/components/schemas/BaudEnum'
+        command:
+          oneOf:
+          - $ref: '#/components/schemas/CommandEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        printer:
+          type: string
+          maxLength: 60
+    Display:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+        register:
+          type: integer
+          nullable: true
+        name:
+          type: string
+          maxLength: 60
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - branch
+      - id
+      - name
+    DisplayIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        register_id:
+          type: integer
+          nullable: true
         name:
           type: string
           maxLength: 60
@@ -12444,6 +12838,14 @@ components:
       description: |-
         * `subdomain` - Subdomain
         * `custom` - Custom
+    DpiEnum:
+      enum:
+      - 203
+      - 300
+      type: integer
+      description: |-
+        * `203` - 203
+        * `300` - 300
     EarnRule:
       type: object
       properties:
@@ -13018,6 +13420,76 @@ components:
       required:
       - id
       - name_ar
+    HardwareDevice:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        register:
+          type: integer
+          readOnly: true
+          nullable: true
+        name:
+          type: string
+          maxLength: 60
+        kind:
+          $ref: '#/components/schemas/DeviceKindEnum'
+        link:
+          $ref: '#/components/schemas/LinkEnum'
+        settings:
+          $ref: '#/components/schemas/DeviceSettingsIn'
+        is_active:
+          type: boolean
+      required:
+      - branch
+      - id
+      - kind
+      - link
+      - name
+      - register
+    HardwareIn:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        register:
+          type: integer
+          readOnly: true
+          nullable: true
+        name:
+          type: string
+          maxLength: 60
+        kind:
+          $ref: '#/components/schemas/DeviceKindEnum'
+        link:
+          $ref: '#/components/schemas/LinkEnum'
+        settings:
+          $ref: '#/components/schemas/DeviceSettingsIn'
+        is_active:
+          type: boolean
+        branch_id:
+          type: integer
+          writeOnly: true
+        register_id:
+          type: integer
+          writeOnly: true
+          nullable: true
+      required:
+      - branch
+      - branch_id
+      - id
+      - kind
+      - link
+      - name
+      - register
     Held:
       type: object
       properties:
@@ -13564,6 +14036,14 @@ components:
       description: |-
         * `ar` - ar
         * `en` - en
+    LanguageEnum:
+      enum:
+      - zpl
+      - tspl
+      type: string
+      description: |-
+        * `zpl` - zpl
+        * `tspl` - tspl
     LeadIn:
       type: object
       properties:
@@ -13762,6 +14242,22 @@ components:
       - debit
       - description
       - line_no
+    LinkEnum:
+      enum:
+      - dialog
+      - app
+      - serial
+      - usb
+      - bridge
+      - keyboard
+      type: string
+      description: |-
+        * `dialog` - Dialog
+        * `app` - App
+        * `serial` - Serial
+        * `usb` - Usb
+        * `bridge` - Bridge
+        * `keyboard` - Keyboard
     Location:
       type: object
       properties:
@@ -14496,6 +14992,14 @@ components:
       - price
       - service
       - sessions
+    PaperEnum:
+      enum:
+      - 58
+      - 80
+      type: integer
+      description: |-
+        * `58` - 58
+        * `80` - 80
     PatchedAccountAdminIn:
       type: object
       properties:
@@ -14973,6 +15477,30 @@ components:
           maximum: 365
           minimum: 0
           nullable: true
+    PatchedHardwareDevice:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        register:
+          type: integer
+          readOnly: true
+          nullable: true
+        name:
+          type: string
+          maxLength: 60
+        kind:
+          $ref: '#/components/schemas/DeviceKindEnum'
+        link:
+          $ref: '#/components/schemas/LinkEnum'
+        settings:
+          $ref: '#/components/schemas/DeviceSettingsIn'
+        is_active:
+          type: boolean
     PatchedIndustry:
       type: object
       properties:
@@ -18012,6 +18540,100 @@ components:
       - gross
       - reference
       - settled_on
+    ShownCartIn:
+      type: object
+      description: Everything a customer display may show. A field that is not here
+        never leaves the till.
+      properties:
+        branch_id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ShownCartInStatusEnum'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShownLineIn'
+        offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShownOfferIn'
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        change:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+      required:
+      - branch_id
+      - status
+    ShownCartInStatusEnum:
+      enum:
+      - idle
+      - cart
+      - paid
+      type: string
+      description: |-
+        * `idle` - idle
+        * `cart` - cart
+        * `paid` - paid
+    ShownLineIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        qty:
+          type: string
+          maxLength: 20
+        unit:
+          type: string
+          default: ''
+          maxLength: 40
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+      required:
+      - name
+      - qty
+    ShownOfferIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+      required:
+      - name
     Staff:
       type: object
       properties:

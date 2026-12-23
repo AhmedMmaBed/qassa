@@ -1,6 +1,7 @@
 /** The retail catalogue: products with variants, barcodes and packings; price lists; and the shop's own lists. */
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api, upload } from '../api/client'
 import { useAuth } from '../auth'
@@ -80,6 +81,7 @@ function ProductList() {
   })
   const pages = Math.max(1, Math.ceil((list.data?.count ?? 0) / 50))
   const edit = can('inventory.adjust')
+  const labels = useFeatures(branch?.id).has('barcode')
   return <>
     <Head title={t('ret.title')} sub={list.data ? t('ret.count', { n: list.data.count }) : undefined}>
       {can('catalog.price.change') && <button className="btn" onClick={() => setBulk(true)}><Icon name="percent" />{t('ret.bulk')}</button>}
@@ -101,7 +103,7 @@ function ProductList() {
           <td className="num"><bdi>{p.sku}</bdi></td><td className="num"><bdi>{p.barcodes[0]?.code ?? '—'}</bdi></td><td>{lang === 'en' ? p.category_name_en : p.category_name}</td>
           <td className="n">{p.stocked ? <span className={`pill ${Number(p.stock) <= 0 ? 'bad' : low ? 'warn' : 'good'}`}><bdi>{p.stock}</bdi> {lang === 'en' ? p.unit_name_en : p.unit_name}</span> : '—'}</td>
           <td className="n money">{p.open_price ? <span className="pill info">{t('inv2.openPrice')}</span> : p.sale_price ? formatKWD(p.sale_price, lang) : '—'}</td>
-          <td><button className="btn sm" onClick={() => setOpen(p.id)}>{edit ? t('common.edit') : t('ret.view')}</button></td></tr>
+          <td><div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}><button className="btn sm" onClick={() => setOpen(p.id)}>{edit ? t('common.edit') : t('ret.view')}</button>{labels && <Link className="btn sm ghost" to={`/labels?ids=${p.id}:1`} aria-label={t('lab.title')} title={t('lab.title')}><Icon name="tag" /></Link>}</div></td></tr>
       })}
         {list.data?.count === 0 && <tr><td colSpan={7} className="empty">{q || cat ? t('ret.noMatch') : t('ret.none')}</td></tr>}</tbody></table></div>
     {pages > 1 && <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>

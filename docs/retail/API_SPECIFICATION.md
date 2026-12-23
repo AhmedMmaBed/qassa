@@ -93,3 +93,14 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 
 * A member of some branches must pass `branch_id` to the reports; books check, settlements, chart and tax need the whole company.
 * `tax` on a purchase or an order receipt is added to the goods. On a supplier bill or a landed cost it is part of the amount.
+
+## Devices, customer's screen and offline (phase 8), under `/pos`
+| Area | Path | Feature | Permission |
+|---|---|---|---|
+| Devices | `/hardware?branch_id=`, `/hardware/{id}`, `/hardware/{id}/events` | `hardware` | read and log `pos.sell`, write `org.manage` |
+| Customer screens | `/displays[/{id}]` | `customer_display` | read `pos.sell`, write `org.manage` |
+| What a screen shows | `POST /display-state` | `customer_display` | `pos.sell` |
+| The screen itself | `GET /public/display/{key}` (outside `/pos`) | — | the key; 600 requests a minute |
+
+* The key of a screen is in the answer that creates it and nowhere else.
+* The offline bundle has a `retail` part for branches with the retail POS. An offline line may carry `offers`: `[{id, amount}]`.

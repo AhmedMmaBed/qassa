@@ -89,3 +89,10 @@ Existing stock keeps `warehouse = NULL`, so nothing moves when the migration run
 
 `Invoice.tax_total, tax_number`, `InvoiceLine.tax_code, tax_percent, tax`, `CreditNoteLine.tax`, `SupplierBill.tax`, `SupplierReturn.tax` are written once
 with the document. Checks keep the tax inside its amount. Existing rows get zero and stay as they were.
+
+## Phase 8: devices
+| Table | Holds | Notes |
+|---|---|---|
+| `HardwareDevice` | a printer, scale or scanner of a branch or one register, and its settings | no address of a network printer: that is in the bridge's own file |
+| `DeviceEvent` | tests and failures | 90 days |
+| `PosDisplay` | a customer's screen | only a hash of its key; what it shows is never stored in the database |

@@ -34,7 +34,7 @@ class Pricer:
         self.group = group or (customer.group if customer is not None and customer.group_id else None)
         if self.group is not None and (not self.group.is_active or "customer_groups" not in self.features):
             self.group = None
-        self.lists, self.items = {}, {}
+        self.lists, self.items, self.costs = {}, {}, None      # costs: {product id: average cost}, when the caller loaded them for a whole catalogue
         if "price_lists" in self.features:
             self._load()
 
@@ -81,6 +81,8 @@ class Pricer:
         return Price(money(p.sale_price * factor), {"rule": "product_price"})
 
     def _cost(self, p) -> Decimal | None:
+        if self.costs is not None:
+            return self.costs.get(p.id, p.purchase_price)
         avg = StockLevel.objects.filter(branch=self.branch, product=p, avg_cost__gt=0).order_by(F("warehouse_id").asc(nulls_first=True)).values_list("avg_cost", flat=True).first()
         return avg if avg is not None else p.purchase_price
 

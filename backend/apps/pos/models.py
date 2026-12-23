@@ -439,3 +439,58 @@ class Quotation(TenantScopedModel):
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "number"], name="uniq_quotation_number")]
+
+
+class PosDisplay(TenantScopedModel):
+    """A screen turned to the customer. Its link is the only key, and only the hash of it is kept."""
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    register = models.ForeignKey(Register, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    name = models.CharField(max_length=60)
+    token_hash = models.CharField(max_length=64, unique=True)
+    is_active = models.BooleanField(default=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class HardwareDevice(TenantScopedModel):
+    """A printer, scale or scanner of a register (or of the whole branch), and how the till reaches it."""
+    class Kind(models.TextChoices):
+        RECEIPT = "receipt"
+        LABEL = "label"
+        SCALE = "scale"
+        SCANNER = "scanner"
+
+    class Link(models.TextChoices):
+        DIALOG = "dialog"        # the browser's print window
+        APP = "app"              # the Qassa tablet app's own printer
+        SERIAL = "serial"        # Web Serial: a COM port, or a Bluetooth printer paired as one
+        USB = "usb"              # WebUSB
+        BRIDGE = "bridge"        # the small Qassa program on the shop's computer
+        KEYBOARD = "keyboard"    # a scanner that types
+
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    register = models.ForeignKey(Register, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    name = models.CharField(max_length=60)
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    link = models.CharField(max_length=8, choices=Link.choices)
+    settings = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_hardwaredevice_tenant_id")]
+
+
+class DeviceEvent(TenantScopedModel):
+    """What a device did: tests and failures, for whoever has to find out why the printer is silent."""
+    device = models.ForeignKey(HardwareDevice, on_delete=models.CASCADE, related_name="events")
+    action = models.CharField(max_length=12)
+    ok = models.BooleanField()
+    detail = models.CharField(max_length=200, blank=True)
+    user = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["-id"]

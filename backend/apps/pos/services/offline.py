@@ -96,22 +96,25 @@ def bundle(branch, membership) -> dict:
         if p is not None or s.open_price:
             services.append({"id": s.id, "name_ar": s.name_ar, "name_en": s.name_en, "price": str(p or "0"), "open_price": s.open_price,
                              "category": s.category.name_ar})
+    from apps.pos.services import offline_retail
+    shop = offline_retail.bundle(branch, today) if offline_retail.wanted(branch) else None
     stock = dict(StockLevel.objects.filter(branch=branch, warehouse=None).values_list("product_id", "qty"))
     products = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.sale_price or "0"), "open_price": p.open_price,
                  "qty": str(stock.get(p.id, 0))}
-                for p in Product.objects.filter(Q(sale_price__isnull=False) | Q(open_price=True), is_active=True, kind="retail", track_serial=False)]
+                for p in Product.objects.filter(Q(sale_price__isnull=False) | Q(open_price=True), is_active=True, kind="retail", track_serial=False)] if shop is None else []
     plans = [{"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "price": str(p.price), "sessions": p.sessions, "service_id": p.service_id}
              for p in PackagePlan.objects.select_related("service__category").filter(is_active=True, service__category__business_type=branch.business_type)]
     coupons = [{"code": c.code, "kind": c.kind, "value": str(c.value), "min_total": str(c.min_total),
                 "left": None if c.max_uses is None else max(0, c.max_uses - c.used_count)}
-               for c in Coupon.objects.filter(is_active=True, valid_from__lte=today, valid_to__gte=today)]
+               # a code made for one customer, or counted for each customer, needs the server
+               for c in Coupon.objects.filter(is_active=True, valid_from__lte=today, valid_to__gte=today, customer=None, per_customer=None).exclude(kind=Coupon.Kind.PROMO)]
     cfg = LoyaltySettings.objects.first()
     pkgs = {}
     for k in CustomerPackage.objects.filter(voided=False, sessions_left__gt=0, expires_on__gte=today):
         pkgs.setdefault(k.customer_id, []).append({"id": k.id, "service_id": k.service_id, "sessions_left": k.sessions_left,
                                                    "session_value": str(k.session_value), "name_ar": k.plan.name_ar if k.plan_id else ""})
     customers = [{"id": c.id, "full_name": c.full_name, "phone": c.phone, "points": points.balance(c) if cfg and cfg.enabled else 0,
-                  "packages": pkgs.get(c.id, []), "beneficiaries": [{"id": b.id, "full_name": b.full_name} for b in c.beneficiaries.all()]}
+                  "packages": pkgs.get(c.id, []), "beneficiaries": [{"id": b.id, "full_name": b.full_name} for b in c.beneficiaries.all()], **({"group": c.group_id} if shop else {})}
                  for c in Customer.objects.prefetch_related("beneficiaries").filter(is_active=True).order_by("-id")[:5000]]
     staff = [{"id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en}
              for s in StaffMember.objects.filter(is_active=True, branch_links__branch=branch).distinct()]
@@ -120,11 +123,11 @@ def bundle(branch, membership) -> dict:
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
             "discount_limit_percent": str(membership.discount_limit_percent),
-            "shift_open": _shift_open(branch), **_salon_receipt()}
+            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt()}
 
 
 # what a receipt made offline may say about a line; everything else is decided here
-OFFLINE_LINE = {"service_id", "qty", "discount", "staff_id", "product_id", "package_plan_id", "redeem_package_id", "unit_price", "unit_id", "barcode"}
+OFFLINE_LINE = {"service_id", "qty", "discount", "staff_id", "product_id", "package_plan_id", "redeem_package_id", "unit_price", "unit_id", "barcode", "offers"}
 
 
 def _checkout_in(device, p):
@@ -158,6 +161,7 @@ def _post(device, sale_payload, at, ref, user, membership):
     from apps.loyalty.models import CustomerPackage
     day = business_date(at)
     for x in lines:
+        x.pop("barcode", None)       # a price label's rounding is inside the paid total, like every other difference here
         if not x.get("redeem_package_id"):
             continue
         pkg = CustomerPackage.objects.filter(id=x["redeem_package_id"], customer_id=p.get("customer_id"), voided=False).first()
@@ -167,7 +171,7 @@ def _post(device, sale_payload, at, ref, user, membership):
             x.pop("redeem_package_id")
             x["discount"] = str(money(Decimal(str(x["unit_price"])) * Decimal(str(x.get("qty", 1)))))
     def net(x):
-        return money(Decimal(str(x["unit_price"])) * Decimal(str(x.get("qty", 1)))) - money(Decimal(str(x.get("discount") or 0)))
+        return money(Decimal(str(x["unit_price"])) * Decimal(str(x.get("qty", 1)))) - money(Decimal(str(x.get("discount") or 0))) - sum((money(o["amount"]) for o in x.get("offers") or ()), Decimal("0"))
     payable = [x for x in lines if not x.get("redeem_package_id") and net(x) > 0]
     gross = [net(x) for x in payable]
     extra = money(sum(gross, Decimal("0")) - expected)
