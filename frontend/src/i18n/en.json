@@ -413,7 +413,10 @@
     "loyalty_scan_empty": "Provide a card, number or phone to scan",
     "loyalty_earn_empty": "Nothing to award",
     "loyalty_adjust_empty": "Nothing to adjust",
-    "loyalty_reverse_invalid": "Invalid reversal amount"
+    "loyalty_reverse_invalid": "Invalid reversal amount",
+    "already_live": "The salon is already live",
+    "training_no_messages": "Training mode: customers get no messages",
+    "training_no_online_payment": "Training mode: online payment is off"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1555,7 +1558,8 @@
       "price_changed": "Price changed — kept at what the customer paid",
       "promotion_not_honoured": "Promotion no longer valid ({{v}}) — kept as a manual discount",
       "discount_over_limit": "Manual discount above the cashier's limit",
-      "drawer_closed_before_sync": "The drawer closed before this receipt arrived — it may explain a drawer difference"
+      "drawer_closed_before_sync": "The drawer closed before this receipt arrived — it may explain a drawer difference",
+      "training_sale": "Sold during training, not recorded. If it was real, enter it again."
     },
     "howItWorks": "How it works: each offline receipt gets the device's next number and a signature, and stays in the browser until the server has it. If a coupon, points or a package session were used meanwhile on another device, the receipt is posted at the amount paid and comes here for review.",
     "askManager": "Offline selling isn't on for this device. A manager turns it on by signing in here once."
@@ -2092,5 +2096,18 @@
     "done": "Done",
     "clear": "Clear",
     "close": "Close"
+  },
+  "train": {
+    "banner": "Training mode: sell and buy as much as you like. Customers get no messages and no online payment is taken.",
+    "title": "Training mode",
+    "help": "Everything recorded now is practice. When the salon is ready, go live.",
+    "start": "Go live",
+    "ownerOnly": "Only the salon's owner can go live.",
+    "erased": "Erased for good: invoices, returns, shifts, purchases, stock, bookings, journal entries, expenses, commissions, points, and all customers, including any you added or imported during training. Invoice numbers start from 1.",
+    "kept": "Kept: services and prices, staff, products (at zero quantity), suppliers, users and settings.",
+    "sure": "I understand that erased data cannot be recovered and training mode cannot be turned on again",
+    "confirm": "Erase training and go live",
+    "done": "You are now live",
+    "receipt": "TRAINING — not a real invoice"
   }
 }

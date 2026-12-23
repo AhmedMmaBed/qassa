@@ -32,6 +32,7 @@ List<PRow> invoiceRows(AppState s, J inv) {
   final top = fillReceipt('${(en && '${set['receipt_header_en'] ?? ''}'.isNotEmpty ? set['receipt_header_en'] : set['receipt_header_ar']) ?? ''}', v);
   final rows = <PRow>[
     PRow('c', text: s.salonName, bold: true),
+    if (s.training) PRow('c', text: tr('trainingReceipt'), bold: true),
     PRow('c', text: s.name(s.branch ?? {})),
     for (final l in top.split('\n').where((x) => x.trim().isNotEmpty)) PRow('c', text: l, small: true),
     PRow('c', text: '${inv['number']} · ${when(inv['issued_at'] as String?)}', small: true),
@@ -69,6 +70,7 @@ List<PRow> invoiceRows(AppState s, J inv) {
 
 List<PRow> shiftRows(AppState s, J r) => [
       PRow('c', text: s.salonName, bold: true),
+    if (s.training) PRow('c', text: tr('trainingReceipt'), bold: true),
       PRow('c', text: '${s.lang == 'en' ? r['branch_en'] : r['branch']}'),
       PRow('c', text: tr('shiftReport'), bold: true),
       PRow('c', text: '${when(r['opened_at'] as String?)} → ${when(r['closed_at'] as String?)}', small: true),
@@ -110,6 +112,7 @@ List<PRow> returnRows(AppState s, J inv, J cn, List<(String, String)> lines, J? 
   final footer = fillReceipt('${(en ? set['receipt_footer_en'] : set['receipt_footer_ar']) ?? ''}', v);
   return [
     PRow('c', text: s.salonName, bold: true),
+    if (s.training) PRow('c', text: tr('trainingReceipt'), bold: true),
     PRow('c', text: s.name(s.branch ?? {})),
     for (final l in top.split('\n').where((x) => x.trim().isNotEmpty)) PRow('c', text: l, small: true),
     PRow('c', text: tr('returnSlip'), bold: true),

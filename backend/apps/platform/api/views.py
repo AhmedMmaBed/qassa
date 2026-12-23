@@ -41,7 +41,7 @@ class TenantCreateView(APIView):
         s = TenantIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        tenant = onboard_tenant(OnboardingSpec(**{**v, "branches": [BranchSpec(**b) for b in v["branches"]]}),
+        tenant = onboard_tenant(OnboardingSpec(**{**v, "branches": [BranchSpec(**b) for b in v["branches"]], "training": True}),
                                 actor=request.user)
         return Response({"id": tenant.id, "slug": tenant.slug, "status": tenant.status, "owner_invite": owner_link(tenant, request.user)},
                         status=status.HTTP_201_CREATED)
@@ -89,7 +89,8 @@ class TenantOut(serializers.ModelSerializer):
 
     class Meta:
         model = Tenant
-        fields = ["id", "name", "slug", "status", "default_business_type", "plan", "branches", "hosts", "owner_phone", "created_at"]
+        fields = ["id", "name", "slug", "status", "training", "default_business_type", "plan", "branches", "hosts", "owner_phone",
+                  "created_at"]
 
     def get_owner_phone(self, obj) -> str:
         m = obj.memberships.filter(role__key="owner").select_related("user").first()

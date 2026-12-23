@@ -66,6 +66,7 @@ class BranchesReportView(TenantAPIView):
 
 
 class SalonSettingsSerializer(serializers.Serializer):
+    training = serializers.BooleanField(source="tenant.training", read_only=True)   # changed only by going live
     receipt_header_ar = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)
     receipt_header_en = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)
     receipt_footer_ar = serializers.CharField(max_length=300, required=False, allow_blank=True, trim_whitespace=False)

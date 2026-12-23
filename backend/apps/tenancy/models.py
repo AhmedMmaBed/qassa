@@ -24,6 +24,9 @@ class Tenant(models.Model):
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TRIAL)
     default_business_type = models.CharField(max_length=8, choices=BusinessType.choices, default=BusinessType.KIDS)
     multi_entity_enabled = models.BooleanField(default=False)
+    # practising before opening: nothing leaves to customers, and going live erases it (services/training.py). One way.
+    training = models.BooleanField(default=False)
+    live_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

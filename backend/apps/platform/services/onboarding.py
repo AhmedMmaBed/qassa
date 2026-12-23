@@ -41,6 +41,7 @@ class OnboardingSpec:
     owner_password: str | None = None  # None → unusable password + invitation (email delivery is phase 2)
     subdomain: str = ""      # chosen <name>.<base>; blank → from the English name
     owner_phone: str = ""    # the owner's mobile: WhatsApp codes, and signing in with the phone instead of the email
+    training: bool = False   # start in training mode (what the platform console does for every new salon)
     custom_domain: str = ""  # optional own domain (plans with custom_domain); added inactive until its DNS points to us
 
 
@@ -72,7 +73,8 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
         while Tenant.objects.filter(slug=slug).exists() or slug in settings.RESERVED_SUBDOMAINS:
             n += 1
             slug = f"{base}-{n}"
-        tenant = Tenant.objects.create(name=spec.tenant_name, slug=slug, default_business_type=spec.business_type)
+        tenant = Tenant.objects.create(name=spec.tenant_name, slug=slug, default_business_type=spec.business_type,
+                                       training=spec.training)
         TenantDomain.objects.create(tenant=tenant, host=f"{slug}.{settings.TENANT_BASE_DOMAIN}",
                                     kind=TenantDomain.Kind.SUBDOMAIN, is_active=True, activated_at=timezone.now())
         if spec.custom_domain:

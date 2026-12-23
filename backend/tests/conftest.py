@@ -31,11 +31,11 @@ def ensure_plans():
                                                             max_branches=br, max_staff=st, sort=sort))
 
 
-def make_company(name, email, btype="kids"):
+def make_company(name, email, btype="kids", training=False):
     ensure_plans()
     t = onboard_tenant(OnboardingSpec(
         tenant_name=name, owner_email=email, owner_name="Owner", legal_name_ar=name, legal_name_en=name,
-        business_type=btype, owner_password="Owner-Pass-2026!", plan_code="pro",
+        business_type=btype, owner_password="Owner-Pass-2026!", plan_code="pro", training=training,
         branches=[BranchSpec("حولي", "HAW", btype), BranchSpec("السالمية", "SAL", "women"),
                   BranchSpec("الجهراء", "JAH", "men")]))
     with tenant_context(t.id):

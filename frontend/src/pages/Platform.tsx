@@ -179,7 +179,7 @@ export function PlatformTenants() {
           <td><span className="pill info">{t(`biz.${r.default_business_type}`)}</span></td>
           <td>{planName(r.plan)}</td><td><bdi>{r.branches}</bdi></td>
           <td>{r.hosts.map((h) => <div key={h}><a className="small" href={`https://${h}`} target="_blank" rel="noreferrer" dir="ltr">{h}</a></div>)}</td>
-          <td><span className={`pill ${STATUS_PILL[r.status]}`}>{t(`platform.st.${r.status}`)}</span></td>
+          <td><span className={`pill ${STATUS_PILL[r.status]}`}>{t(`platform.st.${r.status}`)}</span>{r.training && <span className="pill info"> {t('train.title')}</span>}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>{r.owner_phone && <a className="btn sm ghost" style={{ color: '#25D366' }} href={`https://wa.me/${r.owner_phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp" /></a>}<button className="btn sm" onClick={() => setManage(r)}>{t('platform.manage')}</button>
             <button className="btn sm ghost" onClick={() => setSupport(r)}><Icon name="eye" />{t('pc.viewAs')}</button></td></tr>)}
           {q.isPending && <tr><td colSpan={7} className="empty">{t('common.loading')}</td></tr>}</tbody></table></div>

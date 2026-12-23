@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { RECEIPT_FIELDS, fillReceipt, type ReceiptValues } from '../receiptText'
 import { useTranslation } from 'react-i18next'
@@ -13,8 +13,16 @@ import { usePayMethods, type PayMethod } from '../payMethods'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string }
+export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
+
+/** Whether the salon is still practising. The settings are re-read while it is, so every screen notices going live. */
+export function useTraining(): boolean {
+  const { membership } = useAuth()
+  const q = useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 60000,
+    enabled: !!membership?.training, refetchInterval: 60000 })
+  return !!membership?.training && q.data?.training !== false
+}
 
 /** Salon settings (reference v-set) in the reference's tabs. Settings that live on their own screens (branches and hours,
  * WhatsApp, subscription) are linked from their tab instead of duplicated. Kuwait has no VAT today, so no tax is calculated. */
@@ -42,7 +50,7 @@ export default function Settings() {
     <>
       <Head title={t('nav.settings')} sub={t('set.sub')} />
       <div className="tabs">{(['gen', 'rcpt', 'tax', 'ntf', 'sub', 'data'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`set.tab.${x}`)}</button>)}</div>
-      {tab === 'gen' && <><TwoStep /><ChangePassword /></>}
+      {tab === 'gen' && <><GoLive /><TwoStep /><ChangePassword /></>}
       {tab === 'gen' && f && <div className="card" style={{ maxWidth: 620, marginBottom: 14 }}>
         <h2>{t('set.staffMode')}</h2>
         <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('set.staffModeHelp')}</div>
@@ -193,6 +201,39 @@ function ChangePassword() {
     <button className="btn primary" disabled={!f.current || !f.new || f.new !== f.again || s.busy}
       onClick={() => s.save({ path: '/auth/password/change', body: { current: f.current, new: f.new } })}>{t('common.save')}</button>
     <ErrorText error={s.error} />
+  </div>
+}
+
+/** Training mode: shown until the owner goes live, which erases the practice work and cannot be undone. */
+function GoLive() {
+  const { t } = useTranslation()
+  const { membership, setMe } = useAuth()
+  const training = useTraining()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [sure, setSure] = useState(false)
+  const [pw, setPw] = useState('')
+  const s = useSave<{ training: boolean }>([], async () => {
+    toast(t('train.done'))
+    await qc.invalidateQueries()   // everything on screen may be erased practice data
+    await api<Me>('/auth/me').then(setMe).catch(() => undefined)
+  })
+  if (!training) return null
+  return <div className="card" style={{ marginBottom: 14, maxWidth: 620 }}>
+    <h2>{t('train.title')}</h2>
+    <div className="small muted" style={{ margin: '6px 0 12px' }}>{t('train.help')}</div>
+    {membership?.role !== 'owner' ? <div className="notice"><Icon name="info" />{t('train.ownerOnly')}</div>
+      : !open ? <button className="btn primary" onClick={() => setOpen(true)}>{t('train.start')}</button>
+      : <>
+        <div className="notice bad"><Icon name="alert" /><span>{t('train.erased')}</span></div>
+        <div className="notice" style={{ margin: '8px 0' }}><Icon name="info" /><span>{t('train.kept')}</span></div>
+        <label className="chk"><span>{t('train.sure')}</span><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /></label>
+        <label className="field">{t('set.pwCurrent')}<input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <ErrorText error={s.error} />
+        <div className="row"><button className="btn primary" disabled={!sure || !pw || s.busy} onClick={() => s.save({ path: '/training/go-live', body: { password: pw } })}>{t('train.confirm')}</button>
+          <button className="btn ghost" disabled={s.busy} onClick={() => { setOpen(false); setPw(''); setSure(false) }}>{t('common.cancel')}</button></div>
+      </>}
   </div>
 }
 

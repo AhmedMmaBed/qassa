@@ -28,6 +28,10 @@ FAILED = {"declined": OnlinePayment.Status.DECLINED, "failed": OnlinePayment.Sta
 
 
 def active_account() -> GatewayAccount:
+    from apps.tenancy.context import get_tenant_id
+    from apps.tenancy.services.training import in_training
+    if in_training(get_tenant_id()):
+        raise DomainError(code="training_no_online_payment")
     acc = GatewayAccount.objects.first()
     if acc is None or acc.status != GatewayAccount.Status.ACTIVE:
         raise DomainError(code="gateway_not_active")

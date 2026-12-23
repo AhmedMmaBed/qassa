@@ -27,6 +27,12 @@ class ChannelUnavailable(DomainError):
     code = "whatsapp_unavailable"
 
 
+class TrainingMode(ChannelUnavailable):
+    """The salon is practising: its customers are not real, so nothing is sent to them."""
+    status_code = 422
+    code = "training_no_messages"
+
+
 class GatewayError(DomainError):
     # Not 502: Cloudflare replaces an origin 502/504 with its own page, so the error code never reached the screen.
     status_code = 424
@@ -150,6 +156,10 @@ def send_text(phone: str, text: str, *, kind: str, preview: str | None = None) -
             WhatsAppMessage.objects.create(to=phone, kind=kind, status=status, error=error[:200],
                                            preview="" if preview is None else preview[:160])
 
+    from apps.tenancy.services.training import in_training
+    if not kind.startswith("staff_") and in_training(tenant_id):   # invitations to the salon's own staff still go out
+        log_row(WhatsAppMessage.Status.FAILED, "training mode: not sent")
+        raise TrainingMode(message="Training mode: no messages are sent")
     if name == "console":
         if settings.ENVIRONMENT == "production":
             raise ChannelUnavailable(message="console adapter is not allowed in production")

@@ -50,8 +50,10 @@ def _shift_open(branch) -> bool:
 def _salon_receipt() -> dict:
     """Salon settings the offline till needs: how staff is picked, and whether the receipt names them."""
     from apps.tenancy.models import SalonSettings
+    from apps.tenancy.context import get_tenant_id
+    from apps.tenancy.services.training import in_training
     s = SalonSettings.objects.first()
-    return {"staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True,
+    return {"training": in_training(get_tenant_id()), "staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True,
             "knet_reference": s.knet_reference if s else True,
             **({k: getattr(s, k) for k in ("receipt_header_ar", "receipt_header_en", "receipt_footer_ar", "receipt_footer_en",
                                            "commercial_registration", "show_customer_on_receipt", "show_payments_on_receipt")} if s else {})}
@@ -196,8 +198,15 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
         if OfflineSale.objects.filter(device=device, seq=seq).exists():
             raise DomainError(code="offline_seq_reused")
         status, flags, error, inv = OfflineSale.Status.SYNCED, [], "", None
+        from apps.tenancy.models import Tenant
+        live_at = Tenant.objects.values_list("live_at", flat=True).get(id=device.tenant_id)
         try:
-            inv, flags = _post(device, payload, at, ref, user, membership)
+            if live_at and at <= live_at:
+                # sold while practising, sent after going live: not posted, but shown to a manager rather than dropped,
+                # in case the tablet's clock was behind and the sale was real
+                flags = ["training_sale"]
+            else:
+                inv, flags = _post(device, payload, at, ref, user, membership)
             if flags:
                 status = OfflineSale.Status.REVIEW
         except DomainError as e:
@@ -246,4 +255,7 @@ def gaps(device: PosDevice) -> list[int]:
     if not seqs:
         return []
     have = set(seqs)
-    return [n for n in range(1, seqs[-1] + 1) if n not in have][:100]
+    live_at = device.tenant.live_at
+    # receipts from before going live were erased on purpose: count from the first one received since
+    first = seqs[0] if live_at and device.created_at < live_at else 1
+    return [n for n in range(first, seqs[-1] + 1) if n not in have][:100]
