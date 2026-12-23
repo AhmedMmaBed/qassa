@@ -25,6 +25,7 @@ def shift_report(session: CashSession) -> dict:
     invoices = Invoice.objects.filter(cash_session=session)
     agg = invoices.aggregate(n=Count("id"), total=Sum("total"), disc=Sum("discount_total"), tip=Sum("tip"),
                              credit=Count("id", filter=Q(is_credit=True)))
+    prepaid = InvoiceLine.objects.filter(invoice__cash_session=session, redeemed_package__isnull=False).aggregate(s=Sum("discount"))["s"] or ZERO
     pays = Payment.objects.filter(Q(cash_session=session) | Q(invoice__cash_session=session)).distinct().select_related("custom_method")
     methods = {}
     for p in pays:
@@ -50,7 +51,7 @@ def shift_report(session: CashSession) -> dict:
         "opened_by": session.opened_by.full_name or session.opened_by.email,
         "closed_by": (session.closed_by.full_name or session.closed_by.email) if session.closed_by_id else "",
         "invoices": agg["n"] or 0, "credit_invoices": agg["credit"] or 0,
-        "sales_total": _s(agg["total"]), "discounts": _s(agg["disc"]), "tips": _s(agg["tip"]),
+        "sales_total": _s(agg["total"]), "discounts": _s((agg["disc"] or ZERO) - prepaid), "tips": _s(agg["tip"]),
         "returns_count": returns["n"] or 0, "returns_total": _s(returns["total"]),
         "transactions": sum(m["count"] for m in methods.values()),
         "payments": [{"method": m["method"], "name_ar": m["name_ar"], "name_en": m["name_en"],

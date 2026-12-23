@@ -6,9 +6,9 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
-from apps.accounting.models import (Account, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
+from apps.accounting.models import (Account, AccountRoleMapping, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
                                     ReportVersion)
 from apps.accounting.services.posting import DuplicatePosting, Line, post_entry, resolve_role
 from apps.audit.services.log import record as audit
@@ -222,12 +222,53 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     accs = list(Account.objects.filter(legal_entity=entity, is_postable=True).order_by("code"))
     revenue, rev_total = _rows([a for a in accs if a.type == "revenue"], act, -1)
     expenses, exp_total = _rows([a for a in accs if a.type == "expense"], act, 1)
-    cogs_codes = {resolve_role(entity.id, r).id for r in ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES")}
+    cogs_codes = {resolve_role(entity.id, r).id for r in DIRECT_COSTS}
     direct = sum((r["amount"] for r in expenses if r["account_id"] in cogs_codes), ZERO)
     out = {"from": d_from.isoformat(), "to": d_to.isoformat(), "branch_id": branch_id,
            "revenue": revenue, "total_revenue": rev_total, "expenses": expenses, "total_expenses": exp_total,
            "gross_profit": rev_total - direct, "net_profit": rev_total - exp_total}
     return _stringify(out)
+
+
+DIRECT_COSTS = ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES")
+MONEY_IN, MONEY_OUT = ("payment.received", "deposit.received"), ("refund.paid", "deposit.refunded")
+
+
+def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None) -> dict:
+    """The income statement in a few lines, over every legal entity (and the given branches): same entries, same dates, so
+    the reports screen and the income statement cannot disagree. Beside it, what is not profit: the money collected and
+    refunded, and what customers have paid for but not received yet (packages and deposits)."""
+    posted = JournalLine.objects.filter(entry__status=JournalEntry.Status.POSTED, entry__entry_date__lte=d_to)
+    if branch_ids is not None:
+        posted = posted.filter(branch_id__in=branch_ids)
+    period = posted.filter(entry__entry_date__gte=d_from)
+    roles = {}
+    for role, acc in AccountRoleMapping.objects.values_list("role", "account_id"):
+        roles.setdefault(role, []).append(acc)
+
+    def total(q):   # debit - credit
+        a = q.aggregate(d=Sum("debit"), c=Sum("credit"))
+        return (a["d"] or ZERO) - (a["c"] or ZERO)
+
+    def of(q, *names):
+        return q.filter(account_id__in=[a for n in names for a in roles.get(n, [])])
+
+    def event(q, *names):   # a reversal takes back what its entry did
+        return q.filter(Q(entry__event_type__in=names) | Q(entry__reversal_of__event_type__in=names))
+
+    act = period.exclude(entry__source_type=CLOSING).exclude(entry__reversal_of__source_type=CLOSING)
+    revenue, costs = -total(act.filter(account__type="revenue")), total(act.filter(account__type="expense"))
+    direct, commissions = total(of(act, *DIRECT_COSTS)), total(of(act, "COMMISSION_EXPENSE"))
+    packages, deposits = of(period, "CONTRACT_LIABILITY_PACKAGES"), of(posted, "CUSTOMER_DEPOSITS")
+    received = total(event(period, *MONEY_IN).filter(account__type="asset").exclude(account_id__in=roles.get("AR_CUSTOMERS", [])))
+    refunded = total(event(period, *MONEY_OUT).filter(account_id__in=roles.get("AR_CUSTOMERS", []) + roles.get("CUSTOMER_DEPOSITS", [])))
+    return _stringify({
+        "profit": {"revenue": revenue, "cogs": direct, "gross": revenue - direct, "commissions": commissions,
+                   "expenses": costs - direct - commissions, "costs": costs, "net": revenue - costs},
+        "money": {"received": received, "refunded": refunded, "net": received - refunded},
+        "deferred": {"packages_sold": -total(event(packages, "invoice.issued")), "packages_refunded": total(event(packages, "credit_note.issued")),
+                     "packages_earned": total(event(packages, "package.redeemed")),
+                     "packages_balance": -total(of(posted, "CONTRACT_LIABILITY_PACKAGES")), "deposits_balance": -total(deposits)}})
 
 
 def balance_sheet(entity, as_of: date) -> dict:

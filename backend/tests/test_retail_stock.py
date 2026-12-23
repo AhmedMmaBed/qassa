@@ -9,6 +9,7 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import F, Sum
 
 from apps.accounting.models import JournalLine
+from apps.accounting.services.integrity import check_books
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.features.models import Feature, TenantFeature, TenantLimit
@@ -63,7 +64,9 @@ def level(p, branch, wh=None):
 
 
 def ledger_ok():
-    """Stock at average cost = the inventory accounts, for the company and for every branch."""
+    """Stock at average cost = the inventory accounts, for the company and for every branch, and the platform's own book check agrees."""
+    for diff in check_books(Branch.objects.first().legal_entity):
+        assert diff["check"].startswith("INVENTORY_") and abs(D(diff["difference"])) < D("0.005"), diff      # fractions of a fils in the average
     from apps.accounting.models import AccountRoleMapping
     accs = AccountRoleMapping.objects.filter(role__in=["INVENTORY_RETAIL", "INVENTORY_SUPPLIES"]).values("account_id")
     for b in Branch.objects.all():
