@@ -3,6 +3,7 @@
 import '../src/styles/design.css'
 import '../src/styles/site.css'
 import './site.css'
+import { withLeadSource } from '../src/leadSource'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null
 
@@ -23,6 +24,7 @@ if (form && sent && error) form.addEventListener('submit', async (e) => {
   const button = form.querySelector('button')!
   const data = Object.fromEntries(new FormData(form)) as Record<string, unknown>
   data.branches = Number(data.branches) || 1
+  data.message = withLeadSource(String(data.message ?? ''), location.search)   // which article the visitor came from
   button.disabled = true
   error.hidden = true
   let code = 'network'

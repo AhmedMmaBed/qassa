@@ -4,7 +4,7 @@ import { LogoMark, type Biz } from '../src/components/ui'
 import arJson from '../src/i18n/ar.json'
 import enJson from '../src/i18n/en.json'
 import { formatKWD } from '../src/money'
-import { BLOG_LIVE, pathOf, SITE, SLUGS, type Lang, type Slug } from './config'
+import { BLOG, BLOG_LIVE, pathOf, SITE, SLUGS, type Lang, type Slug } from './config'
 import { HOME, PAGES, UI, type Page, type Section } from './content'
 import { live } from './ssi'
 
@@ -30,7 +30,7 @@ function Header({ lang, slug, t }: { lang: Lang; slug: Slug | ''; t: Tr }) {
     <nav>
       <a href={at('feat')} className="hide">{t('site.features')}</a>
       <a href={at('price')} className="hide">{t('site.prices')}</a>
-      {BLOG_LIVE && <a href="/blog" className="hide">{ui.blog}</a>}
+      {BLOG_LIVE && <a href={BLOG[lang]} className="hide">{ui.blog}</a>}
       <a className="btn sm ghost" href={pathOf(other, slug)} hrefLang={other} lang={other} data-lang={other} aria-label={ui.other}>{ui.otherShort}</a>
       <a href="/login">{t('site.login')}</a>
       <a className="btn brand sm" href="#signup">{t('site.cta')}</a>
@@ -44,7 +44,7 @@ function Footer({ lang, slug, t }: { lang: Lang; slug: Slug | ''; t: Tr }) {
     <nav className="links" aria-label={ui.solutions}>
       <a href={pathOf(lang)}>{ui.home}</a>
       {SLUGS.map((s) => <a key={s} href={pathOf(lang, s)}>{PAGES[s][lang].name}</a>)}
-      {BLOG_LIVE && <a href="/blog">{ui.blog}</a>}
+      {BLOG_LIVE && <a href={BLOG[lang]}>{ui.blog}</a>}
       <a href="/privacy">{ui.privacy}</a><a href="/delete-account">{ui.del}</a>
       <a href={pathOf(other, slug)} hrefLang={other} lang={other} data-lang={other}>{ui.other}</a>
     </nav>
@@ -254,6 +254,6 @@ export function textFiles(): Record<string, string> {
     'robots.txt': `# Cloudflare may add its own block above this one (AI crawler settings): see docs/website/SEO.md\nUser-agent: *\nDisallow: /api/\nDisallow: /admin/\n\nSitemap: ${SITE}/sitemap.xml\n`,
     'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${maps.map((m) => `<sitemap><loc>${SITE}/${m}</loc></sitemap>`).join('\n')}\n</sitemapindex>\n`,
     'sitemap-pages.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`,
-    'llms.txt': `# Qassa POS (قصّة POS)\n\n> ${HOME.en.description}\n\n${HOME.ar.description}\n\n## Plans (current prices)\n\n${live('plans-text', `See ${SITE}/en#price`)}\n\nThe first ${TRIAL} days are free. Accounts are opened by the Qassa team after a request on the site; there is no self sign-up.\n\n## Pages in English\n\n- [Home and pricing](${SITE}/en)\n${list('en')}\n\n## الصفحات بالعربية\n\n- [الرئيسية والأسعار](${SITE}/)\n${list('ar')}\n${BLOG_LIVE ? `\n## Blog\n\n- [Blog](${SITE}/blog)\n` : ''}\n## Policies\n\n- [Privacy policy](${SITE}/privacy)\n`,
+    'llms.txt': `# Qassa POS (قصّة POS)\n\n> ${HOME.en.description}\n\n${HOME.ar.description}\n\n## Plans (current prices)\n\n${live('plans-text', `See ${SITE}/en#price`)}\n\nThe first ${TRIAL} days are free. Accounts are opened by the Qassa team after a request on the site; there is no self sign-up.\n\n## Pages in English\n\n- [Home and pricing](${SITE}/en)\n${list('en')}\n\n## الصفحات بالعربية\n\n- [الرئيسية والأسعار](${SITE}/)\n${list('ar')}\n${BLOG_LIVE ? `\n## Blog\n\n- [Blog in English](${SITE}/blog/en)\n- [المدونة بالعربية](${SITE}/blog)\n` : ''}\n## Policies\n\n- [Privacy policy](${SITE}/privacy)\n`,
   }
 }

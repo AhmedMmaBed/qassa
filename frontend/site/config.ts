@@ -2,6 +2,7 @@
 export const SITE = 'https://kuw1.com'   // the one address search engines should show (www and other platform hosts point here)
 /** Set to true when /blog and /sitemap-blog.xml are served: adds the blog to the header, footer, sitemap and llms.txt. */
 export const BLOG_LIVE: boolean = false
+export const BLOG = { ar: '/blog', en: '/blog/en' }
 
 export type Lang = 'ar' | 'en'
 export const SLUGS = ['barber-pos', 'ladies-salon-pos', 'kids-salon-pos', 'salon-booking', 'salon-commissions'] as const
