@@ -24,6 +24,8 @@ from apps.core.money import money
 from apps.core.services.infra import next_number
 
 ZERO = Decimal("0.000")
+# The posting rules in docs/ACCOUNTING_REVIEW.md, stamped on every entry. Change it whenever a rule changes how an event is posted.
+POLICY_VERSION = "2026-12"
 
 
 @dataclass
@@ -108,7 +110,8 @@ def post_entry(*, legal_entity_id: int, entry_date: date, lines: list[Line], mem
             entry = JournalEntry.objects.create(
                 legal_entity_id=legal_entity_id, branch_id=branch_id, period=period, entry_date=entry_date,
                 kind=kind, source_type=source_type, source_id=str(source_id), event_type=event_type, memo=memo,
-                created_by=user, status=JournalEntry.Status.DRAFT, reversal_of=reversal_of)
+                created_by=user, status=JournalEntry.Status.DRAFT, reversal_of=reversal_of,
+                policy_version=POLICY_VERSION)
             for i, ln, d, c in norm:
                 acc = resolve_role(legal_entity_id, ln.account) if isinstance(ln.account, str) else ln.account
                 acc = Account.objects.get(pk=acc.pk)  # re-read inside the tenant scope

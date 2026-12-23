@@ -1,0 +1,88 @@
+"""Read-only proof that the ledger agrees with the documents: every document has its entry, and every control account
+equals the sum of the documents behind it. Shared by every business type. Finds problems; never corrects them."""
+from decimal import Decimal
+
+from django.db.models import CharField, Exists, F, OuterRef, Q, Sum
+from django.db.models.functions import Cast
+
+from apps.accounting.models import AccountRoleMapping, Expense, FixedAsset, JournalEntry, JournalLine
+from apps.core.money import money
+
+ZERO = Decimal("0.000")
+
+
+def _sum(qs, field="amount") -> Decimal:
+    return qs.aggregate(s=Sum(field))["s"] or ZERO
+
+
+def _documents(entity):
+    """(name, documents that must have an entry, source type, event)"""
+    from apps.inventory.models import GoodsReceipt, SupplierPayment
+    from apps.pos.models import CashSession, CreditNote, Invoice, Payment
+    from apps.staff.models import CommissionEntry, TipPayout
+    return [
+        ("invoice", Invoice.objects.filter(legal_entity=entity, total__gt=0), "pos.invoice", "invoice.issued"),
+        ("invoice_tip", Invoice.objects.filter(legal_entity=entity, tip__gt=0), "pos.invoice", "invoice.tip"),
+        ("credit_note", CreditNote.objects.filter(invoice__legal_entity=entity, total__gt=0), "pos.credit_note", "credit_note.issued"),
+        ("payment", Payment.objects.filter(invoice__legal_entity=entity, direction="in"), "pos.payment", "payment.received"),
+        ("refund", Payment.objects.filter(invoice__legal_entity=entity, direction="out"), "pos.payment", "refund.paid"),
+        ("cash_variance", CashSession.objects.filter(branch__legal_entity=entity, variance_status="approved"), "pos.cash_session", "cash.variance"),
+        ("goods_receipt", GoodsReceipt.objects.filter(branch__legal_entity=entity, total__gt=0), "inventory.grn", "goods.received"),
+        ("supplier_payment", SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity), "inventory.supplier_payment", "supplier.paid"),
+        ("expense", Expense.objects.filter(legal_entity=entity), "expense", "recorded"),
+        ("asset", FixedAsset.objects.filter(legal_entity=entity), "asset", "acquired"),
+        ("tip_payout", TipPayout.objects.filter(branch__legal_entity=entity), "staff.tip_payout", "tip.paid"),
+        ("commission_accrual", Invoice.objects.filter(legal_entity=entity).filter(
+            Exists(CommissionEntry.objects.filter(invoice_line__invoice=OuterRef("pk"), kind="accrual"))), "pos.invoice", "commission.accrued"),
+    ]
+
+
+def _control_accounts(entity, single_entity):
+    """(role, what the documents say its balance is) — debit balances positive."""
+    from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment
+    from apps.loyalty.models import CustomerPackage
+    from apps.pos.models import CreditNote, Invoice, Payment
+    from apps.staff.models import CommissionEntry, TipPayout
+    inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
+    yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
+                           - _sum(pay.filter(direction="in")) + _sum(pay.filter(direction="out")))
+    for kind, role in (("retail", "INVENTORY_RETAIL"), ("supply", "INVENTORY_SUPPLIES")):
+        yield role, money(sum((q * c for q, c in StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind)
+                               .values_list("qty", "avg_cost")), ZERO))
+    yield "AP_SUPPLIERS", -(_sum(SupplierBill.objects.filter(receipt__branch__legal_entity=entity))
+                            - _sum(SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity))
+                            + _sum(FixedAsset.objects.filter(legal_entity=entity, paid_from="payable"), "cost"))
+    yield "GRNI", -_sum(GoodsReceipt.objects.filter(branch__legal_entity=entity, bill__isnull=True), "total")
+    owed = ZERO   # a finished package owes nothing, whatever its rounding
+    for total, used in (CustomerPackage.objects.filter(sold_on_line__invoice__legal_entity=entity, voided=False, sessions_left__gt=0)
+                        .annotate(used=Sum(F("redemptions__unit_price") * F("redemptions__qty"))).values_list("sold_on_line__line_total", "used")):
+        owed += total - (used or ZERO)
+    yield "CONTRACT_LIABILITY_PACKAGES", -owed
+    if single_entity:   # kept per employee, not per legal entity
+        yield "TIPS_PAYABLE", -(_sum(Invoice.objects.filter(tip_staff__isnull=False), "tip") - _sum(TipPayout.objects.all()))
+        yield "COMMISSIONS_PAYABLE", -_sum(CommissionEntry.objects.all())
+
+
+def check_books(entity) -> list[dict]:
+    """Differences found, as {check, expected, actual, difference | documents}. An empty list means the books agree."""
+    from apps.tenancy.models import LegalEntity
+    out = []
+    posted = JournalEntry.objects.filter(legal_entity=entity, status=JournalEntry.Status.POSTED)
+    uneven = list(posted.annotate(d=Sum("lines__debit"), c=Sum("lines__credit")).filter(Q(d__isnull=True) | ~Q(d=F("c"))).values_list("number", flat=True)[:20])
+    if uneven:
+        out.append({"check": "unbalanced_entries", "documents": uneven})
+    misplaced = list(posted.filter(Q(entry_date__lt=F("period__start_date")) | Q(entry_date__gt=F("period__end_date"))).values_list("number", flat=True)[:20])
+    if misplaced:
+        out.append({"check": "entry_outside_period", "documents": misplaced})
+    for name, docs, source, event in _documents(entity):
+        entries = posted.filter(source_type=source, event_type=event, source_id=OuterRef("key"))
+        missing = list(docs.annotate(key=Cast("pk", CharField())).filter(~Exists(entries)).values_list("pk", flat=True)[:20])
+        if missing:
+            out.append({"check": f"{name}_without_entry", "documents": missing})
+    accounts = dict(AccountRoleMapping.objects.filter(legal_entity=entity).values_list("role", "account_id"))
+    balances = {r["account_id"]: r["d"] - r["c"] for r in JournalLine.objects.filter(entry__in=posted).values("account_id").annotate(d=Sum("debit"), c=Sum("credit"))}
+    for role, expected in _control_accounts(entity, LegalEntity.objects.count() == 1):
+        actual = balances.get(accounts.get(role), ZERO)
+        if actual != expected:
+            out.append({"check": role, "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
+    return out

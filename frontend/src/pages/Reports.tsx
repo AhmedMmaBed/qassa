@@ -16,7 +16,9 @@ type Sales = {
   days: { date: string; total: string }[]; items: { name_ar: string; name_en: string; qty: number; total: string }[]
   staff: { staff_id: number; name_ar: string; name_en: string; count: number; total: string }[]
   methods: { method: string; total: string }[]; hours: { hour: number; invoices: number }[]
-  profit?: { sales: string; cogs: string; commissions: string; expenses: string; net: string }
+  profit?: { revenue: string; cogs: string; gross: string; commissions: string; expenses: string; costs: string; net: string }   // from the ledger
+  money?: { received: string; refunded: string; net: string }
+  deferred?: { packages_sold: string; packages_refunded: string; packages_earned: string; packages_balance: string; deposits_balance: string }
 }
 type BranchRow = { branch_id: number; name_ar: string; name_en: string; address: string; today: string; invoices_today: number; invoices_month: number; waiting: number; in_service: number; month: string; drawer_open: boolean }
 type Range = 'today' | 'week' | 'month'
@@ -83,8 +85,8 @@ export default function Reports() {
           <Stat label={t('rep.sales')} value={formatKWD(d.stats.sales, lang)} sub={<>{t('home.invoicesN', { n: d.stats.invoices })}{d.stats.returns !== '0.000' && ` · ${t('rep.afterReturns', { v: formatKWD(d.stats.returns, lang) })}`}</>} />
           <Stat label={t('rep.average')} value={formatKWD(d.stats.average, lang)} sub={t('rep.discounts', { v: formatKWD(d.stats.discounts, lang) })} />
           {d.profit ? <>
-            <Stat label={t('rep.costs')} value={formatKWD((Number(d.profit.commissions) + Number(d.profit.expenses) + Number(d.profit.cogs)).toFixed(3), lang)} sub={t('rep.costsSub')} />
-            <Stat label={t('rep.netProfit')} value={formatKWD(d.profit.net, lang)} sub={t('rep.estimate')} />
+            <Stat label={t('rep.costs')} value={formatKWD(d.profit.costs, lang)} sub={t('rep.costsSub')} />
+            <Stat label={t('rep.netProfit')} value={formatKWD(d.profit.net, lang)} sub={t('rep.fromLedger')} />
           </> : <>
             <Stat label={t('rep.invoices')} value={<bdi>{d.stats.invoices}</bdi>} />
             <Stat label={t('rep.customers')} value={<bdi>{d.stats.customers}</bdi>} />
@@ -109,12 +111,22 @@ export default function Reports() {
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.methods')}</h2><Bars rows={d.methods.map((x) => [methodLabel(x, t, lang), Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.peak')}</h2><Bars rows={d.hours.map((x) => [`${String(x.hour).padStart(2, '0')}:00`, x.invoices, String(x.invoices)])} /></div>
           {d.profit && <div className="card stmt"><h2>{t('rep.profit')}</h2>
-            <div className="r"><span>{t('rep.sales')}</span><span className="money">{formatKWD(d.profit.sales, lang)}</span></div>
+            <div className="r"><span>{t('rep.revenue')}</span><span className="money">{formatKWD(d.profit.revenue, lang)}</span></div>
             <div className="r"><span>{t('rep.cogs')}</span><span className="money">-{formatKWD(d.profit.cogs, lang)}</span></div>
+            <div className="r"><b>{t('fin.grossProfit')}</b><b className="money">{formatKWD(d.profit.gross, lang)}</b></div>
             <div className="r"><span>{t('nav.commissions')}</span><span className="money">-{formatKWD(d.profit.commissions, lang)}</span></div>
             <div className="r"><span>{t('nav.expenses')}</span><span className="money">-{formatKWD(d.profit.expenses, lang)}</span></div>
             <hr /><div className="r"><b>{t('rep.net')}</b><b className="money">{formatKWD(d.profit.net, lang)}</b></div>
             <div className="cap muted">{t('rep.profitNote')}</div></div>}
+          {d.money && d.deferred && <div className="card stmt"><h2>{t('rep.notProfit')}</h2>
+            <div className="r"><span>{t('rep.received')}</span><span className="money">{formatKWD(d.money.received, lang)}</span></div>
+            <div className="r"><span>{t('rep.refunded')}</span><span className="money">-{formatKWD(d.money.refunded, lang)}</span></div>
+            <hr />
+            <div className="r"><span>{t('rep.pkgSold')}</span><span className="money">{formatKWD(d.deferred.packages_sold, lang)}</span></div>
+            <div className="r"><span>{t('rep.pkgEarned')}</span><span className="money">{formatKWD(d.deferred.packages_earned, lang)}</span></div>
+            <div className="r"><b>{t('rep.pkgOwed')}</b><b className="money">{formatKWD(d.deferred.packages_balance, lang)}</b></div>
+            <div className="r"><b>{t('rep.depositsOwed')}</b><b className="money">{formatKWD(d.deferred.deposits_balance, lang)}</b></div>
+            <div className="cap muted">{t('rep.notProfitNote')}</div></div>}
         </div>
       </>}
     </>

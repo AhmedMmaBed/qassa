@@ -74,6 +74,19 @@ def _check_branch(request, branch_id):
         raise DomainError("No access to this branch", code="branch_forbidden")
 
 
+def company_wide(request):
+    """Company-level figures and actions: only for members of every branch."""
+    if request.membership.branch_ids() is not None:
+        raise DomainError("Company-wide statements need access to all branches", code="all_branches_required")
+
+
+def own_branch(request, branch_id):
+    """A document of one of the member's branches; one without a branch belongs to the whole company."""
+    if branch_id is None:
+        company_wide(request)
+    _check_branch(request, branch_id)
+
+
 class AccountListView(TenantAPIView):
     required_permissions = {"GET": "accounting.view"}
 
@@ -91,8 +104,11 @@ class JournalEntryListCreateView(TenantAPIView):
     def get(self, request):
         entity = _entity(request, request.query_params.get("legal_entity_id") or 0)
         qs = (JournalEntry.objects.filter(legal_entity=entity).select_related("reversed_by")
-              .prefetch_related("lines__account").order_by("-entry_date", "-id")[:200])
-        return Response(EntryOut(qs, many=True).data)
+              .prefetch_related("lines__account").order_by("-entry_date", "-id"))
+        allowed = request.membership.branch_ids()
+        if allowed is not None:
+            qs = qs.filter(branch_id__in=allowed)
+        return Response(EntryOut(qs[:200], many=True).data)
 
     @extend_schema(request=EntryIn, responses=EntryOut)
     @idempotent
@@ -101,7 +117,7 @@ class JournalEntryListCreateView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         entity = _entity(request, v["legal_entity_id"])
-        _check_branch(request, v.get("branch_id"))
+        own_branch(request, v.get("branch_id"))
         accounts = {a.id: a for a in Account.objects.filter(legal_entity=entity,
                                                             id__in=[l["account_id"] for l in v["lines"]])}
         lines = []
@@ -128,6 +144,7 @@ class JournalEntryReverseView(TenantAPIView):
     @idempotent
     def post(self, request, pk):
         entry = get_object_or_404(JournalEntry.objects.all(), pk=pk)
+        own_branch(request, entry.branch_id)
         s = ReverseIn(data=request.data)
         s.is_valid(raise_exception=True)
         rev = reverse_entry(entry, on=s.validated_data.get("on") or timezone.localdate(), user=request.user,
@@ -192,6 +209,7 @@ class PeriodCloseView(TenantAPIView):
 
     @extend_schema(request=PeriodActionIn, responses=inline_serializer("PeriodStatus", {"id": serializers.IntegerField(), "status": serializers.CharField()}))
     def post(self, request, pk, action):
+        company_wide(request)
         period = get_object_or_404(FiscalPeriod.objects.all(), pk=pk)
         s = PeriodActionIn(data=request.data)
         s.is_valid(raise_exception=True)

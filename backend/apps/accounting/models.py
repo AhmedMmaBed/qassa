@@ -98,6 +98,7 @@ class JournalEntry(TenantScopedModel):
     memo = models.TextField(blank=True)
     reversal_of = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT,
                                        related_name="reversed_by")
+    policy_version = models.CharField(max_length=20, blank=True)   # posting rules in force (posting.POLICY_VERSION); blank: before versions
     created_by = models.ForeignKey("identity.User", null=True, on_delete=models.PROTECT, related_name="+")
     posted_by = models.ForeignKey("identity.User", null=True, on_delete=models.PROTECT, related_name="+")
     posted_at = models.DateTimeField(null=True)

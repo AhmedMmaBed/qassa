@@ -30,7 +30,7 @@ def test_sales_report_numbers_scope_and_cost(salon):
     assert {x["method"]: x["total"] for x in m["methods"]} == {"cash": "25.000"}
     assert sum(h["invoices"] for h in m["hours"]) == 2 and m["staff"][0]["total"] == "25.000"
     owner = client_for(s["owner"], s["t"]).get("/api/v1/reports/sales").json()
-    assert owner["profit"]["sales"] == "25.000"                       # cost/profit only with report.view.cost_profit
+    assert owner["profit"]["revenue"] == "25.000"                       # cost/profit only with report.view.cost_profit
     assert "profit" not in m                                           # a branch manager does not see cost and profit
     other = s["b"]["JAH"].id
     assert client_for(s["manager"], s["t"]).get(f"/api/v1/reports/sales?branch_id={other}").status_code == 403

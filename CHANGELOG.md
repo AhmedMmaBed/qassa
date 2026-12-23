@@ -8,6 +8,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
 ### Fixed
+- Reports: profit is now the income statement's (a package counts as its sessions are given); money collected and money owed to customers are shown apart.
+- Accounting screens: a member of one branch no longer sees or reverses other branches' entries.
+- The database refuses changes to recorded expenses, assets, sold packages, tip payouts and closed drawers. New read-only command: `check_books`.
 - Customer app for Android could not reach the server (no INTERNET permission) and had the default Flutter icon.
 - A new booking did not show in the bookings tab until the app was opened again.
 
