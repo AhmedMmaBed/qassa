@@ -35,6 +35,9 @@ def today_report(branch_ids=None):
 
 
 def refused(action):
+    with connection.cursor() as c:   # settle the checks still waiting for a commit, so that only the action can fail
+        c.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        c.execute("SET CONSTRAINTS ALL DEFERRED")
     with pytest.raises(DatabaseError), transaction.atomic():
         action()
         with connection.cursor() as c:
