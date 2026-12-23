@@ -4,6 +4,7 @@ Going live erases what was done in training and keeps the setup. Every table tha
 exactly one of ERASED and KEPT (a test fails when a new table is in neither)."""
 from django.db import connection, transaction
 from django.utils import timezone
+from psycopg import sql
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
@@ -57,7 +58,7 @@ def go_live(tenant_id: int, *, actor) -> Tenant:
             c.execute("SELECT set_config('qassa.training_reset', %s, true)", [str(tenant.id)])
             c.execute("SET CONSTRAINTS ALL DEFERRED")
             for table in ERASED:
-                c.execute(f'DELETE FROM "{table}" WHERE tenant_id = %s', [tenant.id])  # nosec B608 -- names from the list above
+                c.execute(sql.SQL("DELETE FROM {} WHERE tenant_id = %s").format(sql.Identifier(table)), [tenant.id])
                 if c.rowcount:
                     counts[table] = c.rowcount
             c.execute("SET CONSTRAINTS ALL IMMEDIATE")   # anything still pointing at an erased row fails here
