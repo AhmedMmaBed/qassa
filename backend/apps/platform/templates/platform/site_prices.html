@@ -1,0 +1,9 @@
+<div class="prices">{% for p in plans %}<div class="plan{% if p.highlight %} hl{% endif %}" data-hl="{{ t.popular }}">
+<h3>{{ p.name }}</h3>
+<div class="price" data-price="{{ p.raw }}">{{ p.price }} {{ currency }} <span class="small muted">/ {{ t.month }}</span></div>
+<div class="small">{{ p.limits }}</div>
+<ul>{% for f in p.features %}<li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ f }}</li>{% endfor %}</ul>
+<a class="btn {% if p.highlight %}brand{% else %}primary{% endif %}" href="#signup" data-plan="{{ p.code }}">{{ pick }}</a>
+</div>{% endfor %}</div>
+{% if rows %}<div class="tw cmp"><table><thead><tr><th scope="col">{{ t.feature }}</th>{% for p in plans %}<th scope="col">{{ p.name }}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in rows %}<tr><td>{{ r.name }}</td>{% for h in r.has %}<td>{% if h %}<span class="ok" role="img" aria-label="{{ t.yes }}">✓</span>{% else %}<span class="muted" role="img" aria-label="{{ t.no }}">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}

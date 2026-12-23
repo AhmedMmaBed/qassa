@@ -1,0 +1,98 @@
+"""Live pieces of the public marketing pages (frontend/site). The pages are built as plain HTML; nginx puts these pieces
+in when a page is requested, so prices, trial length, headline and contact details always come from the platform console."""
+import json
+
+from django.conf import settings
+from django.http import Http404, HttpResponse
+from django.template.loader import render_to_string
+from django.utils.html import escape
+from drf_spectacular.utils import extend_schema
+from rest_framework.permissions import AllowAny
+from rest_framework.views import APIView
+
+from apps.platform.models import Plan, PlatformSettings
+
+UNLIMITED = 99   # same rule as the plans screen: 99 or more is shown as "unlimited"
+CURRENCY = {"ar": "د.ك", "en": "KWD"}
+TEXT = {
+    "ar": {"month": "شهر", "branch": "فرع", "branches": "فروع", "no_branch_limit": "فروع بلا حدود", "user": "مستخدم", "users": "مستخدم",
+           "no_user_limit": "مستخدمون بلا حدود", "pick": "اطلب تجربة {n} يومًا", "feature": "الميزة", "popular": "الأكثر طلبًا",
+           "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أريد معرفة المزيد عن قصّة POS", "yes": "متوفر", "no": "غير متوفر"},
+    "en": {"month": "month", "branch": "branch", "branches": "branches", "no_branch_limit": "Unlimited branches", "user": "user", "users": "users",
+           "no_user_limit": "Unlimited users", "pick": "Request a {n}-day trial", "feature": "Feature", "popular": "Most popular",
+           "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I'd like to know more about Qassa POS", "yes": "Included", "no": "Not included"},
+}
+
+
+def _limit(n, one, many, unlimited):
+    return unlimited if n >= UNLIMITED else f"{n} {one if n == 1 else many}"
+
+
+def _plans(lang):
+    t = TEXT[lang]
+    return [{"code": p.code, "name": (p.name_en if lang == "en" else "") or p.name_ar, "price": f"{p.monthly_price:,.3f}", "raw": str(p.monthly_price),
+             "highlight": p.highlight, "features": (p.features_en if lang == "en" else p.features_ar) or [],
+             "limits": f"{_limit(p.max_branches, t['branch'], t['branches'], t['no_branch_limit'])} · "
+                       f"{_limit(p.max_staff, t['user'], t['users'], t['no_user_limit'])}"}
+            for p in Plan.objects.filter(is_active=True).order_by("sort")]
+
+
+def _comparison(plans):
+    """Rows of the comparison table. A plan has every feature of the plans before it; its own first line
+    ("Everything in <previous plan>") says so and is not a feature."""
+    inherits = {p["features"][0] for p in plans[1:] if p["features"]}
+    names = [f for f in dict.fromkeys(f for p in plans for f in p["features"]) if f not in inherits]
+    return [{"name": f, "has": [any(f in q["features"] for q in plans[:i + 1]) for i in range(len(plans))]} for f in names]
+
+
+def _render(part, lang):
+    s, t = PlatformSettings.get(), TEXT[lang]
+    whatsapp = "".join(c for c in (s.sales_whatsapp or settings.QASSA["SALES_WHATSAPP"]) if c.isdigit())
+    ctx = {"lang": lang, "t": t, "currency": CURRENCY[lang], "whatsapp": whatsapp, "email": s.support_email or settings.QASSA["SALES_EMAIL"]}
+    if part == "headline":
+        return escape(getattr(s, f"headline_{lang}"))
+    if part == "sub":
+        return escape(getattr(s, f"sub_{lang}"))
+    if part == "trial":
+        return str(s.trial_days)
+    if part in ("contact", "contact-line"):
+        return render_to_string(f"platform/site_{part.replace('-', '_')}.html", ctx).strip()
+    plans = _plans(lang)
+    if not plans:
+        return ""
+    if part == "from":
+        cheapest = min(Plan.objects.filter(is_active=True).values_list("monthly_price", flat=True))
+        return f"{cheapest:,.3f} {CURRENCY[lang]}"
+    if part == "prices":
+        return render_to_string("platform/site_prices.html", {**ctx, "plans": plans, "rows": _comparison(plans) if len(plans) > 1 else [],
+                                                              "pick": t["pick"].format(n=s.trial_days)}).strip()
+    if part == "plan-options":
+        return render_to_string("platform/site_plan_options.html", {"plans": plans}).strip()
+    if part == "plans-text":   # llms.txt (plain text)
+        return "\n".join(" ".join(f"- {p['name']}: {p['price']} {CURRENCY[lang]} / {t['month']} ({p['limits']}): {', '.join(p['features'])}".split())
+                         for p in plans)
+    # offers: a member of the SoftwareApplication object in the page's JSON-LD, with its leading comma
+    offers = [{"@type": "Offer", "name": p["name"], "price": p["raw"], "priceCurrency": "KWD", "url": "https://kuw1.com/en#price" if lang == "en" else "https://kuw1.com/#price",
+               "priceSpecification": {"@type": "UnitPriceSpecification", "price": p["raw"], "priceCurrency": "KWD", "unitCode": "MON"}} for p in plans]
+    out = json.dumps(offers, ensure_ascii=False)
+    for c in "<>&":   # the text sits inside a <script> element
+        out = out.replace(c, f"\\u{ord(c):04x}")
+    return f',"offers":{out}'
+
+
+PARTS = {"headline", "sub", "trial", "from", "prices", "plan-options", "offers", "contact", "contact-line", "plans-text"}
+
+
+class PublicSitePartView(APIView):
+    """One piece of a marketing page as HTML (or text). Empty when there is nothing to show: the page keeps its own text."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(operation_id="v1_public_site_part_retrieve", responses={(200, "text/html"): str})
+    def get(self, request, lang, part):
+        if lang not in TEXT or part not in PARTS:
+            raise Http404
+        kind = "text/plain" if part == "plans-text" else "text/html"
+        r = HttpResponse(_render(part, lang), content_type=f"{kind}; charset=utf-8")
+        r["X-Robots-Tag"] = "noindex"
+        return r

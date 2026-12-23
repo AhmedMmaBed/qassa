@@ -1,0 +1,283 @@
+"""Runs the real nginx.conf.template against the built frontend and a stand-in backend, and checks every kind of address:
+public pages, live prices, 404s, the back-office, the API, and salons' own sites.
+
+    cd frontend && npm run build && cd .. && python3 deploy/test_nginx.py     (needs an nginx binary)"""
+import http.client
+import http.server
+import json
+import pathlib
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DIST, SITE, PWA = ROOT / "frontend/dist", ROOT / "frontend/site-dist", ROOT / "deploy/pwa"
+PLATFORM, SALON = "kuw1.com", "cut.kuw1.com"
+EXPIRED = 2.2   # the test keeps live pieces for 1 s, and nginx counts whole seconds
+PAGES = ["/"] + ["/" + p.relative_to(SITE).with_suffix("").as_posix() for p in SITE.rglob("*.html") if p.stem not in ("index", "404")]
+
+
+class Backend(http.server.BaseHTTPRequestHandler):
+    down, price, seen = False, "15.000", []
+
+    def do_GET(self):
+        Backend.seen.append((self.path, dict(self.headers)))
+        body, status = f"backend:{self.path}", 200
+        if self.path.startswith("/api/v1/public/site/"):
+            part = self.path.rsplit("/", 1)[1]
+            body = {"prices": f"<p>PRICE {self.price}</p>", "from": f"{self.price} KWD", "trial": "30", "offers": ',"offers":[{"@type":"Offer","price":"%s"}]' % self.price,
+                    "plans-text": f"- Basic: {self.price}"}.get(part, "")
+            if Backend.down:
+                body, status = "Traceback: secret", 500
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body.encode())))
+        self.end_headers()
+        self.wfile.write(body.encode())
+    do_POST = do_GET
+
+    def log_message(self, *a):
+        pass
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class NginxTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = pathlib.Path(tempfile.mkdtemp())
+        cls.tmp.chmod(0o755)
+        cls.backend = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Backend)
+        threading.Thread(target=cls.backend.serve_forever, daemon=True).start()
+        cls.port = free_port()
+        (cls.tmp / "cache").mkdir()
+        (cls.tmp / "proxy.inc").write_text((ROOT / "deploy/proxy.inc").read_text().replace("backend:8000", f"127.0.0.1:{cls.backend.server_port}"))
+        conf = (ROOT / "deploy/nginx.conf.template").read_text().replace("${PLATFORM_HOST}", f"{PLATFORM} www.{PLATFORM}")
+        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/conf.d/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"),
+                     ("/usr/share/nginx/html/admin", str(DIST)), ("/usr/share/nginx/html/site", str(SITE)), ("/usr/share/nginx/html/pwa", str(PWA)),
+                     ("proxy_cache_valid 200 1m", "proxy_cache_valid 200 1s")]:
+            assert a in conf, a
+            conf = conf.replace(a, b)
+        (cls.tmp / "site.conf").write_text(conf)
+        mime = next(p for p in ("/etc/nginx/mime.types", "/usr/local/nginx/conf/mime.types", "/opt/homebrew/etc/nginx/mime.types") if pathlib.Path(p).exists())
+        (cls.tmp / "nginx.conf").write_text(
+            f"worker_processes 1; pid {cls.tmp}/pid; error_log {cls.tmp}/error.log warn; daemon off; events {{}}\n"
+            f"http {{ include {mime}; default_type application/octet-stream; access_log off; client_body_temp_path {cls.tmp}/b; proxy_temp_path {cls.tmp}/p;"
+            f" fastcgi_temp_path {cls.tmp}/f; uwsgi_temp_path {cls.tmp}/u; scgi_temp_path {cls.tmp}/s; include {cls.tmp}/site.conf; }}\n")
+        cls.nginx = subprocess.Popen([shutil.which("nginx") or "/usr/sbin/nginx", "-c", f"{cls.tmp}/nginx.conf", "-e", f"{cls.tmp}/error.log"])
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", cls.port), 0.1).close()
+                return
+            except OSError:
+                time.sleep(0.05)
+        raise RuntimeError((cls.tmp / "error.log").read_text())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.nginx.terminate()
+        cls.nginx.wait()
+        cls.backend.shutdown()
+        cls.backend.server_close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def get(self, path, host=PLATFORM, method="GET", **headers):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request(method, path, headers={"Host": host, **{k.replace("_", "-"): v for k, v in headers.items()}})
+        r = c.getresponse()
+        body = r.read().decode("utf-8", "replace")
+        c.close()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}, body
+
+    def assertApp(self, res):
+        status, h, body = res
+        self.assertEqual(status, 200)
+        self.assertIn('<div id="root">', body)
+        self.assertEqual((h.get("x-robots-tag"), h.get("x-qassa-shell")), ("noindex", "1"))
+
+    # ---- public site ----
+    def test_public_pages_are_complete_without_javascript(self):
+        self.assertEqual(len(PAGES), 12)
+        seen = {}
+        for path in PAGES:
+            with self.subTest(path):
+                status, h, body = self.get(path)
+                self.assertEqual(status, 200)
+                self.assertNotIn("x-robots-tag", h)
+                self.assertNotIn("x-qassa-shell", h)
+                self.assertNotIn("<!--#", body)
+                self.assertNotIn("[[live:", body)
+                self.assertNotIn("an error occurred", body)
+                self.assertEqual(len(re.findall(r"<h1[ >]", body)), 1)
+                lang = "en" if path.startswith("/en") else "ar"
+                self.assertIn(f'<html lang="{lang}"', body)
+                self.assertIn(f'<link rel="canonical" href="https://kuw1.com{path}"/>', body)
+                self.assertIn("15.000", body)
+                title, desc = re.search("<title>(.*?)</title>", body)[1], re.search('name="description" content="(.*?)"', body)[1]
+                self.assertNotIn(title, seen)
+                seen[title] = desc
+                self.assertLessEqual(len(title), 65)
+                self.assertTrue(70 <= len(desc) <= 175, len(desc))
+                # hreflang goes both ways
+                ar, en = (re.search(f'hrefLang="{x}" href="https://kuw1.com(.*?)"', body, re.I)[1] for x in ("ar", "en"))
+                self.assertIn(path, (ar, en))
+                self.assertIn(f'href="https://kuw1.com{path}"', self.get(en if path == ar else ar)[2])
+        self.assertEqual(len(set(seen.values())), 12)
+
+    def test_structured_data_is_valid_and_matches_the_page(self):
+        import html
+        for path in PAGES:
+            with self.subTest(path):
+                body = self.get(path)[2]
+                raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', body, re.S)[1]
+                graph = {x["@type"]: x for x in json.loads(raw)["@graph"]}
+                self.assertEqual(graph["SoftwareApplication"]["offers"][0]["price"], "15.000")
+                self.assertNotIn("aggregateRating", raw)
+                visible = html.unescape(re.sub(r"<script.*?</script>", "", body, flags=re.S))
+                for q in graph["FAQPage"]["mainEntity"]:
+                    self.assertIn(f"<summary>{q['name']}</summary>", visible)
+                    self.assertIn(q["acceptedAnswer"]["text"], visible)
+
+    def test_internal_links_work(self):
+        for path in PAGES:
+            for href in set(re.findall(r'(?:href|src)="(/[^"#]*)', self.get(path)[2])):
+                with self.subTest(f"{path} -> {href}"):
+                    self.assertEqual(self.get(href)[0], 200)
+
+    def test_prices_follow_the_platform_and_survive_an_outage(self):
+        self.assertIn("PRICE 15.000", self.get("/")[2])
+        try:
+            Backend.price = "19.500"
+            time.sleep(EXPIRED)
+            self.get("/")
+            self.assertIn("PRICE 19.500", self.get("/")[2])
+            Backend.down = True
+            time.sleep(EXPIRED)
+            for _ in range(2):   # the last known price, never the error
+                status, _, body = self.get("/")
+                self.assertEqual(status, 200)
+                self.assertIn("PRICE 19.500", body)
+                self.assertNotIn("Traceback", body)
+        finally:
+            Backend.down, Backend.price = False, "15.000"
+            time.sleep(EXPIRED)
+            self.get("/")
+
+    def test_server_down_from_the_start_shows_the_fallback(self):
+        try:
+            Backend.down = True
+            for f in (self.tmp / "cache").rglob("*"):
+                if f.is_file():
+                    f.unlink()
+            _, _, body = self.get("/en/barber-pos")
+            self.assertNotIn("Traceback", body)
+            self.assertNotIn("Bad Gateway", body)
+            self.assertIn("first 30 days", body)
+        finally:
+            Backend.down = False
+            time.sleep(EXPIRED)
+
+    def test_visitor_cookies_and_headers_do_not_reach_the_cached_pieces(self):
+        Backend.seen.clear()
+        time.sleep(EXPIRED)
+        self.get("/en", Cookie="csrftoken=abc")
+        calls = [h for p, h in Backend.seen if "/public/site/" in p]
+        self.assertTrue(calls)
+        self.assertTrue(all("Cookie" not in h for h in calls))
+
+    def test_text_files(self):
+        s, h, body = self.get("/robots.txt")
+        self.assertEqual((s, h["content-type"]), (200, "text/plain"))
+        self.assertIn("Sitemap: https://kuw1.com/sitemap.xml", body)
+        self.assertNotIn("Disallow: /\n", body)
+        s, h, index = self.get("/sitemap.xml")
+        self.assertEqual((s, h["content-type"]), (200, "text/xml"))
+        for m in re.findall("<loc>https://kuw1.com(.*?)</loc>", index):
+            if m == "/sitemap-blog.xml":
+                continue   # served by the blog, tested there
+            s, _, urls = self.get(m)
+            self.assertEqual(s, 200)
+            locs = re.findall("<loc>https://kuw1.com(.*?)</loc>", urls)
+            self.assertEqual(set(locs), {*PAGES, "/privacy", "/delete-account"})
+            for u in locs:
+                self.assertEqual(self.get(u)[0], 200, u)
+        s, h, body = self.get("/llms.txt")
+        self.assertEqual((s, h["content-type"]), (200, "text/plain"))
+        self.assertIn("- Basic: 15.000", body)
+        self.assertNotIn("<!--#", body)
+
+    def test_wrong_addresses_are_real_404s(self):
+        for path in ["/nope", "/en/nope", "/wp-login.php", "/barber-pos.html", "/index.html", "/404.html", "/posx", "/a.png", "/%D9%82%D8%B5%D8%A9"]:
+            with self.subTest(path):
+                status, _, body = self.get(path)
+                self.assertEqual(status, 404)
+                self.assertNotIn('<div id="root">', body)
+        self.assertIn("الصفحة غير موجودة", self.get("/nope")[2])
+        self.assertEqual(self.get("/_site/ar/prices")[::2], (204, ""))   # the pieces are not addresses of their own
+        s, h, _ = self.get("/en/barber-pos/")
+        self.assertEqual((s, h["location"]), (301, "/en/barber-pos"))
+        self.assertNotIn("evil", self.get("/\\evil.com/")[1].get("location", ""))
+
+    # ---- back-office and API on the platform address ----
+    def test_every_app_route_opens_the_app(self):
+        src = (ROOT / "frontend/src/App.tsx").read_text()
+        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos"}
+        self.assertGreater(len(routes), 35)
+        for path in routes:
+            with self.subTest(path):
+                self.assertApp(self.get(path))
+        self.assertApp(self.get("/set-password?uid=1&token=x"))
+
+    def test_signed_in_home_is_the_app(self):
+        self.assertApp(self.get("/", Cookie="sessionid=abc"))
+        s, h, body = self.get("/", Cookie="csrftoken=abc")
+        self.assertNotIn('<div id="root">', body)
+        self.assertIn("Cookie", h["vary"])
+
+    def test_api_and_admin_reach_the_backend(self):
+        for path in ["/api/v1/platform/plans", "/admin/login/", "/admin/", "/static/admin/css/base.css"]:
+            self.assertEqual(self.get(path)[2], f"backend:{path}")
+        self.assertEqual(self.get("/api/v1/public/leads", method="POST")[2], "backend:/api/v1/public/leads")
+
+    def test_app_files(self):
+        index = (DIST / "index.html").read_text()
+        for f in re.findall(r'(?:src|href)="(/_q/[^"]+)"', index) + ["/_q/apps/version.json", "/_q/fonts/alexandria-arabic.woff2", "/_q/brand/og-ar.png"]:
+            self.assertEqual(self.get(f)[0], 200, f)
+        s, h, _ = self.get("/_q/sw.js")
+        self.assertEqual((s, h["service-worker-allowed"], h["cache-control"]), (200, "/", "no-cache"))
+        self.assertEqual(self.get("/_q/assets/missing.js")[0], 404)
+
+    def test_policy_pages(self):
+        for host in (PLATFORM, SALON):
+            for path, text in (("/privacy", "سياسة الخصوصية"), ("/delete-account", "حذف حسابك")):
+                s, h, body = self.get(path, host)
+                self.assertEqual((s, h["content-type"]), (200, "text/html"))
+                self.assertIn(text, body)
+                self.assertNotIn("x-qassa-shell", h)
+
+    # ---- salons' own sites ----
+    def test_salon_sites_are_unchanged(self):
+        pwa = (PWA / "index.html").read_text()
+        for path in ["/", "/book", "/barber-pos", "/en", "/login", "/anything/else"]:
+            s, h, body = self.get(path, SALON)
+            self.assertEqual((s, body), (200, pwa), path)
+            self.assertNotIn("x-robots-tag", h)
+        for path in ["/dashboard", "/dashboard/pos", "/dashboard/login"]:
+            self.assertApp(self.get(path, SALON))
+        self.assertEqual(self.get("/manifest.json", SALON)[2], "backend:/api/v1/public/manifest")
+        self.assertEqual(self.get("/api/v1/public/salon", SALON)[2], "backend:/api/v1/public/salon")
+        self.assertEqual(self.get("/main.dart.js", SALON)[0], 200)
+        self.assertEqual(self.get("/_q/sw.js", SALON)[0], 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,19 +1,28 @@
-# ${PLATFORM_HOST}: platform site + back-office (React) at /. Any other host: a company's customer PWA (Flutter) at /,
-# and the same React back-office at /dashboard, locked to that company. The backend decides which company owns the
-# host (platform.TenantDomain) and rejects unknown hosts. React's built files are always under /_q/.
+# ${PLATFORM_HOST}: public site (plain HTML from frontend/site) + back-office (React). Any other host: a company's customer
+# PWA (Flutter) at /, and the same React back-office at /dashboard, locked to that company. The backend decides which
+# company owns the host (platform.TenantDomain) and rejects unknown hosts. React's built files are always under /_q/.
+# Tests for all of this: deploy/test_nginx.py (runs in CI).
 # compress the Flutter bundle (~3 MB of JS) and API responses
 gzip on;
 gzip_comp_level 6;
 gzip_min_length 1024;
-gzip_types application/javascript text/css application/json application/manifest+json image/svg+xml font/ttf application/octet-stream application/wasm;
+gzip_types application/javascript text/css application/json application/manifest+json image/svg+xml font/ttf application/octet-stream application/wasm text/plain text/xml;
 
 map $http_x_forwarded_proto $fwd_proto { default $http_x_forwarded_proto; "" $scheme; }
+# "/" on the platform address: the app for someone signed in, the public home page for everyone else
+map $cookie_sessionid $home_root { "" /usr/share/nginx/html/site; default /usr/share/nginx/html/admin; }
+map $cookie_sessionid $home_shell { "" ""; default 1; }
+map $cookie_sessionid $home_robots { "" ""; default noindex; }
+# live pieces of the public pages (prices, contact details): kept a minute, and served stale if the backend is down
+proxy_cache_path /var/cache/nginx/site keys_zone=site:1m max_size=20m inactive=7d;
 
 server {
   listen 80;
   server_name ${PLATFORM_HOST};
   root /usr/share/nginx/html/admin;
   client_max_body_size 10m;
+  error_page 404 /404.html;
+  location = /404.html { internal; root /usr/share/nginx/html/site; ssi on; add_header Cache-Control "no-cache" always; }
   location ~ ^/(api|admin|static)/ { include /etc/nginx/conf.d/proxy.inc; }
   # policy pages the app stores link to: plain files, no app needed
   location = /privacy { default_type text/html; alias /usr/share/nginx/html/admin/legal/privacy.html; add_header Cache-Control "no-cache"; }
@@ -22,9 +31,42 @@ server {
   location = /_q/sw.js { alias /usr/share/nginx/html/admin/sw.js; add_header Cache-Control "no-cache"; add_header Service-Worker-Allowed "/"; }
   location ^~ /_q/ { alias /usr/share/nginx/html/admin/; add_header Cache-Control "public, max-age=3600"; }
 
+  # back-office screens: the first part of every route in frontend/src/App.tsx (a test compares the two). Never indexed.
+  # X-Qassa-Shell tells the service worker that this page may be saved as the offline app.
+  location ~ ^/(login|set-password|rate|pay|dashboard|home|company|pos|offline-receipts|bookings|invoices|installments|cash|org|services|staff|customers|inventory|marketing|loyalty|feedback|online-payments|commissions|users|support|reports|settings|whatsapp|subscription|accounting|platform)(/|$) {
+    add_header Cache-Control "no-cache"; add_header X-Robots-Tag "noindex"; add_header X-Qassa-Shell "1";
+    try_files /index.html =404;
+  }
+
   # hashed/static bundle files can be cached; index.html and the service worker must stay fresh
   location ~* \.(js|ttf|png|json|wasm)$ { add_header Cache-Control "public, max-age=3600"; try_files $uri =404; }
-  location / { add_header Cache-Control "no-cache"; try_files $uri /index.html; }
+
+  # public site. nginx fills in the live pieces (SSI) from the backend.
+  location = / {
+    root $home_root; ssi on;
+    add_header Cache-Control "no-cache"; add_header Vary "Cookie"; add_header X-Qassa-Shell $home_shell; add_header X-Robots-Tag $home_robots;
+    try_files /index.html =404;
+  }
+  location /_site/ {
+    internal;
+    rewrite ^/_site/(.+)$ /api/v1/public/site/$1 break;
+    include /etc/nginx/conf.d/proxy.inc;
+    proxy_method GET; proxy_pass_request_body off; proxy_set_header Content-Length ""; proxy_set_header Cookie ""; proxy_set_header Accept-Encoding "";
+    proxy_cache site; proxy_cache_key $uri; proxy_cache_valid 200 1m; proxy_cache_lock on;
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    proxy_connect_timeout 2s; proxy_read_timeout 5s;
+    # anything but a good answer becomes an empty one, so the page shows its own fallback text
+    proxy_intercept_errors on; error_page 400 403 404 429 500 502 503 504 =204 @site_empty;
+  }
+  location @site_empty { return 204; }
+  location ~ ^/([a-z0-9/-]+)/$ { absolute_redirect off; return 301 /$1; }   # one address per page: no trailing slash
+  location ~ \.html$ { return 404; }                                          # /barber-pos, not /barber-pos.html
+  location / {
+    root /usr/share/nginx/html/site; ssi on; ssi_types text/plain;
+    add_header Cache-Control "no-cache";
+    try_files $uri.html $uri @files;
+  }
+  location @files { add_header Cache-Control "no-cache"; try_files $uri =404; }
 }
 
 server {
@@ -38,7 +80,7 @@ server {
   # React build (base /_q/): fingerprinted files cached, the service worker kept fresh and allowed to control the app root
   location = /_q/sw.js { alias /usr/share/nginx/html/admin/sw.js; add_header Cache-Control "no-cache"; add_header Service-Worker-Allowed "/"; }
   location ^~ /_q/ { alias /usr/share/nginx/html/admin/; add_header Cache-Control "public, max-age=3600"; }
-  location ^~ /dashboard { root /usr/share/nginx/html/admin; add_header Cache-Control "no-cache"; try_files /index.html =404; }
+  location ^~ /dashboard { root /usr/share/nginx/html/admin; add_header Cache-Control "no-cache"; add_header X-Robots-Tag "noindex"; add_header X-Qassa-Shell "1"; try_files /index.html =404; }
 
   # install name/colour per company
   location = /manifest.json { rewrite ^ /api/v1/public/manifest break; include /etc/nginx/conf.d/proxy.inc; }
