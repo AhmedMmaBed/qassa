@@ -117,6 +117,7 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
+  bool get cashOverLimit => a.overCashLimit(quote?['total']) && payments().any((p) => p['method'] == 'cash');
   bool get knetRef => a.salonSettings?['knet_reference'] != false;
   bool get customNeedsRef => mode.startsWith('custom:') && a.activePayMethods.any((m) => 'custom:${m['id']}' == mode && m['needs_reference'] == true);
 
@@ -128,6 +129,7 @@ class _PosScreenState extends State<PosScreen> {
     if ((mode == 'transfer' || customNeedsRef || (knetRef && (mode == 'knet' || (mode == 'split' && fils(knetPart.text) > 0)))) && ref.text.trim().isEmpty) return 'payment_reference_required';
     if (mode == 'split' && fils(cashPart.text) + fils(knetPart.text) != total) return 'split';
     if (tipF > 0 && (tipStaff ?? invStaff) == null) return 'tip';
+    if (cashOverLimit && !a.offline) return 'cash_over_limit';   // without internet it is a warning: the sale must not be lost
     return null;
   }
 
@@ -510,6 +512,8 @@ class _PosScreenState extends State<PosScreen> {
         TextField(controller: ref, textDirection: TextDirection.ltr, onChanged: (_) => setState(() {}),
             decoration: InputDecoration(labelText: mode == 'transfer' ? tr('transferRef') : mode.startsWith('custom:') ? tr('txRef') : tr('approval'))),
       ],
+      if (cashOverLimit && a.offline)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(errText('cash_over_limit'), style: const TextStyle(color: Colors.red, fontSize: 13))),
       if (mode == 'credit')
         NumField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('payNow'))),

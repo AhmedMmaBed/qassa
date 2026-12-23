@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — cash limit per sale
+- Platform settings: the largest sale that may be paid in cash (KWD 10 for salons in Kuwait). A sale above it takes no cash, not even part of it, at checkout or later. Off (0) until it is set; update the tills first, older ones show only a general error.
+- A sale made without internet is kept and goes to the offline receipts for review.
 ### Added — public site for search engines (docs/website/SEO.md)
 - The home page is plain HTML (Arabic at `/`, English at `/en`) with five landing pages; prices, trial length and contact details still come from the platform console, within a minute.
 - Titles, descriptions, canonical and hreflang links, share images, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`.
