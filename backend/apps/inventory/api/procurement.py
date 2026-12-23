@@ -269,6 +269,7 @@ class OrderReceiveIn(serializers.Serializer):
     notes = _text(max_length=300)
     supplier_ref = _text(max_length=60)
     pay = serializers.ChoiceField(choices=["later", "cash", "transfer"], default="later")
+    tax = serializers.DecimalField(**MONEY, default=0)      # on top of the goods, when the invoice came with them
     reference = _text(max_length=60)
 
 
@@ -389,7 +390,7 @@ class OrderReceiveView(TenantAPIView):
     def post(self, request, pk):
         o, v = _one(request, _orders(), pk), _valid(OrderReceiveIn, request)
         grn = procurement.receive(o, user=request.user, warehouse=warehouse_for(o.branch, v.get("warehouse_id")), notes=v["notes"], supplier_ref=v["supplier_ref"],
-                                  pay=v["pay"], reference=v["reference"], lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]])
+                                  pay=v["pay"], reference=v["reference"], tax=v["tax"], lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]])
         return Response({**order_out(_orders().get(id=pk)), "receipt": {"id": grn.id, "number": grn.number, "total": str(grn.total)}}, status=status.HTTP_201_CREATED)
 
 
@@ -411,7 +412,7 @@ class ReceiptView(TenantAPIView):
         return Response({"id": g.id, "number": g.number, **_branch(g.branch), "warehouse_id": g.warehouse_id, "warehouse": g.warehouse.name if g.warehouse else None,
                          "supplier_id": g.supplier_id, "supplier": g.supplier.name, "received_on": g.received_on, "total": str(g.total),
                          "expected_bill": str(purchasing.expected_bill(g)), "order": {"id": g.order_id, "number": g.order.number} if g.order else None,
-                         "bill": {"id": bill.id, "supplier_ref": bill.supplier_ref, "amount": str(bill.amount), "balance": str(purchasing.bill_balance(bill))} if bill else None,
+                         "bill": {"id": bill.id, "supplier_ref": bill.supplier_ref, "amount": str(bill.amount), "tax": str(bill.tax), "balance": str(purchasing.bill_balance(bill))} if bill else None,
                          "lines": [{"id": ln.id, **_product(ln.product), "qty": qty_text(ln.qty), "returned": qty_text(gone.get(ln.id, 0)),
                                     "left": qty_text(ln.qty - gone.get(ln.id, Decimal("0"))), "unit_cost": str(ln.unit_cost), "line_total": str(ln.line_total),
                                     "landed": str(money(sum((x.amount for x in ln.landed.all()), Decimal("0"))))} for ln in g.lines.all()],
@@ -439,7 +440,7 @@ def _returns():
 
 def return_out(d):
     return {"id": d.id, "number": d.number, **_branch(d.receipt.branch), "receipt_id": d.receipt_id, "receipt": d.receipt.number, "supplier_id": d.receipt.supplier_id,
-            "supplier": d.receipt.supplier.name, "returned_on": d.returned_on, "total": str(d.total), "reason": d.reason, "by": _who(d.created_by), "before_bill": d.before_bill,
+            "supplier": d.receipt.supplier.name, "returned_on": d.returned_on, "total": str(d.total), "tax": str(d.tax), "reason": d.reason, "by": _who(d.created_by), "before_bill": d.before_bill,
             "open": str(payables.open_credit(d)), "lines": [{**_product(x.receipt_line.product), "qty": qty_text(x.qty), "amount": str(x.amount)} for x in d.lines.all()],
             "applied": [{"bill": a.bill.supplier_ref, "amount": str(a.amount), "on": a.paid_on} for a in d.applied.all()],
             "refunds": [{"method": r.method, "reference": r.reference, "amount": str(r.amount), "on": r.received_on} for r in d.refunds.all()]}
@@ -510,12 +511,13 @@ class LandedCostIn(serializers.Serializer):
     method = serializers.ChoiceField(choices=LandedCost.Method.choices, default="value")
     amount = serializers.DecimalField(**MONEY)
     due_date = serializers.DateField(required=False, allow_null=True)
+    tax = serializers.DecimalField(**MONEY, default=0)      # inside amount
     note = _text(max_length=200)
 
 
 def landed_out(c):
     lines = list(c.lines.all())
-    return {"id": c.id, "number": c.number, "kind": c.kind, "method": c.method, "supplier": c.bill.supplier.name, "supplier_ref": c.bill.supplier_ref, "amount": str(c.bill.amount),
+    return {"id": c.id, "number": c.number, "kind": c.kind, "method": c.method, "supplier": c.bill.supplier.name, "supplier_ref": c.bill.supplier_ref, "amount": str(c.bill.amount), "tax": str(c.bill.tax),
             "on": c.bill.bill_date, "bill_id": c.bill_id, "balance": str(purchasing.bill_balance(c.bill)), "note": c.note,
             "receipts": sorted({x.receipt_line.receipt.number for x in lines}), "to_stock": str(money(sum((x.to_stock for x in lines), Decimal("0")))),
             "lines": [{**_product(x.receipt_line.product), "amount": str(x.amount), "to_stock": str(x.to_stock)} for x in lines]}

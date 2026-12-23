@@ -196,6 +196,9 @@ class InvoiceLineOut(serializers.Serializer):
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
     line_total = serializers.DecimalField(**AMOUNT)
+    tax_code = serializers.CharField()
+    tax_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
+    tax = serializers.DecimalField(**AMOUNT)
     returned = serializers.SerializerMethodField()
     staff_name_ar = serializers.SerializerMethodField()
     staff_name_en = serializers.SerializerMethodField()
@@ -253,7 +256,7 @@ class InvoiceOut(serializers.ModelSerializer):
     class Meta:
         model = Invoice
         fields = ["id", "number", "branch", "customer", "customer_name", "customer_phone", "beneficiary", "beneficiary_name",
-                  "appointment", "subtotal", "discount_total", "total", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
+                  "appointment", "subtotal", "discount_total", "total", "tax_total", "tax_number", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
                   "issued_by_name", "lines", "payments", "credit_notes", "state", "offline_ref", "offline_at"]
 
     def get_customer_name(self, obj) -> str:

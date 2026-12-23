@@ -7,6 +7,7 @@ import { useAuth } from '../auth'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, useToast } from '../components/ui'
+import { useFeatures } from '../features'
 import { formatKWD } from '../money'
 import type { RProduct } from '../pages/Products'
 import { batchBody, either, Pager, PlaceSelect, ProductPick, TrackIn, useWarehouses, when, type BatchRow, type Page } from '../stock/common'
@@ -94,7 +95,8 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
   const [mode, setMode] = useState<'' | 'receive' | 'close' | 'send-back'>('')
   const [got, setGot] = useState<Record<number, Partial<Got>>>({})
   const [place, setPlace] = useState<string | null>(null)
-  const [bill, setBill] = useState({ ref: '', pay: 'later', reference: '' })
+  const { has } = useFeatures()
+  const [bill, setBill] = useState({ ref: '', pay: 'later', reference: '', tax: '' })
   const [reason, setReason] = useState('')
   const [idem, setIdem] = useState(() => crypto.randomUUID())
   const [printing, setPrinting] = useState(false)
@@ -104,7 +106,7 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
     window.addEventListener('afterprint', done, { once: true }); window.print()
     return () => window.removeEventListener('afterprint', done)
   }, [printing])
-  const save = useSave<FullOrder>([['orders'], ['stock-levels'], ['receipts'], ['batches'], ['serials'], ['payables']], () => { toast(t('common.saved')); setMode(''); setGot({}); setReason(''); setBill({ ref: '', pay: 'later', reference: '' }); setIdem(crypto.randomUUID()) })
+  const save = useSave<FullOrder>([['orders'], ['stock-levels'], ['receipts'], ['batches'], ['serials'], ['payables']], () => { toast(t('common.saved')); setMode(''); setGot({}); setReason(''); setBill({ ref: '', pay: 'later', reference: '', tax: '' }); setIdem(crypto.randomUUID()) })
   const o = q.data
   if (!o) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   const write = can('inventory.order'), boss = write && can('inventory.order.approve')
@@ -112,7 +114,7 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
   const g = (l: FullOrder['lines'][number]): Got => ({ qty: l.left, batches: [], serials: [], ...got[l.id] })
   const canGet = can('inventory.purchase') && (o.status === 'approved' || o.status === 'partial')
   const into = place ?? String(o.warehouse_id ?? '')
-  const receive = () => step('receive', { warehouse_id: Number(into) || null, supplier_ref: bill.ref, pay: bill.pay, reference: bill.reference,
+  const receive = () => step('receive', { warehouse_id: Number(into) || null, supplier_ref: bill.ref, tax: (bill.ref.trim() && bill.tax) || '0', pay: bill.pay, reference: bill.reference,
     lines: o.lines.filter((l) => Number(g(l).qty) > 0).map((l) => { const x = g(l); return { line_id: l.id, qty: x.qty, batches: batchBody(l, x.batches, x.qty), serials: x.serials.map((serial) => ({ serial })) } }) })
   const main = mode === 'receive' ? { label: t('pur.do.receive'), run: receive } : mode ? { label: t(`pur.do.${mode}`), run: () => step(mode, { reason }) }
     : o.status === 'draft' && write ? { label: t('pur.do.submit'), run: () => step('submit') } : o.status === 'submitted' && boss ? { label: t('pur.do.approve'), run: () => step('approve') } : null
@@ -137,6 +139,7 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
     {mode === 'receive' && <>{!!houses.data?.length && <PlaceSelect label={t('pur.receiveInto')} value={into} onChange={setPlace} warehouses={houses.data} />}
       <div className="two"><label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={bill.ref} onChange={(e) => setBill({ ...bill, ref: e.target.value })} /></label>
         {bill.ref.trim() && <label className="field">{t('inv2.howPaid')}<select className="input" value={bill.pay} onChange={(e) => setBill({ ...bill, pay: e.target.value })}>{['later', 'cash', 'transfer'].map((p) => <option key={p} value={p}>{t(`inv2.pay_${p}`)}</option>)}</select></label>}</div>
+      {has('tax') && bill.ref.trim() && <label className="field" style={{ maxWidth: 220 }}>{t('tax.onBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={bill.tax} onChange={(e) => setBill({ ...bill, tax: e.target.value })} /></label>}
       {bill.pay === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={bill.reference} onChange={(e) => setBill({ ...bill, reference: e.target.value })} required /></label>}</>}
     {(mode === 'close' || mode === 'send-back') && <label className="field">{t('book.reason')}<input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} required /></label>}
     <ErrorText error={save.error} />

@@ -78,3 +78,14 @@ Existing stock keeps `warehouse = NULL`, so nothing moves when the migration run
 
 `CustomerGroup` and `Customer` carry credit limit and days. `Customer.merged_into` points to the customer that was kept.
 `InvoiceLine.promotions` keeps the offers used, with their names and amounts at the time.
+
+## Phase 7: accounting and tax (`apps/finance`)
+| Table | Holds | Notes |
+|---|---|---|
+| `TaxSetup` | tax number, first and last day, main rate | one per legal entity |
+| `TaxRate` | code, kind, percent, first day | a used rate cannot change |
+| `TaxFiling`, `TaxPayment` | closed periods and their settlement | immutable; taken back by a reversing entry |
+| `MethodSettlement` | money of an own payment method that reached the bank | immutable; same |
+
+`Invoice.tax_total, tax_number`, `InvoiceLine.tax_code, tax_percent, tax`, `CreditNoteLine.tax`, `SupplierBill.tax`, `SupplierReturn.tax` are written once
+with the document. Checks keep the tax inside its amount. Existing rows get zero and stay as they were.

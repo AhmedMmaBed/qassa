@@ -12,13 +12,14 @@ from apps.audit.services.log import record as audit
 from apps.booking.models import Appointment
 from apps.catalog.models import Service
 from apps.catalog.services.pricing import price_on
-from apps.core.dates import business_date
+from apps.core.dates import accounting_date, business_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import cost as unit_cost
 from apps.core.money import money, qty_text
 from apps.core.services.infra import next_number
 from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
+from apps.finance.services import tax as sales_tax
 from apps.pos.models import CashMovement, CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment, Register
 from apps.pos.services import gift_cards, ledger, quotations, receivables, store_credit
 from apps.staff.models import StaffMember
@@ -436,6 +437,19 @@ def _offline_price(offline, ln, server_price, position):
     return charged
 
 
+def _add_tax(planned, branch, on):
+    """The tax inside each line, for a company registered for sales tax. Totals do not change."""
+    taxer = sales_tax.taxer(branch.legal_entity_id, on)
+    for p in planned:
+        if taxer is None or p["kind"] == "giftcard":
+            p["tax"] = {"tax_code": "", "tax_percent": ZERO, "tax": ZERO}
+        elif p["kind"] == "package":
+            raise DomainError(code="tax_package_unsupported")
+        else:
+            p["tax"] = taxer.of(p["total"], p["product"].tax_category if p.get("product") else "")
+    return taxer
+
+
 def _too_cheap(p) -> bool:
     """The cashier's own discount takes a product under its minimum price or over its largest discount."""
     if not p.get("product") or p["disc"] <= 0:
@@ -624,6 +638,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             if any(p.method == "gift" and money(p.amount) > 0 for p in data.payments):
                 raise DomainError(code="gift_card_by_gift_card")
 
+        taxed = _add_tax(planned, branch, accounting_date(offline.at if offline else timezone.now()))
         seq = next_number(branch.tenant_id, f"invoice:{branch.legal_entity_id}:{today.year}")
         inv = Invoice.objects.create(
             legal_entity_id=branch.legal_entity_id, branch=branch, number=f"INV-{today.year}-{seq:06d}",
@@ -631,6 +646,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             cash_session=session_at(branch.id, offline.at, offline.register_id) if offline else open_session_for(branch.id),
             offline_ref=offline.ref if offline else "", offline_at=offline.at if offline else None,
             subtotal=subtotal, discount_total=discount_total, total=total, is_credit=is_credit, business_date=today,
+            tax_total=sum((p["tax"]["tax"] for p in planned), ZERO), tax_number=taxed.number if taxed else "",
             issued_by=user, discount_approved_by=approved_by, coupon=coupon, points_redeemed=points, tip=tip,
             tip_staff_id=data.tip_staff_id if tip > 0 else None, note=data.note.strip())
         if promised:
@@ -657,7 +673,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                 product=p.get("product"), package_plan=p.get("plan"), redeemed_package=p.get("package"),
                 staff_id=ln.staff_id, name_ar=p["name_ar"], name_en=p["name_en"], qty=ln.qty, unit_price=p["price"],
                 discount=p["disc"], line_total=p["total"], unit_cost=cost, unit_name=p.get("unit_name", ""), unit_factor=p.get("factor", 1),
-                price_rule=p.get("rule", {}), promotions=p.get("offers", []), components=parts, **own)
+                price_rule=p.get("rule", {}), promotions=p.get("offers", []), components=parts, **p["tax"], **own)
             tracked.sold(pieces, line, today)
             if p["kind"] == "giftcard":
                 gift_cards.issue(line, ln.gift_card, customer=customer, user=user)
@@ -768,7 +784,8 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         cn_lines = []
         for ln, amount, restock, serials in planned:
             before = ln.credit_lines.aggregate(s=Sum("restock_qty"))["s"] or ZERO
-            cn_lines.append(CreditNoteLine.objects.create(credit_note=cn, invoice_line=ln, amount=amount, restock_qty=restock))
+            paid_back = ln.credit_lines.aggregate(s=Sum("amount"))["s"] or ZERO
+            cn_lines.append(CreditNoteLine.objects.create(credit_note=cn, invoice_line=ln, amount=amount, tax=sales_tax.of_return(ln, paid_back, amount), restock_qty=restock))
             back = ([(x["product_id"], Decimal(x["qty"]) / ln.qty, Decimal(x["unit_cost"]), x) for x in ln.components] if ln.components
                     else [(ln.product_id, ln.unit_factor, ln.unit_cost, {"batches": ln.batches, "serials": ln.serials})]
                     if ln.kind == "product" and ln.product.stocked else [])
@@ -886,13 +903,16 @@ def quote(data: CheckoutIn) -> dict:
         for p in planned:
             p["low"] = promised is None and (_too_cheap(p) or p.get("changed", False))
             p["disc"] = money(p["disc"] + p.get("promo", ZERO))
+        for p in planned:
+            p["total"] = money(p["gross"] - p["disc"])
+        taxed = _add_tax(planned, data.branch, accounting_date())
         subtotal = money(sum((p["gross"] for p in planned), ZERO))
         discount = money(sum((p["disc"] for p in planned), ZERO))
         transaction.set_rollback(True)  # quote only: release the coupon/package row locks, write nothing
     from apps.payments.services import deposits
     appt = Appointment.objects.filter(id=data.appointment_id).first() if data.appointment_id else None
     dep = deposits.paid_deposit(appt)
-    return {"subtotal": str(subtotal), "discount_total": str(discount), "total": str(money(subtotal - discount)),
+    return {"tax_total": str(sum((p["tax"]["tax"] for p in planned), ZERO)) if taxed else None, "subtotal": str(subtotal), "discount_total": str(discount), "total": str(money(subtotal - discount)),
             "deposit": str(min(dep.amount, money(subtotal - discount))) if dep else "0.000",
             "coupon_discount": str(got.coupon_disc), "points": got.points, "points_discount": str(got.points_disc),
             "offers": [{"id": o["promotion"].id, "name_ar": o["promotion"].name_ar, "name_en": o["promotion"].name_en, "amount": str(o["amount"])} for o in got.offers],

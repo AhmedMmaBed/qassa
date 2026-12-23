@@ -53,6 +53,49 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/account-ledger:
+    get:
+      operationId: v1_accounting_account_ledger_retrieve
+      description: One account's movements with the balance after each.
+      parameters:
+      - in: query
+        name: account_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/accounts:
     get:
       operationId: v1_accounting_accounts_list
@@ -137,6 +180,87 @@ paths:
         schema:
           type: string
         required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/books-check:
+    get:
+      operationId: v1_accounting_books_check_retrieve
+      description: Every document against its entry, every control account against
+        its documents. Empty = they agree.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/cash-flow:
+    get:
+      operationId: v1_accounting_cash_flow_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/cost-check:
+    get:
+      operationId: v1_accounting_cost_check_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
       - in: query
         name: legal_entity_id
         schema:
@@ -386,6 +510,97 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntryOut'
           description: ''
+  /api/v1/accounting/method-settlements:
+    get:
+      operationId: v1_accounting_method_settlements_retrieve
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_accounting_method_settlements_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MethodSettleIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MethodSettleIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MethodSettleIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/method-settlements/{id}/cancel:
+    post:
+      operationId: v1_accounting_method_settlements_cancel_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/periods:
     get:
       operationId: v1_accounting_periods_retrieve
@@ -568,6 +783,425 @@ paths:
       - cookieAuth: []
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/setup:
+    get:
+      operationId: v1_accounting_setup_retrieve
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/setup/accounts:
+    post:
+      operationId: v1_accounting_setup_accounts_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/setup/accounts/{id}:
+    patch:
+      operationId: v1_accounting_setup_accounts_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAccountEditIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAccountEditIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAccountEditIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/setup/roles:
+    post:
+      operationId: v1_accounting_setup_roles_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostingRoleIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PostingRoleIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PostingRoleIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/setup/template:
+    post:
+      operationId: v1_accounting_setup_template_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TemplateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TemplateIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax:
+    get:
+      operationId: v1_accounting_tax_retrieve
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_accounting_tax_create
+      description: Register, or change the number, the default rate or the last day.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxRegisterIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaxRegisterIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaxRegisterIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax/codes:
+    get:
+      operationId: v1_accounting_tax_codes_retrieve
+      description: The rates a product can be put on, for the product screen.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax/filings:
+    post:
+      operationId: v1_accounting_tax_filings_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FilingIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FilingIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FilingIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax/filings/{id}/cancel:
+    post:
+      operationId: v1_accounting_tax_filings_cancel_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax/filings/{id}/pay:
+    post:
+      operationId: v1_accounting_tax_filings_pay_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxPayIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaxPayIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaxPayIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax/rates:
+    post:
+      operationId: v1_accounting_tax_rates_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxRateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaxRateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaxRateIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/tax/rates/{id}:
+    delete:
+      operationId: v1_accounting_tax_rates_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/accounting/tax/return:
+    get:
+      operationId: v1_accounting_tax_return_retrieve
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -10272,6 +10906,30 @@ components:
         * `needs_changes` - Needs Changes
         * `active` - Active
         * `suspended` - Suspended
+    AccountIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          pattern: ^[0-9][0-9.\-]*$
+        name_ar:
+          type: string
+          maxLength: 200
+        name_en:
+          type: string
+          default: ''
+          maxLength: 200
+        type:
+          type: string
+          maxLength: 10
+        parent_id:
+          type: integer
+      required:
+      - code
+      - name_ar
+      - parent_id
+      - type
     AccountPaymentIn:
       type: object
       properties:
@@ -10827,6 +11485,11 @@ components:
           type: string
           format: date
           nullable: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         accept_difference:
           type: boolean
           default: false
@@ -12094,6 +12757,18 @@ components:
         * `sale_price` - sale_price
         * `wholesale_price` - wholesale_price
         * `min_price` - min_price
+    FilingIn:
+      type: object
+      properties:
+        date_to:
+          type: string
+          format: date
+        reference:
+          type: string
+          default: ''
+          maxLength: 80
+      required:
+      - date_to
     ForgotIn:
       type: object
       properties:
@@ -12579,6 +13254,16 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        tax_code:
+          type: string
+        tax_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         returned:
           type: string
           readOnly: true
@@ -12607,6 +13292,9 @@ components:
       - staff_id
       - staff_name_ar
       - staff_name_en
+      - tax
+      - tax_code
+      - tax_percent
       - unit_name
       - unit_price
     InvoiceOut:
@@ -12650,6 +13338,13 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        tax_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        tax_number:
+          type: string
+          maxLength: 40
         tip:
           type: string
           format: decimal
@@ -12824,6 +13519,11 @@ components:
           type: string
           format: date
           nullable: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         note:
           type: string
           default: ''
@@ -13345,6 +14045,31 @@ components:
       - receipt_default_ar
       - receipt_default_en
       - receipt_fields
+    MethodSettleIn:
+      type: object
+      properties:
+        method_id:
+          type: integer
+        settled_on:
+          type: string
+          format: date
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        fees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        reference:
+          type: string
+          maxLength: 80
+      required:
+      - gross
+      - method_id
+      - reference
+      - settled_on
     Mfa:
       type: object
       properties:
@@ -13480,6 +14205,32 @@ components:
       description: |-
         * `retail` - retail
         * `supply` - supply
+    NewTaxRateIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 12
+          pattern: ^[A-Za-z0-9_\-]+$
+        name_ar:
+          type: string
+          maxLength: 60
+        name_en:
+          type: string
+          default: ''
+          maxLength: 60
+        kind:
+          type: string
+          default: standard
+          maxLength: 8
+        percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+      required:
+      - code
+      - name_ar
+      - percent
     NewWarehouse:
       type: object
       properties:
@@ -13659,6 +14410,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/PayEnum'
           default: later
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         reference:
           type: string
           default: ''
@@ -13771,6 +14527,17 @@ components:
         new_webhook_secret:
           type: boolean
           default: false
+    PatchedAccountEditIn:
+      type: object
+      properties:
+        name_ar:
+          type: string
+          maxLength: 200
+        name_en:
+          type: string
+          maxLength: 200
+        is_active:
+          type: boolean
     PatchedActivity:
       type: object
       properties:
@@ -15546,6 +16313,17 @@ components:
         * `fashion` - Fashion
         * `electronics` - Electronics
         * `wholesale` - Wholesale
+    PostingRoleIn:
+      type: object
+      properties:
+        role:
+          type: string
+          maxLength: 40
+        account_id:
+          type: integer
+      required:
+      - account_id
+      - role
     Price:
       type: object
       properties:
@@ -16083,6 +16861,11 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         reference:
           type: string
           default: ''
@@ -16334,6 +17117,14 @@ components:
           maxLength: 500
       required:
       - rating
+    ReasonIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+      required:
+      - reason
     RefundIn:
       type: object
       properties:
@@ -17553,6 +18344,80 @@ components:
       - normal_side
       - opening
       - type
+    TaxPayIn:
+      type: object
+      properties:
+        paid_on:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 80
+      required:
+      - paid_on
+      - reference
+    TaxRateIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 12
+          pattern: ^[A-Za-z0-9_\-]+$
+        name_ar:
+          type: string
+          maxLength: 60
+        name_en:
+          type: string
+          default: ''
+          maxLength: 60
+        kind:
+          type: string
+          default: standard
+          maxLength: 8
+        percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        valid_from:
+          type: string
+          format: date
+      required:
+      - code
+      - name_ar
+      - percent
+      - valid_from
+    TaxRegisterIn:
+      type: object
+      properties:
+        number:
+          type: string
+          maxLength: 40
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+          nullable: true
+        default_code:
+          type: string
+          default: ''
+          maxLength: 12
+        new_rate:
+          allOf:
+          - $ref: '#/components/schemas/NewTaxRateIn'
+          nullable: true
+      required:
+      - number
+      - starts_on
+    TemplateIn:
+      type: object
+      properties:
+        template:
+          type: string
+          maxLength: 20
+      required:
+      - template
     TenantCreated:
       type: object
       properties:

@@ -17,6 +17,7 @@ from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.core.money import allocate, money
 from apps.core.services.infra import next_number
+from apps.finance.services.tax import check_input
 from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
                                    SupplierRefund, SupplierReturn, SupplierReturnLine)
 from apps.inventory.services import purchasing, stock
@@ -44,8 +45,9 @@ def landed_shares(receipts, amount, method) -> dict:
     return {ln.id: v for ln, v in zip(lines, allocate(amount, weights)) if v}
 
 
-def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, method, supplier_ref, user, note="", due_date=None) -> LandedCost:
-    amount = money(amount)
+def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, method, supplier_ref, user, note="", due_date=None, tax=0) -> LandedCost:
+    """amount: the whole bill. The tax inside it is claimed back, so only the rest is carried by the goods."""
+    amount, tax = money(amount), money(tax or 0)
     if amount <= 0 or kind not in LandedCost.Kind.values or method not in LandedCost.Method.values:
         raise DomainError(code="amount_invalid")
     if not receipts or len({r.branch.legal_entity_id for r in receipts}) != 1:
@@ -54,12 +56,13 @@ def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, 
     if not supplier_ref.strip():
         raise DomainError(code="bill_ref_required")
     today = accounting_date()
+    check_input(receipts[0].branch.legal_entity_id, today, amount, tax)
     if due_date is None and supplier.credit_days is not None:
         due_date = today + timedelta(days=supplier.credit_days)
     with transaction.atomic():
         receipts = list(GoodsReceipt.objects.select_for_update(of=("self",)).select_related("branch").filter(id__in=[r.id for r in receipts]).order_by("id"))
-        branch, shares = receipts[0].branch, landed_shares(receipts, amount, method)
-        bill = SupplierBill.objects.create(supplier=supplier, branch=branch, supplier_ref=supplier_ref.strip(), amount=amount, bill_date=today, due_date=due_date,
+        branch, shares = receipts[0].branch, landed_shares(receipts, amount - tax, method)
+        bill = SupplierBill.objects.create(supplier=supplier, branch=branch, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax, bill_date=today, due_date=due_date,
                                            created_by=user)
         doc = LandedCost.objects.create(number=f"LC-{today.year}-{next_number(branch.tenant_id, f'landed:{today.year}'):06d}", kind=kind, method=method, bill=bill,
                                         note=note.strip(), created_by=user)
@@ -70,6 +73,8 @@ def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, 
             for p in parts:
                 LandedCostLine.objects.create(landed_cost=doc, receipt_line=p["line"], amount=mine[p["line"].id], to_stock=sum((v for _, v in p["to_stock"]), ZERO))
             lines += purchasing.spread_lines(r, parts, f"{kind} {doc.number}")
+        if tax:
+            lines.append(Line("TAX_INPUT", debit=tax, branch_id=branch.id))
         lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=branch.id))
         post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id, source_type="inventory.bill",
                    source_id=str(bill.id), event_type="bill.recorded", memo=f"{doc.number} {supplier.name} {bill.supplier_ref}", lines=lines)
@@ -106,6 +111,16 @@ def _own_serials(receipt, line, serials):
             raise DomainError(code="serial_other_receipt", details={"serial": s.serial})
 
 
+def _tax_back(receipt, bill, net) -> Decimal:
+    """The bill's tax on goods worth `net`; when all of them are back, all of it."""
+    if bill is None or not bill.tax:
+        return ZERO
+    billed, before = purchasing.expected_bill(receipt), ZERO
+    for total, tax in receipt.returns.filter(before_bill=False).values_list("total", "tax"):
+        before += total - tax
+    return money(bill.tax * (before + net) / billed) - money(bill.tax * before / billed) if billed else ZERO
+
+
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:
     """lines: [{line_id, qty, batches, serials}]. The debit note is at the price paid; stock leaves at its average cost."""
     if not reason.strip():
@@ -128,9 +143,11 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
                 raise DomainError(code="return_too_much", details={"product": ln.product.name_ar, "left": str(ln.qty - before)})
             rows.append((ln, qty, money(ln.line_total * (before + qty) / ln.qty) - money(ln.line_total * before / ln.qty), x))
         bill = SupplierBill.objects.filter(receipt=receipt).first()
-        total = money(sum((v for _, _, v, _ in rows), ZERO))
+        net = money(sum((v for _, _, v, _ in rows), ZERO))
+        tax = _tax_back(receipt, bill, net)
+        total = net + tax
         doc = SupplierReturn.objects.create(number=f"DN-{today.year}-{next_number(receipt.tenant_id, f'debit_note:{today.year}'):06d}", receipt=receipt,
-                                            warehouse=warehouse, before_bill=bill is None, returned_on=today, total=total, reason=reason.strip(), created_by=user)
+                                            warehouse=warehouse, before_bill=bill is None, returned_on=today, total=total, tax=tax, reason=reason.strip(), created_by=user)
         ledger = defaultdict(lambda: ZERO)
         for ln, qty, value, x in rows:
             SupplierReturnLine.objects.create(supplier_return=doc, receipt_line=ln, qty=qty, amount=value)
@@ -143,6 +160,8 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             ledger[purchasing.COST_ROLE[ln.product.kind]] -= value + move.value                       # paid more than it now costs: a gain
         br = receipt.branch_id
         out = [Line("GRNI" if bill is None else "AP_SUPPLIERS", debit=total, branch_id=br)] if total else []
+        if tax:
+            out.append(Line("TAX_INPUT", credit=tax, branch_id=br))
         out += [Line(role, branch_id=br, **({"debit": v} if v > 0 else {"credit": -v})) for role, v in ledger.items() if v]
         if out:
             post_entry(legal_entity_id=receipt.branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=br, source_type="inventory.supplier_return",

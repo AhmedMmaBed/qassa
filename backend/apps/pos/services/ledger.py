@@ -30,10 +30,10 @@ def _by_role(pairs):
 def post_invoice(inv, lines, user):
     """Dr AR_CUSTOMERS / Cr revenue by line kind (services, products) — or the package liability for packages sold
     (§6.2 ex. 5: collection is not revenue),
-    and the gift card liability for gift cards sold. Net of discounts (§6.3)."""
+    and the gift card liability for gift cards sold. Net of discounts (§6.3). Sales tax inside the lines goes to TAX_OUTPUT."""
     if inv.total == 0:
         return None
-    credits = _by_role((REVENUE_ROLE[ln.kind], ln.line_total) for ln in lines)
+    credits = _by_role([*((REVENUE_ROLE[ln.kind], ln.line_total - ln.tax) for ln in lines), ("TAX_OUTPUT", inv.tax_total)])
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=inv_date(inv), user=user, kind="auto",
                       branch_id=inv.branch_id, source_type="pos.invoice", source_id=str(inv.id), event_type="invoice.issued",
                       memo=f"Invoice {inv.number}",
@@ -120,7 +120,8 @@ def post_payment(p, inv, user, on=None):
 def post_credit_note(cn, inv, cn_lines, user):
     """Dr SALES_RETURNS (or the package liability for an unused package) / Cr AR_CUSTOMERS; products put back on the
     shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at their original cost (§6.2 ex. 7)."""
-    debits = _by_role(({"package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}.get(c.invoice_line.kind, "SALES_RETURNS"), c.amount) for c in cn_lines)
+    debits = _by_role([*(({"package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}.get(c.invoice_line.kind, "SALES_RETURNS"), c.amount - c.tax) for c in cn_lines),
+                       *(("TAX_OUTPUT", c.tax) for c in cn_lines)])
     entry = post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
                        branch_id=inv.branch_id, source_type="pos.credit_note", source_id=str(cn.id),
                        event_type="credit_note.issued", memo=f"Credit note {cn.number} for {inv.number}",

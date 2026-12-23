@@ -57,7 +57,7 @@ INSTALLED_APPS = [
     "apps.pos",
     "apps.platform",
     "apps.payments",
-    "apps.features", "apps.imports",
+    "apps.features", "apps.imports", "apps.finance",
 ]
 
 MIDDLEWARE = [

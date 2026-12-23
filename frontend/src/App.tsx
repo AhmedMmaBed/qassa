@@ -55,6 +55,8 @@ import Pay from './pages/Pay'
 import OnlinePayments from './pages/OnlinePayments'
 import PlatformPayments from './pages/PlatformPayments'
 import Feedback from './pages/Feedback'
+import RetailBooks from './accounting/RetailBooks'
+import Tax from './accounting/Tax'
 import XbrlReport from './pages/XbrlReport'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
 
@@ -241,6 +243,8 @@ function TenantApp() {
     { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
+    { path: '/accounting/retail', label: t('acr.title'), icon: 'layers', show: has('retail_accounting') && can('accounting.view') },
+    { path: '/accounting/tax', label: t('tax.title'), icon: 'percent', show: has('tax') && can('accounting.view') && wholeCompany },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
   ]
   const system: NavItem[] = [
@@ -357,6 +361,8 @@ function TenantApp() {
         <Route path="/subscription" element={<Subscription />} />
         <Route path="/accounting/journal" element={<JournalEntry />} />
         <Route path="/accounting/trial-balance" element={<TrialBalance />} />
+        <Route path="/accounting/retail" element={<RetailBooks />} />
+        <Route path="/accounting/tax" element={<Tax />} />
         <Route path="/accounting/xbrl" element={<XbrlReport />} />
         <Route path="/accounting/statements" element={<Statements />} />
         <Route path="/accounting/expenses" element={<Expenses />} />

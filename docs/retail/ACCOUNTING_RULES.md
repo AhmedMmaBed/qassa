@@ -29,6 +29,27 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 | Goods paid with a card come back | sales returns | gift cards | 6 |
 | Offer or coupon discount | none of its own: sales are posted net of discounts | | 6 |
 | Payment on account | as an ordinary payment of each invoice | | 6 |
+| Sale with tax inside the price | as an ordinary sale | sales net of tax; the tax to output tax (2150) | 7 |
+| Return of a taxed sale | sales returns net; output tax for its share | as an ordinary return | 7 |
+| Tax on a supplier bill or landed cost | input tax (1160) | payables; the goods stay at cost without tax | 7 |
+| Taxed goods sent back | payables with their tax | input tax for its share | 7 |
+| Tax period closed | output tax | input tax; the difference to tax payable (2151), either way | 7 |
+| Tax paid or received | tax payable / bank | bank / tax payable | 7 |
+| Money of an own payment method reaches the bank | bank for the net, payment fees for the fee | clearing account of other methods | 7 |
+| Expired goods, count differences, goods lost in transit, warranty | their own account once the owner adds the activity's accounts; the accounts above until then | retail inventory | 7 |
+
+## Sales tax
+Off for everyone: it needs the `tax` feature **and** a registration of the legal entity. Kuwait has no VAT at present.
+* Prices include tax. Registering never changes what a customer pays; the tax is `price × rate / (100 + rate)`, rounded per line.
+* The rate is the one in force on the accounting date of the sale. A rate that has been used is never edited: a new one starts on a later day.
+* Registration cannot start in the past. It stays in force if the feature is later switched off; it ends only with a last day.
+* Closing a period empties both tax accounts up to that day, so a late entry falls in the next return. The latest unpaid return can be taken back.
+* Gift cards are not taxed when sold; the goods bought with them are. Packages cannot be sold while registered.
+* Input tax on ordinary expenses is entered with a journal entry on 1160 and shown apart in the return.
+* The return is a working paper. Nothing is submitted to any authority.
+
+## Books check
+`finance.services.reconcile` compares every document with its entry and every control account with its documents. It reports and never corrects.
 
 ## Questions for the accountant
 1. Is the customer wallet account (a liability) the right home for store credit, or should it have its own account?
@@ -37,4 +58,6 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 4. Is weighted average per place acceptable, or must cost be averaged over the whole company?
 5. Goods sent back leave at average cost and the difference to the price paid goes to cost of sales. Should it have its own account?
 6. Should freight and customs on goods already sold go to cost of sales, or to an expense account?
-7. When may the balance of an expired gift card be taken to income, if at all?
+7. Is it right to move count differences out of cost of sales once their own account exists? It changes gross profit from that day on.
+8. Are the tax entries, per-line rounding and the treatment of gift cards right for the country concerned? How should packages sold before registration be treated when used?
+9. When may the balance of an expired gift card be taken to income, if at all?

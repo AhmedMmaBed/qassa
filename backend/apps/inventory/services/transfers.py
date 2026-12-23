@@ -243,7 +243,7 @@ def settle(t, *, user, lines: dict[int, dict], reason) -> StockTransfer:
                 from apps.inventory.services.purchasing import adjust
                 _, batches, items = _on_road(t, ln, d["lost"], pieces.get("lost"))
                 adjust(branch=t.from_branch, product_id=ln.product_id, qty_delta=-d["lost"], reason=f"{t.number}: {reason.strip()}", user=user, cause="shrinkage",
-                       warehouse=transit, batches=batches, serials=items, source=("inventory.transfer", t.id))
+                       warehouse=transit, batches=batches, serials=items, source=("inventory.transfer", t.id), role="TRANSIT_LOSSES")
             ln.received += d["found"]
             ln.returned, ln.lost = d["returned"], d["lost"]
             ln.save(update_fields=["received", "returned", "lost"])

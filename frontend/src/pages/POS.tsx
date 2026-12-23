@@ -290,6 +290,7 @@ export default function POS() {
           {quote.data && <>
             <div className="tot"><span className="muted">{t('pos.subtotal')}</span><span className="money">{formatKWD(quote.data.subtotal, lang)}</span></div>
             <div className="tot"><span className="muted">{t('pos.discount')}{quote.data.coupon_discount !== '0.000' && ` (${t('pos.couponApplied')})`}{quote.data.points > 0 && ` (⭐ ${quote.data.points})`}</span><span className="money">{formatKWD(quote.data.discount_total, lang)}</span></div>
+            {quote.data.tax_total && <div className="cap muted">{t('tax.included')}: <span className="money">{formatKWD(quote.data.tax_total, lang)}</span></div>}
             {deposit > 0n && <div className="tot"><span className="muted">{t('pos.depositPaid')}</span><span className="money">-{formatKWD(quote.data.deposit!, lang)}</span></div>}
           </>}
           <div className="two">

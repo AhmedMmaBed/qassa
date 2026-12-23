@@ -77,3 +77,8 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 .li.top{align-items:flex-start}
 .trk{display:grid;gap:6px;margin-top:6px}
 .trk .row{flex-wrap:nowrap}
+.stmt details>summary{cursor:pointer;list-style:none}
+.stmt details>summary span:first-child::before{content:'+ ';color:var(--muted)}
+.stmt details[open]>summary span:first-child::before{content:'− '}
+.lnk{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;text-align:start}
+.bad-text{color:var(--danger)}

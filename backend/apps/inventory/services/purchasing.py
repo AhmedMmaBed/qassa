@@ -12,6 +12,8 @@ from apps.core.dates import accounting_date, business_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import money
 from apps.core.services.infra import next_number
+from apps.finance.services.chart import role_or
+from apps.finance.services.tax import check_input
 from apps.inventory.models import GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
 from apps.inventory.services import products, stock
 
@@ -155,34 +157,38 @@ def bill_difference(receipt: GoodsReceipt, diff: Decimal) -> list:
 
 
 def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, due_date=None, user,
-                accept_difference=False, note="") -> SupplierBill:
+                accept_difference=False, note="", tax=0) -> SupplierBill:
     """Supplier bill against a receipt. A different amount is refused unless the accountant accepts the difference
-    (with a note): it is then split between stock still on hand and cost of what was already sold or used."""
-    amount = money(amount)
+    (with a note): it is then split between stock still on hand and cost of what was already sold or used.
+    tax: the sales tax inside `amount`; it is claimed back, so it is no part of what the goods cost."""
+    amount, tax = money(amount), money(tax or 0)
     if hasattr(receipt, "bill"):
         raise DomainError(code="bill_exists")
     expected = expected_bill(receipt)
     if expected <= 0 < receipt.total:
         raise DomainError(code="receipt_all_returned")
-    diff = money(amount - expected)
+    diff = money(amount - tax - expected)
     if diff and not accept_difference:
         raise DomainError(code="bill_amount_mismatch", message="Bill differs from the received value — refer to the accountant",
-                          details={"received": str(expected), "difference": str(diff)})
+                          details={"received": str(expected + tax), "difference": str(diff)})
     if diff and not note.strip():
         raise DomainError(code="reason_required")
     bill_date = bill_date or accounting_date()
+    check_input(receipt.branch.legal_entity_id, bill_date, amount, tax)
     if due_date is None and receipt.supplier.credit_days is not None:
         due_date = bill_date + timedelta(days=receipt.supplier.credit_days)
     with transaction.atomic():
         GoodsReceipt.objects.select_for_update().get(id=receipt.id)       # a return of these goods waits, and sees the bill
         if expected_bill(receipt) != expected:
             raise ConflictError(code="receipt_changed")
-        bill = SupplierBill.objects.create(receipt=receipt, supplier_ref=supplier_ref.strip(), amount=amount,
+        bill = SupplierBill.objects.create(receipt=receipt, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax,
                                            bill_date=bill_date, due_date=due_date, created_by=user)
         br = receipt.branch_id
         lines = [Line("GRNI", debit=expected, branch_id=br)] if expected > 0 else []
         if diff:
             lines += bill_difference(receipt, diff)
+        if tax:
+            lines.append(Line("TAX_INPUT", debit=tax, branch_id=br))
         if amount > 0:
             lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=br))
         if lines:
@@ -288,7 +294,7 @@ class PurchaseLineIn:
 
 
 def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, supplier_name="", supplier_ref="",
-             pay="later", paid_amount=None, reference="", notes="", warehouse=None) -> GoodsReceipt:
+             pay="later", paid_amount=None, reference="", notes="", warehouse=None, tax=0) -> GoodsReceipt:
     """Everything a salon does when stock arrives, in one step: the goods go on the shelf, the supplier's invoice is
     recorded at the same amount, and (optionally) it is paid now in cash from the drawer or by transfer.
     pay: later | cash | transfer. Same entries as receiving, billing and paying one after the other."""
@@ -315,9 +321,9 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
                 pid = p.id
             ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials))
         grn = receive_goods(branch=branch, supplier_id=supplier_id, lines=ins, user=user, notes=notes, warehouse=warehouse)
-        bill = record_bill(receipt=grn, supplier_ref=supplier_ref.strip() or grn.number, amount=grn.total, user=user)
-        if pay != "later" and grn.total > 0:
-            amount = money(paid_amount) if paid_amount not in (None, "") else grn.total
+        bill = record_bill(receipt=grn, supplier_ref=supplier_ref.strip() or grn.number, amount=grn.total + money(tax or 0), tax=tax, user=user)
+        if pay != "later" and bill.amount > 0:
+            amount = money(paid_amount) if paid_amount not in (None, "") else bill.amount
             if amount > 0:
                 pay_bill(bill=bill, amount=amount, reference=reference, user=user, method=pay)
         audit("inventory.purchase", tenant_id=branch.tenant_id, actor=user, obj=grn, data={"total": str(grn.total), "pay": pay})
@@ -331,13 +337,15 @@ ADJUST_ROLE = {  # accountant's review: supplies are not cost of products sold; 
     "shrinkage": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
     "expired": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
 }
+OWN_ROLE = {"expired": "EXPIRY_LOSSES", "count": "COUNT_DIFFERENCES"}
 MOVE_KIND = {"damaged": StockMove.Kind.DAMAGE, "expired": StockMove.Kind.EXPIRY}
 
 
 def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", warehouse=None, batches=None, serials=None,
-           source=("inventory.adjust", "")) -> StockMove:
+           source=("inventory.adjust", ""), role=None) -> StockMove:
     """Stock correction. cause: count (stock-take difference), consumed (supplies used in services), damaged,
-    shrinkage (missing), expired. The other side follows the item's kind and the cause (ADJUST_ROLE)."""
+    shrinkage (missing), expired. The other side follows the item's kind and the cause (ADJUST_ROLE),
+    unless the company gave that kind of loss an account of its own (OWN_ROLE, or `role` from the caller)."""
     if cause not in ADJUST_ROLE:
         raise DomainError(code="adjust_cause_unknown")
     if not reason.strip():
@@ -365,7 +373,7 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.adjust", source_id=str(move.id), event_type="stock.adjusted", memo=reason,
                        lines=[Line(inv, branch_id=branch.id, **({"debit": value} if gain else {"credit": value})),
-                              Line(ADJUST_ROLE[cause][p.kind], branch_id=branch.id, **({"credit": value} if gain else {"debit": value}))])
+                              Line(role_or(branch.legal_entity_id, role or OWN_ROLE.get(cause), ADJUST_ROLE[cause][p.kind]), branch_id=branch.id, **({"credit": value} if gain else {"debit": value}))])
         audit("inventory.adjusted", tenant_id=branch.tenant_id, actor=user, obj=move, reason=reason, data={"qty": str(qty), "cause": cause})
     return move
 

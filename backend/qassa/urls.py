@@ -6,6 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView
 
 from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
+from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
 from apps.tenancy.api.training import GoLiveView
@@ -92,6 +93,26 @@ urlpatterns = [
     path(api + "accounting/report-versions/<int:pk>", fin.ReportVersionDetailView.as_view()),
     path(api + "accounting/xbrl/mapping", acc.XbrlMappingView.as_view()),
     path(api + "accounting/periods/<int:pk>/<str:action>", acc.PeriodCloseView.as_view()),
+    # retail accounting and sales tax
+    path(api + "accounting/setup", ret.SetupView.as_view()),
+    path(api + "accounting/setup/template", ret.TemplateView.as_view()),
+    path(api + "accounting/setup/accounts", ret.AccountsView.as_view()),
+    path(api + "accounting/setup/accounts/<int:pk>", ret.AccountView.as_view()),
+    path(api + "accounting/setup/roles", ret.RoleView.as_view()),
+    path(api + "accounting/account-ledger", ret.LedgerView.as_view()),
+    path(api + "accounting/cash-flow", ret.CashFlowView.as_view()),
+    path(api + "accounting/cost-check", ret.CostCheckView.as_view()),
+    path(api + "accounting/books-check", ret.BooksCheckView.as_view()),
+    path(api + "accounting/method-settlements", ret.MethodSettlementsView.as_view()),
+    path(api + "accounting/method-settlements/<int:pk>/cancel", ret.MethodSettlementCancelView.as_view()),
+    path(api + "accounting/tax", ret.TaxView.as_view()),
+    path(api + "accounting/tax/codes", ret.TaxCodesView.as_view()),
+    path(api + "accounting/tax/rates", ret.TaxRatesView.as_view()),
+    path(api + "accounting/tax/rates/<int:pk>", ret.TaxRateView.as_view()),
+    path(api + "accounting/tax/return", ret.TaxReturnView.as_view()),
+    path(api + "accounting/tax/filings", ret.TaxFilingsView.as_view()),
+    path(api + "accounting/tax/filings/<int:pk>/pay", ret.TaxFilingPayView.as_view()),
+    path(api + "accounting/tax/filings/<int:pk>/cancel", ret.TaxFilingCancelView.as_view()),
     # platform
     path(api + "platform/tenants", plat.TenantsView.as_view()),
     # phase 2: setup

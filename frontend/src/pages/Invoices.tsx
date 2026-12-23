@@ -13,6 +13,7 @@ import { InvoiceCards } from '../crm/GiftCards'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useSalonSettings, useTraining } from './Settings'
+import { TaxLines } from '../accounting/TaxLines'
 import { formatKWD, fromFils, toFils } from '../money'
 import { safeFils } from './POS'
 import { printReceipt } from '../print'
@@ -78,6 +79,7 @@ export function Receipt({ invoice: inv, onClose, gift = false }: { invoice: Invo
       {inv.discount_total !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(inv.discount_total, lang)}</span></div>}
       {inv.points_redeemed > 0 && <div className="r cap muted"><span>{t('inv.pointsUsed')}</span><span><bdi>{inv.points_redeemed}</bdi> {t('pos.pointsUnit')}</span></div>}
       <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(inv.total, lang)}</b></div>
+      {inv.tax_number && <TaxLines inv={inv} />}
       {inv.tip !== '0.000' && <div className="r"><span>{t('pos.tip')}</span><span className="money">{formatKWD(inv.tip, lang)}</span></div>}
       {sd?.show_payments_on_receipt !== false && inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{methodLabel(p, t, lang)}{p.reference && ` (${p.reference})`}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
       {inv.credit_notes.map((c) => <div className="r" key={`cn${c.id}`}><span>{t('inv.returned')} {c.number}</span><span className="money">-{formatKWD(c.total, lang)}</span></div>)}
@@ -85,6 +87,7 @@ export function Receipt({ invoice: inv, onClose, gift = false }: { invoice: Invo
       </>}
       {inv.note && <div className="rc cap">{inv.note}</div>}
       <hr />{sd?.show_customer_on_receipt !== false && <div className="rc cap">{inv.beneficiary_name || inv.customer_name}{inv.customer_phone && <> · <bdi>+{inv.customer_phone}</bdi></>}</div>}
+      {inv.tax_number && <div className="rc cap">{t('tax.number')} <bdi>{inv.tax_number}</bdi></div>}
       {salon.data?.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{salon.data.commercial_registration}</bdi></div>}
       <div className="rc">{textLines(bottom)}</div>
     </div>

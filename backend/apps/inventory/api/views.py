@@ -158,6 +158,7 @@ class PurchaseIn(serializers.Serializer):
     lines = PurchaseLineIn(many=True)
     pay = serializers.ChoiceField(choices=["later", "cash", "transfer"], default="later")
     paid_amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
+    tax = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, default=0)     # on top of the lines
     reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
 
@@ -177,7 +178,7 @@ class GrnOut(serializers.ModelSerializer):
 
     def get_bill(self, obj) -> dict | None:
         b = getattr(obj, "bill", None)
-        return {"id": b.id, "supplier_ref": b.supplier_ref, "amount": str(b.amount), "due_date": b.due_date,
+        return {"id": b.id, "supplier_ref": b.supplier_ref, "amount": str(b.amount), "tax": str(b.tax), "due_date": b.due_date,
                 "balance": str(purchasing.bill_balance(b))} if b else None
 
 
@@ -234,7 +235,7 @@ class PurchasesView(TenantAPIView):
         branch = branch_for(request, v["branch_id"])
         grn = purchasing.purchase(
             branch=branch, warehouse=warehouse_for(branch, v.get("warehouse_id")), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
-            supplier_ref=v["supplier_ref"], pay=v["pay"], paid_amount=v.get("paid_amount"), reference=v["reference"], notes=v["notes"],
+            supplier_ref=v["supplier_ref"], pay=v["pay"], paid_amount=v.get("paid_amount"), tax=v["tax"], reference=v["reference"], notes=v["notes"],
             lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), qty=x["qty"], unit_cost=x["unit_cost"],
                                              batches=x["batches"], serials=x["serials"]) for x in _tracked(v["lines"])])
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
@@ -244,6 +245,7 @@ class BillIn(serializers.Serializer):
     supplier_ref = serializers.CharField(max_length=60)
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
     due_date = serializers.DateField(required=False, allow_null=True)
+    tax = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, default=0)     # inside amount
     accept_difference = serializers.BooleanField(default=False)   # accountant only (accounting.journal.post)
     note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 

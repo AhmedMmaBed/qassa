@@ -7,6 +7,7 @@ import { useAuth } from '../auth'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, useToast } from '../components/ui'
+import { useFeatures } from '../features'
 import { formatKWD } from '../money'
 import { batchBody, Pager, TrackOut, type BatchRow, type Page } from '../stock/common'
 import { SupplierPick, type Named } from './common'
@@ -107,26 +108,28 @@ export function LandedCosts({ branch }: { branch: Branch }) {
   const toast = useToast()
   const [page, setPage] = useState(1)
   const [q, setQ] = useState('')
-  const [form, setForm] = useState<{ receipts: Grn[]; supplier: string; ref: string; kind: string; method: string; amount: string } | null>(null)
+  const { has } = useFeatures(branch.id)
+  const [form, setForm] = useState<{ receipts: Grn[]; supplier: string; ref: string; kind: string; method: string; amount: string; tax: string } | null>(null)
   const [view, setView] = useState<Landed | null>(null)
   const [idem, setIdem] = useState(() => crypto.randomUUID())
   const rows = useReceipts(branch.id, q)
   const list = useQuery({ queryKey: ['landed', branch.id, page], placeholderData: keepPreviousData, queryFn: () => api<Page<Landed>>(`/purchasing/landed-costs?branch_id=${branch.id}&page=${page}`) })
   const save = useSave<Landed>([['landed'], ['receipts'], ['stock-levels'], ['payables']], (c) => { toast(t('common.saved')); setForm(null); setIdem(crypto.randomUUID()); setView(c) })
   return <>
-    <div className="row" style={{ marginBottom: 12 }}><span className="grow small muted">{t('pur.landedHelp')}</span>{can('inventory.purchase') && <button className="btn primary" onClick={() => { save.reset(); setForm({ receipts: [], supplier: '', ref: '', kind: 'freight', method: 'value', amount: '' }) }}><Icon name="plus" />{t('pur.newLanded')}</button>}</div>
+    <div className="row" style={{ marginBottom: 12 }}><span className="grow small muted">{t('pur.landedHelp')}</span>{can('inventory.purchase') && <button className="btn primary" onClick={() => { save.reset(); setForm({ receipts: [], supplier: '', ref: '', kind: 'freight', method: 'value', amount: '', tax: '' }) }}><Icon name="plus" />{t('pur.newLanded')}</button>}</div>
     <ErrorText error={list.error} />
     <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('inv2.kind')}</th><th>{t('inv2.supplier')}</th><th>{t('pur.receipt')}</th><th className="n">{t('pur.amount')}</th><th className="n">{t('pur.toStock')}</th></tr></thead>
       <tbody>{list.data?.results.map((c) => <tr key={c.id} className="click" onClick={() => setView(c)}><td className="num">{c.number}</td><td>{t(`pur.kind.${c.kind}`)}</td><td>{c.supplier} <bdi className="cap muted">{c.supplier_ref}</bdi></td><td className="num">{c.receipts.join(' ')}</td><td className="n money">{formatKWD(c.amount, lang)}</td><td className="n money">{formatKWD(c.to_stock, lang)}</td></tr>)}
         {!list.data?.results.length && <tr><td colSpan={6} className="empty">{list.isPending ? t('common.loading') : t('common.empty')}</td></tr>}</tbody></table></div>
     <Pager page={list.data} onPage={setPage} />
     <Dialog open={!!form} wide title={t('pur.newLanded')} onClose={() => setForm(null)} busy={save.busy || !form?.receipts.length}
-      onSubmit={() => save.save({ path: '/purchasing/landed-costs', idempotencyKey: idem, body: { receipt_ids: form!.receipts.map((g) => g.id), supplier_id: Number(form!.supplier), supplier_ref: form!.ref, kind: form!.kind, method: form!.method, amount: form!.amount } })}>
+      onSubmit={() => save.save({ path: '/purchasing/landed-costs', idempotencyKey: idem, body: { receipt_ids: form!.receipts.map((g) => g.id), supplier_id: Number(form!.supplier), supplier_ref: form!.ref, kind: form!.kind, method: form!.method, amount: form!.amount, tax: form!.tax || '0' } })}>
       {form && <><div className="field">{t('pur.whichReceipts')}<div className="row">{form.receipts.map((g) => <button type="button" key={g.id} className="pill good" onClick={() => setForm({ ...form, receipts: form.receipts.filter((x) => x !== g) })}><bdi>{g.number}</bdi> · {g.supplier_name} ×</button>)}</div>
         <input className="input" type="search" placeholder={t('pur.findReceipt')} aria-label={t('pur.findReceipt')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="list" style={{ maxHeight: 200, overflow: 'auto' }}>{rows.filter((g) => !form.receipts.some((x) => x.id === g.id)).slice(0, 20).map((g) => <button type="button" key={g.id} className="li btn ghost" style={{ textAlign: 'start' }} onClick={() => setForm({ ...form, receipts: [...form.receipts, g] })}><span className="grow"><bdi>{g.number}</bdi> · {g.supplier_name}</span><span className="money">{formatKWD(g.total, lang)}</span></button>)}</div>
         <div className="two"><label className="field">{t('inv2.kind')}<select className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{KINDS.map((k) => <option key={k} value={k}>{t(`pur.kind.${k}`)}</option>)}</select></label><SupplierPick label={t('pur.carrier')} value={form.supplier} onChange={(v) => setForm({ ...form, supplier: v })} /></div>
         <div className="two"><label className="field">{t('pur.amount')}<input className="input" dir="ltr" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required /></label><label className="field">{t('inv2.supplierRef')}<input className="input" dir="ltr" value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} required /></label></div>
+        {has('tax') && <label className="field" style={{ maxWidth: 220 }}>{t('tax.inBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></label>}
         <label className="field">{t('pur.shareBy')}<select className="input" value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}><option value="value">{t('pur.byValue')}</option><option value="qty">{t('pur.byQty')}</option></select></label><ErrorText error={save.error} /></>}
     </Dialog>
     {view && <LandedView cost={view} onClose={() => setView(null)} />}

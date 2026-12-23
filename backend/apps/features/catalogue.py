@@ -15,6 +15,8 @@ FEATURES = [
     ("loyalty", "الولاء", "Loyalty programs", "marketing", [], "b"),
     ("purchasing", "المشتريات", "Purchases", "stock", [], "b"),
     ("accounting", "المحاسبة", "Accounting", "finance", [], "b"),
+    ("retail_accounting", "محاسبة التجزئة", "Retail accounting", "finance", ["accounting"], ""),
+    ("tax", "ضريبة المبيعات", "Sales tax", "finance", ["accounting"], ""),
     ("retail_pos", "كاشير التجزئة", "Retail POS", "sales", ["product_sales", "product_catalogue"], ""),
     ("held_sales", "تعليق الفواتير", "Held sales", "sales", ["retail_pos"], ""),
     ("quotations", "عروض الأسعار", "Quotations", "sales", ["retail_pos"], ""),
@@ -54,7 +56,7 @@ FEATURES = [
 ]
 
 SALON = [c for c, *_, flags in FEATURES if "b" in flags]
-BASE = ["product_sales", "cashier_shifts", "offline_pos", "coupons", "loyalty", "purchasing", "accounting", "installments",
+BASE = ["product_sales", "cashier_shifts", "offline_pos", "coupons", "loyalty", "purchasing", "accounting", "retail_accounting", "installments",
         "retail_pos", "held_sales", "exchanges", "store_credit", "registers", "product_catalogue", "barcode", "import_center",
         "stocktaking", "customer_groups", "promotions", "gift_cards", "hardware", "retail_reports", "insights"]
 UNITS, CHAIN = ["units", "price_lists"], ["warehouses", "stock_transfers", "purchase_orders"]

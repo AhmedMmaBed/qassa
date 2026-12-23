@@ -32,9 +32,10 @@ export default function Inventory() {
   const [pForm, setPForm] = useState<PForm | null>(null)
   const [adj, setAdj] = useState<{ product: Product; qty: string; reason: string; cause: string } | null>(null)
   type PLine = { name: string; kind: 'retail' | 'supply'; qty: string; unit_cost: string; batches?: BatchRow[]; serials?: string[] }
-  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; notes: string; warehouse?: string; lines: PLine[] } | null>(null)
+  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; notes: string; tax?: string; warehouse?: string; lines: PLine[] } | null>(null)
   const [grnKey, setGrnKey] = useState(() => crypto.randomUUID())
-  const [bill, setBill] = useState<{ receipt: Receipt; supplier_ref: string; amount: string; due_date: string; accept_difference: boolean; note: string } | null>(null)
+  const [bill, setBill] = useState<{ receipt: Receipt; supplier_ref: string; amount: string; tax?: string; due_date: string; accept_difference: boolean; note: string } | null>(null)
+  const billGap = bill ? (Number(bill.amount) - (Number(bill.tax) || 0) - Number(bill.receipt.total)).toFixed(3).replace('-0.000', '0.000') : '0.000'
   const [pay, setPay] = useState<{ receipt: Receipt; amount: string; method: 'cash' | 'transfer'; reference: string } | null>(null)
   const [sup, setSup] = useState<{ name: string; phone: string } | null>(null)
   const done = () => { toast(t('common.saved')); setPForm(null); setAdj(null); setGrn(null); setBill(null); setPay(null); setSup(null); setGrnKey(crypto.randomUUID()) }
@@ -139,12 +140,12 @@ export default function Inventory() {
       <Dialog open={!!grn} wide title={t('inv2.newPurchase')} onClose={() => setGrn(null)} busy={gSave.busy} submitLabel={t('inv2.savePurchase')}
         onSubmit={() => { const g = grn!; const sup = suppliers.data?.find((x) => x.name.trim() === g.supplier.trim())
           gSave.save({ path: '/inventory/purchases', idempotencyKey: grnKey, body: { branch_id: branch.id, supplier_id: sup?.id ?? null, supplier_name: g.supplier,
-            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, notes: g.notes, warehouse_id: Number(g.warehouse) || null,
+            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, notes: g.notes, tax: g.tax || '0', warehouse_id: Number(g.warehouse) || null,
             lines: g.lines.filter((l) => l.name.trim() && Number(l.qty) > 0).map((l) => { const p = products.data?.find((x) => x.name_ar === l.name.trim() || x.name_en === l.name.trim())
               return { ...(p ? { product_id: p.id } : { new_product: { name_ar: l.name.trim(), kind: l.kind } }), qty: l.qty, unit_cost: l.unit_cost || '0', ...(p?.track_batch ? { batches: batchBody(p, l.batches ?? [], l.qty) } : {}), ...(p?.track_serial ? { serials: l.serials ?? [] } : {}) } }) } }) }}>
         {grn && (() => { const known = (n: string) => products.data?.some((x) => x.name_ar === n.trim() || x.name_en === n.trim())
           const tracked = (n: string) => products.data?.find((x) => (x.track_batch || x.track_serial) && (x.name_ar === n.trim() || x.name_en === n.trim()))
-          const total = grn.lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unit_cost) || 0), 0)
+          const total = grn.lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unit_cost) || 0), 0) + (Number(grn.tax) || 0)
           const upd = (i: number, v: Partial<PLine>) => setGrn({ ...grn, lines: grn.lines.map((x, j) => (j === i ? { ...x, ...v } : x)) })
           return <>
           <div className="two">
@@ -169,6 +170,7 @@ export default function Inventory() {
             </tr>)}</tbody></table></div>
           <div className="row sb"><button type="button" className="btn sm" onClick={() => setGrn({ ...grn, lines: [...grn.lines, { name: '', kind: 'retail', qty: '1', unit_cost: '' }] })}><Icon name="plus" />{t('inv2.addLine')}</button>
             <b className="money" style={{ fontSize: 18 }}>{t('pos.total')}: {formatKWD(total.toFixed(3), lang)}</b></div>
+          {has('tax') && <label className="field" style={{ maxWidth: 220 }}>{t('tax.onBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={grn.tax ?? ''} onChange={(e) => setGrn({ ...grn, tax: e.target.value })} /></label>}
           <div className="field">{t('inv2.howPaid')}<div className="seg">{(['cash', 'transfer', 'later'] as const).map((m) =>
             <button type="button" key={m} className={grn.pay === m ? 'on' : ''} onClick={() => setGrn({ ...grn, pay: m })}>{t(`inv2.pay_${m}`)}</button>)}</div>
             <span className="cap muted">{t(`inv2.pay_${grn.pay}_help`)}</span></div>
@@ -179,7 +181,7 @@ export default function Inventory() {
       </Dialog>
 
       <Dialog open={!!bill} title={t('inv2.recordBill')} onClose={() => setBill(null)} busy={gSave.busy}
-        onSubmit={() => gSave.save({ path: `/inventory/receipts/${bill!.receipt.id}/bill`, idempotencyKey: grnKey, body: { supplier_ref: bill!.supplier_ref, amount: bill!.amount, due_date: bill!.due_date || null, accept_difference: bill!.accept_difference, note: bill!.note } })}>
+        onSubmit={() => gSave.save({ path: `/inventory/receipts/${bill!.receipt.id}/bill`, idempotencyKey: grnKey, body: { supplier_ref: bill!.supplier_ref, amount: bill!.amount, tax: bill!.tax || '0', due_date: bill!.due_date || null, accept_difference: bill!.accept_difference, note: bill!.note } })}>
         {bill && <>
           <div className="small muted">{t('inv2.billHelp', { total: formatKWD(bill.receipt.total, lang) })}</div>
           <label className="field">{t('inv2.supplierRef')}<input className="input" dir="ltr" value={bill.supplier_ref} onChange={(e) => setBill({ ...bill, supplier_ref: e.target.value })} required /></label>
@@ -187,8 +189,9 @@ export default function Inventory() {
             <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={bill.amount} onChange={(e) => setBill({ ...bill, amount: e.target.value })} required /></label>
             <label className="field">{t('inv2.due')}<input className="input" type="date" value={bill.due_date} onChange={(e) => setBill({ ...bill, due_date: e.target.value })} /></label>
           </div>
-          {bill.amount && Number(bill.amount).toFixed(3) !== Number(bill.receipt.total).toFixed(3) && <>
-            <div className="notice">{t('inv2.billDiff', { v: formatKWD((Number(bill.amount) - Number(bill.receipt.total)).toFixed(3), lang) })}</div>
+          {has('tax') && <label className="field" style={{ maxWidth: 220 }}>{t('tax.inBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={bill.tax ?? ''} onChange={(e) => setBill({ ...bill, tax: e.target.value })} /></label>}
+          {bill.amount && billGap !== '0.000' && <>
+            <div className="notice">{t('inv2.billDiff', { v: formatKWD(billGap, lang) })}</div>
             {can('accounting.journal.post') ? <>
               <label className="chk">{t('inv2.acceptDiff')}<input type="checkbox" className="sw" checked={bill.accept_difference} onChange={(e) => setBill({ ...bill, accept_difference: e.target.checked })} /></label>
               {bill.accept_difference && <label className="field">{t('inv2.diffNote')}<input className="input" value={bill.note} onChange={(e) => setBill({ ...bill, note: e.target.value })} required /></label>}

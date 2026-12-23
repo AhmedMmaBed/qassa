@@ -46,6 +46,8 @@ Generated from `backend/apps/features/catalogue.py` (the starter list; the platf
 | Advanced promotions (`promotions`) | marketing | product_catalogue | paid |
 | Gift cards (`gift_cards`) | marketing | — | paid |
 | Store credit (`store_credit`) | marketing | — | paid |
+| Retail accounting (`retail_accounting`) | finance | accounting | paid |
+| Sales tax (`tax`) | finance | accounting | paid, off in every activity |
 | Hardware (`hardware`) | devices | — | paid |
 | PDA access (`pda`) | devices | barcode | paid |
 | Retail reports (`retail_reports`) | reports | product_catalogue | paid |
@@ -56,7 +58,7 @@ Generated from `backend/apps/features/catalogue.py` (the starter list; the platf
 
 ## Activities
 
-Shared by every shop: product_sales, cashier_shifts, offline_pos, coupons, loyalty, purchasing, accounting, installments, retail_pos, held_sales, exchanges, store_credit, registers, product_catalogue, barcode, import_center, stocktaking, customer_groups, promotions, gift_cards, hardware, retail_reports, insights.
+Shared by every shop: product_sales, cashier_shifts, offline_pos, coupons, loyalty, purchasing, accounting, installments, retail_pos, held_sales, exchanges, store_credit, registers, product_catalogue, barcode, import_center, stocktaking, customer_groups, promotions, gift_cards, retail_accounting, hardware, retail_reports, insights.
 
 | Activity | Till layout | Added to the shared set |
 |---|---|---|

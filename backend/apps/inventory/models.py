@@ -411,11 +411,13 @@ class SupplierBill(TenantScopedModel):
     bill_date = models.DateField()
     due_date = models.DateField(null=True, blank=True)
     amount = models.DecimalField(**MONEY)
+    tax = models.DecimalField(**MONEY, default=0)      # input tax inside amount, claimed back from the tax authority
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_bill_tenant_id"),
+                       models.CheckConstraint(condition=Q(tax__gte=0) & Q(tax__lte=models.F("amount")), name="bill_tax_inside"),
                        models.CheckConstraint(condition=Q(receipt__isnull=False, supplier__isnull=True, branch__isnull=True)
                                               | Q(receipt__isnull=True, supplier__isnull=False, branch__isnull=False), name="bill_goods_or_costs")]
 
@@ -906,6 +908,7 @@ class SupplierReturn(TenantScopedModel):
     before_bill = models.BooleanField()
     returned_on = models.DateField()
     total = models.DecimalField(**MONEY)
+    tax = models.DecimalField(**MONEY, default=0)      # inside total: the bill's input tax on these goods, given back
     reason = models.CharField(max_length=200)
     created_by = _by(null=False)
     created_at = models.DateTimeField(auto_now_add=True)

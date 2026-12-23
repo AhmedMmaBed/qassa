@@ -316,6 +316,7 @@ export default function RetailPOS() {
         {q && toFils(q.discount_total) > 0n && <><div className="tot"><span className="muted">{t('pos.subtotal')}</span><span className="money">{formatKWD(q.subtotal, lang)}</span></div>
           <div className="tot"><span className="muted">{t('pos.discount')}</span><span className="money">-{formatKWD(q.discount_total, lang)}</span></div></>}
         {q?.offers?.map((o) => <div className="cap muted" key={o.id}><Icon name="tag" /> {nameOf(o, lang)}: <span className="money">{formatKWD(o.amount, lang)}</span></div>)}
+        {q?.tax_total && <div className="cap muted">{t('tax.included')}: <span className="money">{formatKWD(q.tax_total, lang)}</span></div>}
         {exchange && <div className="tot"><span className="muted">{t('till.worth')}</span><span className="money">-{formatKWD(worth, lang)}</span></div>}
         <div className="tot big" aria-live="polite"><span>{giveBack > 0n && q ? t('till.giveBack') : t('pos.total')}</span><span className="money">{q ? formatKWD(giveBack > 0n ? giveBack : due, lang) : formatKWD('0.000', lang)}</span></div>
         {giveBack > 0n && q && has('store_credit') && (customer || exchange?.invoice.customer) && <div className="seg"><button type="button" className={leftover === 'cash' ? 'on' : ''} onClick={() => setLeftover('cash')}>{t('till.backCash')}</button>

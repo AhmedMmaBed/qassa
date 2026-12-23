@@ -9,6 +9,7 @@ import { ErrorText } from '../components/ErrorText'
 import { CustomerBox } from '../till/dialogs'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
+import { TaxRatePick } from '../accounting/TaxRatePick'
 import { useFeatures } from '../features'
 import { formatKWD } from '../money'
 
@@ -24,7 +25,7 @@ export type RProduct = {
 }
 type Full = RProduct & {
   description_ar: string; wholesale_price: string | null; min_price: string | null; max_discount_percent: string | null; min_stock: string | null; max_stock: string | null
-  is_favorite: boolean; track_expiry: boolean; warranty_months: number; plu: string; origin_country: string; default_supplier: number | null
+  is_favorite: boolean; track_expiry: boolean; warranty_months: number; plu: string; origin_country: string; tax_category: string; default_supplier: number | null
   components: { component: number; name_ar: string; qty: string }[]; variants: RProduct[]
 }
 type Page<T> = { count: number; page: number; page_size: number; results: T[] }
@@ -119,7 +120,7 @@ function ProductLoader({ id, edit, onClose }: { id: number; edit: boolean; onClo
   return <ProductDialog key={q.dataUpdatedAt} product={q.data} edit={edit} onClose={onClose} />
 }
 
-type Form = Record<'name_ar' | 'name_en' | 'sku' | 'type' | 'category' | 'brand' | 'base_unit' | 'sale_price' | 'purchase_price' | 'wholesale_price' | 'min_price' | 'max_discount_percent' | 'reorder_level' | 'max_stock' | 'warranty_months' | 'plu' | 'description_ar', string>
+type Form = Record<'name_ar' | 'name_en' | 'sku' | 'type' | 'category' | 'brand' | 'base_unit' | 'sale_price' | 'purchase_price' | 'wholesale_price' | 'min_price' | 'max_discount_percent' | 'reorder_level' | 'max_stock' | 'warranty_months' | 'plu' | 'description_ar' | 'tax_category', string>
   & { open_price: boolean; is_active: boolean; is_favorite: boolean; track_serial: boolean; track_batch: boolean; track_expiry: boolean }
 const NUM = ['category', 'brand', 'base_unit', 'sale_price', 'purchase_price', 'wholesale_price', 'min_price', 'max_discount_percent', 'reorder_level', 'max_stock'] as const
 
@@ -135,7 +136,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const [f, setF] = useState<Form>(() => ({
     name_ar: product?.name_ar ?? '', name_en: product?.name_en ?? '', sku: product?.sku ?? '', type: product?.type ?? 'standard', category: s(product?.category), brand: s(product?.brand),
     base_unit: s(product?.base_unit), sale_price: s(product?.sale_price), purchase_price: s(product?.purchase_price), wholesale_price: s(product?.wholesale_price), min_price: s(product?.min_price),
-    max_discount_percent: s(product?.max_discount_percent), reorder_level: s(product?.reorder_level), max_stock: s(product?.max_stock), warranty_months: s(product?.warranty_months || ''), plu: product?.plu ?? '',
+    max_discount_percent: s(product?.max_discount_percent), reorder_level: s(product?.reorder_level), max_stock: s(product?.max_stock), warranty_months: s(product?.warranty_months || ''), plu: product?.plu ?? '', tax_category: product?.tax_category ?? '',
     description_ar: product?.description_ar ?? '', open_price: product?.open_price ?? false, is_favorite: product?.is_favorite ?? false, is_active: product?.is_active ?? true,
     track_serial: product?.track_serial ?? false, track_batch: product?.track_batch ?? false, track_expiry: product?.track_expiry ?? false,
   }))
@@ -218,6 +219,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
     {has('serials') && flag('track_serial', t('ret.trackSerial'))}
     {has('batches') && flag('track_batch', t('ret.trackBatch'))}
     {has('expiry') && flag('track_expiry', t('ret.trackExpiry'))}
+    {has('tax') && <TaxRatePick value={f.tax_category} onChange={(tax_category) => setF({ ...f, tax_category })} />}
     {has('warranty') && text('warranty_months', t('ret.warranty'), { num: true })}
     {product && flag('is_active', t('common.active'))}
     <ErrorText error={error} />

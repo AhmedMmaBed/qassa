@@ -82,3 +82,14 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 * Sale payments accept `method: gift` with the card's code as `reference`. A sale line may carry `gift_card` to sell one.
 * A code is never part of an idempotent answer: those are stored. It is read with a separate call.
 * `refund` on a credit note is explicit. The screen sends `method: gift` when a card paid and nothing was typed.
+
+## Accounting (phase 7), all under `/accounting` with `?legal_entity_id=`
+| Area | Path | Feature |
+|---|---|---|
+| Chart and posting rules | `/setup[/template, accounts[/{id}], roles]` | `retail_accounting` |
+| Reports | `/account-ledger`, `/cash-flow`, `/cost-check`, `/books-check` | `retail_accounting` |
+| Own payment methods | `/method-settlements[/{id}/cancel]` | `retail_accounting` |
+| Tax | `/tax`, `/tax/rates[/{id}]`, `/tax/return`, `/tax/filings[/{id}/pay, cancel]`, `/tax/codes` (no entity) | `tax` |
+
+* A member of some branches must pass `branch_id` to the reports; books check, settlements, chart and tax need the whole company.
+* `tax` on a purchase or an order receipt is added to the goods. On a supplier bill or a landed cost it is part of the amount.

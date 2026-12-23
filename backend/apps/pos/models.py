@@ -91,6 +91,8 @@ class Invoice(TenantScopedModel):
     subtotal = models.DecimalField(**MONEY)
     discount_total = models.DecimalField(**MONEY)
     total = models.DecimalField(**MONEY)
+    tax_total = models.DecimalField(**MONEY, default=0)               # inside `total`: prices include the tax
+    tax_number = models.CharField(max_length=40, blank=True)          # the seller's registration when it was issued
     is_credit = models.BooleanField(default=False)  # issued with an unpaid balance (deferred payment)
     business_date = models.DateField(db_index=True)
     issued_at = models.DateTimeField(auto_now_add=True)
@@ -143,6 +145,9 @@ class InvoiceLine(TenantScopedModel):
     unit_price = models.DecimalField(**MONEY)
     discount = models.DecimalField(**MONEY)
     line_total = models.DecimalField(**MONEY)
+    tax_code = models.CharField(max_length=12, blank=True)          # the rate in force when it was sold; empty = no tax applied
+    tax_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    tax = models.DecimalField(**MONEY, default=0)                   # inside line_total
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
@@ -155,6 +160,7 @@ class InvoiceLine(TenantScopedModel):
                 | Q(kind="package", package_plan__isnull=False, product__isnull=True))),
             models.CheckConstraint(condition=Q(line_total=Round(F("qty") * F("unit_price"), precision=3) - F("discount")), name="invline_math"),
             models.CheckConstraint(condition=Q(discount__gte=0) & Q(line_total__gte=0), name="invline_non_negative"),
+            models.CheckConstraint(condition=Q(tax__gte=0) & Q(tax__lte=F("line_total")), name="invline_tax_inside"),
         ]
 
     @property
@@ -186,6 +192,7 @@ class CreditNoteLine(TenantScopedModel):
     credit_note = models.ForeignKey(CreditNote, on_delete=models.PROTECT, related_name="lines")
     invoice_line = models.ForeignKey(InvoiceLine, on_delete=models.PROTECT, related_name="credit_lines")
     amount = models.DecimalField(**MONEY)
+    tax = models.DecimalField(**MONEY, default=0)        # inside amount
     restock_qty = models.DecimalField(max_digits=12, decimal_places=3, default=0)  # products returned in sellable condition
 
     class Meta(TenantScopedModel.Meta):
