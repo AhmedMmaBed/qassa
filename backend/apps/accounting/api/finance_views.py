@@ -226,10 +226,9 @@ class PeriodsView(TenantAPIView):
         entity = _entity(request)
         out = []
         for fy in FiscalYear.objects.filter(legal_entity=entity).order_by("-start_date"):
-            from apps.accounting.models import JournalEntry
+            closing = finance.active_closing(fy)   # a reopened year is open again
             out.append({"id": fy.id, "name": fy.name, "start_date": fy.start_date, "end_date": fy.end_date,
-                        "closing_entry": JournalEntry.objects.filter(source_type=finance.CLOSING, source_id=str(fy.id))
-                        .values_list("number", flat=True).first(),
+                        "closing_entry": closing.number if closing else None,
                         "periods": [{"id": p.id, "number": p.number, "start_date": p.start_date, "end_date": p.end_date,
                                      "status": p.status, "closed_at": p.closed_at}
                                     for p in FiscalPeriod.objects.filter(fiscal_year=fy).order_by("number")]})

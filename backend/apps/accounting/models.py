@@ -164,6 +164,7 @@ class Expense(TenantScopedModel):
     reference = models.CharField(max_length=80, blank=True)
     paid_on = models.DateField(null=True, blank=True)        # for accrued: when settled
     paid_reference = models.CharField(max_length=80, blank=True)
+    cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="expenses")  # drawer it was paid from
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -174,7 +175,7 @@ class Expense(TenantScopedModel):
 
 
 class FixedAsset(TenantScopedModel):
-    """Straight-line depreciation, monthly, from the month after acquisition (accountant policy, D-011)."""
+    """Straight-line depreciation, monthly, from the month the asset is ready for use (accountant policy, D-011)."""
     legal_entity = models.ForeignKey("tenancy.LegalEntity", on_delete=models.PROTECT)
     branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT)
     name = models.CharField(max_length=150)

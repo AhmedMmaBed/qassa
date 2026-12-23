@@ -324,6 +324,7 @@
     "asset_values_invalid": "Invalid asset values (cost, residual, life)",
     "expense_account_invalid": "Choose an expense account",
     "expense_not_accrued": "This expense is not accrued or already paid",
+    "expense_reversed": "This expense was reversed; there is nothing left to pay",
     "nothing_to_close": "No revenue or expenses in this year",
     "settlement_duplicate": "A settlement with this reference already exists",
     "settlement_exceeds_clearing": "The settlement exceeds what is awaiting settlement",
