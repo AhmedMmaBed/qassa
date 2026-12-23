@@ -39,6 +39,8 @@ def update_claim(claim, *, user, status, note="", outcome="", replacement: Seria
         if (outcome == O.REPLACED) != (replacement is not None) or (outcome and status != S.DONE):
             raise DomainError(code="claim_replacement_needed" if outcome == O.REPLACED else "bad_action")
         if replacement is not None:
+            if Serial.objects.select_for_update().get(id=c.serial_id).status != Serial.Status.SOLD:      # returned since: its money went back
+                raise DomainError(code="serial_not_sold", details={"serial": c.serial.serial})
             if replacement.product.kind != c.serial.product.kind or replacement.id == c.serial_id:
                 raise DomainError(code="claim_replacement_needed")
             if replacement.branch_id != c.branch_id:

@@ -113,3 +113,8 @@ class Pricer:
 
 def base_unit_floor(p: Product, factor) -> Decimal | None:
     return money(p.min_price * factor) if p.min_price is not None else None
+
+
+def public(rule: dict) -> dict:
+    """The rule for people who may not see costs: a price made from the cost, together with its percentage, gives the cost away."""
+    return {k: v for k, v in rule.items() if k != "value"} if rule.get("method") in ("markup", "margin") else rule

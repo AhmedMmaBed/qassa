@@ -240,6 +240,7 @@ class LocationView(TenantAPIView):
     def _get(self, request, pk):
         loc = get_object_or_404(StockLocation.objects.all(), pk=pk)
         branch_for(request, loc.branch_id)
+        may_use(request, loc.warehouse_id)
         return loc
 
     @extend_schema(request=LocationSerializer, responses=LocationSerializer)
@@ -350,9 +351,9 @@ class TransferStepLine(serializers.Serializer):
     qty = serializers.DecimalField(**QTY, min_value=0, required=False)
     batches = BatchIn(many=True, required=False, default=list)
     serials = SPLIT()
-    found = serializers.DecimalField(**QTY, min_value=0, default="0")
-    returned = serializers.DecimalField(**QTY, min_value=0, default="0")
-    lost = serializers.DecimalField(**QTY, min_value=0, default="0")
+    found = serializers.DecimalField(**QTY, min_value=0, default=Decimal("0"))
+    returned = serializers.DecimalField(**QTY, min_value=0, default=Decimal("0"))
+    lost = serializers.DecimalField(**QTY, min_value=0, default=Decimal("0"))
     lost_serials = SPLIT()
     returned_serials = SPLIT()
 
@@ -466,6 +467,16 @@ class TransferStepView(TenantAPIView):
         if action == "receive":
             branch_for(request, t.to_branch_id)
             may_use(request, t.to_warehouse_id)
+        if action == "cancel" and t.requested_by_id != user.id:
+            branch_for(request, t.from_branch_id)
+            may_use(request, t.from_warehouse_id)
+        if action == "settle":       # each side decides about its own stock: the sender about what is lost or came back, the receiver about what turned up
+            if any(r["lost"] or r["returned"] for r in rows or ()):
+                branch_for(request, t.from_branch_id)
+                may_use(request, t.from_warehouse_id)
+            if any(r["found"] for r in rows or ()):
+                branch_for(request, t.to_branch_id)
+                may_use(request, t.to_warehouse_id)
         picks = None if rows is None else {r["line_id"]: transfers.LineIn(0, r.get("qty", 0), batch_rows(r["batches"]), r["serials"]) for r in rows}
         if action == "approve":
             transfers.approve(t, user=user, qtys=None if rows is None else {r["line_id"]: r.get("qty", 0) for r in rows})
@@ -717,6 +728,7 @@ class BatchView(TenantAPIView):
         moves = StockMoveBatch.objects.filter(batch=b).select_related("move__branch", "move__warehouse").order_by("-id")
         if mine is not None:
             levels, moves = levels.filter(level__branch_id__in=mine), moves.filter(move__branch_id__in=mine)
+        levels, moves = levels.filter(my_places(request, "level__warehouse")), moves.filter(my_places(request, "move__warehouse"))
         sold = {}
         for x in moves.filter(move__source_type="pos.invoice")[:1000]:
             sold[int(x.move.source_id)] = sold.get(int(x.move.source_id), Decimal("0")) - x.qty
@@ -735,6 +747,10 @@ class BatchView(TenantAPIView):
         b = get_object_or_404(Batch.objects.select_related("product", "supplier"), pk=pk)
         s = BatchStatusIn(data=request.data)
         s.is_valid(raise_exception=True)
+        here = BatchLevel.objects.filter(batch=b, qty__gt=0).values_list("level__branch_id", "level__warehouse_id")
+        ids, places = request.membership.branch_ids(), request.membership.place_ids()
+        if any((ids is not None and br not in ids) or (places is not None and (wh or 0) not in places) for br, wh in here):
+            raise PermissionDenied("Other branches hold this batch: ask someone who manages them all")
         before, b.status, b.status_reason = b.status, s.validated_data["status"], s.validated_data["reason"]
         with transaction.atomic():
             b.save(update_fields=["status", "status_reason"])
@@ -917,6 +933,8 @@ class ClaimView(TenantAPIView):
             repl = stock.find_serial(text)
             if repl is None:
                 raise DomainError(code="serial_unknown", details={"serial": text})
+            branch_for(request, repl.branch_id)
+            may_use(request, repl.warehouse_id)
         warranty.update_claim(c, user=request.user, replacement=repl, **v)
         return Response(claim_out(_claims().get(id=c.id)))
 

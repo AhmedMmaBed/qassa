@@ -616,7 +616,13 @@
     "task_closed": "This task is already closed",
     "document_unknown": "That document is not in this branch",
     "filter_invalid": "One of the filters is not valid.",
-    "export_too_large": "The report is too large to export. Choose a shorter period, a branch or a category."
+    "export_too_large": "The report is too large to export. Choose a shorter period, a branch or a category.",
+    "busy_try_again": "Someone else was saving the same thing at that moment. Try again.",
+    "return_line_twice": "The same line is in the return twice. Enter it once with the full quantity.",
+    "price_list_own_branches": "You manage certain branches only. Choose one of them for the price list.",
+    "offline_refused": "The receipt was not posted because its figures do not agree. Review it.",
+    "price_not_allowed": "You may not change prices",
+    "group_not_allowed": "This group has prices or credit terms you may not give"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

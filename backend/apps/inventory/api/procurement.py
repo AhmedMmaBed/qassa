@@ -25,6 +25,8 @@ QTY = dict(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
 MONEY = dict(max_digits=18, decimal_places=3, min_value=0)
 COST = dict(max_digits=18, decimal_places=6, min_value=0)
 FEATURE = "purchase_orders"
+# who sees what goods are bought for: those who order, approve or receive them, and those who see profit
+BUYERS = ("inventory.order", "inventory.order.approve", "inventory.purchase", "report.view.cost_profit")
 
 
 def _text(**kw):
@@ -189,7 +191,7 @@ def rfq_out(r):
 
 class RfqsView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view", "POST": "inventory.order"}
+    required_permissions = {"GET": BUYERS, "POST": "inventory.order"}
 
     @extend_schema(operation_id="purchasing_rfqs_all", parameters=[P("branch_id", int), P("status")], responses=dict)
     def get(self, request):
@@ -205,7 +207,7 @@ class RfqsView(TenantAPIView):
 
 class RfqView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view"}
+    required_permissions = {"GET": BUYERS}
 
     @extend_schema(operation_id="purchasing_rfqs_one", responses=dict)
     def get(self, request, pk):
@@ -322,7 +324,7 @@ def order_out(o):
 
 class OrdersView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view", "POST": "inventory.order"}
+    required_permissions = {"GET": BUYERS, "POST": "inventory.order"}
 
     @extend_schema(operation_id="purchasing_orders_all", parameters=[P("branch_id", int), P("status"), P("supplier_id", int), P("q")], responses=dict)
     def get(self, request):
@@ -344,7 +346,7 @@ class OrdersView(TenantAPIView):
 
 class OrderView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view", "PUT": "inventory.order"}
+    required_permissions = {"GET": BUYERS, "PUT": "inventory.order"}
 
     @extend_schema(operation_id="purchasing_orders_one", responses=dict)
     def get(self, request, pk):
@@ -402,7 +404,7 @@ def _receipt_branch(o):
 class ReceiptView(TenantAPIView):
     """One receipt with everything that happened to it: invoice, returns, landed costs."""
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view"}
+    required_permissions = {"GET": BUYERS}
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
@@ -448,7 +450,7 @@ def return_out(d):
 
 class SupplierReturnsView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
+    required_permissions = {"GET": BUYERS, "POST": "inventory.purchase"}
 
     @extend_schema(parameters=[P("branch_id", int), P("supplier_id", int)], responses=dict)
     def get(self, request):
@@ -525,7 +527,7 @@ def landed_out(c):
 
 class LandedCostsView(TenantAPIView):
     required_feature = "landed_cost"
-    required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
+    required_permissions = {"GET": BUYERS, "POST": "inventory.purchase"}
 
     def _qs(self):
         return LandedCost.objects.select_related("bill__supplier").prefetch_related("lines__receipt_line__product__base_unit", "lines__receipt_line__receipt").order_by("-id")
@@ -566,7 +568,7 @@ PERIOD = [P("from"), P("to")]
 
 class SupplierView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view", "PATCH": "inventory.order"}
+    required_permissions = {"GET": BUYERS, "PATCH": "inventory.order"}
 
     def _out(self, s):
         owed = payables.owed(s)
@@ -590,7 +592,7 @@ class SupplierView(TenantAPIView):
 
 class StatementView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view"}
+    required_permissions = {"GET": BUYERS}
 
     @extend_schema(parameters=PERIOD, responses=dict)
     def get(self, request, pk):
@@ -599,7 +601,7 @@ class StatementView(TenantAPIView):
 
 class PerformanceView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view"}
+    required_permissions = {"GET": BUYERS}
 
     @extend_schema(parameters=PERIOD, responses=dict)
     def get(self, request):
@@ -609,7 +611,7 @@ class PerformanceView(TenantAPIView):
 class HistoryView(TenantAPIView):
     """What a product was bought for: every receipt, newest first."""
     required_feature = FEATURE
-    required_permissions = {"GET": "inventory.view"}
+    required_permissions = {"GET": BUYERS}
 
     @extend_schema(parameters=[OpenApiParameter("product_id", int, required=True), P("supplier_id", int)], responses=dict)
     def get(self, request):

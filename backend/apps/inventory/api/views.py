@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
+from apps.features.services import resolve
 from apps.inventory.api.stock import BatchIn, batch_rows, my_places, warehouse_for
 from apps.inventory.models import GoodsReceipt, Product, StockLevel, StockMove, Supplier, SupplierBill
 from apps.inventory.services import products, purchasing
@@ -74,6 +75,9 @@ class ProductDetailView(TenantAPIView):
         s = ProductSerializer(p, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         before = {f: getattr(p, f) for f in products.PRICE_FIELDS}
+        priced = any(f in s.validated_data and s.validated_data[f] != getattr(p, f) for f in ("sale_price", "open_price"))
+        if priced and not request.membership.has_perm("catalog.price.change") and resolve.has(request.tenant_id, "product_catalogue"):
+            raise PermissionDenied("Changing prices needs the price permission")      # shops on the full catalogue; salons keep their rule
         try:
             with transaction.atomic():
                 if s.validated_data.get("is_active") and not p.is_active:

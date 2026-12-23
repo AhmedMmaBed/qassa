@@ -111,6 +111,12 @@ def _full(p) -> dict:
     return _out(p, p.uses.aggregate(n=Sum("uses"), s=Sum("discount")))
 
 
+def _own_offer(request, p):
+    allowed = request.membership.branch_ids()
+    if allowed is not None and (not p.branches or not set(p.branches) <= set(allowed)):
+        raise DomainError(code="promotion_own_branches")
+
+
 def _write(request, s) -> Promotion:
     items = s.validated_data.pop("items", None)
     allowed = request.membership.branch_ids()
@@ -166,9 +172,7 @@ class PromotionView(TenantAPIView):
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
         p = get_object_or_404(Promotion.objects.all(), pk=pk)
-        allowed = request.membership.branch_ids()
-        if allowed is not None and (not p.branches or not set(p.branches) <= set(allowed)):
-            raise DomainError(code="promotion_own_branches")
+        _own_offer(request, p)
         try:
             with transaction.atomic():
                 p.delete()
@@ -222,6 +226,7 @@ class PromotionCodesView(TenantAPIView):
     @extend_schema(request=CodesIn, responses={201: dict})
     def post(self, request, pk):
         p = get_object_or_404(Promotion.objects.all(), pk=pk)
+        _own_offer(request, p)
         s = CodesIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = dict(s.validated_data)

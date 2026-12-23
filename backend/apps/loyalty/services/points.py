@@ -61,6 +61,8 @@ def earn(customer, invoice):
     tier = tier_for(cfg, lifetime(customer))
     mul = Decimal(str(tier["mul"])) if tier else Decimal(1)
     worth = _worth(invoice)
+    if invoice.total:                      # what came back before the rest was paid was never paid for
+        worth = worth * kept(invoice) / invoice.total
     if worth <= 0 or worth < cfg.earn_min_total:
         return
     points = math.floor(worth * cfg.points_per_kd * mul)
@@ -69,6 +71,12 @@ def earn(customer, invoice):
         record(customer, cfg.welcome_points, "gift", note="welcome")
     if first:
         _referral(customer, invoice, cfg)
+
+
+def kept(invoice, at=None) -> Decimal:
+    """The invoice less what had been returned from it (by `at`)."""
+    back = invoice.credit_notes.all() if at is None else invoice.credit_notes.filter(issued_at__lt=at)
+    return max(invoice.total - (back.aggregate(s=Sum("total"))["s"] or Decimal("0")), Decimal("0"))
 
 
 def _worth(invoice) -> Decimal:
@@ -152,8 +160,9 @@ def reverse_for_return(invoice, credit_note, credited=None):
     from apps.features.services import resolve
     holder, whole = invoice.customer.current, credited is not None and credited >= invoice.total
     earned = PointsEntry.objects.filter(invoice=invoice, kind="earn").aggregate(s=Sum("points"))["s"] or 0
-    if earned and invoice.total:
-        take = math.ceil(earned * credit_note.total / invoice.total)
+    since = PointsEntry.objects.filter(invoice=invoice, kind="earn").values_list("created_at", flat=True).first()
+    if earned and (base := kept(invoice, since)):
+        take = math.ceil(earned * credit_note.total / base)
         already = -(PointsEntry.objects.filter(invoice=invoice, kind="reverse").aggregate(s=Sum("points"))["s"] or 0)
         take = min(take, earned - already)
         if take > 0:

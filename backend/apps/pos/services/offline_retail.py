@@ -115,7 +115,33 @@ def bundle(branch, today) -> dict:
             "tax": {"number": taxer.number, "default": taxer.default, "rates": {c: str(r.percent) for c, r in taxer.rates.items()}} if taxer else None}
 
 
-def take_offers(planned, offline) -> list[dict]:
+def _fits(planned, known, branch):
+    """May this line have this offer? The same conditions the till was given with it."""
+    from apps.inventory.models import ProductCategory
+    from apps.loyalty.services.promotions import matches
+    parents = dict(ProductCategory.objects.values_list("id", "parent_id")) if known else {}
+
+    def cats(product):
+        chain, c = [], product.category_id
+        while c and c not in chain:
+            chain.append(c)
+            c = parents.get(c)
+        return chain
+
+    def fits(p, o) -> bool:
+        if o is None or not o.is_active or not simple(o) or p["kind"] != "product" or len(p["ln"].offers) != 1 or (o.branches and branch.id not in o.branches):
+            return False
+        if p["rule"].get("rule") in SPECIAL and not o.on_special_price:
+            return False
+        rows, mine = {r: [x for x in o.items.all() if x.role == r] for r in ("in", "out")}, cats(p["product"])
+        if matches(rows["out"], p["product"], mine) or (rows["in"] and not matches(rows["in"], p["product"], mine)):
+            return False
+        given = money(p["ln"].offers[0]["amount"])
+        return o.below_minimum or p["floor"] is None or p["gross"] - p["disc"] - given >= money(p["floor"] * p["ln"].qty) - MILLI
+    return fits
+
+
+def take_offers(planned, offline, branch) -> list[dict]:
     """The offers the till gave. The customer paid with them, so they stand; one that was not open then, or gave more than it
     should, is put up for review."""
     from django.utils import timezone
@@ -126,8 +152,9 @@ def take_offers(planned, offline) -> list[dict]:
     for i, p in enumerate(planned):
         for o in p["ln"].offers or ():
             given.setdefault(int(o["id"]), []).append((p, i, money(o["amount"])))
-    known = {o.id: o for o in Promotion.objects.filter(id__in=given)}
+    known = {o.id: o for o in Promotion.objects.filter(id__in=given).prefetch_related("items")}
     out, now = [], timezone.localtime(offline.at)
+    fits = _fits(planned, known, branch)
     for pk, uses in given.items():
         o = known.get(pk)
         total = Decimal("0.000")
@@ -139,7 +166,7 @@ def take_offers(planned, offline) -> list[dict]:
             qty = p["ln"].qty
             most = {"percent": lambda: net * o.value / 100, "amount": lambda: min(o.value * p["factor"] * qty, net),
                     "price": lambda: net - o.value * p["factor"] * qty}[o.kind]() if o is not None and o.kind in OFFLINE_OFFERS and p["kind"] == "product" else Decimal("0")
-            if o is None or not o.is_active or not Offers._open(o, now) or amount > most + MILLI:
+            if not fits(p, o) or not Offers._open(o, now) or amount > most + MILLI:
                 offline.flags.append(f"offer_changed:{i}")
             p["promo"] = p.get("promo", Decimal("0")) + amount
             p.setdefault("offers", []).append({"id": pk, "name_ar": o.name_ar if o else "", "name_en": o.name_en if o else "", "amount": str(amount)})

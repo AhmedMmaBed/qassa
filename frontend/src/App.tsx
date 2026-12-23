@@ -317,7 +317,7 @@ function TenantApp() {
       { path: '/labels', label: t('lab.title'), icon: 'scan', show: has('barcode') && can('inventory.view') },
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
-      { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && can('inventory.view') },
+      { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'report.view.cost_profit'].some((p) => can(p)) },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [

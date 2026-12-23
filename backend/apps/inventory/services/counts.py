@@ -15,7 +15,7 @@ from apps.core.dates import accounting_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.services.infra import next_number
 from apps.inventory.models import (Batch, BatchLevel, Product, ProductCategory, ProductLocation, Serial, StockCount, StockCountEntry, StockCountLine,
-                                   StockCountMember, StockLevel, StockMoveSerial)
+                                   StockCountMember, StockLevel, StockMove, StockMoveBatch, StockMoveSerial)
 from apps.inventory.services import barcodes, purchasing, stock
 
 ZERO = Decimal("0")
@@ -181,6 +181,17 @@ def _missing_serials(c, line) -> list[Serial]:
     return list(here)
 
 
+def _counted_since(c, line) -> Decimal:
+    """What another count of the same place booked for this line after it was counted here: the same difference is not booked twice."""
+    moves = StockMove.objects.filter(branch_id=c.branch_id, warehouse_id=c.warehouse_id, product_id=line.product_id, source_type="inventory.count",
+                                     created_at__gt=line.counted_at).exclude(source_id=str(c.id))
+    if line.product.track_batch:
+        if line.batch_id:
+            return StockMoveBatch.objects.filter(move__in=moves, batch_id=line.batch_id).aggregate(s=Sum("qty"))["s"] or ZERO
+        moves = moves.filter(batches__isnull=True)
+    return moves.aggregate(s=Sum("qty"))["s"] or ZERO
+
+
 def approve(count, *, user, uncounted="keep") -> StockCount:
     """Book the differences, each as its own stock move and entry. uncounted: `keep` leaves lines nobody counted alone;
     `zero` says they are not there."""
@@ -189,6 +200,7 @@ def approve(count, *, user, uncounted="keep") -> StockCount:
     with transaction.atomic():
         c = _open(count, S.REVIEW)
         changed = 0
+        stock.lock_levels(c.lines.values_list("product_id", flat=True), (c.branch_id, c.warehouse_id))
         for ln in c.lines.select_related("product", "batch").select_for_update(of=("self",)).order_by("product_id", "id"):
             if ln.counted is None and uncounted == "keep":
                 continue
@@ -200,7 +212,7 @@ def approve(count, *, user, uncounted="keep") -> StockCount:
             elif ln.counted is None:
                 delta = -_system(level, ln.batch, ln.product)
             else:
-                delta = ln.counted - ln.expected
+                delta = ln.counted - ln.expected - _counted_since(c, ln)
             if delta:
                 if ln.product.track_batch and ln.batch is None and delta > 0:
                     raise DomainError(code="batch_required", details={"product": ln.product.name_ar})

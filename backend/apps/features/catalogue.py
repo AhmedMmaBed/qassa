@@ -1,7 +1,7 @@
 """The starter list of industries, activities and features. `sync()` only adds what is missing: a row edited in the
 console is never overwritten, so it is safe to run on every deploy and in tests."""
 
-# code, ar, en, group, requires, flags: b = baseline, r = regulated
+# code, ar, en, group, requires, flags: b = baseline, r = regulated, n = not built yet, so off for everyone
 FEATURES = [
     ("service_sales", "بيع الخدمات", "Service sales", "sales", [], "b"),
     ("appointments", "الحجوزات", "Appointments", "sales", ["service_sales"], "b"),
@@ -51,9 +51,9 @@ FEATURES = [
     ("management_app", "تطبيق الإدارة", "Management app", "devices", [], ""),
     ("retail_reports", "تقارير التجزئة", "Retail reports", "reports", ["product_catalogue"], ""),
     ("insights", "التنبيهات والاقتراحات", "Alerts and suggestions", "reports", ["retail_reports"], ""),
-    ("delivery", "التوصيل", "Delivery", "channels", ["ecommerce"], ""),
-    ("ecommerce", "البيع أونلاين", "Online channels", "channels", ["product_catalogue"], ""),
-    ("pharmacy", "صرف الأدوية", "Pharmacy dispensing", "stock", ["batches", "expiry"], "r"),
+    ("delivery", "التوصيل", "Delivery", "channels", ["ecommerce"], "n"),
+    ("ecommerce", "البيع أونلاين", "Online channels", "channels", ["product_catalogue"], "n"),
+    ("pharmacy", "صرف الأدوية", "Pharmacy dispensing", "stock", ["batches", "expiry"], "rn"),
 ]
 
 SALON = [c for c, *_, flags in FEATURES if "b" in flags]
@@ -124,7 +124,7 @@ def sync(get_model):
     Industry, Feature, Activity = get_model("Industry"), get_model("Feature"), get_model("Activity")
     for i, (code, ar, en, group, requires, flags) in enumerate(FEATURES):
         Feature.objects.get_or_create(code=code, defaults=dict(name_ar=ar, name_en=en, group=group, requires=requires, sort=i,
-                                                               baseline="b" in flags, regulated="r" in flags))
+                                                               baseline="b" in flags, regulated="r" in flags, is_active="n" not in flags))
     ind = {code: Industry.objects.get_or_create(code=code, defaults=dict(name_ar=ar, name_en=en, sort=i))[0]
            for i, (code, ar, en) in enumerate(INDUSTRIES)}
     for i, (btype, code, ar, en) in enumerate(SALONS):

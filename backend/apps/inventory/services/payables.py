@@ -111,18 +111,23 @@ def _own_serials(receipt, line, serials):
             raise DomainError(code="serial_other_receipt", details={"serial": s.serial})
 
 
-def _tax_back(receipt, bill, net) -> Decimal:
-    """The bill's tax on goods worth `net`; when all of them are back, all of it."""
-    if bill is None or not bill.tax:
-        return ZERO
-    billed, before = purchasing.expected_bill(receipt), ZERO
-    for total, tax in receipt.returns.filter(before_bill=False).values_list("total", "tax"):
-        before += total - tax
-    return money(bill.tax * (before + net) / billed) - money(bill.tax * before / billed) if billed else ZERO
+def _billed_back(receipt, bill, gone, rows) -> tuple[list, Decimal]:
+    """(value of each line, tax) of goods sent back after the invoice, at what the invoice charged for them, which may differ from
+    the receipt. Running totals: when everything is back, the whole invoice is."""
+    asked, ours = purchasing.expected_bill(receipt), sum((v for _, _, v, _ in rows), ZERO)
+    if not asked:
+        return [v for _, _, v, _ in rows], ZERO
+    charged = bill.amount - bill.tax
+    before = sum((money(ln.line_total * gone.get(ln.id, ZERO) / ln.qty) for ln in receipt.lines.all()), ZERO) - (receipt.total - asked)
+
+    def part(whole):
+        return money(whole * (before + ours) / asked) - money(whole * before / asked)
+    net = part(charged)
+    return allocate(net, [v for _, _, v, _ in rows]) if ours else [ZERO for _ in rows], part(bill.tax)
 
 
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:
-    """lines: [{line_id, qty, batches, serials}]. The debit note is at the price paid; stock leaves at its average cost."""
+    """lines: [{line_id, qty, batches, serials}]. The debit note is at the price paid (the invoice's, once there is one); stock leaves at its average cost."""
     if not reason.strip():
         raise DomainError(code="reason_required")
     if not lines or len({x["line_id"] for x in lines}) != len(lines):
@@ -142,14 +147,15 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             if qty <= 0 or before + qty > ln.qty:
                 raise DomainError(code="return_too_much", details={"product": ln.product.name_ar, "left": str(ln.qty - before)})
             rows.append((ln, qty, money(ln.line_total * (before + qty) / ln.qty) - money(ln.line_total * before / ln.qty), x))
-        bill = SupplierBill.objects.filter(receipt=receipt).first()
-        net = money(sum((v for _, _, v, _ in rows), ZERO))
-        tax = _tax_back(receipt, bill, net)
+        bill = SupplierBill.objects.select_for_update().filter(receipt=receipt).first()       # before the stock and the period, like a payment does
+        stock.lock_levels((ln.product_id for ln, *_ in rows), (receipt.branch_id, warehouse.id if warehouse else None))
+        values, tax = _billed_back(receipt, bill, gone, rows) if bill else ([v for _, _, v, _ in rows], ZERO)
+        net = money(sum(values, ZERO))
         total = net + tax
         doc = SupplierReturn.objects.create(number=f"DN-{today.year}-{next_number(receipt.tenant_id, f'debit_note:{today.year}'):06d}", receipt=receipt,
                                             warehouse=warehouse, before_bill=bill is None, returned_on=today, total=total, tax=tax, reason=reason.strip(), created_by=user)
         ledger = defaultdict(lambda: ZERO)
-        for ln, qty, value, x in rows:
+        for (ln, qty, _, x), value in zip(rows, values):
             SupplierReturnLine.objects.create(supplier_return=doc, receipt_line=ln, qty=qty, amount=value)
             _own_serials(receipt, ln, x.get("serials"))
             batches = x.get("batches") or _own_batches(receipt, ln, qty, warehouse)

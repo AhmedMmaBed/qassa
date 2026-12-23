@@ -58,10 +58,14 @@ class Item:
         return self.unit - self.shared_off / free if combine else self.unit
 
 
+def matches(rows, product, cats) -> bool:
+    ids = {product.id, product.parent_id}
+    return any((r.product_id and r.product_id in ids) or (r.category_id and r.category_id in cats)
+               or (r.brand_id and r.brand_id == product.brand_id) for r in rows)
+
+
 def _matches(rows, it: Item) -> bool:
-    ids = {it.product.id, it.product.parent_id}
-    return any((r.product_id and r.product_id in ids) or (r.category_id and r.category_id in it.cats)
-               or (r.brand_id and r.brand_id == it.product.brand_id) for r in rows)
+    return matches(rows, it.product, it.cats)
 
 
 class Offers:

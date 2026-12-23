@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import qty_number, qty_text
-from apps.core.services.infra import idempotent
+from apps.core.services.infra import again_after_deadlock, idempotent
 from apps.pos.models import CashSession, Invoice
 from apps.pos.services import sales
 from apps.pos.services.approval import approved
@@ -309,7 +309,13 @@ class QuoteView(TenantAPIView):
         s = CheckoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        return Response(sales.quote(cart_of({**v, "payments": [], "appointment_id": None}, branch_for(request, v["branch_id"]))))
+        from apps.inventory.api.retail import _sees_cost
+        from apps.inventory.services import pricing
+        out = sales.quote(cart_of({**v, "payments": [], "appointment_id": None}, branch_for(request, v["branch_id"])))
+        if not _sees_cost(request):
+            for ln in out["lines"]:
+                ln["rule"] = pricing.public(ln["rule"])
+        return Response(out)
 
 
 class InvoicesView(TenantAPIView):
@@ -468,7 +474,7 @@ class OfflineSyncView(TenantAPIView):
         for item in sorted(s.validated_data["sales"], key=seq_of):
             uid = str(item["payload"].get("uuid")) if isinstance(item.get("payload"), dict) else None
             try:
-                sale = offline.receive(device, item, user=request.user, membership=request.membership)
+                sale = again_after_deadlock(lambda: offline.receive(device, item, user=request.user, membership=request.membership))
                 results.append(_sale_out(sale))
             except DomainError as e:
                 results.append({"uuid": uid, "rejected": e.code})

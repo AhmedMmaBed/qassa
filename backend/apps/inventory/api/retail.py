@@ -118,8 +118,10 @@ class GroupSerializer(serializers.ModelSerializer):
         extra_kwargs = {"credit_limit": {"min_value": 0}, "payment_days": {"max_value": 365}}
 
     def validate(self, d):
-        """Credit terms are for whoever may set them; the rest of a group is ordinary customer work."""
+        """Credit terms and wholesale prices are for whoever may set them; the rest of a group is ordinary customer work."""
         request = self.context.get("request")
+        if d.get("wholesale", False) and not getattr(self.instance, "wholesale", False) and (request is None or not request.membership.has_perm(PRICES)):
+            raise PermissionDenied(f"Missing permission: {PRICES}")
         if any(k in d and d[k] != getattr(self.instance, k, None) for k in ("credit_limit", "payment_days")):
             if request is None or not request.membership.has_perm("customers.credit"):
                 raise PermissionDenied("Missing permission: customers.credit")
@@ -316,7 +318,8 @@ def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
 
 
 def _sees_cost(request) -> bool:
-    return request.membership.has_perm("report.view.cost_profit") or request.membership.has_perm(EDIT)
+    """What goods cost is for those who order them and those who see profit. Keeping stock or selling needs neither."""
+    return any(request.membership.has_perm(p) for p in ("report.view.cost_profit", "inventory.order", "inventory.order.approve"))
 
 
 def _allowed(request, data: dict, product=None):
@@ -329,7 +332,7 @@ def _allowed(request, data: dict, product=None):
     if kind and kind not in usable:
         resolve.require(request.tenant_id, kind)
     if product is not None and not request.membership.has_perm(PRICES):
-        changed = [f for f in svc.PRICE_FIELDS if f in data and data[f] != getattr(product, f)]
+        changed = [f for f in (*svc.PRICE_FIELDS, "open_price", "max_discount_percent") if f in data and data[f] != getattr(product, f)]
         old = {u.unit_id: u.price for u in product.units.filter(is_active=True)}
         if changed or any(r.get("price") != old.get(r["unit"].id) for r in data.get("units") or ()):
             raise PermissionDenied("Changing prices needs the price permission")
@@ -496,7 +499,7 @@ class ScanView(TenantAPIView):
         return Response({"product": product_out(p, branch_id=branch.id), "serial": serial.serial if serial else None,
                          "serial_status": serial.status if serial else None, "unit_id": unit.id if unit else None, "qty": qty_text(hit["qty"]) if hit["qty"] else None,
                          "label_price": str(hit["price"]) if hit["price"] is not None else None,
-                         "price": str(price.amount) if price.amount is not None else None, "rule": price.rule})
+                         "price": str(price.amount) if price.amount is not None else None, "rule": price.rule if _sees_cost(request) else pricing.public(price.rule)})
 
 
 class ProductImageView(TenantAPIView):
@@ -614,7 +617,7 @@ class PriceListSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "branch", "customer_group", "customer", "customer_name", "priority", "valid_from", "valid_to", "is_active", "items", "item_count"]
 
     def get_customer_name(self, obj) -> str:
-        return obj.customer.full_name if obj.customer_id else ""
+        return obj.customer.full_name if obj.customer_id and self.context.get("names") else ""
 
     def get_item_count(self, obj) -> int:
         return obj.items.count()
@@ -633,6 +636,22 @@ def _list_items(pl) -> list[dict]:
             for i in pl.items.select_related("product", "category", "product_unit__unit").order_by("product__name_ar", "min_qty", "id")]
 
 
+def _own_list(request, pl):
+    """A manager of some branches changes the lists of those branches, not one for the whole company or for another branch."""
+    ids = request.membership.branch_ids()
+    if pl is not None and ids is not None and pl.branch_id not in ids:
+        raise DomainError(code="price_list_own_branches")
+
+
+def _lists(request):
+    ids = request.membership.branch_ids()
+    return PriceList.objects.all() if ids is None else PriceList.objects.filter(Q(branch=None) | Q(branch__in=ids))
+
+
+def _lists_out(request, rows, **kw):
+    return PriceListSerializer(rows, context={"names": request.membership.has_perm("customers.view")}, **kw).data
+
+
 def _write_list(request, s) -> PriceList:
     items = s.validated_data.pop("items", None)
     group = s.validated_data.get("customer_group")
@@ -642,6 +661,9 @@ def _write_list(request, s) -> PriceList:
         resolve.require(request.tenant_id, "customer_groups")
     if s.validated_data.get("branch"):
         branch_for(request, s.validated_data["branch"].id)
+    _own_list(request, s.instance)
+    if request.membership.branch_ids() is not None and s.validated_data.get("branch", s.instance.branch if s.instance else None) is None:
+        raise DomainError(code="price_list_own_branches")
     with transaction.atomic():
         pl = _save(s, "name_exists")
         if items is not None:
@@ -665,13 +687,13 @@ class PriceListsView(TenantAPIView):
 
     @extend_schema(operation_id="retail_price_lists", responses=PriceListSerializer(many=True))
     def get(self, request):
-        return Response(PriceListSerializer(PriceList.objects.order_by("-is_active", "-priority", "name"), many=True).data)
+        return Response(_lists_out(request, _lists(request).order_by("-is_active", "-priority", "name"), many=True))
 
     @extend_schema(request=PriceListSerializer, responses={201: PriceListSerializer})
     def post(self, request):
         s = PriceListSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        return Response(PriceListSerializer(_write_list(request, s)).data, status=status.HTTP_201_CREATED)
+        return Response(_lists_out(request, _write_list(request, s)), status=status.HTTP_201_CREATED)
 
 
 class PriceListView(TenantAPIView):
@@ -680,20 +702,21 @@ class PriceListView(TenantAPIView):
 
     @extend_schema(operation_id="retail_price_list_one", responses=dict)
     def get(self, request, pk):
-        pl = get_object_or_404(PriceList.objects.all(), pk=pk)
-        return Response({**PriceListSerializer(pl).data, "items": _list_items(pl)})
+        pl = get_object_or_404(_lists(request), pk=pk)
+        return Response({**_lists_out(request, pl), "items": _list_items(pl)})
 
     @extend_schema(request=PriceListSerializer, responses=dict)
     def patch(self, request, pk):
-        pl = get_object_or_404(PriceList.objects.all(), pk=pk)
+        pl = get_object_or_404(_lists(request), pk=pk)
         s = PriceListSerializer(pl, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         pl = _write_list(request, s)
-        return Response({**PriceListSerializer(pl).data, "items": _list_items(pl)})
+        return Response({**_lists_out(request, pl), "items": _list_items(pl)})
 
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
-        pl = get_object_or_404(PriceList.objects.all(), pk=pk)
+        pl = get_object_or_404(_lists(request), pk=pk)
+        _own_list(request, pl)
         audit("inventory.price_list_deleted", tenant_id=pl.tenant_id, actor=request.user, obj=pl, data={"name": pl.name})
         pl.delete()        # invoices carry their own copy of the price and the rule
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -723,7 +746,7 @@ class PriceCheckView(TenantAPIView):
         customer = get_object_or_404(Customer.objects.select_related("group"), pk=v["customer_id"]) if v.get("customer_id") else None
         qty = Decimal(v["qty"])
         price = pricing.Pricer(branch, customer, v.get("date")).price(p, qty, unit)
-        return Response({"price": str(price.amount) if price.amount is not None else None, "rule": price.rule})
+        return Response({"price": str(price.amount) if price.amount is not None else None, "rule": price.rule if _sees_cost(request) else pricing.public(price.rule)})
 
 
 class ReorderView(TenantAPIView):

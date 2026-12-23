@@ -1,5 +1,5 @@
 """Money helpers. KWD has 3 decimal places (fils). Floats are never accepted."""
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 
 KWD_PLACES = Decimal("0.001")
 COST_PLACES = Decimal("0.000001")
@@ -46,7 +46,8 @@ def cost(value) -> Decimal:
 
 
 def allocate(total, weights) -> list[Decimal]:
-    """Split `total` proportionally to `weights`; rounding remainder goes to the last item so the sum is exact."""
+    """Split `total` proportionally to `weights`. Each part is the difference between two rounded running totals, so the sum is
+    exact, no part has the wrong sign, and no part is more than its weight while `total` is not more than all of them."""
     total = money(total)
     weights = [_to_decimal(w) for w in weights]
     if not weights:
@@ -54,6 +55,10 @@ def allocate(total, weights) -> list[Decimal]:
     wsum = sum(weights)
     if wsum <= 0:
         raise MoneyError("Weights must sum to a positive number.")
-    parts = [money(total * w / wsum) for w in weights[:-1]]
-    parts.append(total - sum(parts, Decimal("0")))
+    parts, run, done = [], Decimal("0"), Decimal("0")
+    for i, w in enumerate(weights, start=1):
+        run += w
+        upto = total if i == len(weights) else (total * run / wsum).quantize(KWD_PLACES, rounding=ROUND_DOWN)
+        parts.append(upto - done)
+        done = upto
     return parts

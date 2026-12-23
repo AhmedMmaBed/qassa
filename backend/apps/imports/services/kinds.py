@@ -4,6 +4,7 @@ Every kind works in two steps on the same code: `run(job, rows, ctx)` validates 
 inside a transaction that is rolled back. So what the preview says is what the import does."""
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from functools import cached_property
 
 from django.db import IntegrityError, transaction
 
@@ -35,6 +36,20 @@ class Ctx:
     skipped: int = 0
     errors: list = field(default_factory=list)
     extra: dict = field(default_factory=dict)
+
+    def may(self, perm) -> bool:
+        """Has the person who brought the file this permission? A file is no way around it."""
+        return self._member is not None and self._member.has_perm(perm)
+
+    def may_join(self, group) -> bool:
+        from apps.customers.services import groups
+        return self._member is not None and groups.missing(self._member, group) is None
+
+    @cached_property
+    def _member(self):
+        from apps.tenancy.context import get_tenant_id
+        from apps.tenancy.models import Membership
+        return Membership.objects.select_related("role").filter(user=self.user, tenant_id=get_tenant_id(), is_active=True).first()
 
     def error(self, row, code, value=""):
         self.errors.append({"row": row["_row"], "code": code, "value": str(value)[:80]})
@@ -301,6 +316,11 @@ def run_products(rows, ctx):
                 if base and base != p.base_unit and p.base_unit_id and p.moves.exists():
                     raise Bad("unit_locked", row["unit"])
                 before = {f: getattr(p, f) for f in products.PRICE_FIELDS}
+                if not ctx.may("catalog.price.change"):
+                    if any(k in products.PRICE_FIELDS and v != before[k] for k, v in vals.items()):
+                        raise Bad("price_not_allowed", p.sku)
+                    if pack and pack[2] is not None and not ProductUnit.objects.filter(product=p, unit=pack[0], price=pack[2]).exists():
+                        raise Bad("price_not_allowed", p.sku)
                 for k, v in vals.items():
                     setattr(p, k, v)
                 if base:
@@ -536,8 +556,11 @@ def run_customers(rows, ctx):
         email = row.get("email", "")
         if row.get("group"):
             _guard(ctx, row, {"group": "customer_groups"})
+        group = groups.get(row.get("group", ""))
+        if group is not None and not ctx.may_join(group):
+            raise Bad("group_not_allowed", row["group"])
         c = Customer.objects.create(full_name=row["name"][:120], phone=phone, email=email[:254] if "@" in email else "", notes=row.get("notes", ""),
-                                    group=groups.get(row.get("group", "")))
+                                    group=group)
         Beneficiary.objects.create(customer=c, full_name=c.full_name, relation="self")
         have.add(phone)
         ctx.created += 1

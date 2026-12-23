@@ -120,12 +120,13 @@ def paid_with(inv) -> list[tuple[GiftCard, Decimal]]:
     return out
 
 
-def refund(card, payment, user) -> None:
+def refund(card, payment, user) -> GiftCard:
     """Goods paid with the card came back. Its balance grows even if it has expired or been blocked: the money is still the holder's,
-    and a manager decides about the card."""
+    and a manager decides about the card. Returns the card that got it (its replacement, if it was replaced)."""
     while card.status == GiftCard.Status.VOID and hasattr(card, "replaced_by"):
         card = card.replaced_by
     GiftCardEntry.objects.create(card=card, kind="refund", amount=payment.amount, payment=payment, created_by=user)
+    return card
 
 
 def give_back(line, user) -> None:

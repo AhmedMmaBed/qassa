@@ -150,7 +150,8 @@ def test_trial_grant_ends_by_itself(db):
 def test_regulated_feature_needs_approval(db):
     ensure_catalogue()
     regulated = Feature.objects.filter(regulated=True).first()
-    assert regulated is not None
+    assert regulated is not None and not regulated.is_active      # not built yet: off for everyone, whatever is approved
+    Feature.objects.filter(id=regulated.id).update(is_active=True)
     t = make_shop(codes=closure({"retail_pos", regulated.code}))
     manage.set_tenant_feature(t, regulated.code, enabled=True, actor=None)
     assert resolve(t.id).why[regulated.code] == "needs_approval"

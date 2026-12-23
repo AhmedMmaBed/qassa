@@ -83,6 +83,12 @@ def _take(t, *allowed) -> StockTransfer:
     return t
 
 
+def _lock_goods(t):
+    """Everything this transfer can touch, in the one order everybody uses, before the first entry is posted."""
+    stock.lock_levels(t.lines.values_list("product_id", flat=True), (t.from_branch_id, t.from_warehouse_id), (t.from_branch_id, transit_of(t.from_branch).id),
+                      (t.to_branch_id, t.to_warehouse_id))
+
+
 def _to(t, status, who, user):
     t.status = status
     setattr(t, f"{who}_by", user)
@@ -138,6 +144,7 @@ def send(t, *, user, picks: dict[int, LineIn] | None = None) -> StockTransfer:
     """picks: line id → quantity, batches and serial numbers really loaded; nothing given = everything approved."""
     with transaction.atomic():
         t = _take(t, S.APPROVED)
+        _lock_goods(t)
         lines, transit = _per_line(t, picks), transit_of(t.from_branch)
         some = False
         for ln in lines.values():
@@ -202,6 +209,7 @@ def receive(t, *, user, got: dict[int, LineIn] | None = None) -> StockTransfer:
     """got: line id → what arrived; nothing given = everything that was sent. Less than sent goes to review."""
     with transaction.atomic():
         t = _take(t, S.SENT)
+        _lock_goods(t)
         short = {}
         for ln in _per_line(t, got).values():
             if not ln.sent:
@@ -228,6 +236,7 @@ def settle(t, *, user, lines: dict[int, dict], reason) -> StockTransfer:
         raise DomainError(code="reason_required")
     with transaction.atomic():
         t = _take(t, S.REVIEW)
+        _lock_goods(t)
         transit = transit_of(t.from_branch)
         for ln in _per_line(t, lines).values():
             missing = ln.sent - ln.received

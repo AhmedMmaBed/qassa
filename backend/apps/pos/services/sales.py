@@ -16,7 +16,7 @@ from apps.core.dates import accounting_date, business_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import cost as unit_cost
 from apps.core.money import money, qty_text
-from apps.core.services.infra import next_number
+from apps.core.services.infra import lock_number, next_number
 from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
 from apps.finance.services import tax as sales_tax
@@ -58,7 +58,8 @@ class PaymentIn:
     reference: str = ""
     # gift: `reference` is the card's code; only its last four characters are kept
     method_id: int | None = None   # custom: which of the salon's own methods
-    exchange: bool = False         # store: goods given back in this very exchange, not the customer's balance
+    exchange: bool = False         # store: goods given back in this very exchange, not the customer's balance; gift: the card that paid for them
+    card: object = None            # exchange only: that card
 
 
 @dataclass
@@ -249,7 +250,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
         if p.method == "gift":
             if offline:
                 raise DomainError(code="gift_card_offline")
-            card = gift_cards.take(reference, amount, inv.legal_entity_id, inv.tenant_id, inv.branch_id)
+            card = p.card if p.exchange else gift_cards.take(reference, amount, inv.legal_entity_id, inv.tenant_id, inv.branch_id)
             reference = f"****{card.last4}"
         if p.method == "custom":
             from apps.pos.models import PaymentMethod
@@ -513,7 +514,7 @@ def _apply_promotions(planned, data, customer, today, *, lock=False, offline=Non
                 planned[it.key]["offers"] = it.offers
     else:
         from apps.pos.services import offline_retail
-        out.offers = offline_retail.take_offers(planned, offline)
+        out.offers = offline_retail.take_offers(planned, offline, data.branch)
     payable = [p for p in planned if "package" not in p and p["kind"] != "giftcard" and _net(p) > 0]
     base = money(sum((_net(p) for p in payable), ZERO))
     if coupon is not None:
@@ -655,13 +656,15 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             tip_staff_id=data.tip_staff_id if tip > 0 else None, note=data.note.strip())
         if promised:
             quotations.sold(promised, inv)
-        lines = []
+        lines, cost_out = [], ZERO
+        stock.lock_levels({item.id for p in planned for item, _ in p.get("needs", ())}, (branch.id, None))
         for p in planned:
             ln = p["ln"]
             cost, parts, pieces, own = ZERO, [], [], {"batches": [], "serials": []}
             for item, need in p.get("needs", ()):
                 move = stock.issue(branch_id=branch.id, product_id=item.id, qty=need, source=("pos.invoice", inv.id), user=user,
                                    serials=tracked.of_product(ln.serials, item) if item.track_serial else None)
+                cost_out -= move.value
                 cost, track = move.unit_cost, tracked.snapshot(move, item, today)
                 pieces += [(x, item) for x in move.took_serials]
                 if item.id != p["product"].id:
@@ -691,7 +694,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                 CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=F("sessions_left") - int(ln.qty))
             lines.append(line)
         ledger.post_invoice(inv, lines, user)
-        ledger.post_cogs(inv, lines, user)
+        ledger.post_cogs(inv, cost_out, user)
         ledger.post_package_redemptions(inv, lines, user)
         if tip > 0:
             ledger.post_tip(inv, user)
@@ -762,6 +765,8 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         offers = promotions.lock_for_return(inv)
         inv_lines = {ln.id: ln for ln in inv.lines.all()}
         total, planned = ZERO, []
+        if len({x[0] for x in lines}) != len(lines):      # every check below reads what is saved, so a line may come once
+            raise DomainError(code="return_line_twice")
         for item in lines:
             line_id, amount = item[0], money(item[1])
             restock = Decimal(str(item[2])) if len(item) > 2 and item[2] else Decimal("0")
@@ -785,7 +790,8 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         seq = next_number(inv.tenant_id, f"credit_note:{inv.legal_entity_id}:{today.year}")
         cn = CreditNote.objects.create(invoice=inv, number=f"CN-{today.year}-{seq:06d}", reason=reason.strip(),
                                        total=money(total), business_date=today, issued_by=user, cash_session=_shift_of(inv.branch_id))
-        cn_lines = []
+        cn_lines, came_back = [], ZERO
+        stock.lock_levels(_goods_of(ln for ln, _, restock, _ in planned if restock), (inv.branch_id, None))
         for ln, amount, restock, serials in planned:
             before = ln.credit_lines.aggregate(s=Sum("restock_qty"))["s"] or ZERO
             paid_back = ln.credit_lines.aggregate(s=Sum("amount"))["s"] or ZERO
@@ -795,15 +801,15 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
                     if ln.kind == "product" and ln.product.stocked else [])
             for product_id, per_unit, unit, track in back if restock else ():
                 qty = (restock * per_unit).quantize(Decimal("0.001"), ROUND_HALF_UP)
-                stock.receive(branch_id=inv.branch_id, product_id=product_id, qty=qty, unit_cost=unit,
+                came_back += stock.receive(branch_id=inv.branch_id, product_id=product_id, qty=qty, unit_cost=unit,
                               kind="return", source=("pos.credit_note", cn.id), user=user, reason=reason,
                               batches=tracked.batches_back(track.get("batches"), before * per_unit, qty),
-                              serials=tracked.serials_back(track.get("serials"), ln, qty, serials))
+                              serials=tracked.serials_back(track.get("serials"), ln, qty, serials)).value
             if ln.kind == "package":
                 CustomerPackage.objects.filter(sold_on_line=ln).update(voided=True, sessions_left=0)
             if ln.kind == "giftcard":
                 gift_cards.give_back(ln, user)
-        ledger.post_credit_note(cn, inv, cn_lines, user)
+        ledger.post_credit_note(cn, inv, cn_lines, user, came_back)
         commissions.reverse(cn, cn_lines, user)
         credited = inv.credit_notes.aggregate(s=Sum("total"))["s"] or ZERO
         promotions.reverse_for_return(inv, cn, credited, offers)
@@ -826,6 +832,10 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         audit("pos.credit_note.issued", tenant_id=inv.tenant_id, actor=user, obj=cn, reason=reason,
               data={"invoice": inv.number, "total": str(cn.total), "refund": str(refund.amount) if refund else "0"})
     return cn
+
+
+def _goods_of(lines) -> set[int]:
+    return {pid for ln in lines for pid in ([x["product_id"] for x in ln.components] or ([ln.product_id] if ln.product_id else []))}
 
 
 def _give_back(inv, cn, method, amount, *, user, branch_id, reference="") -> None:
@@ -866,12 +876,14 @@ def _shift_of(branch_id):
 
 def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: str, leftover: str, user, membership) -> Invoice:
     """Goods back and other goods out, all or nothing. What was paid for the returned goods pays for the new ones; what is
-    left goes back in cash or to the customer's store credit. A return and an invoice are both issued."""
+    left goes back in cash or to the customer's store credit. A return and an invoice are both issued.
+    What a gift card paid for goes back to the card and pays from it again, so the new invoice knows it: it can never turn into cash."""
     if data.branch.legal_entity_id != inv.legal_entity_id:
         raise DomainError(code="exchange_other_entity")
     if open_session_for(data.branch.id) is None:
         raise DomainError(code="no_open_session")
     with transaction.atomic():
+        _lock_exchange(inv, returns, data)
         cn = credit_note(inv, lines=returns, reason=reason, refund=None, user=user)
         state = invoice_state(inv)
         owed = max(money(state["paid"] - (inv.total + inv.tip - state["credited"])), ZERO)
@@ -879,6 +891,14 @@ def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: st
         used = min(owed, new_total)
         rest = money(owed - used)
 
+        for card, left in gift_cards.paid_with(inv) if inv.payments.filter(method="gift").exists() else ():
+            part = min(left, used)
+            if part > 0:
+                back = Payment.objects.create(branch_id=data.branch.id, invoice=inv, credit_note=cn, direction="out", method="gift", amount=part,
+                                              reference=f"****{card.last4}", business_date=business_date(), received_by=user)
+                ledger.post_payment(back, inv, user)
+                data.payments = [*data.payments, PaymentIn("gift", part, exchange=True, card=gift_cards.refund(card, back, user))]
+                used = money(used - part)
         if used > 0:
             pay = Payment.objects.create(branch_id=data.branch.id, invoice=inv, credit_note=cn, direction="out", method="store", amount=used,
                                          reference=cn.number, business_date=business_date(), received_by=user)
@@ -888,8 +908,23 @@ def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: st
             _give_back(inv, cn, "store" if leftover == "store" else "cash", rest, user=user, branch_id=data.branch.id)
         new = checkout(data, user=user, membership=membership)
         audit("pos.exchange", tenant_id=inv.tenant_id, actor=user, obj=new, reason=reason,
-              data={"from": inv.number, "credit_note": cn.number, "to": new.number, "used": str(used), "rest": str(rest), "rest_as": leftover if rest else ""})
+              data={"from": inv.number, "credit_note": cn.number, "to": new.number, "used": str(min(owed, new_total)), "rest": str(rest), "rest_as": leftover if rest else ""})
     return new
+
+
+def _lock_exchange(inv, returns, data) -> None:
+    """An exchange posts the return and then sells. What the sale will lock is locked here first, in the order a sale uses."""
+    from apps.inventory.models import Product
+    from apps.inventory.services import stock
+    from apps.loyalty.services import promotions
+    inv = Invoice.objects.select_for_update().get(id=inv.id)
+    promotions.lock_for_return(inv)
+    year = business_date().year
+    lock_number(inv.tenant_id, f"credit_note:{inv.legal_entity_id}:{year}")
+    lock_number(inv.tenant_id, f"invoice:{inv.legal_entity_id}:{year}")
+    sold = [ln.product_id for ln in data.lines if ln.product_id]
+    parts = Product.objects.filter(id__in=sold, type=Product.Type.BUNDLE).values_list("components__component_id", flat=True)
+    stock.lock_levels({*_goods_of(inv.lines.filter(id__in=[r[0] for r in returns])), *sold, *(x for x in parts if x)}, (inv.branch_id, None), (data.branch.id, None))
 
 
 def _raise(code):

@@ -6,7 +6,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import F, Q, Sum
 
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
@@ -23,6 +23,20 @@ def _level(branch_id, product_id, warehouse_id=None) -> StockLevel:
     at = dict(branch_id=branch_id, product_id=product_id, warehouse_id=warehouse_id)
     StockLevel.objects.get_or_create(**at)
     return StockLevel.objects.select_for_update().get(**at)
+
+
+def lock_levels(product_ids, *places) -> None:
+    """Lock the stock of several products at once, always in the same order (product, branch, place), before anything is posted:
+    two documents that touch the same goods then wait for each other instead of blocking each other. places: (branch_id, warehouse_id)."""
+    ids, at = sorted(set(product_ids)), Q(pk__in=[])
+    for branch_id, wh in places:
+        at |= Q(branch_id=branch_id, warehouse_id=wh) if wh else Q(branch_id=branch_id, warehouse__isnull=True)
+    list(StockLevel.objects.select_for_update().filter(at, product_id__in=ids).order_by("product_id", "branch_id", F("warehouse_id").asc(nulls_first=True))
+         .values_list("id", flat=True))
+
+
+def worth(qty, avg_cost) -> Decimal:
+    return money(qty * avg_cost)
 
 
 def tracking(product_id) -> dict:
@@ -51,7 +65,7 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         raise DomainError(code="stock_qty_invalid")
     with transaction.atomic():
         lvl = _level(branch_id, product_id, warehouse_id)
-        track = tracking(product_id)
+        track, before = tracking(product_id), worth(lvl.qty, lvl.avg_cost)
         new_qty = lvl.qty + qty
         paid = qty * unit_cost if value is None else Decimal(value)
         lvl.avg_cost = ((lvl.qty * lvl.avg_cost + paid) / new_qty).quantize(COST_Q, ROUND_HALF_UP)
@@ -59,7 +73,9 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         lvl.save(update_fields=["qty", "avg_cost"])
         got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
         items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
-        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=money(paid), source=source, user=user, reason=reason,
+        # goods coming back are worth what they add to the place, so many small returns never drift away from the ledger
+        added = worth(lvl.qty, lvl.avg_cost) - before if kind == Kind.RETURN else money(paid)
+        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=added, source=source, user=user, reason=reason,
                       batches=got, serials=items)
 
 
@@ -80,9 +96,11 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
                               details={"product": product_id, "name": track["name_ar"], "available": str(lvl.available)})
         taken = _batches_out(lvl, track, qty, batches) if track["track_batch"] else []
         items = _serials_out(lvl, track, qty, serials, kind) if track["track_serial"] else []
+        before = worth(lvl.qty, lvl.avg_cost)
         lvl.qty -= qty
         lvl.save(update_fields=["qty", "reserved"])
-        return _write(lvl, kind=kind, qty=-qty, unit_cost=lvl.avg_cost, value=-money(qty * lvl.avg_cost), source=source, user=user, reason=reason,
+        # what the place is worth less, not qty × cost rounded alone: 24 single sales of 0.0125 are 0.300, not 0.312
+        return _write(lvl, kind=kind, qty=-qty, unit_cost=lvl.avg_cost, value=worth(lvl.qty, lvl.avg_cost) - before, source=source, user=user, reason=reason,
                       batches=taken, serials=items)
 
 

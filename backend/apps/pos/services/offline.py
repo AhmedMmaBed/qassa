@@ -15,12 +15,13 @@ signature made with the device's secret. When the connection returns the receipt
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import uuid as uuidlib
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -60,6 +61,9 @@ def _salon_receipt() -> dict:
             "knet_reference": s.knet_reference if s else True,
             **({k: getattr(s, k) for k in ("receipt_header_ar", "receipt_header_en", "receipt_footer_ar", "receipt_footer_en",
                                            "commercial_registration", "show_customer_on_receipt", "show_payments_on_receipt")} if s else {})}
+
+log = logging.getLogger(__name__)
+
 
 def canonical(payload: dict) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
@@ -221,11 +225,15 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
                 # in case the tablet's clock was behind and the sale was real
                 flags = ["training_sale"]
             else:
-                inv, flags = _post(device, payload, at, ref, user, membership)
+                with transaction.atomic():
+                    inv, flags = _post(device, payload, at, ref, user, membership)
             if flags:
                 status = OfflineSale.Status.REVIEW
         except DomainError as e:
             status, error = OfflineSale.Status.CONFLICT, (e.code or "error")[:60]
+        except IntegrityError:       # the books refused it: kept for a manager, and the receipts after it go on
+            log.exception("offline receipt %s was refused by the database", ref)
+            status, error = OfflineSale.Status.CONFLICT, "offline_refused"
         sale = OfflineSale.objects.create(device=device, uuid=sale_uuid, seq=seq, created_at_client=at, payload=payload,
                                           signature=item["signature"], status=status, flags=flags, error=error, invoice=inv, cashier=user)
     audit("pos.offline_sale", tenant_id=sale.tenant_id, actor=user, obj=sale,
@@ -243,9 +251,10 @@ def retry(sale: OfflineSale, *, user, membership) -> OfflineSale:
 
 def _retry_locked(sale, user, membership):
     try:
-        inv, flags = _post(sale.device, sale.payload, sale.created_at_client, f"OFF-{sale.device_id}-{sale.seq}", user, membership)
-    except DomainError as e:
-        OfflineSale.objects.filter(id=sale.id).update(error=(e.code or "error")[:60])
+        with transaction.atomic():
+            inv, flags = _post(sale.device, sale.payload, sale.created_at_client, f"OFF-{sale.device_id}-{sale.seq}", user, membership)
+    except (DomainError, IntegrityError) as e:
+        OfflineSale.objects.filter(id=sale.id).update(error=(getattr(e, "code", None) or "offline_refused")[:60])
         sale.refresh_from_db()
         return sale
     OfflineSale.objects.filter(id=sale.id).update(invoice=inv, flags=flags, error="",
