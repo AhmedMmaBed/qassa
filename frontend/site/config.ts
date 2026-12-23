@@ -1,7 +1,7 @@
 /** Shared by the page templates, the sitemap and the tests. */
 export const SITE = 'https://kuw1.com'   // the one address search engines should show (www and other platform hosts point here)
-/** Set to true when /blog and /sitemap-blog.xml are served: adds the blog to the header, footer, sitemap and llms.txt. */
-export const BLOG_LIVE: boolean = false
+/** Adds the blog to the header, footer, sitemap and llms.txt. Set to false to hide it. */
+export const BLOG_LIVE: boolean = true
 export const BLOG = { ar: '/blog', en: '/blog/en' }
 
 export type Lang = 'ar' | 'en'

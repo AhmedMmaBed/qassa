@@ -42,10 +42,18 @@ jobs:
       - run: npx tsc -b
       - run: npm test
       - run: npm run build
+      - run: npm run build:blog
       # every kind of address (public pages, app, API, salons' sites) against the real nginx config
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq nginx
       - run: python3 deploy/test_nginx.py
         working-directory: .
+
+  web-routes:   # the real web image: blog, app, API and salon addresses must not take each other's paths
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/web.Dockerfile --build-arg BLOG_DRAFTS=1 -t qassa-web:ci .
+      - run: deploy/tests/run_routes.sh qassa-web:ci
 
   mobile:
     runs-on: ubuntu-latest

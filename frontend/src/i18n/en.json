@@ -1323,6 +1323,7 @@
   "site": {
     "tag": "Salon system",
     "features": "Features",
+    "blog": "Blog",
     "prices": "Pricing",
     "login": "Sign in",
     "cta": "Request a free trial",

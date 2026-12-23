@@ -16,6 +16,7 @@
 **/node_modules
 frontend/dist
 frontend/site-dist
+frontend/dist-blog
 **/.dart_tool
 **/build
 # Unrelated to the server/web images:
