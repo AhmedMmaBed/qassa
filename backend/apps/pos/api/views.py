@@ -14,6 +14,7 @@ from apps.core.money import qty_number, qty_text
 from apps.core.services.infra import idempotent
 from apps.pos.models import CashSession, Invoice
 from apps.pos.services import sales
+from apps.pos.services.approval import approved
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 AMOUNT = dict(max_digits=18, decimal_places=3)
@@ -21,10 +22,11 @@ AMOUNT = dict(max_digits=18, decimal_places=3)
 
 class SessionOut(serializers.ModelSerializer):
     expected_now = serializers.SerializerMethodField()
+    register_name = serializers.CharField(source="register.name", default="", read_only=True)
 
     class Meta:
         model = CashSession
-        fields = ["id", "branch", "status", "opened_by", "opened_at", "opening_float", "closed_by", "closed_at",
+        fields = ["id", "branch", "register", "register_name", "z_number", "status", "opened_by", "opened_at", "opening_float", "closed_by", "closed_at",
                   "expected_cash", "counted_cash", "denominations", "variance", "variance_status", "variance_approved_by", "notes",
                   "expected_now"]
 
@@ -49,7 +51,7 @@ class SessionsView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=SessionOut(many=True))
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        return Response(SessionOut(CashSession.objects.filter(branch=branch).order_by("-id")[:30], many=True).data)
+        return Response(SessionOut(CashSession.objects.select_related("register").filter(branch=branch).order_by("-id")[:30], many=True).data)
 
     @extend_schema(request=OpenIn, responses={201: SessionOut})
     def post(self, request):
@@ -116,10 +118,11 @@ class SaleLineIn(serializers.Serializer):
     discount = serializers.DecimalField(**AMOUNT, min_value=0, default="0")
     staff_id = serializers.IntegerField(required=False, allow_null=True)
     unit_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # open-price products only
+    override_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # retail POS: needs pos.discount.override or an approval
 
 
 class SalePaymentIn(serializers.Serializer):
-    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom"])
+    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom", "store"])
     method_id = serializers.IntegerField(required=False, allow_null=True)   # custom: the salon's own method
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
@@ -127,7 +130,7 @@ class SalePaymentIn(serializers.Serializer):
 
 class CheckoutIn(serializers.Serializer):
     branch_id = serializers.IntegerField()
-    lines = SaleLineIn(many=True)
+    lines = SaleLineIn(many=True, required=False, default=list, max_length=500)
     payments = SalePaymentIn(many=True, required=False, default=list)
     customer_id = serializers.IntegerField(required=False, allow_null=True)
     beneficiary_id = serializers.IntegerField(required=False, allow_null=True)
@@ -137,12 +140,31 @@ class CheckoutIn(serializers.Serializer):
     redeem_points = serializers.IntegerField(required=False, min_value=0, default=0)
     tip = serializers.DecimalField(**AMOUNT, min_value=0, required=False, default="0")
     tip_staff_id = serializers.IntegerField(required=False, allow_null=True)
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
+    quotation_id = serializers.IntegerField(required=False, allow_null=True)   # its lines and prices are used instead of `lines`
+    approval = serializers.CharField(required=False, allow_blank=True, default="", max_length=400)   # from POST /pos/approvals
 
     def validate_lines(self, lines):
         for ln in lines:
             if sum(1 for k in ("service_id", "product_id", "package_plan_id") if ln.get(k)) != 1:
                 raise serializers.ValidationError("each line needs exactly one of service_id, product_id, package_plan_id")
         return lines
+
+
+def cart_of(v, branch, approver=None) -> sales.CheckoutIn:
+    """Validated CheckoutIn data as the service takes it."""
+    if any(x.get("override_price") is not None for x in v["lines"]) or v.get("quotation_id"):
+        from apps.features.services import resolve
+        resolve.require(branch.tenant_id, "retail_pos", *(["quotations"] if v.get("quotation_id") else []), branch_id=branch.id)
+    return sales.CheckoutIn(
+        branch=branch, lines=[sales.LineIn(**x) for x in v["lines"]], payments=[sales.PaymentIn(**x) for x in v["payments"]],
+        customer_id=v.get("customer_id"), beneficiary_id=v.get("beneficiary_id"), appointment_id=v.get("appointment_id"),
+        expected_total=v.get("expected_total"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"], tip=v["tip"],
+        tip_staff_id=v.get("tip_staff_id"), note=v["note"], quotation_id=v.get("quotation_id"), approver=approver)
+
+
+def approval_scope(request, branch) -> dict:
+    return dict(permission="pos.discount.override", tenant_id=request.tenant_id, branch_id=branch.id, cashier_id=request.user.id)
 
 
 class InvoiceLineOut(serializers.Serializer):
@@ -217,7 +239,7 @@ class InvoiceOut(serializers.ModelSerializer):
     class Meta:
         model = Invoice
         fields = ["id", "number", "branch", "customer", "customer_name", "customer_phone", "beneficiary", "beneficiary_name",
-                  "appointment", "subtotal", "discount_total", "total", "tip", "points_redeemed", "is_credit", "business_date", "issued_at",
+                  "appointment", "subtotal", "discount_total", "total", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
                   "issued_by_name", "lines", "payments", "credit_notes", "state", "offline_ref", "offline_at"]
 
     def get_customer_name(self, obj) -> str:
@@ -256,12 +278,9 @@ class CheckoutView(TenantAPIView):
         s = CheckoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        inv = sales.checkout(sales.CheckoutIn(
-            branch=branch_for(request, v["branch_id"]), lines=[sales.LineIn(**x) for x in v["lines"]],
-            payments=[sales.PaymentIn(**x) for x in v["payments"]], customer_id=v.get("customer_id"),
-            beneficiary_id=v.get("beneficiary_id"), appointment_id=v.get("appointment_id"),
-            expected_total=v.get("expected_total"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"],
-            tip=v["tip"], tip_staff_id=v.get("tip_staff_id")), user=request.user, membership=request.membership)
+        branch = branch_for(request, v["branch_id"])
+        with approved(v["approval"], **approval_scope(request, branch)) as approver:
+            inv = sales.checkout(cart_of(v, branch, approver), user=request.user, membership=request.membership)
         return Response(InvoiceOut(_invoices().get(id=inv.id)).data, status=status.HTTP_201_CREATED)
 
 
@@ -273,9 +292,7 @@ class QuoteView(TenantAPIView):
         s = CheckoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        return Response(sales.quote(sales.CheckoutIn(
-            branch=branch_for(request, v["branch_id"]), lines=[sales.LineIn(**x) for x in v["lines"]],
-            customer_id=v.get("customer_id"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"])))
+        return Response(sales.quote(cart_of({**v, "payments": [], "appointment_id": None}, branch_for(request, v["branch_id"]))))
 
 
 class InvoicesView(TenantAPIView):

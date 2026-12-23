@@ -1,0 +1,333 @@
+"""Phase 3: registers, cash moves, X/Z, held carts, quotations, price overrides, PIN approval, store credit and exchanges."""
+import uuid
+from datetime import timedelta
+from decimal import Decimal as D
+
+import pytest
+from django.db import IntegrityError, transaction
+
+from apps.accounting.models import Account
+from apps.accounting.services.finance import record_expense
+from apps.audit.models import AuditLog
+from apps.core.dates import business_date
+from apps.core.errors import DomainError
+from apps.customers.models import Customer
+from apps.features.models import Feature, TenantFeature, TenantLimit
+from apps.inventory.models import StockLevel
+from apps.pos.models import (CashMovement, CashSession, CreditNote, HeldSale, Invoice, Payment, PosDevice, Quotation, Register, StoreCreditEntry)
+from apps.pos.services import offline, sales, store_credit
+from apps.pos.services.shift_report import shift_report
+from apps.tenancy.context import set_register, tenant_context
+from apps.tenancy.models import Membership
+from tests.conftest import add_member
+from tests.test_features import code
+from tests.test_retail_products import API, balance, product, sell
+from tests.test_retail_products import client_for as _client_for
+from tests.test_retail_products import shop as base_shop  # noqa: F401
+
+
+@pytest.fixture
+def shop(base_shop):  # noqa: F811
+    """A shop that switched on everything this phase added (each is off until the owner turns it on)."""
+    t, owner, branch = base_shop
+    for f in ("retail_pos", "held_sales", "quotations", "exchanges", "store_credit", "registers"):
+        TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code=f), defaults={"enabled": True})
+    return t, owner, branch
+
+
+def client_for(user, tenant):
+    c = _client_for(user, tenant)
+    send = c.post
+    c.post = lambda path, data=None, **kw: send(path, data, **{"format": "json", "HTTP_IDEMPOTENCY_KEY": uuid.uuid4().hex, **kw})
+    return c
+
+
+@pytest.fixture(autouse=True)
+def no_register():
+    set_register(None)
+    yield
+    set_register(None)
+
+
+def member(t, user):
+    return Membership.objects.get(user=user, tenant=t)
+
+
+def body(branch, lines, pay=None, **kw):
+    return {"branch_id": branch.id, "lines": lines, "payments": [{"method": "cash", "amount": pay}] if pay else [], **kw}
+
+
+# ---------- registers ----------
+def test_two_registers_have_two_drawers_and_never_mix(shop):
+    t, owner, branch = shop
+    p = product(owner, price="1.000", qty=20, branch=branch)
+    c = client_for(owner, t)
+    a, b = (c.post(API + "pos/registers", {"branch_id": branch.id, "name": n}).json()["id"] for n in ("كاشير 1", "كاشير 2"))
+    for r in (a, b):
+        assert c.post(API + "pos/sessions", {"branch_id": branch.id, "opening_float": "10"}, HTTP_X_REGISTER=str(r)).status_code == 201
+    assert code(c.post(API + "pos/sessions", {"branch_id": branch.id, "opening_float": "1"}, HTTP_X_REGISTER=str(a))) == "session_already_open"
+    lines = [{"product_id": p.id, "qty": "3"}]
+    assert code(c.post(API + "pos/checkout", body(branch, lines, "3"))) == "register_required"      # two drawers, none chosen
+    r = c.post(API + "pos/checkout", body(branch, lines, "3"), HTTP_X_REGISTER=str(b))
+    assert r.status_code == 201, r.content
+    sa, sb = CashSession.objects.get(register=a), CashSession.objects.get(register=b)
+    assert (sales.expected_cash(sa), sales.expected_cash(sb)) == (D("10"), D("13"))
+    assert code(c.post(API + "pos/checkout", body(branch, lines, "3"), HTTP_X_REGISTER="999999")) in {"register_unknown", "no_open_session"}
+    set_register(a)
+    acc = Account.objects.filter(type="expense", is_postable=True, is_control=False).first()
+    record_expense(entity=branch.legal_entity, branch=branch, amount=D("2"), paid_from="cash", description="ماء", reference="", user=owner, account=acc, expense_date=business_date())
+    assert sales.expected_cash(sa) == D("8") and sales.expected_cash(sb) == D("13")
+    assert code(c.patch(API + f"pos/registers/{a}", {"is_active": False})) == "register_has_open_session"
+    assert code(c.post(API + "pos/registers", {"branch_id": branch.id, "name": "كاشير 1"})) == "name_exists"
+
+
+def test_branch_without_registers_works_as_before(shop):
+    t, owner, branch = shop
+    p = product(owner, price="1.000", qty=5, branch=branch)
+    inv = sell(t, owner, branch, [{"product_id": p.id}])
+    assert inv.cash_session.register_id is None
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CashSession.objects.create(branch=branch, opening_float=0, opened_by=owner)
+
+
+def test_register_limit_and_other_branch(shop):
+    t, owner, branch = shop
+    TenantLimit.objects.create(tenant=t, key="registers", value=1)
+    c = client_for(owner, t)
+    assert c.post(API + "pos/registers", {"branch_id": branch.id, "name": "1"}).status_code == 201
+    assert code(c.post(API + "pos/registers", {"branch_id": branch.id, "name": "2"})) == "plan_limit_registers"
+
+
+def test_offline_receipt_goes_to_its_tablets_drawer(shop):
+    t, owner, branch = shop
+    regs = [Register.objects.create(branch=branch, name=n) for n in "AB"]
+    for r in regs:
+        set_register(r.id)
+        sales.open_session(branch, "0", owner)
+    d = offline.register_device(branch=branch, name="tab", user=owner)
+    assert d.register_id == regs[1].id
+    set_register(None)
+    from django.utils import timezone
+    assert sales.session_at(branch.id, timezone.now(), d.register_id).register_id == regs[1].id
+    assert offline._shift_open(branch)
+
+
+# ---------- drawer and safe, X and Z ----------
+def test_cash_moves_and_z_number(shop):
+    t, owner, branch = shop
+    p = product(owner, price="50.000", qty=5, branch=branch)
+    sell(t, owner, branch, [{"product_id": p.id}])
+    s = sales.open_session_for(branch.id)
+    c = client_for(owner, t)
+    drawer = balance("CASH_DRAWER")
+    r = c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "drop", "amount": "40", "note": "للخزنة"})
+    assert r.status_code == 201 and r.json()["expected_now"] == "10.000"
+    assert c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "add", "amount": "5"}).json()["expected_now"] == "15.000"
+    assert code(c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "drop", "amount": "15.001"})) == "drawer_not_enough"
+    assert balance("CASH_DRAWER") == drawer                       # the money never left the branch
+    x = shift_report(s)
+    assert x["kind"] == "X" and x["z_number"] is None and [m["kind"] for m in x["cash_movements"]] == ["drop", "add"]
+    sales.close_session(s, D("15"), owner)
+    s.refresh_from_db()
+    assert (s.status, s.variance, s.z_number) == ("closed", D("0"), 1)
+    assert shift_report(s)["kind"] == "Z"
+    assert code(c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "add", "amount": "1"})) == "session_not_open"
+    with pytest.raises(Exception, match="immutable"), transaction.atomic():
+        CashMovement.objects.update(amount=1)
+
+
+# ---------- held carts ----------
+def test_held_cart_comes_back_once(shop):
+    t, owner, branch = shop
+    c = client_for(owner, t)
+    cart = {"lines": [{"product_id": 1, "qty": "2"}], "note": "x"}
+    h = c.post(API + f"pos/held?branch_id={branch.id}", {"label": "أم محمد", "cart": cart, "total": "2"}, format="json")
+    assert h.status_code == 201, h.content
+    assert len(c.get(API + f"pos/held?branch_id={branch.id}").json()) == 1
+    back = c.post(API + f"pos/held/{h.json()['id']}/resume")
+    assert back.json()["cart"] == cart
+    again = c.post(API + f"pos/held/{h.json()['id']}/resume")
+    assert again.status_code == 409 and code(again) == "held_taken"
+    assert c.post(API + f"pos/held?branch_id={branch.id}", {"cart": {"lines": []}}, format="json").status_code == 400
+    assert HeldSale.objects.get().status == "resumed" and c.get(API + f"pos/held?branch_id={branch.id}").json() == []
+
+
+# ---------- quotations ----------
+def test_quotation_keeps_its_prices_until_its_date(shop):
+    t, owner, branch = shop
+    p = product(owner, price="2.000", qty=0, branch=branch)
+    c = client_for(owner, t)
+    q = c.post(API + "pos/quotations", body(branch, [{"product_id": p.id, "qty": "5", "discount": "1"}], valid_days=3, customer_name="شركة النور"), format="json")
+    assert q.status_code == 201, q.content       # nothing in stock: still quoted
+    q = q.json()
+    assert (q["total"], q["subtotal"], q["number"][:3]) == ("9.000", "10.000", "QT-")
+    p.sale_price = D("3.000")
+    p.save()
+    from apps.inventory.services import stock
+    stock.receive(branch_id=branch.id, product_id=p.id, qty=D("10"), unit_cost=D("1"))
+    sales.open_session(branch, "0", owner)
+    assert c.post(API + "pos/quote", {"branch_id": branch.id, "quotation_id": q["id"]}, format="json").json()["total"] == "9.000"
+    # what the client sends as lines is ignored
+    sold = c.post(API + "pos/checkout", body(branch, [{"product_id": p.id, "qty": "1"}], "9", quotation_id=q["id"]), format="json")
+    assert sold.status_code == 201, sold.content
+    assert sold.json()["total"] == "9.000" and D(sold.json()["lines"][0]["qty"]) == 5
+    row = Quotation.objects.get()
+    assert row.status == "sold" and row.invoice_id == sold.json()["id"]
+    assert code(c.post(API + "pos/checkout", body(branch, [], "9", quotation_id=q["id"]), format="json")) == "quotation_not_open"
+    old = c.post(API + "pos/quotations", body(branch, [{"product_id": p.id}]), format="json").json()
+    Quotation.objects.filter(id=old["id"]).update(valid_until=business_date() - timedelta(days=1))
+    assert code(c.post(API + "pos/checkout", body(branch, [], "3", quotation_id=old["id"]), format="json")) == "quotation_expired"
+    assert c.delete(API + f"pos/quotations/{old['id']}").json()["status"] == "cancelled"
+    assert Invoice.objects.count() == 1
+
+
+# ---------- price override and approval ----------
+def cashier(t, branch):
+    return add_member(t, "cashier@shop.test", "cashier", branch=branch)
+
+
+def test_cashier_cannot_change_a_price_alone_but_a_manager_can_approve_by_pin(shop):
+    from django.contrib.auth.hashers import make_password
+    t, owner, branch = shop
+    p = product(owner, price="2.000", qty=5, branch=branch)
+    sales.open_session(branch, "0", owner)
+    u = cashier(t, branch)
+    u = getattr(u, "user", u)
+    c = client_for(u, t)
+    cart = body(branch, [{"product_id": p.id, "override_price": "1.500"}], "1.5")
+    assert code(c.post(API + "pos/checkout", cart, format="json")) == "price_override_forbidden"
+    Membership.objects.filter(user=owner).update(pin_hash=make_password("4821"))
+    d = offline.register_device(branch=branch, name="till", user=owner)
+    head = {"HTTP_X_DEVICE": f"{d.id}.{d.secret}"}
+    boss = c.get(API + "pos/approvals", **head).json()
+    assert [x["id"] for x in boss] == [member(t, owner).id]
+    assert code(c.post(API + "pos/approvals", {"membership_id": boss[0]["id"], "pin": "4821"})) == "device_not_registered"
+    assert code(c.post(API + "pos/approvals", {"membership_id": boss[0]["id"], "pin": "0000"}, **head)) == "invalid_credentials"
+    token = c.post(API + "pos/approvals", {"membership_id": boss[0]["id"], "pin": "4821"}, **head).json()["approval"]
+    # a sale that fails gives the approval back
+    short = {**cart, "approval": token, "lines": [{**cart["lines"][0], "qty": "99"}]}
+    assert code(c.post(API + "pos/checkout", short, format="json")) == "stock_insufficient"
+    r = c.post(API + "pos/checkout", {**cart, "approval": token}, format="json")
+    assert r.status_code == 201, r.content
+    inv = Invoice.objects.get(id=r.json()["id"])
+    assert (inv.total, inv.discount_approved_by, inv.issued_by) == (D("1.500"), owner, u)
+    assert inv.lines.get().price_rule == {"rule": "override", "normal": "2.000"}
+    assert code(c.post(API + "pos/checkout", {**cart, "approval": token}, format="json")) == "approval_expired"      # once only
+    assert code(c.post(API + "pos/checkout", {**cart, "approval": "junk"}, format="json")) == "approval_expired"
+    assert AuditLog.objects.filter(action="pos.approved").count() == 1
+
+
+def test_approval_is_for_one_cashier_and_branch(shop):
+    from apps.pos.services import approval
+    t, owner, branch = shop
+    m = member(t, owner)
+    tok = approval.issue(m, branch_id=branch.id, cashier_id=owner.id)
+    ok = dict(permission="pos.discount.override", tenant_id=t.id, branch_id=branch.id, cashier_id=owner.id)
+    assert approval.read(tok, **ok)[0] == m
+    for wrong in ({"cashier_id": owner.id + 1}, {"branch_id": branch.id + 1}, {"tenant_id": t.id + 1}, {"permission": "accounting.journal.post"}):
+        with pytest.raises(DomainError):
+            approval.read(tok, **{**ok, **wrong})
+    Membership.objects.filter(id=m.id).update(is_active=False)
+    with pytest.raises(DomainError) as e:
+        approval.read(tok, **ok)
+    assert e.value.code == "approval_not_allowed"
+
+
+def test_offline_receipt_cannot_name_its_own_prices(shop):
+    t, owner, branch = shop
+    d = PosDevice.objects.create(branch=branch, name="x", secret="s", registered_by=owner)
+    data = offline._checkout_in(d, {"lines": [{"product_id": 1, "fixed_price": "0.001", "override_price": "0.001"}],
+                                    "payments": [{"method": "store", "amount": "1", "exchange": True}]})
+    assert data.lines[0].fixed_price is None and data.lines[0].override_price is None and data.payments[0].exchange is False
+
+
+# ---------- store credit and exchange ----------
+def test_return_to_store_credit_then_spend_it(shop):
+    t, owner, branch = shop
+    p = product(owner, price="10.000", qty=9, branch=branch)
+    cust = Customer.objects.create(full_name="Mona", phone="+96555550101")
+    inv = sell(t, owner, branch, [{"product_id": p.id}], customer_id=cust.id)
+    c = client_for(owner, t)
+    r = c.post(API + f"pos/invoices/{inv.id}/credit-notes", {"reason": "مقاس", "lines": [{"invoice_line_id": inv.lines.get().id, "amount": "10", "restock_qty": "1"}],
+                                                          "refund": {"method": "store", "amount": "10"}}, format="json")
+    assert r.status_code == 201, r.content
+    assert store_credit.balance(cust, branch.legal_entity_id) == D("10") and balance("CUSTOMER_WALLET") == D("-10")
+    s = sales.open_session_for(branch.id)
+    assert sales.expected_cash(s) == D("10")                      # no cash went out
+    buy = {**body(branch, [{"product_id": p.id}]), "customer_id": cust.id, "payments": [{"method": "store", "amount": "10.001"}]}
+    assert c.post(API + "pos/checkout", buy, format="json").status_code == 422
+    buy["payments"] = [{"method": "store", "amount": "4"}, {"method": "cash", "amount": "6"}]
+    assert c.post(API + "pos/checkout", buy, format="json").status_code == 201
+    assert store_credit.balance(cust, branch.legal_entity_id) == D("6") == -balance("CUSTOMER_WALLET")
+    assert c.get(API + f"customers/{cust.id}/store-credit?branch_id={branch.id}").json()["balance"] == "6.000"
+    assert code(c.post(API + "pos/checkout", {**buy, "customer_id": None}, format="json")) == "store_credit_needs_customer"
+    with pytest.raises(Exception, match="immutable"), transaction.atomic():
+        StoreCreditEntry.objects.update(amount=100)
+
+
+def _exchange(c, inv, branch, give_back, new_lines, pay=None, leftover="cash", restock="1"):
+    return c.post(API + f"pos/invoices/{inv.id}/exchange", {"reason": "مقاس", "leftover": leftover, "cart": body(branch, new_lines, pay),
+                  "returns": [{"invoice_line_id": inv.lines.first().id, "amount": give_back, "restock_qty": restock}]}, format="json")
+
+
+def test_exchange_for_dearer_goods_takes_the_difference(shop):
+    t, owner, branch = shop
+    a, b = product(owner, "A", "5.000", qty=3, branch=branch), product(owner, "B", "8.000", qty=3, branch=branch)
+    inv = sell(t, owner, branch, [{"product_id": a.id}])
+    c = client_for(owner, t)
+    assert _exchange(c, inv, branch, "5", [{"product_id": b.id}], "2.999").status_code == 422      # a shortfall undoes the whole exchange
+    assert CreditNote.objects.count() == 0 and StockLevel.objects.get(product=a).qty == 2
+    r = _exchange(c, inv, branch, "5", [{"product_id": b.id}], "3")
+    assert r.status_code == 201, r.content
+    assert r.json()["total"] == "8.000" and sales.invoice_state(Invoice.objects.get(id=r.json()["id"]))["balance"] == 0
+    assert (StockLevel.objects.get(product=a).qty, StockLevel.objects.get(product=b).qty) == (3, 2)
+    assert balance("CUSTOMER_WALLET") == 0 and balance("AR_CUSTOMERS") == 0 and balance("CASH_DRAWER") == D("8")
+    assert sales.expected_cash(sales.open_session_for(branch.id)) == D("8")
+    assert sales.invoice_state(inv)["balance"] == 0
+
+
+def test_exchange_for_cheaper_goods_gives_the_rest_back(shop):
+    t, owner, branch = shop
+    a, b = product(owner, "A", "5.000", qty=3, branch=branch), product(owner, "B", "2.000", qty=9, branch=branch)
+    c = client_for(owner, t)
+    inv = sell(t, owner, branch, [{"product_id": a.id}])
+    assert _exchange(c, inv, branch, "5", [{"product_id": b.id}]).status_code == 201
+    assert sales.expected_cash(sales.open_session_for(branch.id)) == D("2") == balance("CASH_DRAWER")
+    assert code(_exchange(c, sell(t, owner, branch, [{"product_id": a.id}]), branch, "5", [{"product_id": b.id}], leftover="store")) == "store_credit_needs_customer"
+    cust = Customer.objects.create(full_name="Ali", phone="+96555550102")
+    inv = sell(t, owner, branch, [{"product_id": a.id}], customer_id=cust.id)
+    assert _exchange(c, inv, branch, "5", [{"product_id": b.id}], leftover="store").status_code == 201
+    assert store_credit.balance(cust, branch.legal_entity_id) == D("3") == -balance("CUSTOMER_WALLET")
+    assert Payment.objects.filter(method="store").count() == 5
+
+
+# ---------- off means off ----------
+def test_features_off_refuse_and_notes_print(shop):
+    t, owner, branch = shop
+    c = client_for(owner, t)
+    p = product(owner, price="1.000", qty=5, branch=branch)
+    sales.open_session(branch, "0", owner)
+    r = c.post(API + "pos/checkout", body(branch, [{"product_id": p.id}], "1", note="هدية"), format="json")
+    assert r.json()["note"] == "هدية"
+    for f in ("held_sales", "quotations", "exchanges", "registers", "retail_pos"):
+        TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code=f), defaults={"enabled": False})
+    for call in (c.get(API + f"pos/held?branch_id={branch.id}"), c.get(API + f"pos/quotations?branch_id={branch.id}"), c.get(API + f"pos/registers?branch_id={branch.id}"),
+                 _exchange(c, Invoice.objects.get(), branch, "1", [{"product_id": p.id}]), c.get(API + "pos/approvals"),
+                 c.post(API + "pos/checkout", body(branch, [{"product_id": p.id, "override_price": "0.5"}], "0.5"), format="json")):
+        assert call.status_code == 403 and code(call) == "feature_disabled", call.content
+
+
+def test_cart_voids_are_audited_and_companies_are_apart(shop):
+    t, owner, branch = shop
+    c = client_for(owner, t)
+    assert c.post(API + "pos/voids", {"branch_id": branch.id, "kind": "line", "items": ["حليب × 2"], "total": "1"}, format="json").status_code == 204
+    assert AuditLog.objects.filter(action="pos.line_voided").count() == 1
+    from tests.test_features import make_shop
+    t2 = make_shop(email="other@shop.test", name="Other")
+    from apps.identity.models import User
+    c2 = client_for(User.objects.get(email="other@shop.test"), t2)
+    h = HeldSale.objects.create(branch=branch, cart={"lines": [1]}, created_by=owner)
+    assert c2.post(API + f"pos/held/{h.id}/resume").status_code == 404
+    assert c2.get(API + f"pos/held?branch_id={branch.id}").status_code == 422       # not their branch
+    with tenant_context(t2.id), pytest.raises(IntegrityError), transaction.atomic():
+        HeldSale.objects.create(branch=branch, cart={}, created_by=owner)

@@ -15,6 +15,7 @@ import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
 import { usePayMethods } from '../payMethods'
+import { useRegister } from '../register'
 
 type Kind = 'service' | 'product' | 'package'
 type CartLine = { key: string; kind: Kind; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null; unit_price?: string }
@@ -23,8 +24,9 @@ type Mode = 'cash' | 'knet' | 'transfer' | 'split' | 'credit' | `custom:${number
 export function useOpenSession() {
   const { branch } = useBranch()
   const { can } = useAuth()
-  return useQuery({ queryKey: ['session', branch?.id], enabled: !!branch && can('cash.session.open'),
-    queryFn: async () => (await api<CashSession[]>(`/pos/sessions?branch_id=${branch!.id}`)).find((s) => s.status === 'open') ?? null })
+  const reg = useRegister()
+  return useQuery({ queryKey: ['session', branch?.id, 'open', reg.id], enabled: !!branch && can('cash.session.open'),
+    queryFn: async () => (await api<CashSession[]>(`/pos/sessions?branch_id=${branch!.id}`)).find((s) => s.status === 'open' && (!reg.id || s.register === reg.id)) ?? null })
 }
 
 /** Debounce a value so the server quote is not asked on every keystroke. */

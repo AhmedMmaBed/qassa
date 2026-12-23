@@ -17,9 +17,10 @@ from apps.core.money import cost as unit_cost
 from apps.core.money import money, qty_text
 from apps.core.services.infra import next_number
 from apps.customers.models import Beneficiary, Customer
-from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment
-from apps.pos.services import ledger
+from apps.pos.models import CashMovement, CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment, Register
+from apps.pos.services import ledger, quotations, store_credit
 from apps.staff.models import StaffMember
+from apps.tenancy.context import get_register
 from apps.tenancy.models import Branch
 
 ZERO = Decimal("0.000")
@@ -36,6 +37,8 @@ class LineIn:
     redeem_package_id: int | None = None   # pay this service with one session of the customer's package
     unit_price: Decimal | None = None      # offline sync only: the price the customer was charged (D-013)
     unit_id: int | None = None             # products: sold in this packing (ProductUnit), e.g. a carton
+    override_price: Decimal | None = None  # products: a price typed over the list price; needs approval
+    fixed_price: Decimal | None = None     # set by the server only: the price promised in a quotation
     barcode: str = ""                      # products: what was scanned; a scale's price label fixes the line's total
 
     def __post_init__(self):
@@ -48,6 +51,7 @@ class PaymentIn:
     amount: Decimal
     reference: str = ""
     method_id: int | None = None   # custom: which of the salon's own methods
+    exchange: bool = False         # store: goods given back in this very exchange, not the customer's balance
 
 
 @dataclass
@@ -63,21 +67,46 @@ class CheckoutIn:
     redeem_points: int = 0
     tip: Decimal = ZERO
     tip_staff_id: int | None = None
+    note: str = ""
+    quotation_id: int | None = None
+    approver: object | None = None         # the Membership that approved at the till (see services/approval.py)
 
 
 # ---------- cash drawer ----------
+def _register(branch):
+    """The register this request comes from; None for a branch's single drawer."""
+    rid = get_register()
+    if rid is None:
+        return None
+    r = Register.objects.filter(id=rid, branch=branch, is_active=True).first()
+    if r is None:
+        raise DomainError(code="register_unknown")
+    return r
+
+
 def open_session(branch: Branch, opening_float, user) -> CashSession:
+    register = _register(branch)
     try:
         with transaction.atomic():
-            s = CashSession.objects.create(branch=branch, opening_float=money(opening_float), opened_by=user)
+            s = CashSession.objects.create(branch=branch, register=register, opening_float=money(opening_float), opened_by=user)
     except IntegrityError:
         raise ConflictError(code="session_already_open", message="This branch already has an open drawer")
     audit("cash.session.opened", tenant_id=s.tenant_id, actor=user, obj=s, data={"float": str(s.opening_float)})
     return s
 
 
-def open_session_for(branch_id) -> CashSession | None:
-    return CashSession.objects.filter(branch_id=branch_id, status=CashSession.Status.OPEN).first()
+def open_session_for(branch_id, lock=False) -> CashSession | None:
+    """The open drawer this request works with: the register's own, else the branch's. Two open drawers and no register
+    chosen is refused: money must never land in a drawer by guess."""
+    qs = CashSession.objects.filter(branch_id=branch_id, status=CashSession.Status.OPEN).order_by(F("register_id").asc(nulls_first=True))
+    if lock:
+        qs = qs.select_for_update()
+    if rid := get_register():
+        return qs.filter(register_id=rid).first()
+    found = list(qs[:2])
+    if len(found) > 1 and found[0].register_id is not None:
+        raise DomainError(code="register_required")
+    return found[0] if found else None
 
 
 @dataclass
@@ -87,11 +116,13 @@ class OfflineCtx:
     at: datetime
     ref: str
     flags: list = field(default_factory=list)
+    register_id: int | None = None
 
 
-def session_at(branch_id, at) -> CashSession | None:
+def session_at(branch_id, at, register_id=None) -> CashSession | None:
     """The drawer that was open at that moment (an offline cash sale belongs to it even if it closed since)."""
-    return (CashSession.objects.filter(branch_id=branch_id, opened_at__lte=at)
+    till = {"register_id": register_id} if register_id else {}
+    return (CashSession.objects.filter(branch_id=branch_id, opened_at__lte=at, **till)
             .filter(Q(closed_at__isnull=True) | Q(closed_at__gt=at)).order_by("-opened_at").first())
 
 
@@ -101,7 +132,8 @@ def expected_cash(session: CashSession) -> Decimal:
     tips_out = session.tip_payouts.filter(method="cash").aggregate(s=Sum("amount"))["s"] or ZERO   # tips handed out of the drawer
     suppliers_out = session.supplier_payments.aggregate(s=Sum("amount"))["s"] or ZERO   # suppliers paid from the drawer
     from apps.accounting.services.finance import drawer_expenses
-    return money(session.opening_float + total("in") - total("out") - tips_out - suppliers_out - drawer_expenses(session))
+    moved = {k: session.movements.filter(kind=k).aggregate(s=Sum("amount"))["s"] or ZERO for k in ("add", "drop")}
+    return money(session.opening_float + moved["add"] - moved["drop"] + total("in") - total("out") - tips_out - suppliers_out - drawer_expenses(session))
 
 
 # Kuwaiti dinar notes and coins, largest first (value in KWD)
@@ -138,6 +170,7 @@ def close_session(session: CashSession, counted, user, notes="", denominations=N
         s.variance = money(s.counted_cash - s.expected_cash)
         s.status, s.closed_by, s.closed_at, s.notes = CashSession.Status.CLOSED, user, timezone.now(), notes
         s.variance_status = CashSession.Variance.NONE if s.variance == 0 else CashSession.Variance.PENDING
+        s.z_number = next_number(s.tenant_id, f"z:{s.branch_id}:{s.register_id or 0}")
         s.save()
         audit("cash.session.closed", tenant_id=s.tenant_id, actor=user, obj=s,
               data={"expected": str(s.expected_cash), "counted": str(s.counted_cash), "variance": str(s.variance),
@@ -157,6 +190,21 @@ def approve_variance(session: CashSession, user, membership) -> CashSession:
         s.save(update_fields=["variance_status", "variance_approved_by"])
         audit("cash.variance.approved", tenant_id=s.tenant_id, actor=user, obj=s, data={"variance": str(s.variance)})
     return s
+
+
+def move_cash(session: CashSession, kind: str, amount, note: str, user) -> CashMovement:
+    amount = money(amount)
+    if amount <= 0:
+        raise DomainError(code="amount_invalid")
+    with transaction.atomic():
+        s = CashSession.objects.select_for_update().get(id=session.id)
+        if s.status != CashSession.Status.OPEN:
+            raise DomainError(code="session_not_open")
+        if kind == CashMovement.Kind.DROP and amount > expected_cash(s):
+            raise DomainError(code="drawer_not_enough")
+        m = CashMovement.objects.create(session=s, kind=kind, amount=amount, note=note.strip(), user=user)
+        audit("cash.moved", tenant_id=s.tenant_id, actor=user, obj=s, data={"kind": kind, "amount": str(amount), "note": m.note})
+    return m
 
 
 # ---------- invoice balance ----------
@@ -182,7 +230,13 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
             continue
         if p.method not in Payment.Method.values or p.method in {Payment.Method.ONLINE, Payment.Method.DEPOSIT}:   # only the system records these
             raise DomainError(code="payment_method_unknown")
-        custom = None
+        custom, reference = None, p.reference.strip()
+        if p.method == "store":
+            reference = reference or inv.number
+            if offline:
+                raise DomainError(code="store_credit_offline")
+            if not p.exchange:
+                store_credit.check(inv.customer, inv.legal_entity_id, amount)
         if p.method == "custom":
             from apps.pos.models import PaymentMethod
             custom = PaymentMethod.objects.filter(id=p.method_id, is_active=True).first() if p.method_id else None
@@ -190,18 +244,20 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
                 raise DomainError(code="payment_method_unknown")
             if custom.needs_reference and not p.reference.strip():
                 raise DomainError(code="payment_reference_required", details={"method": custom.name_ar})
-        elif p.method != "cash" and not p.reference.strip() and (p.method != "knet" or _knet_reference_required()):
+        elif p.method not in {"cash", "store"} and not reference and (p.method != "knet" or _knet_reference_required()):
             raise DomainError(code="payment_reference_required", details={"method": p.method})
         session = None
         if p.method == "cash":
-            session = session_at(session_needed_branch, offline.at) if offline else open_session_for(session_needed_branch)
+            session = session_at(session_needed_branch, offline.at, offline.register_id) if offline else open_session_for(session_needed_branch)
             if session is None:
                 raise DomainError(code="no_open_session", message="Open the cash drawer first")
             if offline and session.status != CashSession.Status.OPEN:
                 offline.flags.append("drawer_closed_before_sync")
         pay = Payment.objects.create(branch_id=inv.branch_id, invoice=inv, direction="in", method=p.method, amount=amount,
-                                     custom_method=custom, reference=p.reference.strip(), cash_session=session,
+                                     custom_method=custom, reference=reference, cash_session=session,
                                      business_date=inv.business_date if at_checkout else business_date(), received_by=user)
+        if p.method == "store" and not p.exchange:
+            store_credit.record(inv.customer, -amount, pay, user)
         # checkout: the sale's own date (offline: when it happened); a later collection: today
         ledger.post_payment(pay, inv, user, on=ledger.inv_date(inv) if at_checkout else None)
         created.append(pay)
@@ -209,7 +265,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
 
 
 # ---------- checkout ----------
-def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
+def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_stock=True):
     """Price every line from the server's data. Returns planned lines: dicts with everything needed to write them."""
     from apps.inventory.models import Product, ProductUnit, StockLevel
     from apps.loyalty.models import CustomerPackage, PackagePlan
@@ -247,15 +303,25 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
             needs = ([(p, base)] if p.stocked else
                      [(c.component, (c.qty * base).quantize(Decimal("0.001"), ROUND_HALF_UP)) for c in p.components.select_related("component")]
                      if p.type == Product.Type.BUNDLE else [])
-            for item, need in needs:
+            for item, need in needs if need_stock else ():
                 lvl = StockLevel.objects.filter(branch=branch, product=item).first()
                 if lvl is None or lvl.qty < need:
                     raise DomainError(code="stock_insufficient", details={"position": i, "product": item.name_ar, "available": str(lvl.qty if lvl else 0)})
             price = price if p.open_price else _offline_price(offline, ln, quoted.amount, i)
+            rule = {"rule": "open_price"} if p.open_price else quoted.rule if quoted.rule.get("rule") != "product_price" else {}
+            changed = False
+            if ln.fixed_price is not None:
+                price, rule = ln.fixed_price, {"rule": "quotation"}
+            elif ln.override_price is not None and not p.open_price:
+                if money(ln.override_price) <= 0:
+                    raise DomainError(code="price_required", details={"position": i})
+                changed = money(ln.override_price) != price
+                if changed:
+                    price, rule, label = money(ln.override_price), {"rule": "override", "normal": str(price)}, None
             floor = pricing.base_unit_floor(p, factor)
             planned.append(dict(kind="product", product=p, name_ar=p.name_ar, name_en=p.name_en, price=price, ln=ln, disc=disc, needs=needs, floor=floor,
                                 factor=factor, unit_name=unit.unit.name_ar if unit else "", label=label,
-                                rule={"rule": "open_price"} if p.open_price else quoted.rule if quoted.rule.get("rule") != "product_price" else {}))
+                                unit=unit, changed=changed, rule=rule))
             continue
         if ln.package_plan_id:
             plan = PackagePlan.objects.select_related("service__category").filter(id=ln.package_plan_id, is_active=True).first()
@@ -393,7 +459,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
     from apps.loyalty.models import CustomerPackage
     from apps.loyalty.services import points as pts
     from apps.staff.services import commissions
-    if not data.lines:
+    if not data.lines and not data.quotation_id:
         raise DomainError(code="invoice_empty")
     branch = data.branch
     today = business_date(offline.at) if offline else business_date()
@@ -425,22 +491,30 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             # check and together redeem more points than the customer holds. Locking the
             # customer row here makes the balance read + negative entry write atomic.
             Customer.objects.select_for_update().get(id=customer.id)
+        promised = quotations.apply(data, today) if data.quotation_id else None    # locks it; its lines and prices replace the cart
+        customer = customer or (promised.customer if promised else None)
         planned = _plan_lines(data, branch, today, customer, offline)
         # the cashier's own discount limit applies to manual discounts only (not coupons, points or packages)
         max_pct = max((p["disc"] * 100 / p["gross"] for p in planned if "package" not in p and p["gross"] > 0), default=ZERO)
-        approved_by = None
-        if max_pct > membership.discount_limit_percent:
-            if offline is not None and not membership.has_perm("pos.discount.override"):
+        approved_by = promised.approved_by if promised else None
+        by = data.approver or (membership if membership.has_perm("pos.discount.override") else None)   # who may allow more than the limit
+        approver = by.user if data.approver else user
+        if promised is None and any(p.get("changed") for p in planned):
+            if by is None:
+                raise DomainError(code="price_override_forbidden")
+            approved_by = approver
+        if promised is None and max_pct > membership.discount_limit_percent:
+            if offline is not None and by is None:
                 offline.flags.append("discount_over_limit")
-            elif not membership.has_perm("pos.discount.override"):
+            elif by is None:
                 raise DomainError(code="discount_over_limit", details={"limit": str(membership.discount_limit_percent)})
-            approved_by = user
-        if any(_too_cheap(p) for p in planned):    # the product's own floor: same approval as passing the cashier's limit
-            if offline is not None and not membership.has_perm("pos.discount.override"):
+            approved_by = approver
+        if promised is None and any(_too_cheap(p) for p in planned):    # the product's own floor: same approval as passing the cashier's limit
+            if offline is not None and by is None:
                 offline.flags.append("price_below_minimum")
-            elif not membership.has_perm("pos.discount.override"):
+            elif by is None:
                 raise DomainError(code="price_below_minimum")
-            approved_by = user
+            approved_by = approver
         coupon, coupon_disc, points, points_disc = _apply_promotions(planned, data, customer, today)
         for p in planned:
             p["disc"] = money(p["disc"] + p.get("promo", ZERO))
@@ -476,11 +550,13 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
         inv = Invoice.objects.create(
             legal_entity_id=branch.legal_entity_id, branch=branch, number=f"INV-{today.year}-{seq:06d}",
             customer=customer, beneficiary=beneficiary, appointment=appointment,
-            cash_session=session_at(branch.id, offline.at) if offline else open_session_for(branch.id),
+            cash_session=session_at(branch.id, offline.at, offline.register_id) if offline else open_session_for(branch.id),
             offline_ref=offline.ref if offline else "", offline_at=offline.at if offline else None,
             subtotal=subtotal, discount_total=discount_total, total=total, is_credit=is_credit, business_date=today,
             issued_by=user, discount_approved_by=approved_by, coupon=coupon, points_redeemed=points, tip=tip,
-            tip_staff_id=data.tip_staff_id if tip > 0 else None)
+            tip_staff_id=data.tip_staff_id if tip > 0 else None, note=data.note.strip())
+        if promised:
+            quotations.sold(promised, inv)
         lines = []
         for p in planned:
             ln = p["ln"]
@@ -596,7 +672,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         today = business_date()
         seq = next_number(inv.tenant_id, f"credit_note:{inv.legal_entity_id}:{today.year}")
         cn = CreditNote.objects.create(invoice=inv, number=f"CN-{today.year}-{seq:06d}", reason=reason.strip(),
-                                       total=money(total), business_date=today, issued_by=user)
+                                       total=money(total), business_date=today, issued_by=user, cash_session=_shift_of(inv.branch_id))
         cn_lines = []
         for ln, amount, restock in planned:
             cn_lines.append(CreditNoteLine.objects.create(credit_note=cn, invoice_line=ln, amount=amount, restock_qty=restock))
@@ -619,16 +695,63 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             amount = money(refund.amount)
             if amount > owed_back:
                 raise DomainError(code="refund_exceeds_paid", details={"max": str(max(owed_back, ZERO))})
-            if refund.method != "cash":   # the salon's rule: money is given back in cash only (from the open drawer)
+            if refund.method not in {"cash", "store"}:   # the salon's rule: money is given back in cash only (from the open drawer)
                 raise DomainError(code="refund_cash_only")
-            session = open_session_for(inv.branch_id) or _raise("no_open_session")
+            session = None
+            if refund.method == "store":
+                store_credit.check(inv.customer, inv.legal_entity_id, ZERO)
+            else:
+                session = open_session_for(inv.branch_id) or _raise("no_open_session")
             pay = Payment.objects.create(branch_id=inv.branch_id, invoice=inv, credit_note=cn, direction="out",
-                                         method=refund.method, amount=amount, reference=refund.reference.strip(),
+                                         method=refund.method, amount=amount, reference=refund.reference.strip() or (cn.number if refund.method == "store" else ""),
                                          cash_session=session, business_date=today, received_by=user)
             ledger.post_payment(pay, inv, user)
+            if refund.method == "store":
+                store_credit.record(inv.customer, amount, pay, user)
         audit("pos.credit_note.issued", tenant_id=inv.tenant_id, actor=user, obj=cn, reason=reason,
               data={"invoice": inv.number, "total": str(cn.total), "refund": str(refund.amount) if refund else "0"})
     return cn
+
+
+def _shift_of(branch_id):
+    try:
+        return open_session_for(branch_id)
+    except DomainError:      # several drawers open and none chosen (a return without cash from the office)
+        return None
+
+
+def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: str, leftover: str, user, membership) -> Invoice:
+    """Goods back and other goods out, all or nothing. What was paid for the returned goods pays for the new ones; what is
+    left goes back in cash or to the customer's store credit. A return and an invoice are both issued."""
+    if data.branch.legal_entity_id != inv.legal_entity_id:
+        raise DomainError(code="exchange_other_entity")
+    if open_session_for(data.branch.id) is None:
+        raise DomainError(code="no_open_session")
+    with transaction.atomic():
+        cn = credit_note(inv, lines=returns, reason=reason, refund=None, user=user)
+        state = invoice_state(inv)
+        owed = max(money(state["paid"] - (inv.total + inv.tip - state["credited"])), ZERO)
+        new_total = money(quote(data)["total"])
+        used = min(owed, new_total)
+        rest = money(owed - used)
+
+        def give(method, amount, session=None):
+            pay = Payment.objects.create(branch_id=data.branch.id, invoice=inv, credit_note=cn, direction="out", method=method, amount=amount,
+                                         reference=cn.number if method == "store" else "", cash_session=session, business_date=business_date(), received_by=user)
+            ledger.post_payment(pay, inv, user)
+            return pay
+        if used > 0:
+            give("store", used)
+            data.payments = [*data.payments, PaymentIn("store", used, cn.number, exchange=True)]
+        if rest > 0 and leftover == "store":
+            store_credit.check(inv.customer, inv.legal_entity_id, ZERO)
+            store_credit.record(inv.customer, rest, give("store", rest), user)
+        elif rest > 0:
+            give("cash", rest, open_session_for(data.branch.id))
+        new = checkout(data, user=user, membership=membership)
+        audit("pos.exchange", tenant_id=inv.tenant_id, actor=user, obj=new, reason=reason,
+              data={"from": inv.number, "credit_note": cn.number, "to": new.number, "used": str(used), "rest": str(rest), "rest_as": leftover if rest else ""})
+    return new
 
 
 def _raise(code):
@@ -639,10 +762,12 @@ def quote(data: CheckoutIn) -> dict:
     """The exact totals checkout would charge (coupons, points, package sessions), without writing anything."""
     customer = Customer.objects.filter(id=data.customer_id).first() if data.customer_id else None
     with transaction.atomic():
+        promised = quotations.apply(data, business_date()) if data.quotation_id else None
+        customer = customer or (promised.customer if promised else None)
         planned = _plan_lines(data, data.branch, business_date(), customer)
         coupon, coupon_disc, points, points_disc = _apply_promotions(planned, data, customer, business_date())
         for p in planned:
-            p["low"] = _too_cheap(p)
+            p["low"] = promised is None and (_too_cheap(p) or p.get("changed", False))
             p["disc"] = money(p["disc"] + p.get("promo", ZERO))
         subtotal = money(sum((p["gross"] for p in planned), ZERO))
         discount = money(sum((p["disc"] for p in planned), ZERO))

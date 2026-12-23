@@ -1909,6 +1909,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Beneficiary'
           description: ''
+  /api/v1/customers/{id}/store-credit:
+    get:
+      operationId: v1_customers_store_credit_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/customers/{id}/wallet:
     get:
       operationId: v1_customers_wallet_retrieve
@@ -4536,6 +4562,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/TicketOut'
           description: ''
+  /api/v1/pos/approvals:
+    get:
+      operationId: v1_pos_approvals_retrieve
+      description: Who can approve at this till.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_pos_approvals_create
+      description: A manager types their PIN on the cashier's registered till; the
+        cashier stays signed in.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApproveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/pos/checkout:
     post:
       operationId: v1_pos_checkout_create
@@ -4626,6 +4696,86 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/pos/held:
+    get:
+      operationId: v1_pos_held_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Held'
+          description: ''
+    post:
+      operationId: v1_pos_held_create
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Held'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Held'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Held'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Held'
+          description: ''
+  /api/v1/pos/held/{id}/{action}:
+    post:
+      operationId: pos_held_action
+      description: Take a held cart back (`resume`) or throw it away (`cancel`). Whoever
+        comes first gets it; the second till is told.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Held'
           description: ''
   /api/v1/pos/installments:
     get:
@@ -4751,6 +4901,38 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/CreditNoteIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
+  /api/v1/pos/invoices/{id}/exchange:
+    post:
+      operationId: v1_pos_invoices_exchange_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExchangeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExchangeIn'
         required: true
       security:
       - cookieAuth: []
@@ -5131,6 +5313,96 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaymentMethod'
           description: ''
+  /api/v1/pos/quotations:
+    get:
+      operationId: v1_pos_quotations_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Quotation'
+          description: ''
+    post:
+      operationId: v1_pos_quotations_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotationIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuotationIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuotationIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+          description: ''
+  /api/v1/pos/quotations/{id}:
+    get:
+      operationId: v1_pos_quotations_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+          description: ''
+    delete:
+      operationId: v1_pos_quotations_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/pos/quote:
     post:
       operationId: v1_pos_quote_create
@@ -5157,6 +5429,84 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/pos/registers:
+    get:
+      operationId: v1_pos_registers_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Register'
+          description: ''
+    post:
+      operationId: v1_pos_registers_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillRegisterIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TillRegisterIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TillRegisterIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+  /api/v1/pos/registers/{id}:
+    patch:
+      operationId: v1_pos_registers_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRegister'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRegister'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRegister'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
           description: ''
   /api/v1/pos/sessions:
     get:
@@ -5225,6 +5575,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionOut'
           description: ''
+  /api/v1/pos/sessions/{id}/cash:
+    post:
+      operationId: v1_pos_sessions_cash_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMoveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CashMoveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CashMoveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+          description: ''
   /api/v1/pos/sessions/{id}/close:
     post:
       operationId: v1_pos_sessions_close_create
@@ -5279,6 +5661,30 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/pos/voids:
+    post:
+      operationId: v1_pos_voids_create
+      description: The till reports a line removed from a cart, or a whole cart cleared,
+        for the audit log.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartVoidIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CartVoidIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CartVoidIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/public/feedback/{token}:
     get:
       operationId: v1_public_feedback_retrieve
@@ -6161,6 +6567,10 @@ paths:
         schema:
           type: integer
       - in: query
+        name: favorite
+        schema:
+          type: boolean
+      - in: query
         name: models
         schema:
           type: boolean
@@ -6180,6 +6590,10 @@ paths:
         name: q
         schema:
           type: string
+      - in: query
+        name: till
+        schema:
+          type: boolean
       - in: query
         name: type
         schema:
@@ -7672,6 +8086,17 @@ components:
         * `invoiced` - Invoiced
         * `cancelled` - Cancelled
         * `no_show` - No Show
+    ApproveIn:
+      type: object
+      properties:
+        membership_id:
+          type: integer
+        pin:
+          type: string
+          pattern: ^\d{4,6}$
+      required:
+      - membership_id
+      - pin
     AssetIn:
       type: object
       properties:
@@ -8085,6 +8510,60 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    CartVoidIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/CartVoidInKindEnum'
+        items:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          maxItems: 100
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+      required:
+      - branch_id
+      - items
+      - kind
+    CartVoidInKindEnum:
+      enum:
+      - line
+      - cart
+      type: string
+      description: |-
+        * `line` - line
+        * `cart` - cart
+    CashMoveIn:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/CashMoveInKindEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        note:
+          type: string
+          default: ''
+          maxLength: 200
+      required:
+      - amount
+      - kind
+    CashMoveInKindEnum:
+      enum:
+      - drop
+      - add
+      type: string
+      description: |-
+        * `drop` - Drop
+        * `add` - Add
     CashSessionStatusEnum:
       enum:
       - open
@@ -8206,9 +8685,19 @@ components:
         tip_staff_id:
           type: integer
           nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        quotation_id:
+          type: integer
+          nullable: true
+        approval:
+          type: string
+          default: ''
+          maxLength: 400
       required:
       - branch_id
-      - lines
     ChildIn:
       type: object
       properties:
@@ -8605,6 +9094,26 @@ components:
         * `month` - month
         * `2weeks` - 2weeks
         * `week` - week
+    ExchangeIn:
+      type: object
+      properties:
+        returns:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReturnLineIn'
+        reason:
+          type: string
+          maxLength: 300
+        cart:
+          $ref: '#/components/schemas/CheckoutIn'
+        leftover:
+          allOf:
+          - $ref: '#/components/schemas/LeftoverEnum'
+          default: cash
+      required:
+      - cart
+      - reason
+      - returns
     ExpenseIn:
       type: object
       properties:
@@ -8947,6 +9456,32 @@ components:
       required:
       - id
       - name_ar
+    Held:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 60
+        cart: {}
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cart
+      - created_at
+      - created_by_name
+      - id
     HoldsEnum:
       enum:
       - weight
@@ -9218,6 +9753,9 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        note:
+          type: string
+          maxLength: 300
         is_credit:
           type: boolean
         business_date:
@@ -9469,6 +10007,14 @@ components:
         * `contacted` - Contacted
         * `converted` - Converted
         * `rejected` - Rejected
+    LeftoverEnum:
+      enum:
+      - cash
+      - store
+      type: string
+      description: |-
+        * `cash` - cash
+        * `store` - store
     LegalEntity:
       type: object
       properties:
@@ -10697,6 +11243,23 @@ components:
         branding: {}
         is_active:
           type: boolean
+    PatchedRegister:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 60
+        is_active:
+          type: boolean
+        open:
+          type: boolean
+          readOnly: true
     PatchedRescheduleIn:
       type: object
       properties:
@@ -10816,6 +11379,8 @@ components:
         plu:
           type: string
           maxLength: 8
+        is_favorite:
+          type: boolean
         is_active:
           type: boolean
         barcodes:
@@ -11743,6 +12308,155 @@ components:
       required:
       - qty
       - unit_cost
+    Quotation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: string
+          maxLength: 24
+        branch:
+          type: integer
+        customer:
+          type: integer
+          nullable: true
+        customer_name:
+          type: string
+          readOnly: true
+        customer_phone:
+          type: string
+          readOnly: true
+          default: ''
+        note:
+          type: string
+          maxLength: 300
+        valid_until:
+          type: string
+          format: date
+        expired:
+          type: boolean
+          readOnly: true
+        lines: {}
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        discount_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        status:
+          $ref: '#/components/schemas/QuotationStatusEnum'
+        invoice:
+          type: integer
+          nullable: true
+        invoice_number:
+          type: string
+          readOnly: true
+          default: ''
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - branch
+      - created_at
+      - created_by_name
+      - customer_name
+      - customer_phone
+      - discount_total
+      - expired
+      - id
+      - invoice_number
+      - lines
+      - number
+      - subtotal
+      - total
+      - valid_until
+    QuotationIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleLineIn'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalePaymentIn'
+        customer_id:
+          type: integer
+          nullable: true
+        beneficiary_id:
+          type: integer
+          nullable: true
+        appointment_id:
+          type: integer
+          nullable: true
+        expected_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        coupon_code:
+          type: string
+          default: ''
+          maxLength: 30
+        redeem_points:
+          type: integer
+          minimum: 0
+          default: 0
+        tip:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        tip_staff_id:
+          type: integer
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        quotation_id:
+          type: integer
+          nullable: true
+        approval:
+          type: string
+          default: ''
+          maxLength: 400
+        valid_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 7
+        customer_name:
+          type: string
+          default: ''
+          maxLength: 120
+      required:
+      - branch_id
+    QuotationStatusEnum:
+      enum:
+      - open
+      - sold
+      - cancelled
+      type: string
+      description: |-
+        * `open` - Open
+        * `sold` - Sold
+        * `cancelled` - Cancelled
     RateIn:
       type: object
       properties:
@@ -11768,6 +12482,28 @@ components:
       required:
       - amount
       - reason
+    Register:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 60
+        is_active:
+          type: boolean
+        open:
+          type: boolean
+          readOnly: true
+      required:
+      - branch
+      - id
+      - name
+      - open
     RegisterIn:
       type: object
       properties:
@@ -11918,6 +12654,8 @@ components:
         plu:
           type: string
           maxLength: 8
+        is_favorite:
+          type: boolean
         is_active:
           type: boolean
         barcodes:
@@ -12050,6 +12788,11 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        override_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
     SalePaymentIn:
       type: object
       properties:
@@ -12075,12 +12818,14 @@ components:
       - knet
       - transfer
       - custom
+      - store
       type: string
       description: |-
         * `cash` - cash
         * `knet` - knet
         * `transfer` - transfer
         * `custom` - custom
+        * `store` - store
     SalonSettings:
       type: object
       properties:
@@ -12287,6 +13032,18 @@ components:
           readOnly: true
         branch:
           type: integer
+        register:
+          type: integer
+          nullable: true
+        register_name:
+          type: string
+          readOnly: true
+          default: ''
+        z_number:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
         status:
           allOf:
           - $ref: '#/components/schemas/CashSessionStatusEnum'
@@ -12342,6 +13099,7 @@ components:
       - opened_at
       - opened_by
       - opening_float
+      - register_name
     SetPasswordIn:
       type: object
       properties:
@@ -12864,6 +13622,17 @@ components:
         * `open` - Open
         * `pending` - Pending
         * `closed` - Closed
+    TillRegisterIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        name:
+          type: string
+          maxLength: 60
+      required:
+      - branch_id
+      - name
     TimeOffIn:
       type: object
       properties:

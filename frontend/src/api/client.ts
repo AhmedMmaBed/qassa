@@ -15,6 +15,11 @@ let tenantId: number | null = null
 export const setTenant = (id: number | null) => { tenantId = id }
 export const getTenant = () => tenantId
 
+/** The register (drawer) this device works at, sent with every request. Set by useRegister(). */
+let registerId: number | null = null
+export const setRegister = (id: number | null) => { registerId = id }
+export const getRegister = () => registerId
+
 function cookie(name: string) {
   return document.cookie.split('; ').find((c) => c.startsWith(name + '='))?.split('=')[1]
 }
@@ -24,9 +29,10 @@ async function ensureCsrf() {
   return cookie('csrftoken') ?? ''
 }
 
-export async function api<T>(path: string, opts: { method?: string; body?: unknown; idempotencyKey?: string } = {}): Promise<T> {
+export async function api<T>(path: string, opts: { method?: string; body?: unknown; idempotencyKey?: string; headers?: Record<string, string> } = {}): Promise<T> {
   const method = opts.method ?? 'GET'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers }
+  if (registerId) headers['X-Register'] = String(registerId)
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   if (method !== 'GET') {
     headers['Content-Type'] = 'application/json'
@@ -99,10 +105,10 @@ export type Domain = { id: number; host: string; kind: 'subdomain' | 'custom'; i
 export type ApptItem = { id: number; service_id: number; staff_id: number; service_name_ar: string; service_name_en: string; starts_at: string; ends_at: string }
 export type ApptStatus = 'booked' | 'arrived' | 'in_service' | 'completed' | 'invoiced' | 'cancelled' | 'no_show'
 export type Appointment = { id: number; branch: number; customer: number | null; beneficiary: number | null; walk_in_name: string; customer_name: string; beneficiary_name: string; customer_phone: string; status: ApptStatus; source: 'reception' | 'walk_in' | 'online'; starts_at: string; ends_at: string; business_date: string; notes: string; status_reason: string; invoice_id: number | null; items: ApptItem[] }
-export type CashSession = { id: number; branch: number; status: 'open' | 'closed'; opened_by: number; opened_at: string; opening_float: string; closed_by: number | null; closed_at: string | null; expected_cash: string | null; counted_cash: string | null; variance: string | null; variance_status: 'none' | 'pending' | 'approved'; variance_approved_by: number | null; notes: string; expected_now: string | null }
-export type InvLine = { id: number; kind: 'service' | 'product' | 'package'; product_id: number | null; redeemed_package_id: number | null; service_id: number | null; staff_id: number | null; staff_name_ar?: string; staff_name_en?: string; name_ar: string; name_en: string; qty: number; unit_price: string; discount: string; line_total: string; returned: string }
-export type InvPayment = { id: number; direction: 'in' | 'out'; method: 'cash' | 'knet' | 'transfer' | 'online' | 'deposit' | 'custom'; amount: string; reference: string; received_at: string; credit_note_id: number | null; method_id?: number | null; name_ar?: string; name_en?: string }
-export type Invoice = { id: number; number: string; branch: number; customer: number | null; customer_name: string; customer_phone: string; beneficiary: number | null; beneficiary_name: string; appointment: number | null; subtotal: string; discount_total: string; total: string; tip: string; points_redeemed: number; is_credit: boolean; business_date: string; issued_at: string; issued_by_name: string; lines: InvLine[]; payments: InvPayment[]; credit_notes: { id: number; number: string; reason: string; total: string; issued_at: string }[]; state: { paid: string; credited: string; balance: string; refundable: string } }
+export type CashSession = { id: number; branch: number; register: number | null; register_name: string; z_number: number | null; status: 'open' | 'closed'; opened_by: number; opened_at: string; opening_float: string; closed_by: number | null; closed_at: string | null; expected_cash: string | null; counted_cash: string | null; variance: string | null; variance_status: 'none' | 'pending' | 'approved'; variance_approved_by: number | null; notes: string; expected_now: string | null }
+export type InvLine = { id: number; kind: 'service' | 'product' | 'package'; product_id: number | null; redeemed_package_id: number | null; service_id: number | null; staff_id: number | null; staff_name_ar?: string; staff_name_en?: string; name_ar: string; name_en: string; qty: number; unit_name?: string; unit_price: string; discount: string; line_total: string; returned: string }
+export type InvPayment = { id: number; direction: 'in' | 'out'; method: 'cash' | 'knet' | 'transfer' | 'online' | 'deposit' | 'custom' | 'store'; amount: string; reference: string; received_at: string; credit_note_id: number | null; method_id?: number | null; name_ar?: string; name_en?: string }
+export type Invoice = { id: number; number: string; branch: number; customer: number | null; customer_name: string; customer_phone: string; beneficiary: number | null; beneficiary_name: string; appointment: number | null; subtotal: string; discount_total: string; total: string; tip: string; points_redeemed: number; note?: string; is_credit: boolean; business_date: string; issued_at: string; issued_by_name: string; lines: InvLine[]; payments: InvPayment[]; credit_notes: { id: number; number: string; reason: string; total: string; issued_at: string }[]; state: { paid: string; credited: string; balance: string; refundable: string } }
 
 export type Product = { id: number; sku: string; name_ar: string; name_en: string; kind: 'retail' | 'supply'; unit: string; sale_price: string | null; open_price?: boolean; is_active: boolean; stock: { qty: string; avg_cost?: string } }
 export type Supplier = { id: number; name: string; phone: string; is_active: boolean }
@@ -112,5 +118,5 @@ export type Coupon = { id: number; code: string; kind: 'percent' | 'amount'; val
 export type Tier = { name_ar: string; name_en: string; min: number; mul: number }
 export type LoyaltySettings = { enabled: boolean; points_per_kd: number; point_value: string; min_redeem: number; tiers: Tier[]; welcome_points: number; birthday_points: number; expiry_months: number }
 export type Wallet = { points: number; packages: { id: number; name_ar: string; name_en: string; service_id: number; sessions_left: number; sessions_total: number; session_value: string; expires_on: string }[]; history: { kind: string; points: number; invoice: string; created_at: string }[] }
-export type Quote = { subtotal: string; discount_total: string; total: string; coupon_discount: string; points: number; points_discount: string; deposit?: string; lines: { total: string }[] }
+export type Quote = { subtotal: string; discount_total: string; total: string; coupon_discount: string; points: number; points_discount: string; deposit?: string; lines: { total: string; unit_price?: string; qty?: string; rule?: { rule?: string; name?: string }; needs_approval?: boolean }[] }
 export type Member = { id: number; user_id: number; email: string; full_name: string; phone: string; role: string; role_name: { ar: string; en: string }; all_branches: boolean; branch_ids: number[]; discount_limit_percent: string; is_active: boolean; has_password: boolean; permissions: string[]; extra_permissions: string[]; denied_permissions: string[] }

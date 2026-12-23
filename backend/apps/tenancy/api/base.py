@@ -7,7 +7,7 @@ from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
-from apps.tenancy.context import set_context
+from apps.tenancy.context import set_context, set_register
 from apps.tenancy.models import Membership
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -52,6 +52,8 @@ class TenantAPIView(APIView):
         request.membership = membership
         request.support_access = support
         set_context(tenant.id, membership)
+        till = request.headers.get("X-Register", "")
+        set_register(int(till) if till.isdigit() and len(till) < 10 else None)   # only looked up inside this company and branch
         request.required_feature = self.required_feature
         if self.required_feature:
             from apps.features.services import resolve

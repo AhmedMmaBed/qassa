@@ -44,8 +44,10 @@ class _Mismatch(Exception):
 
 def _shift_open(branch) -> bool:
     """Whether the branch's shift was open when the snapshot was taken: the offline till does not sell while it is closed."""
-    from apps.pos.services.sales import open_session_for
-    return open_session_for(branch.id) is not None
+    from apps.pos.models import CashSession
+    from apps.tenancy.context import get_register
+    till = {"register_id": get_register()} if get_register() else {}
+    return CashSession.objects.filter(branch=branch, status=CashSession.Status.OPEN, **till).exists()
 
 
 def _salon_receipt() -> dict:
@@ -69,8 +71,10 @@ def sign(secret: str, payload: dict) -> str:
 
 @transaction.atomic
 def register_device(*, branch, name: str, user) -> PosDevice:
+    from apps.pos.services.sales import _register
+    till = _register(branch)      # the counter this tablet stands at: its offline receipts go to that drawer
     check_limit(branch.tenant_id, "pos_devices", lambda: PosDevice.objects.filter(is_active=True).count())
-    d = PosDevice.objects.create(branch=branch, name=name.strip()[:60] or "POS", secret=secrets.token_hex(32), registered_by=user)
+    d = PosDevice.objects.create(branch=branch, name=name.strip()[:60] or "POS", secret=secrets.token_hex(32), registered_by=user, register=till)
     audit("pos.device_registered", tenant_id=d.tenant_id, actor=user, obj=d, data={"branch": branch.id, "name": d.name})
     return d
 
@@ -119,10 +123,14 @@ def bundle(branch, membership) -> dict:
             "shift_open": _shift_open(branch), **_salon_receipt()}
 
 
+# what a receipt made offline may say about a line; everything else is decided here
+OFFLINE_LINE = {"service_id", "qty", "discount", "staff_id", "product_id", "package_plan_id", "redeem_package_id", "unit_price", "unit_id", "barcode"}
+
+
 def _checkout_in(device, p):
     return sales.CheckoutIn(
-        branch=device.branch, lines=[sales.LineIn(**{k: v for k, v in x.items() if k in sales.LineIn.__dataclass_fields__}) for x in p["lines"]],
-        payments=[sales.PaymentIn(**x) for x in p["payments"]], customer_id=p.get("customer_id"), beneficiary_id=p.get("beneficiary_id"),
+        branch=device.branch, lines=[sales.LineIn(**{k: v for k, v in x.items() if k in OFFLINE_LINE}) for x in p["lines"]],
+        payments=[sales.PaymentIn(**{k: x[k] for k in ("method", "amount", "reference", "method_id") if k in x}) for x in p["payments"]], customer_id=p.get("customer_id"), beneficiary_id=p.get("beneficiary_id"),
         coupon_code=p.get("coupon_code", ""), redeem_points=int(p.get("redeem_points") or 0),
         tip=Decimal(str(p.get("tip") or 0)), tip_staff_id=p.get("tip_staff_id"))
 
@@ -130,7 +138,7 @@ def _checkout_in(device, p):
 def _post(device, sale_payload, at, ref, user, membership):
     """Post the receipt; if a promotion is no longer valid, keep the paid amount as a discount and flag it."""
     expected = money(sale_payload["total"])
-    ctx = sales.OfflineCtx(at=at, ref=ref)
+    ctx = sales.OfflineCtx(at=at, ref=ref, register_id=device.register_id)
     try:
         with transaction.atomic():
             inv = sales.checkout(_checkout_in(device, sale_payload), user=user, membership=membership, offline=ctx)
@@ -169,7 +177,7 @@ def _post(device, sale_payload, at, ref, user, membership):
         for x, share in zip(payable, allocate(extra, gross)):
             x["discount"] = str(money(Decimal(str(x.get("discount") or 0)) + share))
     p["lines"] = lines
-    ctx = sales.OfflineCtx(at=at, ref=ref, flags=[f"promotion_not_honoured:{reason}"])
+    ctx = sales.OfflineCtx(at=at, ref=ref, register_id=device.register_id, flags=[f"promotion_not_honoured:{reason}"])
     with transaction.atomic():
         inv = sales.checkout(_checkout_in(device, p), user=user, membership=membership, offline=ctx)
         if inv.total != expected:

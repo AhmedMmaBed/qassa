@@ -20,3 +20,20 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 * An import has three steps: upload → check (writes nothing) → commit. Up to 500 rows run at once, more run in the background; poll the job.
   Opening stock is all or nothing and needs `accounting.journal.post`.
 * Writes with a money or stock effect take an `Idempotency-Key` header.
+
+## Retail till (phase 3)
+| Area | Path | Feature | Permission |
+|---|---|---|---|
+| Registers | `/pos/registers`, `…/{id}` | `registers` | read `pos.sell`, write `org.manage` |
+| Drawer ↔ safe | `/pos/sessions/{id}/cash` | `retail_pos` | `cash.session.open` |
+| Held sales | `/pos/held`, `…/{id}/{resume or cancel}` | `held_sales` | `pos.sell` |
+| Quotations | `/pos/quotations`, `…/{id}` | `quotations` | `pos.sell` |
+| Exchange | `/pos/invoices/{id}/exchange` | `exchanges` | `pos.return` |
+| Manager approval | `/pos/approvals` | `retail_pos` | the manager's own permission |
+| Emptied carts | `/pos/voids` | `retail_pos` | `pos.sell` |
+| Store credit | `/customers/{id}/store-credit` | `store_credit` | `customers.view` |
+
+* The till sends the chosen register in the `X-Register` header. With several open drawers and no register the answer is `register_required`.
+* An approval is made with the manager's PIN on an enrolled device. It is signed, valid for five minutes, for one permission, one branch and one
+  cashier, and is used up by the sale it allows. A sale that fails gives it back.
+* `cash-sessions/…/report` returns `kind: "X"` while the shift is open and `"Z"` with a number once closed.

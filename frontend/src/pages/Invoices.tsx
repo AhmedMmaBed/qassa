@@ -7,6 +7,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api, ApiError, type Invoice } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { useFeatures } from '../features'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
@@ -20,7 +21,8 @@ const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 
 /** Printable receipt (72 mm), using the design's #receipt / #printArea styles. */
-export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: () => void }) {
+export function Receipt({ invoice: inv, onClose, gift = false }: { invoice: Invoice; onClose: () => void; gift?: boolean }) {
+  const [noPrices, setNoPrices] = useState(false)      // a gift receipt: what and when, not how much
   const salon = useSalonSettings()
   const { t, i18n } = useTranslation()
   const training = useTraining()
@@ -65,9 +67,10 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
     <div id="receipt">
       <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{branch ? nameOf(branch, lang) : ''}</div>{textLines(top)}<div className="cap">{inv.number} · {dt(inv.issued_at, lang)}</div></div>
       <hr />
-      {inv.lines.map((l) => <div className="r" key={l.id}><span>{l.qty > 1 && <bdi>{l.qty}× </bdi>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
-        {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}</span><span className="money">{formatKWD(l.line_total, lang)}</span></div>)}
+      {inv.lines.map((l) => <div className="r" key={l.id}><span>{(l.qty > 1 || l.unit_name) && <><bdi>{l.qty}</bdi>{l.unit_name ? ` ${l.unit_name}` : ''} × </>}{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}
+        {salon.data?.show_staff_on_receipt !== false && l.staff_name_ar && <span className="cap muted"> · {lang === 'en' ? l.staff_name_en : l.staff_name_ar}</span>}</span>{!noPrices && <span className="money">{formatKWD(l.line_total, lang)}</span>}</div>)}
       <hr />
+      {noPrices ? <div className="rc"><b>{t('till.giftReceipt')}</b></div> : <>
       {inv.discount_total !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(inv.discount_total, lang)}</span></div>}
       {inv.points_redeemed > 0 && <div className="r cap muted"><span>{t('inv.pointsUsed')}</span><span><bdi>{inv.points_redeemed}</bdi> {t('pos.pointsUnit')}</span></div>}
       <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(inv.total, lang)}</b></div>
@@ -75,6 +78,8 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
       {sd?.show_payments_on_receipt !== false && inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{methodLabel(p, t, lang)}{p.reference && ` (${p.reference})`}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
       {inv.credit_notes.map((c) => <div className="r" key={`cn${c.id}`}><span>{t('inv.returned')} {c.number}</span><span className="money">-{formatKWD(c.total, lang)}</span></div>)}
       {inv.state.balance !== '0.000' && <div className="r"><b>{t('inv.balance')}</b><b className="money">{formatKWD(inv.state.balance, lang)}</b></div>}
+      </>}
+      {inv.note && <div className="rc cap">{inv.note}</div>}
       <hr />{sd?.show_customer_on_receipt !== false && <div className="rc cap">{inv.beneficiary_name || inv.customer_name}{inv.customer_phone && <> · <bdi>+{inv.customer_phone}</bdi></>}</div>}
       {salon.data?.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{salon.data.commercial_registration}</bdi></div>}
       <div className="rc">{textLines(bottom)}</div>
@@ -86,6 +91,7 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
         {body}
         <div className="row">
           <button type="button" className="btn primary" onClick={() => printReceipt(() => setPrinting(true)).catch(() => undefined)}><Icon name="printer" />{t('inv.print')}</button>
+          {gift && <button type="button" className={`btn ${noPrices ? 'primary' : ''}`} aria-pressed={noPrices} onClick={() => setNoPrices(!noPrices)}><Icon name="star" />{t('till.giftReceipt')}</button>}
           {inv.customer_phone && (waReady.data?.ready && wa !== 'fallback'
             ? <button type="button" className="btn" disabled={wa === 'sending' || wa === 'sent'} onClick={sendWa}><Icon name="whatsapp" />{wa === 'sent' ? t('inv.waSentShort') : t('inv.sendWa')}</button>
             : <a className="btn" target="_blank" rel="noreferrer" href={waHref}><Icon name="whatsapp" />{t('inv.sendWa')}</a>)}
@@ -106,7 +112,7 @@ export function Receipt({ invoice: inv, onClose }: { invoice: Invoice; onClose: 
   )
 }
 
-function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
+export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose: () => void; onExchange?: (inv: Invoice) => void }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
@@ -129,16 +135,17 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
   const knetRef = useSalonSettings().data?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
+  const { has } = useFeatures(q.data?.branch)
   const inv = q.data
   if (!inv) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
-  if (mode === 'receipt') return <Receipt invoice={inv} onClose={() => setMode('view')} />
+  if (mode === 'receipt') return <Receipt invoice={inv} gift={has('retail_pos')} onClose={() => setMode('view')} />
   const retTotal = Object.values(ret).reduce((a, v) => a + safeFils(v), 0n)
   const submit = mode === 'collect'
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
       ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay] } })
     : mode === 'return'
       ? () => credit.save({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, body: {
-        reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: Number(restock[Number(lid)] || 0) })),
+        reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0' })),
         refund: safeFils(refund.amount) > 0n ? refund : null } })
       : undefined
   return (
@@ -155,16 +162,18 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
           <td>{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}{l.returned !== '0' && l.returned !== '0.000' && <> <span className="pill warn">{t('inv.returned')} {formatKWD(l.returned, lang)}</span></>}</td>
           <td><bdi>{l.qty}</bdi></td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.discount, lang)}</td><td className="n money">{formatKWD(l.line_total, lang)}</td>
           {mode === 'return' && <td className="n"><input className="input" dir="ltr" inputMode="decimal" placeholder={left} style={{ width: 100 }} value={ret[l.id] ?? ''} onChange={(e) => setRet({ ...ret, [l.id]: e.target.value })} />
-            {l.kind === 'product' && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} style={{ width: 64 }} value={restock[l.id] ?? ''} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}</td>}
+            {l.kind === 'product' && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} step="any" style={{ width: 64 }} value={restock[l.id] ?? ''} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}</td>}
         </tr> })}</tbody></table></div>
       <div className="list">
         {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}
+        {inv.note && <div className="li"><Icon name="file" /><div className="grow small">{inv.note}</div></div>}
         {inv.credit_notes.map((c) => <div className="li" key={c.id}><Icon name="file" /><div className="grow small">{c.number} · {c.reason}</div><b className="money">-{formatKWD(c.total, lang)}</b></div>)}
       </div>
       {mode === 'view' && <div className="row">
         <button type="button" className="btn" onClick={() => setMode('receipt')}><Icon name="printer" />{t('inv.receipt')}</button>
         {can('pos.sell') && inv.state.balance !== '0.000' && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setMode('collect') }}>{t('inv.collect')}</button>}
         {can('pos.return') && <button type="button" className="btn danger" onClick={() => setMode('return')}><Icon name="undo" />{t('inv.return')}</button>}
+        {onExchange && inv.lines.some((l) => l.kind === 'product') && <button type="button" className="btn" onClick={() => onExchange(inv)}><Icon name="refresh" />{t('till.exchange')}</button>}
         {can('pos.return') && inv.state.balance.startsWith('-') && inv.payments.some((p) => p.method === 'online' && p.direction === 'in') && !onl &&
           <button type="button" className="btn" onClick={() => setOnl({ amount: inv.state.balance.slice(1), reason: '' })}><Icon name="undo" />{t('inv.onlineRefund')}</button>}
       </div>}
@@ -190,8 +199,9 @@ function InvoiceDialog({ id, onClose }: { id: number; onClose: () => void }) {
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
         <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
         <div className="two">
-          <div className="field">{t('inv.refundMethod')}<div className="input" style={{ background: 'var(--surface-2)' }}>{t('pos.m.cash')}</div>
-            <span className="cap muted">{t('inv.refundCashOnly')}</span></div>
+          <div className="field">{t('inv.refundMethod')}{has('store_credit') && inv.customer ? <select className="input" value={refund.method} onChange={(e) => setRefund({ ...refund, method: e.target.value })}>
+            <option value="cash">{t('pos.m.cash')}</option><option value="store">{t('pos.m.store')}</option></select>
+            : <><div className="input" style={{ background: 'var(--surface-2)' }}>{t('pos.m.cash')}</div><span className="cap muted">{t('inv.refundCashOnly')}</span></>}</div>
           <label className="field">{t('inv.refundAmount')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></label>
         </div>
         <div className="small muted">{t('inv.returnHelp')}</div>

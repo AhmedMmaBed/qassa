@@ -8,7 +8,7 @@ from apps.core.money import money
 from apps.core.dates import accounting_date, business_date
 
 METHOD_ROLE = {"cash": "CASH_DRAWER", "knet": "KNET_CLEARING", "transfer": "BANK", "online": "GATEWAY_CLEARING", "deposit": "CUSTOMER_DEPOSITS",
-               "custom": "OTHER_PAYMENTS_CLEARING"}
+               "custom": "OTHER_PAYMENTS_CLEARING", "store": "CUSTOMER_WALLET"}
 
 
 REVENUE_ROLE = {"service": "SERVICE_REVENUE", "product": "PRODUCT_REVENUE", "package": "CONTRACT_LIABILITY_PACKAGES"}

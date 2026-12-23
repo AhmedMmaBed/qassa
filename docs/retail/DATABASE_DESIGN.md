@@ -25,3 +25,16 @@ Resolution: active in the catalogue → granted by plan or agreement → its req
 
 `pos_invoiceline` gained `unit_name`, `unit_factor`, `price_rule`, `components`; `qty` became numeric(12,3).
 `unit_cost` is per base unit: cost of a line = `unit_cost × qty × unit_factor`.
+
+## Phase 3: retail till
+| Table | Purpose | Notable rules |
+|---|---|---|
+| `Register` | a till in a branch | code unique in the branch; counted against the `registers` limit |
+| `CashSession` (extended) | shift | `register`, `z_number`; one open shift per register, and one open shift without a register per branch (the salon rule, unchanged) |
+| `CashMovement` | drawer to safe and back | trigger forbids update and delete; posts nothing to the ledger, only changes the cash expected in the drawer |
+| `HeldSale` | parked cart | reserves no stock; prices are worked out again when resumed |
+| `Quotation` | prices promised until a date | lines frozen; can be sold once |
+| `StoreCreditEntry` | what the shop owes a customer | append only; balance = sum of entries; spending locks the customer row |
+
+`Invoice.note`, `CreditNote.cash_session`, payment method `store`, `PosDevice.register` and `Product.is_favorite` were added.
+All of them are empty for existing salons. Held carts, quotations, movements and credit are erased when training mode ends; registers are kept.

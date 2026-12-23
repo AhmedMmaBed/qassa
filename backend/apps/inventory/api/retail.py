@@ -244,7 +244,7 @@ class RetailProductIn(serializers.ModelSerializer):
         fields = ["sku", "name_ar", "name_en", "names", "type", "kind", "attributes", "category", "brand", "base_unit", "default_supplier",
                   "description_ar", "description_en", "tags", "origin_country", "tax_category", "sale_price", "open_price", "purchase_price",
                   "wholesale_price", "min_price", "max_discount_percent", "reorder_level", "min_stock", "max_stock", "track_serial",
-                  "track_batch", "track_expiry", "warranty_months", "plu", "is_active", "barcodes", "units", "components", "supplier_items"]
+                  "track_batch", "track_expiry", "warranty_months", "plu", "is_favorite", "is_active", "barcodes", "units", "components", "supplier_items"]
         extra_kwargs = {"sale_price": {"min_value": 0}, "wholesale_price": {"min_value": 0}, "min_price": {"min_value": 0}, "purchase_price": {"min_value": 0},
                         "reorder_level": {"min_value": 0}, "min_stock": {"min_value": 0}, "max_stock": {"min_value": 0},
                         "max_discount_percent": {"min_value": 0, "max_value": 100}}
@@ -276,7 +276,7 @@ def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
            "unit_name": p.base_unit.name_ar if p.base_unit_id else "", "unit_name_en": (p.base_unit.name_en or p.base_unit.name_ar) if p.base_unit_id else "",
            "decimals": p.base_unit.decimals if p.base_unit_id else 0, "sale_price": s(p.sale_price), "open_price": p.open_price,
            "is_active": p.is_active, "stocked": p.stocked, "stock": qty_text(sum((lv.qty for lv in levels), Decimal("0"))) if p.stocked else None,
-           "reorder_level": s(p.reorder_level), "image_url": f"/api/v1/public/product-images/{p.image_key}" if p.image_key else "",
+           "is_favorite": p.is_favorite, "reorder_level": s(p.reorder_level), "image_url": f"/api/v1/public/product-images/{p.image_key}" if p.image_key else "",
            "barcodes": [{"id": b.id, "code": b.code, "kind": b.kind, "product_unit": b.product_unit_id, "is_primary": b.is_primary}
                         for b in sorted(p.barcodes.all(), key=lambda b: (not b.is_primary, b.id))],
            "units": [{"id": u.id, "unit": u.unit_id, "name_ar": u.unit.name_ar, "name_en": u.unit.name_en or u.unit.name_ar, "factor": qty_text(u.factor),
@@ -333,6 +333,11 @@ def filter_products(params):
         qs = qs.filter(type=params["type"])
     if params.get("active", "true") in ("true", "false"):
         qs = qs.filter(is_active=params.get("active", "true") == "true")
+    if params.get("favorite") == "true":
+        qs = qs.filter(is_favorite=True)
+    if params.get("till") == "true":          # what a till can put in a cart; models only where their variants can be chosen
+        priced = Q(sale_price__isnull=False) | Q(open_price=True)
+        qs = qs.filter(priced | Q(type="variable") if params.get("models") == "true" else priced & ~Q(type="variable"), kind="retail")
     if params.get("parent", "").isdigit():
         qs = qs.filter(parent_id=params["parent"])
     elif params.get("models") == "true":       # the catalogue screen: variants are shown under their model
@@ -345,7 +350,7 @@ class RetailProductsView(TenantAPIView):
     required_permissions = {"GET": "inventory.view", "POST": EDIT}
 
     @extend_schema(operation_id="retail_products_list", parameters=[OpenApiParameter(n, t) for n, t in (
-        ("q", str), ("category", int), ("brand", int), ("type", str), ("active", bool), ("parent", int), ("models", bool), ("branch_id", int),
+        ("q", str), ("category", int), ("brand", int), ("type", str), ("active", bool), ("parent", int), ("models", bool), ("branch_id", int), ("favorite", bool), ("till", bool),
         ("page", int), ("page_size", int))], responses=dict)
     def get(self, request):
         b = request.query_params.get("branch_id")

@@ -99,6 +99,7 @@ class Product(TenantScopedModel):
     warranty_months = models.PositiveSmallIntegerField(default=0)
     plu = models.CharField(max_length=8, blank=True)          # the item number a scale prints inside its barcode
     image = models.FileField(upload_to="products/", max_length=200, blank=True)
+    is_favorite = models.BooleanField(default=False)        # shown first at the till
     image_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)   # unguessable public address
     updated_at = models.DateTimeField(auto_now=True)
 

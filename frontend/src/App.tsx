@@ -14,8 +14,11 @@ import Customers from './pages/Customers'
 import Invoices from './pages/Invoices'
 import Installments from './pages/Installments'
 import POS from './pages/POS'
+import RetailPOS from './pages/RetailPOS'
+import Quotations from './pages/Quotations'
 import OfflinePOS from './pages/OfflinePOS'
 import OfflineReceipts from './pages/OfflineReceipts'
+import { useRegister } from './register'
 import { OfflineProvider, useOffline } from './offline/OfflineProvider'
 import { OfflineBanner } from './offline/OfflineSetup'
 import JournalEntry from './pages/JournalEntry'
@@ -104,7 +107,10 @@ function Shell({ biz, plat, title, sub, groups, children }: {
 /** The till switches to offline selling by itself when the connection drops (D-013). */
 function TillRoute() {
   const { online } = useOffline()
-  return online ? <POS /> : <OfflinePOS />
+  const { branch } = useBranch()
+  const { has, mode, ready } = useFeatures(branch?.id)
+  if (online && !ready) return null
+  return !online ? <OfflinePOS /> : has('retail_pos') && mode !== 'salon' ? <RetailPOS /> : <POS />
 }
 
 function TrainingBanner() {
@@ -213,6 +219,7 @@ function TenantApp() {
   const membership = m!
   const { company, branch } = useBranch()
   const { has } = useFeatures(company ? undefined : branch?.id)
+  useRegister()      // before the screens below ask anything
   const loc = useLocation()
   const canCo = !!membership.all_branches && can('pos.invoices.view')
   const today = new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
@@ -263,6 +270,7 @@ function TenantApp() {
       { path: '/pos', label: t('nav.pos'), icon: 'cart', show: can('pos.sell') },
       { path: '/bookings', label: t('nav.bookingsShort'), icon: 'calendar', show: can('booking.view') && has('appointments'), badge: waiting },
       { path: '/invoices', label: t('nav.invoices'), icon: 'receipt', show: can('pos.invoices.view') },
+      { path: '/quotations', label: t('till.quotations'), icon: 'file', show: has('quotations') && can('pos.sell') },
       { path: '/installments', label: t('nav.installments'), icon: 'calendar', show: can('pos.invoices.view') },
       { path: '/offline-receipts', label: t('nav.offline'), icon: 'refresh', show: can('pos.invoices.view') },
     ]],
@@ -302,6 +310,7 @@ function TenantApp() {
     <Shell biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups}>
       {blocked ? <Navigate to={home} replace /> : <Routes>
         <Route path="/pos" element={<TillRoute />} />
+        <Route path="/quotations" element={<Quotations />} />
         <Route path="/offline-receipts" element={<OfflineReceipts />} />
         <Route path="/bookings" element={<Bookings />} />
         <Route path="/invoices" element={<Invoices />} />

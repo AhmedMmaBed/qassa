@@ -32,7 +32,7 @@ def shift_report(session: CashSession) -> dict:
         m["in" if p.direction == "in" else "out"] += p.amount
         m["count"] += 1
     window = Q(issued_at__gte=session.opened_at) & (Q(issued_at__lte=session.closed_at) if session.closed_at else Q())
-    returns = CreditNote.objects.filter(window, invoice__branch_id=session.branch_id).aggregate(n=Count("id"), total=Sum("total"))
+    returns = CreditNote.objects.filter(Q(cash_session=session) | (window & Q(cash_session__isnull=True)), invoice__branch_id=session.branch_id).aggregate(n=Count("id"), total=Sum("total"))
     staff = (InvoiceLine.objects.filter(invoice__cash_session=session, staff__isnull=False)
              .values("staff_id", "staff__full_name_ar", "staff__full_name_en")
              .annotate(invoices=Count("invoice", distinct=True), services=Sum("qty"), sales=Sum("line_total"))
@@ -40,6 +40,10 @@ def shift_report(session: CashSession) -> dict:
     detail = _staff_detail(session)
     return {
         "staff_detail": detail,
+        "kind": "X" if session.status == CashSession.Status.OPEN else "Z", "z_number": session.z_number,
+        "register": session.register.name if session.register_id else "",
+        "cash_movements": [{"kind": m.kind, "amount": _s(m.amount), "note": m.note, "by": m.user.full_name or m.user.email, "at": m.created_at.isoformat()}
+                           for m in session.movements.select_related("user")],
         "session_id": session.id, "branch": session.branch.name_ar, "branch_en": session.branch.name_en or session.branch.name_ar,
         "status": session.status, "opened_at": session.opened_at.isoformat(),
         "closed_at": session.closed_at.isoformat() if session.closed_at else None,

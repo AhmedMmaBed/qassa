@@ -12,8 +12,20 @@ MONEY = dict(max_digits=18, decimal_places=3)
 QTY3 = Decimal("0.001")
 
 
+class Register(TenantScopedModel):
+    """A checkout counter with its own drawer. A branch without registers has one drawer, as before."""
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=60)
+    is_active = models.BooleanField(default=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_register_tenant_id"),
+                       models.UniqueConstraint(fields=["branch", "name"], name="uniq_register_name")]
+
+
 class CashSession(TenantScopedModel):
-    """A drawer shift at a branch. One open session per branch; cash cannot be taken or refunded without it."""
+    """A drawer shift. One open session per register (or per branch, when it has none); no cash moves without it."""
     class Status(models.TextChoices):
         OPEN = "open"
         CLOSED = "closed"
@@ -24,6 +36,8 @@ class CashSession(TenantScopedModel):
         APPROVED = "approved"  # approved and posted to CASH_OVER_SHORT
 
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    register = models.ForeignKey(Register, on_delete=models.PROTECT, null=True, blank=True, related_name="sessions")
+    z_number = models.PositiveIntegerField(null=True, blank=True)   # given once, when the shift is closed: the Z report's number
     status = models.CharField(max_length=6, choices=Status.choices, default=Status.OPEN)
     opened_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     opened_at = models.DateTimeField(auto_now_add=True)
@@ -41,9 +55,29 @@ class CashSession(TenantScopedModel):
     class Meta(TenantScopedModel.Meta):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "id"], name="uniq_cashsession_tenant_id"),
-            models.UniqueConstraint(fields=["branch"], condition=Q(status="open"), name="one_open_session_per_branch"),
+            models.UniqueConstraint(fields=["branch"], condition=Q(status="open", register__isnull=True), name="one_open_session_per_branch"),
+            models.UniqueConstraint(fields=["register"], condition=Q(status="open"), name="one_open_session_per_register"),
             models.CheckConstraint(condition=Q(opening_float__gte=0), name="cashsession_float_non_negative"),
         ]
+
+
+class CashMovement(TenantScopedModel):
+    """Notes moved between the drawer and the shop's safe during a shift. Both are the branch's cash, so nothing is posted
+    to the ledger; only what must be in the drawer at the count changes. Money that leaves the shop is an expense."""
+    class Kind(models.TextChoices):
+        DROP = "drop"   # drawer to safe
+        ADD = "add"     # safe to drawer (change)
+
+    session = models.ForeignKey(CashSession, on_delete=models.PROTECT, related_name="movements")
+    kind = models.CharField(max_length=4, choices=Kind.choices)
+    amount = models.DecimalField(**MONEY)
+    note = models.CharField(max_length=200, blank=True)
+    user = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["id"]
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="cashmovement_positive")]
 
 
 class Invoice(TenantScopedModel):
@@ -66,6 +100,7 @@ class Invoice(TenantScopedModel):
     discount_approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     coupon = models.ForeignKey("loyalty.Coupon", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     points_redeemed = models.PositiveIntegerField(default=0)
+    note = models.CharField(max_length=300, blank=True)      # printed on the receipt
     # tip for the staff, collected with the payment; not revenue (§6.3) → TIPS_PAYABLE
     tip = models.DecimalField(**MONEY, default=0)
     tip_staff = models.ForeignKey("staff.StaffMember", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
@@ -132,6 +167,7 @@ class CreditNote(TenantScopedModel):
     business_date = models.DateField()
     issued_at = models.DateTimeField(auto_now_add=True)
     issued_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    cash_session = models.ForeignKey(CashSession, on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # the shift it was made in
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
@@ -180,6 +216,7 @@ class Payment(TenantScopedModel):
         TRANSFER = "transfer"  # bank transfer / link, confirmed manually
         ONLINE = "online"      # KlickPay payment link, confirmed by the gateway (D-017)
         DEPOSIT = "deposit"    # a booking deposit already paid online, applied at checkout
+        STORE = "store"        # the customer's store credit, or goods given back in an exchange
         CUSTOM = "custom"      # one of the salon's own methods (custom_method)
 
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
@@ -215,6 +252,7 @@ class Payment(TenantScopedModel):
 class PosDevice(TenantScopedModel):
     """A browser registered for offline selling. The secret signs every offline receipt (HMAC-SHA256)."""
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    register = models.ForeignKey(Register, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     name = models.CharField(max_length=60)
     secret = models.CharField(max_length=64)
     registered_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
@@ -274,3 +312,63 @@ class Installment(TenantScopedModel):
         ordering = ["seq"]
         constraints = [models.UniqueConstraint(fields=["plan", "seq"], name="uniq_installment_seq"),
                        models.CheckConstraint(condition=Q(amount__gt=0), name="installment_amount_positive")]
+
+
+class StoreCreditEntry(TenantScopedModel):
+    """What the shop owes a customer in goods: one row per change, never edited. The balance is the sum, per legal entity,
+    and it equals the CUSTOMER_WALLET account."""
+    legal_entity = models.ForeignKey("tenancy.LegalEntity", on_delete=models.PROTECT, related_name="+")
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, related_name="store_credit")
+    amount = models.DecimalField(**MONEY)       # + given, - used
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="store_credit_entry")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["id"]
+        constraints = [models.CheckConstraint(condition=~Q(amount=0), name="storecredit_not_zero")]
+
+
+class HeldSale(TenantScopedModel):
+    """A cart put aside at the till. Not a document: prices are worked out again when it comes back."""
+    class Status(models.TextChoices):
+        HELD = "held"
+        RESUMED = "resumed"
+        CANCELLED = "cancelled"
+
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    label = models.CharField(max_length=60, blank=True)
+    cart = models.JSONField()
+    total = models.DecimalField(**MONEY, default=0)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.HELD)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    ended_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+
+class Quotation(TenantScopedModel):
+    """Prices promised to a customer until a date. Selling it charges exactly these prices; it posts nothing before that."""
+    class Status(models.TextChoices):
+        OPEN = "open"
+        SOLD = "sold"
+        CANCELLED = "cancelled"
+
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    number = models.CharField(max_length=24)
+    customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    customer_name = models.CharField(max_length=120, blank=True)     # someone without an account
+    note = models.CharField(max_length=300, blank=True)
+    valid_until = models.DateField()
+    lines = models.JSONField()      # [{product_id, unit_id, name_ar, name_en, unit_name, qty, unit_price, discount, total}]
+    subtotal = models.DecimalField(**MONEY)
+    discount_total = models.DecimalField(**MONEY)
+    total = models.DecimalField(**MONEY)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.OPEN)
+    approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # of a discount over the limit
+    invoice = models.OneToOneField(Invoice, on_delete=models.PROTECT, null=True, blank=True, related_name="quotation")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "number"], name="uniq_quotation_number")]

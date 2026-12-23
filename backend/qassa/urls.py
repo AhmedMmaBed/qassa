@@ -16,6 +16,7 @@ from apps.tenancy.api.public import PublicManifestView, PublicSalonView
 from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
+from apps.pos.api import retail as till
 from apps.inventory.api import retail
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
@@ -200,6 +201,17 @@ urlpatterns = [
     path(api + "users/<int:pk>/resend", usr.UserResendView.as_view()),
     path(api + "roles", usr.RolesView.as_view()),
     path(api + "roles/<int:pk>", usr.RoleDetailView.as_view()),
+    path(api + "pos/registers", till.RegistersView.as_view()),
+    path(api + "pos/registers/<int:pk>", till.RegisterView.as_view()),
+    path(api + "pos/sessions/<int:pk>/cash", till.CashMovesView.as_view()),
+    path(api + "pos/held", till.HeldSalesView.as_view()),
+    path(api + "pos/held/<int:pk>/<str:action>", till.HeldSaleView.as_view()),
+    path(api + "pos/quotations", till.QuotationsView.as_view()),
+    path(api + "pos/quotations/<int:pk>", till.QuotationView.as_view()),
+    path(api + "pos/invoices/<int:pk>/exchange", till.ExchangeView.as_view()),
+    path(api + "pos/approvals", till.ApprovalsView.as_view()),
+    path(api + "pos/voids", till.CartVoidsView.as_view()),
+    path(api + "customers/<int:pk>/store-credit", till.StoreCreditView.as_view()),
     path(api + "retail/categories", retail.CategoriesView.as_view()),
     path(api + "retail/categories/<int:pk>", retail.CategoryView.as_view()),
     path(api + "retail/brands", retail.BrandsView.as_view()),

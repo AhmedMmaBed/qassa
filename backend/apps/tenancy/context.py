@@ -4,6 +4,7 @@ from contextvars import ContextVar
 
 _tenant_id: ContextVar[int | None] = ContextVar("tenant_id", default=None)
 _membership = ContextVar("membership", default=None)
+_register: ContextVar[int | None] = ContextVar("register", default=None)   # the till this request came from (header X-Register)
 
 
 def get_tenant_id() -> int | None:
@@ -12,6 +13,14 @@ def get_tenant_id() -> int | None:
 
 def get_membership():
     return _membership.get()
+
+
+def get_register() -> int | None:
+    return _register.get()
+
+
+def set_register(register_id: int | None):
+    _register.set(register_id)
 
 
 def set_context(tenant_id, membership=None):
@@ -27,6 +36,7 @@ def reset_context(tokens):
 def clear_context():
     _tenant_id.set(None)
     _membership.set(None)
+    _register.set(None)
 
 
 @contextmanager

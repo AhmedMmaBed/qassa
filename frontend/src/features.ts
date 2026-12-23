@@ -14,5 +14,5 @@ export function useFeatures(branchId?: number) {
   })
   // Until it answers (or offline): the company's own list, so menus do not jump.
   const list = q.data?.features ?? membership?.features
-  return { has: (code: string) => (list ? list.includes(code) : false), mode: q.data?.pos_mode ?? 'salon', activity: q.data?.activity ?? null }
+  return { has: (code: string) => (list ? list.includes(code) : false), mode: q.data?.pos_mode ?? 'salon', ready: !q.isPending, activity: q.data?.activity ?? null }
 }

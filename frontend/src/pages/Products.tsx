@@ -23,7 +23,7 @@ export type RProduct = {
 }
 type Full = RProduct & {
   description_ar: string; wholesale_price: string | null; min_price: string | null; max_discount_percent: string | null; min_stock: string | null; max_stock: string | null
-  track_serial: boolean; track_batch: boolean; track_expiry: boolean; warranty_months: number; plu: string; origin_country: string; default_supplier: number | null
+  is_favorite: boolean; track_serial: boolean; track_batch: boolean; track_expiry: boolean; warranty_months: number; plu: string; origin_country: string; default_supplier: number | null
   components: { component: number; name_ar: string; qty: string }[]; variants: RProduct[]
 }
 type Page<T> = { count: number; page: number; page_size: number; results: T[] }
@@ -119,7 +119,7 @@ function ProductLoader({ id, edit, onClose }: { id: number; edit: boolean; onClo
 }
 
 type Form = Record<'name_ar' | 'name_en' | 'sku' | 'type' | 'category' | 'brand' | 'base_unit' | 'sale_price' | 'purchase_price' | 'wholesale_price' | 'min_price' | 'max_discount_percent' | 'reorder_level' | 'max_stock' | 'warranty_months' | 'plu' | 'description_ar', string>
-  & { open_price: boolean; is_active: boolean; track_serial: boolean; track_batch: boolean; track_expiry: boolean }
+  & { open_price: boolean; is_active: boolean; is_favorite: boolean; track_serial: boolean; track_batch: boolean; track_expiry: boolean }
 const NUM = ['category', 'brand', 'base_unit', 'sale_price', 'purchase_price', 'wholesale_price', 'min_price', 'max_discount_percent', 'reorder_level', 'max_stock'] as const
 
 function ProductDialog({ product, edit, onClose }: { product: Full | null; edit: boolean; onClose: () => void }) {
@@ -135,7 +135,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
     name_ar: product?.name_ar ?? '', name_en: product?.name_en ?? '', sku: product?.sku ?? '', type: product?.type ?? 'standard', category: s(product?.category), brand: s(product?.brand),
     base_unit: s(product?.base_unit), sale_price: s(product?.sale_price), purchase_price: s(product?.purchase_price), wholesale_price: s(product?.wholesale_price), min_price: s(product?.min_price),
     max_discount_percent: s(product?.max_discount_percent), reorder_level: s(product?.reorder_level), max_stock: s(product?.max_stock), warranty_months: s(product?.warranty_months || ''), plu: product?.plu ?? '',
-    description_ar: product?.description_ar ?? '', open_price: product?.open_price ?? false, is_active: product?.is_active ?? true,
+    description_ar: product?.description_ar ?? '', open_price: product?.open_price ?? false, is_favorite: product?.is_favorite ?? false, is_active: product?.is_active ?? true,
     track_serial: product?.track_serial ?? false, track_batch: product?.track_batch ?? false, track_expiry: product?.track_expiry ?? false,
   }))
   const [packs, setPacks] = useState(() => (product?.units ?? []).map((u) => ({ unit: String(u.unit), factor: u.factor, price: s(u.price) })))
@@ -152,7 +152,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const types = ['standard', ...(has('weighed_products') ? ['weighted'] : []), ...(has('variants') && !product?.parent ? ['variable'] : []), 'bundle', 'nonstock', 'digital']
   const text = (k: keyof Form, label: string, o: { req?: boolean; ltr?: boolean; num?: boolean; off?: boolean } = {}) =>
     <label className="field">{label}<input className="input" dir={o.ltr || o.num ? 'ltr' : undefined} inputMode={o.num ? 'decimal' : undefined} required={o.req} disabled={!edit || o.off} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} /></label>
-  const flag = (k: 'open_price' | 'is_active' | 'track_serial' | 'track_batch' | 'track_expiry', label: string) =>
+  const flag = (k: 'open_price' | 'is_favorite' | 'is_active' | 'track_serial' | 'track_batch' | 'track_expiry', label: string) =>
     <label className="chk">{label}<input type="checkbox" className="sw" disabled={!edit} checked={f[k]} onChange={(e) => set(k, e.target.checked)} /></label>
 
   const submit = () => {
@@ -213,7 +213,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
         {edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => setComps(comps.filter((_, j) => j !== i))}><Icon name="close" /></button>}</div>)}
       {edit && <ProductSearch onPick={(p) => !comps.some((c) => c.component === p.id) && setComps([...comps, { component: p.id, name: nameOf(p, lang), qty: '1' }])} />}</fieldset>}
 
-    {flag('open_price', t('inv2.openPriceQ'))}
+    {flag('is_favorite', t('till.favorite'))}{flag('open_price', t('inv2.openPriceQ'))}
     {has('serials') && flag('track_serial', t('ret.trackSerial'))}
     {has('batches') && flag('track_batch', t('ret.trackBatch'))}
     {has('expiry') && flag('track_expiry', t('ret.trackExpiry'))}
