@@ -52,8 +52,18 @@ def post_cogs(inv, lines, user):
 
 
 def post_package_redemptions(inv, lines, user):
-    """Sessions used from a package: Dr CONTRACT_LIABILITY_PACKAGES / Cr SERVICE_REVENUE at the value fixed at sale."""
-    value = money(sum((ln.unit_price * ln.qty for ln in lines if ln.redeemed_package_id), Decimal("0")))
+    """Sessions used from a package: Dr CONTRACT_LIABILITY_PACKAGES / Cr SERVICE_REVENUE at the value fixed at sale.
+    The sessions that finish a package release exactly what is left of its price (10.000 / 6 = 1.667 would release 10.002)."""
+    from apps.loyalty.models import CustomerPackage
+    from apps.pos.models import InvoiceLine
+    by_pkg = {}
+    for ln in lines:
+        if ln.redeemed_package_id:
+            by_pkg[ln.redeemed_package_id] = by_pkg.get(ln.redeemed_package_id, Decimal("0")) + ln.unit_price * ln.qty
+    for pkg in CustomerPackage.objects.select_related("sold_on_line").filter(id__in=by_pkg, sessions_left=0):
+        before = sum((x.unit_price * x.qty for x in InvoiceLine.objects.filter(redeemed_package=pkg).exclude(invoice=inv)), Decimal("0"))
+        by_pkg[pkg.id] = max(pkg.sold_on_line.line_total - before, Decimal("0"))
+    value = money(sum(by_pkg.values(), Decimal("0")))
     if value <= 0:
         return None
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=inv_date(inv), user=user, kind="auto",

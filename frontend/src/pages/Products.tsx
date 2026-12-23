@@ -388,7 +388,7 @@ function Lists({ edit }: { edit: boolean }) {
   const { has } = useFeatures()
   const { can } = useAuth()
   const ar: Field = { key: 'name_ar', label: t('common.nameAr'), req: true }, en: Field = { key: 'name_en', label: t('common.nameEn') }
-  return <div style={{ display: 'grid', gap: 18 }}>
+  return <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0,1fr)' }}>
     <SmallList path="categories" qk="r-cats" title={t('ret.categories')} edit={edit} fields={[ar, en, { key: 'parent', label: t('ret.parent'), kind: 'parent' }]} />
     <SmallList path="brands" qk="r-brands" title={t('ret.brands')} edit={edit} fields={[ar, en, { key: 'manufacturer', label: t('ret.manufacturer'), show: true }]} />
     <SmallList path="units" qk="r-units" title={t('ret.units')} edit={edit} standard fields={[{ key: 'code', label: t('ret.code'), req: true, show: true }, ar, en, { key: 'decimals', label: t('ret.decimals'), kind: 'num', show: true }]} />

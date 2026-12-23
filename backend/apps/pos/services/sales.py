@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.audit.services.log import record as audit
@@ -100,7 +100,8 @@ def expected_cash(session: CashSession) -> Decimal:
         return session.payments.filter(method="cash", direction=direction).aggregate(s=Sum("amount"))["s"] or ZERO
     tips_out = session.tip_payouts.filter(method="cash").aggregate(s=Sum("amount"))["s"] or ZERO   # tips handed out of the drawer
     suppliers_out = session.supplier_payments.aggregate(s=Sum("amount"))["s"] or ZERO   # suppliers paid from the drawer
-    return money(session.opening_float + total("in") - total("out") - tips_out - suppliers_out)
+    from apps.accounting.services.finance import drawer_expenses
+    return money(session.opening_float + total("in") - total("out") - tips_out - suppliers_out - drawer_expenses(session))
 
 
 # Kuwaiti dinar notes and coins, largest first (value in KWD)
@@ -200,7 +201,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
                 offline.flags.append("drawer_closed_before_sync")
         pay = Payment.objects.create(branch_id=inv.branch_id, invoice=inv, direction="in", method=p.method, amount=amount,
                                      custom_method=custom, reference=p.reference.strip(), cash_session=session,
-                                     business_date=inv.business_date, received_by=user)
+                                     business_date=inv.business_date if at_checkout else business_date(), received_by=user)
         # checkout: the sale's own date (offline: when it happened); a later collection: today
         ledger.post_payment(pay, inv, user, on=ledger.inv_date(inv) if at_checkout else None)
         created.append(pay)
@@ -213,7 +214,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
     from apps.inventory.models import Product, ProductUnit, StockLevel
     from apps.loyalty.models import CustomerPackage, PackagePlan
     from apps.inventory.services import pricing
-    planned, pricer = [], None
+    planned, pricer, used = [], None, {}   # used: sessions taken from each package by the lines before this one
     for i, ln in enumerate(data.lines):
         if not ln.product_id and (ln.qty < 1 or ln.qty > 50 or ln.qty != ln.qty.to_integral_value()):
             raise DomainError(code="qty_invalid", details={"position": i})
@@ -279,13 +280,16 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None):
                 raise DomainError(code="package_unknown", details={"position": i})
             if pkg.expires_on < today:
                 raise DomainError(code="package_expired", details={"position": i})
-            if pkg.sessions_left < ln.qty:
+            left_now = pkg.sessions_left - used.get(pkg.id, 0)
+            if left_now < ln.qty:
                 raise DomainError(code="package_used_up", details={"position": i})
             # the session is valued at what the customer paid for it; the line itself costs nothing now.
             # The last session takes what is left of the package, so 10.000 / 3 releases 3.333 + 3.333 + 3.334
+            # (several sessions at once: post_package_redemptions releases exactly what is left)
             value = pkg.session_value
-            if pkg.sessions_left == ln.qty:
-                left = money(pkg.sold_on_line.line_total - pkg.session_value * (pkg.sessions_total - pkg.sessions_left))
+            used[pkg.id] = used.get(pkg.id, 0) + ln.qty
+            if left_now == ln.qty:
+                left = money(pkg.sold_on_line.line_total - pkg.session_value * (pkg.sessions_total - left_now))
                 if money(left / ln.qty) * ln.qty == left:
                     value = money(left / ln.qty)
             planned.append(dict(kind="service", service=svc, name_ar=svc.name_ar, name_en=svc.name_en, price=value,
@@ -502,7 +506,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                                                session_value=money(line.line_total / plan.sessions),
                                                expires_on=today + __import__("datetime").timedelta(days=plan.validity_days))
             if "package" in p:
-                CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=p["package"].sessions_left - int(ln.qty))
+                CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=F("sessions_left") - int(ln.qty))
             lines.append(line)
         ledger.post_invoice(inv, lines, user)
         ledger.post_cogs(inv, lines, user)

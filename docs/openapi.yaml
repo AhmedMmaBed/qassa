@@ -2095,6 +2095,213 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/imports:
+    get:
+      operationId: imports_list
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobOut'
+          description: ''
+    post:
+      operationId: v1_imports_create
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: ''
+  /api/v1/imports/{id}:
+    get:
+      operationId: imports_one
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: ''
+    delete:
+      operationId: v1_imports_destroy
+      description: Throw away an upload that was never imported. A finished import
+        stays in the history.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/imports/{id}/check:
+    post:
+      operationId: v1_imports_check_create
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: ''
+  /api/v1/imports/{id}/commit:
+    post:
+      operationId: v1_imports_commit_create
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommitIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommitIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommitIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+          description: ''
+  /api/v1/imports/{id}/errors:
+    get:
+      operationId: v1_imports_errors_retrieve
+      description: Every problem with its row number, as a CSV the shop can fix and
+        upload again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/imports/kinds:
+    get:
+      operationId: v1_imports_kinds_retrieve
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/imports/templates/{kind}:
+    get:
+      operationId: v1_imports_templates_retrieve
+      description: Everyone with a permission one kind needs may open the center;
+        each kind then checks its own.
+      parameters:
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/inventory/adjust:
     post:
       operationId: v1_inventory_adjust_create
@@ -5325,6 +5532,30 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/public/product-images/{key}:
+    get:
+      operationId: v1_public_product_images_retrieve
+      description: The picture behind an address nobody can guess (a random key, changed
+        with every upload). A suspended company's are hidden.
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/public/salon:
     get:
       operationId: v1_public_salon_retrieve
@@ -5451,6 +5682,973 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/retail/barcodes/{id}:
+    delete:
+      operationId: v1_retail_barcodes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/brands:
+    get:
+      operationId: retail_brand_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Brand'
+          description: ''
+    post:
+      operationId: v1_retail_brands_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Brand'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Brand'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Brand'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Brand'
+          description: ''
+  /api/v1/retail/brands/{id}:
+    patch:
+      operationId: v1_retail_brands_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBrand'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBrand'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBrand'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Brand'
+          description: ''
+    delete:
+      operationId: v1_retail_brands_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/categories:
+    get:
+      operationId: retail_category_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    post:
+      operationId: v1_retail_categories_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCategory'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCategory'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCategory'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+  /api/v1/retail/categories/{id}:
+    patch:
+      operationId: v1_retail_categories_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategory'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategory'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductCategory'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+          description: ''
+    delete:
+      operationId: v1_retail_categories_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/customer-groups:
+    get:
+      operationId: retail_group_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+          description: ''
+    post:
+      operationId: v1_retail_customer_groups_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Group'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Group'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Group'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+          description: ''
+  /api/v1/retail/customer-groups/{id}:
+    patch:
+      operationId: v1_retail_customer_groups_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGroup'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGroup'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGroup'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+          description: ''
+    delete:
+      operationId: v1_retail_customer_groups_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/price-lists:
+    get:
+      operationId: retail_price_lists
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PriceList'
+          description: ''
+    post:
+      operationId: v1_retail_price_lists_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceList'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PriceList'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PriceList'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceList'
+          description: ''
+  /api/v1/retail/price-lists/{id}:
+    get:
+      operationId: retail_price_list_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_retail_price_lists_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPriceList'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPriceList'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPriceList'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_retail_price_lists_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/prices/bulk:
+    post:
+      operationId: v1_retail_prices_bulk_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkPriceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkPriceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkPriceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/prices/check:
+    get:
+      operationId: v1_retail_prices_check_retrieve
+      description: Why does it cost this? The price for a product here and now, for
+        a quantity, unit, customer and day.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: customer_id
+        schema:
+          type: integer
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: qty
+        schema:
+          type: string
+      - in: query
+        name: unit_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/products:
+    get:
+      operationId: retail_products_list
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: boolean
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: brand
+        schema:
+          type: integer
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: models
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: parent
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: type
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_retail_products_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailProductIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RetailProductIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RetailProductIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/products/{id}:
+    get:
+      operationId: retail_products_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_retail_products_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRetailProductIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRetailProductIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRetailProductIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/products/{id}/barcodes:
+    post:
+      operationId: v1_retail_products_barcodes_create
+      description: Add a barcode, or leave the code empty to have the shop's own made.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BarcodeAddIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BarcodeAddIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BarcodeAddIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/products/{id}/image:
+    post:
+      operationId: v1_retail_products_image_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_retail_products_image_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/products/{id}/prices:
+    get:
+      operationId: v1_retail_products_prices_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/products/{id}/variants:
+    post:
+      operationId: v1_retail_products_variants_create
+      description: Make every combination of size, colour… at once. Existing ones
+        stay as they are.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantsIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VariantsIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VariantsIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/reorder:
+    get:
+      operationId: v1_retail_reorder_retrieve
+      description: Products at or under their reorder level, for the company or one
+        branch.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/scale-formats:
+    get:
+      operationId: retail_scaleformat_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScaleFormat'
+          description: ''
+    post:
+      operationId: v1_retail_scale_formats_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScaleFormat'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScaleFormat'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScaleFormat'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScaleFormat'
+          description: ''
+  /api/v1/retail/scale-formats/{id}:
+    patch:
+      operationId: v1_retail_scale_formats_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedScaleFormat'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedScaleFormat'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedScaleFormat'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScaleFormat'
+          description: ''
+    delete:
+      operationId: v1_retail_scale_formats_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/scan:
+    get:
+      operationId: v1_retail_scan_retrieve
+      description: 'One indexed lookup: what is this code, what does it cost here,
+        how much is left.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: customer_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/retail/units:
+    get:
+      operationId: retail_unit_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Unit'
+          description: ''
+    post:
+      operationId: v1_retail_units_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Unit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Unit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Unit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+          description: ''
+  /api/v1/retail/units/{id}:
+    patch:
+      operationId: v1_retail_units_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUnit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUnit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUnit'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+          description: ''
+    delete:
+      operationId: v1_retail_units_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/retail/units/standard:
+    post:
+      operationId: v1_retail_units_standard_create
+      description: Add the usual units (piece, carton, kilo…) that are not there yet.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Unit'
           description: ''
   /api/v1/roles:
     get:
@@ -6191,7 +7389,7 @@ components:
           type: string
           maxLength: 150
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/AccountTypeEnum'
         parent:
           type: integer
           nullable: true
@@ -6226,6 +7424,20 @@ components:
         * `needs_changes` - Needs Changes
         * `active` - Active
         * `suspended` - Suspended
+    AccountTypeEnum:
+      enum:
+      - asset
+      - liability
+      - equity
+      - revenue
+      - expense
+      type: string
+      description: |-
+        * `asset` - Asset
+        * `liability` - Liability
+        * `equity` - Equity
+        * `revenue` - Revenue
+        * `expense` - Expense
     ActionEnum:
       enum:
       - pay
@@ -6509,6 +7721,57 @@ components:
       description: |-
         * `bank` - bank
         * `payable` - payable
+    BarcodeAddIn:
+      type: object
+      properties:
+        code:
+          type: string
+          default: ''
+          maxLength: 64
+        kind:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BarcodeKindEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        product_unit:
+          type: integer
+          nullable: true
+        primary:
+          type: boolean
+          default: false
+    BarcodeIn:
+      type: object
+      properties:
+        code:
+          type: string
+          default: ''
+          maxLength: 64
+        kind:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BarcodeKindEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        unit_id:
+          type: integer
+          nullable: true
+    BarcodeKindEnum:
+      enum:
+      - ean13
+      - ean8
+      - upca
+      - code128
+      - code39
+      - qr
+      - internal
+      type: string
+      description: |-
+        * `ean13` - Ean13
+        * `ean8` - Ean8
+        * `upca` - Upca
+        * `code128` - Code128
+        * `code39` - Code39
+        * `qr` - Qr
+        * `internal` - Internal
     BaseCurrencyEnum:
       enum:
       - KWD
@@ -6755,6 +8018,61 @@ components:
       - id
       - legal_entity
       - name_ar
+    Brand:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        manufacturer:
+          type: string
+          maxLength: 120
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name_ar
+    BulkPriceIn:
+      type: object
+      properties:
+        product_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 5000
+        category:
+          type: integer
+          nullable: true
+        brand:
+          type: integer
+          nullable: true
+        field:
+          allOf:
+          - $ref: '#/components/schemas/FieldEnum'
+          default: sale_price
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,3})?$
+          default: '0.005'
+        apply:
+          type: boolean
+          default: false
+      required:
+      - mode
+      - value
     BusinessTypeEnum:
       enum:
       - kids
@@ -6828,6 +8146,23 @@ components:
       description: |-
         * `knet` - knet
         * `gateway` - gateway
+    CheckIn:
+      type: object
+      properties:
+        mapping:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+        update_existing:
+          type: boolean
+          default: false
+        allow_repeat:
+          type: boolean
+          default: false
+        branch_id:
+          type: integer
+          nullable: true
     CheckoutIn:
       type: object
       properties:
@@ -6916,6 +8251,24 @@ components:
             $ref: '#/components/schemas/SalePaymentIn'
       required:
       - payments
+    CommitIn:
+      type: object
+      properties:
+        skip_errors:
+          type: boolean
+          default: false
+    ComponentIn:
+      type: object
+      properties:
+        component:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+      required:
+      - component
+      - qty
     Coupon:
       type: object
       properties:
@@ -7055,6 +8408,9 @@ components:
           type: boolean
           writeOnly: true
           default: true
+        group:
+          type: integer
+          nullable: true
       required:
       - beneficiaries
       - created_at
@@ -7387,6 +8743,16 @@ components:
       - name_ar
       - name_en
       - regulated
+    FieldEnum:
+      enum:
+      - sale_price
+      - wholesale_price
+      - min_price
+      type: string
+      description: |-
+        * `sale_price` - sale_price
+        * `wholesale_price` - wholesale_price
+        * `min_price` - min_price
     ForgotIn:
       type: object
       properties:
@@ -7562,6 +8928,33 @@ components:
       - supplier
       - supplier_name
       - total
+    Group:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        wholesale:
+          type: boolean
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name_ar
+    HoldsEnum:
+      enum:
+      - weight
+      - price
+      type: string
+      description: |-
+        * `weight` - Weight
+        * `price` - Price
     HourIn:
       type: object
       properties:
@@ -7729,7 +9122,14 @@ components:
         name_en:
           type: string
         qty:
-          type: integer
+          type: number
+          format: double
+          readOnly: true
+        quantity:
+          type: string
+          readOnly: true
+        unit_name:
+          type: string
         unit_price:
           type: string
           format: decimal
@@ -7760,12 +9160,14 @@ components:
       - name_en
       - product_id
       - qty
+      - quantity
       - redeemed_package_id
       - returned
       - service_id
       - staff_id
       - staff_name_ar
       - staff_name_en
+      - unit_name
       - unit_price
     InvoiceOut:
       type: object
@@ -7878,6 +9280,79 @@ components:
       required:
       - service_id
       - staff_id
+    JobOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          type: string
+          maxLength: 20
+        filename:
+          type: string
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/JobOutStatusEnum'
+        headers: {}
+        row_count:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        mapping: {}
+        options: {}
+        progress:
+          type: integer
+          readOnly: true
+        result: {}
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        sample:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+          readOnly: true
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - created_by
+      - errors
+      - filename
+      - id
+      - kind
+      - progress
+      - sample
+    JobOutStatusEnum:
+      enum:
+      - uploaded
+      - checking
+      - checked
+      - running
+      - done
+      - failed
+      type: string
+      description: |-
+        * `uploaded` - Uploaded
+        * `checking` - Checking
+        * `checked` - Checked
+        * `running` - Running
+        * `done` - Done
+        * `failed` - Failed
     LangEnum:
       enum:
       - ar
@@ -8362,6 +9837,16 @@ components:
       required:
       - sent
       - to
+    ModeEnum:
+      enum:
+      - set
+      - percent
+      - amount
+      type: string
+      description: |-
+        * `set` - set
+        * `percent` - percent
+        * `amount` - amount
     NewProductIn:
       type: object
       properties:
@@ -8391,6 +9876,9 @@ components:
       description: |-
         * `retail` - retail
         * `supply` - supply
+    NullEnum:
+      enum:
+      - null
     OpenIn:
       type: object
       properties:
@@ -8633,6 +10121,23 @@ components:
           type: boolean
         is_active:
           type: boolean
+    PatchedBrand:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        manufacturer:
+          type: string
+          maxLength: 120
+        is_active:
+          type: boolean
     PatchedCoupon:
       type: object
       properties:
@@ -8710,6 +10215,9 @@ components:
           type: boolean
           writeOnly: true
           default: true
+        group:
+          type: integer
+          nullable: true
     PatchedDepositIn:
       type: object
       properties:
@@ -8789,6 +10297,22 @@ components:
         reason:
           type: string
           maxLength: 300
+    PatchedGroup:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        wholesale:
+          type: boolean
+        is_active:
+          type: boolean
     PatchedIndustry:
       type: object
       properties:
@@ -9051,6 +10575,43 @@ components:
         klickpay_officer_whatsapp:
           type: string
           maxLength: 20
+    PatchedPriceList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        branch:
+          type: integer
+          nullable: true
+        customer_group:
+          type: integer
+          nullable: true
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        valid_from:
+          type: string
+          format: date
+          nullable: true
+        valid_to:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceListItemIn'
+          writeOnly: true
+        item_count:
+          type: integer
+          readOnly: true
     PatchedProduct:
       type: object
       properties:
@@ -9086,6 +10647,27 @@ components:
           description: Quantity (and average cost for people allowed to see costs)
             at the requested branch.
           readOnly: true
+    PatchedProductCategory:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        parent:
+          type: integer
+          nullable: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        sort:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
     PatchedProgram:
       type: object
       properties:
@@ -9125,6 +10707,133 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ItemIn'
+    PatchedRetailProductIn:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 40
+        name_ar:
+          type: string
+          maxLength: 120
+        name_en:
+          type: string
+          maxLength: 120
+        names:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 120
+        type:
+          $ref: '#/components/schemas/RetailProductInTypeEnum'
+        kind:
+          $ref: '#/components/schemas/ProductKindEnum'
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 60
+        category:
+          type: integer
+          nullable: true
+        brand:
+          type: integer
+          nullable: true
+        base_unit:
+          type: integer
+          nullable: true
+        default_supplier:
+          type: integer
+          nullable: true
+        description_ar:
+          type: string
+        description_en:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 30
+        origin_country:
+          type: string
+          maxLength: 2
+        tax_category:
+          type: string
+          maxLength: 20
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        open_price:
+          type: boolean
+        purchase_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+          nullable: true
+        wholesale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        min_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        max_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        min_stock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        max_stock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        track_serial:
+          type: boolean
+        track_batch:
+          type: boolean
+        track_expiry:
+          type: boolean
+        warranty_months:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        plu:
+          type: string
+          maxLength: 8
+        is_active:
+          type: boolean
+        barcodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BarcodeIn'
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitRowIn'
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentIn'
+        supplier_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierItemIn'
     PatchedRoleIn:
       type: object
       properties:
@@ -9174,6 +10883,31 @@ components:
         phone_country_code:
           type: string
           pattern: ^[1-9]\d{0,3}$
+    PatchedScaleFormat:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        prefix:
+          type: string
+          maxLength: 3
+        item_digits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        holds:
+          $ref: '#/components/schemas/HoldsEnum'
+        value_digits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        value_decimals:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
     PatchedService:
       type: object
       properties:
@@ -9322,6 +11056,27 @@ components:
         reason:
           type: string
           maxLength: 300
+    PatchedUnit:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 12
+        name_ar:
+          type: string
+          maxLength: 40
+        name_en:
+          type: string
+          maxLength: 40
+        decimals:
+          type: integer
+          maximum: 3
+          minimum: 0
+        is_active:
+          type: boolean
     PayEnum:
       enum:
       - later
@@ -9639,6 +11394,86 @@ components:
           format: date
       required:
       - price
+    PriceList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        branch:
+          type: integer
+          nullable: true
+        customer_group:
+          type: integer
+          nullable: true
+        priority:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        valid_from:
+          type: string
+          format: date
+          nullable: true
+        valid_to:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceListItemIn'
+          writeOnly: true
+        item_count:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - item_count
+      - name
+    PriceListItemIn:
+      type: object
+      properties:
+        product:
+          type: integer
+          nullable: true
+        category:
+          type: integer
+          nullable: true
+        product_unit:
+          type: integer
+          nullable: true
+        min_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          default: '0.000'
+        method:
+          allOf:
+          - $ref: '#/components/schemas/PriceListItemInMethodEnum'
+          default: fixed
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+      required:
+      - value
+    PriceListItemInMethodEnum:
+      enum:
+      - fixed
+      - percent
+      - markup
+      - margin
+      type: string
+      description: |-
+        * `fixed` - Fixed
+        * `percent` - Percent
+        * `markup` - Markup
+        * `margin` - Margin
     PriorityEnum:
       enum:
       - low
@@ -9689,6 +11524,30 @@ components:
       - name_ar
       - sku
       - stock
+    ProductCategory:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        parent:
+          type: integer
+          nullable: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        sort:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name_ar
     ProductKindEnum:
       enum:
       - retail
@@ -9950,6 +11809,151 @@ components:
           maxLength: 5000
         status:
           $ref: '#/components/schemas/TicketStatusEnum'
+    RetailProductIn:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 40
+        name_ar:
+          type: string
+          maxLength: 120
+        name_en:
+          type: string
+          maxLength: 120
+        names:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 120
+        type:
+          $ref: '#/components/schemas/RetailProductInTypeEnum'
+        kind:
+          $ref: '#/components/schemas/ProductKindEnum'
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 60
+        category:
+          type: integer
+          nullable: true
+        brand:
+          type: integer
+          nullable: true
+        base_unit:
+          type: integer
+          nullable: true
+        default_supplier:
+          type: integer
+          nullable: true
+        description_ar:
+          type: string
+        description_en:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 30
+        origin_country:
+          type: string
+          maxLength: 2
+        tax_category:
+          type: string
+          maxLength: 20
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        open_price:
+          type: boolean
+        purchase_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+          nullable: true
+        wholesale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        min_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        max_discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        min_stock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        max_stock:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        track_serial:
+          type: boolean
+        track_batch:
+          type: boolean
+        track_expiry:
+          type: boolean
+        warranty_months:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        plu:
+          type: string
+          maxLength: 8
+        is_active:
+          type: boolean
+        barcodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BarcodeIn'
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitRowIn'
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentIn'
+        supplier_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierItemIn'
+      required:
+      - name_ar
+    RetailProductInTypeEnum:
+      enum:
+      - standard
+      - variable
+      - weighted
+      - bundle
+      - nonstock
+      - digital
+      type: string
+      description: |-
+        * `standard` - Standard
+        * `variable` - Variable
+        * `weighted` - Weighted
+        * `bundle` - Bundle
+        * `nonstock` - Nonstock
+        * `digital` - Digital
     ReturnLineIn:
       type: object
       properties:
@@ -9960,9 +11964,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         restock_qty:
-          type: integer
-          minimum: 0
-          default: 0
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          default: '0.000'
       required:
       - amount
       - invoice_line_id
@@ -10021,10 +12026,17 @@ components:
           type: integer
           nullable: true
         qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          default: '1.000'
+        unit_id:
           type: integer
-          maximum: 50
-          minimum: 1
-          default: 1
+          nullable: true
+        barcode:
+          type: string
+          default: ''
+          maxLength: 64
         discount:
           type: string
           format: decimal
@@ -10105,6 +12117,34 @@ components:
           pattern: ^[1-9]\d{0,3}$
       required:
       - training
+    ScaleFormat:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        prefix:
+          type: string
+          maxLength: 3
+        item_digits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        holds:
+          $ref: '#/components/schemas/HoldsEnum'
+        value_digits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        value_decimals:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - id
+      - prefix
     ScanIn:
       type: object
       properties:
@@ -10532,6 +12572,22 @@ components:
       required:
       - id
       - name
+    SupplierItemIn:
+      type: object
+      properties:
+        supplier:
+          type: integer
+        code:
+          type: string
+          default: ''
+          maxLength: 60
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - supplier
     SupportIn:
       type: object
       properties:
@@ -10885,20 +12941,54 @@ components:
             additionalProperties: {}
       required:
       - devices
-    TypeEnum:
-      enum:
-      - asset
-      - liability
-      - equity
-      - revenue
-      - expense
-      type: string
-      description: |-
-        * `asset` - Asset
-        * `liability` - Liability
-        * `equity` - Equity
-        * `revenue` - Revenue
-        * `expense` - Expense
+    Unit:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 12
+        name_ar:
+          type: string
+          maxLength: 40
+        name_en:
+          type: string
+          maxLength: 40
+        decimals:
+          type: integer
+          maximum: 3
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - code
+      - id
+      - name_ar
+    UnitRowIn:
+      type: object
+      properties:
+        unit:
+          type: integer
+        factor:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        for_sale:
+          type: boolean
+          default: true
+        for_purchase:
+          type: boolean
+          default: true
+      required:
+      - factor
+      - unit
     VarianceStatusEnum:
       enum:
       - none
@@ -10909,6 +12999,27 @@ components:
         * `none` - None
         * `pending` - Pending
         * `approved` - Approved
+    VariantsIn:
+      type: object
+      properties:
+        axes:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              maxLength: 40
+            maxItems: 60
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        with_barcodes:
+          type: boolean
+          default: false
+      required:
+      - axes
     VerifyIn:
       type: object
       properties:

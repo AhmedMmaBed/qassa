@@ -49,10 +49,11 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
         for p, qty, cost, line_total in planned:
             GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total)
             stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user)
-        post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
-                   source_type="inventory.grn", source_id=str(grn.id), event_type="goods.received", memo=f"{grn.number} {supplier.name}",
-                   lines=[*[Line(role, debit=v, branch_id=branch.id) for role, v in by_role.items() if v > 0],
-                          Line("GRNI", credit=money(total), branch_id=branch.id)])
+        if grn.total > 0:   # free goods (samples, bonus) are counted on the shelf at no value: nothing to post
+            post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
+                       source_type="inventory.grn", source_id=str(grn.id), event_type="goods.received", memo=f"{grn.number} {supplier.name}",
+                       lines=[*[Line(role, debit=v, branch_id=branch.id) for role, v in by_role.items() if v > 0],
+                              Line("GRNI", credit=money(total), branch_id=branch.id)])
         audit("inventory.goods_received", tenant_id=branch.tenant_id, actor=user, obj=grn, data={"total": str(grn.total)})
     return grn
 
@@ -67,11 +68,17 @@ def bill_difference_split(receipt: GoodsReceipt, diff: Decimal) -> list[dict]:
     from apps.core.money import allocate
     from apps.inventory.models import StockLevel
     lines = list(receipt.lines.select_related("product"))
-    shares = allocate(diff, [ln.line_total for ln in lines]) if diff else [Decimal("0")] * len(lines)
+    # goods received free and billed after all: shared by quantity, there is no value to go by
+    weights = [ln.line_total if receipt.total > 0 else ln.qty for ln in lines]
+    levels = {lvl.product_id: lvl for lvl in StockLevel.objects.filter(branch_id=receipt.branch_id, product_id__in=[ln.product_id for ln in lines])}
+    shelf = {pid: max(lvl.qty, Decimal("0")) for pid, lvl in levels.items()}   # the same product on two lines shares one shelf
+    shares = allocate(diff, weights) if diff else [Decimal("0")] * len(lines)
     out = []
     for ln, share in zip(lines, shares):
-        lvl = StockLevel.objects.filter(branch_id=receipt.branch_id, product_id=ln.product_id).first()
-        on_hand = min(max(lvl.qty if lvl else Decimal("0"), Decimal("0")), ln.qty)
+        lvl = levels.get(ln.product_id)
+        on_hand = min(shelf.get(ln.product_id, Decimal("0")), ln.qty)
+        if lvl:
+            shelf[ln.product_id] -= on_hand
         to_stock = money(share * on_hand / ln.qty) if ln.qty else Decimal("0")
         out.append({"product": ln.product, "level": lvl, "on_hand": on_hand, "to_stock": to_stock, "to_cost": money(share - to_stock)})
     return out
@@ -94,7 +101,7 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
         bill = SupplierBill.objects.create(receipt=receipt, supplier_ref=supplier_ref.strip(), amount=amount,
                                            bill_date=bill_date or accounting_date(), due_date=due_date, created_by=user)
         br = receipt.branch_id
-        lines = [Line("GRNI", debit=receipt.total, branch_id=br)]
+        lines = [Line("GRNI", debit=receipt.total, branch_id=br)] if receipt.total > 0 else []
         for part in bill_difference_split(receipt, diff) if diff else []:
             kind = part["product"].kind
             for role, v in ((INV_ROLE[kind], part["to_stock"]), (COST_ROLE[kind], part["to_cost"])):
@@ -105,10 +112,12 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
                 lvl = part["level"]
                 lvl.avg_cost = (lvl.qty * lvl.avg_cost + part["to_stock"]) / lvl.qty
                 lvl.save(update_fields=["avg_cost"])
-        lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=br))
-        post_entry(legal_entity_id=receipt.branch.legal_entity_id, entry_date=bill.bill_date, user=user, kind="auto",
-                   branch_id=br, source_type="inventory.bill", source_id=str(bill.id), event_type="bill.recorded",
-                   memo=f"{receipt.supplier.name} {bill.supplier_ref}" + (f" — difference {diff}: {note.strip()}" if diff else ""), lines=lines)
+        if amount > 0:
+            lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=br))
+        if lines:
+            post_entry(legal_entity_id=receipt.branch.legal_entity_id, entry_date=bill.bill_date, user=user, kind="auto",
+                       branch_id=br, source_type="inventory.bill", source_id=str(bill.id), event_type="bill.recorded",
+                       memo=f"{receipt.supplier.name} {bill.supplier_ref}" + (f" — difference {diff}: {note.strip()}" if diff else ""), lines=lines)
         if diff:
             audit("inventory.bill_difference", tenant_id=receipt.tenant_id, actor=user, obj=bill, reason=note.strip(),
                   data={"received": str(receipt.total), "billed": str(amount), "difference": str(diff)})
@@ -187,7 +196,7 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
         session = None
         if method == "cash":
             session = open_session_for(br.id) or _raise("no_open_session")
-        pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=business_date(), method=method, cash_session=session,
+        pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=accounting_date(), method=method, cash_session=session,
                                              reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=pay.paid_on, user=user, kind="auto", branch_id=br.id,
                    source_type="inventory.supplier_payment", source_id=str(pay.id), event_type="supplier.paid",
