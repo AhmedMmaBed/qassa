@@ -31,8 +31,17 @@ def ensure_plans():
                                                             max_branches=br, max_staff=st, sort=sort))
 
 
+def ensure_catalogue():
+    """Industries, activities and features come from a data migration too."""
+    from django.apps import apps
+
+    from apps.features import catalogue
+    catalogue.sync(lambda name: apps.get_model("features", name))
+
+
 def make_company(name, email, btype="kids", training=False):
     ensure_plans()
+    ensure_catalogue()
     t = onboard_tenant(OnboardingSpec(
         tenant_name=name, owner_email=email, owner_name="Owner", legal_name_ar=name, legal_name_en=name,
         business_type=btype, owner_password="Owner-Pass-2026!", plan_code="pro", training=training,

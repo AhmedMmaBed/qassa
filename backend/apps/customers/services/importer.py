@@ -60,7 +60,7 @@ def run(upload, *, commit: bool) -> dict:
                 created += 1
             elif phone not in seen:
                 updated += 1
-            seen[phone] = c
+            seen[phone] = c = c.current
             child = r.get("child", "")[:120]
             if child and r.get("name"):
                 exists = c.pk and Beneficiary.objects.filter(customer=c, full_name=child).exists()

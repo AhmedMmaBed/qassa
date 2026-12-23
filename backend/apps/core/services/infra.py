@@ -2,14 +2,16 @@
 import hashlib
 import json
 import logging
+import random
+import time
 from datetime import timedelta
 from functools import wraps
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
 from rest_framework.response import Response
 
-from apps.core.errors import ConflictError, DomainError
+from apps.core.errors import ConflictError, DomainError, is_deadlock
 from apps.core.models import IdempotencyRecord, NumberSequence, OutboxEvent
 
 log = logging.getLogger(__name__)
@@ -26,6 +28,12 @@ def next_number(tenant_id: int, scope: str) -> int:
     seq.next_value = value + 1
     seq.save(update_fields=["next_value"])
     return value
+
+
+def lock_number(tenant_id: int, scope: str) -> None:
+    """Take the lock next_number will need, without taking a number."""
+    NumberSequence.objects.get_or_create(tenant_id=tenant_id, scope=scope)
+    NumberSequence.objects.select_for_update().get(tenant_id=tenant_id, scope=scope)
 
 
 # ---------- outbox ----------
@@ -82,6 +90,18 @@ def process_outbox(batch_size=50) -> int:
 
 
 # ---------- idempotency ----------
+def again_after_deadlock(fn, tries=3):
+    """Run `fn` (which opens its own transaction) once more when the database stopped it to break a deadlock. The locks are taken
+    in one agreed order (docs/retail/ARCHITECTURE.md); this is for what is left."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return fn()
+        except OperationalError as e:
+            if not left or not is_deadlock(e) or connection.in_atomic_block:
+                raise
+            time.sleep(random.uniform(0.02, 0.15))
+
+
 def _hash_request(request) -> str:
     body = request.data if hasattr(request, "data") else {}
     canon = json.dumps(body, sort_keys=True, default=str, ensure_ascii=False)
@@ -116,7 +136,7 @@ def idempotent(view_method):
             resp["Idempotent-Replay"] = "true"
             return resp
         try:
-            response = view_method(self, request, *args, **kwargs)
+            response = again_after_deadlock(lambda: view_method(self, request, *args, **kwargs))
         except Exception:
             rec.delete()  # allow a clean retry after a failure
             raise

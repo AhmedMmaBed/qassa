@@ -25,7 +25,7 @@ from apps.core.services.infra import next_number
 
 ZERO = Decimal("0.000")
 # The posting rules in docs/ACCOUNTING_REVIEW.md, stamped on every entry. Change it whenever a rule changes how an event is posted.
-POLICY_VERSION = "2026-12"
+POLICY_VERSION = "2026-12.2"
 
 
 @dataclass

@@ -132,7 +132,7 @@ def _resolve_customer(customer_id, phone, full_name):
     c = Customer.objects.filter(phone=ph).first()
     if c is None:
         c = Customer.objects.create(full_name=(full_name or "").strip() or ph, phone=ph)
-    return c
+    return c.current
 
 
 def _enroll(program, customer):
@@ -234,7 +234,7 @@ class PublicJoinView(PublicView):
             if c is None:
                 c = Customer.objects.create(full_name=v["full_name"].strip(), phone=v["phone"],
                                             email=v.get("email", ""), marketing_opt_in=bool(v.get("marketing_opt_in")))
-            m, _created = _enroll(program, c)
+            m, _created = _enroll(program, c.current)
             return Response({"token": m.token, "number": m.number, "program": program.name_ar,
                              "merchant": tenant.name}, status=status.HTTP_201_CREATED)
 

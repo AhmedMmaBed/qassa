@@ -8,10 +8,10 @@ from apps.core.money import money
 from apps.core.dates import accounting_date, business_date
 
 METHOD_ROLE = {"cash": "CASH_DRAWER", "knet": "KNET_CLEARING", "transfer": "BANK", "online": "GATEWAY_CLEARING", "deposit": "CUSTOMER_DEPOSITS",
-               "custom": "OTHER_PAYMENTS_CLEARING"}
+               "custom": "OTHER_PAYMENTS_CLEARING", "store": "CUSTOMER_WALLET", "gift": "GIFT_CARDS"}
 
 
-REVENUE_ROLE = {"service": "SERVICE_REVENUE", "product": "PRODUCT_REVENUE", "package": "CONTRACT_LIABILITY_PACKAGES"}
+REVENUE_ROLE = {"service": "SERVICE_REVENUE", "product": "PRODUCT_REVENUE", "package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}
 
 
 def inv_date(inv):
@@ -29,10 +29,11 @@ def _by_role(pairs):
 
 def post_invoice(inv, lines, user):
     """Dr AR_CUSTOMERS / Cr revenue by line kind (services, products) — or the package liability for packages sold
-    (§6.2 ex. 5: collection is not revenue). Net of discounts (§6.3)."""
+    (§6.2 ex. 5: collection is not revenue),
+    and the gift card liability for gift cards sold. Net of discounts (§6.3). Sales tax inside the lines goes to TAX_OUTPUT."""
     if inv.total == 0:
         return None
-    credits = _by_role((REVENUE_ROLE[ln.kind], ln.line_total) for ln in lines)
+    credits = _by_role([*((REVENUE_ROLE[ln.kind], ln.line_total - ln.tax) for ln in lines), ("TAX_OUTPUT", inv.tax_total)])
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=inv_date(inv), user=user, kind="auto",
                       branch_id=inv.branch_id, source_type="pos.invoice", source_id=str(inv.id), event_type="invoice.issued",
                       memo=f"Invoice {inv.number}",
@@ -40,9 +41,9 @@ def post_invoice(inv, lines, user):
                              *[Line(role, credit=v, branch_id=inv.branch_id, description=inv.number) for role, v in credits.items()]])
 
 
-def post_cogs(inv, lines, user):
-    """Products sold: Dr COGS_PRODUCTS / Cr INVENTORY_RETAIL at the average cost taken from the stock move (§6.2 ex. 2)."""
-    cost = money(sum((ln.unit_cost * ln.qty for ln in lines if ln.kind == "product"), Decimal("0")))
+def post_cogs(inv, cost, user):
+    """Products sold: Dr COGS_PRODUCTS / Cr INVENTORY_RETAIL at what the stock moves took out of stock (§6.2 ex. 2)."""
+    cost = money(cost)
     if cost <= 0:
         return None
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=inv_date(inv), user=user, kind="auto",
@@ -116,16 +117,16 @@ def post_payment(p, inv, user, on=None):
                       event_type="payment.received" if p.direction == "in" else "refund.paid", memo=desc, lines=lines)
 
 
-def post_credit_note(cn, inv, cn_lines, user):
+def post_credit_note(cn, inv, cn_lines, user, restock=Decimal("0")):
     """Dr SALES_RETURNS (or the package liability for an unused package) / Cr AR_CUSTOMERS; products put back on the
-    shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at their original cost (§6.2 ex. 7)."""
-    debits = _by_role(("CONTRACT_LIABILITY_PACKAGES" if c.invoice_line.kind == "package" else "SALES_RETURNS", c.amount) for c in cn_lines)
+    shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at their original cost (§6.2 ex. 7). restock: the value of their stock moves."""
+    debits = _by_role([*(({"package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}.get(c.invoice_line.kind, "SALES_RETURNS"), c.amount - c.tax) for c in cn_lines),
+                       *(("TAX_OUTPUT", c.tax) for c in cn_lines)])
     entry = post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
                        branch_id=inv.branch_id, source_type="pos.credit_note", source_id=str(cn.id),
                        event_type="credit_note.issued", memo=f"Credit note {cn.number} for {inv.number}",
                        lines=[*[Line(role, debit=v, branch_id=inv.branch_id, description=cn.number) for role, v in debits.items()],
                               Line("AR_CUSTOMERS", credit=cn.total, branch_id=inv.branch_id, description=cn.number)])
-    restock = money(sum((c.invoice_line.unit_cost * c.restock_qty for c in cn_lines if c.restock_qty), Decimal("0")))
     if restock > 0:
         post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
                    branch_id=inv.branch_id, source_type="pos.credit_note", source_id=str(cn.id), event_type="credit_note.restock",

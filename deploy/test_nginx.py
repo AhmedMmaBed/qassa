@@ -231,7 +231,7 @@ class NginxTest(unittest.TestCase):
     # ---- back-office and API on the platform address ----
     def test_every_app_route_opens_the_app(self):
         src = (ROOT / "frontend/src/App.tsx").read_text()
-        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos"}
+        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos", "/display"}
         self.assertGreater(len(routes), 35)
         for path in routes:
             with self.subTest(path):

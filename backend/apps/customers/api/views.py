@@ -6,9 +6,11 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.core.errors import DomainError
-from apps.customers.models import Beneficiary, Customer
+from apps.customers.models import Beneficiary, Customer, CustomerGroup
+from apps.customers.services import groups
 from apps.customers.services.phone import normalize_phone
 from apps.tenancy.api.base import TenantAPIView
+from apps.tenancy.context import get_tenant_id
 
 
 class BeneficiarySerializer(serializers.ModelSerializer):
@@ -19,13 +21,31 @@ class BeneficiarySerializer(serializers.ModelSerializer):
 
 class CustomerSerializer(serializers.ModelSerializer):
     beneficiaries = BeneficiarySerializer(many=True, read_only=True)
+    tags = serializers.ListField(child=serializers.CharField(max_length=30, allow_blank=True), required=False)
     add_self = serializers.BooleanField(write_only=True, default=True)
 
     class Meta:
         model = Customer
         fields = ["id", "full_name", "phone", "email", "preferred_language", "whatsapp_opt_in", "marketing_opt_in",
-                  "notes", "is_active", "created_at", "beneficiaries", "add_self"]
-        read_only_fields = ["created_at"]
+                  "notes", "is_active", "created_at", "beneficiaries", "add_self", "group", "kind", "company_name", "tax_number", "tags", "referred_by",
+                  "credit_limit", "payment_days", "merged_into"]
+        read_only_fields = ["created_at", "credit_limit", "payment_days", "merged_into"]     # terms: PATCH customers/<id>/account
+
+    def get_fields(self):
+        f = super().get_fields()
+        f["group"].queryset = CustomerGroup.objects.filter(is_active=True) if get_tenant_id() else CustomerGroup.unscoped.none()
+        f["referred_by"].queryset = Customer.objects.filter(is_active=True) if get_tenant_id() else Customer.unscoped.none()
+        return f
+
+    def validate_tags(self, v):
+        if not isinstance(v, list) or len(v) > 20 or any(not isinstance(x, str) or len(x) > 30 for x in v):
+            raise serializers.ValidationError("up to 20 short words")
+        return sorted({x.strip() for x in v if x.strip()})
+
+    def validate_referred_by(self, v):
+        if v is not None and self.instance is not None and v.id == self.instance.id:
+            raise serializers.ValidationError("a customer cannot bring themselves")
+        return v
 
     def validate_phone(self, value):
         try:
@@ -46,6 +66,14 @@ def _save(serializer, **extra):
         raise DomainError(code="customer_phone_exists", message="A customer with this phone already exists")
 
 
+def _consent(request, customer, before: dict) -> None:
+    """Keep a record of every change to what the customer agreed to receive."""
+    from apps.customers.services import crm
+    for field, channel in (("marketing_opt_in", "marketing"), ("whatsapp_opt_in", "service")):
+        if getattr(customer, field) != before[field]:
+            crm.consent(customer, channel, getattr(customer, field), "staff", request.user)
+
+
 class CustomersView(TenantAPIView):
     required_permissions = {"GET": "customers.view", "POST": "customers.manage"}
 
@@ -56,17 +84,20 @@ class CustomersView(TenantAPIView):
             digits = "".join(ch for ch in q if ch.isdigit())
             cond = Q(full_name__icontains=q) | Q(beneficiaries__full_name__icontains=q)
             if len(digits) >= 3:
-                cond |= Q(phone__contains=digits)
-            qs = qs.filter(cond).distinct()
+                cond |= Q(phone__contains=digits) | Q(merged__phone__contains=digits)
+            qs = qs.filter(cond | Q(company_name__icontains=q)).distinct()
+        qs = qs.filter(merged_into__isnull=True)
         return Response(CustomerSerializer(qs[:100], many=True).data)
 
     @extend_schema(request=CustomerSerializer, responses={201: CustomerSerializer})
     def post(self, request):
         s = CustomerSerializer(data=request.data)
         s.is_valid(raise_exception=True)
+        groups.check(request.membership, s.validated_data.get("group"))
         add_self = s.validated_data.pop("add_self")
         with transaction.atomic():
             customer = _save(s)
+            _consent(request, customer, {"marketing_opt_in": False, "whatsapp_opt_in": True})
             if add_self:
                 Beneficiary.objects.create(customer=customer, full_name=customer.full_name, relation="self")
         return Response(CustomerSerializer(_qs().get(id=customer.id)).data, status=status.HTTP_201_CREATED)
@@ -85,7 +116,13 @@ class CustomerDetailView(TenantAPIView):
         s = CustomerSerializer(customer, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         s.validated_data.pop("add_self", None)
-        _save(s)
+        if s.validated_data.get("group") != customer.group:
+            groups.check(request.membership, s.validated_data.get("group"))
+        before = {k: getattr(customer, k) for k in ("marketing_opt_in", "whatsapp_opt_in")}
+        if customer.merged_into_id:
+            raise DomainError(code="merge_inactive")
+        with transaction.atomic():
+            _consent(request, _save(s), before)
         return Response(CustomerSerializer(_qs().get(id=pk)).data)
 
 

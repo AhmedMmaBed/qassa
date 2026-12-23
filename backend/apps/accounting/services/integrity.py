@@ -15,9 +15,14 @@ def _sum(qs, field="amount") -> Decimal:
     return qs.aggregate(s=Sum(field))["s"] or ZERO
 
 
+def _of(qs, entity, bill=""):
+    """Supplier bills (or what points at one) of this entity: a bill belongs to its receipt's branch, a landed-cost bill to its own."""
+    return qs.filter(Q(**{f"{bill}receipt__branch__legal_entity": entity}) | Q(**{f"{bill}branch__legal_entity": entity}))
+
+
 def _documents(entity):
     """(name, documents that must have an entry, source type, event)"""
-    from apps.inventory.models import GoodsReceipt, SupplierPayment
+    from apps.inventory.models import GoodsReceipt, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.pos.models import CashSession, CreditNote, Invoice, Payment
     from apps.staff.models import CommissionEntry, TipPayout
     return [
@@ -28,7 +33,10 @@ def _documents(entity):
         ("refund", Payment.objects.filter(invoice__legal_entity=entity, direction="out"), "pos.payment", "refund.paid"),
         ("cash_variance", CashSession.objects.filter(branch__legal_entity=entity, variance_status="approved"), "pos.cash_session", "cash.variance"),
         ("goods_receipt", GoodsReceipt.objects.filter(branch__legal_entity=entity, total__gt=0), "inventory.grn", "goods.received"),
-        ("supplier_payment", SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity), "inventory.supplier_payment", "supplier.paid"),
+        ("supplier_bill", _of(SupplierBill.objects.all(), entity).filter(amount__gt=0), "inventory.bill", "bill.recorded"),
+        ("supplier_payment", _of(SupplierPayment.objects.exclude(method="debit"), entity, "bill__"), "inventory.supplier_payment", "supplier.paid"),
+        ("supplier_return", SupplierReturn.objects.filter(receipt__branch__legal_entity=entity, total__gt=0), "inventory.supplier_return", "goods.returned"),
+        ("supplier_refund", SupplierRefund.objects.filter(supplier_return__receipt__branch__legal_entity=entity), "inventory.supplier_refund", "supplier.refunded"),
         ("expense", Expense.objects.filter(legal_entity=entity), "expense", "recorded"),
         ("asset", FixedAsset.objects.filter(legal_entity=entity), "asset", "acquired"),
         ("tip_payout", TipPayout.objects.filter(branch__legal_entity=entity), "staff.tip_payout", "tip.paid"),
@@ -39,9 +47,9 @@ def _documents(entity):
 
 def _control_accounts(entity, single_entity):
     """(role, what the documents say its balance is) — debit balances positive."""
-    from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment
+    from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.loyalty.models import CustomerPackage
-    from apps.pos.models import CreditNote, Invoice, Payment
+    from apps.pos.models import CreditNote, GiftCardEntry, Invoice, Payment, StoreCreditEntry
     from apps.staff.models import CommissionEntry, TipPayout
     inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
     yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
@@ -49,15 +57,19 @@ def _control_accounts(entity, single_entity):
     for kind, role in (("retail", "INVENTORY_RETAIL"), ("supply", "INVENTORY_SUPPLIES")):
         yield role, money(sum((q * c for q, c in StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind)
                                .values_list("qty", "avg_cost")), ZERO))
-    yield "AP_SUPPLIERS", -(_sum(SupplierBill.objects.filter(receipt__branch__legal_entity=entity))
-                            - _sum(SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity))
+    back = SupplierReturn.objects.filter(receipt__branch__legal_entity=entity)
+    yield "AP_SUPPLIERS", -(_sum(_of(SupplierBill.objects.all(), entity)) - _sum(_of(SupplierPayment.objects.exclude(method="debit"), entity, "bill__"))
+                            - _sum(back.filter(before_bill=False), "total") + _sum(SupplierRefund.objects.filter(supplier_return__in=back))
                             + _sum(FixedAsset.objects.filter(legal_entity=entity, paid_from="payable"), "cost"))
-    yield "GRNI", -_sum(GoodsReceipt.objects.filter(branch__legal_entity=entity, bill__isnull=True), "total")
+    yield "GRNI", -(_sum(GoodsReceipt.objects.filter(branch__legal_entity=entity, bill__isnull=True), "total")
+                    - _sum(back.filter(before_bill=True, receipt__bill__isnull=True), "total"))
     owed = ZERO   # a finished package owes nothing, whatever its rounding
     for total, used in (CustomerPackage.objects.filter(sold_on_line__invoice__legal_entity=entity, voided=False, sessions_left__gt=0)
                         .annotate(used=Sum(F("redemptions__unit_price") * F("redemptions__qty"))).values_list("sold_on_line__line_total", "used")):
         owed += total - (used or ZERO)
     yield "CONTRACT_LIABILITY_PACKAGES", -owed
+    yield "GIFT_CARDS", -_sum(GiftCardEntry.objects.filter(card__legal_entity=entity))
+    yield "CUSTOMER_WALLET", -_sum(StoreCreditEntry.objects.filter(legal_entity=entity))
     if single_entity:   # kept per employee, not per legal entity
         yield "TIPS_PAYABLE", -(_sum(Invoice.objects.filter(tip_staff__isnull=False), "tip") - _sum(TipPayout.objects.all()))
         yield "COMMISSIONS_PAYABLE", -_sum(CommissionEntry.objects.all())

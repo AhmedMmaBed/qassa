@@ -11,7 +11,7 @@ export function ErrorText({ error }: { error: unknown }) {
   const code = badAmount ? 'invalid_amount' : error instanceof ApiError ? error.code
     : typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : 'unknown'  // client-side checks
   const key = `errors.${code}`
-  return <div className="notice bad" role="alert">{i18n.exists(key) ? t(key) : t('errors.unknown')}</div>
+  return <div className="notice bad" role="alert">{i18n.exists(key) ? t(key, (error instanceof ApiError && error.details) || {}) : t('errors.unknown')}</div>
 }
 
 export function LangToggle({ className = 'btn ghost', short = false }: { className?: string; short?: boolean }) {

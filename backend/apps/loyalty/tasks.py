@@ -3,7 +3,7 @@ from celery import shared_task
 
 @shared_task
 def daily_loyalty():
-    """Birthday gifts and inactivity expiry for every salon that has the loyalty programme on."""
+    """Gift card codes older than a day are forgotten; birthday gifts and inactivity expiry for every salon that has the loyalty programme on."""
     from django.db import transaction
 
     from apps.core.dates import business_date
@@ -16,4 +16,9 @@ def daily_loyalty():
         with tenant_context(tid), transaction.atomic():
             out["birthday"] += points.birthday_gifts(today)
             out["expired"] += points.expire_inactive(today)
+    from apps.pos.services import gift_cards
+    from apps.pos.models import GiftCard
+    for tid in set(GiftCard.unscoped.exclude(code_enc="").values_list("tenant_id", flat=True)):
+        with tenant_context(tid):
+            gift_cards.forget_codes()
     return out

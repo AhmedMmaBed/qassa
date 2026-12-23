@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Coupon, type LoyaltySettings, type PackagePlan, type Service } from '../api/client'
+import { api, type Coupon, type Customer, type LoyaltySettings, type PackagePlan, type Service } from '../api/client'
 import { useAuth } from '../auth'
 import { ErrorText } from '../components/ErrorText'
+import { EarnRules } from '../crm/Promotions'
+import { useFeatures } from '../features'
+import { CustomerBox } from '../till/dialogs'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { formatKWD } from '../money'
@@ -18,6 +21,8 @@ export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
   const { can } = useAuth()
   const toast = useToast()
   const manage = can('marketing.manage')
+  const more = useFeatures().has('promotions')
+  const [who, setWho] = useState<Customer | null>(null)
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('tab') as Tab) || initial)
   const services = useQuery({ queryKey: ['services'], queryFn: () => api<Service[]>('/catalog/services') })
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<PackagePlan[]>('/loyalty/plans') })
@@ -36,7 +41,7 @@ export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
     <>
       <Head title={t('nav.marketing')} sub={t('mkt.sub')}>
         {manage && tab === 'packages' && <button className="btn primary" onClick={() => { pSave.reset(); setPlan({ name_ar: '', name_en: '', service: services.data?.[0]?.id ?? 0, sessions: 3, price: '', validity_days: 180, is_active: true }) }}><Icon name="plus" />{t('mkt.addPackage')}</button>}
-        {manage && tab === 'coupons' && <button className="btn primary" onClick={() => { cSave.reset(); setCoupon({ code: '', kind: 'percent', value: '10', min_total: '0', valid_from: today(), valid_to: today(), max_uses: null, is_active: true }) }}><Icon name="plus" />{t('mkt.addCoupon')}</button>}
+        {manage && tab === 'coupons' && <button className="btn primary" onClick={() => { cSave.reset(); setWho(null); setCoupon({ code: '', kind: 'percent', value: '10', min_total: '0', valid_from: today(), valid_to: today(), max_uses: null, is_active: true }) }}><Icon name="plus" />{t('mkt.addCoupon')}</button>}
       </Head>
       <div className="tabs">{(['packages', 'coupons', 'points'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`mkt.tab.${x}`)}</button>)}</div>
 
@@ -74,6 +79,10 @@ export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
           <label className="field">{t('mkt.birthday')}<input className="input" type="number" min={0} disabled={!manage} value={cfg.birthday_points} onChange={(e) => setCfg({ ...cfg, birthday_points: Number(e.target.value) })} /></label>
         </div>
         <label className="field">{t('mkt.expiry')}<input className="input" type="number" min={0} disabled={!manage} value={cfg.expiry_months} onChange={(e) => setCfg({ ...cfg, expiry_months: Number(e.target.value) })} /><small className="muted">{t('mkt.expiryHelp')}</small></label>
+        {more && <div className="two">
+          <label className="field">{t('promo.earnMin')}<input className="input" dir="ltr" inputMode="decimal" disabled={!manage} value={cfg.earn_min_total ?? '0'} onChange={(e) => setCfg({ ...cfg, earn_min_total: e.target.value })} /></label>
+          <label className="field">{t('promo.referral')}<input className="input" type="number" min={0} disabled={!manage} value={cfg.referral_points ?? 0} onChange={(e) => setCfg({ ...cfg, referral_points: Number(e.target.value) })} /></label>
+        </div>}
         <h3 style={{ margin: '14px 0 6px' }}>{t('mkt.tiers')}</h3>
         <div className="small muted" style={{ marginBottom: 8 }}>{t('mkt.tiersHelp')}</div>
         {cfg.tiers.map((tr, i) => <div key={i} className="grid" style={{ gridTemplateColumns: '2fr 1fr 1fr auto', gap: 8, alignItems: 'end' }}>
@@ -91,6 +100,8 @@ export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
         <ErrorText error={lSave.error} />
         {manage && <button className="btn primary" disabled={lSave.busy} onClick={() => lSave.save({ path: '/loyalty/settings', method: 'PATCH', body: cfg })}>{t('common.save')}</button>}
       </div>}
+
+      {tab === 'points' && more && <EarnRules edit={manage} />}
 
       <Dialog open={!!plan} title={plan?.id ? t('common.edit') : t('mkt.addPackage')} onClose={() => setPlan(null)} busy={pSave.busy}
         onSubmit={() => { const { id, ...body } = plan!; pSave.save({ path: id ? `/loyalty/plans/${id}` : '/loyalty/plans', method: id ? 'PATCH' : 'POST', body }) }}>
@@ -127,6 +138,8 @@ export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
             <label className="field">{t('svc.to')}<input className="input" type="date" value={coupon.valid_to} onChange={(e) => setCoupon({ ...coupon, valid_to: e.target.value })} required /></label>
           </div>
           <label className="field">{t('mkt.maxUses')}<input className="input" type="number" min={1} placeholder="∞" value={coupon.max_uses ?? ''} onChange={(e) => setCoupon({ ...coupon, max_uses: e.target.value ? Number(e.target.value) : null })} /></label>
+          {more && <><label className="field">{t('promo.perCustomer')}<input className="input" type="number" min={1} placeholder="∞" value={coupon.per_customer ?? ''} onChange={(e) => setCoupon({ ...coupon, per_customer: e.target.value ? Number(e.target.value) : null })} /></label>
+            <div className="field">{t('promo.oneCustomer')}<CustomerBox customer={who} inputId="coupon-customer" onChange={(c) => { setWho(c); setCoupon({ ...coupon, customer: c?.id ?? null }) }} /></div></>}
           <ErrorText error={cSave.error} />
         </>}
       </Dialog>

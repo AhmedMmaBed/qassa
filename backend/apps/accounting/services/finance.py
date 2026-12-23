@@ -38,8 +38,8 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
     with transaction.atomic():
         session = None
         if paid_from == "cash":   # money taken from the drawer that is open now lowers what must be in it at the count
-            from apps.pos.models import CashSession
-            session = CashSession.objects.select_for_update().filter(branch=branch, status=CashSession.Status.OPEN).first()
+            from apps.pos.services.sales import open_session_for
+            session = open_session_for(branch.id, lock=True)
             if session and expense_date < accounting_date(session.opened_at):   # paid before this drawer was opened
                 session = None
         e = Expense.objects.create(legal_entity=entity, branch=branch, expense_date=expense_date, account=account, amount=amount,

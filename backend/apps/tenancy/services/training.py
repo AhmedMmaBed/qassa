@@ -11,30 +11,42 @@ from apps.core.errors import DomainError
 from apps.tenancy.models import Tenant
 
 ERASED = [
+    "inventory_stocktask", "inventory_stockcountentry", "inventory_stockcountline", "inventory_stockcountmember", "inventory_stockcount",
+    "inventory_stocktransferline", "inventory_stocktransfer", "inventory_warrantyevent", "inventory_warrantyclaim",
+    "inventory_stockmoveserial", "inventory_serial", "inventory_stockmovebatch", "inventory_batchlevel", "inventory_batch",
+    "loyalty_promotionuse", "pos_giftcardentry", "pos_giftcard", "pos_storecreditentry", "pos_quotation", "pos_heldsale", "pos_cashmovement",
     "pos_installment", "pos_installmentplan", "pos_offlinesale", "pos_payment", "pos_creditnoteline", "pos_creditnote",
     "pos_invoiceline", "pos_invoice", "pos_cashsession",
     "payments_onlinerefund", "payments_onlinepayment", "payments_gatewayevent",
     "booking_appointmentitem", "booking_appointment",
-    "inventory_supplierpayment", "inventory_supplierbill", "inventory_goodsreceiptline", "inventory_goodsreceipt",
+    "inventory_landedcostline", "inventory_landedcost", "inventory_supplierrefund", "inventory_supplierreturnline",
+    "inventory_supplierpayment", "inventory_supplierreturn", "inventory_supplierbill", "inventory_goodsreceiptline", "inventory_goodsreceipt",
+    "inventory_purchaseorderline", "inventory_purchaseorder", "inventory_supplierquoteline", "inventory_supplierquote", "inventory_rfqline", "inventory_rfq",
+    "inventory_purchaserequestline", "inventory_purchaserequest",
     "inventory_stockmove", "inventory_stocklevel",
     "loyalty_loyaltyledger", "loyalty_loyaltymembership", "loyalty_pointsentry", "loyalty_customerpackage",
     "staff_commissionentry", "staff_tippayout",
-    "accounting_clearingsettlement", "accounting_reportversion", "accounting_expense", "accounting_fixedasset",
+    "finance_taxpayment", "finance_taxfiling", "finance_methodsettlement", "accounting_clearingsettlement", "accounting_reportversion", "accounting_expense", "accounting_fixedasset",
     "accounting_journalline", "accounting_journalentry",
     "notifications_feedback", "notifications_whatsappmessage",
-    "customers_otpchallenge", "customers_beneficiary", "customers_customer",
+    "customers_otpchallenge", "customers_beneficiary", "customers_customeraddress", "customers_consentevent", "customers_customer",
     "core_numbersequence", "core_outboxevent",
 ]
 KEPT = [
     "tenancy_branch", "tenancy_legalentity", "tenancy_membership", "tenancy_membershipbranch", "tenancy_role", "tenancy_salonsettings",
     "catalog_service", "catalog_servicecategory", "catalog_serviceprice",
     "staff_staffmember", "staff_staffbranch", "staff_staffskill", "staff_timeoff", "staff_workinghours",
-    "inventory_product", "inventory_supplier", "pos_paymentmethod", "pos_posdevice",
-    "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
-    "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping",
+    "inventory_product", "inventory_supplier", "inventory_productcategory", "inventory_brand", "inventory_unit", "inventory_productunit",
+    "inventory_barcode", "inventory_scaleformat", "inventory_bundleitem", "inventory_supplieritem", "inventory_pricelist", "inventory_pricelistitem",
+    "inventory_pricechange", "customers_customergroup", "customers_customersegment", "inventory_warehouse", "inventory_stocklocation", "inventory_productlocation",
+    "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register", "pos_posdisplay", "pos_hardwaredevice", "pos_deviceevent",
+    "loyalty_promotion", "loyalty_promotionitem", "loyalty_earnrule", "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
+    "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping", "finance_taxsetup", "finance_taxrate",
     "notifications_messagingsettings", "notifications_whatsappchannel",
     "payments_gatewayaccount", "payments_kycaccesslink", "payments_kycdocument",
     "platform_platforminvoice", "platform_subscription", "platform_supportaccess", "platform_supportticket", "platform_tenantdomain",
+    "features_tenantprofile", "features_tenantfeature", "features_featuregrant", "features_tenantlimit",
+    "features_branchprofile", "features_branchfeature",
     "audit_auditlog",            # append-only: training is part of the history
     "core_idempotencyrecord",    # so a training request sent again is still answered, not carried out
 ]
@@ -57,6 +69,10 @@ def go_live(tenant_id: int, *, actor) -> Tenant:
         with connection.cursor() as c:
             c.execute("SELECT set_config('qassa.training_reset', %s, true)", [str(tenant.id)])
             c.execute("SET CONSTRAINTS ALL DEFERRED")
+            # setup made for one practice customer goes with that customer
+            c.execute("DELETE FROM loyalty_coupon WHERE tenant_id = %s AND customer_id IS NOT NULL", [tenant.id])
+            c.execute("DELETE FROM inventory_pricelistitem WHERE price_list_id IN (SELECT id FROM inventory_pricelist WHERE tenant_id = %s AND customer_id IS NOT NULL)", [tenant.id])
+            c.execute("DELETE FROM inventory_pricelist WHERE tenant_id = %s AND customer_id IS NOT NULL", [tenant.id])
             for table in ERASED:
                 # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- table names come from the ERASED constant, quoted by psycopg Identifier; no user input
                 c.execute(sql.SQL("DELETE FROM {} WHERE tenant_id = %s").format(sql.Identifier(table)), [tenant.id])

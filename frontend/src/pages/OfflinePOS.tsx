@@ -8,13 +8,14 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { applyToBundle, getBundle, recordSale, totals, type Bundle, type OLine } from '../offline/engine'
 import { useOffline } from '../offline/OfflineProvider'
 import { printReceipt } from '../print'
+import OfflineRetailPOS from './OfflineRetailPOS'
 import { useTraining } from './Settings'
 
 const safeFils = (v: string) => { try { return v.trim() ? toFils(v) : 0n } catch { return -1n } }
 
 /** The till without internet (D-013): sells from the saved snapshot; every receipt is numbered, signed and kept
  *  in this browser until the server has it. Credit sales and new customers need the connection. */
-export default function OfflinePOS() {
+export default function OfflinePOS({ onBusy }: { onBusy?: (busy: boolean) => void }) {
   const { t, i18n } = useTranslation()
   const training = useTraining()
   const lang = i18n.language as 'ar' | 'en'
@@ -44,6 +45,7 @@ export default function OfflinePOS() {
   if (!branch || !membership) return <p className="muted">{t('common.loading')}</p>
   if (b === undefined) return <p className="muted">{t('common.loading')}</p>
   if (!device || !b) return <div className="notice bad"><Icon name="alert" />{t('off.notReady')}</div>
+  if (b.retail) return <OfflineRetailPOS device={device} bundle={b} onBundle={setB} onBusy={onBusy} />
   const tot = totals(lines, b, coupon, Number(points || 0), customer?.points ?? 0)
   const tipF = safeFils(tip)
   const due = tot.total + (tipF > 0n ? tipF : 0n)

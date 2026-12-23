@@ -8,6 +8,7 @@ class BusinessType(models.TextChoices):
     KIDS = "kids", "Kids"
     MEN = "men", "Men"
     WOMEN = "women", "Women"
+    RETAIL = "retail", "Retail"   # any shop; what it sells is its activity (apps/features)
 
 
 class Tenant(models.Model):
@@ -109,6 +110,8 @@ class Membership(models.Model):
     # per-person changes on top of the role: granted extras and removed role permissions
     extra_permissions = ArrayField(models.CharField(max_length=60), default=list, blank=True)
     denied_permissions = ArrayField(models.CharField(max_length=60), default=list, blank=True)
+    # places whose stock this person handles: warehouse ids, 0 for the shop floor. Empty: every place of their branches
+    places = ArrayField(models.BigIntegerField(), default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     # Quick sign-in at a registered till tablet (4–6 digits, hashed). Locked for a while after repeated wrong tries.
     pin_hash = models.CharField(max_length=128, blank=True)
@@ -141,6 +144,10 @@ class Membership(models.Model):
         if self.all_branches:
             return None  # None = every branch of the tenant
         return set(self.membershipbranch_set.values_list("branch_id", flat=True))
+
+    def place_ids(self) -> set[int] | None:
+        """None = no limit. An owner is never limited."""
+        return None if not self.places or self.role.key == "owner" else set(self.places)
 
 
 class MembershipBranch(models.Model):

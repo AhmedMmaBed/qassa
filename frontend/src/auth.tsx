@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { forgetBundles } from './offline/store'
 import { api, ApiError, setTenant, type Me, type Membership } from './api/client'
 
 type AuthState = {
@@ -53,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined)
     sessionStorage.removeItem(TENANT_KEY)
+    await forgetBundles().catch(() => undefined)
     try { localStorage.removeItem(ME_KEY) } catch { /* storage unavailable */ }
     setMe(null)
   }

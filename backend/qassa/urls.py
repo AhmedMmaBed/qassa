@@ -6,6 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView
 
 from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
+from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
 from apps.tenancy.api.training import GoLiveView
@@ -15,9 +16,19 @@ from apps.tenancy.api import users as usr
 from apps.tenancy.api.public import PublicManifestView, PublicSalonView
 from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
+from apps.imports.api import views as imp
+from apps.pos.api import display, hardware
+from apps.pos.api import retail as till
+from apps.pos.api import gift_cards as gift
+from apps.customers.api import crm
+from apps.inventory.api import retail
+from apps.inventory.api import procurement as proc
+from apps.inventory.api import handheld as hh
+from apps.inventory.api import stock as stk
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
 from apps.loyalty.api import rewards as rew
+from apps.loyalty.api import promotions as promo
 from apps.core.api_import import ImportView
 from apps.payments.api import views as pay
 from apps.notifications.api.feedback import FeedbackListView, PublicFeedbackView
@@ -26,10 +37,13 @@ from apps.notifications.api.views import (InvoiceWhatsAppView, MessagingSettings
 from apps.pos.api import views as pos
 from apps.customers.api import app as capp
 from apps.platform.api import console as con
+from apps.pos.api import manage
 from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
+from apps.reporting import api as rrep
 from apps.customers.api import views as cust
 from apps.staff.api import views as stf
+from apps.features.api import views as feat
 
 api = "api/v1/"
 
@@ -84,6 +98,26 @@ urlpatterns = [
     path(api + "accounting/report-versions/<int:pk>", fin.ReportVersionDetailView.as_view()),
     path(api + "accounting/xbrl/mapping", acc.XbrlMappingView.as_view()),
     path(api + "accounting/periods/<int:pk>/<str:action>", acc.PeriodCloseView.as_view()),
+    # retail accounting and sales tax
+    path(api + "accounting/setup", ret.SetupView.as_view()),
+    path(api + "accounting/setup/template", ret.TemplateView.as_view()),
+    path(api + "accounting/setup/accounts", ret.AccountsView.as_view()),
+    path(api + "accounting/setup/accounts/<int:pk>", ret.AccountView.as_view()),
+    path(api + "accounting/setup/roles", ret.RoleView.as_view()),
+    path(api + "accounting/account-ledger", ret.LedgerView.as_view()),
+    path(api + "accounting/cash-flow", ret.CashFlowView.as_view()),
+    path(api + "accounting/cost-check", ret.CostCheckView.as_view()),
+    path(api + "accounting/books-check", ret.BooksCheckView.as_view()),
+    path(api + "accounting/method-settlements", ret.MethodSettlementsView.as_view()),
+    path(api + "accounting/method-settlements/<int:pk>/cancel", ret.MethodSettlementCancelView.as_view()),
+    path(api + "accounting/tax", ret.TaxView.as_view()),
+    path(api + "accounting/tax/codes", ret.TaxCodesView.as_view()),
+    path(api + "accounting/tax/rates", ret.TaxRatesView.as_view()),
+    path(api + "accounting/tax/rates/<int:pk>", ret.TaxRateView.as_view()),
+    path(api + "accounting/tax/return", ret.TaxReturnView.as_view()),
+    path(api + "accounting/tax/filings", ret.TaxFilingsView.as_view()),
+    path(api + "accounting/tax/filings/<int:pk>/pay", ret.TaxFilingPayView.as_view()),
+    path(api + "accounting/tax/filings/<int:pk>/cancel", ret.TaxFilingCancelView.as_view()),
     # platform
     path(api + "platform/tenants", plat.TenantsView.as_view()),
     # phase 2: setup
@@ -125,6 +159,19 @@ urlpatterns = [
     path(api + "public/site/<str:lang>/<str:part>", PublicSitePartView.as_view()),
     path(api + "platform/settings", con.PlatformSettingsView.as_view()),
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
+    # industries and features
+    path(api + "features", feat.FeaturesView.as_view()),
+    path(api + "features/settings", feat.FeatureSettingsView.as_view()),
+    path(api + "org/branches/<int:pk>/features", feat.BranchFeaturesView.as_view()),
+    path(api + "platform/industries", feat.IndustriesView.as_view()),
+    path(api + "platform/industries/<int:pk>", feat.IndustryDetailView.as_view()),
+    path(api + "platform/activities", feat.ActivitiesView.as_view()),
+    path(api + "platform/activities/<int:pk>", feat.ActivityDetailView.as_view()),
+    path(api + "platform/features", feat.PlatformFeaturesView.as_view()),
+    path(api + "platform/features/<int:pk>", feat.PlatformFeatureDetailView.as_view()),
+    path(api + "platform/plans/<int:pk>/features", feat.PlanFeaturesView.as_view()),
+    path(api + "platform/tenants/<int:pk>/features", feat.TenantFeaturesView.as_view()),
+    path(api + "platform/tenants/<int:pk>/grants", feat.TenantGrantsView.as_view()),
     # phase 3: operations
     path(api + "booking/appointments", bk.AppointmentsView.as_view()),
     path(api + "booking/appointments/<int:pk>", bk.AppointmentDetailView.as_view()),
@@ -137,6 +184,11 @@ urlpatterns = [
     path(api + "pos/quote", pos.QuoteView.as_view()),
     path(api + "reports/sales", rep.SalesReportView.as_view()),
     path(api + "reports/branches", rep.BranchesReportView.as_view()),
+    path(api + "reports/retail", rrep.RetailReportsView.as_view()),
+    path(api + "reports/retail/<slug:code>", rrep.RetailReportView.as_view()),
+    path(api + "reports/retail/<slug:code>/file", rrep.RetailReportFileView.as_view()),
+    path(api + "insights", rrep.InsightsView.as_view()),
+    path(api + "insights/together/<int:pk>", rrep.TogetherView.as_view()),
     path(api + "training/go-live", GoLiveView.as_view()),
     path(api + "salon-settings", rep.SalonSettingsView.as_view()),
     path(api + "pos/payment-methods", pos.PaymentMethodsView.as_view()),
@@ -186,6 +238,125 @@ urlpatterns = [
     path(api + "users/<int:pk>/resend", usr.UserResendView.as_view()),
     path(api + "roles", usr.RolesView.as_view()),
     path(api + "roles/<int:pk>", usr.RoleDetailView.as_view()),
+    path(api + "pos/registers", till.RegistersView.as_view()),
+    path(api + "pos/registers/<int:pk>", till.RegisterView.as_view()),
+    path(api + "pos/sessions/<int:pk>/cash", till.CashMovesView.as_view()),
+    path(api + "pos/held", till.HeldSalesView.as_view()),
+    path(api + "pos/held/<int:pk>/<str:action>", till.HeldSaleView.as_view()),
+    path(api + "pos/quotations", till.QuotationsView.as_view()),
+    path(api + "pos/quotations/<int:pk>", till.QuotationView.as_view()),
+    path(api + "pos/invoices/<int:pk>/exchange", till.ExchangeView.as_view()),
+    path(api + "pos/approvals", till.ApprovalsView.as_view()),
+    path(api + "pos/voids", till.CartVoidsView.as_view()),
+    path(api + "pos/displays", display.DisplaysView.as_view()),
+    path(api + "pos/displays/<int:pk>", display.DisplayView.as_view()),
+    path(api + "pos/display-state", display.DisplayStateView.as_view()),
+    path(api + "public/display/<str:token>", display.PublicDisplayView.as_view()),
+    path(api + "pos/hardware", hardware.HardwareView.as_view()),
+    path(api + "pos/hardware/<int:pk>", hardware.HardwareDeviceView.as_view()),
+    path(api + "pos/hardware/<int:pk>/events", hardware.DeviceEventsView.as_view()),
+    path(api + "customers/<int:pk>/store-credit", till.StoreCreditView.as_view()),
+    path(api + "customers/<int:pk>/account", crm.AccountView.as_view()),
+    path(api + "customers/<int:pk>/statement", crm.StatementView.as_view()),
+    path(api + "customers/<int:pk>/payments", crm.AccountPaymentView.as_view()),
+    path(api + "customers/<int:pk>/history", crm.HistoryView.as_view()),
+    path(api + "customers/<int:pk>/addresses", crm.AddressesView.as_view()),
+    path(api + "customers/addresses/<int:pk>", crm.AddressView.as_view()),
+    path(api + "customers/<int:pk>/consents", crm.ConsentsView.as_view()),
+    path(api + "customers/<int:pk>/merge", crm.MergeView.as_view()),
+    path(api + "customers/duplicates", crm.DuplicatesView.as_view()),
+    path(api + "customers/debtors", crm.DebtorsView.as_view()),
+    path(api + "customers/segments", crm.SegmentsView.as_view()),
+    path(api + "customers/segments/<int:pk>", crm.SegmentView.as_view()),
+    path(api + "gift-cards", gift.GiftCardsView.as_view()),
+    path(api + "gift-cards/check", gift.GiftCardCheckView.as_view()),
+    path(api + "gift-cards/<int:pk>", gift.GiftCardView.as_view()),
+    path(api + "gift-cards/<int:pk>/code", gift.GiftCardCodeView.as_view()),
+    path(api + "gift-cards/<int:pk>/<str:action>", gift.GiftCardStepView.as_view()),
+    path(api + "pos/invoices/<int:pk>/gift-cards", gift.InvoiceGiftCardsView.as_view()),
+    path(api + "promotions", promo.PromotionsView.as_view()),
+    path(api + "promotions/<int:pk>", promo.PromotionView.as_view()),
+    path(api + "promotions/<int:pk>/uses", promo.PromotionUsesView.as_view()),
+    path(api + "promotions/<int:pk>/codes", promo.PromotionCodesView.as_view()),
+    path(api + "loyalty/earn-rules", promo.EarnRulesView.as_view()),
+    path(api + "retail/categories", retail.CategoriesView.as_view()),
+    path(api + "retail/categories/<int:pk>", retail.CategoryView.as_view()),
+    path(api + "retail/brands", retail.BrandsView.as_view()),
+    path(api + "retail/brands/<int:pk>", retail.BrandView.as_view()),
+    path(api + "retail/units", retail.UnitsView.as_view()),
+    path(api + "retail/units/standard", retail.StandardUnitsView.as_view()),
+    path(api + "retail/units/<int:pk>", retail.UnitView.as_view()),
+    path(api + "retail/customer-groups", retail.GroupsView.as_view()),
+    path(api + "retail/customer-groups/<int:pk>", retail.GroupView.as_view()),
+    path(api + "retail/scale-formats", retail.ScaleFormatsView.as_view()),
+    path(api + "retail/scale-formats/<int:pk>", retail.ScaleFormatView.as_view()),
+    path(api + "retail/products", retail.RetailProductsView.as_view()),
+    path(api + "retail/products/<int:pk>", retail.RetailProductView.as_view()),
+    path(api + "retail/products/<int:pk>/variants", retail.VariantsView.as_view()),
+    path(api + "retail/products/<int:pk>/barcodes", retail.ProductBarcodesView.as_view()),
+    path(api + "retail/products/<int:pk>/image", retail.ProductImageView.as_view()),
+    path(api + "retail/products/<int:pk>/prices", retail.PriceHistoryView.as_view()),
+    path(api + "retail/barcodes/<int:pk>", retail.BarcodeView.as_view()),
+    path(api + "retail/scan", retail.ScanView.as_view()),
+    path(api + "retail/prices/bulk", retail.BulkPriceView.as_view()),
+    path(api + "retail/prices/check", retail.PriceCheckView.as_view()),
+    path(api + "retail/price-lists", retail.PriceListsView.as_view()),
+    path(api + "retail/price-lists/<int:pk>", retail.PriceListView.as_view()),
+    path(api + "retail/reorder", retail.ReorderView.as_view()),
+    path(api + "purchasing/requests", proc.RequestsView.as_view()),
+    path(api + "purchasing/requests/<int:pk>/<str:action>", proc.RequestStepView.as_view()),
+    path(api + "purchasing/rfqs", proc.RfqsView.as_view()),
+    path(api + "purchasing/rfqs/<int:pk>", proc.RfqView.as_view()),
+    path(api + "purchasing/rfqs/<int:pk>/<str:action>", proc.RfqStepView.as_view()),
+    path(api + "purchasing/orders", proc.OrdersView.as_view()),
+    path(api + "purchasing/orders/<int:pk>", proc.OrderView.as_view()),
+    path(api + "purchasing/orders/<int:pk>/receive", proc.OrderReceiveView.as_view()),
+    path(api + "purchasing/orders/<int:pk>/<str:action>", proc.OrderStepView.as_view()),
+    path(api + "purchasing/receipts/<int:pk>", proc.ReceiptView.as_view()),
+    path(api + "purchasing/returns", proc.SupplierReturnsView.as_view()),
+    path(api + "purchasing/returns/<int:pk>/apply", proc.ReturnApplyView.as_view()),
+    path(api + "purchasing/returns/<int:pk>/refund", proc.ReturnRefundView.as_view()),
+    path(api + "purchasing/landed-costs", proc.LandedCostsView.as_view()),
+    path(api + "purchasing/suppliers/<int:pk>", proc.SupplierView.as_view()),
+    path(api + "purchasing/suppliers/<int:pk>/statement", proc.StatementView.as_view()),
+    path(api + "purchasing/performance", proc.PerformanceView.as_view()),
+    path(api + "purchasing/history", proc.HistoryView.as_view()),
+    path(api + "stock/levels", stk.StockView.as_view()),
+    path(api + "stock/alerts", stk.StockAlertsView.as_view()),
+    path(api + "stock/warehouses", stk.WarehousesView.as_view()),
+    path(api + "stock/warehouses/<int:pk>", stk.WarehouseView.as_view()),
+    path(api + "stock/places", stk.PlacesView.as_view()),
+    path(api + "stock/locations", stk.LocationsView.as_view()),
+    path(api + "stock/locations/<int:pk>", stk.LocationView.as_view()),
+    path(api + "stock/relocate", stk.RelocateView.as_view()),
+    path(api + "stock/transfers", stk.TransfersView.as_view()),
+    path(api + "stock/transfers/<int:pk>", stk.TransferView.as_view()),
+    path(api + "stock/transfers/<int:pk>/<str:action>", stk.TransferStepView.as_view()),
+    path(api + "stock/counts", stk.CountsView.as_view()),
+    path(api + "stock/counts/<int:pk>", stk.CountView.as_view()),
+    path(api + "stock/counts/<int:pk>/entries", stk.CountEntriesView.as_view()),
+    path(api + "stock/counts/<int:pk>/<str:action>", stk.CountStepView.as_view()),
+    path(api + "stock/batches", stk.BatchesView.as_view()),
+    path(api + "stock/batches/assign", stk.AssignBatchView.as_view()),
+    path(api + "stock/batches/<int:pk>", stk.BatchView.as_view()),
+    path(api + "stock/serials", stk.SerialsView.as_view()),
+    path(api + "stock/serials/<int:pk>", stk.SerialView.as_view()),
+    path(api + "stock/tasks", hh.TasksView.as_view()),
+    path(api + "stock/tasks/people", hh.TaskPeopleView.as_view()),
+    path(api + "stock/tasks/<int:pk>/<str:action>", hh.TaskStepView.as_view()),
+    path(api + "stock/my-moves", hh.MyMovesView.as_view()),
+    path(api + "manage/summary", manage.SummaryView.as_view()),
+    path(api + "manage/approvals", manage.ApprovalsView.as_view()),
+    path(api + "stock/warranty", stk.ClaimsView.as_view()),
+    path(api + "stock/warranty/<int:pk>", stk.ClaimView.as_view()),
+    path(api + "public/product-images/<uuid:key>", retail.PublicProductImageView.as_view()),
+    path(api + "imports", imp.ImportsView.as_view()),
+    path(api + "imports/kinds", imp.ImportKindsView.as_view()),
+    path(api + "imports/templates/<str:kind>", imp.ImportTemplateView.as_view()),
+    path(api + "imports/<int:pk>", imp.ImportJobView.as_view()),
+    path(api + "imports/<int:pk>/check", imp.ImportCheckView.as_view()),
+    path(api + "imports/<int:pk>/commit", imp.ImportCommitView.as_view()),
+    path(api + "imports/<int:pk>/errors", imp.ImportErrorsView.as_view()),
     path(api + "inventory/products", inv.ProductsView.as_view()),
     path(api + "inventory/products/<int:pk>", inv.ProductDetailView.as_view()),
     path(api + "inventory/suppliers", inv.SuppliersView.as_view()),
