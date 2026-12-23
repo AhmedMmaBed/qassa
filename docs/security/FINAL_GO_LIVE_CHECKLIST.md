@@ -49,6 +49,8 @@ doesn't call it." Residual risk Low. Future hardening: upgrade base again when d
 - **Suppressions** (`# nosec B310` + `# nosemgrep`) on 3 `urlopen` calls (Coolify, WhatsApp, KlickPay):
   URLs come from trusted settings/DB, never user input → not SSRF. The `@csrf_exempt` on the KlickPay
   webhook is HMAC-verified (reviewed). Each suppression carries an inline justification.
+- **Suppression** (`# nosemgrep` sqlalchemy-execute-raw-query) on the training-mode reset (`tenancy/services/training.py`):
+  table names come from a constant list and are quoted with psycopg `Identifier`; the tenant id is a bound parameter.
 
 ### GitHub Actions
 - Least-privilege: workflow `permissions: contents: read`; `secrets` job adds only `pull-requests: read`.

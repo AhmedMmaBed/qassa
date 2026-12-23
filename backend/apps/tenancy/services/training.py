@@ -58,6 +58,7 @@ def go_live(tenant_id: int, *, actor) -> Tenant:
             c.execute("SELECT set_config('qassa.training_reset', %s, true)", [str(tenant.id)])
             c.execute("SET CONSTRAINTS ALL DEFERRED")
             for table in ERASED:
+                # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- table names come from the ERASED constant, quoted by psycopg Identifier; no user input
                 c.execute(sql.SQL("DELETE FROM {} WHERE tenant_id = %s").format(sql.Identifier(table)), [tenant.id])
                 if c.rowcount:
                     counts[table] = c.rowcount
