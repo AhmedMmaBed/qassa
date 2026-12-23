@@ -62,23 +62,31 @@ def sales(*, d_from: date, d_to: date, branch_ids: list[int] | None, show_cost: 
         "hours": [{"hour": h, "invoices": hours[h]} for h in sorted(hours)],
     }
     if show_cost:
-        out["profit"] = _profit(d_from, d_to, branch_ids, net, lines)
+        out["profit"] = _profit(d_from, d_to, branch_ids, net, lines, cn)
     return out
 
 
-def _profit(d_from, d_to, branch_ids, net_sales, lines):
-    from apps.accounting.models import Expense
+def _profit(d_from, d_to, branch_ids, net_sales, lines, cn):
+    """A return counts in its own period, like its credit note: cost of what went back on the shelf and the commission taken back."""
+    from apps.accounting.models import Expense, JournalLine
+    from apps.accounting.services.finance import expense_reversals
+    from apps.pos.models import CreditNoteLine
     from apps.staff.models import CommissionEntry
     cogs = sum((l.unit_cost * l.qty for l in lines.filter(kind="product").only("unit_cost", "qty")), Decimal("0"))
-    # accruals and reversals of the invoices in range (payouts are not an expense, they settle the payable)
+    cogs -= sum((c.invoice_line.unit_cost * c.restock_qty for c in
+                 CreditNoteLine.objects.filter(credit_note__in=cn, restock_qty__gt=0).select_related("invoice_line")), Decimal("0"))
+    # accruals of the invoices in range, less reversals of the credit notes in range (payouts settle the payable, not an expense)
     com = CommissionEntry.objects.filter(invoice_line__invoice__business_date__gte=d_from,
-                                         invoice_line__invoice__business_date__lte=d_to).exclude(kind="payout")
+                                         invoice_line__invoice__business_date__lte=d_to, kind="accrual")
+    back = CommissionEntry.objects.filter(kind="reversal", reference__in=cn.values("number"))
+    undone = JournalLine.objects.filter(entry__in=expense_reversals().filter(entry_date__gte=d_from, entry_date__lte=d_to), debit__gt=0)
     exp = Expense.objects.filter(expense_date__gte=d_from, expense_date__lte=d_to)
     if branch_ids is not None:
         com = com.filter(invoice_line__invoice__branch_id__in=branch_ids)
         exp = exp.filter(branch_id__in=branch_ids)
-    commissions = com.aggregate(s=Sum("amount"))["s"] or ZERO
-    expenses = exp.aggregate(s=Sum("amount"))["s"] or ZERO
+        undone = undone.filter(entry__branch_id__in=branch_ids)
+    commissions = (com.aggregate(s=Sum("amount"))["s"] or ZERO) + (back.aggregate(s=Sum("amount"))["s"] or ZERO)
+    expenses = (exp.aggregate(s=Sum("amount"))["s"] or ZERO) - (undone.aggregate(s=Sum("debit"))["s"] or ZERO)
     cogs = cogs.quantize(Decimal("0.001"))
     return {"sales": _s(net_sales), "cogs": _s(cogs), "commissions": _s(commissions), "expenses": _s(expenses),
             "net": _s(net_sales - cogs - commissions - expenses),

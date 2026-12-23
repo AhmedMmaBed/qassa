@@ -174,3 +174,19 @@ def test_new_salons_from_the_console_start_in_training(db):
         format="json", HTTP_IDEMPOTENCY_KEY="new-salon")
     assert r.status_code == 201, r.content
     assert Tenant.objects.get(id=r.json()["id"]).training is True
+
+
+def test_going_live_erases_an_expense_paid_from_the_drawer(salon):
+    from apps.accounting.models import Expense
+    from apps.accounting.services.finance import record_expense
+    from apps.accounting.services.posting import resolve_role
+    from django.utils import timezone
+    s = salon
+    practise(s)
+    with tenant_context(s["t"].id):
+        e = record_expense(entity=s["entity"], branch=s["b"]["HAW"], expense_date=timezone.localdate(), account=resolve_role(s["entity"].id, "RENT"),
+                           amount="5", paid_from="cash", description="x", reference="", user=s["owner"])
+        assert e.cash_session is not None
+    assert go(s).status_code == 200
+    with tenant_context(s["t"].id):
+        assert not Expense.objects.exists()

@@ -12,6 +12,7 @@ from apps.accounting.models import (Account, ClearingSettlement, Expense, Fiscal
                                     ReportVersion)
 from apps.accounting.services.posting import DuplicatePosting, Line, post_entry, resolve_role
 from apps.audit.services.log import record as audit
+from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 
@@ -35,14 +36,32 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
     if paid_from == "cash" and branch is None:
         raise DomainError(code="branch_required")
     with transaction.atomic():
+        session = None
+        if paid_from == "cash":   # money taken from the drawer that is open now lowers what must be in it at the count
+            from apps.pos.models import CashSession
+            session = CashSession.objects.select_for_update().filter(branch=branch, status=CashSession.Status.OPEN).first()
+            if session and expense_date < accounting_date(session.opened_at):   # paid before this drawer was opened
+                session = None
         e = Expense.objects.create(legal_entity=entity, branch=branch, expense_date=expense_date, account=account, amount=amount,
                                    paid_from=paid_from, description=description, reference=reference, created_by=user,
-                                   paid_on=expense_date if paid_from != "accrued" else None)
+                                   paid_on=expense_date if paid_from != "accrued" else None, cash_session=session)
         post_entry(legal_entity_id=entity.id, entry_date=expense_date, branch_id=branch.id if branch else None, kind="auto",
                    source_type="expense", source_id=str(e.id), event_type="recorded", user=user, memo=description,
                    lines=[Line(account, debit=amount, description=description), Line(PAY_ROLE[paid_from], credit=amount)])
         audit("expense.recorded", tenant_id=e.tenant_id, actor=user, obj=e, data={"amount": str(amount), "paid_from": paid_from})
     return e
+
+
+def expense_reversals():
+    """Reversals of recorded expenses (a wrong expense is corrected by reversing its entry)."""
+    return JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__source_type="expense",
+                                       reversal_of__event_type="recorded")
+
+
+def drawer_expenses(session) -> Decimal:
+    """Expenses paid out of this drawer, without those whose entry was reversed."""
+    undone = [int(i) for i in expense_reversals().values_list("reversal_of__source_id", flat=True)]
+    return session.expenses.exclude(id__in=undone).aggregate(s=Sum("amount"))["s"] or ZERO
 
 
 def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Expense:
@@ -52,6 +71,8 @@ def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Exp
         e = Expense.objects.select_for_update().get(id=expense.id)
         if e.paid_from != Expense.PaidFrom.ACCRUED or e.paid_on:
             raise DomainError(code="expense_not_accrued")
+        if expense_reversals().filter(reversal_of__source_id=str(e.id)).exists():   # nothing is owed any more
+            raise DomainError(code="expense_reversed")
         e.paid_on, e.paid_reference = paid_on, reference.strip()
         e.save(update_fields=["paid_on", "paid_reference"])
         post_entry(legal_entity_id=e.legal_entity_id, entry_date=paid_on, branch_id=e.branch_id, kind="auto",
@@ -109,7 +130,7 @@ def run_depreciation(entity, month: date, user) -> dict:
     month = month.replace(day=1)
     end = (month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     posted, skipped, total = 0, 0, ZERO
-    for a in FixedAsset.objects.filter(legal_entity=entity, acquired_on__lt=month):
+    for a in FixedAsset.objects.filter(legal_entity=entity, acquired_on__lte=end):   # depreciation_for() decides the first month
         amount = depreciation_for(a, month)
         if amount <= 0:
             continue

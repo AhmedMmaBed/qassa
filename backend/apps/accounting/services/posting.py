@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.accounting.models import Account, AccountRoleMapping, FiscalPeriod, JournalEntry, JournalLine
 from apps.audit.services.log import record as audit
+from apps.core.dates import accounting_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import money
 from apps.core.services.infra import next_number
@@ -52,11 +53,28 @@ def resolve_role(legal_entity_id, role: str) -> Account:
     return m.account
 
 
+def _open_started_years(legal_entity_id) -> bool:
+    """Open the fiscal years that have begun since the last one on file, so the books never stop on 1 January.
+    Only years that have already started (never a future or a past one); existing periods are left as they are."""
+    from apps.accounting.models import FiscalYear
+    from apps.accounting.services.ledger import create_fiscal_year
+    from apps.tenancy.models import LegalEntity
+    made = False
+    while True:
+        last = FiscalYear.objects.filter(legal_entity_id=legal_entity_id).order_by("-end_date").first()
+        if last is None or last.end_date >= accounting_date():
+            return made
+        create_fiscal_year(LegalEntity.objects.get(id=legal_entity_id), last.start_date.year + 1)
+        made = True
+
+
 def find_open_period(legal_entity_id, on: date, lock=False) -> FiscalPeriod:
     qs = FiscalPeriod.objects.filter(legal_entity_id=legal_entity_id, start_date__lte=on, end_date__gte=on)
     if lock:
         qs = qs.select_for_update()  # serialises with close_period()
     period = qs.first()
+    if period is None and _open_started_years(legal_entity_id):
+        period = qs.all().first()
     if period is None:
         raise DomainError("No fiscal period covers this date", code="no_fiscal_period", details={"date": str(on)})
     if period.status != FiscalPeriod.Status.OPEN:
