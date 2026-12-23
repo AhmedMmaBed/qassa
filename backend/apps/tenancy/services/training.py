@@ -11,7 +11,7 @@ from apps.core.errors import DomainError
 from apps.tenancy.models import Tenant
 
 ERASED = [
-    "inventory_stockcountentry", "inventory_stockcountline", "inventory_stockcountmember", "inventory_stockcount",
+    "inventory_stocktask", "inventory_stockcountentry", "inventory_stockcountline", "inventory_stockcountmember", "inventory_stockcount",
     "inventory_stocktransferline", "inventory_stocktransfer", "inventory_warrantyevent", "inventory_warrantyclaim",
     "inventory_stockmoveserial", "inventory_serial", "inventory_stockmovebatch", "inventory_batchlevel", "inventory_batch",
     "loyalty_promotionuse", "pos_giftcardentry", "pos_giftcard", "pos_storecreditentry", "pos_quotation", "pos_heldsale", "pos_cashmovement",

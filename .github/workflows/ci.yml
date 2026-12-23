@@ -73,6 +73,17 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+  pda:   # stock work on handhelds, and the manager's phone
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: pda } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
   bridge:   # the program on the shop's computer that reaches network printers
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: bridge } }

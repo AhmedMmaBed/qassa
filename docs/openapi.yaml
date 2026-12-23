@@ -4454,6 +4454,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/Settings'
           description: ''
+  /api/v1/manage/approvals:
+    get:
+      operationId: v1_manage_approvals_retrieve
+      description: 'Everything the caller may decide on now, oldest first. `own` marks
+        what they wrote themselves: most of those need another person.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/manage/summary:
+    get:
+      operationId: v1_manage_summary_retrieve
+      description: |-
+        One business day: sales against the day before and the same weekday, per branch, how it was paid, open drawers, stock that needs
+        attention, customers and debts.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: date
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/org:
     get:
       operationId: v1_org_retrieve
@@ -10356,6 +10400,32 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/stock/my-moves:
+    get:
+      operationId: v1_stock_my_moves_retrieve
+      description: What the caller themself moved, received, counted or wrote off,
+        newest first.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/stock/places:
     get:
       operationId: v1_stock_places_retrieve
@@ -10484,6 +10554,136 @@ paths:
         schema:
           type: integer
         required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/tasks:
+    get:
+      operationId: stock_tasks_list
+      description: 'The open work of the caller: given to them, or to anyone in their
+        places. ?all=1 shows a supervisor everybody''s.'
+      parameters:
+      - in: query
+        name: all
+        schema:
+          type: string
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_stock_tasks_create
+      description: 'The open work of the caller: given to them, or to anyone in their
+        places. ?all=1 shows a supervisor everybody''s.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTaskIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockTaskIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockTaskIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/tasks/{id}/{action}:
+    post:
+      operationId: stock_tasks_step
+      description: done (whoever it was given to, or a supervisor) or cancel (a supervisor).
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTaskStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockTaskStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockTaskStepIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/stock/tasks/people:
+    get:
+      operationId: v1_stock_tasks_people_retrieve
+      description: 'Who a task in this place can be given to: names only.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: warehouse_id
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -13627,6 +13827,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           default: '0.00'
+        places:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          maxItems: 200
         password:
           type: string
           writeOnly: true
@@ -14430,6 +14636,10 @@ components:
           type: array
           items:
             type: integer
+        places:
+          type: array
+          items:
+            type: integer
         support:
           type: boolean
         expires_at:
@@ -14439,6 +14649,7 @@ components:
       - branch_ids
       - features
       - permissions
+      - places
       - role
       - role_name
       - support
@@ -15612,6 +15823,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        places:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          maxItems: 200
         is_active:
           type: boolean
         permissions:
@@ -18684,6 +18901,66 @@ components:
           default: ''
       required:
       - status
+    StockTaskIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/StockTaskKindEnum'
+        title:
+          type: string
+          maxLength: 120
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+        assigned_to:
+          type: integer
+          nullable: true
+        due_on:
+          type: string
+          format: date
+          nullable: true
+        count_id:
+          type: integer
+          nullable: true
+        order_id:
+          type: integer
+          nullable: true
+        transfer_id:
+          type: integer
+          nullable: true
+      required:
+      - branch_id
+      - kind
+      - title
+    StockTaskKindEnum:
+      enum:
+      - count
+      - receive
+      - transfer
+      - expiry
+      - shelf
+      - other
+      type: string
+      description: |-
+        * `count` - Count
+        * `receive` - Receive
+        * `transfer` - Transfer
+        * `expiry` - Expiry
+        * `shelf` - Shelf
+        * `other` - Other
+    StockTaskStepIn:
+      type: object
+      properties:
+        result:
+          type: string
+          default: ''
+          maxLength: 300
     SubInvoiceOut:
       type: object
       properties:

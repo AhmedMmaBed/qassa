@@ -48,6 +48,7 @@ FEATURES = [
     ("store_credit", "رصيد العميل", "Store credit", "marketing", [], ""),
     ("hardware", "الطابعات والأجهزة", "Hardware", "devices", [], ""),
     ("pda", "أجهزة PDA", "PDA access", "devices", ["barcode"], ""),
+    ("management_app", "تطبيق الإدارة", "Management app", "devices", [], ""),
     ("retail_reports", "تقارير التجزئة", "Retail reports", "reports", ["product_catalogue"], ""),
     ("insights", "التنبيهات والاقتراحات", "Alerts and suggestions", "reports", ["retail_reports"], ""),
     ("delivery", "التوصيل", "Delivery", "channels", ["ecommerce"], ""),

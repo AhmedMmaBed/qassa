@@ -36,8 +36,25 @@ def P(name, kind=str, **kw):
     return OpenApiParameter(name, kind, **kw)
 
 
-def warehouse_for(branch, pk, *, transit=False) -> Warehouse | None:
-    """The warehouse, if it is one of this branch's; None means the shop floor."""
+def may_use(request, warehouse_id):
+    """A member limited to some places handles goods there only (0 or None is the shop floor)."""
+    places = request.membership.place_ids()
+    if places is not None and (warehouse_id or 0) not in places:
+        raise PermissionDenied("No access to this warehouse")
+
+
+def my_places(request, field="warehouse") -> Q:
+    places = request.membership.place_ids()
+    if places is None:
+        return Q()
+    return Q(**{f"{field}__in": places - {0}}) | (Q(**{f"{field}__isnull": True}) if 0 in places else Q(pk__in=[]))
+
+
+def warehouse_for(request, branch, pk, *, transit=False, anyone=False) -> Warehouse | None:
+    """The warehouse, if it is one of this branch's and the member may handle it; None means the shop floor. anyone: the other end
+    of a transfer, which may be a place the member has no business in."""
+    if not anyone:
+        may_use(request, int(pk) if str(pk).isdigit() else 0)
     if pk in (None, "", 0, "0"):
         return None
     w = Warehouse.objects.filter(id=int(pk) if str(pk).isdigit() else 0, branch=branch).first()
@@ -102,6 +119,7 @@ class WarehousesView(TenantAPIView):
     def get(self, request):
         qs, b, mine = Warehouse.objects.select_related("branch").order_by("branch_id", "id"), request.query_params.get("branch_id"), request.membership.branch_ids()
         qs = qs.filter(branch=branch_for(request, b)) if b else qs if mine is None else qs.filter(branch_id__in=mine)
+        qs = qs.filter(my_places(request, "id"))
         return Response(WarehouseSerializer(qs, many=True).data)
 
     @extend_schema(request=NewWarehouse, responses={201: WarehouseSerializer})
@@ -196,7 +214,7 @@ class LocationsView(TenantAPIView):
     @extend_schema(parameters=[P("branch_id", int, required=True), P("warehouse_id", int)], responses=LocationSerializer(many=True))
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        qs = StockLocation.objects.filter(branch=branch, warehouse=warehouse_for(branch, request.query_params.get("warehouse_id")))
+        qs = StockLocation.objects.filter(branch=branch, warehouse=warehouse_for(request, branch, request.query_params.get("warehouse_id")))
         return Response(LocationSerializer(qs.prefetch_related("products").order_by("code"), many=True).data)
 
     @extend_schema(request=NewLocation, responses={201: LocationSerializer})
@@ -205,7 +223,7 @@ class LocationsView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch, ids = branch_for(request, v.pop("branch_id")), v.pop("product_ids", [])
-        wh = warehouse_for(branch, v.pop("warehouse_id", None))
+        wh = warehouse_for(request, branch, v.pop("warehouse_id", None))
         try:
             with transaction.atomic():
                 loc = StockLocation.objects.create(branch=branch, warehouse=wh, **v)
@@ -259,9 +277,10 @@ class StockView(TenantAPIView):
             branch = branch_for(request, q["branch_id"])
             qs = qs.filter(branch=branch)
             if q.get("warehouse_id") not in (None, "", "all"):
-                qs = qs.filter(warehouse=warehouse_for(branch, q["warehouse_id"], transit=True))
+                qs = qs.filter(warehouse=warehouse_for(request, branch, q["warehouse_id"], transit=True))
         elif mine is not None:
             qs = qs.filter(branch_id__in=mine)
+        qs = qs.filter(my_places(request))
         if q.get("product_id", "").isdigit():
             qs = qs.filter(product_id=q["product_id"])
         if text := q.get("q", "").strip():
@@ -306,7 +325,7 @@ class RelocateView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
-        ref = transfers.relocate(branch=branch, src=warehouse_for(branch, v.get("from_warehouse_id")), dst=warehouse_for(branch, v.get("to_warehouse_id")),
+        ref = transfers.relocate(branch=branch, src=warehouse_for(request, branch, v.get("from_warehouse_id")), dst=warehouse_for(request, branch, v.get("to_warehouse_id"), anyone=True),
                                  lines=[transfers.LineIn(x["product_id"], x["qty"], batch_rows(x["batches"]), x["serials"]) for x in v["lines"]],
                                  user=request.user, reason=v["reason"])
         return Response({"number": ref}, status=status.HTTP_201_CREATED)
@@ -382,6 +401,7 @@ class TransfersView(TenantAPIView):
             qs = qs.filter(Q(from_branch=b) | Q(to_branch=b))
         elif mine is not None:
             qs = qs.filter(Q(from_branch__in=mine) | Q(to_branch__in=mine))
+        qs = qs.filter(my_places(request, "from_warehouse") | my_places(request, "to_warehouse"))
         st = request.query_params.get("status", "")
         if st == "open":
             qs = qs.exclude(status__in=["done", "cancelled"])
@@ -398,7 +418,10 @@ class TransfersView(TenantAPIView):
         a, b = _any_branch(request.tenant_id, v["from_branch_id"]), _any_branch(request.tenant_id, v["to_branch_id"])
         if mine is not None and a.id not in mine and b.id not in mine:
             raise PermissionDenied("No access to this branch")
-        t = transfers.request(from_branch=a, from_warehouse=warehouse_for(a, v.get("from_warehouse_id")), to_branch=b, to_warehouse=warehouse_for(b, v.get("to_warehouse_id")),
+        ends, places = [(a, v.get("from_warehouse_id")), (b, v.get("to_warehouse_id"))], request.membership.place_ids()
+        if places is not None and not any((mine is None or br.id in mine) and (wh or 0) in places for br, wh in ends):
+            raise PermissionDenied("No access to this warehouse")
+        t = transfers.request(from_branch=a, from_warehouse=warehouse_for(request, a, v.get("from_warehouse_id"), anyone=True), to_branch=b, to_warehouse=warehouse_for(request, b, v.get("to_warehouse_id"), anyone=True),
                               lines=[transfers.LineIn(**x) for x in v["lines"]], user=request.user, note=v["note"])
         return Response(transfer_out(_transfers().get(id=t.id), mine), status=status.HTTP_201_CREATED)
 
@@ -407,6 +430,9 @@ def _transfer(request, pk):
     t, mine = get_object_or_404(_transfers(), pk=pk), request.membership.branch_ids()
     if mine is not None and t.from_branch_id not in mine and t.to_branch_id not in mine:
         raise PermissionDenied("No access to this branch")
+    places = request.membership.place_ids()
+    if places is not None and (t.from_warehouse_id or 0) not in places and (t.to_warehouse_id or 0) not in places:
+        raise PermissionDenied("No access to this warehouse")
     return t
 
 
@@ -436,8 +462,10 @@ class TransferStepView(TenantAPIView):
             raise PermissionDenied("Missing permission: inventory.transfer.approve")
         if action in ("approve", "send"):
             branch_for(request, t.from_branch_id)
+            may_use(request, t.from_warehouse_id)
         if action == "receive":
             branch_for(request, t.to_branch_id)
+            may_use(request, t.to_warehouse_id)
         picks = None if rows is None else {r["line_id"]: transfers.LineIn(0, r.get("qty", 0), batch_rows(r["batches"]), r["serials"]) for r in rows}
         if action == "approve":
             transfers.approve(t, user=user, qtys=None if rows is None else {r["line_id"]: r.get("qty", 0) for r in rows})
@@ -505,6 +533,7 @@ def count_line_out(ln, sees, cost=None) -> dict:
 def _count(request, pk) -> StockCount:
     c = get_object_or_404(_counts(), pk=pk)
     branch_for(request, c.branch_id)
+    may_use(request, c.warehouse_id)
     return c
 
 
@@ -519,6 +548,7 @@ class CountsView(TenantAPIView):
             qs = qs.filter(branch=branch_for(request, request.query_params["branch_id"]))
         elif mine is not None:
             qs = qs.filter(branch_id__in=mine)
+        qs = qs.filter(my_places(request))
         if request.query_params.get("status") == "open":
             qs = qs.filter(status__in=["counting", "review"])
         return Response(_page(request, qs, lambda rows: [count_out(c, _sees_expected(request, c)) for c in rows]))
@@ -532,7 +562,7 @@ class CountsView(TenantAPIView):
         branch = branch_for(request, v.pop("branch_id"))
         if Membership.objects.filter(id__in=v["membership_ids"], tenant_id=request.tenant_id, is_active=True).count() != len(set(v["membership_ids"])):
             raise DomainError(code="member_unknown")
-        c = counts.start(branch=branch, warehouse=warehouse_for(branch, v.pop("warehouse_id", None), transit=False), user=request.user, **v)
+        c = counts.start(branch=branch, warehouse=warehouse_for(request, branch, v.pop("warehouse_id", None), transit=False), user=request.user, **v)
         c = _counts().get(id=c.id)
         return Response(count_out(c, _sees_expected(request, c)), status=status.HTTP_201_CREATED)
 
@@ -639,8 +669,8 @@ def _here(request):
     mine, b = request.membership.branch_ids(), request.query_params.get("branch_id")
     if b:
         branch, wh = branch_for(request, b), request.query_params.get("warehouse_id")
-        return Q(levels__level__branch=branch) & (Q() if wh in (None, "", "all") else Q(levels__level__warehouse=warehouse_for(branch, wh)))
-    return Q() if mine is None else Q(levels__level__branch__in=mine)
+        return my_places(request, "levels__level__warehouse") & Q(levels__level__branch=branch) & (Q() if wh in (None, "", "all") else Q(levels__level__warehouse=warehouse_for(request, branch, wh)))
+    return my_places(request, "levels__level__warehouse") & (Q() if mine is None else Q(levels__level__branch__in=mine))
 
 
 class BatchesView(TenantAPIView):
@@ -731,7 +761,7 @@ class AssignSerialsIn(AssignIn):
 
 def _assign_level(request, v):
     branch = branch_for(request, v.pop("branch_id"))
-    lvl = StockLevel.objects.filter(branch=branch, warehouse=warehouse_for(branch, v.pop("warehouse_id", None)), product_id=v.pop("product_id")).first()
+    lvl = StockLevel.objects.filter(branch=branch, warehouse=warehouse_for(request, branch, v.pop("warehouse_id", None)), product_id=v.pop("product_id")).first()
     if lvl is None:
         raise DomainError(code="stock_insufficient", details={"available": "0"})
     return lvl
@@ -774,9 +804,10 @@ class SerialsView(TenantAPIView):
         qs = _serials().order_by("-id")
         if q.get("branch_id"):
             branch = branch_for(request, q["branch_id"])
-            qs = qs.filter(branch=branch, **({} if q.get("warehouse_id") in (None, "", "all") else {"warehouse": warehouse_for(branch, q["warehouse_id"])}))
+            qs = qs.filter(branch=branch, **({} if q.get("warehouse_id") in (None, "", "all") else {"warehouse": warehouse_for(request, branch, q["warehouse_id"])}))
         elif mine is not None:
             qs = qs.filter(branch_id__in=mine)
+        qs = qs.filter(my_places(request))
         if text := q.get("q", "").strip().upper():
             qs = qs.filter(Q(serial__startswith=text) | Q(serial2__startswith=text) | Q(product__sku__iexact=text) | Q(product__name_ar__icontains=text) | Q(product__name_en__icontains=text))
         if q.get("status") in Serial.Status.values:

@@ -175,6 +175,7 @@ SPECTACULAR_SETTINGS = {
                             "ExpensePaidFromEnum": "apps.accounting.models.Expense.PaidFrom",
                             "AssetPaidFromEnum": [("bank", "bank"), ("payable", "payable")],
                             "BarcodeKindEnum": "apps.inventory.models.Barcode.Kind", "ProductKindEnum": "apps.inventory.models.Product.Kind",
+                            "StockTaskKindEnum": "apps.inventory.models.StockTask.Kind", "StockTaskStatusEnum": "apps.inventory.models.StockTask.Status",
                             "DeviceKindEnum": "apps.pos.models.HardwareDevice.Kind",
                             "WarehouseKindEnum": "apps.inventory.models.Warehouse.Kind",
                             "SupplierRefundMethodEnum": [("transfer", "transfer"), ("cash", "cash")],

@@ -50,6 +50,7 @@ Generated from `backend/apps/features/catalogue.py` (the starter list; the platf
 | Sales tax (`tax`) | finance | accounting | paid, off in every activity |
 | Hardware (`hardware`) | devices | — | paid |
 | PDA access (`pda`) | devices | barcode | paid |
+| Management app (`management_app`) | devices | — | paid |
 | Retail reports (`retail_reports`) | reports | product_catalogue | paid |
 | Alerts and suggestions (`insights`) | reports | retail_reports | paid |
 | Delivery (`delivery`) | channels | ecommerce | paid |

@@ -338,7 +338,7 @@ class OrdersView(TenantAPIView):
     def post(self, request):
         v = _valid(OrderIn, request)
         branch = branch_for(request, v.pop("branch_id"))
-        o = procurement.order(branch=branch, warehouse=warehouse_for(branch, v.pop("warehouse_id", None)), user=request.user, **v)
+        o = procurement.order(branch=branch, warehouse=warehouse_for(request, branch, v.pop("warehouse_id", None)), user=request.user, **v)
         return Response(order_out(_orders().get(id=o.id)), status=status.HTTP_201_CREATED)
 
 
@@ -353,7 +353,7 @@ class OrderView(TenantAPIView):
     @extend_schema(request=OrderEditIn, responses=dict)
     def put(self, request, pk):
         o, v = _one(request, _orders(), pk), _valid(OrderEditIn, request)
-        procurement.edit(o, warehouse=warehouse_for(o.branch, v.pop("warehouse_id", None)), user=request.user, **v)
+        procurement.edit(o, warehouse=warehouse_for(request, o.branch, v.pop("warehouse_id", None)), user=request.user, **v)
         return Response(order_out(_orders().get(id=pk)))
 
 
@@ -389,7 +389,7 @@ class OrderReceiveView(TenantAPIView):
     @idempotent
     def post(self, request, pk):
         o, v = _one(request, _orders(), pk), _valid(OrderReceiveIn, request)
-        grn = procurement.receive(o, user=request.user, warehouse=warehouse_for(o.branch, v.get("warehouse_id")), notes=v["notes"], supplier_ref=v["supplier_ref"],
+        grn = procurement.receive(o, user=request.user, warehouse=warehouse_for(request, o.branch, v.get("warehouse_id")), notes=v["notes"], supplier_ref=v["supplier_ref"],
                                   pay=v["pay"], reference=v["reference"], tax=v["tax"], lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]])
         return Response({**order_out(_orders().get(id=pk)), "receipt": {"id": grn.id, "number": grn.number, "total": str(grn.total)}}, status=status.HTTP_201_CREATED)
 
@@ -460,7 +460,7 @@ class SupplierReturnsView(TenantAPIView):
     def post(self, request):
         v = _valid(SupplierReturnIn, request)
         g = _one(request, GoodsReceipt.objects.select_related("branch"), v["receipt_id"])
-        d = payables.send_back(receipt=g, warehouse=warehouse_for(g.branch, v.get("warehouse_id")), reason=v["reason"], user=request.user,
+        d = payables.send_back(receipt=g, warehouse=warehouse_for(request, g.branch, v.get("warehouse_id")), reason=v["reason"], user=request.user,
                                lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]])
         return Response(return_out(_returns().get(id=d.id)), status=status.HTTP_201_CREATED)
 

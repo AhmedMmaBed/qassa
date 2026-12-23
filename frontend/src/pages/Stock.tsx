@@ -10,12 +10,13 @@ import { Head, Icon, nameOf } from '../components/ui'
 import { useFeatures } from '../features'
 import { Counts } from '../stock/Counts'
 import { Levels, Places } from '../stock/Places'
+import { Tasks } from '../stock/Tasks'
 import { Batches, Serials, Warranty } from '../stock/Tracking'
 import { Transfers } from '../stock/Transfers'
 
 type Alerts = { expired?: number; near?: number; held?: number; low: number; transfers?: number; counts?: number }
-type Tab = 'levels' | 'transfers' | 'counts' | 'batches' | 'serials' | 'warranty' | 'places'
-export const STOCK_FEATURES = ['warehouses', 'stock_transfers', 'stocktaking', 'batches', 'serials', 'warranty']
+type Tab = 'levels' | 'transfers' | 'counts' | 'batches' | 'serials' | 'warranty' | 'tasks' | 'places'
+export const STOCK_FEATURES = ['warehouses', 'stock_transfers', 'stocktaking', 'batches', 'serials', 'warranty', 'pda']
 
 export default function Stock() {
   const { t, i18n } = useTranslation()
@@ -27,7 +28,7 @@ export default function Stock() {
   const alerts = useQuery({ queryKey: ['stock-alerts'], queryFn: () => api<Alerts>('/stock/alerts?days=30') }).data
   if (!branch || !ready) return <p className="muted">{t('common.loading')}</p>
   const tabs: Tab[] = ['levels', ...(has('stock_transfers') ? ['transfers' as Tab] : []), ...(has('stocktaking') && can('inventory.count') ? ['counts' as Tab] : []), ...(has('batches') ? ['batches' as Tab] : []),
-    ...(has('serials') ? ['serials' as Tab] : []), ...(has('warranty') ? ['warranty' as Tab] : []), ...(has('warehouses') ? ['places' as Tab] : [])]
+    ...(has('serials') ? ['serials' as Tab] : []), ...(has('warranty') ? ['warranty' as Tab] : []), ...(has('pda') ? ['tasks' as Tab] : []), ...(has('warehouses') ? ['places' as Tab] : [])]
   const asked = params.get('tab') as Tab | null
   const tab = asked && tabs.includes(asked) ? asked : tabs[0]
   const go = (x: Tab) => setParams({ tab: x }, { replace: true })
@@ -43,6 +44,7 @@ export default function Stock() {
     {tab === 'batches' && <Batches branch={branch} show={show} onShow={setShow} />}
     {tab === 'serials' && <Serials branch={branch} />}
     {tab === 'warranty' && <Warranty branch={branch} />}
+    {tab === 'tasks' && <Tasks branch={branch} />}
     {tab === 'places' && <Places branch={branch} />}
   </>
 }

@@ -948,3 +948,41 @@ class SupplierRefund(TenantScopedModel):
         constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierrefund_positive"),
                        models.CheckConstraint(condition=Q(method="cash", cash_session__isnull=False) | (~Q(method="cash") & ~Q(reference="")),
                                               name="supplierrefund_source")]
+
+
+class StockTask(TenantScopedModel):
+    """Work handed to someone on the shop floor or in a warehouse: count this, receive that order, check the dates. A task moves no
+    stock itself; at most it points at the document to work on."""
+    class Kind(models.TextChoices):
+        COUNT = "count"
+        RECEIVE = "receive"
+        TRANSFER = "transfer"
+        EXPIRY = "expiry"
+        SHELF = "shelf"
+        OTHER = "other"
+
+    class Status(models.TextChoices):
+        OPEN = "open"
+        DONE = "done"
+        CANCELLED = "cancelled"
+
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    title = models.CharField(max_length=120)
+    note = models.CharField(max_length=500, blank=True)
+    assigned_to = models.ForeignKey("tenancy.Membership", on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # empty = anyone of the branch
+    due_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.OPEN)
+    count = models.ForeignKey(StockCount, on_delete=models.PROTECT, null=True, blank=True, related_name="tasks")
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, null=True, blank=True, related_name="tasks")
+    transfer = models.ForeignKey(StockTransfer, on_delete=models.PROTECT, null=True, blank=True, related_name="tasks")
+    result = models.CharField(max_length=300, blank=True)       # what the person wrote when closing it
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=Q(status="open", closed_at__isnull=True) | (~Q(status="open") & Q(closed_at__isnull=False)), name="stocktask_closed_when")]
+        indexes = [models.Index(fields=["tenant", "branch", "status"])]

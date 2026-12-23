@@ -7,18 +7,21 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { PermissionPicker } from '../components/PermissionPicker'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
+import { useFeatures } from '../features'
+import { useWarehouses } from '../stock/common'
 import { useOrg } from './Org'
 
-type Form = { id?: number; email: string; full_name: string; phone: string; role: string; all_branches: boolean; branch_ids: number[]; discount_limit_percent: string; is_active: boolean; how?: 'link' | 'password'; password?: string; permissions?: string[] }
+type Form = { id?: number; email: string; full_name: string; phone: string; role: string; all_branches: boolean; branch_ids: number[]; discount_limit_percent: string; places: number[]; is_active: boolean; how?: 'link' | 'password'; password?: string; permissions?: string[] }
 type Delivery = { channel: 'email' | 'whatsapp' | 'manual' | 'existing_account' | 'password_set'; to?: string; link?: string; text?: string; phone?: string }
 
 export default function Users() {
   const { t, i18n } = useTranslation()
-  const { me } = useAuth()
+  const { me, can } = useAuth()
   const toast = useToast()
   const org = useOrg()
   const list = useQuery({ queryKey: ['users'], queryFn: () => api<Member[]>('/users') })
   const [form, setForm] = useState<Form | null>(null)
+  const warehouses = useWarehouses(undefined, useFeatures().has('warehouses') && !!form && can('inventory.view')).data?.filter((w) => w.is_active && w.kind !== 'transit') ?? []
   const [delivery, setDelivery] = useState<Delivery | null>(null)
   const { save, busy, error, reset } = useSave<Member & { delivery?: Delivery }>([['users']], (r) => {
     setForm(null)
@@ -37,7 +40,7 @@ export default function Users() {
   return (
     <>
       <Head title={t('nav.users')} sub={t('usr.sub')}>
-        <button className="btn primary" onClick={() => { reset(); setForm({ email: '', full_name: '', phone: '', role: 'cashier', all_branches: false, branch_ids: [], discount_limit_percent: '0', is_active: true }) }}><Icon name="user-plus" />{t('usr.invite')}</button>
+        <button className="btn primary" onClick={() => { reset(); setForm({ email: '', full_name: '', phone: '', role: 'cashier', all_branches: false, branch_ids: [], discount_limit_percent: '0', places: [], is_active: true }) }}><Icon name="user-plus" />{t('usr.invite')}</button>
       </Head>
       <div className="tabs"><button className={tab === 'users' ? 'on' : ''} onClick={() => setTab('users')}>{t('usr.tabUsers')}</button>
         <button className={tab === 'roles' ? 'on' : ''} onClick={() => setTab('roles')}>{t('usr.tabRoles')}</button></div>
@@ -72,6 +75,8 @@ export default function Users() {
           <label className="chk">{t('svc.allBranches')}<input type="checkbox" className="sw" checked={form.all_branches} onChange={(e) => setForm({ ...form, all_branches: e.target.checked })} /></label>
           {!form.all_branches && <div className="chips">{org.data?.branches.map((b) => <label key={b.id}><input type="checkbox" checked={form.branch_ids.includes(b.id)}
             onChange={() => setForm({ ...form, branch_ids: form.branch_ids.includes(b.id) ? form.branch_ids.filter((x) => x !== b.id) : [...form.branch_ids, b.id] })} />{nameOf(b, i18n.language)}</label>)}</div>}
+          {form.role !== 'owner' && !!warehouses.length && <div className="field">{t('usr.places')}<small className="muted">{t('usr.placesHelp')}</small><div className="chips">{[{ id: 0, name: t('stk.floor') }, ...warehouses.map((w) => ({ id: w.id, name: `${w.name} · ${(i18n.language === 'en' && w.branch_name_en) || w.branch_name}` }))].map((w) => <label key={w.id}><input type="checkbox" checked={form.places.includes(w.id)}
+            onChange={() => setForm({ ...form, places: form.places.includes(w.id) ? form.places.filter((x) => x !== w.id) : [...form.places, w.id] })} />{w.name}</label>)}</div></div>}
           <label className="field">{t('usr.discountLimit')}<input className="input" type="number" min={0} max={100} value={form.discount_limit_percent} onChange={(e) => setForm({ ...form, discount_limit_percent: e.target.value })} /></label>
           {form.id && roles.data && <>
             <h3 style={{ marginTop: 10 }}>{t('usr.permissions')}</h3>

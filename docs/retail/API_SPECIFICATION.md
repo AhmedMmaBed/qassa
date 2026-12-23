@@ -104,3 +104,10 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 
 * The key of a screen is in the answer that creates it and nowhere else.
 * The offline bundle has a `retail` part for branches with the retail POS. An offline line may carry `offers`: `[{id, amount}]`.
+
+## Handheld and management (phase 9)
+- `GET/POST /stock/tasks` (feature `pda`): own and open-to-all tasks; `?all=1` for those who approve counts, who also create them. `POST /stock/tasks/{id}/done|cancel` `{result}`. `GET /stock/tasks/people?branch_id&warehouse_id`.
+- `GET /stock/my-moves`: the caller's own stock movements.
+- `GET /manage/summary?date&branch_id` (feature `management_app`): the day; each part only with its permission.
+- `GET /manage/approvals`: what the caller may decide on. Decisions use the existing endpoints of each document.
+- Members have `places` (warehouse ids, `0` = shop floor, empty = everywhere). A movement elsewhere answers 403; giving someone a place you do not have yourself answers 422 `place_not_yours`; lists leave the rest out.

@@ -23,6 +23,7 @@ from apps.pos.api import gift_cards as gift
 from apps.customers.api import crm
 from apps.inventory.api import retail
 from apps.inventory.api import procurement as proc
+from apps.inventory.api import handheld as hh
 from apps.inventory.api import stock as stk
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
@@ -36,6 +37,7 @@ from apps.notifications.api.views import (InvoiceWhatsAppView, MessagingSettings
 from apps.pos.api import views as pos
 from apps.customers.api import app as capp
 from apps.platform.api import console as con
+from apps.pos.api import manage
 from apps.pos.api import report_views as rep
 from apps.customers.api import views as cust
 from apps.staff.api import views as stf
@@ -331,6 +333,12 @@ urlpatterns = [
     path(api + "stock/batches/<int:pk>", stk.BatchView.as_view()),
     path(api + "stock/serials", stk.SerialsView.as_view()),
     path(api + "stock/serials/<int:pk>", stk.SerialView.as_view()),
+    path(api + "stock/tasks", hh.TasksView.as_view()),
+    path(api + "stock/tasks/people", hh.TaskPeopleView.as_view()),
+    path(api + "stock/tasks/<int:pk>/<str:action>", hh.TaskStepView.as_view()),
+    path(api + "stock/my-moves", hh.MyMovesView.as_view()),
+    path(api + "manage/summary", manage.SummaryView.as_view()),
+    path(api + "manage/approvals", manage.ApprovalsView.as_view()),
     path(api + "stock/warranty", stk.ClaimsView.as_view()),
     path(api + "stock/warranty/<int:pk>", stk.ClaimView.as_view()),
     path(api + "public/product-images/<uuid:key>", retail.PublicProductImageView.as_view()),

@@ -96,3 +96,7 @@ with the document. Checks keep the tax inside its amount. Existing rows get zero
 | `HardwareDevice` | a printer, scale or scanner of a branch or one register, and its settings | no address of a network printer: that is in the bridge's own file |
 | `DeviceEvent` | tests and failures | 90 days |
 | `PosDisplay` | a customer's screen | only a hash of its key; what it shows is never stored in the database |
+
+## Phase 9: handheld
+- `tenancy_membership.places`: integer array, empty = no limit.
+- `inventory_stocktask`: kind, title, branch, place, person or anyone, due date, optional count, order or transfer (tenant-checked foreign keys), status, result, who closed it.

@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
-from apps.inventory.api.stock import BatchIn, batch_rows, warehouse_for
+from apps.inventory.api.stock import BatchIn, batch_rows, my_places, warehouse_for
 from apps.inventory.models import GoodsReceipt, Product, StockLevel, StockMove, Supplier, SupplierBill
 from apps.inventory.services import products, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
@@ -210,7 +210,7 @@ class ReceiptsView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
-        grn = purchasing.receive_goods(branch=branch, supplier_id=v["supplier_id"], user=request.user, warehouse=warehouse_for(branch, v.get("warehouse_id")),
+        grn = purchasing.receive_goods(branch=branch, supplier_id=v["supplier_id"], user=request.user, warehouse=warehouse_for(request, branch, v.get("warehouse_id")),
                                        notes=v["notes"], lines=[purchasing.ReceiptLineIn(**x) for x in _tracked(v["lines"])])
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
 
@@ -234,7 +234,7 @@ class PurchasesView(TenantAPIView):
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
         grn = purchasing.purchase(
-            branch=branch, warehouse=warehouse_for(branch, v.get("warehouse_id")), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
+            branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
             supplier_ref=v["supplier_ref"], pay=v["pay"], paid_amount=v.get("paid_amount"), tax=v["tax"], reference=v["reference"], notes=v["notes"],
             lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), qty=x["qty"], unit_cost=x["unit_cost"],
                                              batches=x["batches"], serials=x["serials"]) for x in _tracked(v["lines"])])
@@ -313,7 +313,7 @@ class AdjustView(TenantAPIView):
             raise DomainError(code="stock_qty_invalid")
         branch = branch_for(request, v["branch_id"])
         pieces = v["serials"] if v["qty_delta"] > 0 else [x["serial"] for x in v["serials"]]
-        move = purchasing.adjust(branch=branch, warehouse=warehouse_for(branch, v.get("warehouse_id")), batches=batch_rows(v["batches"]) or None, serials=pieces, product_id=v["product_id"], qty_delta=v["qty_delta"], cause=v["cause"],
+        move = purchasing.adjust(branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), batches=batch_rows(v["batches"]) or None, serials=pieces, product_id=v["product_id"], qty_delta=v["qty_delta"], cause=v["cause"],
                                  reason=v["reason"], user=request.user)
         lvl = StockLevel.objects.get(branch_id=move.branch_id, product_id=move.product_id, warehouse_id=move.warehouse_id)
         return Response({"qty": str(lvl.qty)}, status=status.HTTP_201_CREATED)
@@ -334,7 +334,7 @@ class MovesView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True), OpenApiParameter("product_id", int)], responses=dict)
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        qs = StockMove.objects.filter(branch=branch).select_related("product", "warehouse").order_by("-id")
+        qs = StockMove.objects.filter(my_places(request), branch=branch).select_related("product", "warehouse").order_by("-id")
         if request.query_params.get("product_id"):
             qs = qs.filter(product_id=request.query_params["product_id"])
         show_cost = request.membership.has_perm("report.view.cost_profit")

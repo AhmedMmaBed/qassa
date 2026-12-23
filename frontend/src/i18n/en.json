@@ -611,7 +611,10 @@
     "display_too_many": "This branch has the most screens it can have.",
     "offline_serial": "This item has a serial number and needs the internet, so the same number is not sold twice.",
     "offline_price_change": "Changing a price needs the internet. Go back to the list price.",
-    "offline_save_failed": "The sale was not saved on this device. Do not hand over the goods; try again."
+    "offline_save_failed": "The sale was not saved on this device. Do not hand over the goods; try again.",
+    "place_not_yours": "You can’t give access to a place you don’t handle.",
+    "task_closed": "This task is already closed",
+    "document_unknown": "That document is not in this branch"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1295,7 +1298,9 @@
     "copyFrom": "Start from",
     "rolesHelp": "Change a role’s permissions and everyone in it follows. For a one-person exception, edit them under Users.",
     "selectAll": "All",
-    "selectNone": "None"
+    "selectNone": "None",
+    "places": "Stock places",
+    "placesHelp": "Leave empty for every place in their branches"
   },
   "pw": {
     "inviteTitle": "Set your password",
@@ -2768,7 +2773,8 @@
       "batches": "Batches and expiry",
       "serials": "Serial numbers",
       "warranty": "Warranty",
-      "places": "Warehouses and shelves"
+      "places": "Warehouses and shelves",
+      "tasks": "Tasks"
     },
     "alert": {
       "expired": "{{n}} expired batches",
@@ -3728,5 +3734,32 @@
     "empty": "Add a product to print its label",
     "noCode": "No barcode",
     "narrow": "The label is narrower than the barcode"
+  },
+  "task": {
+    "new": "New task",
+    "finish": "Done",
+    "cancel": "Cancel task",
+    "late": "Late",
+    "anyone": "Anyone",
+    "dueOn": "Due {{d}}",
+    "what": "Kind of task",
+    "title": "What to do",
+    "document": "Document",
+    "who": "Given to",
+    "due": "Due",
+    "result": "Note",
+    "st": {
+      "open": "Open",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "kind": {
+      "count": "Count",
+      "receive": "Receive goods",
+      "transfer": "Transfer",
+      "expiry": "Check expiry",
+      "shelf": "Shelf work",
+      "other": "Other"
+    }
   }
 }

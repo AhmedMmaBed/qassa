@@ -56,3 +56,7 @@ A move between two places of one branch is immediate. A transfer between branche
 ## Limits today
 * Products tracked by serial number are not offered by the offline till; they need a connection.
 * Batch cost is information only.
+
+## Who works where
+A member tied to places sees and moves stock only there. A transfer is approved and sent by someone of the sending place, received by someone of the receiving place;
+a request needs one of the two. The owner is never limited.

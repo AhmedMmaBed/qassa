@@ -16,7 +16,7 @@ from apps.tenancy.models import Branch, Membership, MembershipBranch, Role
 def member_out(m: Membership) -> dict:
     return {"id": m.id, "user_id": m.user_id, "email": m.user.email, "full_name": m.user.full_name, "phone": m.user.phone,
             "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en}, "all_branches": m.all_branches,
-            "branch_ids": sorted(m.branch_ids() or []), "discount_limit_percent": str(m.discount_limit_percent),
+            "branch_ids": sorted(m.branch_ids() or []), "discount_limit_percent": str(m.discount_limit_percent), "places": sorted(m.places or []),
             "is_active": m.is_active, "has_password": m.user.has_usable_password(),
             "permissions": sorted(m.permissions()), "extra_permissions": sorted(m.extra_permissions or []),
             "denied_permissions": sorted(m.denied_permissions or [])}
@@ -35,7 +35,7 @@ def check_grantable(actor: Membership, codes) -> set[str]:
     return codes
 
 
-def check_scope(actor: Membership, *, role=None, all_branches=None, branch_ids=None, discount=None):
+def check_scope(actor: Membership, *, role=None, all_branches=None, branch_ids=None, discount=None, places=None):
     """Nobody gives more than they have: a role's permissions, branch reach or discount limit beyond the actor's own."""
     if actor.role.key == "owner":
         return
@@ -49,6 +49,9 @@ def check_scope(actor: Membership, *, role=None, all_branches=None, branch_ids=N
             raise DomainError(code="branch_not_yours")
         if branch_ids and set(branch_ids) - mine:
             raise DomainError(code="branch_not_yours")
+    held = actor.place_ids()    # None = every place
+    if held is not None and places is not None and (not places or set(places) - held):
+        raise DomainError(code="place_not_yours")
     if discount is not None and discount > actor.discount_limit_percent:
         raise DomainError(code="discount_over_limit")
 
@@ -67,6 +70,7 @@ class InviteIn(serializers.Serializer):
     all_branches = serializers.BooleanField(default=False)
     branch_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
     discount_limit_percent = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, default=0)
+    places = serializers.ListField(child=serializers.IntegerField(min_value=0), required=False, default=list, max_length=200)
     password = serializers.CharField(required=False, allow_blank=True, default="", write_only=True, max_length=128)  # set it now instead of a link
 
 
@@ -81,6 +85,16 @@ def _set_scope(m, all_branches, branch_ids):
     MembershipBranch.objects.filter(membership=m).delete()
     for b in ([] if all_branches else set(branch_ids)):
         MembershipBranch.objects.create(tenant_id=m.tenant_id, membership=m, branch_id=b)
+
+
+def _set_places(m, places):
+    """Which warehouses (and 0, the shop floor) this person handles; empty means every place of their branches."""
+    from apps.inventory.models import Warehouse
+    ids = set(places) - {0}
+    if Warehouse.objects.filter(id__in=ids).exclude(kind=Warehouse.Kind.TRANSIT).count() != len(ids):
+        raise DomainError(code="warehouse_unknown")
+    m.places = sorted(set(places))
+    m.save(update_fields=["places"])
 
 
 class UsersView(TenantAPIView):
@@ -101,7 +115,7 @@ class UsersView(TenantAPIView):
         if role.key == "owner" and request.membership.role.key != "owner":
             raise DomainError(code="owner_only")  # only an owner can add another owner
         check_scope(request.membership, role=role, all_branches=v["all_branches"], branch_ids=v["branch_ids"],
-                    discount=v["discount_limit_percent"])
+                    discount=v["discount_limit_percent"], places=v["places"])
         phone = normalize_phone(v["phone"]) if v["phone"].strip() else ""
         with transaction.atomic():
             user = User.objects.filter(email=v["email"].lower()).first()
@@ -123,6 +137,7 @@ class UsersView(TenantAPIView):
             m = Membership.objects.create(user=user, tenant_id=request.tenant_id, role=role,
                                           discount_limit_percent=v["discount_limit_percent"])
             _set_scope(m, v["all_branches"], v["branch_ids"])
+            _set_places(m, v["places"])
             audit("users.invited", tenant_id=request.tenant_id, actor=request.user, obj=m, data={"email": user.email, "role": role.key,
                                                                                          "password_set_by_manager": set_now})
         if set_now:
@@ -139,6 +154,7 @@ class MemberIn(serializers.Serializer):
     all_branches = serializers.BooleanField(required=False)
     branch_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     discount_limit_percent = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, required=False)
+    places = serializers.ListField(child=serializers.IntegerField(min_value=0), required=False, max_length=200)
     is_active = serializers.BooleanField(required=False)
     # the full set this person should have; stored as differences from their role
     permissions = serializers.ListField(child=serializers.CharField(max_length=60), required=False)
@@ -165,7 +181,7 @@ class UserDetailView(TenantAPIView):
                 raise DomainError(code="branch_not_yours")
         check_scope(actor, role=(Role.objects.filter(key=v["role"]).first() if "role" in v else None),
                     all_branches=v.get("all_branches"), branch_ids=v.get("branch_ids"),
-                    discount=v.get("discount_limit_percent"))
+                    discount=v.get("discount_limit_percent"), places=v.get("places"))
         with transaction.atomic():
             if "role" in v:
                 role = Role.objects.filter(key=v["role"]).first() or _raise("role_unknown")
@@ -194,6 +210,8 @@ class UserDetailView(TenantAPIView):
             m.save()
             if "all_branches" in v or "branch_ids" in v:
                 _set_scope(m, v.get("all_branches", m.all_branches), v.get("branch_ids", list(m.branch_ids() or [])))
+            if "places" in v:
+                _set_places(m, v["places"])
             audit("users.changed", tenant_id=request.tenant_id, actor=request.user, obj=m, data={k: str(x) for k, x in v.items()})
         return Response(member_out(Membership.objects.select_related("user", "role").get(id=m.id)))
 

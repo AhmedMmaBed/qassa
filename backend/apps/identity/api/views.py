@@ -50,7 +50,7 @@ def me_payload(user, request=None):
                          "tenant_business_type": m.tenant.default_business_type, "features": sorted(anywhere(m.tenant_id)),
                          "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                          "permissions": sorted(m.permissions()), "all_branches": m.all_branches,
-                         "branch_ids": sorted(m.branch_ids() or []), "support": False} for m in ms] + [x for x in _support(user) if not domain or x["tenant_id"] == domain],
+                         "branch_ids": sorted(m.branch_ids() or []), "places": sorted(m.place_ids() or []), "support": False} for m in ms] + [x for x in _support(user) if not domain or x["tenant_id"] == domain],
     }
 
 
@@ -65,7 +65,7 @@ def _support(user):
             out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status, "training": acc.tenant.training,
                         "tenant_business_type": acc.tenant.default_business_type, "features": sorted(anywhere(acc.tenant_id)), "role": "support",
                         "role_name": {"ar": "دعم فني (قراءة فقط)", "en": "Support (read-only)"},
-                        "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [],
+                        "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [], "places": [],
                         "support": True, "expires_at": acc.expires_at.isoformat()})
     return out
 
@@ -74,7 +74,7 @@ MembershipOut = inline_serializer("MembershipOut", {
     "tenant_id": serializers.IntegerField(), "tenant_name": serializers.CharField(), "tenant_status": serializers.CharField(), "training": serializers.BooleanField(),
     "tenant_business_type": serializers.CharField(), "features": serializers.ListField(child=serializers.CharField()),
     "role": serializers.CharField(), "role_name": serializers.DictField(), "permissions": serializers.ListField(child=serializers.CharField()),
-    "all_branches": serializers.BooleanField(), "branch_ids": serializers.ListField(child=serializers.IntegerField()),
+    "all_branches": serializers.BooleanField(), "branch_ids": serializers.ListField(child=serializers.IntegerField()), "places": serializers.ListField(child=serializers.IntegerField()),
     "support": serializers.BooleanField(), "expires_at": serializers.CharField(required=False)})
 MeOut = inline_serializer("MeOut", {
     "id": serializers.IntegerField(), "email": serializers.EmailField(), "full_name": serializers.CharField(),
