@@ -14,6 +14,7 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 class TenantAPIView(APIView):
+    required_feature: str | None = None        # e.g. "barcode": refused with feature_disabled when the company cannot use it
     required_permissions: dict[str, str] = {}  # e.g. {"GET": "accounting.view", "POST": "accounting.journal.post"}
 
     def initial(self, request, *args, **kwargs):
@@ -51,6 +52,11 @@ class TenantAPIView(APIView):
         request.membership = membership
         request.support_access = support
         set_context(tenant.id, membership)
+        request.required_feature = self.required_feature
+        if self.required_feature:
+            from apps.features.services import resolve
+            if self.required_feature not in resolve.anywhere(tenant.id):
+                resolve.require(tenant.id, self.required_feature)   # raises with the reason
 
 
 def support_membership(user, tenant_id):
@@ -93,4 +99,7 @@ def branch_for(request, branch_id):
     allowed = request.membership.branch_ids()
     if allowed is not None and branch.id not in allowed:
         raise PermissionDenied("No access to this branch")
+    if getattr(request, "required_feature", None):
+        from apps.features.services.resolve import require
+        require(branch.tenant_id, request.required_feature, branch_id=branch.id)
     return branch

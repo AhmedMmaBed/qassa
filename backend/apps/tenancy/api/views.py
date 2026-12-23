@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from apps.tenancy.api.base import TenantAPIView
-from apps.tenancy.models import Branch, LegalEntity
+from apps.tenancy.models import Branch, BusinessType, LegalEntity
 
 
 class LegalEntitySerializer(serializers.ModelSerializer):
@@ -44,6 +44,14 @@ class BranchWrite(serializers.ModelSerializer):
     def validate_legal_entity(self, value):
         if not LegalEntity.objects.filter(id=value.id).exists():
             raise serializers.ValidationError("unknown legal entity")
+        return value
+
+    def validate_business_type(self, value):
+        """A shop branch only where the company has retail (its plan or an add-on)."""
+        from apps.features.services.resolve import require
+        from apps.tenancy.context import get_tenant_id
+        if value == BusinessType.RETAIL and (self.instance is None or self.instance.business_type != value):
+            require(get_tenant_id(), "retail_pos")
         return value
 
 

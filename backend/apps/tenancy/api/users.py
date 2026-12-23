@@ -53,6 +53,12 @@ def check_scope(actor: Membership, *, role=None, all_branches=None, branch_ids=N
         raise DomainError(code="discount_over_limit")
 
 
+def _check_users_limit(tenant_id):
+    """Inside the transaction that adds the user: the count is taken under the subscription lock."""
+    from apps.platform.services.limits import check_limit
+    check_limit(tenant_id, "users", lambda: Membership.objects.filter(tenant_id=tenant_id, is_active=True).count())
+
+
 class InviteIn(serializers.Serializer):
     email = serializers.EmailField()
     full_name = serializers.CharField(max_length=150)
@@ -113,6 +119,7 @@ class UsersView(TenantAPIView):
                 set_now = False
             if Membership.objects.filter(user=user, tenant_id=request.tenant_id).exists():
                 raise DomainError(code="user_already_member")
+            _check_users_limit(request.tenant_id)
             m = Membership.objects.create(user=user, tenant_id=request.tenant_id, role=role,
                                           discount_limit_percent=v["discount_limit_percent"])
             _set_scope(m, v["all_branches"], v["branch_ids"])
@@ -181,6 +188,8 @@ class UserDetailView(TenantAPIView):
             if "discount_limit_percent" in v:
                 m.discount_limit_percent = v["discount_limit_percent"]
             if "is_active" in v:
+                if v["is_active"] and not m.is_active:
+                    _check_users_limit(request.tenant_id)
                 m.is_active = v["is_active"]
             m.save()
             if "all_branches" in v or "branch_ids" in v:

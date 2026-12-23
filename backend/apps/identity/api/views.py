@@ -42,11 +42,12 @@ def me_payload(user, request=None):
         ms = list(ms.filter(tenant_id=pin["tenant"]))
         for m in ms:
             m.pin_branch_id, m.all_branches = pin["branch"], False
+    from apps.features.services.resolve import anywhere
     return {
         "id": user.id, "email": user.email, "full_name": user.full_name, "language": user.preferred_language,
         "is_platform_staff": user.is_platform_staff and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,
         "memberships": [{"tenant_id": m.tenant_id, "tenant_name": m.tenant.name, "tenant_status": m.tenant.status, "training": m.tenant.training,
-                         "tenant_business_type": m.tenant.default_business_type,
+                         "tenant_business_type": m.tenant.default_business_type, "features": sorted(anywhere(m.tenant_id)),
                          "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                          "permissions": sorted(m.permissions()), "all_branches": m.all_branches,
                          "branch_ids": sorted(m.branch_ids() or []), "support": False} for m in ms] + [x for x in _support(user) if not domain or x["tenant_id"] == domain],
@@ -54,6 +55,7 @@ def me_payload(user, request=None):
 
 
 def _support(user):
+    from apps.features.services.resolve import anywhere
     from apps.platform.api.console import active_support
     from apps.tenancy.api.base import support_membership
     out = []
@@ -61,7 +63,7 @@ def _support(user):
         m = support_membership(user, acc.tenant_id)
         if m:
             out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status, "training": acc.tenant.training,
-                        "tenant_business_type": acc.tenant.default_business_type, "role": "support",
+                        "tenant_business_type": acc.tenant.default_business_type, "features": sorted(anywhere(acc.tenant_id)), "role": "support",
                         "role_name": {"ar": "دعم فني (قراءة فقط)", "en": "Support (read-only)"},
                         "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [],
                         "support": True, "expires_at": acc.expires_at.isoformat()})
@@ -70,7 +72,7 @@ def _support(user):
 
 MembershipOut = inline_serializer("MembershipOut", {
     "tenant_id": serializers.IntegerField(), "tenant_name": serializers.CharField(), "tenant_status": serializers.CharField(), "training": serializers.BooleanField(),
-    "tenant_business_type": serializers.CharField(),
+    "tenant_business_type": serializers.CharField(), "features": serializers.ListField(child=serializers.CharField()),
     "role": serializers.CharField(), "role_name": serializers.DictField(), "permissions": serializers.ListField(child=serializers.CharField()),
     "all_branches": serializers.BooleanField(), "branch_ids": serializers.ListField(child=serializers.IntegerField()),
     "support": serializers.BooleanField(), "expires_at": serializers.CharField(required=False)})

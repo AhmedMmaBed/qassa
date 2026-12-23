@@ -8,6 +8,7 @@ class BusinessType(models.TextChoices):
     KIDS = "kids", "Kids"
     MEN = "men", "Men"
     WOMEN = "women", "Women"
+    RETAIL = "retail", "Retail"   # any shop; what it sells is its activity (apps/features)
 
 
 class Tenant(models.Model):

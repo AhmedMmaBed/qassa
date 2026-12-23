@@ -29,6 +29,7 @@ from apps.platform.api import console as con
 from apps.pos.api import report_views as rep
 from apps.customers.api import views as cust
 from apps.staff.api import views as stf
+from apps.features.api import views as feat
 
 api = "api/v1/"
 
@@ -123,6 +124,19 @@ urlpatterns = [
     path(api + "public/site", con.PublicSiteView.as_view()),
     path(api + "platform/settings", con.PlatformSettingsView.as_view()),
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
+    # industries and features
+    path(api + "features", feat.FeaturesView.as_view()),
+    path(api + "features/settings", feat.FeatureSettingsView.as_view()),
+    path(api + "org/branches/<int:pk>/features", feat.BranchFeaturesView.as_view()),
+    path(api + "platform/industries", feat.IndustriesView.as_view()),
+    path(api + "platform/industries/<int:pk>", feat.IndustryDetailView.as_view()),
+    path(api + "platform/activities", feat.ActivitiesView.as_view()),
+    path(api + "platform/activities/<int:pk>", feat.ActivityDetailView.as_view()),
+    path(api + "platform/features", feat.PlatformFeaturesView.as_view()),
+    path(api + "platform/features/<int:pk>", feat.PlatformFeatureDetailView.as_view()),
+    path(api + "platform/plans/<int:pk>/features", feat.PlanFeaturesView.as_view()),
+    path(api + "platform/tenants/<int:pk>/features", feat.TenantFeaturesView.as_view()),
+    path(api + "platform/tenants/<int:pk>/grants", feat.TenantGrantsView.as_view()),
     # phase 3: operations
     path(api + "booking/appointments", bk.AppointmentsView.as_view()),
     path(api + "booking/appointments/<int:pk>", bk.AppointmentDetailView.as_view()),

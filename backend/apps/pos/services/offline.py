@@ -27,6 +27,7 @@ from django.utils import timezone
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.money import allocate, money
+from apps.platform.services.limits import check_limit
 from apps.pos.models import OfflineSale, PosDevice
 from apps.pos.services import sales
 
@@ -66,7 +67,9 @@ def sign(secret: str, payload: dict) -> str:
     return hmac.new(secret.encode(), canonical(payload), hashlib.sha256).hexdigest()
 
 
+@transaction.atomic
 def register_device(*, branch, name: str, user) -> PosDevice:
+    check_limit(branch.tenant_id, "pos_devices", lambda: PosDevice.objects.filter(is_active=True).count())
     d = PosDevice.objects.create(branch=branch, name=name.strip()[:60] or "POS", secret=secrets.token_hex(32), registered_by=user)
     audit("pos.device_registered", tenant_id=d.tenant_id, actor=user, obj=d, data={"branch": branch.id, "name": d.name})
     return d

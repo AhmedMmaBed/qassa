@@ -35,6 +35,8 @@ KEPT = [
     "notifications_messagingsettings", "notifications_whatsappchannel",
     "payments_gatewayaccount", "payments_kycaccesslink", "payments_kycdocument",
     "platform_platforminvoice", "platform_subscription", "platform_supportaccess", "platform_supportticket", "platform_tenantdomain",
+    "features_tenantprofile", "features_tenantfeature", "features_featuregrant", "features_tenantlimit",
+    "features_branchprofile", "features_branchfeature",
     "audit_auditlog",            # append-only: training is part of the history
     "core_idempotencyrecord",    # so a training request sent again is still answered, not carried out
 ]

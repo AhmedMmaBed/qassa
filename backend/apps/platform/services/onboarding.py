@@ -25,6 +25,7 @@ class BranchSpec:
     code: str
     business_type: str
     name_en: str = ""
+    activity: str = ""       # blank → the company's
 
 
 @dataclass
@@ -42,6 +43,11 @@ class OnboardingSpec:
     subdomain: str = ""      # chosen <name>.<base>; blank → from the English name
     owner_phone: str = ""    # the owner's mobile: WhatsApp codes, and signing in with the phone instead of the email
     training: bool = False   # start in training mode (what the platform console does for every new salon)
+    activity: str = ""       # business activity (apps/features); blank → a salon as before, by business_type
+    features: list[str] | None = None        # chosen in the wizard; None → the activity's defaults
+    payment_methods: list[dict] = field(default_factory=list)   # the company's own methods {name_ar, name_en?, needs_reference?}
+    base_currency: str = "KWD"
+    fiscal_year_start_month: int = 1
     custom_domain: str = ""  # optional own domain (plans with custom_domain); added inactive until its DNS points to us
 
 
@@ -63,6 +69,11 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
     plan = Plan.objects.filter(code=spec.plan_code, is_active=True).first()
     if plan is None:
         raise DomainError(code="plan_unknown", message=f"Unknown plan {spec.plan_code}")
+    if spec.activity:        # the activity decides the business type of the company and of each branch
+        from apps.features.services.manage import activity as find_activity
+        spec.business_type = find_activity(spec.activity).business_type
+        for b in spec.branches:
+            b.business_type = find_activity(b.activity or spec.activity).business_type
     if len(spec.branches) > plan.max_branches:
         raise DomainError(code="plan_limit_branches", details={"limit": plan.max_branches, "plan": plan.code})
     with transaction.atomic():
@@ -93,11 +104,15 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
                                     current_period_end=today + datetime.timedelta(days=_trial_days()))
         with tenant_context(tenant.id):
             entity = LegalEntity.objects.create(name_ar=spec.legal_name_ar, name_en=spec.legal_name_en,
-                                                commercial_registration=spec.commercial_registration)
+                                                commercial_registration=spec.commercial_registration,
+                                                base_currency=spec.base_currency, fiscal_year_start_month=spec.fiscal_year_start_month)
+            own_activity = {}
             for b in spec.branches or [BranchSpec(name_ar="الفرع الرئيسي", name_en="Main branch", code="MAIN",
                                                   business_type=spec.business_type)]:
-                Branch.objects.create(legal_entity=entity, name_ar=b.name_ar, name_en=b.name_en, code=b.code,
+                br = Branch.objects.create(legal_entity=entity, name_ar=b.name_ar, name_en=b.name_en, code=b.code,
                                       business_type=b.business_type)
+                if b.activity:
+                    own_activity[br.id] = b.activity
             roles = {key: Role.objects.create(key=key, name_ar=t["name_ar"], name_en=t["name_en"],
                                               permissions=sorted(t["permissions"]), is_system=True)
                      for key, t in ROLE_TEMPLATES.items()}
@@ -112,10 +127,20 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
                 owner.save(update_fields=["phone"])
             Membership.objects.create(user=owner, tenant=tenant, role=roles["owner"], all_branches=True)
             install_chart(entity)
-            create_fiscal_year(entity, timezone.localdate().year)
+            create_fiscal_year(entity, _fiscal_year(spec.fiscal_year_start_month))
+            if spec.activity:
+                from apps.features.services.provision import provision
+                provision(tenant, activity=spec.activity, branch_activities=own_activity, features=spec.features,
+                          payment_methods=spec.payment_methods, actor=actor)
             audit("tenant.onboarded", tenant_id=tenant.id, actor=actor, obj=tenant,
-                  data={"entity": entity.id, "branches": [b.code for b in spec.branches], "plan": plan.code})
+                  data={"entity": entity.id, "branches": [b.code for b in spec.branches], "plan": plan.code, "activity": spec.activity})
         return tenant
+
+
+def _fiscal_year(start_month: int) -> int:
+    """The fiscal year today falls in: before its first month it is still last year's."""
+    today = timezone.localdate()
+    return today.year if today.month >= start_month else today.year - 1
 
 
 def _trial_days() -> int:

@@ -14,7 +14,14 @@ class BranchIn(serializers.Serializer):
     name_ar = serializers.CharField(max_length=120)
     name_en = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     code = serializers.SlugField(max_length=20)
-    business_type = serializers.ChoiceField(choices=BusinessType.choices)
+    business_type = serializers.ChoiceField(choices=BusinessType.choices, required=False, default="kids")   # ignored when an activity is given
+    activity = serializers.SlugField(required=False, allow_blank=True, default="")
+
+
+class OwnMethodIn(serializers.Serializer):
+    name_ar = serializers.CharField(max_length=40)
+    name_en = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    needs_reference = serializers.BooleanField(default=False)
 
 
 class TenantIn(serializers.Serializer):
@@ -25,11 +32,22 @@ class TenantIn(serializers.Serializer):
     legal_name_ar = serializers.CharField(max_length=200)
     legal_name_en = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     commercial_registration = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
-    business_type = serializers.ChoiceField(choices=BusinessType.choices)
+    business_type = serializers.ChoiceField(choices=BusinessType.choices, required=False, default="kids")
+    activity = serializers.SlugField(required=False, allow_blank=True, default="")
+    features = serializers.ListField(child=serializers.SlugField(), required=False, allow_null=True, default=None)
+    payment_methods = OwnMethodIn(many=True, required=False, default=list)
+    base_currency = serializers.ChoiceField(choices=["KWD", "BHD", "OMR", "JOD"], default="KWD")   # the money engine works in 3 decimals
+    fiscal_year_start_month = serializers.IntegerField(min_value=1, max_value=12, default=1)
     branches = BranchIn(many=True, required=False, default=list)
     plan_code = serializers.SlugField(default="basic")
     subdomain = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
     custom_domain = serializers.CharField(max_length=253, required=False, allow_blank=True, default="")
+
+
+    def validate(self, v):
+        if v["business_type"] == BusinessType.RETAIL and not v["activity"]:
+            raise serializers.ValidationError({"activity": "required for retail"})
+        return v
 
 
 class TenantCreateView(APIView):
@@ -170,6 +188,16 @@ class PlansView(APIView):
     @extend_schema(responses=PlanSerializer(many=True))
     def get(self, request):
         return Response(PlanSerializer(Plan.objects.filter(is_active=True).order_by("sort"), many=True).data)
+
+    @extend_schema(request=PlanSerializer, responses={201: PlanSerializer})
+    def post(self, request):
+        """A new plan starts hidden: it is priced, given its features, and only then shown."""
+        from apps.audit.services.log import record as audit
+        s = PlanSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        plan = s.save(is_active=False, highlight=False)
+        audit("platform.plan.added", actor=request.user, obj=plan, data={"code": plan.code, "price": str(plan.monthly_price)})
+        return Response(PlanSerializer(plan).data, status=status.HTTP_201_CREATED)
 
 
 class PlanDetailView(APIView):

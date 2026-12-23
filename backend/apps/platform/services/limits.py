@@ -17,8 +17,18 @@ def check_limit(tenant_id: int, kind: str, current):
            .filter(tenant_id=tenant_id).first())
     if sub is None:
         raise DomainError(code="no_subscription", message="Tenant has no subscription plan")
-    limit = {"branches": sub.plan.max_branches, "staff": sub.plan.max_staff}[kind]
+    limit = (sub.plan.max_branches if kind == "branches" else sub.plan.max_staff if kind == "staff"
+             else _configured(tenant_id, sub.plan_id, kind))
+    if limit is None:   # no limit set for this kind
+        return
     count = current() if callable(current) else current  # callable -> counted under the lock
     if count >= limit:
         raise DomainError(code=f"plan_limit_{kind}", message=f"Plan allows {limit} {kind}",
                           details={"limit": limit, "plan": sub.plan.code})
+
+
+def _configured(tenant_id: int, plan_id: int, kind: str) -> int | None:
+    """Limits added with the feature system: the company's own agreement first, then the plan's."""
+    from apps.features.models import PlanLimit, TenantLimit
+    own = TenantLimit.objects.filter(tenant_id=tenant_id, key=kind).values_list("value", flat=True).first()
+    return own if own is not None else PlanLimit.objects.filter(plan_id=plan_id, key=kind).values_list("value", flat=True).first()
