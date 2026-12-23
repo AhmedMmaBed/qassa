@@ -229,7 +229,7 @@ dialog::backdrop{background:rgba(8,21,16,.45)}
   .items{grid-template-columns:repeat(2,1fr)}
   .stat .v{font-size:18px}.stats{gap:10px}.head .input{width:100%!important}
 }
-@media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;top:0;inset-inline:0;width:72mm;margin:auto;color:#000}}
+@media print{dialog:has(#printArea.a4){position:absolute!important;inset:0!important;width:auto!important;max-width:none!important;height:auto!important;box-shadow:none}dialog:has(#printArea.a4),dialog:has(#printArea.a4) *{overflow:visible!important;max-height:none!important}#printArea.a4{width:auto!important;inset-inline:12mm!important;font-size:12pt}#printArea.a4 table{width:100%;border-collapse:collapse}#printArea.a4 :is(th,td){border:1px solid #999;padding:5px 7px;text-align:start}body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;top:0;inset-inline:0;width:72mm;margin:auto;color:#000}}
 /* Till on a desktop screen: the page is exactly the window's height and never scrolls; the services list and the
    cart each scroll inside themselves, and the pay button stays pinned at the bottom of the cart, at any screen size. */
 @media (min-width:1101px){

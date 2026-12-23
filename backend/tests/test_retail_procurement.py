@@ -1,0 +1,289 @@
+"""Phase 5: requests, quotations, orders, partial receiving, matching, returns, landed cost, supplier accounts."""
+from datetime import timedelta
+from decimal import Decimal as D
+
+import pytest
+from django.db import DatabaseError, transaction
+
+from apps.accounting.services.integrity import check_books
+from apps.core.dates import accounting_date
+from apps.core.errors import DomainError
+from apps.features.models import Feature, TenantFeature
+from apps.inventory.models import (GoodsReceipt, ProductUnit, PurchaseOrder, StockLevel, Supplier, SupplierBill, SupplierPayment, SupplierReturn, Unit, Warehouse)
+from apps.inventory.services import payables, purchasing, stock, transfers
+from apps.pos.services import sales
+from tests.conftest import add_member
+from tests.test_features import code
+from tests.test_retail_products import API, balance, product
+from tests.test_retail_products import shop as base_shop  # noqa: F401
+from tests.test_retail_stock import client_for, grn, ledger_ok, level, second_branch
+
+ON = ("purchase_orders", "landed_cost", "units", "warehouses", "stock_transfers", "serials", "batches")
+URL = API + "purchasing/"
+
+
+@pytest.fixture
+def shop(base_shop):  # noqa: F811
+    t, owner, branch = base_shop
+    for f in ON:
+        TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code=f), defaults={"enabled": True})
+    return t, owner, branch
+
+
+def supplier(name="Acme", **kw):
+    return Supplier.objects.create(name=name, **kw)
+
+
+def books_ok(t):
+    from apps.tenancy.models import LegalEntity
+    assert [x for x in check_books(LegalEntity.objects.first()) if not x["check"].startswith("INVENTORY_")] == []
+    ledger_ok()
+
+
+def approved(c, branch, sup, lines, **kw):
+    r = c.post(URL + "orders", {"branch_id": branch.id, "supplier_id": sup.id, "lines": lines, **kw})
+    assert r.status_code == 201, r.content
+    pk = r.json()["id"]
+    assert c.post(URL + f"orders/{pk}/submit", {}).status_code == 200
+    r = c.post(URL + f"orders/{pk}/approve", {})
+    assert r.status_code == 200, r.content
+    return r.json()
+
+
+def test_closed_without_the_feature(base_shop):  # noqa: F811
+    t, owner, branch = base_shop
+    TenantFeature.objects.filter(tenant=t, feature__code__in=["purchase_orders", "landed_cost"]).update(enabled=False)
+    c = client_for(owner, t)
+    for path in ("requests", "rfqs", "orders", "returns", "landed-costs", "performance", "history?product_id=1"):
+        assert c.get(URL + path).status_code == 403, path
+
+
+def test_request_needs_somebody_else_to_agree(shop):
+    t, owner, branch = shop
+    officer = client_for(add_member(t, "officer@x.test", "inventory_officer"), t)
+    boss = client_for(owner, t)
+    p = product(owner)
+    r = officer.post(URL + "requests", {"branch_id": branch.id, "lines": [{"product_id": p.id, "qty": "5"}, {"product_id": p.id, "qty": "1"}]}).json()
+    assert r["lines"][0]["qty"] == "6" and r["status"] == "requested"
+    assert officer.post(URL + f"requests/{r['id']}/approve", {}).status_code == 403
+    order = {"branch_id": branch.id, "supplier_id": supplier().id, "request_id": r["id"], "lines": [{"product_id": p.id, "qty": "6", "unit_cost": "1"}]}
+    assert code(officer.post(URL + "orders", order)) == "purchase_wrong_status"          # not agreed yet
+    assert code(boss.post(URL + f"requests/{r['id']}/reject", {})) == "reason_required"
+    assert boss.post(URL + f"requests/{r['id']}/approve", {}).json()["status"] == "approved"
+    assert officer.post(URL + "orders", order).status_code == 201
+    assert boss.get(URL + "requests").json()["results"][0]["status"] == "ordered"
+
+
+def test_the_writer_does_not_approve_unless_alone(shop):
+    t, owner, branch = shop
+    c, p, s = client_for(owner, t), product(owner), supplier()
+    lines = [{"product_id": p.id, "qty": "1", "unit_cost": "1"}]
+    approved(c, branch, s, lines)                       # nobody else could
+    add_member(t, "ops@x.test", "operations_manager")
+    pk = c.post(URL + "orders", {"branch_id": branch.id, "supplier_id": s.id, "lines": lines}).json()["id"]
+    c.post(URL + f"orders/{pk}/submit", {})
+    assert code(c.post(URL + f"orders/{pk}/approve", {})) == "needs_second_person"
+
+
+def test_quotations_are_compared_and_awarded(shop):
+    t, owner, branch = shop
+    c, a, b, s1, s2 = client_for(owner, t), product(owner, "a"), product(owner, "b"), supplier("One"), supplier("Two")
+    r = c.post(URL + "rfqs", {"branch_id": branch.id, "supplier_ids": [s1.id, s2.id], "lines": [{"product_id": a.id, "qty": "10"}, {"product_id": b.id, "qty": "4"}]}).json()
+    la, lb = r["lines"][0]["id"], r["lines"][1]["id"]
+    step = URL + f"rfqs/{r['id']}/"
+    c.post(step + "answer", {"supplier_id": s1.id, "lead_days": 3, "costs": [{"line_id": la, "unit_cost": "1.000"}, {"line_id": lb, "unit_cost": "2.000"}]})
+    r = c.post(step + "answer", {"supplier_id": s2.id, "costs": [{"line_id": la, "unit_cost": "0.900"}]}).json()
+    q = {x["supplier"]: x for x in r["quotes"]}
+    assert r["lines"][0]["best"] == [q["Two"]["id"]] and r["lines"][1]["best"] == [q["One"]["id"]] and q["One"]["total"] == "18.000" and q["Two"]["offered"] == 1
+    assert code(c.post(step + "award", {"picks": [{"line_id": lb, "quote_id": q["Two"]["id"]}]})) == "quote_lines_invalid"      # never offered
+    r = c.post(step + "award", {"picks": [{"line_id": la, "quote_id": q["Two"]["id"]}, {"line_id": lb, "quote_id": q["One"]["id"]}]}).json()
+    assert r["status"] == "awarded" and len(r["orders"]) == 2
+    assert {(o.supplier.name, o.total, o.status) for o in PurchaseOrder.objects.all()} == {("Two", D("9.000"), "draft"), ("One", D("8.000"), "draft")}
+    assert PurchaseOrder.objects.get(supplier=s1).expected_on == accounting_date() + timedelta(days=3)
+
+
+def test_order_by_the_carton_received_in_parts(shop):
+    t, owner, branch = shop
+    c, p, s = client_for(owner, t), product(owner), supplier(credit_days=30)
+    carton = ProductUnit.objects.create(product=p, unit=Unit.objects.exclude(id=p.base_unit_id).first(), factor=12)
+    o = approved(c, branch, s, [{"product_id": p.id, "unit_id": carton.id, "qty": "2", "unit_cost": "10", "discount": "1"}], discount="1")
+    assert o["total"] == "18.000" and o["lines"][0]["base_qty"] == "24" and balance("INVENTORY_RETAIL") == 0
+    line, url = o["lines"][0]["id"], URL + f"orders/{o['id']}/receive"
+    r = c.post(url, {"lines": [{"line_id": line, "qty": "7"}]}).json()
+    assert r["status"] == "partial" and r["receipt"]["total"] == "5.250" and r["match"]["state"] == "waiting"
+    assert code(c.post(url, {"lines": [{"line_id": line, "qty": "18"}]})) == "order_over_received"
+    r = c.post(url, {"lines": [{"line_id": line, "qty": "17"}], "supplier_ref": "INV-9"}).json()
+    assert r["status"] == "received" and r["receipt"]["total"] == "12.750"
+    bill = SupplierBill.objects.get()
+    assert bill.due_date == accounting_date() + timedelta(days=30) and bill.amount == D("12.750")
+    first = GoodsReceipt.objects.order_by("id").first()
+    purchasing.record_bill(receipt=first, supplier_ref="INV-8", amount=D("5.250"), user=owner)
+    assert c.get(URL + f"orders/{o['id']}").json()["match"] == {"state": "ok", "ordered": "18.000", "received": "18.000", "billed": "18.000"}
+    assert balance("INVENTORY_RETAIL") == D("18.000") and balance("GRNI") == 0 and balance("AP_SUPPLIERS") == D("-18.000")     # once, not twice
+    assert code(c.post(url, {"lines": [{"line_id": line, "qty": "1"}]})) == "order_not_receivable"
+    books_ok(t)
+
+
+def test_rounding_never_loses_a_fils_over_three_receipts(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    o = approved(c, branch, supplier(), [{"product_id": p.id, "qty": "7", "unit_cost": "1.4285"}])
+    assert o["total"] == "10.000"
+    for q in ("3", "3", "1"):
+        assert c.post(URL + f"orders/{o['id']}/receive", {"lines": [{"line_id": o["lines"][0]["id"], "qty": q}]}).status_code == 201
+    assert sum(g.total for g in GoodsReceipt.objects.all()) == D("10.000")
+    books_ok(t)
+
+
+def test_order_is_frozen_after_submission_and_can_be_closed_short(shop):
+    t, owner, branch = shop
+    c, p, s = client_for(owner, t), product(owner), supplier()
+    lines = [{"product_id": p.id, "qty": "5", "unit_cost": "1"}]
+    o = c.post(URL + "orders", {"branch_id": branch.id, "supplier_id": s.id, "lines": lines}).json()
+    url = URL + f"orders/{o['id']}"
+    r = c.put(url, {"supplier_id": s.id, "lines": [{**lines[0], "qty": "8"}]}, format="json")
+    assert r.status_code == 200 and r.json()["total"] == "8.000"
+    assert code(c.post(url + "/receive", {"lines": [{"line_id": r.json()["lines"][0]["id"], "qty": "1"}]})) == "order_not_receivable"
+    c.post(url + "/submit", {})
+    assert code(c.put(url, {"supplier_id": s.id, "lines": lines}, format="json")) == "purchase_wrong_status"
+    assert code(c.post(url + "/send-back", {})) == "reason_required"
+    c.post(url + "/approve", {})
+    c.post(url + "/receive", {"lines": [{"line_id": r.json()["lines"][0]["id"], "qty": "3"}]})
+    r = c.post(url + "/close", {"reason": "supplier ran out"}).json()
+    assert r["status"] == "closed" and r["lines"][0]["left"] == "5"
+    p2 = c.post(URL + "orders", {"branch_id": branch.id, "supplier_id": s.id, "lines": lines}).json()["id"]
+    assert c.post(URL + f"orders/{p2}/close", {"reason": "x"}).json()["status"] == "cancelled"
+    assert code(c.post(URL + "orders", {"branch_id": branch.id, "supplier_id": s.id, "lines": lines, "discount": "6"})) == "discount_too_big"
+
+
+def test_return_before_the_bill_lowers_the_bill(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    g = grn(owner, branch, p, 10, "2.000")
+    r = c.post(URL + "returns", {"receipt_id": g.id, "reason": "broken", "lines": [{"line_id": g.lines.get().id, "qty": "3"}]})
+    assert r.status_code == 201 and r.json()["total"] == "6.000" and r.json()["before_bill"] and r.json()["open"] == "0.000", r.content
+    assert level(p, branch).qty == 7 and balance("GRNI") == D("-14.000")
+    with pytest.raises(DomainError) as e:
+        purchasing.record_bill(receipt=g, supplier_ref="1", amount=D("20"), user=owner)
+    assert e.value.code == "bill_amount_mismatch"
+    purchasing.record_bill(receipt=GoodsReceipt.objects.get(id=g.id), supplier_ref="1", amount=D("14"), user=owner)
+    assert balance("GRNI") == 0 and balance("AP_SUPPLIERS") == D("-14.000")
+    books_ok(t)
+    assert code(c.post(URL + "returns", {"receipt_id": g.id, "reason": "x", "lines": [{"line_id": g.lines.get().id, "qty": "8"}]})) == "return_too_much"
+
+
+def test_return_after_payment_leaves_credit_to_use_or_get_back(shop):
+    t, owner, branch = shop
+    c, p, sup = client_for(owner, t), product(owner), supplier()
+    lines = [purchasing.PurchaseLineIn(qty=D(10), unit_cost=D("2"), product_id=p.id)]
+    g = purchasing.purchase(branch=branch, lines=lines, user=owner, supplier_id=sup.id, supplier_ref="A", pay="transfer", reference="T1")
+    g2 = purchasing.purchase(branch=branch, lines=lines, user=owner, supplier_id=sup.id, supplier_ref="B")
+    d = c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": g.lines.get().id, "qty": "4"}]}).json()
+    assert d["open"] == "8.000" and balance("AP_SUPPLIERS") == D("-12.000")
+    before = balance("AP_SUPPLIERS")
+    r = c.post(URL + f"returns/{d['id']}/apply", {"bill_id": g2.bill.id, "amount": "5"}).json()
+    assert r["open"] == "3.000" and balance("AP_SUPPLIERS") == before and purchasing.bill_balance(g2.bill) == D("15.000")       # no second entry
+    assert code(c.post(URL + f"returns/{d['id']}/apply", {"bill_id": g2.bill.id, "amount": "4"})) == "overpayment"
+    assert code(c.post(URL + f"returns/{d['id']}/refund", {"amount": "3"})) == "payment_reference_required"
+    s = sales.open_session(branch=branch, opening_float=D("10"), user=owner)
+    assert c.post(URL + f"returns/{d['id']}/refund", {"amount": "3", "method": "cash"}).json()["open"] == "0.000"
+    assert sales.expected_cash(s) == D("13.000")
+    st = c.get(URL + f"suppliers/{sup.id}/statement").json()
+    assert st["closing"] == "15.000" == c.get(URL + f"suppliers/{sup.id}").json()["owed"] == purchasing.payables()["grand_total"]
+    assert [x["kind"] for x in st["rows"]] == ["bill", "payment", "bill", "debit_note", "refund"]
+    other = purchasing.purchase(branch=branch, lines=lines, user=owner, supplier_name="Somebody else", supplier_ref="C")
+    assert code(c.post(URL + f"returns/{d['id']}/apply", {"bill_id": other.bill.id, "amount": "1"})) == "debit_other_supplier"
+    books_ok(t)
+
+
+def test_return_at_a_changed_average_cost_books_the_difference(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    g = grn(owner, branch, p, 10, "2.000")
+    grn(owner, branch, p, 10, "4.000")                  # the average is 3 now
+    c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": g.lines.get().id, "qty": "2"}]})
+    assert balance("INVENTORY_RETAIL") == D("54.000") and balance("COGS_PRODUCTS") == D("2.000")
+    books_ok(t)
+
+
+def test_return_takes_the_batches_and_pieces_of_its_own_receipt(shop):
+    t, owner, branch = shop
+    c, m, ph = client_for(owner, t), product(owner, "milk", track_batch=True), product(owner, "phone", track_serial=True)
+    L, day = purchasing.ReceiptLineIn, accounting_date()
+
+    def buy(batch, days, serial):
+        return purchasing.receive_goods(branch=branch, supplier_id=supplier(batch).id, user=owner, lines=[
+            L(m.id, D(5), D("1"), [{"number": batch, "expires_on": day + timedelta(days=days), "qty": D(5)}], []), L(ph.id, D(1), D("9"), [], [serial])])
+    buy("SOON", 3, "SN-1")
+    g = buy("LATE", 90, "SN-2")
+    ml, pl = g.lines.get(product=m), g.lines.get(product=ph)
+    r = c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": ml.id, "qty": "2"}]})
+    assert r.status_code == 201, r.content
+    assert {x.batch.number: x.qty for x in level(m, branch).batches.all()} == {"SOON": 5, "LATE": 3}
+    back = {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": pl.id, "qty": "1", "serials": ["SN-1"]}]}
+    assert code(c.post(URL + "returns", back)) == "serial_other_receipt"
+    assert c.post(URL + "returns", {**back, "lines": [{**back["lines"][0], "serials": ["SN-2"]}]}).status_code == 201
+    stock.issue(branch_id=branch.id, product_id=m.id, qty=2, source=("test", "2"), user=owner, batches=[{"batch": level(m, branch).batches.get(batch__number="LATE").batch, "qty": 2}])
+    assert code(c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": ml.id, "qty": "3"}]})) == "return_batch_gone"
+
+
+def test_landed_cost_goes_to_stock_and_to_what_was_sold(shop):
+    t, owner, branch = shop
+    c, a, b, carrier = client_for(owner, t), product(owner, "a", price="9.000"), product(owner, "b"), supplier("Carrier")
+    sup = supplier("Maker")
+    g = purchasing.receive_goods(branch=branch, supplier_id=sup.id, user=owner, lines=[purchasing.ReceiptLineIn(a.id, D(10), D("3")), purchasing.ReceiptLineIn(b.id, D(10), D("1"))])
+    stock.issue(branch_id=branch.id, product_id=a.id, qty=5, source=("test", "1"), user=owner)       # half of a is gone
+    cogs = balance("COGS_PRODUCTS")
+    r = c.post(URL + "landed-costs", {"receipt_ids": [g.id], "supplier_id": carrier.id, "supplier_ref": "F-1", "kind": "freight", "amount": "8"})
+    assert r.status_code == 201, r.content
+    assert {x["sku"]: (x["amount"], x["to_stock"]) for x in r.json()["lines"]} == {a.sku: ("6.000", "3.000"), b.sku: ("2.000", "2.000")}
+    assert level(a, branch).avg_cost == D("3.6") and level(b, branch).avg_cost == D("1.2") and balance("COGS_PRODUCTS") - cogs == D("3.000")
+    assert balance("AP_SUPPLIERS") == D("-8.000")
+    assert {s["supplier"] for s in purchasing.payables()["suppliers"]} == {"Carrier"}
+    pay = c.post(API + f"inventory/bills/{r.json()['bill_id']}/payments", {"amount": "8", "reference": "T"})
+    assert pay.status_code == 201 and pay.json()["bill"]["balance"] == "0.000"
+    assert balance("AP_SUPPLIERS") == 0
+
+
+def test_landed_cost_follows_goods_sent_to_another_branch(shop):
+    t, owner, branch = shop
+    c, p, b2 = client_for(owner, t), product(owner), second_branch(t)
+    wh = Warehouse.objects.create(branch=branch, name="Main")
+    g = grn(owner, branch, p, 10, "1.000", warehouse=wh)
+    tr = transfers.request(from_branch=branch, from_warehouse=wh, to_branch=b2, to_warehouse=None, lines=[transfers.LineIn(p.id, D(6))], user=owner)
+    for f in (transfers.approve, transfers.send, transfers.receive):
+        f(tr, user=owner)
+    c.post(URL + "landed-costs", {"receipt_ids": [g.id], "supplier_id": supplier().id, "supplier_ref": "F", "kind": "customs", "method": "qty", "amount": "5"})
+    assert level(p, b2).avg_cost == D("1.5") and level(p, branch, wh).avg_cost == D("1.5") and balance("COGS_PRODUCTS") == 0
+    books_ok(t)
+
+
+def test_performance_and_history(shop):
+    t, owner, branch = shop
+    c, p, s = client_for(owner, t), product(owner), supplier()
+    o = approved(c, branch, s, [{"product_id": p.id, "qty": "10", "unit_cost": "1"}], expected_on=accounting_date().isoformat())
+    c.post(URL + f"orders/{o['id']}/receive", {"lines": [{"line_id": o["lines"][0]["id"], "qty": "5"}]})
+    c.post(URL + f"orders/{o['id']}/close", {"reason": "x"})
+    row = c.get(URL + "performance").json()[0]
+    assert row["fill_rate"] == "50.0" and row["received"] == "5.000" and row["orders"] == 1 and row["return_rate"] == "0.0"
+    h = c.get(URL + f"history?product_id={p.id}").json()["results"]
+    assert h[0]["unit_cost"] == "1.000000" and h[0]["qty"] == "5"
+
+
+def test_other_companies_and_branches_stay_out(shop):
+    t, owner, branch = shop
+    b2, p, s = second_branch(t), product(owner), supplier()
+    o = client_for(owner, t).post(URL + "orders", {"branch_id": branch.id, "supplier_id": s.id, "lines": [{"product_id": p.id, "qty": "1", "unit_cost": "1"}]}).json()
+    clerk = client_for(add_member(t, "clerk@x.test", "inventory_officer", b2), t)
+    assert clerk.get(URL + f"orders/{o['id']}").status_code in (403, 404) and clerk.get(URL + "orders").json()["count"] == 0
+
+
+def test_documents_cannot_be_changed(shop):
+    t, owner, branch = shop
+    p = product(owner)
+    g = grn(owner, branch, p, 5)
+    payables.send_back(receipt=g, lines=[{"line_id": g.lines.get().id, "qty": D(1)}], reason="x", user=owner)
+    for change in (lambda: SupplierReturn.objects.update(total=0), lambda: SupplierReturn.objects.all()._raw_delete("default")):
+        with pytest.raises(DatabaseError), transaction.atomic():
+            change()
+    assert StockLevel.objects.get(product=p).qty == 4 and SupplierPayment.objects.count() == 0

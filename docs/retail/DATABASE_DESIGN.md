@@ -53,3 +53,15 @@ All of them are empty for existing salons. Held carts, quotations, movements and
 | `StockCount`, `…Member`, `…Line`, `…Entry` | count, who may count, one line per product or batch, each scan | entries are append only, `client_id` unique |
 
 Existing stock keeps `warehouse = NULL`, so nothing moves when the migration runs.
+
+## Phase 5: purchasing
+| Table | Holds | Notes |
+|---|---|---|
+| `PurchaseRequest`, `PurchaseRequestLine` | what a branch asks for | requested → approved or rejected → ordered |
+| `Rfq`, `RfqLine`, `SupplierQuote`, `SupplierQuoteLine` | prices asked and answered | one quote per invited supplier |
+| `PurchaseOrder`, `PurchaseOrderLine` | orders | `net` is the line after every discount; `received` is in the product's own unit |
+| `LandedCost`, `LandedCostLine` | freight, customs … and each receipt line's share | immutable; what is owed is an ordinary `SupplierBill` without a receipt |
+| `SupplierReturn`, `SupplierReturnLine`, `SupplierRefund` | goods sent back, money given back | immutable |
+
+`GoodsReceipt.order` and `GoodsReceiptLine.order_line` link deliveries to an order. `SupplierBill` belongs to a receipt, or to a supplier and a branch.
+`SupplierPayment.method = debit` is a debit note used on a bill: it settles the bill and posts nothing.

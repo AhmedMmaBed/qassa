@@ -2561,6 +2561,15 @@ paths:
   /api/v1/inventory/receipts:
     get:
       operationId: v1_inventory_receipts_list
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
       tags:
       - v1
       security:
@@ -6046,6 +6055,703 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/purchasing/history:
+    get:
+      operationId: v1_purchasing_history_retrieve
+      description: 'What a product was bought for: every receipt, newest first.'
+      parameters:
+      - in: query
+        name: product_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: supplier_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/landed-costs:
+    get:
+      operationId: v1_purchasing_landed_costs_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_purchasing_landed_costs_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LandedCostIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LandedCostIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LandedCostIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/orders:
+    get:
+      operationId: purchasing_orders_all
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      - in: query
+        name: supplier_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_purchasing_orders_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/orders/{id}:
+    get:
+      operationId: purchasing_orders_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: v1_purchasing_orders_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderEditIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderEditIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderEditIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/orders/{id}/{action}:
+    post:
+      operationId: purchasing_orders_step
+      description: submit, approve, send-back (reason), close (reason; cancels an
+        order nothing arrived for).
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseNoteIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseNoteIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseNoteIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/orders/{id}/receive:
+    post:
+      operationId: v1_purchasing_orders_receive_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderReceiveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderReceiveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderReceiveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/performance:
+    get:
+      operationId: v1_purchasing_performance_retrieve
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/receipts/{id}:
+    get:
+      operationId: v1_purchasing_receipts_retrieve
+      description: 'One receipt with everything that happened to it: invoice, returns,
+        landed costs.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/requests:
+    get:
+      operationId: v1_purchasing_requests_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_purchasing_requests_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequestIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequestIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequestIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/requests/{id}/{action}:
+    post:
+      operationId: purchasing_requests_step
+      description: approve, reject (reason needed), cancel.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseNoteIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseNoteIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseNoteIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/returns:
+    get:
+      operationId: v1_purchasing_returns_retrieve
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: supplier_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_purchasing_returns_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierReturnIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplierReturnIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplierReturnIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/returns/{id}/apply:
+    post:
+      operationId: v1_purchasing_returns_apply_create
+      description: Use what is left of a debit note on another bill of the same supplier.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DebitApplyIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DebitApplyIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DebitApplyIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/returns/{id}/refund:
+    post:
+      operationId: v1_purchasing_returns_refund_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierRefundIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplierRefundIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplierRefundIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/rfqs:
+    get:
+      operationId: purchasing_rfqs_all
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_purchasing_rfqs_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RfqIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RfqIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RfqIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/rfqs/{id}:
+    get:
+      operationId: purchasing_rfqs_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/rfqs/{id}/{action}:
+    post:
+      operationId: purchasing_rfqs_step
+      description: answer (one supplier's prices), award (picks → draft orders), cancel.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RfqStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RfqStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RfqStepIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/suppliers/{id}:
+    get:
+      operationId: v1_purchasing_suppliers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_purchasing_suppliers_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/suppliers/{id}/statement:
+    get:
+      operationId: v1_purchasing_suppliers_statement_retrieve
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/reports/branches:
     get:
       operationId: v1_reports_branches_retrieve
@@ -9256,7 +9962,7 @@ components:
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         method:
           allOf:
-          - $ref: '#/components/schemas/BillPayInMethodEnum'
+          - $ref: '#/components/schemas/SupplierRefundMethodEnum'
           default: transfer
         reference:
           type: string
@@ -9264,14 +9970,6 @@ components:
           maxLength: 60
       required:
       - amount
-    BillPayInMethodEnum:
-      enum:
-      - transfer
-      - cash
-      type: string
-      description: |-
-        * `transfer` - transfer
-        * `cash` - cash
     BlankEnum:
       enum:
       - ''
@@ -10018,6 +10716,18 @@ components:
       - full_name
       - id
       - phone
+    DebitApplyIn:
+      type: object
+      properties:
+        bill_id:
+          type: integer
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+      required:
+      - amount
+      - bill_id
     DepositModeEnum:
       enum:
       - 'off'
@@ -11027,6 +11737,66 @@ components:
         * `running` - Running
         * `done` - Done
         * `failed` - Failed
+    LandedCostIn:
+      type: object
+      properties:
+        receipt_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+          minItems: 1
+        supplier_id:
+          type: integer
+        supplier_ref:
+          type: string
+          maxLength: 60
+        kind:
+          $ref: '#/components/schemas/LandedCostKindEnum'
+        method:
+          allOf:
+          - $ref: '#/components/schemas/LandedCostMethodEnum'
+          default: value
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 200
+      required:
+      - amount
+      - kind
+      - receipt_ids
+      - supplier_id
+      - supplier_ref
+    LandedCostKindEnum:
+      enum:
+      - freight
+      - customs
+      - insurance
+      - clearance
+      - other
+      type: string
+      description: |-
+        * `freight` - Freight
+        * `customs` - Customs
+        * `insurance` - Insurance
+        * `clearance` - Clearance
+        * `other` - Other
+    LandedCostMethodEnum:
+      enum:
+      - value
+      - qty
+      type: string
+      description: |-
+        * `value` - Value
+        * `qty` - Qty
     LangEnum:
       enum:
       - ar
@@ -11689,6 +12459,142 @@ components:
       required:
       - branch_id
       - opening_float
+    OrderArrivedIn:
+      type: object
+      properties:
+        line_id:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceIn'
+          maxItems: 2000
+      required:
+      - line_id
+      - qty
+    OrderEditIn:
+      type: object
+      properties:
+        supplier_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        expected_on:
+          type: string
+          format: date
+          nullable: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLineIn'
+      required:
+      - lines
+      - supplier_id
+    OrderIn:
+      type: object
+      properties:
+        supplier_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        expected_on:
+          type: string
+          format: date
+          nullable: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLineIn'
+        branch_id:
+          type: integer
+        request_id:
+          type: integer
+          nullable: true
+      required:
+      - branch_id
+      - lines
+      - supplier_id
+    OrderLineIn:
+      type: object
+      properties:
+        product_id:
+          type: integer
+        unit_id:
+          type: integer
+          nullable: true
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+      required:
+      - product_id
+      - qty
+      - unit_cost
+    OrderReceiveIn:
+      type: object
+      properties:
+        warehouse_id:
+          type: integer
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderArrivedIn'
+        notes:
+          type: string
+          default: ''
+          maxLength: 300
+        supplier_ref:
+          type: string
+          default: ''
+          maxLength: 60
+        pay:
+          allOf:
+          - $ref: '#/components/schemas/PayEnum'
+          default: later
+        reference:
+          type: string
+          default: ''
+          maxLength: 60
+      required:
+      - lines
     Org:
       type: object
       properties:
@@ -12908,6 +13814,49 @@ components:
           type: array
           items:
             type: integer
+    PatchedSupplier:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 20
+        is_active:
+          type: boolean
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        contact:
+          type: string
+          maxLength: 120
+        tax_number:
+          type: string
+          maxLength: 40
+        address:
+          type: string
+          maxLength: 300
+        credit_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        notes:
+          type: string
+          maxLength: 300
     PatchedTenantAdminIn:
       type: object
       properties:
@@ -13720,6 +14669,33 @@ components:
       required:
       - qty
       - unit_cost
+    PurchaseNoteIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 200
+    PurchaseRequestIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        needed_on:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/WantIn'
+      required:
+      - branch_id
+      - lines
     Quotation:
       type: object
       properties:
@@ -13869,6 +14845,28 @@ components:
         * `open` - Open
         * `sold` - Sold
         * `cancelled` - Cancelled
+    QuotePickIn:
+      type: object
+      properties:
+        line_id:
+          type: integer
+        quote_id:
+          type: integer
+      required:
+      - line_id
+      - quote_id
+    QuotedCostIn:
+      type: object
+      properties:
+        line_id:
+          type: integer
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+      required:
+      - line_id
+      - unit_cost
     RateIn:
       type: object
       properties:
@@ -14171,6 +15169,62 @@ components:
           maxLength: 500
       required:
       - accept
+    RfqIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        request_id:
+          type: integer
+          nullable: true
+        supplier_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 20
+          minItems: 1
+        answer_by:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/WantIn'
+      required:
+      - branch_id
+      - lines
+      - supplier_ids
+    RfqStepIn:
+      type: object
+      properties:
+        supplier_id:
+          type: integer
+        valid_until:
+          type: string
+          format: date
+          nullable: true
+        lead_days:
+          type: integer
+          maximum: 1000
+          minimum: 0
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        costs:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotedCostIn'
+        picks:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePickIn'
     RoleIn:
       type: object
       properties:
@@ -14787,6 +15841,35 @@ components:
           maxLength: 20
         is_active:
           type: boolean
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        contact:
+          type: string
+          maxLength: 120
+        tax_number:
+          type: string
+          maxLength: 40
+        address:
+          type: string
+          maxLength: 300
+        credit_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        notes:
+          type: string
+          maxLength: 300
       required:
       - id
       - name
@@ -14806,6 +15889,72 @@ components:
           nullable: true
       required:
       - supplier
+    SupplierRefundIn:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        method:
+          allOf:
+          - $ref: '#/components/schemas/SupplierRefundMethodEnum'
+          default: transfer
+        reference:
+          type: string
+          default: ''
+          maxLength: 60
+      required:
+      - amount
+    SupplierRefundMethodEnum:
+      enum:
+      - transfer
+      - cash
+      type: string
+      description: |-
+        * `transfer` - transfer
+        * `cash` - cash
+    SupplierReturnIn:
+      type: object
+      properties:
+        receipt_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        reason:
+          type: string
+          maxLength: 200
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplierReturnLineIn'
+      required:
+      - lines
+      - reason
+      - receipt_id
+    SupplierReturnLineIn:
+      type: object
+      properties:
+        line_id:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 2000
+      required:
+      - line_id
+      - qty
     SupportIn:
       type: object
       properties:
@@ -15370,6 +16519,22 @@ components:
       required:
       - code
       - phone
+    WantIn:
+      type: object
+      properties:
+        product_id:
+          type: integer
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        note:
+          type: string
+          default: ''
+          maxLength: 200
+      required:
+      - product_id
+      - qty
     Warehouse:
       type: object
       properties:

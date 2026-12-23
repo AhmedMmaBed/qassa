@@ -332,6 +332,7 @@ class StockMove(TenantScopedModel):
         TRANSFER = "transfer"
         DAMAGE = "damage"
         EXPIRY = "expiry"
+        SUPPLIER = "supplier"        # back to the supplier
 
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="moves")
@@ -356,6 +357,13 @@ class Supplier(TenantScopedModel):
     name = models.CharField(max_length=150)
     phone = models.CharField(max_length=20, blank=True)
     is_active = models.BooleanField(default=True)
+    email = models.EmailField(blank=True)
+    contact = models.CharField(max_length=120, blank=True)
+    tax_number = models.CharField(max_length=40, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    credit_days = models.PositiveSmallIntegerField(null=True, blank=True)     # a bill without a due date is due after so many days
+    credit_limit = models.DecimalField(**MONEY, null=True, blank=True)        # what we may owe them at most: a warning, not a lock
+    notes = models.CharField(max_length=300, blank=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_supplier_tenant_id")]
@@ -366,6 +374,7 @@ class GoodsReceipt(TenantScopedModel):
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="receipts")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    order = models.ForeignKey("PurchaseOrder", on_delete=models.PROTECT, null=True, blank=True, related_name="receipts")
     received_on = models.DateField()
     total = models.DecimalField(**MONEY)
     notes = models.CharField(max_length=300, blank=True)
@@ -379,19 +388,24 @@ class GoodsReceipt(TenantScopedModel):
 
 class GoodsReceiptLine(TenantScopedModel):
     receipt = models.ForeignKey(GoodsReceipt, on_delete=models.PROTECT, related_name="lines")
+    order_line = models.ForeignKey("PurchaseOrderLine", on_delete=models.PROTECT, null=True, blank=True, related_name="receipt_lines")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
     qty = models.DecimalField(**QTY)
     unit_cost = models.DecimalField(**COST)
     line_total = models.DecimalField(**MONEY)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_cost__gte=0), name="grnline_positive")]
+        constraints = [models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_cost__gte=0), name="grnline_positive"),
+                       models.UniqueConstraint(fields=["tenant", "id"], name="uniq_grnline_tenant_id")]
 
 
 class SupplierBill(TenantScopedModel):
     """The supplier's invoice for a receipt. Its amount must match the received value (price differences are
-    an accountant's decision, see ARCHITECTURE §6.2 ex. 8 — not booked automatically)."""
-    receipt = models.OneToOneField(GoodsReceipt, on_delete=models.PROTECT, related_name="bill")
+    an accountant's decision, see ARCHITECTURE §6.2 ex. 8 — not booked automatically).
+    A bill without a receipt is for the cost of bringing goods in (LandedCost); it names its supplier and branch itself."""
+    receipt = models.OneToOneField(GoodsReceipt, on_delete=models.PROTECT, null=True, blank=True, related_name="bill")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name="cost_bills")
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     supplier_ref = models.CharField(max_length=60)
     bill_date = models.DateField()
     due_date = models.DateField(null=True, blank=True)
@@ -400,13 +414,24 @@ class SupplierBill(TenantScopedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_bill_tenant_id")]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_bill_tenant_id"),
+                       models.CheckConstraint(condition=Q(receipt__isnull=False, supplier__isnull=True, branch__isnull=True)
+                                              | Q(receipt__isnull=True, supplier__isnull=False, branch__isnull=False), name="bill_goods_or_costs")]
+
+    @property
+    def party(self) -> Supplier:
+        return self.receipt.supplier if self.receipt_id else self.supplier
+
+    @property
+    def place(self):
+        return self.receipt.branch if self.receipt_id else self.branch
 
 
 class SupplierPayment(TenantScopedModel):
     class Method(models.TextChoices):
         TRANSFER = "transfer"   # bank / transfer: needs a reference
         CASH = "cash"           # handed out of the branch's open cash drawer (lowers the expected cash)
+        DEBIT = "debit"         # settled with a debit note (SupplierReturn): no money moves and nothing is posted here
 
     bill = models.ForeignKey(SupplierBill, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(**MONEY)
@@ -414,11 +439,14 @@ class SupplierPayment(TenantScopedModel):
     method = models.CharField(max_length=8, choices=Method.choices, default=Method.TRANSFER)
     cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="supplier_payments")
     reference = models.CharField(max_length=60, blank=True)
+    supplier_return = models.ForeignKey("SupplierReturn", on_delete=models.PROTECT, null=True, blank=True, related_name="applied")
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierpayment_positive"),
+                       models.CheckConstraint(condition=Q(method="debit", supplier_return__isnull=False) | (~Q(method="debit") & Q(supplier_return__isnull=True)),
+                                              name="supplierpay_debit_needs_return"),
                        models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="supplierpay_cash_needs_session"),
                        models.CheckConstraint(condition=Q(method="cash") | ~Q(reference=""), name="supplierpay_transfer_needs_ref")]
 
@@ -672,3 +700,247 @@ class StockCountEntry(TenantScopedModel):
         constraints = [models.UniqueConstraint(fields=["tenant", "client_id"], name="uniq_count_entry_client"),
                        models.UniqueConstraint(fields=["line", "round", "serial"], condition=Q(serial__isnull=False), name="uniq_count_serial"),
                        models.CheckConstraint(condition=~Q(qty=0), name="countentry_nonzero")]
+
+
+# ---------- procurement ----------
+def _by(null=True):
+    return models.ForeignKey("identity.User", on_delete=models.PROTECT, null=null, related_name="+")
+
+
+class PurchaseRequest(TenantScopedModel):
+    """A branch says what it needs; somebody else agrees; it becomes one or more orders or a request for quotations."""
+    class Status(models.TextChoices):
+        REQUESTED = "requested"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+        ORDERED = "ordered"
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=24)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.REQUESTED)
+    needed_on = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_by = _by()
+    decided_at = models.DateTimeField(null=True)
+    decision_note = models.CharField(max_length=200, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_purchreq_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_purchreq_number")]
+
+
+class PurchaseRequestLine(TenantScopedModel):
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    qty = models.DecimalField(**QTY)           # in the product's own unit
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["request", "product"], name="uniq_purchreq_product"),
+                       models.CheckConstraint(condition=Q(qty__gt=0), name="purchreqline_positive")]
+
+
+class Rfq(TenantScopedModel):
+    """Request for quotation: the same list sent to several suppliers, whose answers are typed in and compared."""
+    class Status(models.TextChoices):
+        OPEN = "open"
+        AWARDED = "awarded"
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=24)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.PROTECT, null=True, blank=True, related_name="rfqs")
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.OPEN)
+    answer_by = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_rfq_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_rfq_number")]
+
+
+class RfqLine(TenantScopedModel):
+    rfq = models.ForeignKey(Rfq, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    qty = models.DecimalField(**QTY)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["rfq", "product"], name="uniq_rfq_product"),
+                       models.UniqueConstraint(fields=["tenant", "id"], name="uniq_rfqline_tenant_id"),
+                       models.CheckConstraint(condition=Q(qty__gt=0), name="rfqline_positive")]
+
+
+class SupplierQuote(TenantScopedModel):
+    """One supplier asked in an Rfq, and the answer once it is there."""
+    rfq = models.ForeignKey(Rfq, on_delete=models.CASCADE, related_name="quotes")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    answered_at = models.DateTimeField(null=True)
+    valid_until = models.DateField(null=True, blank=True)
+    lead_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["rfq", "supplier"], name="uniq_rfq_supplier"),
+                       models.UniqueConstraint(fields=["tenant", "id"], name="uniq_supplierquote_tenant_id")]
+
+
+class SupplierQuoteLine(TenantScopedModel):
+    quote = models.ForeignKey(SupplierQuote, on_delete=models.CASCADE, related_name="lines")
+    line = models.ForeignKey(RfqLine, on_delete=models.CASCADE, related_name="offers")
+    unit_cost = models.DecimalField(**COST)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["quote", "line"], name="uniq_quote_line"),
+                       models.CheckConstraint(condition=Q(unit_cost__gte=0), name="quoteline_positive")]
+
+
+class PurchaseOrder(TenantScopedModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        SUBMITTED = "submitted"      # waiting for approval; lines can no longer be changed
+        APPROVED = "approved"        # may be sent to the supplier and received
+        PARTIAL = "partial"          # something arrived
+        RECEIVED = "received"        # everything arrived
+        CLOSED = "closed"            # the rest will not come
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=24)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="orders")
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.PROTECT, null=True, blank=True, related_name="orders")
+    rfq = models.ForeignKey(Rfq, on_delete=models.PROTECT, null=True, blank=True, related_name="orders")
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.DRAFT)
+    expected_on = models.DateField(null=True, blank=True)
+    discount = models.DecimalField(**MONEY, default=0)       # on the whole order; shared over the lines by value
+    total = models.DecimalField(**MONEY, default=0)          # after every discount
+    note = models.CharField(max_length=300, blank=True)
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    submitted_by = _by()
+    submitted_at = models.DateTimeField(null=True)
+    approved_by = _by()
+    approved_at = models.DateTimeField(null=True)
+    closed_by = _by()
+    closed_at = models.DateTimeField(null=True)
+    reason = models.CharField(max_length=200, blank=True)    # why it was sent back, closed or cancelled
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_po_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_po_number"),
+                       models.CheckConstraint(condition=Q(discount__gte=0) & Q(total__gte=0), name="po_amounts")]
+        indexes = [models.Index(fields=["tenant", "status"])]
+
+
+class PurchaseOrderLine(TenantScopedModel):
+    """Ordered by the carton or by the piece. Stock and receipts are always in the product's own unit: base = qty × factor."""
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    unit_name = models.CharField(max_length=40, blank=True)      # empty: the product's own unit
+    unit_factor = models.DecimalField(**QTY, default=1)
+    qty = models.DecimalField(**QTY)
+    unit_cost = models.DecimalField(**COST)                       # per ordered unit, before discounts
+    discount = models.DecimalField(**MONEY, default=0)            # on this line
+    net = models.DecimalField(**MONEY)                            # after its own discount and its share of the order's
+    received = models.DecimalField(**QTY, default=0)              # in the product's own unit
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_poline_tenant_id"),
+                       models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_factor__gt=0) & Q(unit_cost__gte=0) & Q(discount__gte=0) & Q(net__gte=0)
+                                              & Q(received__gte=0) & Q(received__lte=F("qty") * F("unit_factor")), name="poline_quantities")]
+        ordering = ["id"]
+
+    @property
+    def base_qty(self):
+        return self.qty * self.unit_factor
+
+
+class LandedCost(TenantScopedModel):
+    """Freight, customs, insurance … on goods already received. It raises the cost of the goods; what is owed for it is an ordinary bill."""
+    class Kind(models.TextChoices):
+        FREIGHT = "freight"
+        CUSTOMS = "customs"
+        INSURANCE = "insurance"
+        CLEARANCE = "clearance"
+        OTHER = "other"
+
+    class Method(models.TextChoices):
+        VALUE = "value"
+        QTY = "qty"
+
+    number = models.CharField(max_length=24)
+    kind = models.CharField(max_length=9, choices=Kind.choices)
+    method = models.CharField(max_length=5, choices=Method.choices, default=Method.VALUE)
+    bill = models.OneToOneField(SupplierBill, on_delete=models.PROTECT, related_name="landed_cost")
+    note = models.CharField(max_length=200, blank=True)
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_landed_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_landed_number")]
+
+
+class LandedCostLine(TenantScopedModel):
+    landed_cost = models.ForeignKey(LandedCost, on_delete=models.PROTECT, related_name="lines")
+    receipt_line = models.ForeignKey(GoodsReceiptLine, on_delete=models.PROTECT, related_name="landed")
+    amount = models.DecimalField(**MONEY)
+    to_stock = models.DecimalField(**MONEY)       # the rest went to cost of sales: those pieces were already sold
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=Q(amount__gte=0) & Q(to_stock__gte=0) & Q(to_stock__lte=F("amount")), name="landedline_amounts")]
+
+
+class SupplierReturn(TenantScopedModel):
+    """Goods sent back to the supplier: a debit note at the price paid for them. before_bill: the supplier had not invoiced the
+    receipt yet, so the return lowers what the invoice should say instead of what is owed."""
+    number = models.CharField(max_length=24)
+    receipt = models.ForeignKey(GoodsReceipt, on_delete=models.PROTECT, related_name="returns")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    before_bill = models.BooleanField()
+    returned_on = models.DateField()
+    total = models.DecimalField(**MONEY)
+    reason = models.CharField(max_length=200)
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_supplierreturn_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_supplierreturn_number"),
+                       models.CheckConstraint(condition=Q(total__gte=0), name="supplierreturn_positive")]
+
+
+class SupplierReturnLine(TenantScopedModel):
+    supplier_return = models.ForeignKey(SupplierReturn, on_delete=models.PROTECT, related_name="lines")
+    receipt_line = models.ForeignKey(GoodsReceiptLine, on_delete=models.PROTECT, related_name="returns")
+    qty = models.DecimalField(**QTY)
+    amount = models.DecimalField(**MONEY)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=Q(qty__gt=0) & Q(amount__gte=0), name="supplierreturnline_positive")]
+
+
+class SupplierRefund(TenantScopedModel):
+    """Money the supplier gave back for a debit note."""
+    class Method(models.TextChoices):
+        TRANSFER = "transfer"
+        CASH = "cash"
+
+    supplier_return = models.ForeignKey(SupplierReturn, on_delete=models.PROTECT, related_name="refunds")
+    amount = models.DecimalField(**MONEY)
+    received_on = models.DateField()
+    method = models.CharField(max_length=8, choices=Method.choices)
+    cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="supplier_refunds")
+    reference = models.CharField(max_length=60, blank=True)
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierrefund_positive"),
+                       models.CheckConstraint(condition=Q(method="cash", cash_session__isnull=False) | (~Q(method="cash") & ~Q(reference="")),
+                                              name="supplierrefund_source")]

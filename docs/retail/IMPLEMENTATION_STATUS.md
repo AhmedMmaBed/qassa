@@ -10,7 +10,7 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 | 2 Products, variants, barcodes, units, price lists, import | yes | `tests/test_retail_products.py`; browser run of the product list, new product, lists and import screens (Arabic desktop, English phone) | accountant: opening stock is posted Dr inventory / Cr opening balance |
 | 3 Retail POS | yes | `tests/test_retail_till.py`, `cart.test.ts`; browser run of scan, hold, resume, sale, exchange, quotation, manager approval, split payment, variants, X report (Arabic desktop), till and drawer (English phone) | accountant: store credit and exchanges go through the customer wallet account |
 | 4 Inventory | yes | `tests/test_retail_stock.py`, `countQueue.test.ts`, `cart.test.ts`; browser run of balances, moving stock, a transfer with a shortage, a blind count, batches, serial numbers, a sale by serial number (Arabic desktop) | accountant: transfer, loss and warranty entries (ACCOUNTING_RULES) |
-| 5 Procurement | no | | |
+| 5 Procurement | yes | `tests/test_retail_procurement.py`; browser run of an order by the carton, approval, partial receiving with a batch and invoice, a return, freight, a supplier statement, a request, comparing two quotations (Arabic desktop), new order (phone) | accountant: supplier return, refund and landed cost entries (ACCOUNTING_RULES) |
 | 6 Promotions, loyalty, credit | no | | |
 | 7 Accounting and tax | no | | accountant's review |
 | 8 Hardware and offline | no | | real devices |
@@ -20,12 +20,14 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 
 ## Known gaps
 - Phase 2: the variants, price list, bulk price and image dialogs are built and covered by API tests, but were not clicked through in a browser.
-- Buying by the carton arrives with phase 5, label printing and offline price lists with phase 8.
+- Label printing and offline price lists with phase 8.
 - The catalogue already lists features of later phases. A feature that is not built must be switched off for everyone
   (`is_active = false`) before this branch is merged.
 - Currencies are limited to those with three decimals (KWD, BHD, OMR, JOD), because the money engine rounds to three.
 - Phase 3: printing goes through the browser. Receipt printers, cash drawer kick and customer display are phase 8. The till's offline mode sells
   at base prices and base units only (price lists, cartons, exchanges and approvals need a connection) until phase 8.
 - Phase 4: products tracked by serial number cannot be sold offline. Warranty screens are covered by API tests only.
+- Phase 5: orders and quotations are printed or read out to suppliers; nothing is sent to them automatically. A wrong landed cost cannot be undone
+  from a screen: it needs a correcting journal entry. Orders of a branch are approved by anyone with the permission; there are no approval limits by amount.
 - Baseline finding on `main`, not caused by this branch: `test_concurrent_bookings_for_the_same_slot_only_one_wins`
   can fail now and then with a PostgreSQL deadlock (once in five runs).

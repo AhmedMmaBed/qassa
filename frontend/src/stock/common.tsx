@@ -99,15 +99,15 @@ export function TrackIn({ product, qty, batches, serials, onChange }: { product:
 }
 
 /** Goods going out: batches are chosen by the nearest expiry unless named here; pieces must be named. */
-export function TrackOut({ product, productId, branch, warehouse, qty, batches, serials, must, onChange }: { product: Tracked; productId: number; branch: number; warehouse: string; qty: string
-  batches: BatchRow[]; serials: string[]; must?: boolean; onChange: (v: { batches?: BatchRow[]; serials?: string[] }) => void }) {
+export function TrackOut({ product, productId, branch, warehouse, qty, batches, serials, must, hint, onChange }: { product: Tracked; productId: number; branch: number; warehouse: string; qty: string
+  batches: BatchRow[]; serials: string[]; must?: boolean; hint?: string; onChange: (v: { batches?: BatchRow[]; serials?: string[] }) => void }) {
   const { t, i18n } = useTranslation()
   const place = `branch_id=${branch}&warehouse_id=${warehouse || 0}&product_id=${productId}`
   const lots = useQuery({ queryKey: ['batches', 'pick', place], enabled: !!product.track_batch, queryFn: () => api<Page<Batch>>(`/stock/batches?${place}&page_size=200`) })
   const pieces = useQuery({ queryKey: ['serials', 'pick', place], enabled: !!product.track_serial, queryFn: () => api<Page<Serial>>(`/stock/serials?${place}&status=in_stock&page_size=200`) })
   const of = (b: Batch) => batches.find((x) => x.batch_id === b.id)?.qty ?? ''
   const set = (b: Batch, v: string) => onChange({ batches: [...batches.filter((x) => x.batch_id !== b.id), ...(Number(v) > 0 ? [{ batch_id: b.id, number: b.number, expires_on: b.expires_on ?? '', qty: v }] : [])] })
-  return <>{product.track_batch && <div className="trk"><div className="small muted">{must ? t('stk.whichBatch') : t('stk.autoBatch')}</div>
+  return <>{product.track_batch && <div className="trk"><div className="small muted">{must ? t('stk.whichBatch') : hint ?? t('stk.autoBatch')}</div>
     {lots.data?.results.map((b) => <div className="row" key={b.id}><span className="grow small"><b><bdi>{b.number}</bdi></b> · {b.expires_on ? <bdi>{b.expires_on}</bdi> : '—'} · {t('till.inStock', { n: b.qty })}{b.days_left !== null && b.days_left < 0 && <> <span className="pill bad">{t('stk.expired')}</span></>}</span>
       <input className="input" dir="ltr" inputMode="decimal" style={{ width: 80 }} placeholder="0" aria-label={`${nameOf(b, i18n.language)} ${b.number}`} value={of(b)} onChange={(e) => set(b, e.target.value)} /></div>)}</div>}
     {product.track_serial && <SerialInput value={serials} need={Number(qty) || 0} known={pieces.data?.results.map((s) => s.serial)} onChange={(v) => onChange({ serials: v })} />}</>

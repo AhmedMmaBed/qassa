@@ -53,3 +53,19 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 * Receiving, adjusting and opening stock take `batches: [{number, expires_on, qty}]` and `serials` per line. Sale and return lines take `serials`.
 * `/pos/scan` recognises a serial number and answers with `serial` and `serial_status`.
 * `/counts/{id}/entries` takes a list and answers per entry; one refused entry does not lose the others.
+
+## Purchasing (phase 5), all under `/purchasing`
+| Area | Path | Feature | Permission |
+|---|---|---|---|
+| Requests | `/requests[/{id}/approve, reject, cancel]` | `purchase_orders` | read `inventory.view`, write `inventory.order`, approve `inventory.order.approve` |
+| Quotations | `/rfqs[/{id}[/answer, award, cancel]]` | `purchase_orders` | read `inventory.view`, write `inventory.order` |
+| Orders | `/orders[/{id}[/submit, approve, send-back, close]]` | `purchase_orders` | same as requests |
+| Receiving | `/orders/{id}/receive`, `/receipts/{id}` | `purchase_orders` | `inventory.purchase`, read `inventory.view` |
+| Returns to suppliers | `/returns[/{id}/apply, refund]` | `purchase_orders` | read `inventory.view`, write `inventory.purchase` |
+| Landed costs | `/landed-costs` | `landed_cost` | read `inventory.view`, write `inventory.purchase` |
+| Suppliers | `/suppliers/{id}[/statement]`, `/performance`, `/history` | `purchase_orders` | read `inventory.view`, write `inventory.order` |
+
+* The writer or submitter of a request or order cannot approve it (`needs_second_person`) unless nobody else in the company holds the permission.
+* An order's quantities are in the unit it was written in; received quantities are in the product's own unit. More than was ordered is refused.
+* An order shows `match`: `waiting` (invoice missing), `different`, or `ok`.
+* A return without named batches takes those its own receipt brought; serial numbers must come from that receipt.

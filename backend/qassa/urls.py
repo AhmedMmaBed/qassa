@@ -18,6 +18,7 @@ from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
 from apps.pos.api import retail as till
 from apps.inventory.api import retail
+from apps.inventory.api import procurement as proc
 from apps.inventory.api import stock as stk
 from apps.inventory.api import views as inv
 from apps.loyalty.api import views as loy
@@ -237,6 +238,24 @@ urlpatterns = [
     path(api + "retail/price-lists", retail.PriceListsView.as_view()),
     path(api + "retail/price-lists/<int:pk>", retail.PriceListView.as_view()),
     path(api + "retail/reorder", retail.ReorderView.as_view()),
+    path(api + "purchasing/requests", proc.RequestsView.as_view()),
+    path(api + "purchasing/requests/<int:pk>/<str:action>", proc.RequestStepView.as_view()),
+    path(api + "purchasing/rfqs", proc.RfqsView.as_view()),
+    path(api + "purchasing/rfqs/<int:pk>", proc.RfqView.as_view()),
+    path(api + "purchasing/rfqs/<int:pk>/<str:action>", proc.RfqStepView.as_view()),
+    path(api + "purchasing/orders", proc.OrdersView.as_view()),
+    path(api + "purchasing/orders/<int:pk>", proc.OrderView.as_view()),
+    path(api + "purchasing/orders/<int:pk>/receive", proc.OrderReceiveView.as_view()),
+    path(api + "purchasing/orders/<int:pk>/<str:action>", proc.OrderStepView.as_view()),
+    path(api + "purchasing/receipts/<int:pk>", proc.ReceiptView.as_view()),
+    path(api + "purchasing/returns", proc.SupplierReturnsView.as_view()),
+    path(api + "purchasing/returns/<int:pk>/apply", proc.ReturnApplyView.as_view()),
+    path(api + "purchasing/returns/<int:pk>/refund", proc.ReturnRefundView.as_view()),
+    path(api + "purchasing/landed-costs", proc.LandedCostsView.as_view()),
+    path(api + "purchasing/suppliers/<int:pk>", proc.SupplierView.as_view()),
+    path(api + "purchasing/suppliers/<int:pk>/statement", proc.StatementView.as_view()),
+    path(api + "purchasing/performance", proc.PerformanceView.as_view()),
+    path(api + "purchasing/history", proc.HistoryView.as_view()),
     path(api + "stock/levels", stk.StockView.as_view()),
     path(api + "stock/alerts", stk.StockAlertsView.as_view()),
     path(api + "stock/warehouses", stk.WarehousesView.as_view()),

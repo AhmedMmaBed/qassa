@@ -42,9 +42,10 @@ def _write(lvl, *, kind, qty, unit_cost, value, source, user, reason, batches=()
 
 
 def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=("", ""), user=None, reason="",
-            warehouse_id=None, batches=None, serials=None, supplier_id=None) -> StockMove:
+            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None) -> StockMove:
     """Stock in at a cost; the average cost is re-weighted. batches: [{batch | number, expires_on, made_on, supplier_ref, qty}];
-    serials: Serial rows coming back, or texts / {serial, serial2} for new ones."""
+    serials: Serial rows coming back, or texts / {serial, serial2} for new ones.
+    value: the exact amount paid, when qty × unit_cost would round to something else."""
     qty, unit_cost = Decimal(qty), Decimal(unit_cost)
     if qty <= 0 or unit_cost < 0:
         raise DomainError(code="stock_qty_invalid")
@@ -52,12 +53,13 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         lvl = _level(branch_id, product_id, warehouse_id)
         track = tracking(product_id)
         new_qty = lvl.qty + qty
-        lvl.avg_cost = ((lvl.qty * lvl.avg_cost + qty * unit_cost) / new_qty).quantize(COST_Q, ROUND_HALF_UP)
+        paid = qty * unit_cost if value is None else Decimal(value)
+        lvl.avg_cost = ((lvl.qty * lvl.avg_cost + paid) / new_qty).quantize(COST_Q, ROUND_HALF_UP)
         lvl.qty = new_qty
         lvl.save(update_fields=["qty", "avg_cost"])
         got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
         items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
-        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=money(qty * unit_cost), source=source, user=user, reason=reason,
+        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=money(paid), source=source, user=user, reason=reason,
                       batches=got, serials=items)
 
 

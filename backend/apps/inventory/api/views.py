@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
@@ -87,7 +88,7 @@ class ProductDetailView(TenantAPIView):
 class SupplierSerializer(serializers.ModelSerializer):
     class Meta:
         model = Supplier
-        fields = ["id", "name", "phone", "is_active"]
+        fields = ["id", "name", "phone", "is_active", "email", "contact", "tax_number", "address", "credit_days", "credit_limit", "notes"]
 
 
 class SuppliersView(TenantAPIView):
@@ -171,7 +172,7 @@ class GrnOut(serializers.ModelSerializer):
         fields = ["id", "number", "branch", "supplier", "supplier_name", "received_on", "total", "notes", "lines", "bill"]
 
     def get_lines(self, obj) -> list[dict]:
-        return [{"product_id": ln.product_id, "name_ar": ln.product.name_ar, "qty": str(ln.qty), "unit_cost": str(ln.unit_cost),
+        return [{"id": ln.id, "product_id": ln.product_id, "name_ar": ln.product.name_ar, "qty": str(ln.qty), "unit_cost": str(ln.unit_cost),
                  "line_total": str(ln.line_total)} for ln in obj.lines.all()]
 
     def get_bill(self, obj) -> dict | None:
@@ -192,9 +193,14 @@ def _my_branches(request, qs):
 class ReceiptsView(TenantAPIView):
     required_permissions = {"GET": "inventory.view", "POST": "inventory.purchase"}
 
-    @extend_schema(responses=GrnOut(many=True))
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int), OpenApiParameter("q", str)], responses=GrnOut(many=True))
     def get(self, request):
-        return Response(GrnOut(_my_branches(request, _grns())[:100], many=True).data)
+        qs, b, q = _my_branches(request, _grns()), request.query_params.get("branch_id"), request.query_params.get("q", "").strip()
+        if b:
+            qs = qs.filter(branch=branch_for(request, b))
+        if q:
+            qs = qs.filter(Q(number__icontains=q) | Q(supplier__name__icontains=q) | Q(bill__supplier_ref__icontains=q))
+        return Response(GrnOut(qs[:100], many=True).data)
 
     @extend_schema(request=GrnIn, responses={201: GrnOut})
     @idempotent
@@ -270,11 +276,14 @@ class BillPaymentView(TenantAPIView):
     @extend_schema(request=BillPayIn, responses={201: GrnOut})
     @idempotent
     def post(self, request, pk):
-        bill = get_object_or_404(SupplierBill.objects.select_related("receipt"), pk=pk)
-        branch_for(request, bill.receipt.branch_id)
+        bill = get_object_or_404(SupplierBill.objects.select_related("receipt", "branch"), pk=pk)
+        branch_for(request, bill.place.id)
         s = BillPayIn(data=request.data)
         s.is_valid(raise_exception=True)
         purchasing.pay_bill(bill=bill, user=request.user, **s.validated_data)
+        if not bill.receipt_id:          # freight, customs …: there are no goods to show
+            return Response({"bill": {"id": bill.id, "supplier_ref": bill.supplier_ref, "amount": str(bill.amount), "due_date": bill.due_date,
+                                      "balance": str(purchasing.bill_balance(bill))}}, status=status.HTTP_201_CREATED)
         return Response(GrnOut(_grns().get(id=bill.receipt_id)).data, status=status.HTTP_201_CREATED)
 
 

@@ -132,6 +132,7 @@ def expected_cash(session: CashSession) -> Decimal:
         return session.payments.filter(method="cash", direction=direction).aggregate(s=Sum("amount"))["s"] or ZERO
     tips_out = session.tip_payouts.filter(method="cash").aggregate(s=Sum("amount"))["s"] or ZERO   # tips handed out of the drawer
     suppliers_out = session.supplier_payments.aggregate(s=Sum("amount"))["s"] or ZERO   # suppliers paid from the drawer
+    suppliers_out -= session.supplier_refunds.aggregate(s=Sum("amount"))["s"] or ZERO    # and what suppliers gave back into it
     from apps.accounting.services.finance import drawer_expenses
     moved = {k: session.movements.filter(kind=k).aggregate(s=Sum("amount"))["s"] or ZERO for k in ("add", "drop")}
     return money(session.opening_float + moved["add"] - moved["drop"] + total("in") - total("out") - tips_out - suppliers_out - drawer_expenses(session))
