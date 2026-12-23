@@ -60,6 +60,7 @@ export default function JournalEntry() {
             <td className="n num"><b>{formatKWD(totD, lang)}</b></td><td className="n num"><b>{formatKWD(totC, lang)}</b></td>
             <td>{diff !== 0n && <span className="pill bad">{t('acc.difference')}: {fromFils(diff < 0n ? -diff : diff)}</span>}</td></tr>
         </tbody></table></div>
+      {!valid && <ErrorText error={{ code: 'invalid_amount' }} />}
       <ErrorText error={post.error} />
       {done && <div className="alert good">{t('acc.posted', { number: done })}</div>}
       <div><button className="btn brand" disabled={!entity || !valid || totD === 0n || diff !== 0n || post.isPending} onClick={() => post.mutate()}>{t('acc.post')}</button></div>

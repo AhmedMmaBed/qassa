@@ -24,6 +24,7 @@ type Version = { id: number; kind: string; params: Record<string, string>; note:
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const thisYear = () => today().slice(0, 4)
+const span = (p: Record<string, string>) => p.from ? `${p.from} → ${p.to}` : Object.values(p).join(' → ')   // the server returns the keys in any order
 
 function useEntity() {
   const org = useOrg()
@@ -113,7 +114,8 @@ export function Expenses() {
 export function Assets() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
-  const { can } = useAuth()
+  const { can, membership } = useAuth()
+  const wholeCompany = !!membership?.all_branches   // the server refuses new assets and depreciation to a member of some branches
   const toast = useToast()
   const { e, q } = useEntity()
   const list = useQuery({ enabled: !!e, queryKey: ['assets', e?.id], queryFn: () => api<Asset[]>(`/accounting/assets${q}`) })
@@ -127,14 +129,14 @@ export function Assets() {
   return (
     <>
       <Head title={t('nav.assets')} sub={t('fin.assetSub')}>
-        {post && <button className="btn primary" onClick={() => { s.reset(); setForm({ name: '', acquired_on: today(), in_service_on: '', cost: '', residual_value: '0', life_months: 60, paid_from: 'bank', reference: '' }) }}><Icon name="plus" />{t('fin.addAsset')}</button>}
+        {post && wholeCompany && <button className="btn primary" onClick={() => { s.reset(); setForm({ name: '', acquired_on: today(), in_service_on: '', cost: '', residual_value: '0', life_months: 60, paid_from: 'bank', reference: '' }) }}><Icon name="plus" />{t('fin.addAsset')}</button>}
       </Head>
       <div className="grid stats" style={{ marginBottom: 14 }}>
         <Stat label={t('fin.totalCost')} value={formatKWD(rows.reduce((a, x) => a + Number(x.cost), 0).toFixed(3), lang)} />
         <Stat label={t('fin.accDep')} value={formatKWD(rows.reduce((a, x) => a + Number(x.accumulated), 0).toFixed(3), lang)} />
         <Stat label={t('fin.bookValue')} value={formatKWD(rows.reduce((a, x) => a + Number(x.book_value), 0).toFixed(3), lang)} />
       </div>
-      {post && <div className="card row" style={{ marginBottom: 14 }}>
+      {post && wholeCompany && <div className="card row" style={{ marginBottom: 14 }}>
         <span className="grow small">{t('fin.depHelp')}</span>
         <input className="input" type="month" style={{ width: 'auto' }} value={month} onChange={(ev) => setMonth(ev.target.value)} />
         <button className="btn" disabled={dep.busy} onClick={() => dep.save({ path: `/accounting/depreciation${q}`, body: { month } })}>{t('fin.runDep')}</button>
@@ -278,10 +280,10 @@ export function Statements() {
       {tab === 'bs' && statement(bs.data, 'balance_sheet')}
       {tab === 'versions' && <div className="tw"><table><thead><tr><th>#</th><th>{t('fin.kind')}</th><th>{t('fin.params')}</th><th>{t('cust.notes')}</th><th>{t('fin.by')}</th><th>SHA-256</th></tr></thead>
         <tbody>{vers.data?.map((v) => <tr key={v.id} className="click" onClick={() => setView(v.id)}><td className="num">{v.id}</td><td>{t(`fin.k.${v.kind}`)}</td>
-          <td className="small num">{Object.values(v.params).join(' → ')}</td><td className="small">{v.note}</td><td className="small">{v.created_by}<div className="cap muted">{new Date(v.created_at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></td>
+          <td className="small num">{span(v.params)}</td><td className="small">{v.note}</td><td className="small">{v.created_by}<div className="cap muted">{new Date(v.created_at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></td>
           <td className="code small" dir="ltr">{v.sha256.slice(0, 12)}…</td></tr>)}
           {vers.data?.length === 0 && <tr><td colSpan={6} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
-      <Dialog open={!!view} wide title={one.data ? `${t(`fin.k.${one.data.kind}`)} · ${Object.values(one.data.params).join(' → ')}` : ''} onClose={() => setView(null)}>
+      <Dialog open={!!view} wide title={one.data ? `${t(`fin.k.${one.data.kind}`)} · ${span(one.data.params)}` : ''} onClose={() => setView(null)}>
         {one.data && <>
           <span className={`pill ${one.data.intact ? 'good' : 'bad'}`}>{t(one.data.intact ? 'fin.intact' : 'fin.tampered')}</span>
           {one.data.kind === 'xbrl' ? <div className="small muted">{t('fin.xbrlFrozen')}</div> : statement(one.data.data, one.data.kind)}

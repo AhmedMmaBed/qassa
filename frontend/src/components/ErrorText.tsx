@@ -2,10 +2,13 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 
 /** Maps stable API error codes to translated messages (never shows raw server text to staff). */
+const AMOUNT_FIELDS = ['amount', 'gross', 'fees', 'refunds', 'cost', 'residual_value', 'opening_float']
+
 export function ErrorText({ error }: { error: unknown }) {
   const { t, i18n } = useTranslation()
   if (!error) return null
-  const code = error instanceof ApiError ? error.code
+  const badAmount = error instanceof ApiError && error.code === 'invalid' && AMOUNT_FIELDS.some((f) => f in error.details)
+  const code = badAmount ? 'invalid_amount' : error instanceof ApiError ? error.code
     : typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : 'unknown'  // client-side checks
   const key = `errors.${code}`
   return <div className="notice bad" role="alert">{i18n.exists(key) ? t(key) : t('errors.unknown')}</div>

@@ -13,6 +13,12 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The database refuses changes to recorded expenses, assets, sold packages, tip payouts and closed drawers. New read-only command: `check_books`.
 - Customer app for Android could not reach the server (no INTERNET permission) and had the default Flutter icon.
 - A new booking did not show in the bookings tab until the app was opened again.
+- Commission, tip payout and stock adjustment: sending again after a lost connection no longer records them twice.
+- After a lost connection the list is refreshed, and a new expense, asset or settlement is no longer refused with "request changed".
+- Whoever approves drawer differences (finance manager) can now open the drawer screen and approve them.
+- Number fields accept Arabic digits (١٢٫٥٠٠), and a wrong amount is explained.
+- A member of one branch no longer sees accounting screens the server always refuses; their trial balance opens on their branch.
+- Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
 
