@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Plan } from '../api/client'
 import { ErrorText, LangToggle } from '../components/ErrorText'
 import { Icon, LogoMark, nameOf, useBizTheme } from '../components/ui'
+import { withLeadSource } from '../leadSource'
 import { formatKWD } from '../money'
 import { SavingsCalc } from '../components/SavingsCalc'
 
@@ -16,17 +17,20 @@ const go = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); docume
 export default function Landing() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
+  const blog = lang === 'en' ? '/blog/en' : '/blog'
   useBizTheme('')
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/platform/plans') })
   const site = useQuery({ queryKey: ['site'], queryFn: () => api<Site>('/public/site') })
   const trial = site.data?.trial_days ?? 30
+  // blog links open /#signup, /#price…: the section exists only once React has drawn it, and moves when the plans arrive
+  useEffect(() => { document.getElementById(window.location.hash.slice(1))?.scrollIntoView() }, [plans.isSuccess])
   const [form, setForm] = useState({ salon_name: '', contact_name: '', phone: '', email: '', city: '', business_type: 'kids', branches: 1, plan_code: '', message: '', website: '' })
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<unknown>(null)
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null)
-    try { await api('/public/leads', { method: 'POST', body: form }); setSent(true) } catch (x) { setErr(x) } finally { setBusy(false) }
+    try { await api('/public/leads', { method: 'POST', body: { ...form, message: withLeadSource(form.message, window.location.search) } }); setSent(true) } catch (x) { setErr(x) } finally { setBusy(false) }
   }
   const feats = (p: Plan) => (lang === 'en' ? p.features_en : p.features_ar) ?? []
   const list = plans.data ?? []
@@ -40,6 +44,7 @@ export default function Landing() {
         <nav>
           <a href="#feat" className="hide" onClick={go('feat')}>{t('site.features')}</a>
           <a href="#price" className="hide" onClick={go('price')}>{t('site.prices')}</a>
+          <a href={blog} className="hide">{t('site.blog')}</a>
           <LangToggle className="btn sm ghost" short />
           <a href="/login">{t('site.login')}</a>
           <a className="btn brand sm" href="#signup" onClick={go('signup')}>{t('site.cta')}</a>
@@ -137,6 +142,7 @@ export default function Landing() {
       <footer className="sf"><div className="wrap row sb">
         <span>© {new Date().getFullYear()} {t('app.name')}</span>
         <span>{site.data?.email}{site.data?.whatsapp && <> · {t('site.wa')} <bdi>+{site.data.whatsapp}</bdi></>}</span>
+        <a href={blog}>{t('site.blog')}</a>
         <a href="/login">{t('site.login')}</a>
       </div></footer>
     </div>
