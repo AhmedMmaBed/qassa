@@ -13,7 +13,7 @@ from django.db.models.functions import Coalesce, ExtractHour, TruncMonth
 from django.utils import timezone
 
 from apps.pos.models import CreditNoteLine, InvoiceLine, Payment
-from apps.reporting.core import COST, FINANCE, SALES, ZERO, Col, Ctx, Pages, Table, change, name, percent, report, total
+from apps.reporting.core import COST, FINANCE, SALES, ZERO, Col, Ctx, Pages, Table, among, change, name, percent, report, total
 
 VIEW = "pos.invoices.view"
 NUM = DecimalField(max_digits=24, decimal_places=9)
@@ -143,7 +143,7 @@ PERIOD = ("period", "compare", "branch", "product", "category", "brand")
 def names_of(model, *fields, bilingual=("name_ar", "name_en")):
     def get(keys):
         out = {}
-        for r in model.objects.filter(id__in=keys).values("id", *(bilingual or ()), *fields):
+        for r in model.objects.filter(among(keys)).values("id", *(bilingual or ()), *fields):
             out[r["id"]] = {"name": name(*(r[b] for b in bilingual))} if bilingual else {}
             out[r["id"]] |= {f.split("__")[-1]: r[f] for f in fields}
         return out

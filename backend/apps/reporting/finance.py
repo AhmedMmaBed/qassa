@@ -36,6 +36,7 @@ def _direct() -> set[int]:
 def profit_net(ctx, compare=""):
     from decimal import Decimal
 
+    from apps.accounting.models import AccountRoleMapping
     from apps.accounting.services.finance import profit_summary
     from apps.tenancy.models import Branch
     keys = ("revenue", "cogs", "gross", "commissions", "expenses", "net")
@@ -43,10 +44,22 @@ def profit_net(ctx, compare=""):
     def get(c, branches):
         p = profit_summary(c.d_from, c.d_to, branches)["profit"]
         return {k: Decimal(p[k]) for k in keys}
+    direct = _direct()
+    pay = set(AccountRoleMapping.objects.filter(role="COMMISSION_EXPENSE").values_list("account_id", flat=True))
+    per = defaultdict(lambda: dict.fromkeys(keys, ZERO))
+    for b, kind, acc, d, c in (_entries(ctx).filter(account__type__in=["revenue", "expense"]).order_by().values_list("branch_id", "account__type", "account_id")
+                               .annotate(d=Sum("debit"), c=Sum("credit"))):      # all branches at once; the total below is the income statement's own
+        if kind == "revenue":
+            per[b]["revenue"] += c - d
+        else:
+            per[b]["cogs" if acc in direct else "commissions" if acc in pay else "expenses"] += d - c
+    for r in per.values():
+        r["gross"] = r["revenue"] - r["cogs"]
+        r["net"] = r["gross"] - r["commissions"] - r["expenses"]
     rows = []
     q = Branch.objects.order_by("id") if ctx.branch_ids is None else Branch.objects.filter(id__in=ctx.branch_ids).order_by("id")
     for b in q:
-        r = get(ctx, [b.id])
+        r = per[b.id]
         if b.is_active or any(r.values()):
             rows.append({"name": name(b.name_ar, b.name_en)} | r)
     t = get(ctx, ctx.branch_ids)

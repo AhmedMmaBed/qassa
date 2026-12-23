@@ -1,5 +1,6 @@
 """One endpoint for every retail report: the list a member may open, one report's rows, and its file."""
 import csv
+import hashlib
 import io
 
 from django.http import HttpResponse
@@ -23,9 +24,15 @@ PARAMS = [P("from", str), P("to", str), P("compare", str, enum=["previous", "yea
           P("product_id", int), P("category_id", int), P("brand_id", int), P("supplier_id", int), P("days", int)]
 
 
+def usable_for(request) -> set[str]:
+    if not hasattr(request, "_usable"):       # asked once for each report in the list
+        request._usable = resolve.anywhere(request.tenant_id)
+    return request._usable
+
+
 def may_open(request, x) -> bool:
     """x: a report or an insight."""
-    me, usable = request.membership, resolve.anywhere(request.tenant_id)
+    me, usable = request.membership, usable_for(request)
     return (any(me.has_perm(p) for p in x.perms) and (not x.feature or x.feature in usable) and not (getattr(x, "whole_company", False) and me.branch_ids() is not None))
 
 
@@ -195,7 +202,14 @@ class InsightsView(TenantAPIView):
 
     @extend_schema(parameters=[P("branch_id", int), P("only", str)], responses=dict)
     def get(self, request):
+        import time
+        from django.core.cache import cache
         ctx, out, only = context(request, ("branch",)), [], request.query_params.get("only", "")
+        me = [x.code for x in insights.INSIGHTS.values() if may_open(request, x)]
+        kept = "insights:" + hashlib.sha256(repr((request.tenant_id, sorted(me), ctx, only, sorted(r for r in REPORTS if may_open(request, REPORTS[r])))).encode()).hexdigest()
+        if hit := cache.get(kept):
+            return Response(hit)
+        began = time.monotonic()
         for x in insights.INSIGHTS.values():
             if only not in ("", x.code) or not may_open(request, x):
                 continue
@@ -203,12 +217,15 @@ class InsightsView(TenantAPIView):
             if not f.rows:
                 continue
             cols = [c for c in f.cols if ctx.cost or not c.cost]
-            report = x.report if x.report and may_open(request, REPORTS[x.report]) and "retail_reports" in resolve.anywhere(request.tenant_id) else ""
+            report = x.report if x.report and may_open(request, REPORTS[x.report]) and "retail_reports" in usable_for(request) else ""
             shown = f.rows if only else f.rows[:insights.LIMIT]
             out.append({"code": x.code, "level": f.level, "ar": x.ar, "en": x.en, "why_ar": x.why_ar, "why_en": x.why_en, "report": report, "columns": [column(c) for c in cols],
                         "rows": [line(cols, r) for r in shown[:500]], "count": len(f.rows) + f.more})
         order = [insights.URGENT, insights.LOOK, insights.INFO]
-        return Response({"as_of": timezone.now(), "items": sorted(out, key=lambda x: order.index(x["level"]))})
+        found = {"as_of": timezone.now().isoformat(), "items": sorted(out, key=lambda x: order.index(x["level"]))}
+        if time.monotonic() - began > 2:       # a very large shop: the answer is kept for a quarter of an hour, and says when it was worked out
+            cache.set(kept, found, 900)
+        return Response(found)
 
 
 class TogetherView(TenantAPIView):

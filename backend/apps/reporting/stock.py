@@ -7,7 +7,7 @@ from django.db.models import Count, F, Max, Min, OuterRef, Q, Subquery, Sum, Win
 
 from apps.core.dates import business_date, day_bounds
 from apps.inventory.models import BatchLevel, LandedCostLine, Product, Serial, StockCountLine, StockLevel, StockMove, Warehouse
-from apps.reporting.core import COST, STOCK, ZERO, Col, Ctx, Pages, Table, name, percent, report, total
+from apps.reporting.core import COST, STOCK, ZERO, Col, Ctx, Pages, Table, among, name, percent, report, total
 from apps.reporting.sales import NAME, NUM, SKU
 
 VIEW = "inventory.view"
@@ -38,7 +38,8 @@ def moves(ctx: Ctx, period=True):
 
 
 def product_names(ids) -> dict:
-    return {p["id"]: {"name": name(p["name_ar"], p["name_en"]), "sku": p["sku"], "_key": p["id"]} for p in Product.objects.filter(id__in=ids).values("id", "name_ar", "name_en", "sku")}
+    ids = ids if isinstance(ids, (set, dict)) else set(ids)
+    return {pk: {"name": name(ar, en), "sku": sku, "_key": pk} for pk, ar, en, sku in Product.objects.filter(among(ids)).values_list("id", "name_ar", "name_en", "sku") if pk in ids}
 
 
 def held(ctx: Ctx) -> dict[int, dict]:
@@ -133,11 +134,13 @@ BUCKETS = [(30, "d30", "حتى 30 يوم", "Up to 30 days"), (60, "d60", "31–6
 def aging(ctx, compare=""):
     today, have = business_date(), held(ctx)
     run = Window(Sum("qty"), partition_by=[F("product_id")], order_by=[F("created_at").desc(), F("id").desc()])
-    came = (StockMove.objects.filter(ctx.goods(), product_id__in=have, qty__gt=0).filter(Q(kind="receipt") | Q(kind="adjust"))
+    came = (StockMove.objects.filter(ctx.goods(), among(have, "product_id"), qty__gt=0).filter(Q(kind="receipt") | Q(kind="adjust"))
             .annotate(run=run, have=Subquery(StockLevel.objects.filter(ctx.at(), product_id=OuterRef("product_id")).order_by().values("product_id").annotate(s=Sum("qty")).values("s")))
             .filter(run__lt=F("have") + F("qty")).order_by("product_id", "-created_at", "-id").values_list("product_id", "qty", "created_at"))
     left, rows = {p: r["on_hand"] for p, r in have.items()}, {p: defaultdict(lambda: ZERO) for p in have}
     for p, q, at in came:
+        if p not in left:
+            continue
         take, age = min(q, left[p]), (today - business_date(at)).days
         if take > 0:
             rows[p][next(k for top, k, *_ in BUCKETS if top is None or age <= top)] += take
@@ -160,8 +163,13 @@ def speed(ctx: Ctx) -> list[dict]:
     """Every stocked product: what sold in the period, what is left and how long it would last at that pace."""
     have, out, sold_ = held(ctx), [], sold(ctx)
     ids = {*have, *sold_}
-    last = dict(StockMove.objects.filter(ctx.at(), product_id__in=ids, kind="sale").order_by().values_list("product_id").annotate(m=Max("created_at")))
-    first = dict(StockMove.objects.filter(ctx.at(), product_id__in=ids, qty__gt=0).order_by().values_list("product_id").annotate(m=Min("created_at")))
+    first, last = {}, {}
+    for p, came, went in (StockMove.objects.filter(ctx.at(), among(ids, "product_id")).order_by().values_list("product_id")
+                          .annotate(a=Min("created_at", filter=Q(qty__gt=0)), b=Max("created_at", filter=Q(kind="sale")))):
+        if came:
+            first[p] = came
+        if went:
+            last[p] = went
     for p, label in product_names(ids).items():
         on, s = have.get(p, {"on_hand": ZERO, "value": ZERO}), sold_.get(p, {"sold": ZERO, "cost": ZERO})
         came = business_date(first[p]) if p in first else ctx.d_from
@@ -190,13 +198,13 @@ def fast(ctx, compare=""):
 SLOW_DAYS = 90
 
 
-def slow_rows(ctx):
-    return sorted((r for r in speed(ctx) if r["sold"] > 0 and r["cover"] is not None and r["cover"] > SLOW_DAYS), key=lambda r: -r["value"])
+def slow_rows(ctx, all_=None):
+    return sorted((r for r in all_ or speed(ctx) if r["sold"] > 0 and r["cover"] is not None and r["cover"] > SLOW_DAYS), key=lambda r: -r["value"])
 
 
-def dead_rows(ctx):
+def dead_rows(ctx, all_=None):
     """On the shelf since before the period began, and not one sold in it."""
-    return sorted((r for r in speed(ctx) if r["sold"] <= 0 and r["on_hand"] > 0 and r["since"] < ctx.d_from), key=lambda r: -r["value"])
+    return sorted((r for r in all_ or speed(ctx) if r["sold"] <= 0 and r["on_hand"] > 0 and r["since"] < ctx.d_from), key=lambda r: -r["value"])
 
 
 @report("stock_slow", STOCK, "بطيئة الحركة", "Slow-moving products", perms=VIEW, filters=("period", *HERE),

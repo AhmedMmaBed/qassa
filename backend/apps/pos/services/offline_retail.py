@@ -6,6 +6,7 @@ Policies (docs/retail/OFFLINE_ARCHITECTURE.md):
 * offers: only those that need nothing from the server (percent, amount or price on whole lines, no limits, groups or codes).
 * stock: the snapshot is a warning, not a wall: the goods are in the customer's hands. A shortage is settled at sync.
 * never offline: serial numbers, gift cards, store credit, credit sales, returns, exchanges, price changes above the limit."""
+from collections import defaultdict
 from decimal import ROUND_CEILING, Decimal
 
 from django.db.models import F, Q
@@ -70,7 +71,7 @@ def _offers(branch, today) -> tuple[list, list]:
 def bundle(branch, today) -> dict:
     from apps.customers.models import CustomerGroup
     from apps.finance.services import tax
-    from apps.inventory.models import Product, ProductCategory, ScaleFormat, StockLevel
+    from apps.inventory.models import Barcode, BundleItem, Product, ProductCategory, ProductUnit, ScaleFormat, StockLevel
     from apps.pos.models import PaymentMethod
     on = resolve(branch.tenant_id, branch.id).usable
     everyone = pricing.Pricer(branch, None, today)
@@ -83,10 +84,16 @@ def bundle(branch, today) -> dict:
     for x in (everyone, *(x for _, x in groups)):
         x.costs = costs      # one query, not one for each product
     products = []
-    qs = (Product.objects.select_related("base_unit").prefetch_related("barcodes", "units__unit", "components__component")
+    codes, units_of = defaultdict(list), defaultdict(list)       # read once and shared out: Django's prefetch builds a query object for every product
+    for pid, code, unit in Barcode.objects.order_by("id").values_list("product_id", "code", "product_unit_id"):
+        codes[pid].append([code, unit])
+    for u in ProductUnit.objects.filter(is_active=True, for_sale=True).select_related("unit"):
+        units_of[u.product_id].append(u)
+    holds_serial = set(BundleItem.objects.filter(component__track_serial=True).values_list("bundle_id", flat=True))
+    qs = (Product.objects.select_related("base_unit").defer("description_ar", "description_en", "names", "tags", "attributes")
           .filter(is_active=True, kind=Product.Kind.RETAIL).exclude(type=Product.Type.VARIABLE).order_by("name_ar"))
-    for p in qs:
-        units = [u for u in p.units.all() if u.is_active and u.for_sale]
+    for p in qs.iterator(chunk_size=5000):
+        units = units_of.get(p.id, [])
         prices = {str(u.id if u else ""): s for u in [None, *units] if (s := _steps(everyone, p, u))}
         if not prices and not p.open_price:
             continue
@@ -95,14 +102,14 @@ def bundle(branch, today) -> dict:
             theirs = {str(u.id if u else ""): s for u in [None, *units] if (s := _steps(pricer, p, u))}
             if theirs != prices:
                 for_group[str(g.id)] = theirs
-        serial = p.track_serial or any(c.component.track_serial for c in p.components.all())
+        serial = p.track_serial or p.id in holds_serial
         products.append({
             "id": p.id, "sku": p.sku, "name_ar": p.name_ar, "name_en": p.name_en, "type": p.type, "open_price": p.open_price, "category": p.category_id, "brand": p.brand_id,
             "parent": p.parent_id, "fav": p.is_favorite, "plu": p.plu, "tax": p.tax_category, "stocked": p.stocked, "stock": qty_text(stock.get(p.id, Decimal("0"))) if p.stocked else None,
             "unit_name": p.base_unit.name_ar if p.base_unit_id else "", "unit_name_en": p.base_unit.name_en if p.base_unit_id else "", "decimals": p.base_unit.decimals if p.base_unit_id else 0,
             "floor": str(p.min_price) if p.min_price is not None else None, "max_disc": str(p.max_discount_percent) if p.max_discount_percent is not None else None,
             "units": [{"id": u.id, "name_ar": u.unit.name_ar, "name_en": u.unit.name_en or u.unit.name_ar, "factor": qty_text(u.factor), "decimals": u.unit.decimals} for u in units],
-            "codes": [[b.code, b.product_unit_id] for b in p.barcodes.all()], "prices": prices,
+            "codes": codes.get(p.id, []), "prices": prices,
             **({"group_prices": for_group} if for_group else {}), **({"serial": True} if serial else {})})
     offers, later = _offers(branch, today) if "promotions" in on else ([], [])
     taxer = tax.taxer(branch.legal_entity_id, today)

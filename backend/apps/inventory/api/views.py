@@ -44,9 +44,15 @@ class ProductsView(TenantAPIView):
         branch_id = int(request.query_params["branch_id"]) if request.query_params.get("branch_id") else None
         if branch_id:
             branch_for(request, branch_id)
-        qs = Product.objects.exclude(type="variable").prefetch_related("levels").order_by("kind", "name_ar")
-        return Response(ProductSerializer(qs, many=True, context={
-            "branch_id": branch_id, "show_cost": request.membership.has_perm("report.view.cost_profit")}).data)
+        qs = Product.objects.exclude(type="variable").order_by("kind", "name_ar")
+        levels = {p: (q, c) for p, q, c in StockLevel.objects.filter(branch_id=branch_id, warehouse=None).values_list("product_id", "qty", "avg_cost")} if branch_id else {}
+        cost, same = request.membership.has_perm("report.view.cost_profit"), [f for f in ProductSerializer.Meta.fields if f not in ("sale_price", "stock")]
+
+        def stock_of(pk):
+            qty, avg = levels.get(pk, (0, 0))
+            return {"qty": str(qty), **({"avg_cost": str(avg)} if cost else {})}
+        # the serializer's own shape, without building a field object for every value: a till asks for the whole list
+        return Response([{**x, "sale_price": None if x["sale_price"] is None else str(x["sale_price"]), "stock": stock_of(x["id"])} for x in qs.values(*same, "sale_price").iterator(5000)])
 
     @extend_schema(request=ProductSerializer, responses={201: ProductSerializer})
     def post(self, request):

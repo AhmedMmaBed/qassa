@@ -90,20 +90,20 @@ def branches(*, today: date, month_start: date, branch_ids: list[int] | None) ->
     if branch_ids is not None:
         qs = qs.filter(id__in=branch_ids)
     open_drawers = set(CashSession.objects.filter(status="open").values_list("branch_id", flat=True))
-    out = []
-    for b in qs:
-        def net(frm):
-            t = Invoice.objects.filter(branch=b, business_date__gte=frm, business_date__lte=today).aggregate(s=Sum("total"))["s"] or ZERO
-            r = CreditNote.objects.filter(invoice__branch=b, business_date__gte=frm, business_date__lte=today).aggregate(s=Sum("total"))["s"] or ZERO
-            g = InvoiceLine.objects.filter(invoice__branch=b, kind="giftcard", invoice__business_date__gte=frm, invoice__business_date__lte=today).aggregate(s=Sum("line_total"))["s"] or ZERO
-            gr = CreditNoteLine.objects.filter(invoice_line__kind="giftcard", invoice_line__invoice__branch=b, credit_note__business_date__gte=frm,
-                                               credit_note__business_date__lte=today).aggregate(s=Sum("amount"))["s"] or ZERO
-            return t - r - g + gr
-        out.append({"branch_id": b.id, "name_ar": b.name_ar, "name_en": b.name_en, "business_type": b.business_type, "address": b.address,
-                    "invoices_month": Invoice.objects.filter(branch=b, business_date__gte=month_start, business_date__lte=today).count(),
-                    "today": _s(net(today)), "invoices_today": Invoice.objects.filter(branch=b, business_date=today).count(),
-                    "waiting": Appointment.objects.filter(branch=b, business_date=today, status__in=["booked", "arrived"]).count(),
-                    "in_service": Appointment.objects.filter(branch=b, business_date=today, status="in_service").count(),
-                    "month": _s(net(month_start)),
-                    "drawer_open": b.id in open_drawers})
-    return out
+    def by_branch(model, day, branch, what, frm, **where):       # one query for all branches, not eight for each
+        return dict(model.objects.filter(**{f"{day}__gte": frm, f"{day}__lte": today}, **where).order_by().values_list(branch).annotate(s=what))
+
+    def net(frm):
+        gets = [by_branch(Invoice, "business_date", "branch_id", Sum("total"), frm),
+                by_branch(CreditNoteLine, "credit_note__business_date", "invoice_line__invoice__branch_id", Sum("amount"), frm, invoice_line__kind="giftcard")]
+        gives = [by_branch(CreditNote, "business_date", "invoice__branch_id", Sum("total"), frm),
+                 by_branch(InvoiceLine, "invoice__business_date", "invoice__branch_id", Sum("line_total"), frm, kind="giftcard")]
+        return lambda b: sum((x.get(b) or ZERO for x in gets), ZERO) - sum((x.get(b) or ZERO for x in gives), ZERO)
+
+    now, month = net(today), net(month_start)
+    made, made_today = (by_branch(Invoice, "business_date", "branch_id", Count("id"), frm) for frm in (month_start, today))
+    waiting = by_branch(Appointment, "business_date", "branch_id", Count("id"), today, status__in=["booked", "arrived"])
+    in_service = by_branch(Appointment, "business_date", "branch_id", Count("id"), today, status="in_service")
+    return [{"branch_id": b.id, "name_ar": b.name_ar, "name_en": b.name_en, "business_type": b.business_type, "address": b.address,
+             "invoices_month": made.get(b.id, 0), "today": _s(now(b.id)), "invoices_today": made_today.get(b.id, 0),
+             "waiting": waiting.get(b.id, 0), "in_service": in_service.get(b.id, 0), "month": _s(month(b.id)), "drawer_open": b.id in open_drawers} for b in qs]

@@ -142,6 +142,11 @@ def report(code, group, ar, en, *, perms, filters=(), feature="", whole_company=
     return add
 
 
+def among(ids, field: str = "id") -> Q:
+    """Narrow a query to these ids. Past a few thousand, sending them all costs more than reading the rows: the caller keeps only the ids it knows."""
+    return Q(**{f"{field}__in": ids}) if len(ids) <= 3000 else Q()
+
+
 def percent(part, whole) -> Decimal | None:
     return None if not whole else (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.1"))
 

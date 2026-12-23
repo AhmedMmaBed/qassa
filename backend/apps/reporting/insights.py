@@ -15,7 +15,7 @@ from apps.core.money import qty_text
 from apps.inventory.models import BatchLevel, Product, ProductUnit, PurchaseOrderLine, PurchaseRequestLine, StockCountLine, StockMove
 from apps.pos.models import CashSession, CreditNote, Invoice, InvoiceLine
 from apps.reporting import sales, stock
-from apps.reporting.core import BUY, COST, ZERO, Col, Ctx, change, name, percent
+from apps.reporting.core import BUY, COST, ZERO, Col, Ctx, among, change, name, percent
 
 URGENT, LOOK, INFO = "urgent", "look", "info"
 D = Decimal
@@ -61,6 +61,14 @@ def last(ctx: Ctx, days: int, *, skip=0) -> Ctx:
     return replace(ctx, d_from=end - timedelta(days=days - 1), d_to=end)
 
 
+def once(ctx: Ctx, key, work):
+    """Several findings start from the same figures: work them out once for each request."""
+    kept = ctx.__dict__.setdefault("_kept", {})
+    if key not in kept:
+        kept[key] = work()
+    return kept[key]
+
+
 def median(values):
     v = sorted(values)
     n = len(v)
@@ -82,7 +90,7 @@ def daily_sales(ctx: Ctx) -> dict[int, list]:
     q = stock.moves(ctx).filter(kind__in=["sale", "return"]).order_by().annotate(day=TruncDate("created_at")).values_list("product_id", "day").annotate(q=Sum("qty"))
     for p, day, qty in q:
         out[p][min(max((day - ctx.d_from).days, 0), ctx.length - 1)] -= qty      # after midnight still belongs to the last day
-    first = dict(StockMove.objects.filter(ctx.at(), product_id__in=out, qty__gt=0).order_by().values_list("product_id").annotate(m=Min("created_at")))
+    first = dict(StockMove.objects.filter(ctx.at(), among(out, "product_id"), qty__gt=0).order_by().values_list("product_id").annotate(m=Min("created_at")))
     return {p: days[min(max((business_date(first[p]) - ctx.d_from).days, 0), ctx.length - 1):] if p in first else days for p, days in out.items()}
 
 
@@ -90,7 +98,7 @@ def reorder(ctx: Ctx) -> list[dict]:
     """What to order now. order point = pace × lead time + safety stock (1.65 × the pace's daily spread × √lead time), never under the product's own reorder level.
     Suggested = enough for the lead time, two weeks and the safety stock, less what is on hand and on order; up to its maximum; in whole buying packs."""
     from apps.reporting.buying import performance
-    sold = daily_sales(last(ctx, WINDOW))
+    sold = once(ctx, "pace", lambda: daily_sales(last(ctx, WINDOW)))
     leads = {r["supplier_id"]: r["lead_days"] for r in performance(last(ctx, 365)) if r["lead_days"] is not None}
     have = dict(stock.levels(ctx).filter(stock.SELLABLE).order_by().values_list("product_id").annotate(q=Sum(F("qty") - F("reserved"))))
     coming = defaultdict(lambda: ZERO)
@@ -102,7 +110,7 @@ def reorder(ctx: Ctx) -> list[dict]:
     for u in ProductUnit.objects.filter(for_purchase=True, is_active=True).select_related("unit").order_by("factor"):
         packs.setdefault(u.product_id, u)
     out = []
-    q = (Product.objects.filter(ctx.goods(""), is_active=True, kind="retail").filter(Q(id__in=sold) | Q(reorder_level__isnull=False)).exclude(type__in=Product.NOT_STOCKED).select_related("default_supplier", "base_unit"))
+    q = (Product.objects.filter(ctx.goods(""), is_active=True, kind="retail").filter(Q(id__in=sold) | Q(reorder_level__isnull=False) if len(sold) <= 3000 else Q()).exclude(type__in=Product.NOT_STOCKED).select_related("default_supplier", "base_unit"))
     for p in q:
         days = sold.get(p.id, [])
         n = max(len(days), 1)
@@ -145,8 +153,8 @@ def reorder_now(ctx):
     perms=VIEW, report="stock_slow")
 def slow(ctx):
     span = last(ctx, 90)
-    dead = [r | {"state": ("راكد", "Dead")} for r in stock.dead_rows(span)]
-    rows = dead + [r | {"state": ("بطيء", "Slow")} for r in stock.slow_rows(span)]
+    all_ = stock.speed(span)
+    rows = [r | {"state": ("راكد", "Dead")} for r in stock.dead_rows(span, all_)] + [r | {"state": ("بطيء", "Slow")} for r in stock.slow_rows(span, all_)]
     rows.sort(key=lambda r: -r["value"])
     return Findings([NAME, SKU, Col("state", "name", "الحالة", "State"), stock.ON_HAND, stock.SOLD, stock.COVER, stock.LAST_SALE, stock.VALUE], rows)
 
@@ -156,7 +164,7 @@ def slow(ctx):
     "Assuming the earliest to expire is sold first at the last 8 weeks' pace, this is what would be left on its last day. Consider an offer, or moving it to another branch."),
     perms=VIEW, feature="expiry", report="expiry_near", level=URGENT)
 def expiry(ctx):
-    today, sold = business_date(), daily_sales(last(ctx, WINDOW))
+    today, sold = business_date(), once(ctx, "pace", lambda: daily_sales(last(ctx, WINDOW)))
     pace = {p: max(sum(v, ZERO) / len(v), ZERO) for p, v in sold.items()}
     rows, used = [], defaultdict(lambda: ZERO)
     q = (BatchLevel.objects.filter(ctx.at("level__"), qty__gt=0, batch__expires_on__gte=today, batch__expires_on__lte=today + timedelta(days=180), batch__status="active")
@@ -247,7 +255,7 @@ TILL_WHY = ("آخر 30 يومًا، لمن أصدر 20 فاتورة على ال�
 
 
 def _till(ctx, key, amount, floor, extra):
-    now, was = till_rates(last(ctx, 30)), till_rates(last(ctx, 90, skip=30))
+    now, was = once(ctx, "till", lambda: (till_rates(last(ctx, 30)), till_rates(last(ctx, 90, skip=30))))
     odd = unusual(now[key], was[key], floor)
     who = people(odd)
     rows = [{"cashier": who[w], "invoices": now["invoices"][w], "amount": now[amount][w], "times": now["times"][w], "rate": now[key][w], "usual": usual, "basis": BASIS[basis]} for w, (usual, basis) in odd.items()]
@@ -286,7 +294,7 @@ def missing(ctx):
     since = day_bounds(business_date() - timedelta(days=182))[0]
     q = (StockCountLine.objects.filter(ctx.at("count__"), count__status="approved", count__closed_at__gte=since, adjusted__lt=0).order_by().values("product_id")
          .annotate(n=Count("count", distinct=True), q=Sum("adjusted")).filter(n__gte=2))
-    names, cost = stock.product_names([r["product_id"] for r in q]), {p: r["value"] / r["on_hand"] for p, r in stock.held(ctx).items()}
+    names, cost = stock.product_names([r["product_id"] for r in q]), {p: r["value"] / r["on_hand"] for p, r in (stock.held(ctx) if q else {}).items()}
     rows = [names[r["product_id"]] | {"times": r["n"], "short": -r["q"], "value": -r["q"] * cost[r["product_id"]] if r["product_id"] in cost else None} for r in q]
     return Findings([NAME, SKU, Col("times", "int", "عدد الجرد", "Counts"), Col("short", "qty", "النقص", "Short by"), Col("value", "money", "قيمته بالتكلفة", "Its cost", cost=True)], sorted(rows, key=lambda r: -r["short"]))
 
