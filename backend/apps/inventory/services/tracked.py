@@ -58,10 +58,11 @@ def batches_back(rows, skip: Decimal, qty: Decimal) -> list[dict]:
 
 
 def serials_back(rows, line, qty: Decimal, given) -> list[Serial]:
-    """Which pieces came back: those named, or all of them when everything still out comes back."""
+    """Which pieces came back: those named, or all of them when everything still out comes back. A piece given under warranty in
+    place of a sold one counts as sold on that line, so what matters is where each piece belongs now, not the list of the day."""
     if not rows:
         return []
-    out = list(Serial.objects.select_for_update().filter(id__in=[r["id"] for r in rows], sold_line=line, status=Serial.Status.SOLD).order_by("id"))
+    out = list(Serial.objects.select_for_update().filter(sold_line=line, product__in=Serial.objects.filter(id__in=[r["id"] for r in rows]).values("product_id"), status=Serial.Status.SOLD).order_by("id"))
     if given:
         ids = {s.id for s in (find_serial(x) for x in given) if s}
         chosen = [s for s in out if s.id in ids]

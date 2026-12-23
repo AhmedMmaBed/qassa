@@ -17,6 +17,8 @@ type Payables = { as_of: string; suppliers: PayablesRow[]; totals: Record<string
 type PForm = { id?: number; sku: string; name_ar: string; name_en: string; kind: 'retail' | 'supply'; unit: string; sale_price: string; open_price: boolean; is_active: boolean }
 type Move = { id: number; product: string; kind: string; qty: string; reason: string; place?: string; ref: string; created_at: string; value?: string }
 
+const ROWS = 300
+
 export default function Inventory() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
@@ -24,6 +26,7 @@ export default function Inventory() {
   const { branch } = useBranch()
   const toast = useToast()
   const [tab, setTab] = useState<Tab>('products')
+  const [find, setFind] = useState('')
   const products = useQuery({ queryKey: ['products', branch?.id], enabled: !!branch, queryFn: () => api<Product[]>(`/inventory/products?branch_id=${branch!.id}`) })
   const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => api<Supplier[]>('/inventory/suppliers') })
   const receipts = useQuery({ queryKey: ['receipts'], enabled: tab === 'receipts', queryFn: () => api<Receipt[]>('/inventory/receipts') })
@@ -48,6 +51,11 @@ export default function Inventory() {
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
   const editProduct = purchase && ['inventory.adjust', 'catalog.price.change', 'accounting.setup'].some(can)
+  // a browser cannot draw a hundred thousand rows: past ROWS the list is searched
+  const all = products.data ?? [], big = all.length > ROWS, hit = (p: Product, term: string) => `${p.name_ar} ${p.name_en} ${p.sku}`.toLowerCase().includes(term)
+  const rows = (big && find.trim() ? all.filter((p) => hit(p, find.trim().toLowerCase())) : all).slice(0, ROWS)
+  const typed = (grn?.lines ?? []).map((l) => l.name.trim().toLowerCase()).filter(Boolean)
+  const names = all.filter((p) => p.is_active && (!big || typed.some((x) => hit(p, x)))).slice(0, ROWS)
   if (!branch) return <p className="muted">{t('common.loading')}</p>
   return (
     <>
@@ -58,9 +66,11 @@ export default function Inventory() {
       </Head>
       <div className="tabs">{(['products', 'receipts', 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
 
+      {tab === 'products' && big && <div className="row" style={{ marginBottom: 12 }}><input className="input" style={{ maxWidth: 320 }} type="search" aria-label={t('inv2.find')} placeholder={t('inv2.find')} value={find} onChange={(e) => setFind(e.target.value)} />
+        <span className="muted cap">{t('inv2.shownOf', { n: rows.length, all: all.length })}</span></div>}
       {tab === 'products' && <div className="tw"><table><thead><tr><th>{t('inv2.sku')}</th><th>{t('inv2.product')}</th><th>{t('inv2.kind')}</th><th className="n">{t('inv2.qty')}</th>
         {showCost && <th className="n">{t('inv2.avgCost')}</th>}<th className="n">{t('inv2.salePrice')}</th><th /></tr></thead>
-        <tbody>{products.data?.map((p) => { const qty = Number(p.stock.qty); return <tr key={p.id}>
+        <tbody>{rows.map((p) => { const qty = Number(p.stock.qty); return <tr key={p.id}>
           <td className="num">{p.sku}</td><td><b>{nameOf(p, lang)}</b>{!p.is_active && <> <span className="pill mute">{t('common.inactive')}</span></>}</td>
           <td><span className="pill info">{t(`inv2.k.${p.kind}`)}</span></td>
           <td className="n"><span className={`pill ${qty > 5 ? 'good' : qty > 0 ? 'warn' : 'bad'}`}><bdi>{qty}</bdi> {p.unit}</span></td>
@@ -155,7 +165,7 @@ export default function Inventory() {
             <label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={grn.supplier_ref} onChange={(e) => setGrn({ ...grn, supplier_ref: e.target.value })} /></label>
           </div>
           {usable(houses.data).length > 0 && <PlaceSelect label={t('stk.receiveInto')} value={grn.warehouse ?? ''} onChange={(warehouse) => setGrn({ ...grn, warehouse })} warehouses={houses.data} />}
-          <datalist id="prod-list">{products.data?.filter((p) => p.is_active).map((p) => <option key={p.id} value={nameOf(p, lang)} />)}</datalist>
+          <datalist id="prod-list">{names.map((p) => <option key={p.id} value={nameOf(p, lang)} />)}</datalist>
           <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('inv2.qty')}</th><th className="n">{t('inv2.unitCost')}</th><th className="n">{t('pos.total')}</th><th /></tr></thead>
             <tbody>{grn.lines.map((l, i) => <tr key={i}>
               <td><input className="input" list="prod-list" value={l.name} placeholder={t('inv2.productPh')} onChange={(e) => upd(i, { name: e.target.value })} />

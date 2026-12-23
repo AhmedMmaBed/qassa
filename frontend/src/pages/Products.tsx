@@ -157,14 +157,14 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const text = (k: keyof Form, label: string, o: { req?: boolean; ltr?: boolean; num?: boolean; off?: boolean } = {}) =>
     <label className="field">{label}<input className="input" dir={o.ltr || o.num ? 'ltr' : undefined} inputMode={o.num ? 'decimal' : undefined} required={o.req} disabled={!edit || o.off} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} /></label>
   const flag = (k: 'open_price' | 'is_favorite' | 'is_active' | 'track_serial' | 'track_batch' | 'track_expiry', label: string) =>
-    <label className="chk">{label}<input type="checkbox" className="sw" disabled={!edit} checked={f[k]} onChange={(e) => set(k, e.target.checked)} /></label>
+    <label className="chk">{label}<input type="checkbox" className="sw" disabled={!edit || (k === 'open_price' && !priceEdit)} checked={f[k]} onChange={(e) => set(k, e.target.checked)} /></label>
 
   const submit = () => {
     const body: Record<string, unknown> = { ...f, base_unit: base, warranty_months: Number(f.warranty_months || 0) }
     NUM.forEach((k) => { body[k] = body[k] === '' ? null : body[k] })
     if (!f.sku) delete body.sku
     if (product && !('purchase_price' in product)) delete body.purchase_price
-    if (!priceEdit) { delete body.sale_price; delete body.wholesale_price; delete body.min_price }
+    if (!priceEdit) { delete body.sale_price; delete body.wholesale_price; delete body.min_price; delete body.open_price; delete body.max_discount_percent }
     if (!has('wholesale_pricing')) delete body.wholesale_price
     if (has('units') && f.type !== 'variable') body.units = packs.filter((x) => x.unit && x.factor).map((x) => ({ unit: Number(x.unit), factor: x.factor, price: x.price || null }))
     if (has('barcode') && f.type !== 'variable') body.barcodes = codes.filter((c) => c.code.trim() || c.make).map((c) => ({ code: c.code.trim(), unit_id: c.unit ? Number(c.unit) : null }))
@@ -187,7 +187,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
     </div>
     {edit && units.data?.length === 0 && <div className="row small" style={{ marginBottom: 10 }}>{t('ret.noUnits')}<button type="button" className="btn sm" disabled={std.busy} onClick={() => std.save({ path: '/retail/units/standard' })}>{t('ret.standardUnits')}</button><ErrorText error={std.error} /></div>}
     <div className="two">{(!product || 'purchase_price' in product) && text('purchase_price', t('ret.purchasePrice'), { num: true })}{text('min_price', t('ret.minPrice'), { num: true, off: !priceEdit })}</div>
-    <div className="two">{has('wholesale_pricing') && text('wholesale_price', t('ret.wholesale'), { num: true, off: !priceEdit })}{text('max_discount_percent', t('ret.maxDiscount'), { num: true })}</div>
+    <div className="two">{has('wholesale_pricing') && text('wholesale_price', t('ret.wholesale'), { num: true, off: !priceEdit })}{text('max_discount_percent', t('ret.maxDiscount'), { num: true, off: !priceEdit })}</div>
     {!['variable', 'bundle', 'nonstock', 'digital'].includes(f.type) && <div className="two">{text('reorder_level', t('ret.reorder'), { num: true })}{text('max_stock', t('ret.maxStock'), { num: true })}</div>}
     {f.type === 'weighted' && text('plu', t('ret.plu'), { ltr: true })}
 

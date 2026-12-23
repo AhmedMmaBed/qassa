@@ -1196,7 +1196,9 @@
       "total": "Owed",
       "grand": "Total owed",
       "overdue": "{n}d overdue"
-    }
+    },
+    "find": "Search by name or SKU",
+    "shownOf": "Showing {{n}} of {{all}}. Search to reach the rest."
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",

@@ -401,6 +401,10 @@ def test_cost_check(shop):  # noqa: F811
     r = reports.cost_check(e)
     assert {x["name_ar"]: x["reasons"] for x in r["rows"]} == {"Free": ["no_cost"], "Dear": ["above_price", "far_from_last"]}
     assert D(r["difference"]) == 0 and r["value"] == r["ledger"]
+    from apps.inventory.models import StockLevel, Warehouse
+    StockLevel.objects.filter(product=dear).update(warehouse=Warehouse.objects.create(branch=branch, name="Back room"))
+    r = reports.cost_check(e, limit=1)
+    assert r["found"] == 2 and len(r["rows"]) == 1 and r["rows"][0]["warehouse"] == "Back room"      # the count is of all, the rows are the first
 
 
 def test_other_company_and_branch_members(shop):  # noqa: F811

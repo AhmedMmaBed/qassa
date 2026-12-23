@@ -1,7 +1,8 @@
 """Read-only views of the ledger for retail: one account's movements, where the cash came from, stock value against the books."""
 from decimal import Decimal
 
-from django.db.models import F, OuterRef, Q, Subquery, Sum
+from django.db import connection
+from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
 
 from apps.accounting.models import DEBIT_NORMAL, Account, AccountRoleMapping, JournalEntry, JournalLine
 from apps.accounting.services.finance import balance_of
@@ -78,28 +79,34 @@ def cash_flow(entity, d_from, d_to, branch_id=None) -> dict:
 
 def cost_check(entity, branch_ids=None, limit=200) -> dict:
     """Stock at cost against the ledger, and products whose cost looks wrong."""
-    from apps.inventory.models import GoodsReceiptLine, StockLevel
-    last = (GoodsReceiptLine.objects.filter(product_id=OuterRef("product_id"), receipt__branch__legal_entity=entity, qty__gt=0).order_by("-id")
-            .annotate(c=F("line_total") / F("qty")).values("c")[:1])
+    from apps.inventory.models import StockLevel
     levels = StockLevel.objects.filter(branch__legal_entity=entity, qty__gt=0)
     if branch_ids is not None:
         levels = levels.filter(branch_id__in=branch_ids)
-    value, found = ZERO, []
-    for x in levels.select_related("product", "branch", "warehouse").annotate(last_cost=Subquery(last)).order_by("product__name_ar", "id"):
-        p, cost = x.product, x.avg_cost
-        value += x.qty * cost
-        why = []
-        if cost == 0:
-            why.append("no_cost")
-        if p.kind == "retail" and p.sale_price is not None and p.sale_price > 0 and cost > p.sale_price:
-            why.append("above_price")
-        if x.last_cost and cost and abs(cost - x.last_cost) * 100 > 30 * x.last_cost:
-            why.append("far_from_last")
-        if why:
-            found.append({"product_id": p.id, "sku": p.sku, "name_ar": p.name_ar, "name_en": p.name_en, "branch_ar": x.branch.name_ar, "branch_en": x.branch.name_en,
-                          "warehouse": x.warehouse.name_ar if x.warehouse else "", "qty": str(x.qty), "cost": str(money(cost)), "last_cost": str(money(x.last_cost)) if x.last_cost else None,
-                          "price": str(p.sale_price) if p.sale_price is not None else None, "reasons": why})
-    out = {"value": str(money(value)), "found": len(found), "rows": found[:limit]}
+    value = levels.aggregate(v=Sum(ExpressionWrapper(F("qty") * F("avg_cost"), output_field=DecimalField(max_digits=30, decimal_places=9))))["v"] or ZERO
+    # one statement, because a large shop has hundreds of thousands of levels: the ORM would look the last cost up again in every condition
+    with connection.cursor() as cur:
+        cur.execute("""
+            WITH last AS (SELECT DISTINCT ON (l.product_id) l.product_id, l.line_total / l.qty AS cost
+                          FROM inventory_goodsreceiptline l JOIN inventory_goodsreceipt r ON r.id = l.receipt_id JOIN tenancy_branch b ON b.id = r.branch_id
+                          WHERE l.tenant_id = %(tenant)s AND b.legal_entity_id = %(entity)s AND l.qty > 0 ORDER BY l.product_id, l.id DESC),
+                 seen AS (SELECT s.id, p.name_ar, last.cost AS last_cost, s.avg_cost = 0 AS no_cost,
+                                 COALESCE(p.kind = 'retail' AND p.sale_price > 0 AND s.avg_cost > p.sale_price, false) AS above_price,
+                                 COALESCE(s.avg_cost > 0 AND last.cost > 0 AND abs(s.avg_cost - last.cost) * 100 > 30 * last.cost, false) AS far_from_last
+                          FROM inventory_stocklevel s JOIN inventory_product p ON p.id = s.product_id JOIN tenancy_branch b ON b.id = s.branch_id LEFT JOIN last ON last.product_id = s.product_id
+                          WHERE s.tenant_id = %(tenant)s AND b.legal_entity_id = %(entity)s AND s.qty > 0 AND (%(branches)s::bigint[] IS NULL OR s.branch_id = ANY(%(branches)s::bigint[])))
+            SELECT id, last_cost, no_cost, above_price, far_from_last, count(*) OVER () FROM seen WHERE no_cost OR above_price OR far_from_last ORDER BY name_ar, id LIMIT %(limit)s
+            """, {"tenant": entity.tenant_id, "entity": entity.id, "branches": None if branch_ids is None else list(branch_ids), "limit": limit})
+        odd = cur.fetchall()
+    level = StockLevel.objects.select_related("product", "branch", "warehouse").in_bulk([r[0] for r in odd])
+    rows = []
+    for pk, last, *flags, _ in odd:
+        x = level[pk]
+        rows.append({"product_id": x.product_id, "sku": x.product.sku, "name_ar": x.product.name_ar, "name_en": x.product.name_en, "branch_ar": x.branch.name_ar, "branch_en": x.branch.name_en,
+                     "warehouse": x.warehouse.name if x.warehouse else "", "qty": str(x.qty), "cost": str(money(x.avg_cost)), "last_cost": str(money(last)) if last else None,
+                     "price": str(x.product.sale_price) if x.product.sale_price is not None else None,
+                     "reasons": [k for k, on in zip(("no_cost", "above_price", "far_from_last"), flags, strict=True) if on]})
+    out = {"value": str(money(value)), "found": odd[0][-1] if odd else 0, "rows": rows}
     if branch_ids is None:
         books = sum((balance_of(entity.id, resolve_role(entity.id, r)) for r in ("INVENTORY_RETAIL", "INVENTORY_SUPPLIES")), ZERO)
         out |= {"ledger": str(books), "difference": str(books - money(value))}

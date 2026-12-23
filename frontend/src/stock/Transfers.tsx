@@ -77,7 +77,7 @@ function TransferDialog({ id, onClose, side }: { id: number; onClose: () => void
   const d = q.data
   if (!d) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   const move = can('inventory.transfer'), boss = move && can('inventory.transfer.approve')
-  const act = d.status === 'requested' && boss && d.from.mine ? 'approve' : d.status === 'approved' && move && d.from.mine ? 'send' : d.status === 'sent' && move && d.to.mine ? 'receive' : d.status === 'review' && boss ? 'settle' : null
+  const act = d.status === 'requested' && boss && d.from.mine ? 'approve' : d.status === 'approved' && move && d.from.mine ? 'send' : d.status === 'sent' && move && d.to.mine ? 'receive' : d.status === 'review' && boss && (d.from.mine || d.to.mine) ? 'settle' : null
   const base = (l: TLine) => (act === 'approve' ? l.qty : act === 'send' ? l.approved : act === 'receive' ? l.sent : '0')
   const w = (l: TLine): Work => ({ qty: base(l), batches: [], serials: [], found: '', returned: '', lost: '', returned_serials: [], lost_serials: [], ...work[l.id] })
   const set = (l: TLine, v: Partial<Work>) => setWork((x) => ({ ...x, [l.id]: { ...x[l.id], ...v } }))
@@ -100,7 +100,7 @@ function TransferDialog({ id, onClose, side }: { id: number; onClose: () => void
         {act === 'send' && Number(x.qty) > 0 && <TrackOut product={l} productId={l.product_id} branch={d.from.branch_id} warehouse={String(d.from.warehouse_id ?? '')} qty={x.qty} batches={x.batches} serials={x.serials} onChange={(v) => set(l, v)} />}
         {act === 'receive' && l.track_serial && Number(x.qty) > 0 && Number(x.qty) < Number(l.sent) && <SerialInput value={x.serials} need={Number(x.qty)} onChange={(serials) => set(l, { serials })} />}
         {act === 'settle' && Number(missing(l)) > 0 && <div><div className="small"><b>{t('stk.missing', { n: missing(l) })}</b></div><div className="row">{(['found', 'returned', 'lost'] as const).map((k) => <label className="field" key={k} style={{ width: 120 }}>{t(`stk.${k}`)}
-          <input className="input" dir="ltr" inputMode="decimal" placeholder="0" value={x[k]} onChange={(e) => set(l, { [k]: e.target.value })} /></label>)}</div>
+          <input className="input" dir="ltr" inputMode="decimal" placeholder="0" disabled={!(k === 'found' ? d.to : d.from).mine} value={x[k]} onChange={(e) => set(l, { [k]: e.target.value })} /></label>)}</div>
           {l.track_serial && ([['found', 'serials'], ['returned', 'returned_serials'], ['lost', 'lost_serials']] as const).filter(([k]) => Number(x[k]) > 0 && Number(x[k]) < Number(missing(l))).map(([k, s]) => <div key={k}><span className="cap">{t(`stk.${k}`)}</span><SerialInput value={x[s]} need={Number(x[k])} onChange={(v) => set(l, { [s]: v })} /></div>)}</div>}</td>
         <td className="n"><bdi>{l.qty}</bdi></td><td className="n"><bdi>{l.approved}</bdi></td><td className="n"><bdi>{l.sent}</bdi></td><td className="n"><bdi>{l.received}</bdi></td>
         {act && act !== 'settle' && <td className="n"><input className="input" dir="ltr" inputMode="decimal" style={{ width: 80 }} aria-label={t('inv2.qty')} value={x.qty} onChange={(e) => set(l, { qty: e.target.value })} /></td>}</tr> })}</tbody></table></div>
