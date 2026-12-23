@@ -23,7 +23,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
-  int tab = 0;
+  String cur = 'pos'; // by name: a tab that appears when a permission changes must not move the person elsewhere
   Timer? _sync;
   @override
   void initState() {
@@ -35,14 +35,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _sync = Timer.periodic(const Duration(seconds: 30), (_) {
       final a = widget.app;
       if (++ticks % 4 == 0 && !a.offline) a.refreshSettings(); // dashboard changes reach the till within ~2 minutes
-      if (ticks % 2 == 0 && !a.offline) a.refreshCatalog(); // new staff, services and prices: within a minute
+      if (ticks % 2 == 0 && !a.offline) { a.refreshAccess(); a.refreshCatalog(); } // permissions, new staff, services and prices: within a minute
       if (a.pending > 0 || a.offline) a.syncNow().then((_) { if (!a.offline) a.refreshShift(); });
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) widget.app.refreshCatalog(minAge: const Duration(seconds: 5));
+    if (s != AppLifecycleState.resumed) return;
+    widget.app.refreshAccess();
+    widget.app.refreshCatalog(minAge: const Duration(seconds: 5));
   }
 
   @override
@@ -66,7 +68,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           if (a.can('inventory.purchase')) 'purchases',
           'settings',
         ];
-        if (tab >= tabs.length) tab = 0;
+        final tab = tabs.contains(cur) ? tabs.indexOf(cur) : 0;
         final dest = {
           'pos': NavigationRailDestination(icon: const Icon(Icons.point_of_sale_outlined), selectedIcon: const Icon(Icons.point_of_sale), label: Text(tr('pos'))),
           'shift': NavigationRailDestination(
@@ -77,7 +79,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           'settings': NavigationRailDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: Text(tr('settings'))),
         };
         final page = <String, Widget>{
-          'pos': PosScreen(app: a, goShift: () { final i = tabs.indexOf('shift'); if (i >= 0) setState(() => tab = i); }),
+          'pos': PosScreen(app: a, goShift: () { if (tabs.contains('shift')) setState(() => cur = 'shift'); }),
           'shift': ShiftScreen(app: a),
           'invoices': InvoicesScreen(app: a),
           'purchases': PurchasesScreen(app: a),
@@ -89,7 +91,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             NavigationRail(
               selectedIndex: tab,
               onDestinationSelected: (i) {
-                setState(() => tab = i);
+                setState(() => cur = tabs[i]);
                 if (tabs[i] == 'pos') a.refreshCatalog(minAge: const Duration(seconds: 5));
               },
               labelType: NavigationRailLabelType.all,
@@ -128,7 +130,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               Expanded(child: a.loading && a.services.isEmpty
                   ? const Center(child: CircularProgressIndicator())
-                  : IndexedStack(index: tab, children: [for (final k in tabs) page[k]!])),
+                  : IndexedStack(index: tab, children: [for (final k in tabs) KeyedSubtree(key: ValueKey(k), child: page[k]!)])),
             ])),
           ]),
         ),
@@ -158,8 +160,8 @@ class _TopBar extends StatelessWidget {
           else
             Text(app.name(app.branch ?? {}), style: const TextStyle(color: Colors.black54)),
           const Spacer(),
-          IconButton(tooltip: tr('refreshData'), icon: const Icon(Icons.refresh), onPressed: () async {
-            final ok = await app.refreshCatalog();
+          TextButton.icon(label: Text(tr('refreshData')), icon: const Icon(Icons.refresh), onPressed: () async {
+            final ok = await app.refreshAll();
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(ok ? 'dataRefreshed' : 'dataRefreshFailed'))));
           }),
           if (app.shift == null)
