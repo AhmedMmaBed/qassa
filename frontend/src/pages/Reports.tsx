@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, type Appointment, type Invoice } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { useFeatures } from '../features'
 import { ErrorText } from '../components/ErrorText'
 import { Head, Icon, nameOf, Stat } from '../components/ui'
 import { formatKWD } from '../money'
@@ -127,6 +128,8 @@ export function Home() {
   const lang = i18n.language as 'ar' | 'en'
   const { me, can } = useAuth()
   const { branch } = useBranch()
+  const { has } = useFeatures(branch?.id)
+  const booking = has('appointments')
   const nav = useNavigate()
   const today = kwToday()
   const sales = useSales('today', branch?.id)
@@ -139,7 +142,7 @@ export function Home() {
     const pct = Math.round(((a - b) / b) * 100)
     return <span style={{ color: pct >= 0 ? 'var(--brand-700)' : 'var(--danger, #c0392b)' }}>{t('home.vsYesterday', { n: `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%` })}</span>
   })()
-  const appts = useQuery({ enabled: !!branch && can('booking.view'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
+  const appts = useQuery({ enabled: !!branch && can('booking.view') && booking, queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
     queryFn: () => api<Appointment[]>(`/booking/appointments?branch_id=${branch!.id}&date=${today}`) })
   const invs = useQuery({ enabled: !!branch && can('pos.invoices.view'), queryKey: ['invoices', branch?.id, today],
     queryFn: () => api<Invoice[]>(`/pos/invoices?branch_id=${branch!.id}&date=${today}`) })
@@ -151,21 +154,21 @@ export function Home() {
     <>
       <Head title={t(hour < 12 ? 'home.morning' : 'home.evening', { name: (me?.full_name || '').split(' ')[0] })}
         sub={`${nameOf(branch, lang)} · ${new Date().toLocaleDateString(lang === 'ar' ? 'ar-KW' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kuwait' })}`}>
-        {can('booking.manage') && <button className="btn" onClick={() => nav('/bookings')}><Icon name="plus" />{t('home.booking')}</button>}
+        {booking && can('booking.manage') && <button className="btn" onClick={() => nav('/bookings')}><Icon name="plus" />{t('home.booking')}</button>}
         {can('pos.sell') && <button className="btn brand" onClick={() => nav('/pos')}><Icon name="cart" />{t('home.sale')}</button>}
       </Head>
       {sales.data && <div className="grid stats">
         <Stat label={t('home.salesToday')} value={formatKWD(sales.data.stats.sales, lang)} sub={vs} />
         <Stat label={t('home.paidToday')} value={<bdi>{sales.data.stats.invoices}</bdi>} sub={t('home.customersN', { n: sales.data.stats.customers })} />
-        <Stat label={t('home.waiting')} value={<bdi>{queue.filter((a) => a.status !== 'in_service').length}</bdi>} sub={t('home.onChairN', { n: queue.filter((a) => a.status === 'in_service').length })} />
+        {booking && <Stat label={t('home.waiting')} value={<bdi>{queue.filter((a) => a.status !== 'in_service').length}</bdi>} sub={t('home.onChairN', { n: queue.filter((a) => a.status === 'in_service').length })} />}
         <Stat label={t('home.avgInvoice')} value={formatKWD(sales.data.stats.average, lang)} />
       </div>}
       <div className="grid g2" style={{ marginTop: 14 }}>
-        <div className="card"><div className="row sb" style={{ marginBottom: 6 }}><h2>{t('home.queue')}</h2><button className="btn sm ghost" onClick={() => nav('/bookings')}>{t('home.allBookings')}</button></div>
+        {booking && <div className="card"><div className="row sb" style={{ marginBottom: 6 }}><h2>{t('home.queue')}</h2><button className="btn sm ghost" onClick={() => nav('/bookings')}>{t('home.allBookings')}</button></div>
           <div className="list">{queue.slice(0, 8).map((a) => <div className="li" key={a.id}><span className="av">{(a.beneficiary_name || a.customer_name || '?')[0]}</span>
             <div className="grow"><b className="small">{a.beneficiary_name || a.customer_name}</b><div className="cap muted">{a.items.map((i) => nameOf({ name_ar: i.service_name_ar, name_en: i.service_name_en }, lang)).join('، ')}</div></div>
             <span className={`pill ${a.status === 'in_service' ? 'good' : a.status === 'arrived' ? 'warn' : 'mute'}`}>{a.status === 'booked' ? hhmm(a.starts_at) : t(`book.st.${a.status}`)}</span></div>)}
-            {queue.length === 0 && <div className="small muted">{t('home.noQueue')}</div>}</div></div>
+            {queue.length === 0 && <div className="small muted">{t('home.noQueue')}</div>}</div></div>}
         <div className="card"><div className="row sb" style={{ marginBottom: 6 }}><h2>{t('home.latest')}</h2><button className="btn sm ghost" onClick={() => nav('/invoices')}>{t('home.all')}</button></div>
           <div className="list">{(invs.data ?? []).slice(0, 8).map((i) => <div className="li" key={i.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/invoices?open=${i.id}`)}>
             <Icon name="receipt" /><div className="grow"><b className="small num">{i.number}</b><div className="cap muted">{i.beneficiary_name || i.customer_name || t('home.walkIn')} · {hhmm(i.issued_at)}</div></div>

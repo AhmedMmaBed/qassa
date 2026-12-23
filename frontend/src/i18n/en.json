@@ -149,7 +149,8 @@
   "biz": {
     "kids": "Kids",
     "men": "Men",
-    "women": "Women"
+    "women": "Women",
+    "retail": "Retail"
   },
   "acc": {
     "entity": "Entity",
@@ -2127,5 +2128,112 @@
     "confirm": "Erase training and go live",
     "done": "You are now live",
     "receipt": "TRAINING — not a real invoice"
+  },
+  "feat": {
+    "title": "Features",
+    "sub": "Turn the features in your plan on or off",
+    "subActivity": "Business activity: {{name}}",
+    "ownerNote": "Turning a feature off hides it and stops its use; no data is deleted. To add one that isn't listed, contact us.",
+    "branchTitle": "{{name}} features",
+    "planTitle": "{{name}} plan features",
+    "tenantTitle": "{{name}} features",
+    "planNote": "Every company on this plan may use the ticked features. Existing companies see no change until a feature is turned on for them.",
+    "limits": "Plan limits",
+    "limitsOwn": "Limits agreed with this company",
+    "noLimit": "No limit",
+    "limit": {
+      "users": "Users",
+      "products": "Products",
+      "warehouses": "Warehouses",
+      "pos_devices": "POS devices",
+      "registers": "Registers",
+      "branches": "Branches",
+      "staff": "Staff"
+    },
+    "activity": "Activity",
+    "noActivity": "None (salon)",
+    "industry": "Industry",
+    "posMode": "Till layout",
+    "mode": {
+      "salon": "Salon",
+      "fast": "Fast checkout",
+      "touch": "Touch grid",
+      "fashion": "Fashion (sizes and colours)",
+      "electronics": "Electronics (serials)",
+      "wholesale": "Wholesale"
+    },
+    "followCompany": "Same as company",
+    "on": "On",
+    "off": "Off",
+    "default": "By activity",
+    "why": {
+      "off": "Off",
+      "not_in_plan": "Not in the plan",
+      "blocked": "Blocked by the platform",
+      "needs_approval": "Needs approval and a licence",
+      "inactive": "Not available now",
+      "needs": "Needs: {{name}}"
+    },
+    "g": {
+      "sales": "Selling",
+      "products": "Products",
+      "stock": "Stock and purchasing",
+      "marketing": "Customers and marketing",
+      "finance": "Finance",
+      "people": "People",
+      "reports": "Reports",
+      "devices": "Devices",
+      "channels": "Channels"
+    },
+    "grants": "Outside the plan",
+    "source": {
+      "addon": "Paid add-on",
+      "trial": "Trial",
+      "enterprise": "Enterprise"
+    },
+    "sourceL": "Type",
+    "until": "Until",
+    "ended": "Ended",
+    "end": "End",
+    "feature": "Feature",
+    "price": "Monthly price",
+    "grant": "Add",
+    "approve": "Approve",
+    "regulated": "Regulated",
+    "baseline": "Included",
+    "platformTitle": "Activities and features",
+    "platformSub": "The industries and activities the platform supports, and their features",
+    "addActivity": "New activity",
+    "addIndustry": "New industry",
+    "tab": {
+      "activities": "Activities",
+      "industries": "Industries",
+      "features": "Features"
+    },
+    "group": "Group",
+    "needs": "Needs",
+    "live": "Available",
+    "units": "Selling units (comma separated)",
+    "defaults": "Features on by default",
+    "confirmOff": "Turn off “{{name}}” for every company?"
+  },
+  "wiz": {
+    "next": "Next",
+    "activity": "Activity",
+    "company": "Company",
+    "branches": "Branches",
+    "features": "Features",
+    "money": "Money and payments",
+    "owner": "Owner",
+    "regulated": "This is a regulated activity. Its special functions stay closed until the licence is checked and approved.",
+    "sameActivity": "Same as the company",
+    "missing": "The chosen plan doesn't include: {{names}}. Pick another plan, or add them after creating the company.",
+    "fiscal": "Fiscal year starts",
+    "chartNote": "A chart of accounts and the current fiscal year are set up. Have your accountant review them before going live.",
+    "methods": "Extra payment methods",
+    "addMethod": "Payment method",
+    "methodsNote": "Cash, KNET, cards and links are already there.",
+    "needsRef": "Needs a reference",
+    "summary": "{{b}} branches · {{f}} features"
   }
 }

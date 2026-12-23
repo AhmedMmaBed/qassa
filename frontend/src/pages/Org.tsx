@@ -8,6 +8,8 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useNavigate } from 'react-router-dom'
 import { useBranch } from '../branch'
+import { useFeatures } from '../features'
+import { BranchFeaturesDialog } from './Features'
 import { formatKWD } from '../money'
 
 export type OrgData = { legal_entities: LegalEntity[]; branches: Branch[] }
@@ -38,13 +40,16 @@ export default function Org() {
   const { membership } = useAuth()
   const { setBranchId, setCompany } = useBranch()
   const nav = useNavigate()
+  const { has } = useFeatures()
+  const [feat, setFeat] = useState<Branch | null>(null)
+  const types = (['kids', 'men', 'women', 'retail'] as const).filter((x) => (x === 'retail' ? has('retail_pos') : has('service_sales')))
   const month = useQuery({ enabled: can('pos.invoices.view'), queryKey: ['rep-branches'], queryFn: () => api<{ branch_id: number; month: string }[]>('/reports/branches') })
   const [form, setForm] = useState<Form | null>(null)
   const { save, busy, error, reset } = useSave<Branch>([['org'], ['subscription']], () => { setForm(null); toast(t('common.saved')) })
   if (q.isPending) return <p className="muted">{t('common.loading')}</p>
   if (q.isError) return <><ErrorText error={q.error} /><button className="btn" onClick={() => q.refetch()}>{t('common.retry')}</button></>
   const entity = q.data.legal_entities[0]
-  const open = (b?: Branch) => { reset(); setForm(b ? { ...b, latitude: b.latitude ?? '', longitude: b.longitude ?? '', opens_at: b.opens_at.slice(0, 5), closes_at: b.closes_at.slice(0, 5) } : { legal_entity: entity.id, name_ar: '', name_en: '', code: '', business_type: 'kids', address: '', phone: '', latitude: '', longitude: '', opens_at: '10:00', closes_at: '22:00', online_booking: true, is_active: true }) }
+  const open = (b?: Branch) => { reset(); setForm(b ? { ...b, latitude: b.latitude ?? '', longitude: b.longitude ?? '', opens_at: b.opens_at.slice(0, 5), closes_at: b.closes_at.slice(0, 5) } : { legal_entity: entity.id, name_ar: '', name_en: '', code: '', business_type: types[0] ?? 'kids', address: '', phone: '', latitude: '', longitude: '', opens_at: '10:00', closes_at: '22:00', online_booking: true, is_active: true }) }
   const submit = () => {
     const { id, ...rest } = form!
     const body = { ...rest, latitude: rest.latitude || null, longitude: rest.longitude || null }
@@ -71,10 +76,12 @@ export default function Org() {
               <div className="row" style={{ marginTop: 4 }}>
                 {membership?.all_branches && b.is_active && <button className="btn sm primary" onClick={() => { setBranchId(b.id); setCompany(false); nav('/home') }}>{t('home.enterBranch')}</button>}
                 {can('org.manage') && <button className="btn sm" onClick={() => open(b)}>{t('common.edit')}</button>}
+                {can('org.manage') && <button className="btn sm" onClick={() => setFeat(b)}>{t('feat.title')}</button>}
                 {b.phone && <a className="btn sm ghost" style={{ color: '#25D366' }} href={`https://wa.me/${b.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp" /></a>}
               </div></div> })}
         </div>
       </div>
+      {feat && <BranchFeaturesDialog branch={feat} onClose={() => setFeat(null)} />}
       <Dialog open={!!form} title={form?.id ? t('org.editBranch') : t('org.addBranch')} onClose={() => setForm(null)} onSubmit={submit} busy={busy}>
         {form && <>
           <div className="two">
@@ -84,7 +91,7 @@ export default function Org() {
           <div className="two">
             <label className="field">{t('org.code')}<input className="input" dir="ltr" value={form.code} onChange={(e) => set('code', e.target.value.toUpperCase())} pattern="[A-Za-z0-9_-]+" required /></label>
             <label className="field">{t('org.type')}<select className="input" value={form.business_type} onChange={(e) => set('business_type', e.target.value)}>
-              {(['kids', 'men', 'women'] as const).map((x) => <option key={x} value={x}>{t(`biz.${x}`)}</option>)}</select></label>
+              {[...new Set([...types, form.business_type])].map((x) => <option key={x} value={x}>{t(`biz.${x}`)}</option>)}</select></label>
           </div>
           <div className="two">
             <label className="field">{t('org.phone')}<input className="input" dir="ltr" inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></label>

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { asset } from '../base'
 import { useTranslation } from 'react-i18next'
 
-export type Biz = 'kids' | 'men' | 'women' | ''
+export type Biz = 'kids' | 'men' | 'women' | 'retail' | ''
 
 export function Icon({ name }: { name: string }) {
   return <svg className="icon" aria-hidden="true"><use href={`${asset('icons/sprite.svg')}#i-${name}`} /></svg>
@@ -15,8 +15,12 @@ export function LogoMark({ biz }: { biz: Biz }) {
     kids: <path d="M20 15l4-5 4 5 4-5 4 5 4-5 4 5v4H20z" fill="var(--sun)" />,
     men: <path d="M32 17c-3-5-9-5-12-1 3-1 6 0 8 2 2 1 4 0 4-1zm0 0c3-5 9-5 12-1-3-1-6 0-8 2-2 1-4 0-4-1z" fill="#081510" />,
     women: <><path d="M32 15l-9-6v12zM32 15l9-6v12z" fill="#fff" /><circle cx="32" cy="15" r="2.6" fill="#fff" /></>,
-    '': null,
+    retail: null, '': null,
   }[biz]
+  if (biz === 'retail') return (   // a shopping bag instead of the scissors
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--brand)" />
+      <g fill="none" stroke="#081510" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 25h28l3 25H15z" /><path d="M24 31v-8a8 8 0 0 1 16 0v8" /></g></svg>
+  )
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--brand)" />{acc}
       <g fill="none" stroke="#081510" strokeWidth="4" strokeLinecap="round"><circle cx="23" cy="46" r="6" /><circle cx="41" cy="46" r="6" /><path d="M27 41 41 24M37 41 23 24" /></g></svg>

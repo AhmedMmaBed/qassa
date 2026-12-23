@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth'
+import { useFeatures } from './features'
 import { BranchProvider, useBranch } from './branch'
 import { LangToggle } from './components/ErrorText'
 import { Icon, Logo, useBizTheme, type Biz } from './components/ui'
@@ -22,6 +23,7 @@ import Login from './pages/Login'
 import Org from './pages/Org'
 import { PlatformPlans, PlatformTenants } from './pages/Platform'
 import { PlatformBilling, PlatformHome, PlatformLeads, PlatformSettingsPage, PlatformSupport } from './pages/PlatformConsole'
+import { OwnerFeatures, PlatformFeatures } from './pages/Features'
 import Landing from './pages/Landing'
 import Reports, { CompanyHome, Home } from './pages/Reports'
 import Settings, { useTraining } from './pages/Settings'
@@ -180,6 +182,7 @@ export default function App() {
         { path: '/platform/support', label: t('pc.support'), icon: 'support', show: true },
         { path: '/platform/leads', label: t('pc.leads'), icon: 'user-plus', show: true },
         { path: '/platform/plans', label: t('platform.plans'), icon: 'layers', show: true },
+        { path: '/platform/features', label: t('feat.platformTitle'), icon: 'grid', show: true },
         { path: '/platform/settings', label: t('pc.settings'), icon: 'settings', show: true },
       ]]]}>
         <Routes>
@@ -190,6 +193,7 @@ export default function App() {
           <Route path="/platform/support" element={<PlatformSupport />} />
           <Route path="/platform/leads" element={<PlatformLeads />} />
           <Route path="/platform/plans" element={<PlatformPlans />} />
+          <Route path="/platform/features" element={<PlatformFeatures />} />
           <Route path="/platform/settings" element={<PlatformSettingsPage />} />
           <Route path="*" element={<Navigate to="/platform/home" replace />} />
         </Routes>
@@ -206,10 +210,11 @@ function TenantApp() {
   const { membership: m, can } = useAuth()
   const membership = m!
   const { company, branch } = useBranch()
+  const { has } = useFeatures(company ? undefined : branch?.id)
   const loc = useLocation()
   const canCo = !!membership.all_branches && can('pos.invoices.view')
   const today = new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
-  const appts = useQuery({ enabled: !company && !!branch && can('booking.view'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
+  const appts = useQuery({ enabled: !company && !!branch && can('booking.view') && has('appointments'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
     queryFn: () => api<Appointment[]>(`/booking/appointments?branch_id=${branch!.id}&date=${today}`) })
   const waiting = (appts.data ?? []).filter((a) => a.status === 'booked' || a.status === 'arrived' || a.status === 'in_service').length
   const acc = (all: boolean): NavItem[] => [
@@ -225,6 +230,7 @@ function TenantApp() {
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
+    { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
     { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
@@ -237,7 +243,7 @@ function TenantApp() {
       { path: '/reports', label: t('nav.branchReports'), icon: 'trend', show: true },
     ]],
     [t('nav.g.central'), [
-      { path: '/services', label: t('nav.services'), icon: 'sparkle', show: can('catalog.view') },
+      { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
       { path: '/marketing', label: t('nav.offers'), icon: 'tag', show: can('catalog.view') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
@@ -253,7 +259,7 @@ function TenantApp() {
     [t('nav.g.main'), [
       { path: '/home', label: t('nav.home'), icon: 'home', show: true },
       { path: '/pos', label: t('nav.pos'), icon: 'cart', show: can('pos.sell') },
-      { path: '/bookings', label: t('nav.bookingsShort'), icon: 'calendar', show: can('booking.view'), badge: waiting },
+      { path: '/bookings', label: t('nav.bookingsShort'), icon: 'calendar', show: can('booking.view') && has('appointments'), badge: waiting },
       { path: '/invoices', label: t('nav.invoices'), icon: 'receipt', show: can('pos.invoices.view') },
       { path: '/installments', label: t('nav.installments'), icon: 'calendar', show: can('pos.invoices.view') },
       { path: '/offline-receipts', label: t('nav.offline'), icon: 'refresh', show: can('pos.invoices.view') },
@@ -266,7 +272,7 @@ function TenantApp() {
       { path: '/marketing', label: t('nav.marketing'), icon: 'tag', show: can('catalog.view') && !canCo },
     ]],
     [t('nav.g.services'), [
-      { path: '/services', label: t('nav.services'), icon: 'sparkle', show: can('catalog.view') && !canCo },
+      { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') && !canCo },
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
     ]],
     [t('nav.g.accounts'), [
@@ -286,7 +292,7 @@ function TenantApp() {
   // a page typed into the address bar that this person may not open: back to their home page
   const here = groups.flatMap(([, items]) => items).filter((x) => x.path === loc.pathname)
   const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/cash': 'cash.session.open', '/inventory': 'inventory.view' }
-  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname]))
+  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/bookings' && !has('appointments'))
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   return (
     <Shell biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups}>
@@ -314,6 +320,7 @@ function TenantApp() {
         <Route path="/company" element={<CompanyHome />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/features" element={<OwnerFeatures />} />
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/subscription" element={<Subscription />} />
         <Route path="/accounting/journal" element={<JournalEntry />} />
