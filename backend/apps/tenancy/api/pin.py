@@ -3,7 +3,8 @@
 The tablet is registered once for a branch with POST /pos/devices (the same device used for offline receipts) and
 keeps its id and secret. Sending them (header X-Device: "<id>.<secret>") the tablet may list the branch's staff who chose a PIN and sign one of
 them in with it. Each member chooses their own PIN while signed in (POST /auth/pin). Accounts that require MFA
-cannot use a PIN, and neither can people who manage the salon (org.manage): they sign in with email and password.
+cannot use a PIN. People who manage the salon (org.manage) can, but that session only runs the till (PIN_MANAGER_MAX):
+accounts, users, settings and reports need the password.
 
 Guessing is limited three ways: per member (5 wrong PINs lock it, each lock longer than the last; after 15 the PIN
 is cleared and must be chosen again after a password sign-in), per tablet (20 wrong PINs an hour block the tablet's
@@ -69,7 +70,7 @@ def _eligible(device):
     for m in (Membership.objects.select_related("user", "role").filter(tenant=device.tenant, is_active=True, user__is_active=True,
                                                                        user__mfa_required=False).exclude(pin_hash="")):
         ids = m.branch_ids()
-        if (ids is None or device.branch_id in ids) and m.has_perm("pos.sell") and not m.has_perm("org.manage"):
+        if (ids is None or device.branch_id in ids) and m.has_perm("pos.sell"):
             out.append(m)
     return out
 
@@ -89,8 +90,6 @@ class SetPinView(TenantAPIView):
             return _err("support_read_only", status.HTTP_403_FORBIDDEN)
         if request.user.mfa_required:
             return _err("pin_not_allowed_with_mfa")
-        if request.membership.has_perm("org.manage"):
-            return _err("pin_not_for_managers")
         m = request.membership
         m.pin_hash, m.pin_failures, m.pin_locked_until = make_password(s.validated_data["pin"]), 0, None
         m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])

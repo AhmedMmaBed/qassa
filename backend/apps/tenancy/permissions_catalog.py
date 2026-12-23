@@ -56,6 +56,15 @@ PERMISSIONS = {
 
 ALL = set(PERMISSIONS)
 
+# The most a salon manager (org.manage) can do after signing in with a till PIN: running the till. Accounts, users, settings,
+# prices, reports and exports need the password, so four digits seen over a shoulder do not open the business.
+PIN_MANAGER_MAX = frozenset({
+    "catalog.view", "staff.view", "customers.view", "customers.manage", "booking.view", "booking.manage",
+    "pos.invoices.view", "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return",
+    "cash.session.open", "cash.variance.approve", "inventory.view", "inventory.purchase",
+    "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards",
+})
+
 ROLE_TEMPLATES = {
     "owner": {"name_ar": "مالك الشركة", "name_en": "Owner", "permissions": ALL},
     "operations_manager": {"name_ar": "مدير العمليات", "name_en": "Operations manager", "permissions": ALL - {

@@ -37,6 +37,11 @@ def me_payload(user, request=None):
     domain = getattr(request, "domain_tenant_id", None)
     if domain:
         ms = ms.filter(tenant_id=domain)
+    from apps.tenancy.api.base import pin_scope
+    if pin := pin_scope(request):   # a till PIN session: what the screens offer matches what the API allows
+        ms = list(ms.filter(tenant_id=pin["tenant"]))
+        for m in ms:
+            m.pin_branch_id, m.all_branches = pin["branch"], False
     return {
         "id": user.id, "email": user.email, "full_name": user.full_name, "language": user.preferred_language,
         "is_platform_staff": user.is_platform_staff and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,

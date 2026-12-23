@@ -120,10 +120,14 @@ class Membership(models.Model):
 
     def permissions(self) -> set[str]:
         """Effective permissions: the role's, plus this person's extras, minus what was removed for them. An owner always has all."""
-        from apps.tenancy.permissions_catalog import ALL
+        from apps.tenancy.permissions_catalog import ALL, PIN_MANAGER_MAX
         if self.role.key == "owner":
-            return set(ALL)
-        return (set(self.role.permissions) | set(self.extra_permissions or [])) - set(self.denied_permissions or [])
+            out = set(ALL)
+        else:
+            out = (set(self.role.permissions) | set(self.extra_permissions or [])) - set(self.denied_permissions or [])
+        if getattr(self, "pin_branch_id", None) and "org.manage" in out:   # a manager signed in with a till PIN
+            out &= PIN_MANAGER_MAX
+        return out
 
     def has_perm(self, code: str) -> bool:
         return self.is_active and code in self.permissions()
