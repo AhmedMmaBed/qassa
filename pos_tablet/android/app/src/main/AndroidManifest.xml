@@ -7,6 +7,10 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
 
+    <!-- The till needs a tablet screen. Google Play reads this and does not offer the app to phones; it is only
+         limited in store builds, so a till installed from the site keeps working on whatever device it is on. -->
+    <supports-screens android:smallScreens="${phones}" android:normalScreens="${phones}" android:largeScreens="true" android:xlargeScreens="true"/>
+
     <application
         android:label="Qassa POS"
         android:name="${applicationName}"

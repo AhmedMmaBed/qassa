@@ -3,13 +3,20 @@
 <plist version="1.0">
 <dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>للاتصال بطابعة الإيصالات</string>
+	<string>للاتصال بطابعة الإيصالات · To connect to your receipt printer</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>للطباعة على طابعة الإيصالات في شبكة الصالون</string>
+	<string>للطباعة على طابعة الإيصالات في شبكة الصالون · To print on the receipt printer on the salon's network</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ar</string>
+		<string>en</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDisplayName</key>
 	<string>Qassa POS</string>
 	<key>CFBundleExecutable</key>

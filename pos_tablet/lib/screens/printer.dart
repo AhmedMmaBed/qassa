@@ -4,11 +4,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n.dart';
 import '../printer.dart';
 import '../state.dart';
 import 'salon_settings.dart';
+
+/// Both stores ask for the privacy policy inside the app as well as on the listing.
+Future<void> openPrivacy() => launchUrl(Uri.parse('https://kuw1.com/privacy'), mode: LaunchMode.externalApplication);
 
 /// Printer setup on this tablet: how it is connected, which printer, paper width, and a test print.
 class PrinterScreen extends StatefulWidget {
@@ -150,6 +154,7 @@ class _PrinterScreenState extends State<PrinterScreen> {
                 },
                 child: Text(tr('changeSalon')),
               ),
+              TextButton(onPressed: openPrivacy, child: Text(tr('privacy'))),
             ]),
     );
   }

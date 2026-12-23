@@ -77,7 +77,7 @@ class Api {
         _base = baseUrl ?? (Config.apiUrl.isEmpty ? Uri.base.origin : Config.apiUrl);
   final http.Client _client;
   final String _base;
-  final String? salonSlug;
+  String? salonSlug;   // the store app changes it when the customer picks another salon
   /// Absolute URL for a path the API returned (e.g. a service photo).
   String url(String path) => path.isEmpty ? '' : (path.startsWith('http') ? path : '$_base$path');
   String? token;
@@ -115,6 +115,8 @@ class Api {
   Future<Json> register(Json body) async => await _send('POST', '/register', body: body) as Json;
   Future<Me> me() async => Me(await _send('GET', '/me') as Json);
   Future<Me> addChild(Json body) async => Me(await _send('POST', '/me/beneficiaries', body: body) as Json);
+  /// Deletes the customer's account on the server (Apple 5.1.1(v), Google Play account deletion).
+  Future<void> deleteAccount() async => _send('POST', '/me/delete');
   Future<Json> slots(int branchId, int serviceId, String date, {int? staffId}) async =>
       await _send('GET', '/slots?branch_id=$branchId&service_id=$serviceId&date=$date${staffId != null ? '&staff_id=$staffId' : ''}') as Json;
   Future<Json> book(Json body, String key) async => await _send('POST', '/bookings', body: body, idempotencyKey: key) as Json;
