@@ -2,16 +2,21 @@
 Triggers and one empty column only: no existing row is read or changed."""
 from django.db import migrations, models
 
+# Going live erases a company's training work: the only delete that is let through. Kept on rollback, as the ledger function uses it.
 TRAINING = """
-  IF TG_OP = 'DELETE' AND current_setting('qassa.training_reset', true) = OLD.tenant_id::text
-     AND EXISTS (SELECT 1 FROM tenancy_tenant WHERE id = OLD.tenant_id AND training) THEN
-    RETURN OLD;
-  END IF;"""
+CREATE OR REPLACE FUNCTION accounting_training_reset(company bigint) RETURNS boolean AS $$
+  SELECT COALESCE(current_setting('qassa.training_reset', true) = company::text, false)
+     AND EXISTS (SELECT 1 FROM tenancy_tenant WHERE id = company AND training)
+$$ LANGUAGE sql STABLE;
+"""
 
 # %s: the entries a changed line belongs to. Before, only the new one was checked, so a line could be moved out of a posted entry.
 LEDGER = """
 CREATE OR REPLACE FUNCTION accounting_posted_immutable() RETURNS trigger AS $$
-BEGIN""" + TRAINING + """
+BEGIN
+  IF TG_OP = 'DELETE' AND accounting_training_reset(OLD.tenant_id) THEN
+    RETURN OLD;
+  END IF;
   IF TG_TABLE_NAME = 'accounting_journalentry' THEN
     IF OLD.status = 'posted' THEN
       RAISE EXCEPTION 'posted journal entry %% is immutable; reverse it instead', OLD.id USING ERRCODE = 'restrict_violation';
@@ -46,7 +51,10 @@ CREATE TRIGGER je_post_guard BEFORE INSERT OR UPDATE ON accounting_journalentry
 FROZEN = """
 CREATE FUNCTION accounting_frozen_columns() RETURNS trigger AS $$
 DECLARE col text;
-BEGIN""" + TRAINING + """
+BEGIN
+  IF TG_OP = 'DELETE' AND accounting_training_reset(OLD.tenant_id) THEN
+    RETURN OLD;
+  END IF;
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION '% rows are financial records and cannot be deleted', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
   END IF;
@@ -100,6 +108,7 @@ class Migration(migrations.Migration):
                     ("staff", "0006_tip_payout_integrity"), ("pos", "0010_installments")]
     operations = [
         migrations.AddField("journalentry", "policy_version", models.CharField(blank=True, default="", max_length=20), preserve_default=False),
+        migrations.RunSQL(TRAINING, migrations.RunSQL.noop),
         migrations.RunSQL(LEDGER % "OLD.entry_id, NEW.entry_id", LEDGER % "COALESCE(NEW.entry_id, OLD.entry_id)"),
         migrations.RunSQL(POST_GUARD, "DROP TRIGGER je_post_guard ON accounting_journalentry; DROP FUNCTION accounting_post_guard();"),
         migrations.RunSQL(FROZEN, "DROP FUNCTION accounting_frozen_columns();"),
