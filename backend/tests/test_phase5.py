@@ -12,6 +12,7 @@ from apps.identity.models import User
 from apps.tenancy.context import tenant_context
 
 from .conftest import TODAY, add_member, client_for
+from .test_accounting_review_fixes import clock  # noqa: F401
 
 Y = TODAY.year
 
@@ -101,7 +102,7 @@ def test_clearing_settlement_example_11(s):
     assert {x["channel"]: x["open_balance"] for x in st} == {"knet": "0.000", "gateway": "0.000"}
 
 
-def test_statements_year_close_and_frozen_version(s):
+def test_statements_year_close_and_frozen_version(s, clock):
     c, q, e = s["c"], s["q"], s["e"]
     with tenant_context(s["t"].id):
         post_entry(legal_entity_id=e.id, entry_date=date(Y, 2, 1), lines=[Line(acc(s, "BANK"), debit="1000"), Line(acc(s, "CAPITAL"), credit="1000")], memo="c")
@@ -116,6 +117,8 @@ def test_statements_year_close_and_frozen_version(s):
 
     frozen = c.post(f"/api/v1/accounting/report-versions{q}", {"kind": "income_statement", "params": {"from": str(fy.start_date), "to": str(fy.end_date)},
                                                                 "note": "للمحاسب"}, format="json").json()
+    clock(Y + 1, 1, 5, 12, 0)
+    c = client_for(User.objects.get(memberships__tenant=s["t"], memberships__role__key="owner"), s["t"])   # the old login has expired by then
     closed = c.post(f"/api/v1/accounting/years/{fy.id}/close").json()
     assert closed["entry"].startswith("JE-")
     assert c.post(f"/api/v1/accounting/years/{fy.id}/close").json()["error"]["code"] == "year_already_closed"
@@ -147,7 +150,7 @@ def test_period_close_blocked_by_open_drawer_and_permissions(s):
     assert len(periods[0]["periods"]) == 12
 
 
-def test_closed_year_refuses_late_entries_until_reopened_and_closed_again(s):
+def test_closed_year_refuses_late_entries_until_reopened_and_closed_again(s, clock):
     """Accountant's review: after the year-end close nothing may slip into the year; reopening reverses the closing."""
     from apps.accounting.models import FiscalPeriod
     c, q, e = s["c"], s["q"], s["e"]
@@ -156,6 +159,8 @@ def test_closed_year_refuses_late_entries_until_reopened_and_closed_again(s):
                    lines=[Line("CASH_DRAWER", debit="100"), Line("SERVICE_REVENUE", credit="100")])
         post_entry(legal_entity_id=e.id, entry_date=date(Y, 3, 3), lines=[Line(acc(s, "RENT"), debit="140"), Line(acc(s, "BANK"), credit="140")], memo="r")
         fy = FiscalYear.objects.get(legal_entity=e, start_date__lte=date(Y, 3, 1), end_date__gte=date(Y, 3, 1))
+    clock(Y + 1, 1, 5, 12, 0)
+    c = client_for(User.objects.get(memberships__tenant=s["t"], memberships__role__key="owner"), s["t"])   # the old login has expired by then
     pv = c.get(f"/api/v1/accounting/years/{fy.id}/close").json()
     assert pv["outcome"] == "loss" and pv["result"] == "-40.000" and not pv["closed"]
     assert c.post(f"/api/v1/accounting/years/{fy.id}/close").status_code == 201

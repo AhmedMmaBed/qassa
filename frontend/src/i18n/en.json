@@ -419,7 +419,12 @@
     "loyalty_reverse_invalid": "Invalid reversal amount",
     "already_live": "The salon is already live",
     "training_no_messages": "Training mode: customers get no messages",
-    "training_no_online_payment": "Training mode: online payment is off"
+    "training_no_online_payment": "Training mode: online payment is off",
+    "je_reverse_source": "This entry came from a document (an invoice, payment, expense…). Correct it there: a return for an invoice, or cancel the expense, asset or settlement.",
+    "year_not_ended": "This year has not ended yet. Closing it now would stop sales; it becomes available after its last day.",
+    "period_close_needs_reason": "Some findings need a written reason before closing.",
+    "already_cancelled": "Already cancelled.",
+    "expense_drawer_closed": "The drawer this expense was paid from has been counted and closed, so cancelling it would add cash that is not there. Ask the accountant for a correcting entry."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1460,6 +1465,7 @@
     "tab": {
       "pl": "Income statement",
       "bs": "Balance sheet",
+      "deferred": "Deferred revenue",
       "versions": "Frozen versions"
     },
     "asOf": "As of",
@@ -1485,7 +1491,8 @@
     "k": {
       "income_statement": "Income statement",
       "balance_sheet": "Balance sheet",
-      "xbrl": "MOCI statements"
+      "xbrl": "MOCI statements",
+      "period_close": "Month closing"
     },
     "intact": "Intact — matches its fingerprint",
     "tampered": "Does not match its fingerprint!",
@@ -1517,6 +1524,76 @@
       "profit": "Net profit → retained earnings",
       "loss": "Net loss → retained earnings",
       "nil": "No profit or loss"
+    },
+    "cancelled": "Cancelled",
+    "cancelDoc": "Cancel",
+    "cancelQ": "Cancel a document entered by mistake",
+    "cancelHelp": "A reversing entry is posted today. The document stays in the list, marked cancelled.",
+    "cancelConfirm": "Cancel the document",
+    "cancelDone": "Cancelled, and a reversing entry was posted",
+    "closeMonthQ": "Close {{n}}?",
+    "closeWhy": "Reason (kept in the audit log and the closing report)",
+    "closeBlocked": "The items in red must be resolved before closing.",
+    "checksClear": "All checks passed",
+    "chkDiff": "Books {{a}}, documents {{e}}, difference {{d}}",
+    "lvl": {
+      "block": "Blocks closing",
+      "reason": "Needs a reason",
+      "info": "For information"
+    },
+    "chk": {
+      "draft_entries": "Draft entries: {{n}}",
+      "open_drawers": "Cash drawers open or with a difference awaiting approval: {{n}}",
+      "offline_not_posted": "Offline sales not posted: {{n}}",
+      "unbalanced_entries": "Unbalanced entries: {{n}}",
+      "entry_outside_period": "Entries dated outside their month: {{n}}",
+      "missing_entry": "Documents without an entry ({{d}}): {{n}}",
+      "account_differs": "The account balance differs from the documents",
+      "period_not_ended": "The month has not ended: any sale dated in it will be refused after closing",
+      "depreciation_missing": "Months without depreciation: {{n}}",
+      "offline_not_reviewed": "Offline sales to review: {{n}}",
+      "online_payments_to_review": "Online payments to review: {{n}}",
+      "not_settled": "Money not yet received by the bank",
+      "expenses_unpaid": "Accrued expenses not paid: {{n}}",
+      "earlier_periods_open": "Earlier months still open: {{n}}"
+    },
+    "role": {
+      "AR_CUSTOMERS": "Accounts receivable",
+      "INVENTORY_RETAIL": "Retail inventory",
+      "INVENTORY_SUPPLIES": "Supplies inventory",
+      "AP_SUPPLIERS": "Accounts payable",
+      "GRNI": "Goods received not invoiced",
+      "CONTRACT_LIABILITY_PACKAGES": "Package liabilities",
+      "CUSTOMER_DEPOSITS": "Customer deposits",
+      "TIPS_PAYABLE": "Tips payable",
+      "COMMISSIONS_PAYABLE": "Commissions payable",
+      "KNET_CLEARING": "KNET",
+      "GATEWAY_CLEARING": "Payment gateway"
+    },
+    "def": {
+      "help": "Money customers have paid for services they have not received yet. It is owed, not profit, until the session is given.",
+      "packages": "Packages",
+      "deposits": "Booking deposits",
+      "opening": "Opening balance",
+      "received": "Received",
+      "earned": "Sessions given (now revenue)",
+      "used": "Applied to invoices",
+      "refunded": "Returned to customers",
+      "kept": "Deposits kept by the salon",
+      "other": "Other movements",
+      "closing": "Closing balance",
+      "expired": "Of which expired packages (still owed until the accountant approves their treatment)",
+      "documents": "Balance from the documents",
+      "agrees": "The books agree with the documents",
+      "differs": "Unexplained difference: {{v}}",
+      "customer": "Customer",
+      "what": "Item",
+      "left": "Sessions left",
+      "sold": "Paid",
+      "owed": "Still owed",
+      "until": "Expiry / visit date",
+      "isExpired": "Expired",
+      "deposit": "Booking deposit"
     }
   },
   "off": {

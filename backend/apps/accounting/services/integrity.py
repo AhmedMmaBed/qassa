@@ -6,6 +6,9 @@ from django.db.models import CharField, Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import Cast
 
 from apps.accounting.models import AccountRoleMapping, Expense, FixedAsset, JournalEntry, JournalLine
+from apps.accounting.services.deferred import deposits_owed, packages_owed
+from apps.accounting.services.finance import cancelled
+from apps.core.dates import accounting_date
 from apps.core.money import money
 
 ZERO = Decimal("0.000")
@@ -40,7 +43,6 @@ def _documents(entity):
 def _control_accounts(entity, single_entity):
     """(role, what the documents say its balance is) — debit balances positive."""
     from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment
-    from apps.loyalty.models import CustomerPackage
     from apps.pos.models import CreditNote, Invoice, Payment
     from apps.staff.models import CommissionEntry, TipPayout
     inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
@@ -51,13 +53,10 @@ def _control_accounts(entity, single_entity):
                                .values_list("qty", "avg_cost")), ZERO))
     yield "AP_SUPPLIERS", -(_sum(SupplierBill.objects.filter(receipt__branch__legal_entity=entity))
                             - _sum(SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity))
-                            + _sum(FixedAsset.objects.filter(legal_entity=entity, paid_from="payable"), "cost"))
+                            + _sum(FixedAsset.objects.filter(legal_entity=entity, paid_from="payable").exclude(id__in=cancelled("asset", "acquired")), "cost"))
     yield "GRNI", -_sum(GoodsReceipt.objects.filter(branch__legal_entity=entity, bill__isnull=True), "total")
-    owed = ZERO   # a finished package owes nothing, whatever its rounding
-    for total, used in (CustomerPackage.objects.filter(sold_on_line__invoice__legal_entity=entity, voided=False, sessions_left__gt=0)
-                        .annotate(used=Sum(F("redemptions__unit_price") * F("redemptions__qty"))).values_list("sold_on_line__line_total", "used")):
-        owed += total - (used or ZERO)
-    yield "CONTRACT_LIABILITY_PACKAGES", -owed
+    yield "CONTRACT_LIABILITY_PACKAGES", -sum((p["owed"] for p in packages_owed(entity, accounting_date())), ZERO)
+    yield "CUSTOMER_DEPOSITS", -sum((d["owed"] for d in deposits_owed(entity, accounting_date())), ZERO)
     if single_entity:   # kept per employee, not per legal entity
         yield "TIPS_PAYABLE", -(_sum(Invoice.objects.filter(tip_staff__isnull=False), "tip") - _sum(TipPayout.objects.all()))
         yield "COMMISSIONS_PAYABLE", -_sum(CommissionEntry.objects.all())

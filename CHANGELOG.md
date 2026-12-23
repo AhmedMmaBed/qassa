@@ -8,6 +8,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
 ### Fixed
+- A year can no longer be closed before its last day (it stopped all sales). The next year opens by itself a month ahead.
+- An entry made by an invoice, payment or other document can no longer be reversed from the journal screen. Expenses, assets and KNET/gateway settlements entered by mistake are cancelled on their own screen.
+- Closing a month or a year shows a checklist first: some findings block it, others need a written reason. The month's figures are frozen with it.
+- New report: deferred revenue (packages and booking deposits still owed), compared with the documents.
 - Reports: profit is now the income statement's (a package counts as its sessions are given); money collected and money owed to customers are shown apart.
 - Accounting screens: a member of one branch no longer sees or reverses other branches' entries.
 - The database refuses changes to recorded expenses, assets, sold packages, tip payouts and closed drawers. New read-only command: `check_books`.
