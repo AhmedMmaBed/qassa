@@ -88,7 +88,7 @@ sources:
 ## للمطورين
 
 - المولّد في `frontend/blog/`: ‏`posts.mjs` (القراءة والفحص)، `templates.mjs` (الصفحات)، `build.mjs`، و `assets/`. الألوان والخطوط بتيجي من `src/styles/design.css`.
-- الناتج في `frontend/dist-blog`، والـ nginx بيخدمه من `/usr/share/nginx/html/site`. ما تنقلوش جوه `admin/`، لأن `/_q/` بيخدم الفولدر ده على مواقع الصالونات.
+- الناتج في `frontend/dist-blog`، والـ nginx بيخدمه من `/usr/share/nginx/html/blog-site`. ما تنقلوش جوه `admin/`، لأن `/_q/` بيخدم الفولدر ده على مواقع الصالونات.
 - الـ service worker (`frontend/public/sw.js`) لازم يستثني أي صفحة ثابتة جديدة، وإلا هتتخزن مكان التطبيق في وضع عدم الاتصال.
 - `sitemap-blog.xml` لازم يتضاف في `robots.txt` أو في `sitemap.xml` الرئيسي (شات SEO/GEO).
 - الاختبارات: `frontend/blog/build.test.mjs` للمولّد، و `deploy/tests/run_routes.sh <image>` للمسارات على صورة nginx الفعلية (صورة مبنية بـ `--build-arg BLOG_DRAFTS=1`).

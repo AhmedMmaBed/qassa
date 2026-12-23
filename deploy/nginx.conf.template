@@ -20,13 +20,13 @@ server {
   location = /delete-account { default_type text/html; alias /usr/share/nginx/html/admin/legal/delete-account.html; add_header Cache-Control "no-cache"; }
   # Public blog: plain HTML built from content/blog (docs/website/BLOG.md). This host only: its files are kept outside
   # admin/ because /_q/ serves that folder on salon addresses too. An unknown article is a real 404, never the app shell.
-  location = /blog { root /usr/share/nginx/html/site; add_header Cache-Control "no-cache"; try_files /blog/index.html =404; }
-  location = /sitemap-blog.xml { root /usr/share/nginx/html/site; add_header Cache-Control "no-cache"; }
-  location = /blog/404.html { internal; root /usr/share/nginx/html/site; }
-  location ^~ /blog/assets/ { root /usr/share/nginx/html/site; add_header Cache-Control "public, max-age=3600"; }
-  location ^~ /blog/images/ { root /usr/share/nginx/html/site; add_header Cache-Control "public, max-age=86400"; }
+  location = /blog { root /usr/share/nginx/html/blog-site; add_header Cache-Control "no-cache"; try_files /blog/index.html =404; }
+  location = /sitemap-blog.xml { root /usr/share/nginx/html/blog-site; add_header Cache-Control "no-cache"; }
+  location = /blog/404.html { internal; root /usr/share/nginx/html/blog-site; }
+  location ^~ /blog/assets/ { root /usr/share/nginx/html/blog-site; add_header Cache-Control "public, max-age=3600"; }
+  location ^~ /blog/images/ { root /usr/share/nginx/html/blog-site; add_header Cache-Control "public, max-age=86400"; }
   location ^~ /blog/ {
-    root /usr/share/nginx/html/site;
+    root /usr/share/nginx/html/blog-site;
     absolute_redirect off;   # behind the TLS proxy nginx would otherwise redirect to http://
     rewrite ^(/blog(?:/.+?)?)/(?:index\.html)?$ $1 permanent;   # one address per page
     add_header Cache-Control "no-cache";

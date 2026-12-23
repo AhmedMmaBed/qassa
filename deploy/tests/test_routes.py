@@ -74,7 +74,7 @@ for path in ["/admin/login/", "/static/admin/x.css"]:
 check("www address has the blog", is_blog(get("www.platform.test", "/blog")[1]))
 
 # --- salon addresses never show the blog
-for path in ["/", "/blog", "/blog/en", "/blog/sample-article", "/sitemap-blog.xml", "/_q/blog/index.html", "/_q/blog/sample-article/index.html", "/_q/sitemap-blog.xml", "/_q/../site/blog/index.html"]:
+for path in ["/", "/blog", "/blog/en", "/blog/sample-article", "/sitemap-blog.xml", "/_q/blog/index.html", "/_q/blog/sample-article/index.html", "/_q/sitemap-blog.xml", "/_q/../blog-site/blog/index.html"]:
     s, b, _ = get(SALON, path)
     check(f"salon {path} is not the blog", not is_blog(b) and "<urlset" not in b, (s, b[:80]))
 for path in ["/", "/blog"]:
