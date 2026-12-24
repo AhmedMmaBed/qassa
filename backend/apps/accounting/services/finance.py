@@ -10,7 +10,7 @@ from django.db.models import Q, Sum
 
 from apps.accounting.models import (Account, AccountRoleMapping, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
                                     ReportVersion)
-from apps.accounting.services.posting import DuplicatePosting, Line, post_entry, resolve_role
+from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -52,16 +52,49 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
     return e
 
 
-def expense_reversals():
-    """Reversals of recorded expenses (a wrong expense is corrected by reversing its entry)."""
-    return JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__source_type="expense",
-                                       reversal_of__event_type="recorded")
+def cancelled(source_type: str, event_type: str) -> list[int]:
+    """Documents taken back: the entry that recorded them was reversed. The document itself is kept."""
+    return [int(i) for i in JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__source_type=source_type,
+                                                        reversal_of__event_type=event_type).values_list("reversal_of__source_id", flat=True)]
+
+
+def live_events(entity_id, source_type: str) -> dict[str, set[str]]:
+    """{document id: its events that are posted and not reversed}; a repeated event (dep:2026-05#2) counts as the event."""
+    out = {}
+    for sid, ev in JournalEntry.objects.filter(legal_entity_id=entity_id, source_type=source_type, status=JournalEntry.Status.POSTED,
+                                               reversed_by__isnull=True).values_list("source_id", "event_type"):
+        out.setdefault(sid, set()).add(ev.split("#")[0])
+    return out
+
+
+def _take_back(source_type: str, doc, reason: str, user) -> None:
+    """Reverse every entry of a document that is still in force, today, under the document's own row lock."""
+    if len(reason.strip()) < 3:
+        raise DomainError(code="reason_required")
+    entries = list(JournalEntry.objects.filter(source_type=source_type, source_id=str(doc.pk), status=JournalEntry.Status.POSTED,
+                                               reversed_by__isnull=True).order_by("-id"))
+    if not entries:
+        raise DomainError(code="already_cancelled")
+    for je in entries:
+        reverse_entry(je, on=max(accounting_date(), je.entry_date), user=user, reason=reason.strip(), by_source=True)
+
+
+def cancel_expense(expense: Expense, *, reason: str, user) -> Expense:
+    """Take back an expense entered by mistake (and its payment, if it was accrued and paid)."""
+    from apps.pos.models import CashSession
+    with transaction.atomic():
+        e = Expense.objects.select_for_update().get(id=expense.id)
+        # the drawer's count already took this expense into account: putting the cash back would invent money
+        if e.cash_session_id and CashSession.objects.select_for_update().get(id=e.cash_session_id).status != CashSession.Status.OPEN:
+            raise DomainError(code="expense_drawer_closed")
+        _take_back("expense", e, reason, user)
+        audit("expense.cancelled", tenant_id=e.tenant_id, actor=user, obj=e, reason=reason)
+    return e
 
 
 def drawer_expenses(session) -> Decimal:
-    """Expenses paid out of this drawer, without those whose entry was reversed."""
-    undone = [int(i) for i in expense_reversals().values_list("reversal_of__source_id", flat=True)]
-    return session.expenses.exclude(id__in=undone).aggregate(s=Sum("amount"))["s"] or ZERO
+    """Expenses paid out of this drawer, without the cancelled ones."""
+    return session.expenses.exclude(id__in=cancelled("expense", "recorded")).aggregate(s=Sum("amount"))["s"] or ZERO
 
 
 def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Expense:
@@ -71,7 +104,7 @@ def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Exp
         e = Expense.objects.select_for_update().get(id=expense.id)
         if e.paid_from != Expense.PaidFrom.ACCRUED or e.paid_on:
             raise DomainError(code="expense_not_accrued")
-        if expense_reversals().filter(reversal_of__source_id=str(e.id)).exists():   # nothing is owed any more
+        if e.id in cancelled("expense", "recorded"):   # nothing is owed any more
             raise DomainError(code="expense_reversed")
         e.paid_on, e.paid_reference = paid_on, reference.strip()
         e.save(update_fields=["paid_on", "paid_reference"])
@@ -102,6 +135,15 @@ def add_asset(*, entity, branch, name: str, acquired_on: date, cost, residual_va
     return a
 
 
+def cancel_asset(asset: FixedAsset, *, reason: str, user) -> FixedAsset:
+    """Take back an asset entered by mistake, with the depreciation posted for it. Not for one sold or scrapped."""
+    with transaction.atomic():
+        a = FixedAsset.objects.select_for_update().get(id=asset.id)
+        _take_back("asset", a, reason, user)
+        audit("asset.cancelled", tenant_id=a.tenant_id, actor=user, obj=a, reason=reason)
+    return a
+
+
 def _months_between(a: date, b: date) -> int:
     return (b.year - a.year) * 12 + b.month - a.month
 
@@ -119,29 +161,35 @@ def depreciation_for(asset: FixedAsset, month: date) -> Decimal:
 
 
 def accumulated(asset: FixedAsset, upto: date) -> Decimal:
-    return (JournalLine.objects.filter(entry__source_type="asset", entry__source_id=str(asset.id),
-                                       entry__event_type__startswith="dep:", entry__entry_date__lte=upto,
-                                       entry__status=JournalEntry.Status.POSTED, credit__gt=0)
-            .aggregate(s=Sum("credit"))["s"] or ZERO)
+    mine = Q(entry__source_type="asset", entry__source_id=str(asset.id), entry__event_type__startswith="dep:")
+    undone = Q(entry__reversal_of__source_type="asset", entry__reversal_of__source_id=str(asset.id), entry__reversal_of__event_type__startswith="dep:")
+    s = (JournalLine.objects.filter(mine | undone, entry__entry_date__lte=upto, entry__status=JournalEntry.Status.POSTED,
+                                    account=resolve_role(asset.legal_entity_id, "ACCUMULATED_DEPRECIATION")).aggregate(d=Sum("debit"), c=Sum("credit")))
+    return (s["c"] or ZERO) - (s["d"] or ZERO)
 
 
 def run_depreciation(entity, month: date, user) -> dict:
-    """Post the month's depreciation for every asset (idempotent: one entry per asset and month)."""
+    """Post the month's depreciation for every asset (idempotent: one entry in force per asset and month)."""
     month = month.replace(day=1)
     end = (month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     posted, skipped, total = 0, 0, ZERO
-    for a in FixedAsset.objects.filter(legal_entity=entity, acquired_on__lte=end):   # depreciation_for() decides the first month
-        amount = depreciation_for(a, month)
+    event = f"dep:{month:%Y-%m}"
+    for a in FixedAsset.objects.filter(legal_entity=entity, acquired_on__lte=end).exclude(id__in=cancelled("asset", "acquired")):
+        amount = depreciation_for(a, month)   # decides the first and last month
         if amount <= 0:
             continue
-        try:
+        with transaction.atomic():
+            FixedAsset.objects.select_for_update().get(id=a.id)   # two runs at once: the second sees the first one's entry
+            before = JournalEntry.objects.filter(Q(event_type=event) | Q(event_type__startswith=event + "#"), source_type="asset", source_id=str(a.id))
+            if before.filter(reversed_by__isnull=True).exists():
+                skipped += 1
+                continue
+            n = before.count()   # reversed earlier: posted again under its own number
             post_entry(legal_entity_id=entity.id, entry_date=end, branch_id=a.branch_id, kind="auto", source_type="asset",
-                       source_id=str(a.id), event_type=f"dep:{month:%Y-%m}", user=user, memo=f"{a.name} — {month:%Y-%m}",
+                       source_id=str(a.id), event_type=event if n == 0 else f"{event}#{n + 1}", user=user, memo=f"{a.name} — {month:%Y-%m}",
                        lines=[Line("DEPRECIATION_EXPENSE", debit=amount), Line("ACCUMULATED_DEPRECIATION", credit=amount)])
             posted += 1
             total += amount
-        except DuplicatePosting:
-            skipped += 1
     return {"month": f"{month:%Y-%m}", "posted": posted, "already_posted": skipped, "total": str(total)}
 
 
@@ -183,13 +231,21 @@ def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, refe
     return s
 
 
+def cancel_settlement(settlement: ClearingSettlement, *, reason: str, user) -> ClearingSettlement:
+    with transaction.atomic():
+        s = ClearingSettlement.objects.select_for_update().get(id=settlement.id)
+        _take_back("settlement", s, reason, user)
+        audit("settlement.cancelled", tenant_id=s.tenant_id, actor=user, obj=s, reason=reason)
+    return s
+
+
 def clearing_status(entity) -> list[dict]:
     """What is still in each clearing account: collected but not yet settled (or unexplained differences)."""
     out = []
     for channel, role in (("knet", "KNET_CLEARING"), ("gateway", "GATEWAY_CLEARING")):
         acc = resolve_role(entity.id, role)
         out.append({"channel": channel, "account": acc.code, "open_balance": str(balance_of(entity.id, acc)),
-                    "last_settlement": ClearingSettlement.objects.filter(legal_entity=entity, channel=channel)
+                    "last_settlement": ClearingSettlement.objects.filter(legal_entity=entity, channel=channel).exclude(id__in=cancelled("settlement", "settled"))
                     .values_list("settled_on", flat=True).first()})
     return out
 
@@ -324,17 +380,21 @@ def _closing_lines(fy):
 
 def closing_preview(fy: FiscalYear) -> dict:
     """What closing would post, without posting: each P&L account, and the profit (or loss) going to retained earnings."""
+    from apps.accounting.services.closing import checklist
     lines, net, preview = _closing_lines(fy)
-    return {"year": fy.name, "date": fy.end_date.isoformat(), "lines": preview, "result": str(-net),
-            "outcome": "profit" if net < 0 else "loss" if net > 0 else "nil", "closed": active_closing(fy) is not None,
+    return {"year": fy.name, "checks": checklist(fy.periods.order_by("-number").first()), "date": fy.end_date.isoformat(), "lines": preview, "result": str(-net),
+            "outcome": "profit" if net < 0 else "loss" if net > 0 else "nil", "closed": active_closing(fy) is not None, "ended": accounting_date() > fy.end_date,
             "open_periods": fy.periods.filter(status="open").count()}
 
 
-def close_year(fy: FiscalYear, user, *, period_checks=()) -> JournalEntry:
+def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
     """Move the year's revenue and expense balances to retained earnings on the last day, then close every period of
     the year in the same transaction — so nothing can be posted into a closed year afterwards. Reopening the year
     reverses the closing entry (reopen_year)."""
+    from apps.accounting.services.integrity import check_books
     from apps.accounting.services.ledger import close_period
+    if accounting_date() <= fy.end_date:   # closed early, every sale left in the year would be refused
+        raise DomainError(code="year_not_ended", details={"end": fy.end_date.isoformat()})
     with transaction.atomic():
         FiscalYear.objects.select_for_update().get(id=fy.id)
         if active_closing(fy) is not None:
@@ -346,8 +406,9 @@ def close_year(fy: FiscalYear, user, *, period_checks=()) -> JournalEntry:
         je = post_entry(legal_entity_id=fy.legal_entity_id, entry_date=fy.end_date, kind="auto", source_type=CLOSING,
                         source_id=str(fy.id) if attempt == 0 else f"{fy.id}:{attempt + 1}", event_type="closing", user=user,
                         memo=f"Year-end closing {fy.name}", lines=lines)
+        books = check_books(fy.legal_entity)
         for p in fy.periods.filter(status="open").order_by("number"):
-            close_period(p, user, pending_checks=list(period_checks))   # a blocked period undoes the whole close
+            close_period(p, user, reason=reason, books=books)   # a blocked period undoes the whole close
     audit("fiscal_year.closed", tenant_id=fy.tenant_id, actor=user, obj=fy, data={"entry": je.number, "result": str(-net)})
     return je
 
@@ -355,7 +416,6 @@ def close_year(fy: FiscalYear, user, *, period_checks=()) -> JournalEntry:
 def reopen_year(fy: FiscalYear, user, reason: str) -> JournalEntry:
     """Undo a year-end close: reopen the last period and reverse the closing entry (kept, with its reversal). Late
     entries can then be posted and the year closed again from fresh balances."""
-    from apps.accounting.services.posting import reverse_entry
     if not reason.strip():
         raise DomainError(code="reason_required")
     with transaction.atomic():
@@ -365,7 +425,7 @@ def reopen_year(fy: FiscalYear, user, reason: str) -> JournalEntry:
             raise DomainError(code="year_not_closed")
         last = fy.periods.order_by("-number").first()
         FiscalPeriod.objects.filter(id=last.id).update(status=FiscalPeriod.Status.OPEN, closed_at=None, closed_by=None)
-        rev = reverse_entry(je, on=fy.end_date, user=user, reason=reason)
+        rev = reverse_entry(je, on=fy.end_date, user=user, reason=reason, by_source=True)
     audit("fiscal_year.reopened", tenant_id=fy.tenant_id, actor=user, obj=fy, reason=reason, data={"reversed": je.number})
     return rev
 

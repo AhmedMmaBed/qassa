@@ -88,7 +88,7 @@ def test_closed_period_rejects_posting_and_reopen_requires_reason(ctx):
     t, e, _ = ctx
     owner = t.memberships.first().user
     period = FiscalPeriod.objects.get(legal_entity=e, start_date__lte=TODAY, end_date__gte=TODAY)
-    close_period(period, owner)
+    close_period(period, owner, reason="closed before the month ends")
     with pytest.raises(DomainError) as ei:
         post_entry(legal_entity_id=e.id, entry_date=TODAY,
                    lines=[Line(acc(e, "CASH_DRAWER"), debit="1"), Line(acc(e, "SERVICE_REVENUE"), credit="1")])

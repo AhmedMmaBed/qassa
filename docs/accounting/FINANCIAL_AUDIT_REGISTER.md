@@ -3,8 +3,8 @@
 Base: `main` @ `c2a8a7b` (PR #14 merged). Branch: `fix/accounting-financial-integrity`. Date: 2026-12-23.
 Run on local databases with synthetic data only. This review does not replace approval by an accountant licensed in Kuwait.
 
-The brief for this work arrived cut off in section 7 ("Handle package expiry according to"). Sections 1–6 and the complete part of
-decision 01 are covered here. Later decisions are not.
+**Update, second stage** (`fix/accounting-periods-and-corrections`): the rest of the brief arrived. O-02, O-03 and O-08 are corrected and
+63 of the 77 scenarios pass. Section 3 marks them. The state of every decision is in `ACCOUNTING_DECISIONS.md`.
 
 ## 1. Independent check of the December review
 
@@ -55,22 +55,23 @@ entries: every entry and line stayed identical.
 
 ## 3. Open findings
 
-Nothing here is changed. "Policy" needs the owner, and the accountant where marked (A).
+Rows marked ✅ are corrected; the others are not changed. "Policy" needs the owner, and the accountant where marked (A).
 
 | # | Severity | Finding (scenario) | Impact | Proposed correction | Acceptance test |
 |---|---|---|---|---|---|
 | O-01 | High | Online refund: a 5xx answer without a body is recorded as failed (`payments/services/klickpay.py::refund`), so it can be sent again. A timeout leaves it "requested" with no reference to match the webhook. Found by reading, not run | A customer could be refunded twice. No production gateway URL is set yet | Treat an unknown answer as unknown and ask the gateway before retrying. Needs KlickPay's status call. **Before going live with online refunds** | 502 after a refund was taken → no second refund |
-| O-02 | High | A fiscal year can be closed before it ends (G08) | Every sale is refused afterwards. The year can be reopened | Policy: refuse until the last day has passed | Closing in June is refused |
-| O-03 | High | An invoice's automatic entry can be reversed from the journal screen (E10) | Receivables and sales disagree with the invoice by its amount | Policy: refuse for documents; correct by credit note | Reversal refused, credit note accepted |
+| O-02 | High | ✅ Corrected. A fiscal year could be closed before it ends (G08) | Every sale was refused afterwards | `finance.close_year` refuses until the last day has passed | `test_a_year_cannot_be_closed_before…` |
+| O-03 | High | ✅ Corrected. An invoice's automatic entry could be reversed from the journal screen (E10) | Receivables and sales disagreed with the invoice | `posting.reverse_entry` refuses every entry made by a document. Expenses, assets and settlements have their own cancellation | `test_entries_made_by_documents…`, `test_cancel…` |
 | O-04 | High | Drawer cash cannot be recorded as banked (P08) | False shortage of the amount banked | Policy: a "cash to bank" document | Drawer and ledger both fall by the amount |
 | O-05 | Medium | Offline cash sale arriving after its drawer closed with an approved overage (P06) | Cash counted twice | Policy: offset the overage | Cash account equals the cash counted |
 | O-06 | Medium | Asset bought on credit cannot be paid and is not in the payables report (E05) | Debt stays open for ever | Policy: supplier bill for assets | Payable goes to zero on payment |
 | O-07 | Medium | Opening float has no entry, and a lower float needs no explanation (P03, P04) | Cash account differs from the drawer by the float | Policy (A) | Cash account equals the drawer |
-| O-08 | Medium | Month closes without depreciation and without a warning (G03) | Profit overstated by the month's depreciation | Policy: warn | Warning shown |
+| O-08 | Medium | ✅ Corrected. Month closed without depreciation and without a warning (G03) | Profit overstated by the month's depreciation | Closing checklist; a written reason is needed (`FINANCIAL_CLOSING.md`) | `test_missing_depreciation_needs_a_reason…` |
 | O-09 | Medium | A package visit cannot be returned (R08); used packages cannot be cancelled or partly refunded | Handled outside the system | Policy (A): decision 01 asks for it, its rules were cut off | Pending the rules |
-| O-10 | Medium | Expired packages stay a liability | Liability overstated, revenue late | Policy (A): decision 01, cut off | Pending the rules |
+| O-10 | Medium | Expired packages stay a liability. This is the decided treatment until the accountant approves another | Shown on its own line in the deferred revenue report | Accountant (A) | `test_deferred_revenue_moves…` |
 | O-11 | Medium | A package holds one service only (`PackagePlan.service`), so mixed packages are not possible | Missing feature, no wrong figure | Needs the allocation rule | Pending the rules |
 | O-12 | Medium | Two legal entities in one company: invoice numbers collide (B03), packages and commissions cross entities (B04, B05) | Second entity cannot sell. Not reachable from the screens today | Fix before offering several entities | B03–B05 pass |
+| O-14 | Medium | No way to correct a wrong supplier payment, commission payout, tip payout or approved drawer difference. Reversing their entries from the journal screen used to be possible and left the document wrong; it is now refused | Needs a manual entry by the accountant | A reversal on each document, with the treasury work | Balance and ledger both return |
 | O-13 | Low | Average cost rounding leaves fils in the stock account (C08, W1–W4) | 0.001–0.009 in these cases | Value each stock level from its moves, so an empty shelf is worth zero. Coordinate with the retail branch's stock changes | Zero quantity gives a zero account |
 
 ## 4. How to check a company's books
@@ -79,7 +80,7 @@ Nothing here is changed. "Policy" needs the owner, and the accountant where mark
 read-only transaction. It ends with exit code 1 if anything differs. On the synthetic scenario data it reported only the open findings
 O-03, O-12 and O-13, and no document without an entry. **It has not been run on real companies**; that is the owner's decision.
 
-It does not check the drawer cash (O-04, O-05, O-07), the bank, or deposits held for bookings.
+Since the second stage it also checks booking deposits. It does not check the drawer cash (O-04, O-05, O-07) or the bank.
 
 ## 5. Notes for Qassa Retail
 
