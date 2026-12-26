@@ -16,7 +16,7 @@ Code: `apps/inventory/services/stock.py`. Method: weighted average, per product 
 
 ## Differences from before this change
 
-Migration `inventory/0005` starts each level at what its card showed (quantity × average). It changes no entry, movement or average.
+Migration `inventory/0005` starts each level at what its card showed (quantity × average). It changes no entry, movement or average, except that an average below zero (left by a large supplier's discount) becomes zero.
 A difference of a few fils that a company already had stays, and `check_books` and the closing checklist keep showing it. The stock
 account takes no manual entries, so clearing it needs a one-off correction document. **Not built: the owner decides.**
 
