@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from apps.accounting.models import Account
 from apps.accounting.services.finance import record_expense
 from apps.audit.models import AuditLog
-from apps.core.dates import business_date
+from apps.core.dates import accounting_date, business_date
 from apps.core.errors import DomainError
 from apps.customers.models import Customer
 from apps.features.models import Feature, TenantFeature, TenantLimit
@@ -75,7 +75,7 @@ def test_two_registers_have_two_drawers_and_never_mix(shop):
     assert code(c.post(API + "pos/checkout", body(branch, lines, "3"), HTTP_X_REGISTER="999999")) in {"register_unknown", "no_open_session"}
     set_register(a)
     acc = Account.objects.filter(type="expense", is_postable=True, is_control=False).first()
-    record_expense(entity=branch.legal_entity, branch=branch, amount=D("2"), paid_from="cash", description="ماء", reference="", user=owner, account=acc, expense_date=business_date())
+    record_expense(entity=branch.legal_entity, branch=branch, amount=D("2"), paid_from="cash", description="ماء", reference="", user=owner, account=acc, expense_date=accounting_date())
     assert sales.expected_cash(sa) == D("8") and sales.expected_cash(sb) == D("13")
     assert code(c.patch(API + f"pos/registers/{a}", {"is_active": False})) == "register_has_open_session"
     assert code(c.post(API + "pos/registers", {"branch_id": branch.id, "name": "كاشير 1"})) == "name_exists"

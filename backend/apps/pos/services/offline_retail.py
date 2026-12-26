@@ -11,6 +11,7 @@ from decimal import ROUND_CEILING, Decimal
 
 from django.db.models import F, Q
 
+from apps.core.dates import accounting_date
 from apps.core.money import money, qty_text
 from apps.features.services.resolve import resolve
 from apps.inventory.services import pricing
@@ -114,7 +115,7 @@ def bundle(branch, today) -> dict:
             "codes": codes.get(p.id, []), "prices": prices,
             **({"group_prices": for_group} if for_group else {}), **({"serial": True} if serial else {}), **({"restricted": True} if held.get(p.id, set()) & set(barred) else {})})
     offers, later = _offers(branch, today) if "promotions" in on else ([], [])
-    taxer = tax.taxer(branch.legal_entity_id, today)
+    taxer = tax.taxer(branch.legal_entity_id, accounting_date())      # by the calendar day, as in a sale made online
     return {"products": products,
             "categories": [{"id": c.id, "parent": c.parent_id, "name_ar": c.name_ar, "name_en": c.name_en} for c in ProductCategory.objects.filter(is_active=True)],
             "scales": [{"prefix": f.prefix, "item": f.item_digits, "value": f.value_digits, "decimals": f.value_decimals, "holds": f.holds}

@@ -107,7 +107,7 @@ class NginxTest(unittest.TestCase):
 
     # ---- public site ----
     def test_public_pages_are_complete_without_javascript(self):
-        self.assertEqual(len(PAGES), 12)
+        self.assertEqual(len(PAGES), 20)
         seen = {}
         for path in PAGES:
             with self.subTest(path):
@@ -132,7 +132,7 @@ class NginxTest(unittest.TestCase):
                 ar, en = (re.search(f'hrefLang="{x}" href="https://kuw1.com(.*?)"', body, re.I)[1] for x in ("ar", "en"))
                 self.assertIn(path, (ar, en))
                 self.assertIn(f'href="https://kuw1.com{path}"', self.get(en if path == ar else ar)[2])
-        self.assertEqual(len(set(seen.values())), 12)
+        self.assertEqual(len(set(seen.values())), 20)
 
     def test_structured_data_is_valid_and_matches_the_page(self):
         import html

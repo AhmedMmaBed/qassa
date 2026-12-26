@@ -1,4 +1,5 @@
 import { here, link } from './base'
+import { setShopWords } from './i18n/words'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -193,6 +194,7 @@ function TenantPicker() {
 export default function App() {
   const { t } = useTranslation()
   const { me, loading, membership, can } = useAuth()
+  setShopWords(membership?.tenant_business_type === 'retail')
   if (loading) return <div className="center muted">{t('common.loading')}</div>
   if (here() === '/set-password') return <SetPassword />
   if (here().startsWith('/rate/')) return <Rate />

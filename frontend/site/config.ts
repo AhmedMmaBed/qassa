@@ -5,7 +5,9 @@ export const BLOG_LIVE: boolean = true
 export const BLOG = { ar: '/blog', en: '/blog/en' }
 
 export type Lang = 'ar' | 'en'
-export const SLUGS = ['barber-pos', 'ladies-salon-pos', 'kids-salon-pos', 'salon-booking', 'salon-commissions'] as const
+export const SHOPS = ['retail-pos', 'grocery-pos', 'clothing-store-pos', 'electronics-store-pos'] as const
+export const SALONS = ['barber-pos', 'ladies-salon-pos', 'kids-salon-pos', 'salon-booking', 'salon-commissions'] as const
+export const SLUGS = [...SHOPS, ...SALONS] as const
 export type Slug = (typeof SLUGS)[number]
 /** '' is the home page. Arabic at the root, English under /en. */
 export const pathOf = (lang: Lang, slug: Slug | '' = '') => (lang === 'en' ? `/en${slug && `/${slug}`}` : `/${slug}`)

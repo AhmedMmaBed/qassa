@@ -234,7 +234,7 @@ class PublicProgramView(PublicView):
     @extend_schema(responses=dict)
     def get(self, request, merchant_slug, program_slug):
         tenant, program = _resolve_public_program(request, merchant_slug, program_slug)
-        return Response({"merchant": tenant.name, "merchant_slug": tenant.slug, "program_slug": program.slug,
+        return Response({"merchant": tenant.name, "retail": tenant.default_business_type == "retail", "merchant_slug": tenant.slug, "program_slug": program.slug,
                          "kind": program.kind, "name_ar": program.name_ar, "name_en": program.name_en,
                          "branding": program.branding, "rules_public": _public_rules(program)})
 
@@ -328,7 +328,7 @@ class PublicCardView(PublicView):
         with tenant_context(m.tenant_id):
             recent = [{"type": e.entry_type, "points": e.points_delta, "stamps": e.stamps_delta, "at": e.created_at}
                       for e in m.ledger.filter(entry_type__in=["earn", "redeem", "welcome_bonus", "birthday_bonus"]).order_by("-id")[:10]]
-        return Response({"merchant": m.tenant.name, "program": m.program.name_ar, "name_en": m.program.name_en,
+        return Response({"merchant": m.tenant.name, "retail": m.tenant.default_business_type == "retail", "program": m.program.name_ar, "name_en": m.program.name_en,
                          "rules_public": _public_rules(m.program), "kind": m.program.kind, "branding": m.program.branding,
                          "number": m.number, "status": m.status, "points_balance": m.points_balance,
                          "stamps_balance": m.stamps_balance, "tier": m.tier, "recent": recent})

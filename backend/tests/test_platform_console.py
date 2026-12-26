@@ -79,6 +79,14 @@ def test_public_lead_honeypot_and_platform_follow_up(db):
                        format="json").json()["phone"] == "96555512345"   # contact data is read-only
 
 
+def test_a_shop_can_ask_for_a_trial(db):
+    from rest_framework.test import APIClient
+    body = {"salon_name": "بقالة", "contact_name": "سالم", "phone": "55512345"}
+    for sent, kept in (("retail", "retail"), ("men", "men"), ("pharmacy", "kids")):
+        assert APIClient().post("/api/v1/public/leads", {**body, "business_type": sent}, format="json").status_code == 201, sent
+        assert Lead.objects.latest("id").business_type == kept
+
+
 def test_lead_keeps_where_it_came_from(db):
     from rest_framework.test import APIClient
     c, staff = APIClient(), client_for(_staff())

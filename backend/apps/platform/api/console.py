@@ -289,7 +289,7 @@ class PublicLeadView(APIView):
         if v.pop("website", ""):
             return Response({"ok": True}, status=status.HTTP_201_CREATED)   # silently drop bots
         v["phone"] = normalize(v["phone"])
-        if v.get("business_type") not in ("kids", "men", "women"):
+        if v.get("business_type") not in ("kids", "men", "women", "retail"):
             v["business_type"] = "kids"
         Lead.objects.create(ip=request.META.get("REMOTE_ADDR"), **v)
         return Response({"ok": True}, status=status.HTTP_201_CREATED)

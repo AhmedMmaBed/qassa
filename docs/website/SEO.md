@@ -52,8 +52,20 @@
 | السعر المفتوح والسعر بتاريخ والصور | `catalog/models.py` |
 | ملفات الأطفال وملاحظاتهم واستيراد Excel | `customers/models.py`، `customers/services/importer.py` |
 | الأقساط، المخزون، المشتريات | `pos/services/installments.py`، `inventory/models.py` |
+| **المحلات:** مسح الباركود، ملصق الميزان، الوحدات والأسعار | `inventory/services/barcodes.py`، `units.py`، `pricing.py` |
+| تعليق الفاتورة، الاستبدال، عروض الأسعار، البحث عن فاتورة | `pos/api/retail.py`، `pos/services/quotations.py`، `pos/api/views.py` |
+| إيصال الهدية، المقاسات والألوان | `frontend/src/pages/Invoices.tsx`، `inventory/services/products.py` |
+| طلبات الشراء والموردين، الجرد، التحويلات | `inventory/services/procurement.py`، `payables.py`، `counts.py`، `transfers.py` |
+| التشغيلات والصلاحية، الأرقام التسلسلية وIMEI، الضمان | `inventory/services/tracked.py`، `stock.py`، `warranty.py` |
+| العروض، كروت الهدايا، رصيد الزبون، البيع الآجل | `loyalty/services/promotions.py`، `pos/services/gift_cards.py`، `store_credit.py`، `receivables.py` |
+| تنبيهات النقص والانتهاء والراكد | `reporting/insights.py` |
+| منع الكاش أو تحديد مبلغه | `features/services/cash.py` |
+| البيع من غير إنترنت للمحلات وحدوده | `pos/services/offline_retail.py`، `docs/retail/OFFLINE_ARCHITECTURE.md` |
+| الاستيراد من إكسل، والأقسام الجاهزة لكل نشاط | `imports/services/jobs.py`، `features/services/provision.py` |
 
-مش مذكور عن قصد: الزيارة المنزلية (علامة على الخدمة بس)، وعربون الحجز أونلاين (محتاج تفعيل بوابة الدفع)، وتوسعة المتاجر.
+صفحات المحلات (`frontend/site/shops.ts`) بتوصف مزايا موجودة على فرع المحلات بس، فما تتنشرش قبله.
+
+مش مذكور عن قصد: الزيارة المنزلية (علامة على الخدمة بس)، وعربون الحجز أونلاين (محتاج تفعيل بوابة الدفع)، والصيدليات، والمتجر الإلكتروني والتوصيل، وموديلات أجهزة بعينها (لسه ما اتجربتش).
 
 ## 4. خطوات المالك
 

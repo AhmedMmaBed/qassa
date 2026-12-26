@@ -14,13 +14,27 @@
   "cashRule": {
     "title": "Cash by activity",
     "help": "These rules are drafts and switched off. Turn each on once your lawyer agrees. When a branch is under several, the strictest counts.",
-    "add": "New rule", "who": "Applies to", "what": "Rule", "from": "From", "buying": "Covers what the shop buys in cash",
-    "mode": { "none": "No cash", "whole": "Above {{amount}} the whole sale takes no cash", "part": "At most {{amount}} in cash, the rest electronic", "open": "No limit" },
-    "pick": { "none": "No cash", "whole": "Above the amount: no cash for the whole sale", "part": "Cash up to the amount, the rest electronic", "open": "No limit" }
+    "add": "New rule",
+    "who": "Applies to",
+    "what": "Rule",
+    "from": "From",
+    "buying": "Covers what the shop buys in cash",
+    "mode": {
+      "none": "No cash",
+      "whole": "Above {{amount}} the whole sale takes no cash",
+      "part": "At most {{amount}} in cash, the rest electronic",
+      "open": "No limit"
+    },
+    "pick": {
+      "none": "No cash",
+      "whole": "Above the amount: no cash for the whole sale",
+      "part": "Cash up to the amount, the rest electronic",
+      "open": "No limit"
+    }
   },
   "app": {
     "name": "Qassa POS",
-    "tagline": "Salon system — kids, men, women"
+    "tagline": "For shops and salons"
   },
   "common": {
     "loading": "Loading…",
@@ -1579,15 +1593,15 @@
     "officerHelp": "Receives the salons’ document links from the Online payments screen."
   },
   "site": {
-    "tag": "Salon system",
+    "tag": "For shops and salons",
     "features": "Features",
     "blog": "Blog",
     "prices": "Pricing",
     "login": "Sign in",
     "cta": "Request a free trial",
     "eyebrow": "Try it free for {{n}} days — no card",
-    "headline": "All your salons in one place — from the till to the reports",
-    "sub": "Fast POS, bookings and queue, loyalty, stock and accounting for kids, men's and women's salons in Kuwait.",
+    "headline": "All your branches in one place — from the till to the reports",
+    "sub": "For shops and salons in Kuwait: barcode checkout, stock and purchases, bookings and queue, loyalty and accounting.",
     "seePrices": "See pricing",
     "mockLabel": "Illustrative sales panel",
     "mockTitle": "Today's sales — all branches",
@@ -1595,33 +1609,33 @@
     "mockB1": "Hawalli",
     "mockB2": "Salmiya",
     "mockB3": "Jahra",
-    "featTitle": "Everything a salon needs",
-    "featSub": "Built for salons, not a generic POS",
+    "featTitle": "Everything your business needs",
+    "featSub": "Tools for shops and tools for salons. You only see what fits your business",
     "f0": {
       "t": "Fast checkout",
-      "d": "One-tap sales, coupons and points, printed or WhatsApp receipt"
+      "d": "Sales by barcode or one tap, coupons and points, printed or WhatsApp receipt"
     },
     "f1": {
-      "t": "Online booking",
-      "d": "Customers book in the salon's app; bookings land in the branch queue"
+      "t": "Stock and purchases",
+      "d": "How much of each product every branch has, purchase orders, counts and low-stock alerts"
     },
     "f2": {
-      "t": "Packages & loyalty",
-      "d": "Session packages, points and coupons with limits"
+      "t": "Online booking for salons",
+      "d": "Customers book in the salon’s app; bookings land in the branch queue"
     },
     "f3": {
+      "t": "Loyalty and packages",
+      "d": "Points and stamp cards, and session packages for salons"
+    },
+    "f4": {
+      "t": "Offers and gift cards",
+      "d": "Discounts that apply themselves on time, and cards with a balance to spend over several visits"
+    },
+    "f5": {
       "t": "Multiple branches",
       "d": "Each branch on its own books; the owner sees everything"
     },
-    "f4": {
-      "t": "WhatsApp",
-      "d": "Customer login codes, invoices and reminders"
-    },
-    "f5": {
-      "t": "Commissions & accounting",
-      "d": "Staff commissions, cash drawer close, automatic journal entries"
-    },
-    "bizTitle": "One system — three salon types",
+    "bizTitle": "Choose your business",
     "bizSub": "Pick your business type; colours and services follow",
     "bizOf": "{{b}} salons",
     "biz": {
@@ -1646,24 +1660,39 @@
     "waText": "Hello, I'd like to know more about Qassa POS",
     "wa": "WhatsApp",
     "q0": "Can I move my data from another system?",
-    "a0": "Yes — send us an Excel file of customers and services and we import it.",
+    "a0": "Yes. Send us an Excel file of customers and products or services and we import it.",
     "q1": "Do I need special hardware?",
-    "a1": "No — any tablet or laptop works. A thermal printer is optional.",
+    "a1": "No. Any tablet or laptop works. A barcode scanner and a thermal printer are optional.",
     "q2": "What if I want to cancel?",
     "a2": "Cancel any time; your data is kept and you can request a copy.",
     "q3": "How do I pay?",
     "a3": "A monthly invoice in KWD, paid by bank transfer or KNET.",
-    "salon": "Salon / company name",
+    "salon": "Shop or salon name",
     "you": "Your name",
     "mobile": "Mobile",
-    "type": "Salon type",
+    "type": "Business type",
     "city": "Area",
     "notSure": "Not sure",
     "message": "Anything to add?",
     "send": "Send request",
     "privacy": "Your details are used to contact you. We also save the page and site you came from.",
     "sentTitle": "We got your request",
-    "sentSub": "Our team will call you soon on the number you gave."
+    "sentSub": "Our team will call you soon on the number you gave.",
+    "f6": {
+      "t": "WhatsApp",
+      "d": "Customer login codes, invoices and reminders"
+    },
+    "f7": {
+      "t": "Accounting and commissions",
+      "d": "Automatic journal entries, cash drawer close and staff commissions"
+    },
+    "pickType": "Choose",
+    "types": {
+      "retail": "Shop or store",
+      "kids": "Kids’ salon",
+      "men": "Barbershop",
+      "women": "Ladies’ salon"
+    }
   },
   "fin": {
     "expSub": "Operating expenses: paid now or accrued",
@@ -2143,7 +2172,7 @@
     "google": "Review us on Google"
   },
   "calc": {
-    "title": "What do no-shows cost you?",
+    "title": "For salons: what do no-shows cost you?",
     "sub": "Put in your salon’s numbers.",
     "noShows": "Customers who book and don’t come (per week)",
     "ticket": "Average invoice (KWD)",
@@ -2549,7 +2578,13 @@
     "site": "Kind of place",
     "siteHelp": "The cash limit differs if the branch is in one of these places. The platform marks a co-operative or parallel market after seeing its licence.",
     "coopBranches": "Branches in a co-operative or parallel market (after seeing the licence)",
-    "sites": { "shop": "Ordinary shop", "kiosk": "Kiosk or booth", "exhibition": "Exhibition", "coop": "Co-operative or parallel market", "market": "Popular or consumer market" },
+    "sites": {
+      "shop": "Ordinary shop",
+      "kiosk": "Kiosk or booth",
+      "exhibition": "Exhibition",
+      "coop": "Co-operative or parallel market",
+      "market": "Popular or consumer market"
+    },
     "posMode": "Till layout",
     "mode": {
       "salon": "Salon",
