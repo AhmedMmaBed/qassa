@@ -66,6 +66,7 @@
   "nav": {
     "org": "Company & branches",
     "journal": "Journal entry",
+    "payables": "Supplier debts",
     "trialBalance": "Trial balance",
     "setup": "Setup",
     "accounting": "Accounting",
@@ -988,7 +989,9 @@
       "d90": "90d+",
       "total": "Owed",
       "grand": "Total owed",
-      "overdue": "{n}d overdue"
+      "overdue": "{{n}} days late",
+      "sub": "What is owed to suppliers, by how late it is. Open a supplier for its bills.",
+      "of": "of {{v}}"
     }
   },
   "mkt": {

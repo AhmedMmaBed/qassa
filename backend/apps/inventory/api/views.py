@@ -284,12 +284,12 @@ class AdjustView(TenantAPIView):
 
 class PayablesView(TenantAPIView):
     """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open bill is.
-    All branches together, so recording purchases at one till is not enough."""
+    All the member's branches together, so recording purchases at one till is not enough."""
     required_permissions = {"GET": "report.view.cost_profit"}
 
     @extend_schema(responses=dict)
     def get(self, request):
-        return Response(purchasing.payables())
+        return Response(purchasing.payables(branch_ids=request.membership.branch_ids()))
 
 
 class MovesView(TenantAPIView):

@@ -64,7 +64,7 @@ def test_finance_manager_sees_and_approves_a_drawer_difference(salon):  # noqa: 
     r = fm.post(f"/api/v1/pos/sessions/{sid}/approve")
     assert r.status_code == 200 and r.json()["variance_status"] == "approved"
     acc = client_for(add_member(s["t"], "acc.drawer@test.dev", "accountant"), s["t"])
-    assert acc.get(f"/api/v1/pos/sessions?branch_id={haw}").status_code == 403
+    assert acc.get(f"/api/v1/pos/sessions?branch_id={haw}").status_code == 200   # reads it, does not approve it
     assert acc.post(f"/api/v1/pos/sessions/{sid}/approve").status_code == 403
     # a finance manager of another branch sees nothing here
     other = client_for(add_member(s["t"], "fm.other@test.dev", "finance_manager", branch=s["b"]["SAL"]), s["t"])
