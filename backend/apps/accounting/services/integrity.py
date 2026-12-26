@@ -49,8 +49,7 @@ def _control_accounts(entity, single_entity):
     yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
                            - _sum(pay.filter(direction="in")) + _sum(pay.filter(direction="out")))
     for kind, role in (("retail", "INVENTORY_RETAIL"), ("supply", "INVENTORY_SUPPLIES")):
-        yield role, money(sum((q * c for q, c in StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind)
-                               .values_list("qty", "avg_cost")), ZERO))
+        yield role, _sum(StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind), "value")
     yield "AP_SUPPLIERS", -(_sum(SupplierBill.objects.filter(receipt__branch__legal_entity=entity))
                             - _sum(SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity))
                             + _sum(FixedAsset.objects.filter(legal_entity=entity, paid_from="payable").exclude(id__in=cancelled("asset", "acquired")), "cost"))

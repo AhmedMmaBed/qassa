@@ -32,6 +32,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — reports for any dates
 - Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
+- The stock account now equals the value of the shelves to the fils, and a finished product leaves nothing in it. Returned products go back at exactly the cost they left with.
 - A year can no longer be closed before its last day (it stopped all sales). The next year opens by itself a month ahead.
 - An entry made by an invoice, payment or other document can no longer be reversed from the journal screen. Expenses, assets and KNET/gateway settlements entered by mistake are cancelled on their own screen.
 - Closing a month or a year shows a checklist first: some findings block it, others need a written reason. The month's figures are frozen with it.

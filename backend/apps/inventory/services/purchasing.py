@@ -46,7 +46,7 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
                                           received_on=today, total=money(total), notes=notes, created_by=user)
         for p, qty, cost, line_total in planned:
             GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total)
-            stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user)
+            stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, value=line_total, source=("inventory.grn", grn.id), user=user)
         if grn.total > 0:   # free goods (samples, bonus) are counted on the shelf at no value: nothing to post
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.grn", source_id=str(grn.id), event_type="goods.received", memo=f"{grn.number} {supplier.name}",
@@ -59,16 +59,18 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
 COST_ROLE = {Product.Kind.RETAIL: "COGS_PRODUCTS", Product.Kind.SUPPLY: "COST_OF_SERVICES_SUPPLIES"}
 
 
-def bill_difference_split(receipt: GoodsReceipt, diff: Decimal) -> list[dict]:
+def _bill_difference_split(receipt: GoodsReceipt, diff: Decimal) -> list[dict]:
     """Where a bill/receipt price difference goes (accountant's review): per receipt line in proportion to its value;
     the part matching what is still on the shelf goes to inventory (and its average cost), the part already sold or used
     to cost of sales / supplies consumed."""
     from apps.core.money import allocate
     from apps.inventory.models import StockLevel
-    lines = list(receipt.lines.select_related("product"))
+    lines = list(receipt.lines.select_related("product").order_by("id"))
     # goods received free and billed after all: shared by quantity, there is no value to go by
     weights = [ln.line_total if receipt.total > 0 else ln.qty for ln in lines]
-    levels = {lvl.product_id: lvl for lvl in StockLevel.objects.filter(branch_id=receipt.branch_id, product_id__in=[ln.product_id for ln in lines])}
+    levels = {lvl.product_id: lvl for lvl in StockLevel.objects.select_for_update().filter(
+        branch_id=receipt.branch_id, product_id__in=[ln.product_id for ln in lines]).order_by("product_id")}   # no sale in between
+    worth = {pid: lvl.value for pid, lvl in levels.items()}
     shelf = {pid: max(lvl.qty, Decimal("0")) for pid, lvl in levels.items()}   # the same product on two lines shares one shelf
     shares = allocate(diff, weights) if diff else [Decimal("0")] * len(lines)
     out = []
@@ -78,6 +80,9 @@ def bill_difference_split(receipt: GoodsReceipt, diff: Decimal) -> list[dict]:
         if lvl:
             shelf[ln.product_id] -= on_hand
         to_stock = money(share * on_hand / ln.qty) if ln.qty else Decimal("0")
+        to_stock = max(to_stock, -worth.get(ln.product_id, Decimal("0")))      # a discount never takes a shelf below nothing
+        if lvl:
+            worth[ln.product_id] += to_stock
         out.append({"product": ln.product, "level": lvl, "on_hand": on_hand, "to_stock": to_stock, "to_cost": money(share - to_stock)})
     return out
 
@@ -100,16 +105,14 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
                                            bill_date=bill_date or accounting_date(), due_date=due_date, created_by=user)
         br = receipt.branch_id
         lines = [Line("GRNI", debit=receipt.total, branch_id=br)] if receipt.total > 0 else []
-        for part in bill_difference_split(receipt, diff) if diff else []:
+        for part in _bill_difference_split(receipt, diff) if diff else []:
             kind = part["product"].kind
             for role, v in ((INV_ROLE[kind], part["to_stock"]), (COST_ROLE[kind], part["to_cost"])):
                 if v:
                     lines.append(Line(role, branch_id=br, description=f"price difference {part['product'].sku}",
                                       **({"debit": v} if v > 0 else {"credit": -v})))
-            if part["to_stock"] and part["level"] is not None and part["level"].qty > 0:   # keep the stock card = ledger
-                lvl = part["level"]
-                lvl.avg_cost = (lvl.qty * lvl.avg_cost + part["to_stock"]) / lvl.qty
-                lvl.save(update_fields=["avg_cost"])
+            if part["to_stock"]:   # keep the stock card = ledger; there is a share only where pieces are left
+                stock.revalue(part["level"], part["to_stock"])
         if amount > 0:
             lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=br))
         if lines:
