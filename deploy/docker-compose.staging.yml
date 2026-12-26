@@ -61,8 +61,8 @@ services:
       KLICKPAY_PRODUCTION_URL: ""                       # never call production KlickPay from staging
       QASSA_WHATSAPP_ADAPTER: ${QASSA_WHATSAPP_ADAPTER:-disabled}   # no real WhatsApp
       QASSA_OTP_ECHO: "1"                               # staging only: OTP returned in the response for tests
-      SEED_PASSWORD: ${SEED_PASSWORD:-Seed-Pass-2026!}  # synthetic seed data on staging only
-      E2E_PASSWORD: ${E2E_PASSWORD:-E2e-Pass-2026!}     # synthetic test accounts on staging only
+      SEED_PASSWORD: ${SEED_PASSWORD:?a new long password; the address is public}  # synthetic companies
+      E2E_PASSWORD: ${E2E_PASSWORD:?a new long password}     # synthetic test accounts
       COOLIFY_API_URL: ""
       COOLIFY_API_TOKEN: ""
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }

@@ -41,3 +41,13 @@ The live database is far smaller, but its server is slower too: measure on a cop
 | After release, before any shop used a retail feature | deploy the previous version after migrating back (`migrate <app> <last number on main>` for each app) |
 | After a shop sold by weight, used batches or a new document | going back would lose real documents. Switch the feature off for everyone and fix forward |
 | Data is damaged | restore the backup to a new database, compare, then switch over. Never over the live one |
+
+## Rehearsal on a copy of the real data
+`scripts/rehearse_upgrade.sh <live db container> <live backend container> [branch]`, run on the server. It only reads the live database
+(`pg_dump`), upgrades a copy on a network with no way out, compares every table's rows, the ledger, invoices, payments, triggers and
+`check_books` before and after, and deletes the copy at the end. Real data never leaves the server and is never put on a public address.
+Tried with made-up data: a clean upgrade passes with the source unchanged, one extra row is reported, a failed upgrade stops and cleans up.
+Building the image from the branch happens on the server and was not tried from the development container.
+
+The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. Its passwords have no defaults any more,
+and it shows login codes on screen, which is one more reason never to load real customers there.
