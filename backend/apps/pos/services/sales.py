@@ -375,7 +375,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
             floor = pricing.base_unit_floor(p, factor)
             planned.append(dict(kind="product", product=p, name_ar=p.name_ar, name_en=p.name_en, price=price, ln=ln, disc=disc, needs=needs, floor=floor,
                                 factor=factor, unit_name=unit.unit.name_ar if unit else "", label=label,
-                                unit=unit, changed=changed, normal=quoted.amount or price, rule=rule))
+                                unit=unit, changed=changed, rule=rule))
             continue
         if ln.package_plan_id:
             plan = PackagePlan.objects.select_related("service__category").filter(id=ln.package_plan_id, is_active=True).first()
@@ -425,13 +425,13 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
             raise DomainError(code="service_has_no_price", details={"position": i, "service": svc.id})
         price = _offline_price(offline, ln, price, i)
         planned.append(dict(kind="service", service=svc, name_ar=svc.name_ar, name_en=svc.name_en, price=price, ln=ln, disc=disc))
+    goods.mark(planned, branch, today, offline)
     for p in planned:
         p["gross"] = money(p["price"] * p["ln"].qty)
         if p.get("label"):      # the scale printed the total: the rounding of the weight is not the cashier's discount
             p["promo"] = max(p["gross"] - p["label"], ZERO)
         if p["disc"] < 0 or p["disc"] > p["gross"]:
             raise DomainError(code="discount_invalid")
-    goods.mark(planned, branch, today, offline)
     return planned
 
 

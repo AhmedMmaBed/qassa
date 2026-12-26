@@ -384,6 +384,7 @@ const serverErrors = <String, List<String>>{
   "settlement_exists": ["سُجّلت تسوية بنفس المرجع لهذه الوسيلة", "A settlement with this reference is already recorded for this method"],
   "settlement_refunds_exceed": ["المبالغ المستردة المخصومة أكبر من المستحق لمزود الدفع.", "Deducted refunds exceed what is due to the provider."],
   "settlement_values_invalid": ["قيم التسوية غير صحيحة (يجب أن تكون الرسوم أقل من الإجمالي)", "Invalid settlement (fees must be below gross)"],
+  "site_by_platform": ["المنصة هي اللي بتحدد إن الفرع جمعية أو سوق موازٍ بعد الاطلاع على الترخيص. تواصل مع الدعم.", "The platform marks a branch as a co-operative or parallel market after seeing its licence. Contact support."],
   "sku_exists": ["رمز المنتج هذا موجود", "This SKU already exists"],
   "slot_taken": ["لدى الموظف حجز في الوقت نفسه", "The staff member is already booked at this time"],
   "slot_unavailable": ["هذا الموعد محجوز، اختر موعدًا آخر", "That time was just taken; pick another"],

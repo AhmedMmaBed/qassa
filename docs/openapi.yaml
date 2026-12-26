@@ -17331,6 +17331,11 @@ components:
             type: integer
             minimum: 0
             nullable: true
+        coop_branch:
+          type: integer
+        coop:
+          type: boolean
+          default: true
         reason:
           type: string
           maxLength: 300

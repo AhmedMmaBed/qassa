@@ -255,6 +255,7 @@
     "goods_not_here": "The law does not allow selling “{{product}}” here",
     "goods_no_discount": "The law does not allow a discount on “{{product}}”",
     "offline_restricted": "Age-restricted goods need the internet to be sold",
+    "site_by_platform": "The platform marks a branch as a co-operative or parallel market after seeing its licence. Contact support.",
     "cash_not_accepted": "Cash is not accepted here. Take the amount by KNET or another electronic method.",
     "cash_part_over_limit": "At most KWD {{limit}} of a sale in cash, the rest by KNET or another electronic method.",
     "cash_rule_target": "Choose one activity or one kind of place",
@@ -2421,7 +2422,8 @@
     "noActivity": "None (salon)",
     "industry": "Industry",
     "site": "Kind of place",
-    "siteHelp": "The cash limit differs if the branch is in one of these places.",
+    "siteHelp": "The cash limit differs if the branch is in one of these places. The platform marks a co-operative or parallel market after seeing its licence.",
+    "coopBranches": "Branches in a co-operative or parallel market (after seeing the licence)",
     "sites": { "shop": "Ordinary shop", "kiosk": "Kiosk or booth", "exhibition": "Exhibition", "coop": "Co-operative or parallel market", "market": "Popular or consumer market" },
     "posMode": "Till layout",
     "mode": {

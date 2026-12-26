@@ -78,7 +78,7 @@ export function BranchFeaturesDialog({ branch, onClose }: { branch: { id: number
     {q.data && <label className="field">{t('feat.posMode')}<select className="input" value={q.data.pos_mode} disabled={busy} onChange={(e) => save({ path, method: 'PATCH', body: { pos_mode: e.target.value } })}>
       {MODES.map((m) => <option key={m} value={m}>{t(`feat.mode.${m}`)}</option>)}</select></label>}
     {q.data && <label className="field">{t('feat.site')}<select className="input" value={q.data.site} disabled={busy} onChange={(e) => save({ path, method: 'PATCH', body: { site: e.target.value } })}>
-      <option value="">{t('feat.sites.shop')}</option>{SITES.map((s) => <option key={s} value={s}>{t(`feat.sites.${s}`)}</option>)}</select><span className="cap muted">{t('feat.siteHelp')}</span></label>}
+      <option value="">{t('feat.sites.shop')}</option>{SITES.map((s) => <option key={s} value={s} disabled={s === 'coop' && q.data.site !== 'coop'}>{t(`feat.sites.${s}`)}</option>)}</select><span className="cap muted">{t('feat.siteHelp')}</span></label>}
     <FeatureGroups features={rows} row={(f) => <label key={f.code} className="field" style={{ margin: '6px 0' }}><span className="small">{nameOf(f, i18n.language)}
       {!f.usable && f.reason !== 'off' && <span className="cap muted"> · {why(f.reason)}</span>}</span>
       <select className="input" value={f.own == null ? '' : f.own ? 'on' : 'off'} disabled={busy}
@@ -109,7 +109,7 @@ export function GoodsRulesCard() {
   return <div className="card"><div className="row sb"><h2>{t('goods.title')}</h2>
     <button type="button" className="btn sm" onClick={() => { reset(); setF({ goods: 'tobacco', min_age: 21, only_sites: [], not_sites: [], not_activities: [], no_offers: false, starts_on: '', is_active: false, note: '' }) }}><Icon name="plus" />{t('cashRule.add')}</button></div>
     <p className="small muted">{t('goods.help')}</p><ErrorText error={q.error ?? (f ? null : error)} />
-    <div className="list">{q.data?.map((r) => <div className="li" key={r.id}><span className="grow"><b>{t(`goods.${r.goods}`)}</b><span className="cap muted" style={{ display: 'block' }}>{says(r)} · {t('cashRule.from')} <bdi>{r.starts_on}</bdi></span></span>
+    <div className="list">{q.data?.map((r) => <div className="li" key={r.id}><span className="grow"><b>{t(`goods.${r.goods}`)}</b><span className="cap muted" style={{ display: 'block' }}>{says(r)} · {t('cashRule.from')} <bdi>{r.starts_on}</bdi>{r.note && <bdi style={{ display: 'block' }}>{r.note}</bdi>}</span></span>
       <button type="button" className="btn ghost sm" onClick={() => { reset(); setF(r) }}>{t('common.edit')}</button>
       <input type="checkbox" className="sw" aria-label={`${t(`goods.${r.goods}`)} ${r.starts_on}`} checked={r.is_active} disabled={busy} onChange={() => save({ path: `/platform/goods-rules/${r.id}`, method: 'PATCH', body: { is_active: !r.is_active } })} /></div>)}</div>
     <Dialog open={!!f} title={t('goods.title')} onClose={() => setF(null)} busy={busy} onSubmit={() => { const { id, ...body } = f!; save({ path: id ? `/platform/goods-rules/${id}` : '/platform/goods-rules', method: id ? 'PATCH' : 'POST', body }) }}>
@@ -135,7 +135,7 @@ export function CashRulesCard() {
   return <div className="card"><div className="row sb"><h2>{t('cashRule.title')}</h2>
     <button type="button" className="btn sm" onClick={() => { reset(); setF({ target: '', site: '', mode: 'none', amount: '', buying: false, starts_on: '', is_active: false, note: '' }) }}><Icon name="plus" />{t('cashRule.add')}</button></div>
     <p className="small muted">{t('cashRule.help')}</p><ErrorText error={q.error ?? (f ? null : error)} />
-    <div className="list">{q.data?.map((r) => <div className="li" key={r.id}><span className="grow"><b>{who(r)}</b><span className="cap muted" style={{ display: 'block' }}>{t(`cashRule.mode.${r.mode}`, { amount: formatKWD(r.amount, i18n.language as 'ar' | 'en') })} · {t('cashRule.from')} <bdi>{r.starts_on}</bdi></span></span>
+    <div className="list">{q.data?.map((r) => <div className="li" key={r.id}><span className="grow"><b>{who(r)}</b><span className="cap muted" style={{ display: 'block' }}>{t(`cashRule.mode.${r.mode}`, { amount: formatKWD(r.amount, i18n.language as 'ar' | 'en') })} · {t('cashRule.from')} <bdi>{r.starts_on}</bdi>{r.note && <bdi style={{ display: 'block' }}>{r.note}</bdi>}</span></span>
       <button type="button" className="btn ghost sm" onClick={() => { reset(); setF({ ...r, target: r.activity ?? `site:${r.site}` }) }}>{t('common.edit')}</button>
       <input type="checkbox" className="sw" aria-label={who(r)} checked={r.is_active} disabled={busy} onChange={() => save({ path: `/platform/cash-rules/${r.id}`, method: 'PATCH', body: { is_active: !r.is_active } })} /></div>)}</div>
     <Dialog open={!!f} title={t('cashRule.title')} onClose={() => setF(null)} busy={busy}
@@ -172,7 +172,7 @@ export function PlanFeaturesDialog({ plan, onClose }: { plan: Plan; onClose: () 
   </Dialog>
 }
 
-type TenantFeatures = { activity: Activity | null; pos_mode: string; features: State[]; limits: Limits; usage: Usage
+type TenantFeatures = { branches: { id: number; name_ar: string; name_en: string; coop: boolean }[]; activity: Activity | null; pos_mode: string; features: State[]; limits: Limits; usage: Usage
   grants: { feature: string; source: string; monthly_price: string; starts_at: string; expires_at: string | null; ended_at: string | null; note: string }[] }
 
 export function TenantFeaturesDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => void }) {
@@ -197,6 +197,7 @@ export function TenantFeaturesDialog({ tenant, onClose }: { tenant: TenantRow; o
     {d && <>
       <UsageStats usage={d.usage} />
       <label className="field">{t('platform.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <div className="field">{t('feat.coopBranches')}{d.branches.map((b) => <label className="chk" key={b.id}>{nameOf(b, lang)}<input type="checkbox" className="sw" checked={b.coop} disabled={noReason} onChange={() => patch({ coop_branch: b.id, coop: !b.coop })} /></label>)}</div>
       <div className="two">
         <label className="field">{t('feat.activity')}<select className="input" value={d.activity?.code ?? ''} disabled={noReason} onChange={(e) => e.target.value && patch({ activity: e.target.value })}>
           <option value="">{t('feat.noActivity')}</option>{acts.data?.filter((a) => a.is_active).map((a) => <option key={a.code} value={a.code}>{nameOf(a, lang)}</option>)}</select></label>

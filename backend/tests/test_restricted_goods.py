@@ -69,7 +69,7 @@ def test_where_it_may_be_sold(till):
     r = rule(not_sites=["kiosk"], not_activities=["grocery"])
     manage.set_branch(branch, actor=None, activity_code="grocery")
     assert sell(age_checked=True) == "goods_not_here"
-    manage.set_branch(branch, actor=None, site="coop")     # a co-operative runs a grocery
+    manage.set_branch(branch, actor=None, site="coop", platform=True)     # a co-operative runs a grocery
     assert isinstance(sell(age_checked=True), Invoice)
     manage.set_branch(branch, actor=None, site="kiosk", activity_code="supermarket")
     assert sell(age_checked=True) == "goods_not_here"
@@ -91,6 +91,43 @@ def test_no_discount_offer_or_points(till):
     inv = sell(p, other, age_checked=True, coupon_code="HALF", customer_id=cust.id, total=3)
     assert [x.discount for x in inv.lines.order_by("id")] == [D(0), D(1)]
     assert sum(PointsEntry.objects.filter(customer=cust, kind="earn").values_list("points", flat=True)) == 1
+
+
+def test_no_other_way_to_a_lower_price(till):
+    from apps.inventory.models import BundleItem, PriceList, PriceListItem, Product
+    from apps.pos.services import quotations
+    t, owner, branch, p, sell = till
+    m = Membership.objects.get(user=owner, tenant=t)
+    lst = PriceList.objects.create(name="Half")
+    PriceListItem.objects.create(price_list=lst, product=p, method="percent", value=D(50))
+    cart = lambda **kw: sales.CheckoutIn(branch=branch, lines=[sales.LineIn(product_id=p.id, qty=D(1))], **kw)   # noqa: E731
+    assert sales.quote(cart())["total"] == "1.000"
+    q = quotations.create(cart(), valid_days=5, customer_name="N", user=owner, membership=m)
+    box = Product.objects.create(sku="BOX", name_ar="b", type="bundle", sale_price=D("3"))
+    BundleItem.objects.create(bundle=box, component=p, qty=D(2))
+    rule(no_offers=True)
+    assert sales.quote(cart())["total"] == "2.000"          # the list is passed over
+    assert sell(age_checked=True).total == D(2)
+    with pytest.raises(DomainError) as e:
+        sales.quote(cart(quotation_id=q.id))
+    assert e.value.code == "goods_no_discount"
+    assert sell(box, age_checked=True, total=3) == "goods_no_discount"
+    box.sale_price = D(4)
+    box.save()
+    assert sell(box, age_checked=True, total=4).total == D(4)
+
+
+def test_only_the_platform_makes_a_branch_a_cooperative(till):
+    t, owner, branch, *_ = till
+    c, url = client_for(owner, t), f"{API}org/branches/{branch.id}/features"
+    assert code(c.patch(url, {"site": "coop"}, format="json")) == "site_by_platform"
+    ops = client_for(User.objects.create_user("ops2@goods.test", "Ops-Pass-2026!!", is_platform_staff=True), t)
+    mine = f"{API}platform/tenants/{t.id}/features"
+    assert c.patch(mine, {"coop_branch": branch.id, "reason": "x"}, format="json").status_code == 403
+    r = ops.patch(mine, {"coop_branch": branch.id, "reason": "licence seen"}, format="json")
+    assert r.status_code == 200 and [b["coop"] for b in r.json()["branches"] if b["id"] == branch.id] == [True]
+    assert c.patch(url, {"site": "coop"}, format="json").status_code == 200      # unchanged
+    assert c.patch(url, {"site": ""}, format="json").json()["site"] == ""
 
 
 def test_a_variant_and_a_bundle_follow_what_they_hold(till):

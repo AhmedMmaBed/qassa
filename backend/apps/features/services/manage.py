@@ -137,7 +137,7 @@ def set_tenant_limits(tenant, limits: dict, *, actor):
 
 
 @transaction.atomic
-def set_branch(branch, *, actor, activity_code=None, pos_mode=None, features: dict | None = None, site=None):
+def set_branch(branch, *, actor, activity_code=None, pos_mode=None, features: dict | None = None, site=None, platform=False):
     """Runs inside the company's context. features: {code: true | false | null (follow the company)}"""
     if activity_code is not None or pos_mode is not None or site is not None:
         p, _ = BranchProfile.objects.get_or_create(branch=branch)
@@ -146,6 +146,8 @@ def set_branch(branch, *, actor, activity_code=None, pos_mode=None, features: di
         if pos_mode is not None:
             p.pos_mode = pos_mode
         if site is not None:
+            if site == "coop" and p.site != "coop" and not platform:     # it lifts bans, so the licence is seen first
+                raise DomainError(code="site_by_platform")
             p.site = site
         p.save()
     for code, on in (features or {}).items():

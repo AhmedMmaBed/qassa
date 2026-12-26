@@ -15,7 +15,8 @@ from apps.features.services import cash, manage, usage
 from apps.features.services.resolve import anywhere, resolve
 from apps.platform.models import Plan
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView, branch_for
-from apps.tenancy.models import Tenant
+from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Branch, Tenant
 
 
 def _activity(a):
@@ -301,6 +302,8 @@ class TenantFeatureIn(serializers.Serializer):
     blocked = serializers.BooleanField(required=False)
     approved = serializers.BooleanField(required=False)      # regulated features: a person checked the licence
     limits = LimitsField(required=False)
+    coop_branch = serializers.IntegerField(required=False)   # the platform saw the licence of a co-operative or parallel market
+    coop = serializers.BooleanField(required=False, default=True)
     reason = serializers.CharField(max_length=300)
 
 
@@ -318,7 +321,10 @@ class TenantFeaturesView(APIView):
         grants = [{"feature": g.feature.code, "source": g.source, "monthly_price": str(g.monthly_price), "starts_at": g.starts_at,
                    "expires_at": g.expires_at, "ended_at": g.ended_at, "note": g.note}
                   for g in FeatureGrant.objects.select_related("feature").filter(tenant=tenant).order_by("-id")]
-        return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode, "features": rows, "grants": grants,
+        with tenant_context(tenant.id):
+            sites = dict(BranchProfile.objects.values_list("branch_id", "site"))
+            branches = [{"id": b.id, "name_ar": b.name_ar, "name_en": b.name_en, "coop": sites.get(b.id) == "coop"} for b in Branch.objects.order_by("id")]
+        return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode, "features": rows, "grants": grants, "branches": branches,
                          "limits": {k: None for k in LIMITS} | dict(TenantLimit.objects.filter(tenant=tenant).values_list("key", "value")),
                          "usage": usage.usage(tenant.id)})
 
@@ -336,6 +342,10 @@ class TenantFeaturesView(APIView):
                 values = {k: v[k] for k in ("enabled", "blocked", "approved") if k in v}
                 if values:
                     manage.set_tenant_feature(tenant, v["feature"], actor=request.user, reason=v["reason"], **values)
+            if "coop_branch" in v:
+                with tenant_context(tenant.id):
+                    branch = get_object_or_404(Branch.objects.all(), pk=v["coop_branch"])
+                    manage.set_branch(branch, actor=request.user, site="coop" if v["coop"] else "", platform=True)
             if "limits" in v:
                 manage.set_tenant_limits(tenant, v["limits"], actor=request.user)
         return self.get(request, pk)

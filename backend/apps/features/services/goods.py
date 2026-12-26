@@ -1,5 +1,6 @@
 """Goods the law restricts (docs/retail/reviews): the customer's age, where they may be sold, and no offers on them."""
 from dataclasses import dataclass
+from decimal import Decimal
 
 from apps.core.errors import DomainError
 from apps.features.models import BranchProfile, GoodsRule
@@ -60,8 +61,26 @@ def mark(planned, branch, day, offline=None):
         p["min_age"] = max(r.min_age for r in mine)
         if any(r.no_offers for r in mine):
             p["no_offers"] = True
-            if p["disc"] > 0 or (p.get("changed") and p["price"] < p["normal"]):
-                raise DomainError(code="goods_no_discount", details=name)
+            _full_price(p, name)
+
+
+def _full_price(p, name):
+    """The product's own price or more. A price list that is lower is passed over; a lower price somebody chose is refused."""
+    from apps.core.money import money
+    item, unit = p["product"], p.get("unit")
+    if p["disc"] > 0:
+        raise DomainError(code="goods_no_discount", details=name)
+    if item.open_price:
+        return
+    full = unit.price if unit and unit.price is not None else money(item.sale_price * p["factor"]) if item.sale_price is not None else None
+    if item.type == "bundle":       # a box cheaper than what is in it is a discount too
+        parts = [(c.component.sale_price or Decimal("0")) * c.qty for c in item.components.select_related("component")]
+        if p["price"] < money(sum(parts, Decimal("0")) * p["factor"]):
+            raise DomainError(code="goods_no_discount", details=name)
+    if full is not None and p["price"] < full:
+        if p.get("changed") or p["ln"].fixed_price is not None:
+            raise DomainError(code="goods_no_discount", details=name)
+        p["price"], p["rule"] = full, {}
 
 
 def without_offers(products, day) -> set[int]:

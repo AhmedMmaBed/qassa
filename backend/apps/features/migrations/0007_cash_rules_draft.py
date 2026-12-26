@@ -17,7 +17,8 @@ def draft(apps, schema_editor):
         act = Activity.objects.filter(code=code).first() if code else None
         if code and act is None:
             continue
-        CashRule.objects.get_or_create(activity=act, site=site, starts_on=starts, defaults=dict(mode=mode, amount=Decimal(amount), buying=buying, is_active=False, note=NOTE))
+        note = NOTE + {"jewelry": ": gold, precious metals and gems, not costume accessories", "appliances": ": not named in it, ask the lawyer first"}.get(code, "")
+        CashRule.objects.get_or_create(activity=act, site=site, starts_on=starts, defaults=dict(mode=mode, amount=Decimal(amount), buying=buying, is_active=False, note=note))
 
 
 class Migration(migrations.Migration):
