@@ -267,7 +267,8 @@ class LeadIn(serializers.ModelSerializer):
 
     class Meta:
         model = Lead
-        fields = ["salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city", "message", "website"]
+        fields = ["salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city", "message", "website",
+                  "source_page", "source_referrer", "source_campaign"]
 
 
 class PublicLeadView(APIView):
@@ -279,13 +280,16 @@ class PublicLeadView(APIView):
     @extend_schema(request=LeadIn, responses={201: dict})
     def post(self, request):
         from apps.customers.services.phone import normalize_phone as normalize
-        s = LeadIn(data=request.data)
+        data = {k: request.data.get(k) for k in request.data}
+        for f in ("source_page", "source_referrer", "source_campaign"):   # extra details never cost us a request
+            data[f] = str(data.get(f) or "").replace("\0", "")[:Lead._meta.get_field(f).max_length]
+        s = LeadIn(data=data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         if v.pop("website", ""):
             return Response({"ok": True}, status=status.HTTP_201_CREATED)   # silently drop bots
         v["phone"] = normalize(v["phone"])
-        if v["business_type"] not in ("kids", "men", "women"):
+        if v.get("business_type") not in ("kids", "men", "women"):
             v["business_type"] = "kids"
         Lead.objects.create(ip=request.META.get("REMOTE_ADDR"), **v)
         return Response({"ok": True}, status=status.HTTP_201_CREATED)
@@ -295,7 +299,7 @@ class LeadOut(serializers.ModelSerializer):
     class Meta:
         model = Lead
         fields = ["id", "salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city",
-                  "message", "status", "notes", "created_at"]
+                  "message", "source_page", "source_referrer", "source_campaign", "status", "notes", "created_at"]
         read_only_fields = [f for f in fields if f not in ("status", "notes")]
 
 
