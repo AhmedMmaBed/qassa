@@ -122,6 +122,46 @@ def test_return_reverses_points_proportionally(salon):
         assert engine.reconcile(m)["ok"]
 
 
+def _return(s, inv, amount, key):
+    r = client_for(s["manager"], s["t"]).post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {
+        "reason": "رجع جزء", "lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": amount}]}, format="json", HTTP_IDEMPOTENCY_KEY=key)
+    assert r.status_code == 201, r.content
+
+
+def test_many_small_returns_take_back_all_the_points(salon):
+    s = salon
+    cust = _customer(s)
+    mem = _enroll(s, _points_program(s, per_kd=1), cust)
+    open_drawer(s)
+    inv = checkout(s, s["cashier"], [{"service_id": s["wash"].id}], [{"method": "cash", "amount": "15.000"}], customer_id=cust.id, key="sale").json()
+
+    def balance():
+        with tenant_context(s["t"].id):
+            m = LoyaltyMembership.objects.get(id=mem["id"])
+            assert engine.reconcile(m)["ok"]
+            return m.points_balance
+    assert balance() == 15
+    for i in range(20):                      # 0.750 each: less than one point on its own
+        _return(s, inv, "0.750", f"cn-{i}")
+    assert balance() == 0
+
+
+def test_spent_points_are_not_taken_from_later_ones(salon):
+    s = salon
+    cust = _customer(s)
+    mem = _enroll(s, _points_program(s, per_kd=1), cust)
+    open_drawer(s)
+    inv = checkout(s, s["cashier"], [{"service_id": s["wash"].id}], [{"method": "cash", "amount": "15.000"}], customer_id=cust.id, key="sale").json()
+    with tenant_context(s["t"].id):
+        engine.redeem(LoyaltyMembership.objects.get(id=mem["id"]), points=15)
+    _return(s, inv, "10.000", "cn-1")        # its 10 points are spent already
+    with tenant_context(s["t"].id):
+        engine.earn(LoyaltyMembership.objects.get(id=mem["id"]), points=100)
+    _return(s, inv, "5.000", "cn-2")         # takes back its own 5 only
+    with tenant_context(s["t"].id):
+        assert LoyaltyMembership.objects.get(id=mem["id"]).points_balance == 95
+
+
 # ---------------- staff scanner ----------------
 def test_scan_then_manual_earn_redeem_adjust(salon):
     s = salon
