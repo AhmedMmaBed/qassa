@@ -19,9 +19,10 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 | Move inside one branch | none: same branch, same account | | 4 |
 | Purchase request, quotation, order, approval | none: nothing is owed or owned yet | | 5 |
 | Goods received on an order | as an ordinary receipt: inventory against goods received not invoiced, at the order's price after discounts | | 5 |
-| Freight, customs … added to a receipt | inventory for pieces still in stock, cost of sales for pieces sold | payables of the carrier or agent | 5 |
-| Goods sent back, invoice already recorded | payables, at the price paid | inventory at average cost; the difference goes to cost of sales | 5 |
+| Freight, customs … added to a receipt, or a bill price difference | inventory for pieces of that receipt still in stock, cost of sales for pieces sold (the oldest are taken to be sold first) | payables of the carrier or agent | 5 |
+| Goods sent back, invoice already recorded | payables, at the price paid | inventory at average cost; the difference from the price paid corrects the pieces that stay, and only the share of what was sold since goes to cost of sales. Freight paid on the returned pieces is a cost | 5 |
 | Goods sent back before the invoice | goods received not invoiced, at the price paid | same | 5 |
+| Damaged or stale goods written down to what they can be sold for | inventory losses | inventory; the pieces stay in stock at the lower cost | 7 |
 | Debit note used on another bill | none: both sides are payables of the same supplier | | 5 |
 | Supplier gives money back | bank or cash drawer | payables | 5 |
 | Gift card sold | cash, bank … | gift cards (a liability) | 6 |
@@ -43,6 +44,9 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 * Part of a sale paid with a gift card goes back to that card, in a return and in an exchange. It never becomes cash.
 * Goods sent back to a supplier are valued at the price on its invoice.
 * Points are earned on what the customer kept: a return takes back its share.
+* Count differences are part of the cost of sales, whether or not they have an account of their own.
+* A settlement cannot be dated before the sales it settles.
+* An expired gift card stays owed. Its last day can be moved later, never earlier.
 * Average cost is kept to six decimals and only the entry is rounded, so many small sales do not drift from the ledger.
 
 ## Sales tax

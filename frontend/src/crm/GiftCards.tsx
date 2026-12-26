@@ -104,9 +104,10 @@ function CardFile({ id, onClose }: { id: number; onClose: () => void }) {
   const lang = i18n.language as 'ar' | 'en'
   const toast = useToast()
   const q = useQuery({ queryKey: ['gift-card', id], queryFn: () => api<Card & { entries: Entry[] }>(`/gift-cards/${id}`) })
-  const [step, setStep] = useState<'block' | 'reopen' | 'replace' | null>(null)
+  const [step, setStep] = useState<'block' | 'reopen' | 'replace' | 'extend' | null>(null)
   const [reason, setReason] = useState('')
   const [code, setCode] = useState('')
+  const [day, setDay] = useState('')
   const [slip, setSlip] = useState<Card | null>(null)
   const [err, setErr] = useState<unknown>(null)
   const show = async (c: Card) => { setErr(null); try { setSlip({ ...c, code: (await api<{ code: string }>(`/gift-cards/${c.id}/code`, { method: 'POST' })).code }) } catch (e) { setErr(e) } }
@@ -114,12 +115,13 @@ function CardFile({ id, onClose }: { id: number; onClose: () => void }) {
   const c = q.data
   if (slip) return <CardSlips cards={[slip]} onClose={onClose} />
   if (!c) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
-  return <Dialog open wide title={`${t('gift.card')} ****${c.last4}`} onClose={onClose} busy={busy} submitLabel={step ? t(`gift.${step}`) : undefined} onSubmit={step ? () => save({ path: `/gift-cards/${id}/${step}`, idempotencyKey: crypto.randomUUID(), body: { reason, code } }) : undefined}>
+  return <Dialog open wide title={`${t('gift.card')} ****${c.last4}`} onClose={onClose} busy={busy} submitLabel={step ? t(`gift.${step}`) : undefined} onSubmit={step ? () => save({ path: `/gift-cards/${id}/${step}`, idempotencyKey: crypto.randomUUID(), body: { reason, code, ...(step === 'extend' && { expires_on: day || null }) } }) : undefined}>
     <div className="tot big"><span>{t('gift.balance')}</span><span className="money">{formatKWD(c.balance, lang)}</span></div>
     <div className="list">{c.entries.map((e, i) => <div className="li" key={i}><div className="grow">{t(`gift.e.${e.kind}`)} {e.invoice && <span className="code">{e.invoice}</span>}<div className="cap muted">{new Date(e.at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })} · {e.by}</div></div><b className="money">{formatKWD(e.amount, lang)}</b></div>)}</div>
     {!step && c.status !== 'void' && <div className="row"><button type="button" className="btn" onClick={() => { reset(); setStep(c.status === 'blocked' ? 'reopen' : 'block') }}>{t(c.status === 'blocked' ? 'gift.reopen' : 'gift.block')}</button>
-      {toFils(c.balance) > 0n && <button type="button" className="btn" onClick={() => { reset(); setStep('replace') }}>{t('gift.replace')}</button>}{c.digital && c.status === 'active' && <button type="button" className="btn ghost" onClick={() => show(c)}>{t('gift.showCode')}</button>}</div>}
+      {toFils(c.balance) > 0n && <button type="button" className="btn" onClick={() => { reset(); setStep('replace') }}>{t('gift.replace')}</button>}{c.expires_on && <button type="button" className="btn" onClick={() => { reset(); setDay(''); setStep('extend') }}>{t('gift.extend')}</button>}{c.digital && c.status === 'active' && <button type="button" className="btn ghost" onClick={() => show(c)}>{t('gift.showCode')}</button>}</div>}
     {step && <><label className="field">{t('book.reason')}<input className="input" autoFocus required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      {step === 'extend' && <label className="field">{t('gift.newLastDay')}<input type="date" className="input" dir="ltr" min={c.expires_on ?? undefined} value={day} onChange={(e) => setDay(e.target.value)} /><span className="cap muted">{t('gift.extendHelp')}</span></label>}
       {step === 'replace' && <><div className="small muted">{t('gift.replaceHelp')}</div><label className="field">{t('gift.newNumber')}<input className="input" dir="ltr" autoComplete="off" maxLength={40} value={code} onChange={(e) => setCode(e.target.value)} /></label></>}</>}
     <ErrorText error={error || err} />
   </Dialog>

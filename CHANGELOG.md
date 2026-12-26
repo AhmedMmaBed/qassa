@@ -9,6 +9,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
 - Offers, gift cards, store credit, credit limits; sales tax; retail reports and alerts; printers, scales, customer's screen; a handheld app.
+- After the accounting review: a supplier return no longer shows a profit that is not there, late freight never lands on newer goods, damaged goods can be written down, an expired gift card can be given a later day, a settlement cannot be dated before its sales.
 ### Added — cash limit per sale
 - Platform settings: the largest sale that may be paid in cash (KWD 10 for salons in Kuwait). A sale above it takes no cash, not even part of it, at checkout or later. Off (0) until it is set; update the tills first, older ones show only a general error.
 - A sale made without internet is kept and goes to the offline receipts for review.

@@ -14,7 +14,7 @@ from apps.inventory.services import payables, purchasing, stock, transfers
 from apps.pos.services import sales
 from tests.conftest import add_member
 from tests.test_features import code
-from tests.test_retail_products import API, balance, product
+from tests.test_retail_products import API, balance, product, sell
 from tests.test_retail_products import shop as base_shop  # noqa: F401
 from tests.test_retail_stock import client_for, grn, ledger_ok, level, second_branch
 
@@ -196,13 +196,13 @@ def test_return_after_payment_leaves_credit_to_use_or_get_back(shop):
     books_ok(t)
 
 
-def test_return_at_a_changed_average_cost_books_the_difference(shop):
+def test_return_at_a_changed_average_cost_leaves_the_rest_at_its_own_price(shop):
     t, owner, branch = shop
     c, p = client_for(owner, t), product(owner)
     g = grn(owner, branch, p, 10, "2.000")
     grn(owner, branch, p, 10, "4.000")                  # the average is 3 now
     c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": g.lines.get().id, "qty": "2"}]})
-    assert balance("INVENTORY_RETAIL") == D("54.000") and balance("COGS_PRODUCTS") == D("2.000")
+    assert balance("INVENTORY_RETAIL") == D("56.000") and balance("COGS_PRODUCTS") == 0       # 8 at 2.000 and 10 at 4.000; nothing was sold
     books_ok(t)
 
 
@@ -287,3 +287,68 @@ def test_documents_cannot_be_changed(shop):
         with pytest.raises(DatabaseError), transaction.atomic():
             change()
     assert StockLevel.objects.get(product=p).qty == 4 and SupplierPayment.objects.count() == 0
+
+
+# ---------- what the accountant's review found (docs/retail/reviews) ----------
+def send(c, g, qty="10"):
+    r = c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "lines": [{"line_id": g.lines.get().id, "qty": qty}]})
+    assert r.status_code == 201, r.content
+
+
+def test_a_full_return_with_nothing_sold_makes_no_profit(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    grn(owner, branch, p, 10, "1.000")
+    send(c, grn(owner, branch, p, 10, "2.000"))
+    assert balance("COGS_PRODUCTS") == 0 and balance("INVENTORY_RETAIL") == D("10.000") and level(p, branch).avg_cost == 1
+    books_ok(t)
+
+
+def test_a_return_after_sales_corrects_stock_and_cost_by_what_was_sold(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner, price="5.000")
+    grn(owner, branch, p, 10, "1.000")
+    g = grn(owner, branch, p, 10, "2.000")
+    sell(t, owner, branch, [{"product_id": p.id, "qty": D(5)}])
+    assert balance("COGS_PRODUCTS") == D("7.500")
+    send(c, g)                                                       # what stays and what was sold both cost 1.000 after all
+    assert balance("COGS_PRODUCTS") == D("5.000") and balance("INVENTORY_RETAIL") == D("5.000")
+    books_ok(t)
+
+
+def test_freight_on_returned_goods_is_a_cost_not_stock(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    grn(owner, branch, p, 10, "1.000")
+    g = grn(owner, branch, p, 10, "2.000")
+    c.post(URL + "landed-costs", {"receipt_ids": [g.id], "supplier_id": supplier("Carrier").id, "supplier_ref": "F", "kind": "freight", "amount": "20"})
+    send(c, g)
+    assert balance("INVENTORY_RETAIL") == D("10.000") and balance("COGS_PRODUCTS") == D("20.000")
+    books_ok(t)
+
+
+@pytest.mark.parametrize("sold,to_stock", [(10, "0"), (6, "2.000"), (0, "5.000")])
+def test_a_late_cost_never_lands_on_newer_goods(shop, sold, to_stock):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    g = grn(owner, branch, p, 10, "1.000")
+    if sold:
+        stock.issue(branch_id=branch.id, product_id=p.id, qty=sold, source=("test", "1"), user=owner)
+    grn(owner, branch, p, 10, "1.000")
+    r = c.post(URL + "landed-costs", {"receipt_ids": [g.id], "supplier_id": supplier("Carrier").id, "supplier_ref": "F", "kind": "freight", "amount": "5"})
+    assert D(r.json()["lines"][0]["to_stock"]) == D(to_stock) and balance("COGS_PRODUCTS") == 5 - D(to_stock)
+
+
+def test_write_down_books_the_loss_now(shop):
+    t, owner, branch = shop
+    wh, p, q = Warehouse.objects.create(branch=branch, name="Damaged", kind="damaged"), product(owner), API + "inventory/write-down"
+    grn(owner, branch, p, 10, "2.000", warehouse=wh)
+    c = client_for(owner, t)
+    body = {"branch_id": branch.id, "warehouse_id": wh.id, "product_id": p.id, "reason": "water", "unit_value": "0.500"}
+    assert client_for(add_member(t, "officer@x.test", "inventory_officer"), t).post(q, body).status_code == 403
+    assert code(c.post(q, {**body, "unit_value": "2"})) == "write_down_not_lower"
+    assert c.post(q, body).json() == {"loss": "15.000"}
+    assert balance("INVENTORY_LOSSES") == D("15.000") and balance("INVENTORY_RETAIL") == D("5.000") and level(p, branch, wh).avg_cost == D("0.5")
+    with pytest.raises(DatabaseError), transaction.atomic():
+        p.value_changes.update(amount=1)
+    books_ok(t)

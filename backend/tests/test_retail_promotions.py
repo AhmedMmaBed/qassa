@@ -737,3 +737,17 @@ def test_feature_is_checked_when_selling_a_card(shop):
     with pytest.raises(Exception) as e:
         sell(t, owner, b, [card_line()])
     assert e.value.code == "feature_disabled"
+
+
+def test_an_expired_card_can_be_given_a_later_last_day(shop):
+    t, owner, b = shop
+    a, today = stocked(owner, b, price="4.000", qty=9), business_date()
+    _, card, secret = sell_card(t, owner, b, "4.000", expires_on=today - timedelta(days=1))
+    c = client_for(owner, t)
+
+    def extend(**kw):
+        return c.post(f"{API}gift-cards/{card.id}/extend", {"reason": "refund on it", **kw}, format="json")
+    assert code(extend(expires_on=str(today - timedelta(days=5)))) == code(extend(expires_on=str(card.expires_on))) == "gift_card_extend_later"
+    assert extend(expires_on=str(today + timedelta(days=30))).status_code == 201
+    pay_with(t, owner, b, a, 1, ("gift", D("4.000"), secret))
+    assert extend(expires_on=None).json()["expires_on"] is None and code(extend(expires_on=str(today))) == "gift_card_extend_later"

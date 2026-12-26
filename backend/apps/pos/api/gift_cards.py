@@ -78,6 +78,7 @@ class GiftCardsView(TenantAPIView):
 class CardStepIn(serializers.Serializer):
     reason = serializers.CharField(max_length=300)
     code = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")    # replace: the new printed card's number
+    expires_on = serializers.DateField(required=False, allow_null=True)      # extend: the new last day, empty = never
 
 
 class GiftCardView(TenantAPIView):
@@ -93,14 +94,14 @@ class GiftCardView(TenantAPIView):
 
 
 class GiftCardStepView(TenantAPIView):
-    """block, reopen or replace."""
+    """block, reopen, replace or extend."""
     required_feature = "gift_cards"
     required_permissions = {"POST": "pos.giftcards.manage"}
 
     @extend_schema(operation_id="gift_card_step", request=CardStepIn, responses={201: dict})
     @idempotent
     def post(self, request, pk, action):
-        if action not in {"block", "reopen", "replace"}:
+        if action not in {"block", "reopen", "replace", "extend"}:
             raise Http404
         c = get_object_or_404(GiftCard.objects.select_related("customer"), pk=pk)
         s = CardStepIn(data=request.data)
@@ -108,6 +109,8 @@ class GiftCardStepView(TenantAPIView):
         v = s.validated_data
         if action == "replace":
             c = gift_cards.replace(c, code=v["code"], reason=v["reason"], user=request.user)
+        elif action == "extend":
+            c = gift_cards.extend(c, expires_on=v.get("expires_on"), reason=v["reason"], user=request.user)
         else:
             c = gift_cards.set_status(c, "blocked" if action == "block" else "active", v["reason"], request.user)
         return Response(card_out(GiftCard.objects.select_related("customer").get(id=c.id)), status=status.HTTP_201_CREATED)

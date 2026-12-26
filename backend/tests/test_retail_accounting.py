@@ -274,6 +274,9 @@ def test_losses_move_to_their_own_accounts_only_after_the_template(shop):  # noq
     purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="x", user=owner, cause="damaged", role="WARRANTY_COSTS")
     assert balance("INVENTORY_LOSSES") == 1 and balance("COGS_PRODUCTS") == 1
     assert balance("EXPIRY_LOSSES") == balance("COUNT_DIFFERENCES") == balance("WARRANTY_COSTS") == 1
+    from apps.accounting.services.finance import income_statement
+    today = accounting_date()
+    assert income_statement(e, today, today)["gross_profit"] == "-2.000"      # both count differences, before and after the account existed
     books(e)
 
 
@@ -346,9 +349,10 @@ def test_settling_an_own_payment_method(shop):  # noqa: F811
     s = settlements.settle(e, method_id=m.id, gross="6", fees="0.300", reference="S1", **kw)
     assert balance("BANK") == D("5.700") and balance("PAYMENT_FEES") == D("0.300") and settlements.owed(e)[m.id]["open"] == D("4.000")
     for args, err in ((dict(method_id=m.id, gross="4.001", fees=0, reference="S2"), "settlement_exceeds_clearing"), (dict(method_id=m.id, gross="1", fees=0, reference="S1"), "settlement_exists"),
-                      (dict(method_id=m.id, gross="1", fees="1", reference="S3"), "settlement_values_invalid"), (dict(method_id=0, gross="1", fees=0, reference="S3"), "payment_method_unknown")):
+                      (dict(method_id=m.id, gross="1", fees="1", reference="S3"), "settlement_values_invalid"), (dict(method_id=0, gross="1", fees=0, reference="S3"), "payment_method_unknown"),
+                      (dict(method_id=m.id, gross="1", fees=0, reference="S4", settled_on=today - timedelta(days=1)), "settlement_exceeds_clearing")):    # before the sale
         with pytest.raises(DomainError) as x:
-            settlements.settle(e, **args, **kw)
+            settlements.settle(e, **{**kw, **args})
         assert x.value.code == err
     books(e)
     c = client_for(owner, t)

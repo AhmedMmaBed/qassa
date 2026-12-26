@@ -23,7 +23,7 @@ ERASED = [
     "inventory_supplierpayment", "inventory_supplierreturn", "inventory_supplierbill", "inventory_goodsreceiptline", "inventory_goodsreceipt",
     "inventory_purchaseorderline", "inventory_purchaseorder", "inventory_supplierquoteline", "inventory_supplierquote", "inventory_rfqline", "inventory_rfq",
     "inventory_purchaserequestline", "inventory_purchaserequest",
-    "inventory_stockmove", "inventory_stocklevel",
+    "inventory_stockvaluechange", "inventory_stockmove", "inventory_stocklevel",
     "loyalty_loyaltyledger", "loyalty_loyaltymembership", "loyalty_pointsentry", "loyalty_customerpackage",
     "staff_commissionentry", "staff_tippayout",
     "finance_taxpayment", "finance_taxfiling", "finance_methodsettlement", "accounting_clearingsettlement", "accounting_reportversion", "accounting_expense", "accounting_fixedasset",

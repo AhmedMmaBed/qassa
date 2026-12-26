@@ -18,7 +18,7 @@ from apps.core.errors import DomainError
 from apps.core.money import allocate, money
 from apps.core.services.infra import next_number
 from apps.finance.services.tax import check_input
-from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
+from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
                                    SupplierRefund, SupplierReturn, SupplierReturnLine)
 from apps.inventory.services import purchasing, stock
 
@@ -72,7 +72,7 @@ def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, 
             parts = purchasing.spread_cost(r, mine) if mine else []
             for p in parts:
                 LandedCostLine.objects.create(landed_cost=doc, receipt_line=p["line"], amount=mine[p["line"].id], to_stock=sum((v for _, v in p["to_stock"]), ZERO))
-            lines += purchasing.spread_lines(r, parts, f"{kind} {doc.number}")
+            lines += purchasing.spread_lines(r, parts, f"{kind} {doc.number}", kind="landed", user=user)
         if tax:
             lines.append(Line("TAX_INPUT", debit=tax, branch_id=branch.id))
         lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=branch.id))
@@ -126,6 +126,25 @@ def _billed_back(receipt, bill, gone, rows) -> tuple[list, Decimal]:
     return allocate(net, [v for _, _, v, _ in rows]) if ours else [ZERO for _ in rows], part(bill.tax)
 
 
+def _still_in_stock(receipt, line, qty, value, move) -> Decimal:
+    """The pieces left at the average cost of the place, not at their own price. How much of the difference sits in the pieces that
+    stay (+ they are carried too high): it is corrected there, and only the share of what was sold since goes to cost of sales.
+    Freight and customs paid on the returned pieces are lost, so that part is a cost whatever is left."""
+    lvl = StockLevel.objects.get(branch_id=move.branch_id, warehouse_id=move.warehouse_id, product_id=line.product_id)
+    if lvl.qty <= 0:
+        return ZERO
+    freight = ZERO
+    for x in line.landed.select_related("landed_cost"):
+        had = line.qty - (_sum(line.returns.filter(supplier_return__created_at__lt=x.landed_cost.created_at), "qty"))
+        if had > 0:
+            freight += x.amount * qty / had
+    wrong = value + move.value + freight
+    since = StockMove.objects.filter(branch_id=move.branch_id, warehouse_id=move.warehouse_id, product_id=line.product_id, id__lt=move.id,
+                                     id__gt=StockMove.objects.filter(source_type="inventory.grn", source_id=str(receipt.id)).order_by("id").values("id")[:1])
+    sold = max(-_sum(since.exclude(kind__in=("receipt", "transfer", "supplier")), "qty"), ZERO)
+    return money(min(wrong * lvl.qty / (lvl.qty + sold), stock.worth(lvl.qty, lvl.avg_cost)))
+
+
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:
     """lines: [{line_id, qty, batches, serials}]. The debit note is at the price paid (the invoice's, once there is one); stock leaves at its average cost."""
     if not reason.strip():
@@ -162,8 +181,12 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             move = stock.issue(branch_id=receipt.branch_id, product_id=ln.product_id, qty=qty, kind=StockMove.Kind.SUPPLIER, source=("inventory.supplier_return", doc.id),
                                user=user, reason=reason.strip(), warehouse_id=warehouse.id if warehouse else None, batches=batches,
                                serials=x.get("serials") or [])
-            ledger[purchasing.INV_ROLE[ln.product.kind]] += move.value                                # negative: a credit
-            ledger[purchasing.COST_ROLE[ln.product.kind]] -= value + move.value                       # paid more than it now costs: a gain
+            kept = _still_in_stock(receipt, ln, qty, value, move)
+            if kept:
+                stock.revalue(StockLevel.objects.get(branch_id=move.branch_id, warehouse_id=move.warehouse_id, product_id=ln.product_id), -kept, kind="return", user=user,
+                              source=doc.number, reason=reason.strip())
+            ledger[purchasing.INV_ROLE[ln.product.kind]] += move.value - kept                         # negative: a credit
+            ledger[purchasing.COST_ROLE[ln.product.kind]] -= value + move.value - kept
         br = receipt.branch_id
         out = [Line("GRNI" if bill is None else "AP_SUPPLIERS", debit=total, branch_id=br)] if total else []
         if tax:

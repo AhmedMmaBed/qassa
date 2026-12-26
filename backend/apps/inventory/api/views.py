@@ -333,6 +333,33 @@ class AdjustView(TenantAPIView):
         return Response({"qty": str(lvl.qty)}, status=status.HTTP_201_CREATED)
 
 
+class WriteDownIn(serializers.Serializer):
+    branch_id = serializers.IntegerField()
+    warehouse_id = serializers.IntegerField(required=False, allow_null=True)
+    product_id = serializers.IntegerField()
+    unit_value = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
+    reason = serializers.CharField(max_length=200)
+
+
+class WriteDownView(TenantAPIView):
+    """Damaged or stale goods down to what they can be sold for. It books a loss, so it also needs the right to see cost."""
+    required_feature = "warehouses"
+    required_permissions = {"POST": "inventory.adjust"}
+
+    @extend_schema(request=WriteDownIn, responses={201: dict})
+    @idempotent
+    def post(self, request):
+        if not request.membership.has_perm("report.view.cost_profit"):
+            raise PermissionDenied("Missing permission: report.view.cost_profit")
+        s = WriteDownIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        branch = branch_for(request, v["branch_id"])
+        loss = purchasing.write_down(branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), product_id=v["product_id"],
+                                     unit_value=v["unit_value"], reason=v["reason"], user=request.user)
+        return Response({"loss": str(loss)}, status=status.HTTP_201_CREATED)
+
+
 class PayablesView(TenantAPIView):
     """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open bill is.
     All the member's branches together, so recording purchases at one till is not enough."""

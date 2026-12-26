@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.db.models import Count, F, Max, Min, OuterRef, Q, Subquery, Sum, Window
 
 from apps.core.dates import business_date, day_bounds
-from apps.inventory.models import BatchLevel, LandedCostLine, Product, Serial, StockCountLine, StockLevel, StockMove, Warehouse
+from apps.inventory.models import BatchLevel, Product, Serial, StockCountLine, StockLevel, StockMove, StockValueChange, Warehouse
 from apps.reporting.core import COST, STOCK, ZERO, Col, Ctx, Pages, Table, among, name, percent, report, total
 from apps.reporting.sales import NAME, NUM, SKU
 
@@ -228,9 +228,9 @@ def turnover(ctx, compare=""):
 
     def since(at):
         out = dict(moves(ctx, False).filter(created_at__gte=at).order_by().values_list("product_id").annotate(v=Sum("value")))
-        if ctx.place is None and ctx.places is None:        # freight and customs raise the value without a movement
-            for p, v in (LandedCostLine.objects.filter(ctx.branch("receipt_line__receipt__branch"), ctx.goods("receipt_line__product"), landed_cost__created_at__gte=at)
-                         .order_by().values_list("receipt_line__product_id").annotate(v=Sum("to_stock"))):
+        if ctx.place is None and ctx.places is None:        # freight, bill differences and write-downs change the value without a movement
+            for p, v in (StockValueChange.objects.filter(ctx.branch("branch"), ctx.goods("product"), created_at__gte=at)
+                         .order_by().values_list("product_id").annotate(v=Sum("amount"))):
                 out[p] = out.get(p, ZERO) + v
         return out
     after, during, cost = since(end), since(start), sold(ctx)

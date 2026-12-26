@@ -51,7 +51,9 @@ def settle(entity, *, method_id, settled_on, gross, fees, reference, user) -> Me
         if in_force(entity).filter(method=method, reference=reference.strip()).exists():
             raise DomainError(code="settlement_exists")
         # what an accountant already cleared by hand has left the account, whatever the payments say
-        left = min(owed(entity).get(method.id, {"open": ZERO})["open"], balance_of(entity.id, resolve_role(entity.id, "OTHER_PAYMENTS_CLEARING")))
+        clearing = resolve_role(entity.id, "OTHER_PAYMENTS_CLEARING")
+        # and money cannot reach the bank before the sale it comes from
+        left = min(owed(entity).get(method.id, {"open": ZERO})["open"], balance_of(entity.id, clearing), balance_of(entity.id, clearing, settled_on))
         if gross > left:
             raise DomainError(code="settlement_exceeds_clearing", details={"open": str(left)})
         s = MethodSettlement.objects.create(legal_entity=entity, method=method, settled_on=settled_on, gross=gross, fees=fees, reference=reference.strip(), created_by=user)

@@ -10,7 +10,7 @@ paging, Excel, CSV and print follow from it. Nothing is stored: every figure is 
 | Net sales | before discount − discounts − returns − tax. A return counts on the day it was given back, not on the day of the sale |
 | Average basket | net sales with returns added back ÷ number of invoices |
 | Items per transaction | pieces sold ÷ number of invoices |
-| Cost of goods sold | cost recorded on the invoice line when it was sold, less the cost of goods put back on the shelf. The product reports and the ledger agree to the fils |
+| Cost of goods sold | cost recorded on the invoice line when it was sold, less the cost of goods put back on the shelf. The ledger also holds what no sale line shows: bill price differences, late freight, supplier returns and count differences. Without those the two agree to the fils |
 | Gross profit, margin | net sales − cost; ÷ net sales |
 | Net profit | revenue − cost − commissions − expenses, from the ledger, by branch |
 | Stock value | quantity × average cost now |

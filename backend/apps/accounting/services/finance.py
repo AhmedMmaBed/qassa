@@ -222,7 +222,7 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     accs = list(Account.objects.filter(legal_entity=entity, is_postable=True).order_by("code"))
     revenue, rev_total = _rows([a for a in accs if a.type == "revenue"], act, -1)
     expenses, exp_total = _rows([a for a in accs if a.type == "expense"], act, 1)
-    cogs_codes = {resolve_role(entity.id, r).id for r in DIRECT_COSTS}
+    cogs_codes = set(AccountRoleMapping.objects.filter(legal_entity=entity, role__in=DIRECT_COSTS).values_list("account_id", flat=True))
     direct = sum((r["amount"] for r in expenses if r["account_id"] in cogs_codes), ZERO)
     out = {"from": d_from.isoformat(), "to": d_to.isoformat(), "branch_id": branch_id,
            "revenue": revenue, "total_revenue": rev_total, "expenses": expenses, "total_expenses": exp_total,
@@ -230,7 +230,8 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     return _stringify(out)
 
 
-DIRECT_COSTS = ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES")
+# count differences are part of the cost of sales whether or not the company has given them an account of their own
+DIRECT_COSTS = ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES", "COUNT_DIFFERENCES")
 MONEY_IN, MONEY_OUT = ("payment.received", "deposit.received"), ("refund.paid", "deposit.refunded")
 
 

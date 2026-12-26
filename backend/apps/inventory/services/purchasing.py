@@ -100,7 +100,34 @@ def _places(receipt, product_ids) -> dict:
         lvl = StockLevel.objects.select_for_update().filter(branch_id=r["transfer__to_branch_id"], product_id=r["product_id"],
                                                             warehouse_id=r["transfer__to_warehouse_id"]).first()
         if lvl and r["n"]:
-            out[r["product_id"]].append([lvl, min(max(lvl.qty, Decimal("0")), r["n"])])
+            out[r["product_id"]].append([lvl, min(max(lvl.qty - _came_later(receipt, lvl).get(lvl.warehouse_id, Decimal("0")), Decimal("0")), r["n"])])
+    for pid, places in out.items():
+        mine = [x for x in places if x[0].branch_id == receipt.branch_id]
+        if mine:
+            later = _came_later(receipt, mine[0][0])
+            extra = Decimal("0")
+            for place in mine:                          # goods that came in after this receipt are not its own
+                came = later.pop(place[0].warehouse_id, Decimal("0"))
+                extra += came - min(place[1], came)
+                place[1] -= min(place[1], came)
+            extra += sum(later.values(), Decimal("0"))
+            for place in mine:                          # they have been moved inside the branch since, or sold before these
+                take = min(place[1], extra)
+                place[1] -= take
+                extra -= take
+    return out
+
+
+def _came_later(receipt, lvl) -> dict:
+    """warehouse id → pieces of the product that reached the branch from outside after this receipt (less those sent back to their
+    supplier). What is sold is taken to be the oldest, so a late cost never lands on newer goods."""
+    from apps.inventory.models import SupplierReturnLine
+    last = StockMove.objects.filter(source_type="inventory.grn", source_id=str(receipt.id)).order_by("-id").values_list("id", flat=True).first() or 0
+    out = {r["warehouse_id"]: r["n"] for r in StockMove.objects.filter(
+        branch_id=lvl.branch_id, product_id=lvl.product_id, id__gt=last, qty__gt=0, kind=StockMove.Kind.RECEIPT).order_by().values("warehouse_id").annotate(n=Sum("qty"))}
+    back = SupplierReturnLine.objects.filter(receipt_line__product_id=lvl.product_id, receipt_line__receipt__branch_id=lvl.branch_id, receipt_line__receipt_id__gt=receipt.id)
+    for r in back.order_by().values("supplier_return__warehouse_id").annotate(n=Sum("qty")):
+        out[r["supplier_return__warehouse_id"]] = max(out.get(r["supplier_return__warehouse_id"], Decimal("0")) - r["n"], Decimal("0"))
     return out
 
 
@@ -130,21 +157,20 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     return out
 
 
-def spread_lines(receipt, parts, memo) -> list:
+def spread_lines(receipt, parts, memo, *, kind, user) -> list:
     """Ledger lines for spread_cost, and the stock cards updated to match them."""
     out = []
     for part in parts:
-        kind, text = part["line"].product.kind, f"{memo} {part['line'].product.sku}"
-        for role, v, branch_id in [*[(INV_ROLE[kind], v, lvl.branch_id) for lvl, v in part["to_stock"]], (COST_ROLE[kind], part["to_cost"], receipt.branch_id)]:
+        goods, text = part["line"].product.kind, f"{memo} {part['line'].product.sku}"
+        for role, v, branch_id in [*[(INV_ROLE[goods], v, lvl.branch_id) for lvl, v in part["to_stock"]], (COST_ROLE[goods], part["to_cost"], receipt.branch_id)]:
             if v:
                 out.append(Line(role, branch_id=branch_id, description=text, **({"debit": v} if v > 0 else {"credit": -v})))
         for lvl, v in part["to_stock"]:              # keep the stock card = ledger
-            lvl.avg_cost = (lvl.qty * lvl.avg_cost + v) / lvl.qty
-            lvl.save(update_fields=["avg_cost"])
+            stock.revalue(lvl, v, kind=kind, user=user, source=receipt.number, reason=memo)
     return out
 
 
-def bill_difference(receipt: GoodsReceipt, diff: Decimal) -> list:
+def bill_difference(receipt: GoodsReceipt, diff: Decimal, user=None) -> list:
     """Where a bill/receipt price difference goes (accountant's review): per receipt line in proportion to its value; the part
     matching what is still in stock goes to inventory (and its average cost), the part already sold or used to cost of sales."""
     from apps.core.money import allocate
@@ -153,7 +179,7 @@ def bill_difference(receipt: GoodsReceipt, diff: Decimal) -> list:
     # goods received free and billed after all: shared by quantity, there is no value to go by
     weights = [(ln.line_total if receipt.total > 0 else ln.qty) * (ln.qty - gone.get(ln.id, Decimal("0"))) / ln.qty for ln in lines]
     shares = {ln.id: v for ln, v in zip(lines, allocate(diff, weights))}
-    return spread_lines(receipt, spread_cost(receipt, shares), "price difference")
+    return spread_lines(receipt, spread_cost(receipt, shares), "price difference", kind="bill", user=user)
 
 
 def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, due_date=None, user,
@@ -186,7 +212,7 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
         br = receipt.branch_id
         lines = [Line("GRNI", debit=expected, branch_id=br)] if expected > 0 else []
         if diff:
-            lines += bill_difference(receipt, diff)
+            lines += bill_difference(receipt, diff, user)
         if tax:
             lines.append(Line("TAX_INPUT", debit=tax, branch_id=br))
         if amount > 0:
@@ -378,6 +404,28 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
                               Line(role_or(branch.legal_entity_id, role or OWN_ROLE.get(cause), ADJUST_ROLE[cause][p.kind]), branch_id=branch.id, **({"credit": value} if gain else {"debit": value}))])
         audit("inventory.adjusted", tenant_id=branch.tenant_id, actor=user, obj=move, reason=reason, data={"qty": str(qty), "cause": cause})
     return move
+
+
+def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) -> Decimal:
+    """Goods worth less than they cost (damaged, out of season) are carried at what they can be sold for, less the cost of selling
+    them; the loss is booked now, not when they are sold. The pieces stay in stock. Returns the loss."""
+    if not reason.strip():
+        raise DomainError(code="reason_required")
+    if warehouse is not None and warehouse.branch_id != branch.id:
+        raise DomainError(code="warehouse_unknown")
+    from apps.inventory.models import StockLevel
+    with transaction.atomic():
+        lvl = StockLevel.objects.select_for_update(of=("self",)).select_related("product").filter(branch=branch, product_id=product_id, warehouse=warehouse).first()
+        loss = money(stock.worth(lvl.qty, lvl.avg_cost) - stock.worth(lvl.qty, Decimal(unit_value))) if lvl and lvl.qty > 0 else Decimal("0")
+        if Decimal(unit_value) < 0 or loss <= 0:
+            raise DomainError(code="write_down_not_lower")
+        stock.revalue(lvl, -loss, kind="writedown", user=user, reason=reason.strip())
+        change = lvl.product.value_changes.filter(kind="writedown").order_by("-id").first()
+        post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
+                   source_type="inventory.write_down", source_id=str(change.id), event_type="stock.written_down", memo=reason.strip(),
+                   lines=[Line("INVENTORY_LOSSES", debit=loss, branch_id=branch.id, description=lvl.product.sku), Line(INV_ROLE[lvl.product.kind], credit=loss, branch_id=branch.id)])
+        audit("inventory.written_down", tenant_id=branch.tenant_id, actor=user, obj=lvl.product, reason=reason, data={"loss": str(loss), "unit_value": str(unit_value), "qty": str(lvl.qty)})
+    return loss
 
 
 def _raise(code):

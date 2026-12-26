@@ -31,11 +31,12 @@ export function Levels({ branch, low }: { branch: Branch; low: number }) {
   const [page, setPage] = useState(1)
   const [move, setMove] = useState<{ from: string; to: string; reason: string; lines: MoveLine[] } | null>(null)
   const [adj, setAdj] = useState<Adj | null>(null)
+  const [down, setDown] = useState<{ level: Level; unit: string; reason: string } | null>(null)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const houses = useWarehouses(branch.id, has('warehouses'))
   const list = useQuery({ queryKey: ['stock-levels', branch.id, wh, q, page], placeholderData: keepPreviousData,
     queryFn: () => api<Page<Level> & { value?: string }>(`/stock/levels?branch_id=${branch.id}&warehouse_id=${wh}&page=${page}&q=${encodeURIComponent(q.trim())}`) })
-  const done = () => { toast(t('common.saved')); setMove(null); setAdj(null); setKey(crypto.randomUUID()) }
+  const done = () => { toast(t('common.saved')); setMove(null); setAdj(null); setDown(null); setKey(crypto.randomUUID()) }
   const all: (string | number)[][] = [['stock-levels'], ['stock-alerts'], ['products'], ['moves'], ['batches'], ['serials']]
   const save = useSave<unknown>(all, done)
   const cost = list.data?.value !== undefined
@@ -62,7 +63,7 @@ export function Levels({ branch, low }: { branch: Branch; low: number }) {
     <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th>{t('stk.place')}</th><th className="n">{t('stk.onHand')}</th><th className="n">{t('stk.reserved')}</th><th className="n">{t('stk.available')}</th>{cost && <th className="n">{t('stk.value')}</th>}<th /></tr></thead>
       <tbody>{list.data?.results.map((x) => <tr key={x.id}><td><b>{nameOf(x, lang)}</b> <bdi className="cap muted">{x.sku}</bdi></td><td><span className={`pill ${kindPill(x.kind)}`}>{x.kind === 'transit' ? t('stk.k.transit') : x.place || t('stk.floor')}</span></td>
         <td className="n"><bdi>{x.qty}</bdi></td><td className="n muted"><bdi>{x.reserved === '0' ? '—' : x.reserved}</bdi></td><td className="n"><b><bdi>{x.available}</bdi></b></td>{cost && <td className="n money">{formatKWD(x.value ?? '0', lang)}</td>}
-        <td>{can('inventory.adjust') && x.kind !== 'transit' && <button className="btn sm" onClick={() => { save.reset(); setAdj({ level: x, dir: 'out', qty: '', cause: 'damaged', reason: '', batches: [], serials: [] }) }}>{t('inv2.adjust')}</button>}</td></tr>)}
+        <td>{can('inventory.adjust') && x.kind !== 'transit' && <button className="btn sm" onClick={() => { save.reset(); setAdj({ level: x, dir: 'out', qty: '', cause: 'damaged', reason: '', batches: [], serials: [] }) }}>{t('inv2.adjust')}</button>} {cost && has('warehouses') && can('inventory.adjust') && x.kind !== 'transit' && Number(x.qty) > 0 && <button className="btn ghost sm" onClick={() => { save.reset(); setDown({ level: x, unit: '', reason: '' }) }}>{t('stk.writeDown')}</button>}</td></tr>)}
         {!list.data?.results.length && <tr><td colSpan={7} className="empty">{list.isPending ? t('common.loading') : t('common.empty')}</td></tr>}</tbody></table></div>
     <Pager page={list.data} onPage={setPage} />
 
@@ -91,6 +92,15 @@ export function Levels({ branch, low }: { branch: Branch; low: number }) {
         {adj.dir === 'out' ? <TrackOut product={tracked} productId={adj.level.product_id} branch={branch.id} warehouse={String(adj.level.warehouse_id ?? '')} qty={adj.qty} batches={adj.batches} serials={adj.serials} onChange={(v) => setAdj({ ...adj, ...v })} />
           : <TrackIn product={tracked} qty={adj.qty} batches={adj.batches} serials={adj.serials} onChange={(v) => setAdj({ ...adj, ...v })} />}
         <label className="field">{t('book.reason')}<input className="input" value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} required /></label>
+        <ErrorText error={save.error} /></>}
+    </Dialog>
+
+    <Dialog open={!!down} title={down ? `${t('stk.writeDown')}: ${nameOf(down.level, lang)}` : ''} onClose={() => setDown(null)} busy={save.busy}
+      onSubmit={() => save.save({ path: '/inventory/write-down', idempotencyKey: key, body: { branch_id: branch.id, warehouse_id: down!.level.warehouse_id, product_id: down!.level.product_id, unit_value: down!.unit, reason: down!.reason } })}>
+      {down && <><p className="small muted">{t('stk.writeDownHelp')}</p>
+        <div className="small muted">{down.level.place || t('stk.floor')} · {t('till.inStock', { n: down.level.qty })} · {t('stk.value')}: {formatKWD(down.level.value ?? '0', lang)}</div>
+        <label className="field">{t('stk.unitValue')} (KWD)<input className="input" dir="ltr" inputMode="decimal" value={down.unit} onChange={(e) => setDown({ ...down, unit: e.target.value.replace(/[^\d.]/g, '') })} required /></label>
+        <label className="field">{t('book.reason')}<input className="input" maxLength={200} value={down.reason} onChange={(e) => setDown({ ...down, reason: e.target.value })} required /></label>
         <ErrorText error={save.error} /></>}
     </Dialog>
   </>

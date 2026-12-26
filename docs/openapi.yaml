@@ -3220,7 +3220,7 @@ paths:
   /api/v1/gift-cards/{id}/{action}:
     post:
       operationId: gift_card_step
-      description: block, reopen or replace.
+      description: block, reopen, replace or extend.
       parameters:
       - in: path
         name: action
@@ -3948,6 +3948,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Supplier'
+          description: ''
+  /api/v1/inventory/write-down:
+    post:
+      operationId: v1_inventory_write_down_create
+      description: Damaged or stale goods down to what they can be sold for. It books
+        a loss, so it also needs the right to see cost.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/loyalty/adjust:
     post:
@@ -12485,6 +12514,10 @@ components:
           type: string
           default: ''
           maxLength: 40
+        expires_on:
+          type: string
+          format: date
+          nullable: true
       required:
       - reason
     CartVoidIn:
@@ -20151,6 +20184,28 @@ components:
         * `damaged` - Damaged
         * `quarantine` - Quarantine
         * `transit` - Transit
+    WriteDownIn:
+      type: object
+      properties:
+        branch_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        product_id:
+          type: integer
+        unit_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        reason:
+          type: string
+          maxLength: 200
+      required:
+      - branch_id
+      - product_id
+      - reason
+      - unit_value
     XbrlMappingIn:
       type: object
       properties:

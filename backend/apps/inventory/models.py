@@ -354,6 +354,30 @@ class StockMove(TenantScopedModel):
         indexes = [models.Index(fields=["tenant", "branch", "product", "created_at"])]
 
 
+class StockValueChange(TenantScopedModel):
+    """The value of a place changed without any piece moving: late freight, a bill price difference, what a return to the supplier
+    left behind in the average, or a write-down to what the goods can be sold for. With the movements it explains every stock value."""
+    class Kind(models.TextChoices):
+        LANDED = "landed"
+        BILL = "bill"
+        RETURN = "return"
+        WRITE_DOWN = "writedown"
+
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="value_changes")
+    kind = models.CharField(max_length=9, choices=Kind.choices)
+    amount = models.DecimalField(**MONEY)         # + worth more, − worth less
+    source = models.CharField(max_length=60, blank=True)
+    reason = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=~Q(amount=0), name="stockvaluechange_nonzero")]
+        indexes = [models.Index(fields=["tenant", "product", "created_at"])]
+
+
 class Supplier(TenantScopedModel):
     name = models.CharField(max_length=150)
     phone = models.CharField(max_length=20, blank=True)

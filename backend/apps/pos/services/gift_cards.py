@@ -152,6 +152,23 @@ def set_status(card, status: str, reason: str, user) -> GiftCard:
     return card
 
 
+def extend(card, *, expires_on: date | None, reason: str, user) -> GiftCard:
+    """A later last day (or none), so that money left or given back on an expired card can be spent. Never an earlier one."""
+    if not reason.strip():
+        raise DomainError(code="reason_required")
+    with transaction.atomic():
+        card = GiftCard.objects.select_for_update().get(id=card.id)
+        if card.status == GiftCard.Status.VOID:
+            raise DomainError(code="gift_card_not_active", details={"status": card.status})
+        if card.expires_on is None or (expires_on and (expires_on <= card.expires_on or expires_on < business_date())):
+            raise DomainError(code="gift_card_extend_later")
+        old, card.expires_on = card.expires_on, expires_on
+        card.save(update_fields=["expires_on"])
+        audit("gift_card.extended", tenant_id=card.tenant_id, actor=user, obj=card, reason=reason,
+              data={"last4": card.last4, "from": old.isoformat(), "to": expires_on.isoformat() if expires_on else None})
+    return card
+
+
 def replace(card, *, code: str, reason: str, user) -> GiftCard:
     """A lost or damaged card: what is left moves to a new code and the old one is dead."""
     if not reason.strip():

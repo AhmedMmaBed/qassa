@@ -12,7 +12,7 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.features.services import resolve
-from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial
+from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange
 
 COST_Q = Decimal("0.000001")
 ZERO = Decimal("0")
@@ -77,6 +77,14 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         added = worth(lvl.qty, lvl.avg_cost) - before if kind == Kind.RETURN else money(paid)
         return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=added, source=source, user=user, reason=reason,
                       batches=got, serials=items)
+
+
+def revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
+    """The pieces stay and their value changes. The caller holds the level's lock and posts the entry."""
+    lvl.avg_cost = max((lvl.qty * lvl.avg_cost + amount) / lvl.qty, ZERO).quantize(COST_Q, ROUND_HALF_UP)
+    lvl.save(update_fields=["avg_cost"])
+    StockValueChange.objects.create(branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id, product_id=lvl.product_id, kind=kind, amount=amount,
+                                    source=source, reason=reason, created_by=user)
 
 
 def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=None, reason="",
