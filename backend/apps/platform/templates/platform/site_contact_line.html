@@ -1,0 +1,1 @@
+{% if email %}<a href="mailto:{{ email }}">{{ email }}</a>{% endif %}{% if whatsapp %}{% if email %} · {% endif %}{{ t.whatsapp }} <bdi>+{{ whatsapp }}</bdi>{% endif %}

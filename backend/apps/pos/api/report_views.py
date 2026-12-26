@@ -78,6 +78,11 @@ class SalonSettingsSerializer(serializers.Serializer):
     staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
     knet_reference = serializers.BooleanField(required=False)
     phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)
+    cash_limit = serializers.SerializerMethodField()   # set by the platform for every salon
+
+    def get_cash_limit(self, obj) -> str:
+        from apps.pos.services.sales import cash_limit
+        return str(cash_limit())
 
 
 class SalonSettingsView(TenantAPIView):

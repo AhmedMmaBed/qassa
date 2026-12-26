@@ -99,7 +99,7 @@ def test_stock_adjustment_needs_reason_and_permission(salon):
     receive(s, p["id"], "5", "2.000", "g1")
     body = {"branch_id": s["b"]["HAW"].id, "product_id": p["id"], "qty_delta": "-1", "reason": "تالف"}
     assert client_for(s["cashier"], s["t"]).post("/api/v1/inventory/adjust", body, format="json").status_code == 403
-    r = owner(s).post("/api/v1/inventory/adjust", body, format="json")
+    r = owner(s).post("/api/v1/inventory/adjust", body, format="json", HTTP_IDEMPOTENCY_KEY="a1")
     assert r.status_code == 201 and r.json()["qty"] == "4.000"
     assert balance(s, "COGS_PRODUCTS") == D("2.000") and balance(s, "INVENTORY_RETAIL") == D("8.000")
 
@@ -178,7 +178,7 @@ def test_commission_accrual_reversal_payout_example_10(salon):
     rows = owner(s).get("/api/v1/commissions").json()
     assert [r["balance"] for r in rows if r["staff_id"] == s["staff"][0].id] == ["1.000"]
     r = owner(s).post(f"/api/v1/staff/{s['staff'][0].id}/payout", {"amount": "1.000", "reference": "SAL-10", "branch_id": s["b"]["HAW"].id},
-                      format="json")
+                      format="json", HTTP_IDEMPOTENCY_KEY="c1")
     assert r.status_code == 201 and r.json()["balance"] == "0.000"
     assert balance(s, "COMMISSIONS_PAYABLE") == 0
     assert client_for(s["cashier"], s["t"]).get("/api/v1/commissions").status_code == 403
@@ -314,7 +314,7 @@ def test_tips_owed_then_paid_out_cash_bank_or_payroll(salon):
     o = owner(s)
     assert next(x for x in o.get("/api/v1/staff/tips").json() if x["staff_id"] == st.id)["owed"] == "3.000"
     pay = lambda amount, method, ref="", k="t": o.post(f"/api/v1/staff/{st.id}/tips/payout",  # noqa: E731
-                                                     {"branch_id": s["b"]["HAW"].id, "amount": amount, "method": method, "reference": ref}, format="json")
+                                                     {"branch_id": s["b"]["HAW"].id, "amount": amount, "method": method, "reference": ref}, format="json", HTTP_IDEMPOTENCY_KEY=f"{k}-{amount}-{method}-{ref}")
     assert pay("1.000", "cash").status_code == 201
     assert pay("1.000", "bank").json()["error"]["code"] == "payment_reference_required"
     assert pay("1.000", "bank", "TR9").status_code == 201

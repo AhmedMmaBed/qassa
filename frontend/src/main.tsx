@@ -8,13 +8,15 @@ import App from './App'
 import { AuthProvider } from './auth'
 import { ToastProvider } from './components/ui'
 import { NumPadHost } from './components/NumPadHost'
+import { acceptArabicDigits } from './digits'
 import './i18n'
 import './styles/design.css'
-import './styles/site.css'
 import './styles/app.css'
 import './styles/tablet.css'
 
 console.info(`Qassa ${__APP_VERSION__} (${__APP_CHANNEL__})`)
+
+acceptArabicDigits(document)
 
 const queryClient = new QueryClient({
   defaultOptions: {

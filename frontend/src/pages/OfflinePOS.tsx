@@ -3,6 +3,7 @@ import { fillReceipt } from '../receiptText'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { overCashLimit } from '../cashLimit'
 import { Head, Icon, nameOf } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
 import { applyToBundle, getBundle, recordSale, totals, type Bundle, type OLine } from '../offline/engine'
@@ -176,6 +177,7 @@ export default function OfflinePOS() {
             <label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
             {change !== null && change >= 0n && <div className="tot"><span className="muted">{t('pos.change')}</span><b className="money">{formatKWD(fromFils(change), lang)}</b></div>}
           </> : b.knet_reference === false ? null : <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
+          {mode === 'cash' && overCashLimit(fromFils(tot.total), b.cash_limit) && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
           {problems.map((p) => <div className="notice bad" key={p}>{t(`errors.${p}`)}</div>)}
           {err && <div className="notice bad">{err}</div>}
           <button className="btn brand lg" disabled={!lines.length || busy || problems.length > 0 || tot.total < 0n} onClick={sell}>{busy ? t('common.loading') : t('off.sell')}</button>

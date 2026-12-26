@@ -168,7 +168,26 @@ def _knet_reference_required() -> bool:
     return s.knet_reference if s else True
 
 
+def cash_limit() -> Decimal:
+    from apps.platform.models import PlatformSettings
+    return PlatformSettings.get().cash_limit
+
+
+def _check_cash_limit(inv, payments, offline):
+    """The limit is on the sale, not on the cash: a sale above it takes no part in cash, at checkout or later. Tips are
+    not part of the sale. A sale already made without internet is kept, and shown to a manager."""
+    if not any(p.method == "cash" and money(p.amount) > 0 for p in payments):
+        return
+    limit = cash_limit()
+    if not limit or inv.total <= limit:
+        return
+    if offline is None:
+        raise DomainError(code="cash_over_limit", message=f"No cash on sales above {limit}", details={"limit": str(limit), "total": str(inv.total)})
+    offline.flags.append("cash_over_limit")
+
+
 def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, offline=None, at_checkout=False):
+    _check_cash_limit(inv, payments, offline)
     created = []
     for p in payments:
         amount = money(p.amount)
@@ -498,6 +517,8 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         inv = Invoice.objects.select_for_update().get(id=inv.id)
         inv_lines = {ln.id: ln for ln in inv.lines.all()}
         total, planned = ZERO, []
+        if len({x[0] for x in lines}) != len(lines):      # every check below reads what is saved, so a line may come once
+            raise DomainError(code="return_line_twice")
         for item in lines:
             line_id, amount = item[0], money(item[1])
             restock = int(item[2]) if len(item) > 2 and item[2] else 0

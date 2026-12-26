@@ -25,6 +25,13 @@ class AppState extends ChangeNotifier {
   List<J> categories = [], services = [], staff = [], products = [];
   J? salonSettings;
   List<J> payMethods = []; // the salon's own payment methods (Tabby, Deema…)
+  /// A sale above the legal limit takes no cash at all, not even part of it (0 or missing: no limit).
+  bool overCashLimit(Object? total) {
+    int fils(Object? v) => ((double.tryParse('$v') ?? 0) * 1000).round();
+    final max = fils(salonSettings?['cash_limit']);
+    return max > 0 && fils(total) > max;
+  }
+
   J? shift; // the branch's open cash session, or null
   bool loading = false;
   bool offline = false; // last call could not reach the server: sales are kept on the tablet

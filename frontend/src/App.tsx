@@ -1,4 +1,4 @@
-import { BASE, here, link } from './base'
+import { here, link } from './base'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -22,7 +22,6 @@ import Login from './pages/Login'
 import Org from './pages/Org'
 import { PlatformPlans, PlatformTenants } from './pages/Platform'
 import { PlatformBilling, PlatformHome, PlatformLeads, PlatformSettingsPage, PlatformSupport } from './pages/PlatformConsole'
-import Landing from './pages/Landing'
 import Reports, { CompanyHome, Home } from './pages/Reports'
 import Settings, { useTraining } from './pages/Settings'
 import Support from './pages/Support'
@@ -30,11 +29,13 @@ import { api, type Appointment } from './api/client'
 import Services from './pages/Services'
 import Staff from './pages/Staff'
 import Subscription from './pages/Subscription'
+import Payables from './pages/Payables'
 import TrialBalance from './pages/TrialBalance'
 import WhatsApp from './pages/WhatsApp'
 import Inventory from './pages/Inventory'
 import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
+import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
 import Users from './pages/Users'
@@ -59,6 +60,8 @@ function Shell({ biz, plat, title, sub, groups, children }: {
   const nav = useNavigate()
   const loc = useLocation()
   const [open, setOpen] = useState(false)
+  // the longest match, so /loyalty/programs does not light up /loyalty as well
+  const current = groups.flatMap(([, items]) => items.map((x) => x.path)).filter((p) => loc.pathname.startsWith(p)).sort((a, b) => b.length - a.length)[0]
   useBizTheme(biz)
   const { company, branch, setCompany } = useBranch()
   const ownerInBranch = !!membership?.all_branches && !membership.support && !company && !!branch
@@ -72,7 +75,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
           const vis = items.filter((x) => x.show)
           return vis.length ? <div key={g}>
             <div className="grp">{g}</div>
-            {vis.map((x) => <button key={x.path} className={loc.pathname.startsWith(x.path) ? 'on' : ''}
+            {vis.map((x) => <button key={x.path} className={x.path === current ? 'on' : ''}
               onClick={() => { nav(x.path); setOpen(false) }}><Icon name={x.icon} /><span>{x.label}</span>{!!x.badge && <span className="badge">{x.badge}</span>}</button>)}
           </div> : null
         })}
@@ -168,7 +171,9 @@ export default function App() {
   if (here() === '/set-password') return <SetPassword />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
-  if (!me) return here() === '/login' || BASE ? <Login /> : <Landing />
+  if (here().startsWith('/loyalty/join/')) return <LoyaltyJoin />
+  if (here().startsWith('/loyalty/card/')) return <LoyaltyCard />
+  if (!me) return <Login />   // the public site is plain HTML served by nginx (frontend/site)
 
   if (me.is_platform_staff && !membership?.support) {
     return (
@@ -212,12 +217,16 @@ function TenantApp() {
   const appts = useQuery({ enabled: !company && !!branch && can('booking.view'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
     queryFn: () => api<Appointment[]>(`/booking/appointments?branch_id=${branch!.id}&date=${today}`) })
   const waiting = (appts.data ?? []).filter((a) => a.status === 'booked' || a.status === 'arrived' || a.status === 'in_service').length
+  // the bank, the KNET clearing account and manual entries belong to the whole company: the server refuses them to a member of some branches
+  const wholeCompany = !!membership.all_branches
+  const canCash = can('cash.session.open') || can('cash.variance.approve') || can('accounting.journal.post')
   const acc = (all: boolean): NavItem[] => [
     { path: '/accounting/statements', label: t('nav.statements'), icon: 'chart', show: can('accounting.view') && all },
     { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
     { path: '/accounting/assets', label: t('nav.assets'), icon: 'box', show: can('accounting.view') },
-    { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') },
-    { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') },
+    { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') && wholeCompany },
+    { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
+    { path: '/accounting/payables', label: t('nav.payables'), icon: 'truck', show: can('accounting.journal.post') && can('report.view.cost_profit') },
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
@@ -272,7 +281,7 @@ function TenantApp() {
     [t('nav.g.accounts'), [
       { path: '/staff', label: t('nav.staff'), icon: 'user', show: can('staff.view') },
       { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
-      { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: can('cash.session.open') },
+      { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: canCash },
       { path: '/reports', label: t('nav.reports'), icon: 'chart', show: can('pos.invoices.view') },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
@@ -285,8 +294,8 @@ function TenantApp() {
   const home = company ? '/company' : '/home'
   // a page typed into the address bar that this person may not open: back to their home page
   const here = groups.flatMap(([, items]) => items).filter((x) => x.path === loc.pathname)
-  const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/cash': 'cash.session.open', '/inventory': 'inventory.view' }
-  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname]))
+  const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/inventory': 'inventory.view' }
+  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash)
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   return (
     <Shell biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups}>
@@ -317,6 +326,7 @@ function TenantApp() {
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/subscription" element={<Subscription />} />
         <Route path="/accounting/journal" element={<JournalEntry />} />
+        <Route path="/accounting/payables" element={<Payables />} />
         <Route path="/accounting/trial-balance" element={<TrialBalance />} />
         <Route path="/accounting/xbrl" element={<XbrlReport />} />
         <Route path="/accounting/statements" element={<Statements />} />

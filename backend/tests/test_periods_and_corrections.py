@@ -211,6 +211,16 @@ def test_nobody_can_close_over_a_document_without_its_entry(salon, clock, monkey
         assert month(s, 2).status == "open" and not ReportVersion.objects.exists()
 
 
+def test_every_finding_of_check_books_is_understood_by_the_checklist(salon, clock, monkeypatch):  # noqa: F811
+    s = salon
+    clock(Y, 3, 5, 12, 0)
+    from apps.accounting.services import integrity
+    monkeypatch.setattr(integrity, "check_books", lambda e: [{"check": "returned_more_than_sold", "documents": ["CN-1"]}])
+    with tenant_context(s["t"].id):
+        assert closing.checklist(month(s, 2))[0] == {"code": "returned_more_than_sold", "level": "reason", "count": 1, "items": ["CN-1"]}
+        assert close_period(month(s, 2), s["owner"], reason="old return, explained").status == "closed"
+
+
 def test_a_sale_made_offline_and_not_posted_blocks_its_month(salon, clock):  # noqa: F811
     from apps.pos.models import OfflineSale
     from apps.pos.services import offline

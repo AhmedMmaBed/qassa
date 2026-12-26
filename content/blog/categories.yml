@@ -1,0 +1,13 @@
+# Blog categories. The key is the English word in the address (/blog/category/<key>); do not change it once published.
+bookings:
+  ar: { name: الحجوزات والعملاء, description: كيف تنظّم مواعيد صالونك وتقلّل الغياب وتجعل العميل يرجع إليك. }
+  en: { name: Bookings and customers, description: "Organise your salon's appointments, cut no-shows and bring customers back." }
+operations:
+  ar: { name: إدارة الصالون, description: التشغيل اليومي للصالون من الكاشير والمخزون إلى الموظفين والفروع. }
+  en: { name: Running the salon, description: "Day-to-day salon work, from checkout and stock to staff and branches." }
+finance:
+  ar: { name: الحسابات والأرباح, description: العمولات والمصروفات والأسعار والأرباح بلغة يفهمها صاحب الصالون. }
+  en: { name: Accounts and profit, description: "Commissions, costs, pricing and profit in plain words for salon owners." }
+growth:
+  ar: { name: التسويق والنمو, description: أفكار عملية لجذب عملاء جدد وزيادة زيارات عملائك الحاليين. }
+  en: { name: Marketing and growth, description: Practical ideas to win new customers and get current ones to visit more often. }

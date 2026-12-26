@@ -50,7 +50,10 @@ def reverse(cn, cn_lines, user):
         acc = CommissionEntry.objects.filter(invoice_line=ln, kind="accrual").first()
         if acc is None or ln.line_total == 0:
             continue
-        amount = money(acc.amount * c.amount / ln.line_total)
+        # the share of everything returned so far, less what was already taken back: many small returns add up exactly
+        returned = ln.credit_lines.aggregate(s=Sum("amount"))["s"]
+        taken = -(CommissionEntry.objects.filter(invoice_line=ln, kind="reversal").aggregate(s=Sum("amount"))["s"] or Decimal("0"))
+        amount = money(acc.amount * returned / ln.line_total) - taken
         if amount > 0:
             CommissionEntry.objects.create(staff=acc.staff, kind="reversal", invoice_line=ln, base=c.amount, rate=acc.rate,
                                            amount=-amount, reference=cn.number)

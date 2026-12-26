@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
+from apps.core.services.infra import idempotent
 from apps.platform.services.limits import check_limit
 from apps.staff.models import StaffBranch, StaffMember, StaffSkill
 from apps.tenancy.api.base import TenantAPIView
@@ -46,16 +47,18 @@ def _staff_qs():
     return StaffMember.objects.prefetch_related("branch_links", "skill_links").order_by("full_name_ar")
 
 
+def _my_staff(request, qs):
+    """Branch-scoped members only see (and pay) staff of their branches."""
+    mine = request.membership.branch_ids()
+    return qs if mine is None else qs.filter(id__in=StaffBranch.objects.filter(branch_id__in=mine).values("staff_id"))
+
+
 class StaffListView(TenantAPIView):
     required_permissions = {"GET": "staff.view", "POST": "staff.manage"}
 
     @extend_schema(responses=StaffSerializer(many=True))
     def get(self, request):
-        qs = _staff_qs()
-        allowed = request.membership.branch_ids()
-        if allowed is not None:  # branch-scoped members only see staff of their branches
-            qs = qs.filter(branch_links__branch_id__in=allowed).distinct()
-        return Response(StaffSerializer(qs, many=True).data)
+        return Response(StaffSerializer(_my_staff(request, _staff_qs()), many=True).data)
 
     @extend_schema(request=StaffSerializer, responses={201: StaffSerializer})
     def post(self, request):
@@ -100,7 +103,7 @@ class CommissionsView(TenantAPIView):
         from apps.staff.models import CommissionEntry
         from apps.staff.services import commissions
         rows = []
-        for s in _staff_qs():
+        for s in _my_staff(request, _staff_qs()):
             entries = CommissionEntry.objects.filter(staff=s).order_by("-id")
             rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent),
                          "balance": str(commissions.balance(s)),
@@ -119,10 +122,11 @@ class CommissionPayoutView(TenantAPIView):
     required_permissions = {"POST": "commission.pay"}
 
     @extend_schema(request=PayoutIn, responses={201: dict})
+    @idempotent
     def post(self, request, pk):
         from apps.staff.services import commissions
         from apps.tenancy.api.base import branch_for
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = PayoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         branch = branch_for(request, s.validated_data["branch_id"])
@@ -146,17 +150,18 @@ class TipsView(TenantAPIView):
     def get(self, request):
         from apps.staff.services import tips
         return Response([{"staff_id": m.id, "name_ar": m.full_name_ar, "name_en": m.full_name_en, "owed": str(tips.owed(m))}
-                         for m in StaffMember.objects.order_by("full_name_ar")])
+                         for m in _my_staff(request, StaffMember.objects.order_by("full_name_ar"))])
 
 
 class TipPayoutView(TenantAPIView):
     required_permissions = {"POST": "commission.pay"}
 
     @extend_schema(request=TipPayoutIn, responses={201: dict})
+    @idempotent
     def post(self, request, pk):
         from apps.staff.services import tips
         from apps.tenancy.api.base import branch_for
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = TipPayoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data

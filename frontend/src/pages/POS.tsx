@@ -7,6 +7,7 @@ import { api, type Appointment, type CashSession, type Category, type Customer, 
 import { useAuth } from '../auth'
 import { OfflineSetup } from '../offline/OfflineSetup'
 import { useBranch } from '../branch'
+import { overCashLimit } from '../cashLimit'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
@@ -162,6 +163,8 @@ export default function POS() {
     if (mode === 'split') return [{ method: 'cash', amount: split.cash || '0' }, { method: 'knet', amount: split.card || '0', reference: ref }].filter((p) => safeFils(p.amount) > 0n)
     return paidNow && safeFils(paidNow) > 0n ? [{ method: 'cash', amount: paidNow }] : []
   }
+  // the limit is on the sale itself: deposit included, tip left out
+  const noCash = overCashLimit(quote.data?.total, salonSet?.cash_limit) && payments().some((p) => p.method === 'cash')
   const splitOk = mode !== 'split' || safeFils(split.cash) + safeFils(split.card) === total
   const change = mode === 'cash' && tendered ? safeFils(tendered) - total : null
   const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
@@ -316,9 +319,10 @@ export default function POS() {
             <div className="small muted">{t('pos.creditHelp')}</div>
             <label className="field">{t('pos.paidNow')}<input className="input" dir="ltr" inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} /></label>
           </>}
+          {noCash && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
           {!splitOk && <div className="notice bad">{t('pos.splitMismatch')}</div>}
           <ErrorText error={error} />
-          <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) || !splitOk || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
+          <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) || !splitOk || noCash || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
             onClick={checkout}>{busy ? t('common.loading') : t('pos.checkout')}</button>
         </div>
       </div>

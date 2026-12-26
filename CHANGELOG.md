@@ -4,19 +4,53 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — rewards programs, from the switch to the customer's card
+- The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
+- Customers join from their phone with a WhatsApp code and get a web card with their balance.
+- Members: search, add, stamp, give the reward, correct a balance, by permission.
+- A sale never earns points twice: the salon's own points and a points program cannot run together.
+### Added — cash limit per sale
+- Platform settings: the largest sale that may be paid in cash (KWD 10 for salons in Kuwait). A sale above it takes no cash, not even part of it, at checkout or later. Off (0) until it is set; update the tills first, older ones show only a general error.
+- A sale made without internet is kept and goes to the offline receipts for review.
+### Added — public site for search engines (docs/website/SEO.md)
+- The home page is plain HTML (Arabic at `/`, English at `/en`) with five landing pages; prices, trial length and contact details still come from the platform console, within a minute.
+- Titles, descriptions, canonical and hreflang links, share images, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`.
+### Changed
+- Wrong addresses on the platform host return a real 404; sign-in and back-office pages are marked noindex.
+- Signed-out visitors on a back-office address see the sign-in page (it was the marketing page).
+- The offline till's saved page can no longer be replaced by a public page.
+### Added — public blog
+- `/blog` (Arabic) and `/blog/en` (English) on the platform address: plain HTML built from `content/blog`, with RSS and `sitemap-blog.xml`. How to write: `docs/website/BLOG.md`.
+- A contact request that started from an article names it in the message.
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
+### Added — what an accountant can check
+- An accountant reads the cash drawer and its shift reports, and a new screen of supplier debts with their unpaid bills. Reading only.
+### Changed
+- Commissions, tips and supplier debts follow the member's branches, like the staff list.
+### Added — reports for any dates
+- Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
 - A year can no longer be closed before its last day (it stopped all sales). The next year opens by itself a month ahead.
 - An entry made by an invoice, payment or other document can no longer be reversed from the journal screen. Expenses, assets and KNET/gateway settlements entered by mistake are cancelled on their own screen.
 - Closing a month or a year shows a checklist first: some findings block it, others need a written reason. The month's figures are frozen with it.
 - New report: deferred revenue (packages and booking deposits still owed), compared with the documents.
+- The program link copied an API address; the reviews table showed a raw text key; the menu lit up two items at once.
+- A return refuses the same invoice line twice. `check_books` lists returns above their line.
+- Changing a product's price needs the price permission; purchase documents and what is owed to suppliers are no longer open to everyone who sees stock.
+- A small coupon over many lines no longer gives a line a negative share; points, commissions and stock value on partial returns add up exactly.
 - Reports: profit is now the income statement's (a package counts as its sessions are given); money collected and money owed to customers are shown apart.
 - Accounting screens: a member of one branch no longer sees or reverses other branches' entries.
 - The database refuses changes to recorded expenses, assets, sold packages, tip payouts and closed drawers. New read-only command: `check_books`.
 - Customer app for Android could not reach the server (no INTERNET permission) and had the default Flutter icon.
 - A new booking did not show in the bookings tab until the app was opened again.
+- Commission, tip payout and stock adjustment: sending again after a lost connection no longer records them twice.
+- After a lost connection the list is refreshed, and a new expense, asset or settlement is no longer refused with "request changed".
+- Whoever approves drawer differences (finance manager) can now open the drawer screen and approve them.
+- Number fields accept Arabic digits (١٢٫٥٠٠), and a wrong amount is explained.
+- A member of one branch no longer sees accounting screens the server always refuses; their trial balance opens on their branch.
+- Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
 

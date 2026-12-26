@@ -55,6 +55,8 @@ def checklist(period: FiscalPeriod, books=None) -> list[dict]:
     for f in check_books(period.legal_entity) if books is None else books:
         if f["check"] in BROKEN or f["check"].endswith("_without_entry"):
             add(BLOCK, f["check"], len(f["documents"]), items=[str(x) for x in f["documents"]])
+        elif "documents" in f:   # cannot be undone (an old return above its line): someone explains it
+            add(REASON, f["check"], len(f["documents"]), items=[str(x) for x in f["documents"]])
         else:
             add(REASON, "account_differs", role=f["check"], expected=f["expected"], actual=f["actual"], difference=f["difference"])
     if accounting_date() <= end:

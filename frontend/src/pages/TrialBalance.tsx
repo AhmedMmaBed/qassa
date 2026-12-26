@@ -21,10 +21,12 @@ export default function TrialBalance() {
   const [applied, setApplied] = useState(params)
   const entity = org.data?.legal_entities[0]
   const mustPickBranch = membership && !membership.all_branches
+  const only = mustPickBranch && org.data?.branches.length === 1 ? String(org.data.branches[0].id) : ''   // one branch: nothing to choose
+  const branch = applied.branch || only
   const q = useQuery({
-    enabled: !!entity && (!mustPickBranch || !!applied.branch),
-    queryKey: ['tb', entity?.id, applied],
-    queryFn: () => api<TB>(`/accounting/trial-balance?legal_entity_id=${entity!.id}&from=${applied.from}&to=${applied.to}${applied.branch ? `&branch_id=${applied.branch}` : ''}`),
+    enabled: !!entity && (!mustPickBranch || !!branch),
+    queryKey: ['tb', entity?.id, applied, branch],
+    queryFn: () => api<TB>(`/accounting/trial-balance?legal_entity_id=${entity!.id}&from=${applied.from}&to=${applied.to}${branch ? `&branch_id=${branch}` : ''}`),
   })
   const name = (r: TBRow) => (lang === 'en' ? r.name_en : r.name_ar)
   return (
@@ -35,7 +37,7 @@ export default function TrialBalance() {
       <form className="row" onSubmit={(e) => { e.preventDefault(); setApplied(params) }}>
         <label className="field">{t('acc.from')}<input className="input" type="date" value={params.from} onChange={(e) => setParams({ ...params, from: e.target.value })} /></label>
         <label className="field">{t('acc.to')}<input className="input" type="date" value={params.to} onChange={(e) => setParams({ ...params, to: e.target.value })} /></label>
-        <label className="field">{t('acc.branch')}<select className="input" value={params.branch} onChange={(e) => setParams({ ...params, branch: e.target.value })}>
+        <label className="field">{t('acc.branch')}<select className="input" required={!!mustPickBranch} value={params.branch || only} onChange={(e) => setParams({ ...params, branch: e.target.value })}>
           {!mustPickBranch && <option value="">{t('acc.allBranches')}</option>}
           {mustPickBranch && <option value="" disabled>—</option>}
           {org.data?.branches.map((b) => <option key={b.id} value={b.id}>{lang === 'en' && b.name_en ? b.name_en : b.name_ar}</option>)}

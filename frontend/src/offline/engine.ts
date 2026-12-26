@@ -4,7 +4,7 @@ import { fromFils, toFils } from '../money'
 import { kvGet, kvSet, nextSeq, saleDel, salePut, salesAll, type StoredSale } from './store'
 
 export type Bundle = {
-  generated_at: string; business_date: string; branch_id: number; discount_limit_percent: string; staff_assignment?: 'line' | 'invoice'; show_staff_on_receipt?: boolean; knet_reference?: boolean; shift_open?: boolean
+  generated_at: string; business_date: string; branch_id: number; discount_limit_percent: string; staff_assignment?: 'line' | 'invoice'; show_staff_on_receipt?: boolean; knet_reference?: boolean; cash_limit?: string; shift_open?: boolean
   receipt_header_ar?: string; receipt_header_en?: string; receipt_footer_ar?: string; receipt_footer_en?: string; commercial_registration?: string; show_payments_on_receipt?: boolean
   services: { id: number; name_ar: string; name_en: string; price: string; category: string; open_price?: boolean }[]
   products: { id: number; name_ar: string; name_en: string; price: string; qty: string; open_price?: boolean }[]
