@@ -1,6 +1,6 @@
 # KUW1 feature verification
 
-What the public site may say, and the code behind it. Checked on 26 December 2026 against `main` (`fed4d03`) and the unmerged branch `feature/multi-industry-retail` ([PR 13](https://github.com/AhmedMmaBed/qassa/pull/13)).
+What the public site may say, and the code behind it. Checked on 26 December 2026 against `main` (`3b75337`) and the unmerged branch `feature/multi-industry-retail` ([PR 13](https://github.com/AhmedMmaBed/qassa/pull/13)).
 
 - **Live**: on `main`, used by the salon system. Approved to advertise.
 - **Test**: built on PR 13 only. Advertise as "Coming soon"; screenshots are labelled as the test version.
@@ -52,6 +52,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Feature | Status | Source | Marketing | Limits |
 |---|---|---|---|---|
 | Points, tiers, expiry, welcome and birthday points | Live | `loyalty/services/engine.py`, `points.py` | Approved | |
+| Rewards programs: stamp cards, join by QR, web card | Live since 26 December | `loyalty/api/rewards.py`, `frontend/src/pages/LoyaltyPublic.tsx` | Not on the site yet; may be added | Stamps are added by hand, not by the sale; joining needs the salon's WhatsApp |
 | Prepaid packages, coupons | Live | `loyalty/models.py` | Approved | Coupon: minimum, dates, number of uses |
 | WhatsApp: booking, reminder, receipt, win-back, rebook, rating, instalments | Live | `notifications/auto.py` | Approved | Marketing messages only to those who agreed. Needs the company's own number |
 | Gift cards, store credit | Test | PR 13: `pos/services/gift_cards.py`, `store_credit.py` | Coming soon | |

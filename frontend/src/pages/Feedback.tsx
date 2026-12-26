@@ -32,7 +32,7 @@ export default function Feedback() {
             <div className="prog" style={{ flex: 1 }}><i style={{ width: `${(d.distribution[n] / max) * 100}%` }} /></div>
             <bdi className="small" style={{ width: 30 }}>{d.distribution[n]}</bdi></div>)}
         </div>
-        <div className="tw" style={{ marginTop: 14 }}><table><thead><tr><th>{t('fb.rating')}</th><th>{t('cust.name')}</th><th>{t('fb.comment')}</th><th>{t('nav.branches')}</th><th>{t('fb.invoice')}</th><th></th></tr></thead>
+        <div className="tw" style={{ marginTop: 14 }}><table><thead><tr><th>{t('fb.rating')}</th><th>{t('cust.name')}</th><th>{t('fb.comment')}</th><th>{t('nav.branch')}</th><th>{t('fb.invoice')}</th><th></th></tr></thead>
           <tbody>{d.items.map((f) => <tr key={f.id} style={f.rating <= 3 ? { background: 'var(--danger-soft, #fdecea)' } : undefined}>
             <td><bdi>{'⭐'.repeat(f.rating)}</bdi></td><td><b>{f.customer}</b></td><td className="small">{f.comment || '—'}</td>
             <td>{lang === 'en' && f.branch_en ? f.branch_en : f.branch_ar}</td><td><bdi>{f.invoice}</bdi></td>

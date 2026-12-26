@@ -119,6 +119,8 @@ const serverErrors = <String, List<String>>{
   "loyalty_earn_empty": ["لا توجد نقاط أو أختام للإضافة", "Nothing to award"],
   "loyalty_earn_negative": ["قيمة كسب غير صحيحة", "Invalid earn amount"],
   "loyalty_insufficient_balance": ["رصيد الولاء غير كافٍ", "Not enough loyalty balance"],
+  "loyalty_one_points_program": ["يوجد برنامج نقاط آخر يعمل. أوقفه أولًا.", "Another points program is running. Pause it first."],
+  "loyalty_points_twice": ["نقاط الولاء العادية مفعّلة. أوقفها أولًا حتى لا تُحسب النقاط مرتين على نفس الفاتورة.", "The regular loyalty points are on. Turn them off first, so one invoice does not earn points twice."],
   "loyalty_redeem_empty": ["لا يوجد ما يُستبدل", "Nothing to redeem"],
   "loyalty_redeem_negative": ["قيمة استبدال غير صحيحة", "Invalid redeem amount"],
   "loyalty_reservation_mismatch": ["الحجز غير متطابق", "Reservation does not match"],
