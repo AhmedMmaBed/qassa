@@ -66,6 +66,7 @@
   "nav": {
     "org": "Company & branches",
     "journal": "Journal entry",
+    "payables": "Supplier debts",
     "trialBalance": "Trial balance",
     "setup": "Setup",
     "accounting": "Accounting",
@@ -231,6 +232,7 @@
     "price_changed": "Prices changed — review the cart",
     "service_has_no_price": "The service has no price",
     "discount_over_limit": "The discount exceeds your limit",
+    "cash_over_limit": "This sale is above the legal cash limit. Take the whole amount by KNET or another electronic method.",
     "discount_invalid": "Invalid discount",
     "overpayment": "Payment exceeds the amount due",
     "credit_sale_forbidden": "You may not sell on credit",
@@ -241,6 +243,7 @@
     "invoice_empty": "The invoice is empty",
     "appointment_already_invoiced": "This booking was already paid",
     "return_exceeds_line": "Return exceeds what is left on the line",
+    "return_line_twice": "The same line is in the return twice. Enter it once with the full quantity.",
     "refund_exceeds_paid": "Refund exceeds the amount paid",
     "return_empty": "Enter a return amount",
     "variance_self_approval": "The person who ran the drawer cannot approve its variance",
@@ -618,7 +621,6 @@
     "filter_invalid": "One of the filters is not valid.",
     "export_too_large": "The report is too large to export. Choose a shorter period, a branch or a category.",
     "busy_try_again": "Someone else was saving the same thing at that moment. Try again.",
-    "return_line_twice": "The same line is in the return twice. Enter it once with the full quantity.",
     "price_list_own_branches": "You manage certain branches only. Choose one of them for the price list.",
     "offline_refused": "The receipt was not posted because its figures do not agree. Review it.",
     "price_not_allowed": "You may not change prices",
@@ -1195,7 +1197,9 @@
       "d90": "90d+",
       "total": "Owed",
       "grand": "Total owed",
-      "overdue": "{n}d overdue"
+      "overdue": "{{n}} days late",
+      "sub": "What is owed to suppliers, by how late it is. Open a supplier for its bills.",
+      "of": "of {{v}}"
     },
     "find": "Search by name or SKU",
     "shownOf": "Showing {{n}} of {{all}}. Search to reach the rest."
@@ -1512,6 +1516,8 @@
     "salesWa": "Sales WhatsApp",
     "trialDays": "Trial (days)",
     "trialHelp": "Shown on the site and applied to new companies",
+    "cashLimit": "Cash limit per sale (KWD)",
+    "cashLimitHelp": "A sale above this takes no cash, not even part of it. The limit for salons in Kuwait is KWD 10. Enter 0 to turn it off. Update the tills before turning it on.",
     "pricingPage": "Site headline",
     "headlineAr": "Headline (Arabic)",
     "headlineEn": "Headline (English)",
@@ -1776,6 +1782,7 @@
       "price_changed": "Price changed — kept at what the customer paid",
       "promotion_not_honoured": "Promotion no longer valid ({{v}}) — kept as a manual discount",
       "discount_over_limit": "Manual discount above the cashier's limit",
+      "cash_over_limit": "Cash sale above the limit, made without internet",
       "drawer_closed_before_sync": "The drawer closed before this receipt arrived — it may explain a drawer difference",
       "training_sale": "Sold during training, not recorded. If it was real, enter it again.",
       "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got"
@@ -1790,8 +1797,17 @@
     "allBranches": "All branches",
     "r": {
       "today": "Today",
+      "yesterday": "Yesterday",
       "week": "Last 7 days",
-      "month": "This month"
+      "month": "This month",
+      "lastMonth": "Last month",
+      "custom": "Choose dates"
+    },
+    "bad": {
+      "missing": "Choose a start and an end date",
+      "order": "The start date is after the end date",
+      "future": "The end date is in the future",
+      "long": "The longest period is one year"
     },
     "sales": "Sales",
     "afterReturns": "after {{v}} returns",
@@ -1803,6 +1819,7 @@
     "today": "Today",
     "month": "Month",
     "daily": "Daily sales",
+    "monthly": "Monthly sales",
     "top": "Best sellers",
     "byStaff": "By staff",
     "methods": "Payment methods",
@@ -1825,8 +1842,8 @@
     "refunded": "Refunded to customers",
     "pkgSold": "Packages sold",
     "pkgEarned": "Package sessions given",
-    "pkgOwed": "Sessions still owed (all periods)",
-    "depositsOwed": "Deposits not used yet (all periods)",
+    "pkgOwed": "Sessions still owed (up to the end date)",
+    "depositsOwed": "Deposits not used yet (up to the end date)",
     "notProfitNote": "Money paid in advance is owed to the customer until the service is given"
   },
   "home": {

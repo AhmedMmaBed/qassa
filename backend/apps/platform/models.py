@@ -152,6 +152,8 @@ class PlatformSettings(models.Model):
     sub_en = models.CharField(max_length=400, blank=True)
     trial_days = models.PositiveSmallIntegerField(default=30)
     klickpay_officer_whatsapp = models.CharField(max_length=20, blank=True)   # KlickPay's accounts officer: receives salons' documents
+    # sales above this take no cash at all, not even part of it (Kuwait: KWD 10 for salons, decisions 32 and 220 of 2026). 0 = no limit
+    cash_limit = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

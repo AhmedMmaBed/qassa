@@ -261,9 +261,14 @@ def reverse_for_return(invoice, credit_note, *, user=None):
                 return None
             already = -(LoyaltyLedger.unscoped.filter(tenant_id=invoice.tenant_id, invoice=invoice,
                         entry_type=LoyaltyLedger.Type.REVERSAL).aggregate(s=Sum("points_delta"))["s"] or 0)
-            inv_total = kept(invoice, entry.created_at)
-            credited = Decimal(str(credit_note.total))
-            target = int((Decimal(earned) * credited / inv_total).to_integral_value(rounding="ROUND_FLOOR")) if inv_total > 0 else earned
+            base, left = kept(invoice, entry.created_at), kept(invoice)
+            if base <= 0:
+                return None
+
+            def due(back) -> int:     # points for this much returned since they were earned
+                return int((Decimal(earned) * back / base).to_integral_value(rounding="ROUND_FLOOR"))
+            # this return's step in the running total: small returns add up exactly, and points a past return found spent stay spent
+            target = due(base - left) - due(base - left - credit_note.total)
             want = min(target, earned - already)
             if want <= 0:
                 return None

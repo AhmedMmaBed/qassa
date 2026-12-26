@@ -15,6 +15,7 @@ import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useSalonSettings, useTraining } from './Settings'
 import { TaxLines } from '../accounting/TaxLines'
 import { formatKWD, fromFils, toFils } from '../money'
+import { overCashLimit } from '../cashLimit'
 import { safeFils } from './POS'
 import { printReceipt } from '../print'
 import { PieceChoice } from '../till/dialogs'
@@ -142,13 +143,15 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
-  const knetRef = useSalonSettings().data?.knet_reference !== false
+  const salonSet = useSalonSettings().data
+  const knetRef = salonSet?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
   const { has } = useFeatures(q.data?.branch)
   const inv = q.data
   if (!inv) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   if (mode === 'receipt') return <Receipt invoice={inv} gift={has('retail_pos')} onClose={() => setMode('view')} />
   if (mode === 'cards') return <InvoiceCards invoice={id} onClose={() => setMode('view')} />
+  const noCash = overCashLimit(inv.total, salonSet?.cash_limit)
   const retTotal = Object.values(ret).reduce((a, v) => a + safeFils(v), 0n)
   // What a gift card paid goes back to the card even when no refund was typed.
   const onCard = inv.payments.filter((p) => p.method === 'gift').reduce((a, p) => a + (p.direction === 'in' ? 1n : -1n) * toFils(p.amount), 0n)
@@ -212,6 +215,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
         <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required /></label>
         {pay.method !== 'cash' && !(pay.method === 'knet' && !knetRef) && !(pay.method.startsWith('custom:') && !ownMethods.find((m) => `custom:${m.id}` === pay.method)?.needs_reference) && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
       </div>}
+      {mode === 'collect' && pay.method === 'cash' && noCash && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
       {mode === 'return' && <>
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
         <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>

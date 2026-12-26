@@ -159,12 +159,12 @@ def reverse_for_return(invoice, credit_note, credited=None):
     """`credited`: everything returned from the invoice so far, this credit note included."""
     from apps.features.services import resolve
     holder, whole = invoice.customer.current, credited is not None and credited >= invoice.total
-    earned = PointsEntry.objects.filter(invoice=invoice, kind="earn").aggregate(s=Sum("points"))["s"] or 0
-    since = PointsEntry.objects.filter(invoice=invoice, kind="earn").values_list("created_at", flat=True).first()
-    if earned and (base := kept(invoice, since)):
-        take = math.ceil(earned * credit_note.total / base)
+    entry = PointsEntry.objects.filter(invoice=invoice, kind="earn").first()
+    base = kept(invoice, entry.created_at) if entry else 0
+    if base:
+        # the share of everything returned since, less what was already taken back: many small returns do not each round up
         already = -(PointsEntry.objects.filter(invoice=invoice, kind="reverse").aggregate(s=Sum("points"))["s"] or 0)
-        take = min(take, earned - already)
+        take = min(math.ceil(entry.points * (base - kept(invoice)) / base), entry.points) - already
         if take > 0:
             record(holder, -take, "reverse", invoice=invoice, note=credit_note.number)
     if whole:

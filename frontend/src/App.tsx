@@ -40,6 +40,7 @@ import { api, type Appointment } from './api/client'
 import Services from './pages/Services'
 import Staff from './pages/Staff'
 import Subscription from './pages/Subscription'
+import Payables from './pages/Payables'
 import TrialBalance from './pages/TrialBalance'
 import WhatsApp from './pages/WhatsApp'
 import Imports from './pages/Imports'
@@ -246,13 +247,14 @@ function TenantApp() {
   const waiting = (appts.data ?? []).filter((a) => a.status === 'booked' || a.status === 'arrived' || a.status === 'in_service').length
   // the bank, the KNET clearing account and manual entries belong to the whole company: the server refuses them to a member of some branches
   const wholeCompany = !!membership.all_branches
-  const canCash = can('cash.session.open') || can('cash.variance.approve')
+  const canCash = can('cash.session.open') || can('cash.variance.approve') || can('accounting.journal.post')
   const acc = (all: boolean): NavItem[] => [
     { path: '/accounting/statements', label: t('nav.statements'), icon: 'chart', show: can('accounting.view') && all },
     { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
     { path: '/accounting/assets', label: t('nav.assets'), icon: 'box', show: can('accounting.view') },
     { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') && wholeCompany },
     { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
+    { path: '/accounting/payables', label: t('nav.payables'), icon: 'truck', show: can('accounting.journal.post') && can('report.view.cost_profit') },
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/retail', label: t('acr.title'), icon: 'layers', show: has('retail_accounting') && can('accounting.view') },
@@ -382,6 +384,7 @@ function TenantApp() {
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/subscription" element={<Subscription />} />
         <Route path="/accounting/journal" element={<JournalEntry />} />
+        <Route path="/accounting/payables" element={<Payables />} />
         <Route path="/accounting/trial-balance" element={<TrialBalance />} />
         <Route path="/accounting/retail" element={<RetailBooks />} />
         <Route path="/accounting/tax" element={<Tax />} />

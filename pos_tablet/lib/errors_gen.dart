@@ -60,6 +60,7 @@ const serverErrors = <String, List<String>>{
   "busy_try_again": ["حد تاني كان بيحفظ نفس الحاجة في نفس اللحظة. حاول مرة أخرى.", "Someone else was saving the same thing at that moment. Try again."],
   "cancel_too_late": ["الإلغاء متاح حتى ساعة قبل الموعد", "Cancellation is allowed up to 1 hour before"],
   "cannot_edit_self": ["لا يمكنك تعديل صلاحياتك أو دورك بنفسك.", "You can’t change your own role or permissions."],
+  "cash_over_limit": ["الفاتورة أكبر من حد النقد المسموح به قانونًا. خذ المبلغ كله بكي نت أو بطريقة إلكترونية.", "This sale is above the legal cash limit. Take the whole amount by KNET or another electronic method."],
   "category_name_exists": ["يوجد قسم بالاسم نفسه لهذا النشاط", "A category with this name already exists"],
   "claim_closed": ["طلب الضمان مغلق", "This claim is closed"],
   "claim_open": ["في طلب ضمان مفتوح لنفس القطعة", "This piece already has an open claim"],

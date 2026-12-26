@@ -45,9 +45,12 @@ class CloseIn(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
+# reading the drawer: whoever opens it, approves its difference, or keeps the books (accounting.journal.post); reading only
+SEE_DRAWER = ("cash.session.open", "cash.variance.approve", "accounting.journal.post")
+
+
 class SessionsView(TenantAPIView):
-    # whoever approves a drawer difference must be able to see it, even if they never open a drawer
-    required_permissions = {"GET": ("cash.session.open", "cash.variance.approve"), "POST": "cash.session.open"}
+    required_permissions = {"GET": SEE_DRAWER, "POST": "cash.session.open"}
 
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=SessionOut(many=True))
     def get(self, request):
@@ -78,7 +81,7 @@ class SessionCloseView(TenantAPIView):
 
 class SessionReportView(TenantAPIView):
     """The shift report printed at close (and reprintable later): totals, payments, returns, drawer count, per staff."""
-    required_permissions = {"GET": ("cash.session.open", "cash.variance.approve")}
+    required_permissions = {"GET": SEE_DRAWER}
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
@@ -527,8 +530,8 @@ class PaymentMethodSerializer(serializers.ModelSerializer):
 
 
 class PaymentMethodsView(TenantAPIView):
-    """Every till reads the list; the owner adds and edits."""
-    required_permissions = {"GET": "pos.sell", "POST": "org.manage"}
+    """Every till reads the list, and so does whoever reads a shift report (it names the methods); the owner adds and edits."""
+    required_permissions = {"GET": ("pos.sell", *SEE_DRAWER), "POST": "org.manage"}
 
     @extend_schema(responses=PaymentMethodSerializer(many=True))
     def get(self, request):

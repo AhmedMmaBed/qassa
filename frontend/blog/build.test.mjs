@@ -62,7 +62,8 @@ describe('article page', () => {
     expect(article).toMatchObject({ '@type': 'BlogPosting', headline: 'Fewer no-shows', inLanguage: 'en', datePublished: '2026-12-01T00:00:00+03:00', dateModified: '2026-12-10T00:00:00+03:00', author: { '@type': 'Organization' }, citation: ['https://example.com/a?b=1&c=2'] })
     expect(crumbs).toMatchObject({ '@type': 'BreadcrumbList' }); expect(crumbs.itemListElement).toHaveLength(4)
     expect(en).toContain('<a href="#first-best">First &amp; best</a>'); expect(en).toContain('<h2 id="first-best">First &amp; best</h2>')
-    expect(en).toContain('href="/?from=blog%2Fen%2Fno-shows#signup"')
+    expect(en).toContain('href="/en?from=blog%2Fen%2Fno-shows#signup"'); expect(ar).toContain('href="/?from=blog%2Fno-shows#signup"')
+    expect(en).toContain('href="/en#price"'); expect(en).not.toMatch(/href="\/(#|")/)
     expect(existsSync(join(out, 'blog/images/no-shows/cover.png'))).toBe(true)
   })
   it('claims no other language when there is none', () => {

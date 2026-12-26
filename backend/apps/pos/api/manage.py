@@ -90,9 +90,9 @@ class SummaryView(TenantAPIView):
             bought = Invoice.objects.filter(business_date=day, customer__isnull=False, **({} if scope is None else {"branch_id__in": scope}))
             out["customers"] = {"bought": bought.values("customer").distinct().count(), "new": Customer.objects.filter(created_at__date=day).count(),
                                 "total": Customer.objects.count()}
-        if me.has_perm("inventory.view") and "purchasing" in usable:
+        if me.has_perm("report.view.cost_profit") and "purchasing" in usable:
             from apps.inventory.services import purchasing
-            p = purchasing.payables()
+            p = purchasing.payables(branch_ids=scope)
             out["suppliers_owed"] = {"total": p["grand_total"], "overdue": _s(sum((Decimal(p["totals"][k]) for k in p["totals"] if k != "not_due"), ZERO))}
         if me.has_perm("customers.credit") and "credit_limits" in usable:
             from apps.pos.services import receivables

@@ -9,6 +9,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
 - Offers, gift cards, store credit, credit limits; sales tax; retail reports and alerts; printers, scales, customer's screen; a handheld app.
+### Added — cash limit per sale
+- Platform settings: the largest sale that may be paid in cash (KWD 10 for salons in Kuwait). A sale above it takes no cash, not even part of it, at checkout or later. Off (0) until it is set; update the tills first, older ones show only a general error.
+- A sale made without internet is kept and goes to the offline receipts for review.
 ### Added — public site for search engines (docs/website/SEO.md)
 - The home page is plain HTML (Arabic at `/`, English at `/en`) with five landing pages; prices, trial length and contact details still come from the platform console, within a minute.
 - Titles, descriptions, canonical and hreflang links, share images, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`.
@@ -22,7 +25,16 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
+### Added — what an accountant can check
+- An accountant reads the cash drawer and its shift reports, and a new screen of supplier debts with their unpaid bills. Reading only.
+### Changed
+- Commissions, tips and supplier debts follow the member's branches, like the staff list.
+### Added — reports for any dates
+- Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
+- A return refuses the same invoice line twice. `check_books` lists returns above their line.
+- Changing a product's price needs the price permission; purchase documents and what is owed to suppliers are no longer open to everyone who sees stock.
+- A small coupon over many lines no longer gives a line a negative share; points, commissions and stock value on partial returns add up exactly.
 - Reports: profit is now the income statement's (a package counts as its sessions are given); money collected and money owed to customers are shown apart.
 - Accounting screens: a member of one branch no longer sees or reverses other branches' entries.
 - The database refuses changes to recorded expenses, assets, sold packages, tip payouts and closed drawers. New read-only command: `check_books`.

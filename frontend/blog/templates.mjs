@@ -28,16 +28,17 @@ const other = (lang) => (lang === 'ar' ? 'en' : 'ar')
 const day = (d, lang) => `<time datetime="${d}">${new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>`
 const stamp = (d) => `${d}T00:00:00+03:00`
 const json = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
+const homePath = (lang) => (lang === 'en' ? '/en' : '/')
 const catPath = (lang, c) => `${postPath(lang)}/category/${c}`
 /** The home page's contact form, told which page sent the visitor (Landing adds it to the request). */
-const tryUrl = (path) => `/?from=${encodeURIComponent(path.slice(1))}#signup`
+const tryUrl = (path, lang) => `${homePath(lang)}?from=${encodeURIComponent(path.slice(1))}#signup`
 
 /** alternates: [[lang, path]], every language version of this page, itself included. */
 function layout({ site, assets }, { lang, title, description, path, alternates = [], image, type = 'website', extraHead = '', ld = [], noindex, langHref, body, waText }) {
   const t = T[lang]
   const url = site + path
   const img = image ?? { src: '/blog/assets/og.png', width: 1200, height: 630, alt: t.title }
-  const cta = tryUrl(path)
+  const cta = tryUrl(path, lang)
   return `<!doctype html>
 <html lang="${lang}" dir="${t.dir}">
 <head>
@@ -71,9 +72,9 @@ ${noindex ? '' : ld.map(json).join('\n')}
 <body data-wa-text="${esc(waText ?? t.waText(title))}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top"><div class="wrap">
-<a class="logo" href="/">${LOGO}<span><b>${t.brand}</b><small>${t.tag}</small></span></a>
+<a class="logo" href="${homePath(lang)}">${LOGO}<span><b>${t.brand}</b><small>${t.tag}</small></span></a>
 <nav aria-label="${t.nav}">
-<a class="wide" href="/#feat">${t.features}</a><a class="wide" href="/#price">${t.prices}</a>
+<a class="wide" href="${homePath(lang)}#feat">${t.features}</a><a class="wide" href="${homePath(lang)}#price">${t.prices}</a>
 <a href="${postPath(lang)}">${t.blog}</a>
 <a href="${langHref ?? postPath(other(lang))}" lang="${other(lang)}" hreflang="${other(lang)}">${t.other}</a>
 <a class="btn brand" href="${cta}" data-try>${t.try}</a>
@@ -83,7 +84,7 @@ ${body}
 </main>
 <footer class="foot"><div class="wrap">
 <span>© ${t.brand}</span>
-<nav aria-label="${t.blog}"><a href="/">${t.home}</a><a href="${postPath(lang)}">${t.blog}</a><a href="${postPath(lang)}/rss.xml">RSS</a><a href="/privacy">${t.privacy}</a><a href="/login">${t.login}</a></nav>
+<nav aria-label="${t.blog}"><a href="${homePath(lang)}">${t.home}</a><a href="${postPath(lang)}">${t.blog}</a><a href="${postPath(lang)}/rss.xml">RSS</a><a href="/privacy">${t.privacy}</a><a href="/login">${t.login}</a></nav>
 </div></footer>
 </body>
 </html>
@@ -94,7 +95,7 @@ const crumbs = (lang, items) => `<nav class="crumbs" aria-label="${T[lang].crumb
 const crumbsLd = (site, items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: site + path })) })
 const publisher = (site) => ({ '@type': 'Organization', name: 'Qassa — قصّة', url: `${site}/`, logo: { '@type': 'ImageObject', url: `${site}/blog/assets/logo.svg` } })
-const ctaBox = (lang, title, path) => `<aside class="cta"><div><h2>${esc(title)}</h2><p>${T[lang].ctaSub}</p></div><div class="acts"><a class="btn brand" href="${tryUrl(path)}" data-try>${T[lang].try}</a><a class="btn line" data-wa hidden target="_blank" rel="noopener">${T[lang].wa}</a></div></aside>`
+const ctaBox = (lang, title, path) => `<aside class="cta"><div><h2>${esc(title)}</h2><p>${T[lang].ctaSub}</p></div><div class="acts"><a class="btn brand" href="${tryUrl(path, lang)}" data-try>${T[lang].try}</a><a class="btn line" data-wa hidden target="_blank" rel="noopener">${T[lang].wa}</a></div></aside>`
 
 function card(p, { categories }, eager, h = 'h2') {
   return `<li class="card"><a class="pic" href="${p.path}" tabindex="-1" aria-hidden="true"><img src="${p.cover.src}" alt="" width="${p.cover.width}" height="${p.cover.height}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async"></a>
@@ -113,7 +114,7 @@ export function listPage(ctx, { lang, posts, category }) {
   const has = (l) => ctx.posts.some((p) => p.lang === l && (!category || p.category === category))
   const alternates = ['ar', 'en'].filter(has).map((l) => [l, category ? catPath(l, category) : postPath(l)])
   const used = Object.keys(ctx.categories).filter((c) => ctx.posts.some((p) => p.lang === lang && p.category === c))
-  const trail = [[t.home, '/'], [t.blog, postPath(lang)], ...(cat ? [[cat.name, path]] : [])]
+  const trail = [[t.home, homePath(lang)], [t.blog, postPath(lang)], ...(cat ? [[cat.name, path]] : [])]
   const chip = (href, name, on) => `<a href="${href}"${on ? ' aria-current="page"' : ''}>${esc(name)}</a>`
   const title = cat ? cat.name : t.title
   const description = cat ? cat.description : t.sub
@@ -125,7 +126,7 @@ export function listPage(ctx, { lang, posts, category }) {
     body: `${cat ? crumbs(lang, trail) : ''}
 <div class="lead"><h1>${esc(title)}</h1><p>${esc(description)}</p></div>
 ${used.length ? `<nav class="chips" aria-label="${t.cats}">${chip(postPath(lang), t.all, !cat)}${used.map((c) => chip(catPath(lang, c), ctx.categories[c][lang].name, c === category)).join('')}</nav>` : ''}
-${posts.length ? `<ul class="cards${cat ? '' : ' first'}">${posts.map((p, i) => card(p, ctx, i === 0)).join('\n')}</ul>` : `<div class="empty"><h2>${t.empty}</h2><p>${t.emptySub}</p><a class="btn line" href="/">${t.home}</a></div>`}
+${posts.length ? `<ul class="cards${cat ? '' : ' first'}">${posts.map((p, i) => card(p, ctx, i === 0)).join('\n')}</ul>` : `<div class="empty"><h2>${t.empty}</h2><p>${t.emptySub}</p><a class="btn line" href="${homePath(lang)}">${t.home}</a></div>`}
 ${ctaBox(lang, t.listCta, path)}`,
   })
 }
@@ -141,7 +142,7 @@ export function articlePage(ctx, p) {
   const t = T[lang]
   const cat = ctx.categories[p.category][lang]
   const alternates = ctx.posts.filter((q) => q.slug === p.slug).sort((a, b) => a.lang.localeCompare(b.lang)).map((q) => [q.lang, q.path])
-  const trail = [[t.home, '/'], [t.blog, postPath(lang)], [cat.name, catPath(lang, p.category)], [p.title, p.path]]
+  const trail = [[t.home, homePath(lang)], [t.blog, postPath(lang)], [cat.name, catPath(lang, p.category)], [p.title, p.path]]
   const more = related(p, ctx.posts)
   const team = [T.ar.team, T.en.team].includes(p.author)
   return layout(ctx, {

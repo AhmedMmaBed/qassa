@@ -3682,8 +3682,9 @@ paths:
   /api/v1/inventory/payables:
     get:
       operationId: v1_inventory_payables_retrieve
-      description: 'Accounts-payable aging: what the salon still owes each supplier,
-        bucketed by how overdue each open bill is.'
+      description: |-
+        Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open bill is.
+        All the member's branches together, so recording purchases at one till is not enough.
       tags:
       - v1
       security:
@@ -3745,8 +3746,8 @@ paths:
   /api/v1/inventory/products/{id}:
     patch:
       operationId: v1_inventory_products_partial_update
-      description: Editing a product changes what customers pay, so recording purchases
-        at the till is not enough for it.
+      description: Recording purchases at the till is not enough to edit a product,
+        and its price needs the price permission itself.
       parameters:
       - in: path
         name: id
@@ -6868,7 +6869,8 @@ paths:
   /api/v1/pos/payment-methods:
     get:
       operationId: v1_pos_payment_methods_list
-      description: Every till reads the list; the owner adds and edits.
+      description: Every till reads the list, and so does whoever reads a shift report
+        (it names the methods); the owner adds and edits.
       tags:
       - v1
       security:
@@ -6884,7 +6886,8 @@ paths:
           description: ''
     post:
       operationId: v1_pos_payment_methods_create
-      description: Every till reads the list; the owner adds and edits.
+      description: Every till reads the list, and so does whoever reads a shift report
+        (it names the methods); the owner adds and edits.
       tags:
       - v1
       requestBody:
@@ -16268,6 +16271,10 @@ components:
         klickpay_officer_whatsapp:
           type: string
           maxLength: 20
+        cash_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
     PatchedPriceList:
       type: object
       properties:
@@ -16723,6 +16730,9 @@ components:
         phone_country_code:
           type: string
           pattern: ^[1-9]\d{0,3}$
+        cash_limit:
+          type: string
+          readOnly: true
     PatchedScaleFormat:
       type: object
       properties:
@@ -17285,6 +17295,10 @@ components:
         klickpay_officer_whatsapp:
           type: string
           maxLength: 20
+        cash_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
     PointsAdjustIn:
       type: object
       properties:
@@ -18663,7 +18677,11 @@ components:
         phone_country_code:
           type: string
           pattern: ^[1-9]\d{0,3}$
+        cash_limit:
+          type: string
+          readOnly: true
       required:
+      - cash_limit
       - training
     ScaleFormat:
       type: object
