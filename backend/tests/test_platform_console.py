@@ -79,6 +79,24 @@ def test_public_lead_honeypot_and_platform_follow_up(db):
                        format="json").json()["phone"] == "96555512345"   # contact data is read-only
 
 
+def test_lead_keeps_where_it_came_from(db):
+    from rest_framework.test import APIClient
+    c, staff = APIClient(), client_for(_staff())
+    body = {"salon_name": "نجوم", "contact_name": "أم سالم", "phone": "55512345"}
+    src = {"source_page": "/barber-pos", "source_referrer": "google.com", "source_campaign": "instagram / ramadan"}
+    assert c.post("/api/v1/public/leads", {**body, **src}, format="json").status_code == 201
+    lead = staff.get("/api/v1/platform/leads").json()[0]
+    assert {k: lead[k] for k in src} == src
+    changed = staff.patch(f"/api/v1/platform/leads/{lead['id']}", {"source_page": "/x", "status": "contacted"}, format="json").json()
+    assert changed["source_page"] == "/barber-pos"   # read-only
+    # odd values are cut or dropped, and the request still arrives; an older page or a form without JavaScript sends none
+    assert c.post("/api/v1/public/leads", {**body, "source_page": "/" + "x" * 900, "source_referrer": None, "source_campaign": "a\0b"}, format="json").status_code == 201
+    odd = staff.get("/api/v1/platform/leads").json()[0]
+    assert len(odd["source_page"]) == 200 and odd["source_referrer"] == "" and odd["source_campaign"] == "ab"
+    assert c.post("/api/v1/public/leads", body).status_code == 201   # plain form post
+    assert staff.get("/api/v1/platform/leads").json()[0]["source_page"] == ""
+
+
 def test_support_access_is_read_only_audited_and_expires(company_a):
     from apps.audit.models import AuditLog
     t, e, _ = company_a

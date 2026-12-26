@@ -21,7 +21,7 @@ export type SubInvoice = { id: number; number: string; tenant: number; tenant_na
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
-  city: string; message: string; status: 'new' | 'contacted' | 'converted' | 'rejected'; notes: string; created_at: string }
+  city: string; message: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected'; notes: string; created_at: string }
 
 export const TST: Record<string, string> = { active: 'good', trial: 'info', past_due: 'warn', read_only: 'warn', suspended: 'bad' }
 const TK: Record<string, string> = { open: 'warn', pending: 'info', closed: 'good' }
@@ -174,6 +174,15 @@ export function PlatformSupport() {
   )
 }
 
+/** Campaign first, else the site they came from; the page is always shown. Older requests have none. */
+function LeadSource({ lead }: { lead: Lead }) {
+  const { t } = useTranslation()
+  if (!lead.source_page) return <>—</>
+  return <><bdi>{lead.source_campaign || lead.source_referrer || t(lead.source_page.startsWith('/blog') ? 'site.blog' : 'pc.direct')}</bdi>
+    {lead.source_campaign && lead.source_referrer && <div className="cap muted"><bdi>{lead.source_referrer}</bdi></div>}
+    <div className="cap muted"><bdi dir="ltr">{lead.source_page}</bdi></div></>
+}
+
 export function PlatformLeads() {
   const { t, i18n } = useTranslation()
   const toast = useToast()
@@ -184,17 +193,18 @@ export function PlatformLeads() {
     <>
       <Head title={t('pc.leads')} sub={t('pc.leadsSub')} />
       <ErrorText error={q.error} />
-      <div className="tw"><table><thead><tr><th>{t('pc.salon')}</th><th>{t('pc.contact')}</th><th>{t('org.type')}</th><th>{t('org.branches')}</th><th>{t('platform.plan')}</th><th>{t('pc.received')}</th><th>{t('org.status')}</th><th /></tr></thead>
+      <div className="tw"><table><thead><tr><th>{t('pc.salon')}</th><th>{t('pc.contact')}</th><th>{t('org.type')}</th><th>{t('org.branches')}</th><th>{t('platform.plan')}</th><th>{t('pc.source')}</th><th>{t('pc.received')}</th><th>{t('org.status')}</th><th /></tr></thead>
         <tbody>{q.data?.map((l) => <tr key={l.id}>
           <td><b>{l.salon_name}</b>{l.city && <div className="cap muted">{l.city}</div>}</td>
           <td>{l.contact_name}<div className="cap muted" dir="ltr" style={{ textAlign: 'start' }}>+{l.phone}{l.email && ` · ${l.email}`}</div></td>
           <td><span className="pill info">{t(`biz.${l.business_type}`)}</span></td><td><bdi>{l.branches}</bdi></td><td>{l.plan_code || '—'}</td>
+          <td><LeadSource lead={l} /></td>
           <td className="small">{fmtDate(l.created_at, i18n.language)}</td>
           <td><span className={`pill ${l.status === 'new' ? 'warn' : l.status === 'converted' ? 'good' : l.status === 'rejected' ? 'mute' : 'info'}`}>{t(`pc.ls.${l.status}`)}</span></td>
-          <td className="row" style={{ flexWrap: 'nowrap' }}>
+          <td><div className="row" style={{ flexWrap: 'nowrap' }}>
             <a className="btn sm" href={`https://wa.me/${l.phone}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" /></a>
-            <button className="btn sm" onClick={() => { s.reset(); setEdit({ ...l }) }}>{t('platform.manage')}</button></td></tr>)}
-          {q.data?.length === 0 && <tr><td colSpan={8} className="empty">{t('pc.noLeads')}</td></tr>}</tbody></table></div>
+            <button className="btn sm" onClick={() => { s.reset(); setEdit({ ...l }) }}>{t('platform.manage')}</button></div></td></tr>)}
+          {q.data?.length === 0 && <tr><td colSpan={9} className="empty">{t('pc.noLeads')}</td></tr>}</tbody></table></div>
       <Dialog open={!!edit} title={edit?.salon_name ?? ''} onClose={() => setEdit(null)} busy={s.busy}
         onSubmit={() => s.save({ path: `/platform/leads/${edit!.id}`, method: 'PATCH', body: { status: edit!.status, notes: edit!.notes } })}>
         {edit && <>
