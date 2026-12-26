@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("platform", "0007_platformsettings_klickpay_officer_whatsapp"),
+        ("platform", "0008_platformsettings_cash_limit"),
     ]
 
     operations = [
