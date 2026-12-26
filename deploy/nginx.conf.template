@@ -75,6 +75,15 @@ server {
     proxy_intercept_errors on; error_page 400 403 404 429 500 502 503 504 =204 @site_empty;
   }
   location @site_empty { return 204; }
+  # KUW1 pages live under /ar/ and /en/. Short addresses people type go to the Arabic page. Not /products, /features or
+  # /support: the last is an app screen, and the others may become one.
+  location = /ar { absolute_redirect off; return 301 /; }
+  location ~ ^/((?:solutions(?:/[a-z-]+)?)|pricing|integrations|hardware|demo|contact|about|security|faq|terms)$ { absolute_redirect off; return 301 /ar/$1$is_args$args; }
+  location ~ ^/ar/(clothing-store-pos|electronics-store-pos|barber-pos|ladies-salon-pos|kids-salon-pos|salon-booking|salon-commissions)$ { absolute_redirect off; return 301 /$1; }
+  location ~ ^/(?:ar|en)/(privacy|delete-account)$ { absolute_redirect off; return 301 /$1; }
+  location = /ar/blog { absolute_redirect off; return 301 /blog; }
+  location = /en/blog { absolute_redirect off; return 301 /blog/en; }
+  location ^~ /site/ { root /usr/share/nginx/html/site; add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }   # names carry a hash
   location ~ ^/([a-z0-9/-]+)/$ { absolute_redirect off; return 301 /$1; }   # one address per page: no trailing slash
   location ~ \.html$ { return 404; }                                          # /barber-pos, not /barber-pos.html
   location / {

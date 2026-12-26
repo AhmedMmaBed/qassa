@@ -19,6 +19,7 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
+from apps.platform.services.leads import save_lead
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
 from apps.tenancy.models import Branch, Tenant
 
@@ -262,13 +263,16 @@ class MyInvoicesView(TenantAPIView):
 
 
 # ---------- leads (public 'contact us') ----------
+LEAD_SOURCE = ("source_page", "source_referrer", "source_campaign", "source_landing")
+
+
 class LeadIn(serializers.ModelSerializer):
     website = serializers.CharField(required=False, allow_blank=True, write_only=True)  # honeypot: humans leave it empty
 
     class Meta:
         model = Lead
         fields = ["salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city", "message", "website",
-                  "source_page", "source_referrer", "source_campaign"]
+                  "industry", "product", "current_system", "contact_method", "language", *LEAD_SOURCE]
 
 
 class PublicLeadView(APIView):
@@ -281,17 +285,23 @@ class PublicLeadView(APIView):
     def post(self, request):
         from apps.customers.services.phone import normalize_phone as normalize
         data = {k: request.data.get(k) for k in request.data}
-        for f in ("source_page", "source_referrer", "source_campaign"):   # extra details never cost us a request
+        for f in (*LEAD_SOURCE, "current_system"):   # extra details never cost us a request
             data[f] = str(data.get(f) or "").replace("\0", "")[:Lead._meta.get_field(f).max_length]
+        for f, known in (("industry", Lead.INDUSTRIES), ("product", Lead.PRODUCTS), ("contact_method", Lead.ContactMethod.values), ("language", ("ar", "en"))):
+            data[f] = data.get(f) if data.get(f) in known else ""
         s = LeadIn(data=data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         if v.pop("website", ""):
             return Response({"ok": True}, status=status.HTTP_201_CREATED)   # silently drop bots
         v["phone"] = normalize(v["phone"])
+        if v["industry"].startswith("salon_"):
+            v["business_type"] = v["industry"].removeprefix("salon_")
+        if v["industry"] in ("retail", "supermarket", "wholesale"):
+            v["business_type"] = "retail"
         if v.get("business_type") not in ("kids", "men", "women", "retail"):
             v["business_type"] = "kids"
-        Lead.objects.create(ip=request.META.get("REMOTE_ADDR"), **v)
+        save_lead(v, request.META.get("REMOTE_ADDR"))
         return Response({"ok": True}, status=status.HTTP_201_CREATED)
 
 
@@ -299,7 +309,7 @@ class LeadOut(serializers.ModelSerializer):
     class Meta:
         model = Lead
         fields = ["id", "salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city",
-                  "message", "source_page", "source_referrer", "source_campaign", "status", "notes", "created_at"]
+                  "message", "industry", "product", "current_system", "contact_method", "language", *LEAD_SOURCE, "status", "notes", "created_at"]
         read_only_fields = [f for f in fields if f not in ("status", "notes")]
 
 

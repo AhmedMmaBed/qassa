@@ -17,10 +17,10 @@ CURRENCY = {"ar": "د.ك", "en": "KWD"}
 TEXT = {
     "ar": {"month": "شهر", "branch": "فرع", "branches": "فروع", "no_branch_limit": "فروع بلا حدود", "user": "مستخدم", "users": "مستخدم",
            "no_user_limit": "مستخدمون بلا حدود", "pick": "اطلب تجربة {n} يومًا", "feature": "الميزة", "popular": "الأكثر طلبًا",
-           "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أريد معرفة المزيد عن قصّة POS", "yes": "متوفر", "no": "غير متوفر"},
+           "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أرغب في معرفة المزيد عن نظام KUW1 لإدارة أعمالي.", "yes": "متوفر", "no": "غير متوفر", "compare": "مقارنة الباقات"},
     "en": {"month": "month", "branch": "branch", "branches": "branches", "no_branch_limit": "Unlimited branches", "user": "user", "users": "users",
            "no_user_limit": "Unlimited users", "pick": "Request a {n}-day trial", "feature": "Feature", "popular": "Most popular",
-           "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I'd like to know more about Qassa POS", "yes": "Included", "no": "Not included"},
+           "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I would like to learn more about KUW1 for my business.", "yes": "Included", "no": "Not included", "compare": "Plan comparison"},
 }
 
 
@@ -63,8 +63,8 @@ def _render(part, lang):
     if part == "from":
         cheapest = min(Plan.objects.filter(is_active=True).values_list("monthly_price", flat=True))
         return f"{cheapest:,.3f} {CURRENCY[lang]}"
-    if part == "prices":
-        return render_to_string("platform/site_prices.html", {**ctx, "plans": plans, "rows": _comparison(plans) if len(plans) > 1 else [],
+    if part in ("plans", "prices"):   # the cards alone, or with the comparison under them
+        return render_to_string("platform/site_prices.html", {**ctx, "plans": plans, "rows": _comparison(plans) if part == "prices" and len(plans) > 1 else [],
                                                               "pick": t["pick"].format(n=s.trial_days)}).strip()
     if part == "plan-options":
         return render_to_string("platform/site_plan_options.html", {"plans": plans}).strip()
@@ -72,7 +72,7 @@ def _render(part, lang):
         return "\n".join(" ".join(f"- {p['name']}: {p['price']} {CURRENCY[lang]} / {t['month']} ({p['limits']}): {', '.join(p['features'])}".split())
                          for p in plans)
     # offers: a member of the SoftwareApplication object in the page's JSON-LD, with its leading comma
-    offers = [{"@type": "Offer", "name": p["name"], "price": p["raw"], "priceCurrency": "KWD", "url": "https://kuw1.com/en#price" if lang == "en" else "https://kuw1.com/#price",
+    offers = [{"@type": "Offer", "name": p["name"], "price": p["raw"], "priceCurrency": "KWD", "url": f"https://kuw1.com/{lang}/pricing",
                "priceSpecification": {"@type": "UnitPriceSpecification", "price": p["raw"], "priceCurrency": "KWD", "unitCode": "MON"}} for p in plans]
     out = json.dumps(offers, ensure_ascii=False)
     for c in "<>&":   # the text sits inside a <script> element
@@ -80,7 +80,7 @@ def _render(part, lang):
     return f',"offers":{out}'
 
 
-PARTS = {"headline", "sub", "trial", "from", "prices", "plan-options", "offers", "contact", "contact-line", "plans-text"}
+PARTS = {"headline", "sub", "trial", "from", "plans", "prices", "plan-options", "offers", "contact", "contact-line", "plans-text"}
 
 
 class PublicSitePartView(APIView):

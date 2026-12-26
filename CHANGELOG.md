@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the falcon site (home page first; the other pages still carry the earlier look)
+- A home page after the owner's design: a scroll tour in four chapters with the falcon, and one falcon for each trade. No animation library; without JavaScript or with reduced motion the chapters are plain sections.
+- The site speaks of shops as available: publish it only once the retail version is live.
+
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
@@ -13,6 +17,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - After the accounting review: a supplier return no longer shows a profit that is not there, late freight never lands on newer goods, damaged goods can be written down, an expired gift card can be given a later day, a settlement cannot be dated before its sales.
 - Restricted goods (tobacco, energy drinks): the age the cashier confirms, where they may be sold, no discounts or points; drafts switched off. Expired or blocked batches cannot be sold even when picked by hand.
 - Cash rules per activity and kind of place (no cash, whole sale, cash part), with a start date; drafts switched off until the platform turns them on. Salons keep their single limit.
+### Added — KUW1 public website (docs/KUW1_MARKETING_ARCHITECTURE.md)
+- The public site and blog carry the commercial brand KUW1 (Kuwait One, كويت ون). "Qassa" stays the internal name: code, database, API, apps and customer accounts are unchanged.
+- 32 pages in Arabic and English: products, industries, features, pricing, integrations, hardware, demo, contact, about, security, help, questions and terms. Existing addresses keep working. What customers cannot use yet is labelled "Coming soon" or "Planned".
+- Requests from the site also keep the type of business, product, current system, preferred contact method, language and first page of the visit. The same form sent twice within 24 hours is saved once. If a sales WhatsApp number and the platform number are set up, sales gets a message without personal details.
+- Database: one additive migration, `platform.0010_lead_details`.
 ### Added — rewards programs, from the switch to the customer's card
 - The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
 - Customers join from their phone with a WhatsApp code and get a web card with their balance.

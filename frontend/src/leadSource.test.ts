@@ -19,8 +19,9 @@ describe('lead source', () => {
   })
   it('remembers how the visit began until a new article or campaign', () => {
     const google = { ...none, referrer: 'google.com' }, ad = { ...none, campaign: 'instagram' }
-    expect(mergeVisit(null, google)).toBe(google)
+    expect(mergeVisit(null, google, '/ar/hardware')).toEqual({ ...google, landing: '/ar/hardware' })
     expect(mergeVisit(google, none)).toBe(google)
-    expect(mergeVisit(google, ad)).toBe(ad)
+    expect(mergeVisit(google, ad)).toMatchObject(ad)
+    expect(leadSource({ ...google, landing: '/ar/hardware' }, '/ar/demo')).toMatchObject({ source_page: '/ar/demo', source_landing: '/ar/hardware' })
   })
 })

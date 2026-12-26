@@ -7,9 +7,9 @@ category: bookings
 tags: ["salon no-shows", "booking deposit", "WhatsApp reminders", "cancellation policy"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: no-show-calculator-en.webp
-image_alt: "No-show calculator on the Qassa website: 5 no-shows a week at a KWD 12 average invoice, an estimate"
+image_alt: "No-show calculator on the KUW1 website: 5 no-shows a week at a KWD 12 average invoice, an estimate"
 cta: "See what no-shows cost your salon"
 draft: false
 sources:
@@ -27,7 +27,7 @@ Five no-shows a week at an average of KWD 12:
 
 5 × 12 × 4.33 = **KWD 259.800 a month**.
 
-Treat this as an upper estimate, because walk-ins fill some empty slots. Try your own figures in the [no-show calculator](/en#calc).
+Treat this as an upper estimate, because walk-ins fill some empty slots. Try your own figures in the [no-show calculator](/en/salon-booking#calc).
 
 ## Do reminders really work?
 
@@ -74,7 +74,7 @@ Forgot, ill, price, waited too long last time. If waiting keeps coming up, the p
 
 Show it **before** payment, and ask a legal adviser if your deposits are large. Be flexible about illness and emergencies.
 
-## How Qassa helps
+## How KUW1 helps
 
 - Confirmations and automatic reminders over WhatsApp from the salon's number, 1 to 48 hours before, to customers who accept service messages. The salon's number must be connected.
 - A "No-show" button that frees the staff member's time and asks for a reason.
