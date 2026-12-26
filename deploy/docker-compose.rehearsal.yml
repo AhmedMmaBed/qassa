@@ -101,5 +101,5 @@ services:
 networks:
   closed: { internal: true }
 volumes:
-  live: { external: true, name: "${LIVE_VOLUME:?volume of the live database}" }
+  live: { external: true, name: "${LIVE_VOLUME}" }
   out: { driver: local, driver_opts: { type: tmpfs, device: tmpfs, o: "mode=1777,size=20m" } }
