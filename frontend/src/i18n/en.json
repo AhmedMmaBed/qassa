@@ -1267,6 +1267,8 @@
     "updated": "Updated",
     "leads": "Leads",
     "leadsSub": "Sign-up requests from the public site",
+    "source": "Source",
+    "direct": "Direct or unknown",
     "salon": "Salon",
     "contact": "Contact",
     "received": "Received",
@@ -1407,7 +1409,7 @@
     "notSure": "Not sure",
     "message": "Anything to add?",
     "send": "Send request",
-    "privacy": "Your details are only used to contact you.",
+    "privacy": "Your details are used to contact you. We also save the page and site you came from.",
     "sentTitle": "We got your request",
     "sentSub": "Our team will call you soon on the number you gave."
   },
