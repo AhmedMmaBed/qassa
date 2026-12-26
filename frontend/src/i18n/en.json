@@ -884,7 +884,11 @@
     "inviteOnce": "The link works once and stops as soon as the password is set.",
     "ownerAccess": "Owner access",
     "ownerLink": "Owner set-password link",
-    "ownerLinkHelp": "For an owner who has no password yet or forgot it."
+    "ownerLinkHelp": "For an owner who has no password yet or forgot it.",
+    "plansOf": {
+      "salon": "Salon plans",
+      "shop": "Shop plans"
+    }
   },
   "book": {
     "sub": "Book, move to the chair, and send to checkout when done",

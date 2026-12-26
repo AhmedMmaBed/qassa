@@ -95,7 +95,7 @@ class OwnerInviteView(APIView):
 class PlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Plan
-        fields = ["id", "code", "name_ar", "name_en", "monthly_price", "max_branches", "max_staff", "custom_domain",
+        fields = ["id", "code", "business", "name_ar", "name_en", "monthly_price", "max_branches", "max_staff", "custom_domain",
                   "is_active", "sort", "highlight", "features_ar", "features_en"]
 
 
@@ -212,7 +212,7 @@ class PlanDetailView(APIView):
         s = PlanSerializer(plan, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         if s.validated_data.get("highlight"):
-            Plan.objects.exclude(id=plan.id).update(highlight=False)   # one "most popular" plan
+            Plan.objects.filter(business=plan.business).exclude(id=plan.id).update(highlight=False)   # one "most popular" plan for each kind of business
         s.save()
         audit("platform.plan.changed", actor=request.user, obj=plan, data={k: str(v) for k, v in s.validated_data.items()})
         return Response(s.data)

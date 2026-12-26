@@ -1,4 +1,4 @@
-"""A made-up grocery with every retail feature on, some goods and opening stock, to try the shop screens (docs/retail).
+"""A made-up grocery with every retail feature on, and one shop on each smaller shop plan, with goods and opening stock (docs/retail).
 Development and staging only, after seed_dev. Same password as the other made-up companies (SEED_PASSWORD on staging)."""
 import os
 from decimal import Decimal as D
@@ -10,11 +10,16 @@ from django.db import transaction
 from apps.features import catalogue
 from apps.features.services import manage, resolve
 from apps.identity.models import User
+from apps.platform.models import Plan, Subscription
+from apps.platform.services import shop_plans
 from apps.platform.services.onboarding import BranchSpec, OnboardingSpec, onboard_tenant
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import Branch, Membership, MembershipBranch, Role
 
 OWNER = "owner@baqala.dev"
+# plan, owner, name, activity: exactly what the plan gives, to see the difference between plans
+BY_PLAN = [("shop-basic", "owner@basic-shop.dev", "محل الباقة الأساسية", "Basic Plan Shop", "grocery"),
+           ("shop-pro", "owner@pro-shop.dev", "محل الباقة الاحترافية", "Pro Plan Shop", "supermarket")]
 STAFF = [("cashier", "cashier@baqala.dev", True), ("inventory_officer", "store@baqala.dev", True), ("accountant", "accountant@baqala.dev", False)]
 # name, barcode (200… = in-store numbers, never a real product), price, cost, quantity, unit
 GOODS = [("حليب تجريبي 1 لتر", "Test milk 1 L", "200000000001", "0.450", "0.310", "60", "pc"),
@@ -38,16 +43,27 @@ class Command(BaseCommand):
         password = os.environ.get("SEED_PASSWORD") or ("Dev-Only-Pass-2026" if settings.ENVIRONMENT != "staging" else "")
         if len(password) < 12:
             raise CommandError("staging requires SEED_PASSWORD (12+ characters)")
-        if User.objects.filter(email=OWNER).exists():
-            self.stdout.write("Shop already seeded.")
-            return
+        shop_plans.add(show=True)
         with transaction.atomic():
-            self.create(password)
-        self.stdout.write(self.style.SUCCESS("Seeded the test grocery"))
+            if User.objects.filter(email=OWNER).exists():
+                # a copy seeded before shops had plans of their own
+                Subscription.objects.filter(tenant__memberships__user__email=OWNER, plan__business=Plan.Business.SALON).update(plan=Plan.objects.get(code="shop-chains"))
+            else:
+                self.create(password)
+            for plan, email, ar, en, activity in BY_PLAN:
+                if not User.objects.filter(email=email).exists():
+                    self.on_plan(plan, email, ar, en, activity, password)
+        self.stdout.write(self.style.SUCCESS("Test shops are ready"))
+
+    def on_plan(self, plan, email, ar, en, activity, password):
+        t = onboard_tenant(OnboardingSpec(tenant_name=ar, owner_email=email, owner_name="Owner", legal_name_ar=ar, legal_name_en=en, business_type="retail",
+                                          activity=activity, owner_password=password, plan_code=plan, branches=[BranchSpec("الرئيسي", "MAIN", "retail", "Main")]))
+        with tenant_context(t.id):
+            self.goods(User.objects.get(email=email), Branch.objects.get(code="MAIN"))
 
     def create(self, password):
         t = onboard_tenant(OnboardingSpec(tenant_name="بقالة التجربة", owner_email=OWNER, owner_name="Owner", legal_name_ar="بقالة التجربة", legal_name_en="Test Grocery",
-                                          business_type="retail", activity="grocery", owner_password=password, plan_code="pro",
+                                          business_type="retail", activity="grocery", owner_password=password, plan_code="shop-chains",
                                           branches=[BranchSpec("الرئيسي", "MAIN", "retail", "Main"), BranchSpec("الفرع الثاني", "B2", "retail", "Second")]))
         with tenant_context(t.id):
             usable = resolve.resolve(t.id).usable

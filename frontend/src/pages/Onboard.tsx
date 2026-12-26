@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Plan } from '../api/client'
+import { api, plansFor, type Plan } from '../api/client'
 import { ErrorText } from '../components/ErrorText'
 import { FeaturePicker } from '../components/FeaturePicker'
 import { useSave } from '../components/hooks'
@@ -35,6 +35,8 @@ export function OnboardWizard({ onClose }: { onClose: () => void }) {
   const plan = plans.data?.find((p) => p.code === f.plan_code)
   const planF = useQuery({ enabled: !!plan, queryKey: ['plan-features', plan?.id], queryFn: () => api<{ features: string[] }>(`/platform/plans/${plan!.id}/features`) })
   const act = acts.data?.find((a) => a.code === f.activity)
+  // the plan already chosen if it is for this kind of company, else the first one that is
+  const planOf = (biz: string) => { const mine = plansFor(plans.data, biz); return (mine.find((p) => p.code === f.plan_code) ?? mine[0])?.code ?? f.plan_code }
   const live = (acts.data ?? []).filter((a) => a.is_active)
   const allowed = (code: string) => { const d = defs.data?.find((x) => x.code === code); return !!d && (d.baseline || !!planF.data?.features.includes(code)) }
   // what the activity wants and the plan has
@@ -56,14 +58,14 @@ export function OnboardWizard({ onClose }: { onClose: () => void }) {
       <ErrorText error={acts.error ?? inds.error} />
       {inds.data?.filter((x) => x.is_active && live.some((a) => a.industry === x.code)).map((x) => <div key={x.code}><b className="small">{nameOf(x, lang)}</b>
         <div className="row" style={{ gap: 6, margin: '6px 0 12px', flexWrap: 'wrap' }}>{live.filter((a) => a.industry === x.code).map((a) =>
-          <button type="button" key={a.code} className={`btn sm${a.code === f.activity ? ' primary' : ''}`} aria-pressed={a.code === f.activity} onClick={() => { set('activity', a.code); setFeatures(null) }}>{nameOf(a, lang)}</button>)}</div></div>)}
+          <button type="button" key={a.code} className={`btn sm${a.code === f.activity ? ' primary' : ''}`} aria-pressed={a.code === f.activity} onClick={() => { setF({ ...f, activity: a.code, plan_code: planOf(a.business_type) }); setFeatures(null) }}>{nameOf(a, lang)}</button>)}</div></div>)}
       {act?.regulated && <div className="notice"><Icon name="alert" />{t('wiz.regulated')}</div>}
     </>}
     {name === 'company' && <>
       <div className="two">
         <label className="field">{t('platform.tenantName')}<input className="input" value={f.tenant_name} onChange={(e) => set('tenant_name', e.target.value)} required /></label>
         <label className="field">{t('platform.plan')}<select className="input" value={f.plan_code} onChange={(e) => { set('plan_code', e.target.value); setFeatures(null) }}>
-          {plans.data?.map((p) => <option key={p.code} value={p.code}>{nameOf(p, lang)} — {formatKWD(p.monthly_price, lang)}</option>)}</select></label>
+          {plansFor(plans.data, act?.business_type, f.plan_code).map((p) => <option key={p.code} value={p.code}>{nameOf(p, lang)} — {formatKWD(p.monthly_price, lang)}</option>)}</select></label>
       </div>
       <div className="two">
         <label className="field">{t('platform.legalAr')}<input className="input" value={f.legal_name_ar} onChange={(e) => set('legal_name_ar', e.target.value)} required /></label>

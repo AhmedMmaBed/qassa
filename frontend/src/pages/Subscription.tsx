@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type Plan, type SubscriptionInfo } from '../api/client'
+import { useAuth } from '../auth'
+import { api, plansFor, type Plan, type SubscriptionInfo } from '../api/client'
 import { ErrorText } from '../components/ErrorText'
 import { Head, Icon, nameOf, Stat } from '../components/ui'
 import { formatKWD } from '../money'
@@ -9,6 +10,7 @@ import { invPill, invState, type SubInvoice } from './PlatformConsole'
 export default function Subscription() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
+  const { membership } = useAuth()
   const sub = useQuery({ queryKey: ['subscription'], queryFn: () => api<SubscriptionInfo>('/subscription') })
   const plans = useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/platform/plans') })
   const invoices = useQuery({ queryKey: ['myinvoices'], queryFn: () => api<SubInvoice[]>('/subscription/invoices') })
@@ -37,7 +39,7 @@ export default function Subscription() {
         {invoices.data.some((i) => i.status === 'issued') && <div className="small muted">{t('pc.howToPay')}</div>}
       </div>}
       <div className="notice info"><Icon name="info" />{t('plan.changeVia')}</div>
-      <div className="cards">{plans.data?.map((p) => <div key={p.id} className={`plan${s?.plan?.code === p.code ? ' hl' : ''}`}>
+      <div className="cards">{plansFor(plans.data, membership?.tenant_business_type, s?.plan?.code).map((p) => <div key={p.id} className={`plan${s?.plan?.code === p.code ? ' hl' : ''}`}>
         <div className="row sb"><b>{nameOf(p, lang)}</b>{s?.plan?.code === p.code && <span className="pill good">{t('plan.yours')}</span>}</div>
         <div className="price">{formatKWD(p.monthly_price, lang)}<span className="small muted"> / {t('plan.month')}</span></div>
         <ul>

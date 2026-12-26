@@ -12867,6 +12867,14 @@ components:
         * `set` - set
         * `percent` - percent
         * `amount` - amount
+    BusinessEnum:
+      enum:
+      - salon
+      - shop
+      type: string
+      description: |-
+        * `salon` - Salon
+        * `shop` - Shop
     BusinessTypeEnum:
       enum:
       - kids
@@ -16828,6 +16836,8 @@ components:
           type: string
           maxLength: 30
           pattern: ^[-a-zA-Z0-9_]+$
+        business:
+          $ref: '#/components/schemas/BusinessEnum'
         name_ar:
           type: string
           maxLength: 60
@@ -17848,6 +17858,8 @@ components:
           type: string
           maxLength: 30
           pattern: ^[-a-zA-Z0-9_]+$
+        business:
+          $ref: '#/components/schemas/BusinessEnum'
         name_ar:
           type: string
           maxLength: 60
