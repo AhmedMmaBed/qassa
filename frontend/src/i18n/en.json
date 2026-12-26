@@ -240,6 +240,7 @@
     "invoice_empty": "The invoice is empty",
     "appointment_already_invoiced": "This booking was already paid",
     "return_exceeds_line": "Return exceeds what is left on the line",
+    "return_line_twice": "The same line is in the return twice. Enter it once with the full quantity.",
     "refund_exceeds_paid": "Refund exceeds the amount paid",
     "return_empty": "Enter a return amount",
     "variance_self_approval": "The person who ran the drawer cannot approve its variance",

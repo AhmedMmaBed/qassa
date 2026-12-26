@@ -18,6 +18,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
 ### Fixed
+- A return refuses the same invoice line twice. `check_books` lists returns above their line.
+- Changing a product's price needs the price permission; purchase documents and what is owed to suppliers are no longer open to everyone who sees stock.
+- A small coupon over many lines no longer gives a line a negative share; points, commissions and stock value on partial returns add up exactly.
 - Reports: profit is now the income statement's (a package counts as its sessions are given); money collected and money owed to customers are shown apart.
 - Accounting screens: a member of one branch no longer sees or reverses other branches' entries.
 - The database refuses changes to recorded expenses, assets, sold packages, tip payouts and closed drawers. New read-only command: `check_books`.

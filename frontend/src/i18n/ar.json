@@ -240,6 +240,7 @@
     "invoice_empty": "الفاتورة فارغة",
     "appointment_already_invoiced": "تمت محاسبة الحجز بالفعل",
     "return_exceeds_line": "المرتجع أكبر من المتبقي في السطر",
+    "return_line_twice": "السطر نفسه مكرر في المرتجع. اكتبه مرة واحدة بالكمية كلها.",
     "refund_exceeds_paid": "الاسترداد أكبر من المدفوع",
     "return_empty": "حدد مبلغ المرتجع",
     "variance_self_approval": "لا يحق لمن شغّل الوردية اعتماد فرقها",
