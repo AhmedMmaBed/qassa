@@ -142,3 +142,22 @@ def test_owner_phone_at_onboarding_and_sign_in_with_it(db):
     body2 = {**body, "tenant_name": "Other", "owner_email": "x@other.test", "legal_name_ar": "آخر"}
     r = c.post("/api/v1/platform/tenants", body2, format="json", HTTP_IDEMPOTENCY_KEY="p2")
     assert r.status_code == 422 and r.json()["error"]["code"] == "phone_in_use"
+
+
+def test_guessing_one_account_stops_whatever_address_it_comes_from(company_a):
+    from django.core.cache import cache
+    cache.clear()
+    t, *_ = company_a
+    u, other = add_member(t, "target@x.test", "cashier"), add_member(t, "other@x.test", "cashier")
+    for x in (u, other):
+        x.set_password("A-Right-Pass-2026")
+        x.save()
+
+    def login(email, password, n):
+        return APIClient().post("/api/v1/auth/login", {"email": email, "password": password}, format="json", REMOTE_ADDR=f"10.9.{n // 250}.{n % 250}").status_code
+    assert [login("target@x.test", "wrong", n) for n in range(19)] == [401] * 19
+    assert login("Target@x.test ", "A-Right-Pass-2026", 100) == 200          # a few slips do not lock the person out
+    assert login("TARGET@x.test", "wrong", 101) == 401
+    assert login("target@x.test", "A-Right-Pass-2026", 102) == 429           # now even the right one waits
+    assert login("other@x.test", "A-Right-Pass-2026", 103) == 200
+    cache.clear()
