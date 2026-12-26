@@ -1573,8 +1573,17 @@
     "allBranches": "All branches",
     "r": {
       "today": "Today",
+      "yesterday": "Yesterday",
       "week": "Last 7 days",
-      "month": "This month"
+      "month": "This month",
+      "lastMonth": "Last month",
+      "custom": "Choose dates"
+    },
+    "bad": {
+      "missing": "Choose a start and an end date",
+      "order": "The start date is after the end date",
+      "future": "The end date is in the future",
+      "long": "The longest period is one year"
     },
     "sales": "Sales",
     "afterReturns": "after {{v}} returns",
@@ -1586,6 +1595,7 @@
     "today": "Today",
     "month": "Month",
     "daily": "Daily sales",
+    "monthly": "Monthly sales",
     "top": "Best sellers",
     "byStaff": "By staff",
     "methods": "Payment methods",
@@ -1608,8 +1618,8 @@
     "refunded": "Refunded to customers",
     "pkgSold": "Packages sold",
     "pkgEarned": "Package sessions given",
-    "pkgOwed": "Sessions still owed (all periods)",
-    "depositsOwed": "Deposits not used yet (all periods)",
+    "pkgOwed": "Sessions still owed (up to the end date)",
+    "depositsOwed": "Deposits not used yet (up to the end date)",
     "notProfitNote": "Money paid in advance is owed to the customer until the service is given"
   },
   "home": {

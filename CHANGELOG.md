@@ -17,6 +17,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
+### Added — reports for any dates
+- Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
 - Reports: profit is now the income statement's (a package counts as its sessions are given); money collected and money owed to customers are shown apart.
 - Accounting screens: a member of one branch no longer sees or reverses other branches' entries.
