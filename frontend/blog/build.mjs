@@ -12,13 +12,13 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 export const CONTENT = join(HERE, '../../content/blog')
 export const OUT = join(HERE, '../dist-blog')
 
-/** Colours, fonts and dark mode come from the app's own design file, so the blog cannot drift from the site. */
-function css() {
-  const design = readFileSync(join(HERE, '../src/styles/design.css'), 'utf8')
-  const end = design.indexOf('*{box-sizing')
-  if (end < 0 || !design.includes('--brand:')) throw new Error('design.css changed: cannot find the design tokens')
-  return design.slice(0, end).replaceAll('url(/fonts/', 'url(/_q/fonts/').replaceAll("format('woff2');", "format('woff2');font-display:swap;")
-    + readFileSync(join(HERE, 'assets/blog.css'), 'utf8')
+/** Colours and fonts come from the public site's own stylesheet, so the blog cannot drift from it. */
+const SITE = join(HERE, '../site')
+function css(font) {
+  const site = readFileSync(join(SITE, 'site.css'), 'utf8')
+  const end = site.indexOf('*,::before')
+  if (end < 0 || !site.includes('--action:')) throw new Error('site.css changed: cannot find the design tokens')
+  return site.slice(0, end).replace(/asset\(fonts\/([^)]+)\)/g, (_, f) => `url(${font[f]})`) + readFileSync(join(HERE, 'assets/blog.css'), 'utf8')
 }
 
 export function build({ content = CONTENT, out = OUT, drafts = false, site = 'https://kuw1.com', today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) } = {}) {
@@ -35,8 +35,9 @@ export function build({ content = CONTENT, out = OUT, drafts = false, site = 'ht
     write(path, data)
     return path
   }
-  const assets = { css: hashed('blog.css', css()), js: hashed('blog.js', readFileSync(join(HERE, 'assets/blog.js'))) }
-  for (const f of ['logo.svg', 'og.png']) write(`/blog/assets/${f}`, readFileSync(join(HERE, 'assets', f)))
+  const font = Object.fromEntries(['manrope.woff2', 'plex-arabic-400.woff2', 'plex-arabic-700.woff2'].map((f) => [f, hashed(f, readFileSync(join(SITE, 'assets/fonts', f)))]))
+  const assets = { font, css: hashed('blog.css', css(font)), js: hashed('blog.js', readFileSync(join(HERE, 'assets/blog.js'))) }
+  for (const [f, from] of [['logo.svg', 'icon.svg'], ['logo.png', 'icon-512.png'], ['og-ar.png', 'og-ar.png'], ['og-en.png', 'og-en.png']]) write(`/blog/assets/${f}`, readFileSync(join(SITE, 'assets/brand', from)))
 
   const ctx = { site: site.replace(/\/$/, ''), assets, categories, posts }
   for (const lang of LANGS) {

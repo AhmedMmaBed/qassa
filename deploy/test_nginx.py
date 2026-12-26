@@ -19,6 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST, SITE, PWA = ROOT / "frontend/dist", ROOT / "frontend/site-dist", ROOT / "deploy/pwa"
 PLATFORM, SALON = "kuw1.com", "cut.kuw1.com"
 EXPIRED = 2.2   # the test keeps live pieces for 1 s, and nginx counts whole seconds
+NOINDEX = {"/ar/solutions/restaurants", "/en/solutions/restaurants", "/ar/terms", "/en/terms"}   # not ready, or still under legal review
 PAGES = ["/"] + ["/" + p.relative_to(SITE).with_suffix("").as_posix() for p in SITE.rglob("*.html") if p.stem not in ("index", "404")]
 
 
@@ -30,7 +31,7 @@ class Backend(http.server.BaseHTTPRequestHandler):
         body, status = f"backend:{self.path}", 200
         if self.path.startswith("/api/v1/public/site/"):
             part = self.path.rsplit("/", 1)[1]
-            body = {"prices": f"<p>PRICE {self.price}</p>", "from": f"{self.price} KWD", "trial": "30", "offers": ',"offers":[{"@type":"Offer","price":"%s"}]' % self.price,
+            body = {"prices": f"<p>PRICE {self.price}</p>", "plans": f"<p>PRICE {self.price}</p>", "from": f"{self.price} KWD", "trial": "30", "offers": ',"offers":[{"@type":"Offer","price":"%s"}]' % self.price,
                     "plans-text": f"- Basic: {self.price}"}.get(part, "")
             if Backend.down:
                 body, status = "Traceback: secret", 500
@@ -107,7 +108,7 @@ class NginxTest(unittest.TestCase):
 
     # ---- public site ----
     def test_public_pages_are_complete_without_javascript(self):
-        self.assertEqual(len(PAGES), 12)
+        self.assertEqual(len(PAGES), 64)
         seen = {}
         for path in PAGES:
             with self.subTest(path):
@@ -122,7 +123,9 @@ class NginxTest(unittest.TestCase):
                 lang = "en" if path.startswith("/en") else "ar"
                 self.assertIn(f'<html lang="{lang}"', body)
                 self.assertIn(f'<link rel="canonical" href="https://kuw1.com{path}"/>', body)
-                self.assertIn("15.000", body)
+                self.assertEqual('name="robots" content="noindex' in body, path in NOINDEX)
+                if path in ("/", "/en", "/ar/pricing", "/en/pricing", "/barber-pos"):
+                    self.assertIn("15.000", body)
                 title, desc = re.search("<title>(.*?)</title>", body)[1], re.search('name="description" content="(.*?)"', body)[1]
                 self.assertNotIn(title, seen)
                 seen[title] = desc
@@ -132,7 +135,7 @@ class NginxTest(unittest.TestCase):
                 ar, en = (re.search(f'hrefLang="{x}" href="https://kuw1.com(.*?)"', body, re.I)[1] for x in ("ar", "en"))
                 self.assertIn(path, (ar, en))
                 self.assertIn(f'href="https://kuw1.com{path}"', self.get(en if path == ar else ar)[2])
-        self.assertEqual(len(set(seen.values())), 12)
+        self.assertEqual(len(set(seen.values())), len(PAGES))
 
     def test_structured_data_is_valid_and_matches_the_page(self):
         import html
@@ -141,18 +144,23 @@ class NginxTest(unittest.TestCase):
                 body = self.get(path)[2]
                 raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', body, re.S)[1]
                 graph = {x["@type"]: x for x in json.loads(raw)["@graph"]}
-                self.assertEqual(graph["SoftwareApplication"]["offers"][0]["price"], "15.000")
+                soon = "/solutions/" in path and not path.endswith(("salons", "multi-branch")) or path.endswith(("/products/stock", "/terms"))
+                self.assertEqual("SoftwareApplication" in graph, not soon)   # what cannot be bought yet is not offered to search engines
+                if not soon:
+                    self.assertEqual(graph["SoftwareApplication"]["offers"][0]["price"], "15.000")
                 self.assertNotIn("aggregateRating", raw)
                 visible = html.unescape(re.sub(r"<script.*?</script>", "", body, flags=re.S))
-                for q in graph["FAQPage"]["mainEntity"]:
+                for q in graph.get("FAQPage", {}).get("mainEntity", []):
                     self.assertIn(f"<summary>{q['name']}</summary>", visible)
                     self.assertIn(q["acceptedAnswer"]["text"], visible)
 
     def test_internal_links_work(self):
+        ok = set()
         for path in PAGES:
-            for href in set(re.findall(r'(?:href|src)="(/[^"#]*)', self.get(path)[2])):
+            for href in {h.split("?")[0] for h in re.findall(r'(?:href|src)="(/[^"#]*)', self.get(path)[2])} - ok:
                 with self.subTest(f"{path} -> {href}"):
                     self.assertEqual(self.get(href)[0], 200)
+                    ok.add(href)
 
     def test_prices_follow_the_platform_and_survive_an_outage(self):
         self.assertIn("PRICE 15.000", self.get("/")[2])
@@ -208,7 +216,7 @@ class NginxTest(unittest.TestCase):
             s, _, urls = self.get(m)
             self.assertEqual(s, 200)
             locs = re.findall("<loc>https://kuw1.com(.*?)</loc>", urls)
-            self.assertEqual(set(locs), {*PAGES, "/privacy", "/delete-account"})
+            self.assertEqual(set(locs), {*PAGES, "/privacy", "/delete-account"} - NOINDEX)
             for u in locs:
                 self.assertEqual(self.get(u)[0], 200, u)
         s, h, body = self.get("/llms.txt")
@@ -216,8 +224,22 @@ class NginxTest(unittest.TestCase):
         self.assertIn("- Basic: 15.000", body)
         self.assertNotIn("<!--#", body)
 
+    def test_short_addresses_go_to_the_page(self):
+        for a, b in {"/ar": "/", "/pricing": "/ar/pricing", "/demo?utm_source=x": "/ar/demo?utm_source=x", "/solutions/retail": "/ar/solutions/retail", "/ar/barber-pos": "/barber-pos",
+                     "/en/privacy": "/privacy", "/ar/blog": "/blog", "/en/blog": "/blog/en"}.items():
+            with self.subTest(a):
+                s, h, _ = self.get(a)
+                self.assertEqual((s, h["location"]), (301, b))
+
+    def test_site_files_are_kept_for_a_year(self):
+        body = self.get("/")[2]
+        for f in set(re.findall(r"/site/[\w.-]+", body)):
+            s, h, _ = self.get(f)
+            self.assertEqual((s, h["cache-control"]), (200, "public, max-age=31536000, immutable"), f)
+        self.assertEqual(self.get("/site/nope.webp")[0], 404)
+
     def test_wrong_addresses_are_real_404s(self):
-        for path in ["/nope", "/en/nope", "/wp-login.php", "/barber-pos.html", "/index.html", "/404.html", "/posx", "/a.png", "/%D9%82%D8%B5%D8%A9"]:
+        for path in ["/nope", "/en/nope", "/wp-login.php", "/barber-pos.html", "/index.html", "/404.html", "/posx", "/a.png", "/ar/nope", "/solutions/nope/x", "/%D9%82%D8%B5%D8%A9"]:
             with self.subTest(path):
                 status, _, body = self.get(path)
                 self.assertEqual(status, 404)

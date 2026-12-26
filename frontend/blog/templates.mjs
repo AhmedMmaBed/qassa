@@ -1,29 +1,32 @@
 /** The blog's pages. Everything a reader or a search engine needs is in the HTML; blog.js only adds the WhatsApp button. */
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { esc, postPath } from './posts.mjs'
 
 const T = {
   ar: {
-    dir: 'rtl', brand: 'قصّة POS', tag: 'نظام الصالونات', team: 'فريق قصّة', blog: 'المدونة', title: 'مدونة قصّة', home: 'الرئيسية',
+    dir: 'rtl', brand: 'KUW1', team: 'فريق KUW1', blog: 'المدونة', title: 'مدونة KUW1', home: 'الرئيسية',
     sub: 'أفكار وأدلة عملية لأصحاب الصالونات في الكويت: الحجوزات والكاشير والموظفون والحسابات.',
-    features: 'المميزات', prices: 'الأسعار', login: 'تسجيل الدخول', try: 'جرّب قصّة', other: 'English', all: 'كل المقالات', cats: 'التصنيفات',
+    features: 'المنتجات', prices: 'الأسعار', login: 'تسجيل الدخول', try: 'احجز عرضًا', other: 'English', all: 'كل المقالات', cats: 'التصنيفات',
     toc: 'محتويات المقال', related: 'مقالات مرتبطة', sources: 'المصادر', by: 'بقلم', published: 'نُشر في', updated: 'آخر تحديث', tags: 'الوسوم',
     mins: (n) => (n === 1 ? 'دقيقة قراءة' : n === 2 ? 'دقيقتا قراءة' : n <= 10 ? `${n} دقائق قراءة` : `${n} دقيقة قراءة`),
-    ctaSub: 'اترك بياناتك ويتواصل معك فريقنا ليجهّز حساب صالونك.', wa: 'راسلنا عبر واتساب', waText: (t) => `مرحبًا، قرأت مقال «${t}» وأريد معرفة المزيد عن قصّة`,
-    listCta: 'جرّب قصّة في صالونك', empty: 'المقالات الأولى في الطريق.', emptySub: 'حتى ذلك الوقت، تعرّف على ما يقدّمه قصّة لصالونك.', draft: 'مسودة — غير منشورة',
+    ctaSub: 'اترك بياناتك ويتواصل معك فريقنا ليجهّز حساب صالونك.', wa: 'راسلنا عبر واتساب', waText: (t) => `مرحبًا، قرأت مقال «${t}» وأريد معرفة المزيد عن KUW1`,
+    listCta: 'جرّب KUW1 في صالونك', empty: 'المقالات الأولى في الطريق.', emptySub: 'حتى ذلك الوقت، تعرّف على ما يقدّمه KUW1 لصالونك.', draft: 'مسودة — غير منشورة',
     privacy: 'سياسة الخصوصية', nfTitle: 'الصفحة غير موجودة', nfSub: 'ربما تغيّر رابط المقال أو حُذف.', crumbs: 'مسار الصفحة', skip: 'انتقل إلى المحتوى', nav: 'القائمة الرئيسية',
   },
   en: {
-    dir: 'ltr', brand: 'Qassa POS', tag: 'Salon system', team: 'Qassa team', blog: 'Blog', title: 'Qassa blog', home: 'Home',
+    dir: 'ltr', brand: 'KUW1', team: 'KUW1 team', blog: 'Blog', title: 'KUW1 blog', home: 'Home',
     sub: 'Practical ideas and guides for salon owners in Kuwait: bookings, checkout, staff and accounts.',
-    features: 'Features', prices: 'Pricing', login: 'Sign in', try: 'Try Qassa', other: 'العربية', all: 'All articles', cats: 'Categories',
+    features: 'Products', prices: 'Pricing', login: 'Log in', try: 'Book a demo', other: 'العربية', all: 'All articles', cats: 'Categories',
     toc: 'In this article', related: 'Related articles', sources: 'Sources', by: 'By', published: 'Published', updated: 'Updated', tags: 'Tags',
     mins: (n) => `${n} min read`,
-    ctaSub: 'Leave your details and our team will set up your salon’s account.', wa: 'WhatsApp us', waText: (t) => `Hello, I read “${t}” and would like to know more about Qassa`,
-    listCta: 'Try Qassa in your salon', empty: 'The first articles are on their way.', emptySub: 'Until then, see what Qassa can do for your salon.', draft: 'Draft — not published',
+    ctaSub: 'Leave your details and our team will set up your salon’s account.', wa: 'WhatsApp us', waText: (t) => `Hello, I read “${t}” and would like to know more about KUW1`,
+    listCta: 'Try KUW1 in your salon', empty: 'The first articles are on their way.', emptySub: 'Until then, see what KUW1 can do for your salon.', draft: 'Draft — not published',
     privacy: 'Privacy policy', nfTitle: 'Page not found', nfSub: 'The article may have moved or been removed.', crumbs: 'Breadcrumb', skip: 'Skip to content', nav: 'Main menu',
   },
 }
-const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#0CD273"/><path d="M20 15l4-5 4 5 4-5 4 5 4-5 4 5v4H20z" fill="#FFC83D"/><g fill="none" stroke="#081510" stroke-width="4" stroke-linecap="round"><circle cx="23" cy="46" r="6"/><circle cx="41" cy="46" r="6"/><path d="M27 41 41 24M37 41 23 24"/></g></svg>'
+const LOGO = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../site/assets/brand/logo.svg'), 'utf8').replace(/<\?xml[^>]*>\s*/, '').replace('<svg', '<svg aria-hidden="true"')
 const other = (lang) => (lang === 'ar' ? 'en' : 'ar')
 const day = (d, lang) => `<time datetime="${d}">${new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>`
 const stamp = (d) => `${d}T00:00:00+03:00`
@@ -37,7 +40,7 @@ const tryUrl = (path, lang) => `${homePath(lang)}?from=${encodeURIComponent(path
 function layout({ site, assets }, { lang, title, description, path, alternates = [], image, type = 'website', extraHead = '', ld = [], noindex, langHref, body, waText }) {
   const t = T[lang]
   const url = site + path
-  const img = image ?? { src: '/blog/assets/og.png', width: 1200, height: 630, alt: t.title }
+  const img = image ?? { src: `/blog/assets/og-${lang}.png`, width: 1200, height: 630, alt: t.title }
   const cta = tryUrl(path, lang)
   return `<!doctype html>
 <html lang="${lang}" dir="${t.dir}">
@@ -62,9 +65,9 @@ ${alternates.map(([l, p]) => `<link rel="alternate" hreflang="${l}" href="${site
 <meta property="og:image:height" content="${img.height}">
 <meta property="og:image:alt" content="${esc(img.alt)}">
 <meta name="twitter:card" content="summary_large_image">
-${extraHead}<meta name="theme-color" content="#0CD273">
+${extraHead}<meta name="theme-color" content="#09090B">
 <link rel="icon" href="/blog/assets/logo.svg" type="image/svg+xml">
-<link rel="preload" href="/_q/fonts/alexandria-${lang === 'ar' ? 'arabic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${assets.font[lang === 'ar' ? 'plex-arabic-400.woff2' : 'manrope.woff2']}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets.css}">
 <script src="${assets.js}" defer></script>
 ${noindex ? '' : ld.map(json).join('\n')}
@@ -72,9 +75,9 @@ ${noindex ? '' : ld.map(json).join('\n')}
 <body data-wa-text="${esc(waText ?? t.waText(title))}">
 <a class="skip" href="#main">${t.skip}</a>
 <header class="top"><div class="wrap">
-<a class="logo" href="${homePath(lang)}">${LOGO}<span><b>${t.brand}</b><small>${t.tag}</small></span></a>
+<a class="logo" href="${homePath(lang)}" aria-label="${t.brand}: ${t.home}">${LOGO}</a>
 <nav aria-label="${t.nav}">
-<a class="wide" href="${homePath(lang)}#feat">${t.features}</a><a class="wide" href="${homePath(lang)}#price">${t.prices}</a>
+<a class="wide" href="/${lang}/products">${t.features}</a><a class="wide" href="/${lang}/pricing">${t.prices}</a>
 <a href="${postPath(lang)}">${t.blog}</a>
 <a href="${langHref ?? postPath(other(lang))}" lang="${other(lang)}" hreflang="${other(lang)}">${t.other}</a>
 <a class="btn brand" href="${cta}" data-try>${t.try}</a>
@@ -94,7 +97,7 @@ ${body}
 const crumbs = (lang, items) => `<nav class="crumbs" aria-label="${T[lang].crumbs}"><ol>${items.map(([name, path], i) => `<li>${i === items.length - 1 ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${path}">${esc(name)}</a>`}</li>`).join('')}</ol></nav>`
 const crumbsLd = (site, items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: site + path })) })
-const publisher = (site) => ({ '@type': 'Organization', name: 'Qassa — قصّة', url: `${site}/`, logo: { '@type': 'ImageObject', url: `${site}/blog/assets/logo.svg` } })
+const publisher = (site) => ({ '@type': 'Organization', name: 'KUW1', url: `${site}/`, logo: { '@type': 'ImageObject', url: `${site}/blog/assets/logo.png` } })
 const ctaBox = (lang, title, path) => `<aside class="cta"><div><h2>${esc(title)}</h2><p>${T[lang].ctaSub}</p></div><div class="acts"><a class="btn brand" href="${tryUrl(path, lang)}" data-try>${T[lang].try}</a><a class="btn line" data-wa hidden target="_blank" rel="noopener">${T[lang].wa}</a></div></aside>`
 
 function card(p, { categories }, eager, h = 'h2') {

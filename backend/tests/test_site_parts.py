@@ -27,6 +27,7 @@ def test_prices_follow_the_plans(db):
     ar, en = get("ar/prices"), get("en/prices")
     assert "15.000 د.ك" in ar and "1,069.500 د.ك" in ar and "1 فرع · 3 مستخدم" in ar and "فروع بلا حدود" in ar
     assert "15.000 KWD" in en and 'data-plan="basic"' in en and "Unlimited users" in en
+    assert "<table>" not in get("en/plans") and 'data-plan="basic"' in get("en/plans")   # the cards alone, for the home page
     table = en[en.index("<table>"):]
     assert "Everything in Basic" not in table           # says what is inherited; not a feature row
     assert table.count("✓") == 3 and table.count("—") == 1   # POS in both, One dashboard only in Chains
@@ -34,6 +35,7 @@ def test_prices_follow_the_plans(db):
     assert get("en/plan-options") == '<option value="basic">Basic</option><option value="chains">Chains</option>'
     assert "- Basic: 15.000 KWD / month (1 branch · 3 users): POS" in get("en/plans-text")
     offers = json.loads("{" + get("en/offers").lstrip(",") + "}")["offers"]
+    assert offers[0]["url"] == "https://kuw1.com/en/pricing"
     assert [(o["name"], o["price"], o["priceCurrency"]) for o in offers] == [("Basic", "15.000", "KWD"), ("Chains", "1069.500", "KWD")]
     Plan.objects.filter(code="basic").update(monthly_price="17.250")
     assert get("en/from") == "17.250 KWD"
@@ -43,7 +45,7 @@ def test_prices_follow_the_plans(db):
 
 def test_no_plans_gives_empty_pieces(db):
     Plan.objects.update(is_active=False)
-    for part in ("prices", "from", "offers", "plan-options", "plans-text"):
+    for part in ("plans", "prices", "from", "offers", "plan-options", "plans-text"):
         assert get(f"ar/{part}") == ""
 
 
@@ -55,7 +57,7 @@ def test_settings_pieces_and_escaping(db):
     c.save()
     Plan.objects.filter(code="basic").update(name_en="</script><b>")
     assert get("ar/headline") == "&lt;script&gt;x&lt;/script&gt;" and get("en/trial") == "14"
-    assert "https://wa.me/96555551234?text=" in get("ar/contact") and "help@qassa.test" in get("en/contact-line")
+    assert "https://wa.me/96555551234?text=" in get("ar/contact") and "KUW1" in get("ar/contact") and "help@qassa.test" in get("en/contact-line")
     assert "<b>" not in get("en/prices") and "<" not in get("en/offers")
     assert json.loads("{" + get("en/offers").lstrip(",") + "}")["offers"][0]["name"] == "</script><b>"
 

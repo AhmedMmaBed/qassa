@@ -7,9 +7,9 @@ category: bookings
 tags: ["salon scheduling", "appointment booking", "walk-ins", "staff rota"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: bookings-board-en.webp
-image_alt: "Qassa bookings board with waiting, on the chair and done columns, using sample data"
+image_alt: "KUW1 bookings board with waiting, on the chair and done columns, using sample data"
 cta: "Manage bookings and walk-ins on one screen"
 draft: false
 sources: []
@@ -79,7 +79,7 @@ A simple one: we hold the slot for 10 minutes, then offer a shorter service or a
 
 Change one thing a week so you can see what it did.
 
-## How Qassa helps
+## How KUW1 helps
 
 - One board for bookings and walk-ins: waiting, on the chair, then checkout with the service already on the invoice.
 - The same staff member cannot be booked for overlapping times.
@@ -87,7 +87,7 @@ Change one thing a week so you can see what it did.
 - One visit can include several services in order, each with its own staff member.
 - Customers can book free times from the salon's app, and the booking lands on the same board.
 
-Qassa does not add a buffer automatically, so include turnaround in the service duration as in step 2. More on the [bookings page](/en/salon-booking).
+KUW1 does not add a buffer automatically, so include turnaround in the service duration as in step 2. More on the [bookings page](/en/salon-booking).
 
 ## FAQ
 

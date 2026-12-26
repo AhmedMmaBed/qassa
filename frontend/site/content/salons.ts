@@ -1,7 +1,7 @@
-import type { Lang, Slug } from './config'
+import type { Lang, Slug } from '../config'
 
 /** Landing page copy. Every statement here must be something the product does today: the code that backs each one is
- *  listed in docs/website/SEO.md. Do not add ratings, customer counts or promises. */
+ *  listed in docs/KUW1_FEATURE_VERIFICATION.md. Do not add ratings, customer counts or promises. */
 export type Card = { icon: string; t: string; d: string }
 export type Section = { h: string; p?: string; cards?: Card[]; steps?: string[]; table?: { head: string[]; rows: string[][]; note?: string } }
 export type Page = {
@@ -16,10 +16,10 @@ export type Page = {
 const barber: Record<Lang, Page> = {
   ar: {
     biz: 'men', name: 'كاشير صالون رجالي', teaser: 'طابور الكراسي، وباقات الحلاقة، وعمولة كل حلاق',
-    title: 'كاشير صالون رجالي في الكويت | قصّة POS',
+    title: 'كاشير صالون رجالي في الكويت | KUW1',
     description: 'نظام كاشير لصالونات الحلاقة الرجالية في الكويت: طابور للكراسي، بيع بلمسة، باقات جلسات، عمولة وبقشيش لكل حلاق، ويعمل عند انقطاع الإنترنت.',
     h1: 'كاشير صالون رجالي يواكب زحمة نهاية الأسبوع',
-    sub: 'زبون ينتظر، وآخر على الكرسي، وثالث يدفع. قصّة يعرض الثلاثة على شاشة واحدة ويحسب نصيب كل حلاق من كل فاتورة.',
+    sub: 'زبون ينتظر، وآخر على الكرسي، وثالث يدفع. يعرض KUW1 الثلاثة على شاشة واحدة ويحسب نصيب كل حلاق من كل فاتورة.',
     mock: { title: 'الطابور الآن', big: '3 بالانتظار', rows: [['على الكرسي — قص ولحية', 'أحمد'], ['بالانتظار — قص شعر', 'خالد'], ['جاهز للدفع — باقة، بقي 3 جلسات', 'يوسف']] },
     sections: [
       { h: 'من الباب إلى الكاشير دون ورقة وقلم', p: 'معظم زبائن الصالون الرجالي يأتون دون موعد، لذلك يبدأ العمل من الطابور لا من التقويم.', steps: [
@@ -45,10 +45,10 @@ const barber: Record<Lang, Page> = {
   },
   en: {
     biz: 'men', name: 'Barbershop POS', teaser: 'Chair queue, haircut packages and each barber’s commission',
-    title: 'Barbershop POS in Kuwait | Qassa POS',
+    title: 'Barbershop POS in Kuwait | KUW1',
     description: 'POS for barbershops in Kuwait: a chair queue for walk-ins, one-tap sales, prepaid haircut packages, commission and tips per barber, and offline selling.',
     h1: 'A barbershop POS that keeps up with the weekend rush',
-    sub: 'One customer waiting, one in the chair, one paying. Qassa shows all three on one screen and works out each barber’s share of every invoice.',
+    sub: 'One customer waiting, one in the chair, one paying. KUW1 shows all three on one screen and works out each barber’s share of every invoice.',
     mock: { title: 'The queue now', big: '3 waiting', rows: [['In the chair — cut and beard', 'Ahmed'], ['Waiting — haircut', 'Khaled'], ['Ready to pay — package, 3 left', 'Yousef']] },
     sections: [
       { h: 'From the door to the till without pen and paper', p: 'Most barbershop customers walk in, so the day starts from the queue, not the calendar.', steps: [
@@ -77,10 +77,10 @@ const barber: Record<Lang, Page> = {
 const ladies: Record<Lang, Page> = {
   ar: {
     biz: 'women', name: 'نظام صالون نسائي', teaser: 'أكثر من خبيرة في الموعد الواحد، وسعر مفتوح للصبغة',
-    title: 'نظام صالون نسائي في الكويت: مواعيد وكاشير | قصّة',
+    title: 'نظام صالون نسائي في الكويت: مواعيد وكاشير | KUW1',
     description: 'نظام لإدارة الصالونات النسائية في الكويت: موعد واحد بأكثر من خدمة وخبيرة، سعر مفتوح للصبغة، منع تعارض المواعيد، ومخزون للمنتجات.',
     h1: 'نظام صالون نسائي يفهم أن الموعد أكثر من خدمة',
-    sub: 'قص مع خبيرة، ثم صبغة مع أخرى، ثم أظافر. قصّة يرتب الخدمات بالتتابع في موعد واحد وفاتورة واحدة، ويمنع حجز الخبيرة مرتين في الوقت نفسه.',
+    sub: 'قص مع خبيرة، ثم صبغة مع أخرى، ثم أظافر. يرتب KUW1 الخدمات بالتتابع في موعد واحد وفاتورة واحدة، ويمنع حجز الخبيرة مرتين في الوقت نفسه.',
     mock: { title: 'موعد واحد', big: '4:00 – 7:30', rows: [['قص وتسريح — 60 دقيقة', 'نورة'], ['صبغة — 120 دقيقة', 'ريم'], ['أظافر — 30 دقيقة', 'دانة']] },
     sections: [
       { h: 'المواعيد الطويلة تحتاج إلى ترتيب مختلف', cards: [
@@ -105,10 +105,10 @@ const ladies: Record<Lang, Page> = {
   },
   en: {
     biz: 'women', name: 'Ladies’ salon system', teaser: 'Several specialists in one appointment, open price for colour',
-    title: 'Ladies’ Salon Software in Kuwait | Qassa POS',
+    title: 'Ladies’ Salon Software in Kuwait | KUW1',
     description: 'Software for ladies’ salons in Kuwait: one appointment with several services and specialists, open pricing for colour, no double booking, and product stock.',
     h1: 'Salon software that knows an appointment is more than one service',
-    sub: 'A cut with one specialist, colour with another, then nails. Qassa lines the services up in one appointment and one invoice, and never books a specialist twice at the same time.',
+    sub: 'A cut with one specialist, colour with another, then nails. KUW1 lines the services up in one appointment and one invoice, and never books a specialist twice at the same time.',
     mock: { title: 'One appointment', big: '4:00 – 7:30', rows: [['Cut and style — 60 min', 'Noura'], ['Colour — 120 min', 'Reem'], ['Nails — 30 min', 'Dana']] },
     sections: [
       { h: 'Long appointments need different planning', cards: [
@@ -136,10 +136,10 @@ const ladies: Record<Lang, Page> = {
 const kids: Record<Lang, Page> = {
   ar: {
     biz: 'kids', name: 'نظام صالون أطفال', teaser: 'ملف لكل طفل تحت رقم ولي أمر واحد، وملاحظات قبل القص',
-    title: 'نظام صالون أطفال في الكويت: كاشير وحجز | قصّة',
+    title: 'نظام صالون أطفال في الكويت: كاشير وحجز | KUW1',
     description: 'نظام لصالونات الأطفال في الكويت: ملف لكل طفل تحت رقم ولي الأمر، ملاحظات الحساسية والخوف من الماكينة، حجز من الجوال، وهدية نقاط لعيد الميلاد.',
     h1: 'نظام صالون أطفال: رقم واحد لولي الأمر، وملف لكل طفل',
-    sub: 'ولي الأمر هو من يحجز ويدفع، والطفل هو من يجلس على الكرسي. قصّة يفصل بين الاثنين، فتعرف من زارك ومتى وما الذي يحتاجه.',
+    sub: 'ولي الأمر هو من يحجز ويدفع، والطفل هو من يجلس على الكرسي. يفصل KUW1 بين الاثنين، فتعرف من زارك ومتى وما الذي يحتاجه.',
     mock: { title: 'أطفال أم سالم', big: '3 أطفال', rows: [['سالم — 7 سنوات', 'آخر زيارة قبل 3 أسابيع'], ['نورة — 5 سنوات', 'تخاف من الماكينة'], ['يوسف — سنتان', 'لم يزرنا بعد']] },
     sections: [
       { h: 'ما يحتاج الحلاق إلى معرفته قبل أن يبدأ', cards: [
@@ -165,10 +165,10 @@ const kids: Record<Lang, Page> = {
   },
   en: {
     biz: 'kids', name: 'Kids’ salon system', teaser: 'A file for each child under one parent’s number, with notes before the cut',
-    title: 'Kids’ Salon Software in Kuwait | Qassa POS',
+    title: 'Kids’ Salon Software in Kuwait | KUW1',
     description: 'Software for children’s salons in Kuwait: a file per child under the parent’s number, notes on allergies or fear of clippers, mobile booking and birthday points.',
     h1: 'Kids’ salon software: one number for the parent, a file for each child',
-    sub: 'The parent books and pays, but the child sits in the chair. Qassa keeps the two apart, so you know who visited, when, and what they need.',
+    sub: 'The parent books and pays, but the child sits in the chair. KUW1 keeps the two apart, so you know who visited, when, and what they need.',
     mock: { title: 'Um Salem’s children', big: '3 children', rows: [['Salem — 7 years', 'last visit 3 weeks ago'], ['Noura — 5 years', 'afraid of clippers'], ['Yousef — 2 years', 'no visit yet']] },
     sections: [
       { h: 'What the stylist should know before starting', cards: [
@@ -197,7 +197,7 @@ const kids: Record<Lang, Page> = {
 const booking: Record<Lang, Page> = {
   ar: {
     biz: '', name: 'حجوزات الصالون', teaser: 'رابط حجز باسم صالونك، وتذكير واتساب، دون تعارض',
-    title: 'نظام حجز مواعيد للصالونات في الكويت | قصّة',
+    title: 'نظام حجز مواعيد للصالونات في الكويت | KUW1',
     description: 'نظام حجز مواعيد للصالونات: رابط حجز باسم صالونك، أوقات متاحة محسوبة من دوام الموظفين، تأكيد وتذكير عبر واتساب، ومنع الحجز المزدوج.',
     h1: 'حجز مواعيد الصالون من جوال العميل إلى طابور الفرع',
     sub: 'بدل الرد على الرسائل طوال اليوم، أرسل رابطًا واحدًا. يرى العميل الأوقات المتاحة فعلًا ويحجز بنفسه.',
@@ -227,7 +227,7 @@ const booking: Record<Lang, Page> = {
   },
   en: {
     biz: '', name: 'Salon booking', teaser: 'A booking link in your salon’s name, WhatsApp reminders, no clashes',
-    title: 'Salon Booking System in Kuwait | Qassa POS',
+    title: 'Salon Booking System in Kuwait | KUW1',
     description: 'Online booking for salons: a link in your salon’s name, free times worked out from staff shifts, WhatsApp confirmation and reminders, and no double booking.',
     h1: 'Salon booking, from the customer’s phone to the branch queue',
     sub: 'Instead of answering messages all day, send one link. Customers see the times that are really free and book for themselves.',
@@ -260,7 +260,7 @@ const booking: Record<Lang, Page> = {
 const commissions: Record<Lang, Page> = {
   ar: {
     biz: '', name: 'عمولات الموظفين', teaser: 'عمولة تُحسب من صافي الخدمة وتُعدَّل مع المرتجع',
-    title: 'حساب عمولات موظفي الصالون تلقائيًا | قصّة POS',
+    title: 'حساب عمولات موظفي الصالون تلقائيًا | KUW1',
     description: 'احسب عمولة كل موظف في الصالون تلقائيًا من صافي الخدمة بعد الخصم، مع عكسها عند المرتجع، وفصل البقشيش، وسجل للمدفوع والمتبقي.',
     h1: 'عمولات موظفي الصالون دون ملف إكسل آخر الشهر',
     sub: 'مع كل فاتورة تُحسب عمولة من قدّم الخدمة. وفي نهاية الشهر تجد لكل موظف المستحق والمدفوع والمتبقي.',
@@ -292,7 +292,7 @@ const commissions: Record<Lang, Page> = {
   },
   en: {
     biz: '', name: 'Staff commissions', teaser: 'Worked out on the net service value and reversed on returns',
-    title: 'Automatic Salon Staff Commissions | Qassa POS',
+    title: 'Automatic Salon Staff Commissions | KUW1',
     description: 'Work out each salon employee’s commission automatically from the net service value after discount, reversed on returns, with tips kept apart and payouts recorded.',
     h1: 'Salon commissions without a month-end spreadsheet',
     sub: 'Every invoice works out the commission of whoever did the service. At month end you see what each person earned, was paid and is still owed.',
@@ -326,23 +326,4 @@ const commissions: Record<Lang, Page> = {
 
 export const PAGES: Record<Slug, Record<Lang, Page>> = {
   'barber-pos': barber, 'ladies-salon-pos': ladies, 'kids-salon-pos': kids, 'salon-booking': booking, 'salon-commissions': commissions,
-}
-
-export const HOME: Record<Lang, { title: string; description: string; faq: [string, string][] }> = {
-  ar: { title: 'قصّة POS | نظام كاشير وحجوزات للصالونات في الكويت', description: 'نظام صالونات في الكويت يجمع الكاشير والحجوزات والطابور والولاء والمخزون والعمولات والحسابات، لصالونات الأطفال والرجال والنساء، بالعربية والإنجليزية.', faq: [
-    ['ما هو قصّة POS؟', 'قصّة POS نظام لإدارة الصالونات في الكويت. يجمع الكاشير والحجوزات والطابور والباقات والنقاط والمخزون والعمولات والحسابات، ويناسب صالونات الأطفال والرجال والنساء، بالعربية والإنجليزية.'],
-    ['كم سعر الاشتراك؟', 'تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا دون بطاقة. تختلف الباقات في عدد الفروع والموظفين والمميزات.']] },
-  en: { title: 'Qassa POS | Salon POS and Booking System in Kuwait', description: 'Salon software for Kuwait: POS, bookings, queue, loyalty, stock, commissions and accounting for kids’, men’s and women’s salons, in Arabic and English.', faq: [
-    ['What is Qassa POS?', 'Qassa POS is salon management software for Kuwait. It brings together the till, bookings, queue, packages, points, stock, commissions and accounting for kids’, men’s and women’s salons, in Arabic and English.'],
-    ['How much does it cost?', 'Plans start from {from} a month, and the first {trial} days are free with no card. Plans differ in branches, staff and features.']] },
-}
-
-/** Strings the pages need that the app's own translation files don't have. */
-export const UI = {
-  ar: { other: 'English', otherShort: 'EN', solutions: 'حلول لكل صالون', solutionsSub: 'اقرأ ما يناسب نشاطك بالتفصيل', more: 'التفاصيل', home: 'الرئيسية', faq: 'أسئلة شائعة', blog: 'المدونة', example: 'مثال',
-    privacy: 'سياسة الخصوصية', del: 'حذف الحساب', skip: 'انتقل إلى المحتوى', related: 'اقرأ أيضًا', from: 'تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا.', allPrices: 'قارن الباقات', pricesDown: 'تعذّر عرض الأسعار الآن. اترك بياناتك وسنرسلها لك.',
-    nfTitle: 'الصفحة غير موجودة', nfSub: 'قد يكون الرابط قديمًا أو فيه خطأ.' },
-  en: { other: 'العربية', otherShort: 'ع', solutions: 'For your kind of salon', solutionsSub: 'Read the details that fit your business', more: 'Details', home: 'Home', faq: 'Common questions', blog: 'Blog', example: 'Example',
-    privacy: 'Privacy policy', del: 'Delete account', skip: 'Skip to content', related: 'Read next', from: 'Plans start from {from} a month, and the first {trial} days are free.', allPrices: 'Compare plans', pricesDown: 'Prices can’t be shown right now. Leave your details and we’ll send them.',
-    nfTitle: 'Page not found', nfSub: 'The link may be old or mistyped.' },
 }

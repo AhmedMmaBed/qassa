@@ -148,3 +148,50 @@ def test_renewal_follows_the_period_end_whatever_the_trial_length(company_a):
         (datetime.date(2026, 12, 16), datetime.date(2027, 1, 15)),
         (datetime.date(2027, 1, 16), datetime.date(2027, 2, 15))]
     assert billing.period_anchor(datetime.date(2027, 2, 28)) == 31 and billing.add_month(datetime.date(2027, 2, 28), 31) == datetime.date(2027, 3, 31)
+
+
+def test_lead_keeps_what_was_asked_for(db):
+    from rest_framework.test import APIClient
+    c, staff = APIClient(), client_for(_staff())
+    body = {"salon_name": "بقالة النور", "contact_name": "سالم", "phone": "+966501234567", "email": "s@k.test", "industry": "supermarket", "branches": 3, "product": "inventory",
+            "current_system": "دفتر", "contact_method": "email", "language": "ar", "source_page": "/ar/demo", "source_landing": "/ar/solutions/supermarkets"}
+    assert c.post("/api/v1/public/leads", body, format="json").status_code == 201
+    lead = staff.get("/api/v1/platform/leads").json()[0]
+    assert lead["phone"] == "966501234567" and {k: lead[k] for k in body if k != "phone"} == {k: v for k, v in body.items() if k != "phone"}
+    # a salon keeps its type for onboarding; a code we do not know never costs the request
+    assert c.post("/api/v1/public/leads", {**body, "industry": "salon_men", "product": "<x>", "contact_method": 5, "language": "fr"}, format="json").status_code == 201
+    lead = staff.get("/api/v1/platform/leads").json()[0]
+    assert (lead["business_type"], lead["industry"], lead["product"], lead["contact_method"], lead["language"]) == ("men", "salon_men", "", "", "")
+
+
+def test_same_request_twice_is_saved_once(db):
+    from rest_framework.test import APIClient
+    c = APIClient()
+    body = {"salon_name": "نجوم", "contact_name": "أم سالم", "phone": "55512345", "industry": "retail"}
+    for phone in ("55512345", "+965 5551 2345"):
+        assert c.post("/api/v1/public/leads", {**body, "phone": phone}, format="json").status_code == 201
+    assert Lead.objects.count() == 1
+    assert c.post("/api/v1/public/leads", {**body, "message": "عندي سؤال"}, format="json").status_code == 201
+    assert Lead.objects.count() == 2
+
+
+def test_sales_team_is_told_without_personal_details(db, monkeypatch):
+    from rest_framework.test import APIClient
+
+    from apps.core.models import OutboxEvent
+    from apps.core.services.infra import process_outbox
+    from apps.platform.models import PlatformSettings
+    sent = []
+    monkeypatch.setattr("apps.notifications.whatsapp.send_platform_text", lambda to, text, *, kind: sent.append((to, text)))
+    monkeypatch.setattr("apps.notifications.whatsapp.platform_available", lambda: True)
+    c, body = APIClient(), {"salon_name": "نجوم", "contact_name": "أم سالم", "phone": "55512345"}
+    c.post("/api/v1/public/leads", body, format="json")
+    assert not OutboxEvent.objects.filter(topic="platform.lead").exists()   # no sales number set: nothing to send
+    s = PlatformSettings.get()
+    s.sales_whatsapp = "+965 9999 0000"
+    s.save()
+    for _ in range(2):
+        c.post("/api/v1/public/leads", {**body, "branches": 2}, format="json")
+    process_outbox()
+    assert [to for to, _ in sent] == ["96599990000"]
+    assert str(Lead.objects.first().id) in sent[0][1] and "55512345" not in sent[0][1] and "سالم" not in sent[0][1]

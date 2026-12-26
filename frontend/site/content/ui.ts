@@ -1,0 +1,53 @@
+import { b } from '../config'
+
+/** Words of the frame around the pages: header, footer, form, buttons. */
+export const UI = {
+  skip: b('انتقل إلى المحتوى', 'Skip to content'), home: b('الرئيسية', 'Home'), menu: b('القائمة', 'Menu'), main: b('القائمة الرئيسية', 'Main menu'), crumbs: b('مسار الصفحة', 'Breadcrumb'),
+  products: b('المنتجات', 'Products'), solutions: b('القطاعات', 'Solutions'), pricing: b('الأسعار', 'Pricing'), resources: b('الموارد', 'Resources'), company: b('الشركة', 'Company'),
+  sell: b('البيع', 'Sell'), manage: b('الإدارة', 'Manage'), grow: b('النمو', 'Grow'), monitor: b('المتابعة', 'Monitor'), now: b('متاح اليوم', 'Available today'), next: b('قريبًا', 'Coming soon'),
+  allProducts: b('كل المنتجات', 'All products'), allSolutions: b('كل القطاعات', 'All solutions'), blog: b('المدونة', 'Blog'),
+  other: b('English', 'العربية'), login: b('تسجيل الدخول', 'Log in'), demo: b('احجز عرضًا', 'Book a demo'), start: b('ابدأ الآن', 'Get started'),
+  bookFree: b('احجز عرضًا تجريبيًا مجانيًا', 'Book a Free Demo'), explore: b('اكتشف المنصة', 'Explore the Platform'), sales: b('تحدّث مع المبيعات', 'Talk to sales'),
+  register: b('سجّل اهتمامك', 'Register interest'), seePrices: b('اطّلع على الأسعار', 'See pricing'), learn: b('اعرف المزيد عن', 'More about'),
+  soon: b('قريبًا', 'Coming soon'), planned: b('ضمن الخطة', 'Planned'), preview: b('شاشة من نسخة الاختبار، ببيانات تجريبية', 'A screen from the test version, with sample data'), sample: b('شاشة حقيقية من النظام، ببيانات تجريبية', 'A real screen, with sample data'),
+  faq: b('أسئلة شائعة', 'Common questions'), pricesDown: b('تعذّر عرض الأسعار الآن. اترك بياناتك وسنرسلها لك.', 'Prices can’t be shown right now. Leave your details and we’ll send them.'),
+  privacy: b('سياسة الخصوصية', 'Privacy policy'), del: b('حذف الحساب', 'Delete account'), rights: b('كل الحقوق محفوظة', 'All rights reserved'), legal: b('قانوني', 'Legal'), support: b('المساعدة', 'Help'), language: b('اللغة', 'Language'),
+  former: b('KUW1 هو الاسم الجديد لنظام «قصّة» للصالونات.', 'KUW1 is the new name for the Qassa salon system.'),
+  nfTitle: b('الصفحة غير موجودة', 'Page not found'), nfSub: b('قد يكون الرابط قديمًا أو فيه خطأ.', 'The link may be old or mistyped.'),
+  from: b('تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا.', 'Plans start from {from} a month, and the first {trial} days are free.'), example: b('مثال', 'Example'), related: b('اقرأ أيضًا', 'Read next'),
+  ctaH: b('جاهز تدير أعمالك بطريقة أذكى؟', 'Ready to Run Your Business Smarter?'), ctaP: b('عرض قصير على حالات من عملك، بالعربية أو الإنجليزية، ودون التزام.', 'A short demo using cases from your own business, in Arabic or English, with no commitment.'),
+}
+export const FORM = {
+  title: b('اطلب عرضًا أو تجربة', 'Request a demo or trial'), sub: b('نتصل بك لتحديد الموعد. الحقول التي عليها «اختياري» يمكنك تركها.', 'We call to agree a time. You can skip the fields marked optional.'), optional: b('اختياري', 'optional'),
+  name: b('الاسم الكامل', 'Full name'), company: b('اسم الشركة أو النشاط', 'Company name'), phone: b('رقم الجوال', 'Mobile number'), phoneHelp: b('8 أرقام للكويت، أو ابدأ برمز الدولة لغيرها', '8 digits for Kuwait, or start with the country code'),
+  email: b('البريد الإلكتروني', 'Email'), industry: b('نوع النشاط', 'Type of business'), branches: b('عدد الفروع', 'Number of branches'), system: b('النظام الحالي', 'Current system'), method: b('كيف نتواصل معك؟', 'How should we contact you?'),
+  plan: b('الباقة', 'Plan'), notSure: b('غير متأكد بعد', 'Not sure yet'), product: b('المنتج الذي يهمك', 'Product you are interested in'), allOf: b('المنصة كاملة', 'The whole platform'), notes: b('ملاحظات', 'Notes'), choose: b('اختر', 'Choose'),
+  send: b('أرسل الطلب', 'Send request'), sending: b('جارٍ الإرسال…', 'Sending…'),
+  consent: b('نستخدم بياناتك للتواصل معك بخصوص هذا الطلب، ونحفظ معها الصفحة والموقع اللذين جئت منهما.', 'We use your details to contact you about this request, and save the page and site you came from with them.'),
+  sentT: b('وصلنا طلبك', 'We got your request'), sentD: b('سيتواصل معك فريقنا على الرقم الذي أدخلته.', 'Our team will contact you on the number you gave.'),
+  required: b('هذا الحقل مطلوب', 'This field is required'), badPhone: b('اكتب 8 أرقام، أو الرقم كاملًا مع رمز الدولة مثل ‎+966…', 'Enter 8 digits, or the full number with its country code, like +966…'), badEmail: b('اكتب بريدًا صحيحًا مثل name@example.com', 'Enter a valid email, like name@example.com'), needEmail: b('اكتب بريدك لأنك اخترت التواصل بالبريد', 'Add your email, since you chose to be contacted by email'), badBranches: b('اكتب رقمًا من 1 إلى 999', 'Enter a number from 1 to 999'),
+  throttled: b('أرسلت طلبات كثيرة. حاول مرة أخرى بعد ساعة.', 'Too many requests from here. Try again in an hour.'), network: b('تعذّر الاتصال. بياناتك ما زالت هنا، فتأكد من الإنترنت وأرسل مرة أخرى.', 'Could not connect. Your details are still here: check your connection and send again.'), unknown: b('لم يُحفظ الطلب. راجع الحقول وأرسل مرة أخرى.', 'The request was not saved. Check the fields and send again.'),
+}
+/** Codes are stored with the lead (backend: Lead.Industry, Lead.ContactMethod, Lead.Product). */
+export const INDUSTRIES: [string, ReturnType<typeof b>][] = [
+  ['salon_men', b('صالون رجالي أو حلاقة', 'Barbershop or men’s salon')], ['salon_women', b('صالون نسائي', 'Women’s salon')], ['salon_kids', b('صالون أطفال', 'Kids’ salon')],
+  ['retail', b('محل تجزئة', 'Retail shop')], ['supermarket', b('بقالة أو سوبرماركت', 'Grocery or supermarket')], ['restaurant', b('مطعم أو مقهى', 'Restaurant or café')], ['wholesale', b('جملة أو توزيع', 'Wholesale or distribution')], ['other', b('نشاط آخر', 'Something else')]]
+export const METHODS: [string, ReturnType<typeof b>][] = [['phone', b('مكالمة', 'Phone call')], ['whatsapp', b('واتساب', 'WhatsApp')], ['email', b('بريد إلكتروني', 'Email')]]
+
+export const SHOTS: Record<string, ReturnType<typeof b>> = {
+  'salon-pos': b('شاشة الكاشير في KUW1: خدمات، وفاتورة بثلاث خدمات، والمبلغ المطلوب بالدينار', 'The KUW1 till: services, an invoice with three of them, and the total in Kuwaiti dinars'),
+  'salon-bookings': b('شاشة الحجوزات والطابور ليوم واحد في أحد الفروع', 'Bookings and the queue for one day at a branch'),
+  'salon-company': b('نظرة الشركة: مبيعات اليوم والشهر لكل فرع', 'Company overview: today’s and this month’s sales per branch'),
+  'salon-inventory': b('شاشة المخزون: كميات الأصناف وتكلفتها', 'Stock screen with item quantities and cost'),
+  'salon-reports': b('تقرير المبيعات: الإجمالي والمبيعات اليومية والأكثر مبيعًا', 'Sales report with totals, daily sales and best sellers'),
+  'salon-trial': b('ميزان المراجعة بحساباته المدينة والدائنة', 'Trial balance with debit and credit accounts'),
+  'salon-loyalty': b('برنامج النقاط: أرصدة العملاء وآخر الحركات', 'Loyalty programme: customer balances and latest movements'),
+  'salon-cash': b('شاشة الصندوق: الورديات والمتوقع والمعدود', 'Cash drawer screen: shifts, expected and counted amounts'),
+  'salon-commissions': b('عمولات الموظفين: المستحق والمدفوع والمتبقي', 'Staff commissions: earned, paid and remaining'),
+  'retail-pos': b('كاشير المتاجر: أصناف ممسوحة بالباركود وفاتورة وطرق دفع', 'Retail till: scanned items, an invoice and payment methods'),
+  'retail-products': b('كتالوج منتجات المتجر بالأسعار والأرصدة', 'Shop product catalogue with prices and balances'),
+  'retail-stock': b('أرصدة المخزون حسب الموقع', 'Stock balances by location'),
+  'retail-rreports': b('تقارير المتاجر', 'Retail reports'),
+  'mobile-company': b('نظرة الشركة على شاشة الجوال: مبيعات كل فرع اليوم', 'Company overview on a phone: each branch’s sales today'),
+  'mobile-reports': b('تقرير المبيعات على شاشة الجوال', 'Sales report on a phone'),
+}

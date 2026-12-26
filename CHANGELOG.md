@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — KUW1 public website (docs/KUW1_MARKETING_ARCHITECTURE.md)
+- The public site and blog carry the commercial brand KUW1 (Kuwait One, كويت ون). "Qassa" stays the internal name: code, database, API, apps and customer accounts are unchanged.
+- 32 pages in Arabic and English: products, industries, features, pricing, integrations, hardware, demo, contact, about, security, help, questions and terms. Existing addresses keep working. What customers cannot use yet is labelled "Coming soon" or "Planned".
+- Requests from the site also keep the type of business, product, current system, preferred contact method, language and first page of the visit. The same form sent twice within 24 hours is saved once. If a sales WhatsApp number and the platform number are set up, sales gets a message without personal details.
+- Database: one additive migration, `platform.0010_lead_details`.
 ### Added — cash limit per sale
 - Platform settings: the largest sale that may be paid in cash (KWD 10 for salons in Kuwait). A sale above it takes no cash, not even part of it, at checkout or later. Off (0) until it is set; update the tills first, older ones show only a general error.
 - A sale made without internet is kept and goes to the offline receipts for review.

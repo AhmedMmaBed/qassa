@@ -201,7 +201,7 @@ export function PlatformPlans() {
   return (
     <>
       <Head title={t('platform.plans')} sub={t('platform.plansSub')}>
-        <a className="btn" href="/#price" target="_blank" rel="noreferrer"><Icon name="eye" />{t('pc.previewSite')}</a>
+        <a className="btn" href="/ar/pricing" target="_blank" rel="noreferrer"><Icon name="eye" />{t('pc.previewSite')}</a>
       </Head>
       <div className="cards">{plans.data?.map((p) => <div key={p.id} className="plan" style={p.highlight ? { borderColor: 'var(--ink)', borderWidth: 2 } : undefined}>
         <div className="row sb"><b>{nameOf(p, lang)}</b>{p.highlight && <span className="pill good">{t('site.popular')}</span>}</div>
