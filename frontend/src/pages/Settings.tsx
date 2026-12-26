@@ -13,7 +13,7 @@ import { usePayMethods, type PayMethod } from '../payMethods'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string }
+export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string; cash_limit?: string }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
 
 /** Whether the salon is still practising. The settings are re-read while it is, so every screen notices going live. */

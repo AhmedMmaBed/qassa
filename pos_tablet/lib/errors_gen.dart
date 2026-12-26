@@ -32,6 +32,7 @@ const serverErrors = <String, List<String>>{
   "branches_required": ["اختر فرعًا واحدًا على الأقل", "Choose at least one branch"],
   "cancel_too_late": ["الإلغاء متاح حتى ساعة قبل الموعد", "Cancellation is allowed up to 1 hour before"],
   "cannot_edit_self": ["لا يمكنك تعديل صلاحياتك أو دورك بنفسك.", "You can’t change your own role or permissions."],
+  "cash_over_limit": ["الفاتورة أكبر من حد النقد المسموح به قانونًا. خذ المبلغ كله بكي نت أو بطريقة إلكترونية.", "This sale is above the legal cash limit. Take the whole amount by KNET or another electronic method."],
   "category_name_exists": ["يوجد قسم بالاسم نفسه لهذا النشاط", "A category with this name already exists"],
   "contract_not_signed": ["يجب قبول العقد الموقّع قبل التفعيل.", "The signed contract must be accepted before activating."],
   "count_required": ["اكتب العدد", "Enter the count"],

@@ -385,6 +385,7 @@ class PlatformSettingsSerializer(serializers.Serializer):
     sub_en = serializers.CharField(max_length=400, required=False, allow_blank=True)
     trial_days = serializers.IntegerField(min_value=0, max_value=90, required=False)
     klickpay_officer_whatsapp = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    cash_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False)
 
 
 class PlatformSettingsView(APIView):
