@@ -9,6 +9,7 @@ import { ErrorText } from '../components/ErrorText'
 import { Head, Icon, nameOf, Stat } from '../components/ui'
 import { formatKWD } from '../money'
 import { methodLabel } from '../payMethods'
+import { chartBars, kwToday, rangeError, rangeOf, type Dates, type Range } from '../reportRange'
 
 type Sales = {
   from: string; to: string
@@ -21,16 +22,6 @@ type Sales = {
   deferred?: { packages_sold: string; packages_refunded: string; packages_earned: string; packages_balance: string; deposits_balance: string }
 }
 type BranchRow = { branch_id: number; name_ar: string; name_en: string; address: string; today: string; invoices_today: number; invoices_month: number; waiting: number; in_service: number; month: string; drawer_open: boolean }
-type Range = 'today' | 'week' | 'month'
-
-const kwToday = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })   // business day starts 04:00
-const rangeOf = (r: Range) => {
-  const to = kwToday()
-  const d = new Date(to + 'T00:00:00')
-  if (r === 'today') return { from: to, to }
-  if (r === 'week') { d.setDate(d.getDate() - 6); return { from: d.toLocaleDateString('en-CA'), to } }
-  return { from: to.slice(0, 8) + '01', to }
-}
 
 function Bars({ rows, fmt }: { rows: [string, number, string][]; fmt?: (v: string) => string }) {
   const max = Math.max(1, ...rows.map((r) => r[1]))
@@ -40,14 +31,17 @@ function Bars({ rows, fmt }: { rows: [string, number, string][]; fmt?: (v: strin
 }
 
 function Days({ days, lang }: { days: Sales['days']; lang: 'ar' | 'en' }) {
-  const max = Math.max(1, ...days.map((d) => Number(d.total)))
-  return <div className="days">{days.slice(-31).map((d) => <div key={d.date} title={formatKWD(d.total, lang)}>
-    <span style={{ height: `${(Number(d.total) / max) * 85}%` }} />{d.date.slice(8)}</div>)}</div>
+  const bars = chartBars(days)
+  const max = Math.max(1, ...bars.map((b) => b.total))
+  return <div className="days">{bars.map((b) => <div key={b.key} title={`${b.key} · ${formatKWD(b.total.toFixed(3), lang)}`}>
+    <span style={{ height: `${(Math.max(0, b.total) / max) * 85}%` }} /><bdi>{b.label}</bdi></div>)}</div>
 }
 
-export function useSales(range: Range, branchId?: number) {
-  const r = rangeOf(range)
-  return useQuery({ queryKey: ['rep', range, branchId ?? 'all', r.to], queryFn: () => api<Sales>(`/reports/sales?from=${r.from}&to=${r.to}${branchId ? `&branch_id=${branchId}` : ''}`) })
+const salesQuery = ({ from, to }: Dates, branchId?: number) => ({
+  queryKey: ['rep', from, to, branchId ?? 'all'], queryFn: () => api<Sales>(`/reports/sales?from=${from}&to=${to}${branchId ? `&branch_id=${branchId}` : ''}`) })
+
+export function useSales(range: Exclude<Range, 'custom'> | Dates, branchId?: number, enabled = true) {
+  return useQuery({ ...salesQuery(typeof range === 'string' ? rangeOf(range) : range, branchId), enabled })
 }
 
 /** Branch reports (reference v-rep); with all branches it also compares them (v-c-rep). */
@@ -58,13 +52,15 @@ export default function Reports() {
   const { branch, branches: allBranches, company: coView } = useBranch()
   const [range, setRange] = useState<Range>('month')
   const [scope, setScope] = useState<'branch' | 'all'>(coView ? 'all' : 'branch')
+  const [custom, setCustom] = useState<Dates>({ from: '', to: '' })
   const company = !!membership?.all_branches
-  const q = useSales(range, scope === 'all' && company ? undefined : branch?.id)
+  const dates = range === 'custom' ? custom : rangeOf(range)
+  const bad = range === 'custom' ? rangeError(custom) : null
+  const pick = (x: Range) => { if (x === 'custom' && range !== 'custom') setCustom(dates); setRange(x) }   // starts from the period on screen
+  const q = useSales(dates, scope === 'all' && company ? undefined : branch?.id, !bad)
   // per-branch numbers for the comparison (reference v-c-rep)
-  const r = rangeOf(range)
-  const per = useQueries({ queries: (company && scope === 'all' ? allBranches : []).map((b) => ({
-    queryKey: ['rep', range, b.id, r.to], queryFn: () => api<Sales>(`/reports/sales?from=${r.from}&to=${r.to}&branch_id=${b.id}`) })) })
-  const d = q.data
+  const per = useQueries({ queries: (company && scope === 'all' ? allBranches : []).map((b) => ({ ...salesQuery(dates, b.id), enabled: !bad })) })
+  const d = bad ? undefined : q.data
   const csv = () => {
     if (!d) return
     const rows = [['section', 'name', 'qty', 'total'], ...d.days.map((x) => ['day', x.date, '', x.total]), ...d.items.map((x) => ['item', x.name_ar, String(x.qty), x.total]),
@@ -76,10 +72,16 @@ export default function Reports() {
     <>
       <Head title={t('nav.reports')} sub={d ? `\u2068${d.from}\u2069 – \u2068${d.to}\u2069` : ''}>
         {company && <div className="seg">{(['branch', 'all'] as const).map((x) => <button key={x} className={scope === x ? 'on' : ''} onClick={() => setScope(x)}>{x === 'branch' && branch ? nameOf(branch, lang) : t('rep.allBranches')}</button>)}</div>}
-        <div className="seg">{(['today', 'week', 'month'] as Range[]).map((x) => <button key={x} className={range === x ? 'on' : ''} onClick={() => setRange(x)}>{t(`rep.r.${x}`)}</button>)}</div>
-        <button className="btn sm" onClick={csv}><Icon name="download" />CSV</button>
+        <div className="seg">{(['today', 'yesterday', 'week', 'month', 'lastMonth', 'custom'] as Range[]).map((x) => <button key={x} className={range === x ? 'on' : ''} onClick={() => pick(x)}>{t(`rep.r.${x}`)}</button>)}</div>
+        <button className="btn sm" onClick={csv} disabled={!d}><Icon name="download" />CSV</button>
       </Head>
-      <ErrorText error={q.error} />
+      {range === 'custom' && <div className="card row" style={{ marginBottom: 14, alignItems: 'flex-end' }}>
+        <label className="field">{t('svc.from')}<input className="input" type="date" max={custom.to || kwToday()} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /></label>
+        <label className="field">{t('svc.to')}<input className="input" type="date" min={custom.from} max={kwToday()} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></label>
+        {bad && <div className="small" role="alert">{t(`rep.bad.${bad}`)}</div>}
+      </div>}
+      {!bad && <ErrorText error={q.error} />}
+      {!bad && q.isPending && <p className="muted">{t('common.loading')}</p>}
       {d && <>
         <div className="grid stats">
           <Stat label={t('rep.sales')} value={formatKWD(d.stats.sales, lang)} sub={<>{t('home.invoicesN', { n: d.stats.invoices })}{d.stats.returns !== '0.000' && ` · ${t('rep.afterReturns', { v: formatKWD(d.stats.returns, lang) })}`}</>} />
@@ -105,7 +107,7 @@ export default function Reports() {
             </tbody></table></div>
         </>}
         <div className="grid g2" style={{ marginTop: 14 }}>
-          <div className="card"><h2>{t('rep.daily')}</h2><Days days={d.days} lang={lang} /></div>
+          <div className="card"><h2>{t(d.days.length > 31 ? 'rep.monthly' : 'rep.daily')}</h2><Days days={d.days} lang={lang} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.top')}</h2><Bars rows={d.items.map((x) => [nameOf(x, lang), Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.byStaff')}</h2><Bars rows={d.staff.map((x) => [lang === 'en' && x.name_en ? x.name_en : x.name_ar, Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>
           <div className="card"><h2 style={{ marginBottom: 12 }}>{t('rep.methods')}</h2><Bars rows={d.methods.map((x) => [methodLabel(x, t, lang), Number(x.total), x.total])} fmt={(v) => formatKWD(v, lang)} /></div>

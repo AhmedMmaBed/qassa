@@ -498,6 +498,8 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         inv = Invoice.objects.select_for_update().get(id=inv.id)
         inv_lines = {ln.id: ln for ln in inv.lines.all()}
         total, planned = ZERO, []
+        if len({x[0] for x in lines}) != len(lines):      # every check below reads what is saved, so a line may come once
+            raise DomainError(code="return_line_twice")
         for item in lines:
             line_id, amount = item[0], money(item[1])
             restock = int(item[2]) if len(item) > 2 and item[2] else 0

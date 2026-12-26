@@ -217,6 +217,7 @@ def earn_for_invoice(invoice, *, user=None):
     the customer has no membership, so it can be called from checkout without ever blocking a sale.
 
     Returns the ledger entry, or None when nothing was awarded."""
+    from apps.loyalty.services.points import kept
     if not rewards_enabled(invoice.tenant_id) or invoice.customer_id is None:
         return None
     try:
@@ -227,7 +228,7 @@ def earn_for_invoice(invoice, *, user=None):
             m = membership_for(program, invoice.customer_id)
             if m is None:
                 return None
-            points = points_for_amount(program, invoice.total)
+            points = points_for_amount(program, kept(invoice))
             if points <= 0:
                 return None
             return earn(m, points=points, entry_type=LoyaltyLedger.Type.EARN, invoice=invoice,
@@ -243,6 +244,8 @@ def reverse_for_return(invoice, credit_note, *, user=None):
     reversal so it never exceeds what was earned for the invoice nor the member's current balance (points may
     already be spent — the remainder is left, and recorded in metadata). Savepoint-isolated like earn."""
     from django.db.models import Sum
+
+    from apps.loyalty.services.points import kept
     if not rewards_enabled(invoice.tenant_id) or invoice.customer_id is None:
         return None
     try:
@@ -258,9 +261,14 @@ def reverse_for_return(invoice, credit_note, *, user=None):
                 return None
             already = -(LoyaltyLedger.unscoped.filter(tenant_id=invoice.tenant_id, invoice=invoice,
                         entry_type=LoyaltyLedger.Type.REVERSAL).aggregate(s=Sum("points_delta"))["s"] or 0)
-            inv_total = Decimal(str(invoice.total))
-            credited = Decimal(str(credit_note.total))
-            target = int((Decimal(earned) * credited / inv_total).to_integral_value(rounding="ROUND_FLOOR")) if inv_total > 0 else earned
+            base, left = kept(invoice, entry.created_at), kept(invoice)
+            if base <= 0:
+                return None
+
+            def due(back) -> int:     # points for this much returned since they were earned
+                return int((Decimal(earned) * back / base).to_integral_value(rounding="ROUND_FLOOR"))
+            # this return's step in the running total: small returns add up exactly, and points a past return found spent stay spent
+            target = due(base - left) - due(base - left - credit_note.total)
             want = min(target, earned - already)
             if want <= 0:
                 return None
