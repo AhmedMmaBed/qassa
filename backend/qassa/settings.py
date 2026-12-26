@@ -164,7 +164,7 @@ REST_FRAMEWORK = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "ENUM_NAME_OVERRIDES": {"TenantStatusEnum": "apps.tenancy.models.Tenant.Status",
+    "ENUM_NAME_OVERRIDES": {"SiteEnum": "apps.features.models.SITES", "GoodsEnum": "apps.features.models.GOODS", "TenantStatusEnum": "apps.tenancy.models.Tenant.Status",
                             "BusinessTypeEnum": "apps.tenancy.models.BusinessType",
                             "AppointmentStatusEnum": "apps.booking.models.Appointment.Status",
                             "CashSessionStatusEnum": "apps.pos.models.CashSession.Status",

@@ -83,9 +83,11 @@ def _worth(invoice) -> Decimal:
     """What the invoice earns on: its total, less gift cards (their goods earn when they are bought), with the multipliers of the shop's rules."""
     from apps.inventory.models import ProductCategory
     from apps.loyalty.models import EarnRule
-    lines = list(invoice.lines.select_related("product"))
+    from apps.features.services import goods
+    lines = list(invoice.lines.select_related("product__parent"))
+    barred = goods.without_offers([ln.product for ln in lines if ln.product_id], invoice.business_date)
     rules = list(EarnRule.objects.all()) if any(ln.product_id for ln in lines) else []
-    if not rules and all(ln.kind != "giftcard" for ln in lines):
+    if not rules and not barred and all(ln.kind != "giftcard" for ln in lines):
         return invoice.total
     parents = dict(ProductCategory.objects.values_list("id", "parent_id")) if rules else {}
     by = {(k, getattr(r, f"{k}_id")): r.multiplier for r in rules for k in ("product", "category", "brand") if getattr(r, f"{k}_id")}
@@ -101,7 +103,7 @@ def _worth(invoice) -> Decimal:
             seen.add(c)
             c = parents.get(c)
         return by.get(("brand", p.brand_id), Decimal(1))
-    return sum((ln.line_total * (times(ln.product) if ln.product_id else 1) for ln in lines if ln.kind != "giftcard"), Decimal("0"))
+    return sum((ln.line_total * (times(ln.product) if ln.product_id else 1) for ln in lines if ln.kind != "giftcard" and ln.product_id not in barred), Decimal("0"))
 
 
 def _referral(customer, invoice, cfg):

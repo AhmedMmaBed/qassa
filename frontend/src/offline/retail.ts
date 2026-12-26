@@ -12,7 +12,7 @@ export type ShopProduct = {
   id: number; sku: string; name_ar: string; name_en: string; type: string; open_price: boolean; category: number | null; brand: number | null; parent: number | null
   fav: boolean; plu: string; tax: string; stocked: boolean; stock: string | null; unit_name: string; unit_name_en: string; decimals: number; floor: string | null; max_disc: string | null
   units: { id: number; name_ar: string; name_en: string; factor: string; decimals: number }[]
-  codes: [string, number | null][]; prices: Prices; group_prices?: Record<string, Prices>; serial?: boolean
+  codes: [string, number | null][]; prices: Prices; group_prices?: Record<string, Prices>; serial?: boolean; restricted?: boolean
 }
 type Row = { p: number | null; c: number | null; b: number | null }
 export type ShopOffer = { id: number; name_ar: string; name_en: string; kind: 'percent' | 'amount' | 'price'; value: string; priority: number; from: string | null; to: string | null
@@ -175,6 +175,7 @@ export function bill(cart: CartLine[], b: Bundle, x: Index, o: { group?: number 
     const u = l.unit_id ? p?.units.find((y) => y.id === l.unit_id) : undefined
     const line: BillLine = { key: l.key, product: p, unit: u?.name_ar ?? '', qty: l.qty, price: 0n, gross: 0n, manual: 0n, offer: null, label: 0n, total: 0n, tax: 0n, special: false, problem: '' }
     if (!p || (l.unit_id && !u)) return { ...line, problem: 'product_unknown' }
+    if (p.restricted) return { ...line, problem: 'offline_restricted' }
     if (p.serial || l.serials?.length) return { ...line, problem: 'offline_serial' }
     if (l.override_price !== undefined) return { ...line, problem: 'offline_price_change' }
     const got = p.open_price ? { price: safe(l.unit_price), special: false } : priceOf(p, safe(l.qty), l.unit_id, o.group)

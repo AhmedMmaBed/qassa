@@ -1,4 +1,16 @@
 {
+  "goods": {
+    "title": "Restricted goods",
+    "tobacco": "Tobacco and nicotine",
+    "energy": "Energy drink",
+    "age": "Age {{age}}+",
+    "only": "Sold only in",
+    "noOffers": "No discounts, offers or points",
+    "minAge": "Youngest age",
+    "notActivities": "Activities that do not sell it",
+    "help": "These rules are drafts and switched off. Turn each on once your lawyer agrees. They apply to products the shop has marked on the product card.",
+    "not": "Not sold in"
+  },
   "cashRule": {
     "title": "Cash by activity",
     "help": "These rules are drafts and switched off. Turn each on once your lawyer agrees. When a branch is under several, the strictest counts.",
@@ -239,6 +251,10 @@
     "price_changed": "Prices changed — review the cart",
     "service_has_no_price": "The service has no price",
     "discount_over_limit": "The discount exceeds your limit",
+    "age_check_needed": "Check the Civil ID first: {{age}} years or older",
+    "goods_not_here": "The law does not allow selling “{{product}}” here",
+    "goods_no_discount": "The law does not allow a discount on “{{product}}”",
+    "offline_restricted": "Age-restricted goods need the internet to be sold",
     "cash_not_accepted": "Cash is not accepted here. Take the amount by KNET or another electronic method.",
     "cash_part_over_limit": "At most KWD {{limit}} of a sale in cash, the rest by KNET or another electronic method.",
     "cash_rule_target": "Choose one activity or one kind of place",
@@ -1795,6 +1811,7 @@
       "price_changed": "Price changed — kept at what the customer paid",
       "promotion_not_honoured": "Promotion no longer valid ({{v}}) — kept as a manual discount",
       "discount_over_limit": "Manual discount above the cashier's limit",
+      "restricted_offline": "Restricted goods sold without internet: check the age and the place",
       "cash_not_accepted": "Cash sale where cash is not accepted, made without internet",
       "cash_part_over_limit": "More cash than allowed, made without internet",
       "cash_over_limit": "Cash sale above the limit, made without internet",
@@ -2490,6 +2507,8 @@
     "summary": "{{b}} branches · {{f}} features"
   },
   "ret": {
+    "restricted": "Restricted by law",
+    "restrictedNone": "No",
     "title": "Products",
     "count": "{{n}} products",
     "view": "View",
@@ -2697,6 +2716,7 @@
     }
   },
   "till": {
+    "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
     "register": "Register",
     "pickRegister": "Choose register…",
     "pickFirst": "Choose the register you are working at, at the top of the screen.",

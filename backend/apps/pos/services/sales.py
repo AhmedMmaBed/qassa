@@ -77,6 +77,7 @@ class CheckoutIn:
     tip_staff_id: int | None = None
     note: str = ""
     quotation_id: int | None = None
+    age_checked: bool = False              # the cashier says they saw the Civil ID
     approver: object | None = None         # the Membership that approved at the till (see services/approval.py)
 
 
@@ -312,6 +313,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
     """Price every line from the server's data. Returns planned lines: dicts with everything needed to write them."""
     from apps.inventory.models import Product, ProductUnit, StockLevel
     from apps.loyalty.models import CustomerPackage, PackagePlan
+    from apps.features.services import goods
     from apps.inventory.services import pricing
     planned, pricer, used = [], None, {}   # used: sessions taken from each package by the lines before this one
     for i, ln in enumerate(data.lines):
@@ -373,7 +375,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
             floor = pricing.base_unit_floor(p, factor)
             planned.append(dict(kind="product", product=p, name_ar=p.name_ar, name_en=p.name_en, price=price, ln=ln, disc=disc, needs=needs, floor=floor,
                                 factor=factor, unit_name=unit.unit.name_ar if unit else "", label=label,
-                                unit=unit, changed=changed, rule=rule))
+                                unit=unit, changed=changed, normal=quoted.amount or price, rule=rule))
             continue
         if ln.package_plan_id:
             plan = PackagePlan.objects.select_related("service__category").filter(id=ln.package_plan_id, is_active=True).first()
@@ -429,6 +431,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
             p["promo"] = max(p["gross"] - p["label"], ZERO)
         if p["disc"] < 0 or p["disc"] > p["gross"]:
             raise DomainError(code="discount_invalid")
+    goods.mark(planned, branch, today, offline)
     return planned
 
 
@@ -532,7 +535,7 @@ def _apply_promotions(planned, data, customer, today, *, lock=False, offline=Non
         goods = [promotions.Item(key=i, product=p["product"], qty=p["ln"].qty, factor=p["factor"], net=_net(p),
                                  room=None if p["floor"] is None else max(_net(p) - money(p["floor"] * p["ln"].qty), ZERO),
                                  special=p["rule"].get("rule") in {"price_list", "wholesale"})
-                 for i, p in enumerate(planned) if p["kind"] == "product" and _net(p) > 0 and not p["changed"] and p["ln"].fixed_price is None]
+                 for i, p in enumerate(planned) if p["kind"] == "product" and _net(p) > 0 and not p["changed"] and not p.get("no_offers") and p["ln"].fixed_price is None]
         if goods or (coupon is not None and coupon.kind == Coupon.Kind.PROMO):
             out.offers = promotions.Offers(data.branch, customer, coupon=coupon, lock=lock).apply(goods)
             for it in goods:
@@ -541,7 +544,7 @@ def _apply_promotions(planned, data, customer, today, *, lock=False, offline=Non
     else:
         from apps.pos.services import offline_retail
         out.offers = offline_retail.take_offers(planned, offline, data.branch)
-    payable = [p for p in planned if "package" not in p and p["kind"] != "giftcard" and _net(p) > 0]
+    payable = [p for p in planned if "package" not in p and p["kind"] != "giftcard" and not p.get("no_offers") and _net(p) > 0]
     base = money(sum((_net(p) for p in payable), ZERO))
     if coupon is not None:
         if base < coupon.min_total:
@@ -610,6 +613,9 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
         promised = quotations.apply(data, today) if data.quotation_id else None    # locks it; its lines and prices replace the cart
         customer = customer or (promised.customer if promised else None)
         planned = _plan_lines(data, branch, today, customer, offline)
+        age = max((p.get("min_age", 0) for p in planned), default=0)
+        if age and not data.age_checked:
+            raise DomainError(code="age_check_needed", details={"age": age})
         # the cashier's own discount limit applies to manual discounts only (not coupons, points or packages)
         max_pct = max((p["disc"] * 100 / p["gross"] for p in planned if "package" not in p and p["gross"] > 0), default=ZERO)
         approved_by = promised.approved_by if promised else None
@@ -720,6 +726,8 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                 CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=F("sessions_left") - int(ln.qty))
             lines.append(line)
         ledger.post_invoice(inv, lines, user)
+        if age:       # who confirmed and when; never the ID number itself
+            audit("pos.age_checked", tenant_id=inv.tenant_id, actor=user, obj=inv, data={"age": age})
         ledger.post_cogs(inv, cost_out, user)
         ledger.post_package_redemptions(inv, lines, user)
         if tip > 0:
@@ -981,5 +989,6 @@ def quote(data: CheckoutIn) -> dict:
             "deposit": str(min(dep.amount, money(subtotal - discount))) if dep else "0.000",
             "coupon_discount": str(got.coupon_disc), "points": got.points, "points_discount": str(got.points_disc),
             "offers": [{"id": o["promotion"].id, "name_ar": o["promotion"].name_ar, "name_en": o["promotion"].name_en, "amount": str(o["amount"])} for o in got.offers],
+            "age_check": max((p.get("min_age", 0) for p in planned), default=0),
             "lines": [{"total": str(money(p["gross"] - p["disc"])), "unit_price": str(p["price"]), "qty": qty_text(p["ln"].qty),
                        "rule": p.get("rule", {}), "offers": p.get("offers", []), "needs_approval": p["low"]} for p in planned]}

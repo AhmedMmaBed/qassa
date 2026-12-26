@@ -262,7 +262,7 @@ class RetailProductIn(serializers.ModelSerializer):
         fields = ["sku", "name_ar", "name_en", "names", "type", "kind", "attributes", "category", "brand", "base_unit", "default_supplier",
                   "description_ar", "description_en", "tags", "origin_country", "tax_category", "sale_price", "open_price", "purchase_price",
                   "wholesale_price", "min_price", "max_discount_percent", "reorder_level", "min_stock", "max_stock", "track_serial",
-                  "track_batch", "track_expiry", "warranty_months", "plu", "is_favorite", "is_active", "barcodes", "units", "components", "supplier_items"]
+                  "track_batch", "track_expiry", "warranty_months", "restricted", "plu", "is_favorite", "is_active", "barcodes", "units", "components", "supplier_items"]
         extra_kwargs = {"sale_price": {"min_value": 0}, "wholesale_price": {"min_value": 0}, "min_price": {"min_value": 0}, "purchase_price": {"min_value": 0},
                         "reorder_level": {"min_value": 0}, "min_stock": {"min_value": 0}, "max_stock": {"min_value": 0},
                         "max_discount_percent": {"min_value": 0, "max_value": 100}}
@@ -310,7 +310,7 @@ def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
                 "origin_country": p.origin_country, "tax_category": p.tax_category, "default_supplier": p.default_supplier_id,
                 "wholesale_price": s(p.wholesale_price), "min_price": s(p.min_price), "max_discount_percent": s(p.max_discount_percent),
                 "min_stock": s(p.min_stock), "max_stock": s(p.max_stock),
-                "track_expiry": p.track_expiry, "warranty_months": p.warranty_months, "plu": p.plu,
+                "track_expiry": p.track_expiry, "warranty_months": p.warranty_months, "restricted": p.restricted, "plu": p.plu,
                 "components": [{"component": c.component_id, "name_ar": c.component.name_ar, "qty": qty_text(c.qty)} for c in p.components.all()],
                 "supplier_items": [{"supplier": x.supplier_id, "name": x.supplier.name, "code": x.code, **({"cost": s(x.cost)} if cost else {})}
                                    for x in p.supplier_items.all()]}

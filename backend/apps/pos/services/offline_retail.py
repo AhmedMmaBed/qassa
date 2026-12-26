@@ -69,6 +69,7 @@ def _offers(branch, today) -> tuple[list, list]:
 
 
 def bundle(branch, today) -> dict:
+    from apps.features.services import goods
     from apps.customers.models import CustomerGroup
     from apps.finance.services import tax
     from apps.inventory.models import Barcode, BundleItem, Product, ProductCategory, ProductUnit, ScaleFormat, StockLevel
@@ -83,7 +84,8 @@ def bundle(branch, today) -> dict:
         costs.setdefault(pid, cost)
     for x in (everyone, *(x for _, x in groups)):
         x.costs = costs      # one query, not one for each product
-    products = []
+    products, barred = [], goods.rules(today)
+    held = goods.kinds_of(Product.objects.select_related("parent").filter(is_active=True, kind=Product.Kind.RETAIL)) if barred else {}
     codes, units_of = defaultdict(list), defaultdict(list)       # read once and shared out: Django's prefetch builds a query object for every product
     for pid, code, unit in Barcode.objects.order_by("id").values_list("product_id", "code", "product_unit_id"):
         codes[pid].append([code, unit])
@@ -110,7 +112,7 @@ def bundle(branch, today) -> dict:
             "floor": str(p.min_price) if p.min_price is not None else None, "max_disc": str(p.max_discount_percent) if p.max_discount_percent is not None else None,
             "units": [{"id": u.id, "name_ar": u.unit.name_ar, "name_en": u.unit.name_en or u.unit.name_ar, "factor": qty_text(u.factor), "decimals": u.unit.decimals} for u in units],
             "codes": codes.get(p.id, []), "prices": prices,
-            **({"group_prices": for_group} if for_group else {}), **({"serial": True} if serial else {})})
+            **({"group_prices": for_group} if for_group else {}), **({"serial": True} if serial else {}), **({"restricted": True} if held.get(p.id, set()) & set(barred) else {})})
     offers, later = _offers(branch, today) if "promotions" in on else ([], [])
     taxer = tax.taxer(branch.legal_entity_id, today)
     return {"products": products,

@@ -157,6 +157,7 @@ class CheckoutIn(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
     quotation_id = serializers.IntegerField(required=False, allow_null=True)   # its lines and prices are used instead of `lines`
     approval = serializers.CharField(required=False, allow_blank=True, default="", max_length=400)   # from POST /pos/approvals
+    age_checked = serializers.BooleanField(required=False, default=False)   # restricted goods: the cashier saw the Civil ID
 
     def validate_lines(self, lines):
         for ln in lines:
@@ -174,7 +175,7 @@ def cart_of(v, branch, approver=None) -> sales.CheckoutIn:
         branch=branch, lines=[sales.LineIn(**x) for x in v["lines"]], payments=[sales.PaymentIn(**x) for x in v["payments"]],
         customer_id=v.get("customer_id"), beneficiary_id=v.get("beneficiary_id"), appointment_id=v.get("appointment_id"),
         expected_total=v.get("expected_total"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"], tip=v["tip"],
-        tip_staff_id=v.get("tip_staff_id"), note=v["note"], quotation_id=v.get("quotation_id"), approver=approver)
+        tip_staff_id=v.get("tip_staff_id"), note=v["note"], quotation_id=v.get("quotation_id"), approver=approver, age_checked=v.get("age_checked", False))
 
 
 def approval_scope(request, branch) -> dict:

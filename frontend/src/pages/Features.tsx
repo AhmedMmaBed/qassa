@@ -91,6 +91,37 @@ export function BranchFeaturesDialog({ branch, onClose }: { branch: { id: number
 export const SITES = ['kiosk', 'exhibition', 'coop', 'market'] as const
 type Rule = { id: number; activity: string | null; name_ar: string; name_en: string; site: string; mode: string; amount: string; buying: boolean; starts_on: string; is_active: boolean; note: string }
 
+type Goods = { id: number; goods: string; min_age: number; only_sites: string[]; not_sites: string[]; not_activities: string[]; no_offers: boolean; starts_on: string; is_active: boolean; note: string }
+
+/** Tobacco and energy drinks: the age, the places and no offers. Off until the platform turns each one on. */
+export function GoodsRulesCard() {
+  const { t, i18n } = useTranslation()
+  const toast = useToast()
+  const q = useQuery({ queryKey: ['goods-rules'], queryFn: () => api<Goods[]>('/platform/goods-rules') })
+  const acts = useActivities()
+  const [f, setF] = useState<Omit<Goods, 'id'> & { id?: number } | null>(null)
+  const { save, busy, error, reset } = useSave([['goods-rules']], () => { toast(t('common.saved')); setF(null) })
+  const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+  const act = (c: string) => { const a = acts.data?.find((x) => x.code === c); return a ? nameOf(a, i18n.language) : c }
+  const says = (r: Goods) => [t('goods.age', { age: r.min_age }), ...(r.only_sites.length ? [`${t('goods.only')}: ${r.only_sites.map((s) => t(`feat.sites.${s}`)).join('، ')}`] : []),
+    ...(r.not_sites.length + r.not_activities.length ? [`${t('goods.not')}: ${[...r.not_sites.map((s) => t(`feat.sites.${s}`)), ...r.not_activities.map(act)].join('، ')}`] : []), ...(r.no_offers ? [t('goods.noOffers')] : [])].join(' · ')
+  const places = (k: 'only_sites' | 'not_sites', label: string) => <div className="field">{label}{SITES.map((s) => <label className="chk" key={s}>{t(`feat.sites.${s}`)}<input type="checkbox" checked={f![k].includes(s)} onChange={() => setF({ ...f!, [k]: flip(f![k], s) })} /></label>)}</div>
+  return <div className="card"><div className="row sb"><h2>{t('goods.title')}</h2>
+    <button type="button" className="btn sm" onClick={() => { reset(); setF({ goods: 'tobacco', min_age: 21, only_sites: [], not_sites: [], not_activities: [], no_offers: false, starts_on: '', is_active: false, note: '' }) }}><Icon name="plus" />{t('cashRule.add')}</button></div>
+    <p className="small muted">{t('goods.help')}</p><ErrorText error={q.error ?? (f ? null : error)} />
+    <div className="list">{q.data?.map((r) => <div className="li" key={r.id}><span className="grow"><b>{t(`goods.${r.goods}`)}</b><span className="cap muted" style={{ display: 'block' }}>{says(r)} · {t('cashRule.from')} <bdi>{r.starts_on}</bdi></span></span>
+      <button type="button" className="btn ghost sm" onClick={() => { reset(); setF(r) }}>{t('common.edit')}</button>
+      <input type="checkbox" className="sw" aria-label={`${t(`goods.${r.goods}`)} ${r.starts_on}`} checked={r.is_active} disabled={busy} onChange={() => save({ path: `/platform/goods-rules/${r.id}`, method: 'PATCH', body: { is_active: !r.is_active } })} /></div>)}</div>
+    <Dialog open={!!f} title={t('goods.title')} onClose={() => setF(null)} busy={busy} onSubmit={() => { const { id, ...body } = f!; save({ path: id ? `/platform/goods-rules/${id}` : '/platform/goods-rules', method: id ? 'PATCH' : 'POST', body }) }}>
+      {f && <><label className="field">{t('ret.restricted')}<select className="input" value={f.goods} onChange={(e) => setF({ ...f, goods: e.target.value })}>{['tobacco', 'energy'].map((g) => <option key={g} value={g}>{t(`goods.${g}`)}</option>)}</select></label>
+        <label className="field">{t('goods.minAge')}<input className="input" type="number" min={0} max={99} dir="ltr" required value={f.min_age} onChange={(e) => setF({ ...f, min_age: Number(e.target.value) })} /></label>
+        <label className="field">{t('cashRule.from')}<input className="input" type="date" dir="ltr" required value={f.starts_on} onChange={(e) => setF({ ...f, starts_on: e.target.value })} /></label>
+        {places('only_sites', t('goods.only'))}{places('not_sites', t('goods.not'))}
+        <label className="field">{t('goods.notActivities')}<select className="input" multiple size={6} value={f.not_activities} onChange={(e) => setF({ ...f, not_activities: [...e.target.selectedOptions].map((o) => o.value) })}>{acts.data?.map((a) => <option key={a.code} value={a.code}>{nameOf(a, i18n.language)}</option>)}</select></label>
+        <label className="chk">{t('goods.noOffers')}<input type="checkbox" className="sw" checked={f.no_offers} onChange={(e) => setF({ ...f, no_offers: e.target.checked })} /></label><ErrorText error={error} /></>}
+    </Dialog></div>
+}
+
 /** Cash by law, per activity or kind of place. Off until the platform turns each one on. */
 export function CashRulesCard() {
   const { t, i18n } = useTranslation()

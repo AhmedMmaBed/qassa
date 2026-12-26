@@ -50,6 +50,7 @@ describe('shop till without internet', () => {
     const s = shop([p({}), p({ id: 2, serial: true })])
     const i = index(s.retail!)
     expect(bill([line(s.retail!.products[1], '1')], s, i, opts).problems).toEqual(['offline_serial'])
+    expect(bill([line({ ...s.retail!.products[1], restricted: true }, '1')], (() => { const z = structuredClone(s); z.retail!.products[1].restricted = true; return z })(), index({ ...s.retail!, products: s.retail!.products.map((p, n) => (n === 1 ? { ...p, restricted: true } : p)) }), opts).problems).toEqual(['offline_restricted'])
     expect(bill([line(s.retail!.products[0], '1', { override_price: '1.000' })], s, i, opts).problems).toEqual(['offline_price_change'])
     expect(bill([line(s.retail!.products[0], '1.5')], s, i, opts).problems).toEqual(['qty_invalid'])
     expect(bill([line(s.retail!.products[0], '1', { discount: '0.201' })], s, i, { ...opts, boss: false }).problems).toEqual(['discount_over_limit'])

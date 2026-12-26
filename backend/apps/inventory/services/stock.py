@@ -102,7 +102,7 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
         if lvl.available < qty:
             raise DomainError(code="stock_insufficient", message="Not enough stock",
                               details={"product": product_id, "name": track["name_ar"], "available": str(lvl.available)})
-        taken = _batches_out(lvl, track, qty, batches) if track["track_batch"] else []
+        taken = _batches_out(lvl, track, qty, batches, selling=kind == Kind.SALE) if track["track_batch"] else []
         items = _serials_out(lvl, track, qty, serials, kind) if track["track_serial"] else []
         before = worth(lvl.qty, lvl.avg_cost)
         lvl.qty -= qty
@@ -183,10 +183,10 @@ def _batches_in(lvl, track, qty, rows, *, strict, cost, supplier_id):
     return out
 
 
-def _batches_out(lvl, track, qty, rows):
+def _batches_out(lvl, track, qty, rows, selling=False):
     here = {x.batch_id: x for x in lvl.batches.select_related("batch").filter(qty__gt=0)}
     old = lvl.qty - sum((x.qty for x in here.values()), ZERO)         # from before batches were tracked
-    if rows is not None:                     # chosen by a person: any batch, expired ones too (that is how they are thrown away)
+    if rows is not None:                     # chosen by a person: any batch, expired ones too (that is how they are thrown away), except to a customer
         want = {}
         for r in rows:
             bid = r["batch"].id if isinstance(r["batch"], Batch) else int(r["batch"])
@@ -198,6 +198,8 @@ def _batches_out(lvl, track, qty, rows):
         for x, q in picks:
             if x is None or x.qty < q:
                 raise DomainError(code="batch_insufficient", details={"product": track["name_ar"], "batch": x.batch.number if x else "", "available": str(x.qty if x else 0)})
+            if selling and not sellable(x.batch):
+                raise DomainError(code="stock_expired", message="Expired or blocked goods are not sold", details={"product": track["name_ar"], "available": "0"})
     else:
         left, picks = qty - min(old, qty), []       # the old stock is sold first
         for x in sorted((x for x in here.values() if sellable(x.batch)), key=lambda x: (x.batch.expires_on or date.max, x.batch_id)):

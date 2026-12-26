@@ -97,6 +97,7 @@ class Product(TenantScopedModel):
     track_batch = models.BooleanField(default=False)
     track_expiry = models.BooleanField(default=False)
     warranty_months = models.PositiveSmallIntegerField(default=0)
+    restricted = models.CharField(max_length=10, blank=True, choices=[("tobacco", "tobacco"), ("energy", "energy")])   # see features/services/goods.py
     plu = models.CharField(max_length=8, blank=True)          # the item number a scale prints inside its barcode
     image = models.FileField(upload_to="products/", max_length=200, blank=True)
     is_favorite = models.BooleanField(default=False)        # shown first at the till

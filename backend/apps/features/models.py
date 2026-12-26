@@ -167,6 +167,26 @@ class CashRule(models.Model):
                        models.UniqueConstraint(fields=["activity", "site", "starts_on"], nulls_distinct=False, name="uniq_cashrule_day")]
 
 
+GOODS = [("tobacco", "tobacco"), ("energy", "energy")]
+
+
+class GoodsRule(models.Model):
+    """What the law asks before restricted goods are sold. Set by the platform; the latest one that has started counts, and nothing applies until it is switched on."""
+    goods = models.CharField(max_length=10, choices=GOODS)
+    min_age = models.PositiveSmallIntegerField(default=0)
+    only_sites = models.JSONField(default=list, blank=True)        # kinds of place; empty = anywhere
+    not_sites = models.JSONField(default=list, blank=True)
+    not_activities = models.JSONField(default=list, blank=True)    # activity codes; a co-operative is not held to them
+    no_offers = models.BooleanField(default=False)                 # no discount, offer, coupon or points
+    starts_on = models.DateField()
+    is_active = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["goods", "starts_on"]
+        constraints = [models.UniqueConstraint(fields=["goods", "starts_on"], name="uniq_goodsrule_day")]
+
+
 class BranchFeature(TenantScopedModel):
     """A branch may switch a feature off, or on when its own activity leaves it off; never past what the company has."""
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.CASCADE, related_name="+")

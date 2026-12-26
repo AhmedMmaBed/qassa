@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
-from apps.features.models import (LIMITS, POS_MODES, SITES, Activity, BranchFeature, BranchProfile, CashRule, Feature, FeatureGrant, Industry, PlanFeature, PlanLimit,
+from apps.features.models import (LIMITS, POS_MODES, SITES, Activity, BranchFeature, BranchProfile, CashRule, Feature, FeatureGrant, GoodsRule, Industry, PlanFeature, PlanLimit,
                                   TenantFeature, TenantLimit)
 from apps.features.services import cash, manage, usage
 from apps.features.services.resolve import anywhere, resolve
@@ -220,6 +220,39 @@ class CashRulesView(_PlatformList):
 @extend_schema(request=CashRuleSerializer, responses=CashRuleSerializer)
 class CashRuleDetailView(_PlatformDetail):
     serializer_class = CashRuleSerializer
+
+
+class GoodsRuleSerializer(serializers.ModelSerializer):
+    only_sites = serializers.ListField(child=serializers.ChoiceField(choices=SITES), required=False)
+    not_sites = serializers.ListField(child=serializers.ChoiceField(choices=SITES), required=False)
+    not_activities = serializers.ListField(child=serializers.SlugField(), required=False)
+    min_age = serializers.IntegerField(min_value=0, max_value=99, required=False)
+
+    class Meta:
+        model = GoodsRule
+        fields = ["id", "goods", "min_age", "only_sites", "not_sites", "not_activities", "no_offers", "starts_on", "is_active", "note"]
+        validators = []
+
+    def validate_not_activities(self, v):
+        if Activity.objects.filter(code__in=v).count() != len(set(v)):
+            raise serializers.ValidationError("unknown activity")
+        return v
+
+    def validate(self, attrs):
+        v = lambda k: attrs.get(k, getattr(self.instance, k, None))   # noqa: E731
+        if GoodsRule.objects.filter(goods=v("goods"), starts_on=v("starts_on")).exclude(pk=getattr(self.instance, "pk", None)).exists():
+            raise DomainError(code="cash_rule_exists")
+        return attrs
+
+
+@extend_schema(request=GoodsRuleSerializer, responses=GoodsRuleSerializer(many=True))
+class GoodsRulesView(_PlatformList):
+    serializer_class = GoodsRuleSerializer
+
+
+@extend_schema(request=GoodsRuleSerializer, responses=GoodsRuleSerializer)
+class GoodsRuleDetailView(_PlatformDetail):
+    serializer_class = GoodsRuleSerializer
 
 
 @extend_schema(responses=FeatureSerializer(many=True))

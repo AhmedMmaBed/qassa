@@ -74,6 +74,7 @@ export default function RetailPOS() {
   const [quoteDoc, setQuoteDoc] = useState<Quotation | null>(null)
   const [exchange, setExchange] = useState<Exchange | null>(null)
   const [leftover, setLeftover] = useState<'cash' | 'store'>('cash')
+  const [ageOk, setAgeOk] = useState(0)      // the age the cashier has checked for this customer
   const [approval, setApproval] = useState<{ token: string; by: string } | null>(null)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [receipt, setReceipt] = useState<Invoice | null>(null)
@@ -194,7 +195,7 @@ export default function RetailPOS() {
 
   const reset = useCallback(() => {
     setLines([]); setCards([]); setGiftErr(null); setGiftLeft(null); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
-    setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
+    setAgeOk(0); setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
   }, [])
   const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
   const sale = useSave<Invoice>(refresh, (inv) => { setThanks({ total: inv.total, change: back !== null && back > 0n ? fromFils(back) : '0.000' }); if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
@@ -208,10 +209,11 @@ export default function RetailPOS() {
   const creditOk = !rows.some((p) => p.method === 'credit' && p.fils > 0n) || !!customer
   const piecesOk = !!quoteDoc || lines.every((l) => piecesMissing(l) === 0)
   const cashBad = q ? cashProblem(cashRules, toFils(q.total), cashDue) : null
-  const canPay = !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
+  const age = q?.age_check ?? 0
+  const canPay = ageOk >= age && !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
   const checkout = () => {
     if (!canPay) return
-    const body = { ...cartBody, expected_total: q!.total, note, approval: approval?.token ?? '', payments: paymentsBody(pays, due) }
+    const body = { ...cartBody, expected_total: q!.total, note, approval: approval?.token ?? '', payments: paymentsBody(pays, due), age_checked: age > 0 && ageOk >= age }
     if (exchange) sale.save({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } })
     else sale.save({ path: '/pos/checkout', idempotencyKey: key, body })
   }
@@ -367,6 +369,7 @@ export default function RetailPOS() {
           {rows.some((p) => p.method === 'credit' && p.fils > 0n) && <div className="small muted">{t('pos.creditHelp')}</div>}
         </>}
         {approval && <div className="notice info"><Icon name="shield" />{t('till.approvedBy', { name: approval.by })}</div>}
+        {age > 0 && <label className="chk notice">{t('till.ageCheck', { age })}<input type="checkbox" className="sw" checked={ageOk >= age} onChange={(e) => setAgeOk(e.target.checked ? age : 0)} /></label>}
         {!piecesOk && <div className="notice">{t('till.piecesFirst')}</div>}
         <ErrorText error={sale.error} />
         {bossNeeded && !approval && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}

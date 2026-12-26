@@ -1,4 +1,4 @@
-import { CashRulesCard } from './Features'
+import { CashRulesCard, GoodsRulesCard } from './Features'
 import { link } from '../base'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -261,6 +261,7 @@ export function PlatformSettingsPage() {
           {['knet', 'myfatoorah', 'tap', 'applepay'].map((g) => <label className="chk" key={g}><span>{t(`pc.gw.${g}`)}<small>{t('pc.gwOff')}</small></span>
             <input type="checkbox" className="sw" checked={false} disabled readOnly /></label>)}</div>
         <CashRulesCard />
+        <GoodsRulesCard />
       </div>}
       <ErrorText error={s.error} />
       {f && <button className="btn primary" style={{ marginTop: 14 }} disabled={s.busy} onClick={() => s.save({ path: '/platform/settings', method: 'PATCH', body: f })}>{t('common.save')}</button>}

@@ -5076,6 +5076,80 @@ paths:
               schema:
                 $ref: '#/components/schemas/Feature'
           description: ''
+  /api/v1/platform/goods-rules:
+    get:
+      operationId: v1_platform_goods_rules_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GoodsRule'
+          description: ''
+    post:
+      operationId: v1_platform_goods_rules_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodsRule'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GoodsRule'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GoodsRule'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GoodsRule'
+          description: ''
+  /api/v1/platform/goods-rules/{id}:
+    patch:
+      operationId: v1_platform_goods_rules_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGoodsRule'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGoodsRule'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGoodsRule'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsRule'
+          description: ''
   /api/v1/platform/industries:
     get:
       operationId: v1_platform_industries_retrieve
@@ -12847,6 +12921,9 @@ components:
           type: string
           default: ''
           maxLength: 400
+        age_checked:
+          type: boolean
+          default: false
       required:
       - branch_id
     ChildIn:
@@ -13895,6 +13972,53 @@ components:
       required:
       - live_at
       - training
+    GoodsEnum:
+      enum:
+      - tobacco
+      - energy
+      type: string
+      description: |-
+        * `tobacco` - tobacco
+        * `energy` - energy
+    GoodsRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        goods:
+          $ref: '#/components/schemas/GoodsEnum'
+        min_age:
+          type: integer
+          maximum: 99
+          minimum: 0
+        only_sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteEnum'
+        not_sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteEnum'
+        not_activities:
+          type: array
+          items:
+            type: string
+            pattern: ^[-a-zA-Z0-9_]+$
+        no_offers:
+          type: boolean
+        starts_on:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        note:
+          type: string
+          maxLength: 200
+      required:
+      - goods
+      - id
+      - starts_on
     GrantIn:
       type: object
       properties:
@@ -16116,6 +16240,41 @@ components:
         enabled:
           type: boolean
           nullable: true
+    PatchedGoodsRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        goods:
+          $ref: '#/components/schemas/GoodsEnum'
+        min_age:
+          type: integer
+          maximum: 99
+          minimum: 0
+        only_sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteEnum'
+        not_sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SiteEnum'
+        not_activities:
+          type: array
+          items:
+            type: string
+            pattern: ^[-a-zA-Z0-9_]+$
+        no_offers:
+          type: boolean
+        starts_on:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        note:
+          type: string
+          maxLength: 200
     PatchedGrantEndIn:
       type: object
       properties:
@@ -16861,6 +17020,10 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        restricted:
+          oneOf:
+          - $ref: '#/components/schemas/GoodsEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         plu:
           type: string
           maxLength: 8
@@ -18281,6 +18444,9 @@ components:
           type: string
           default: ''
           maxLength: 400
+        age_checked:
+          type: boolean
+          default: false
         valid_days:
           type: integer
           maximum: 365
@@ -18548,6 +18714,10 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        restricted:
+          oneOf:
+          - $ref: '#/components/schemas/GoodsEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         plu:
           type: string
           maxLength: 8
