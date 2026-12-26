@@ -97,7 +97,7 @@ function Signup({ lang, t, biz, faq }: { lang: Lang; t: Tr; biz: Biz; faq: [stri
         <input type="text" name="website" className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <div className="notice bad" id="lead-error" role="alert" hidden />
         <button className="btn brand lg">{t('site.send')}</button>
-        <div className="cap muted">{t('site.privacy')}</div>
+        <div className="cap muted">{t('site.privacy')} <a href="/privacy">{UI[lang].privacy}</a></div>
       </form>
     </div>
   </div></section>

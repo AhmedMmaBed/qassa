@@ -123,6 +123,10 @@ class Lead(models.Model):
     plan_code = models.CharField(max_length=30, blank=True)
     city = models.CharField(max_length=60, blank=True)
     message = models.TextField(max_length=2000, blank=True)
+    # where the request came from; listed in the privacy policy (frontend/public/legal/privacy.html)
+    source_page = models.CharField(max_length=200, blank=True)       # page of the form, or the blog article before it
+    source_referrer = models.CharField(max_length=100, blank=True)   # name of the site the visitor came from
+    source_campaign = models.CharField(max_length=160, blank=True)   # utm_source / utm_medium / utm_campaign
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
     notes = models.TextField(blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
