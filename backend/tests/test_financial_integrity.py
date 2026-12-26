@@ -155,7 +155,7 @@ def test_check_books_finds_what_does_not_agree(salon, capsys):  # noqa: F811
     assert r.status_code == 201
     call_command("check_books", tenant=s["t"].id)
     with tenant_context(s["t"].id):
-        reverse_entry(JournalEntry.objects.get(event_type="invoice.issued"), on=timezone.localdate(), reason="from the journal screen", user=s["owner"])
+        reverse_entry(JournalEntry.objects.get(event_type="invoice.issued"), on=timezone.localdate(), reason="from the journal screen", user=s["owner"], by_source=True)   # what the screen used to allow
         assert check_books(s["entity"]) == [{"check": "AR_CUSTOMERS", "expected": "0.000", "actual": "-5.000", "difference": "-5.000"}]
     with pytest.raises(CommandError):
         call_command("check_books", tenant=s["t"].id)
@@ -179,6 +179,7 @@ def test_accounting_of_other_branches_is_closed_to_a_one_branch_member(salon):  
     assert {e["id"] for e in c.get(f"/api/v1/accounting/journal-entries{q}").json()} == {entry[mine.id]}
     for i, e in enumerate((other, company)):
         assert post(f"journal-entries/{entry[e.id]}/reverse", {"reason": "not mine"}, f"r{i}").status_code in (403, 422)
+        assert post(f"expenses/{e.id}/cancel", {"reason": "not mine"}, f"c{i}").status_code in (403, 422)
         assert post(f"expenses/{e.id}/pay", {"paid_on": str(d), "reference": "T"}, f"p{i}").status_code in (403, 422)
     for url in (f"years/{year}/close", f"settlements{q}", f"report-versions{q}"):
         r = c.get(f"/api/v1/accounting/{url}")
@@ -186,4 +187,4 @@ def test_accounting_of_other_branches_is_closed_to_a_one_branch_member(salon):  
     body = {"expense_date": str(d), "account_id": rent.id, "description": "x", "amount": "1", "paid_from": "accrued"}
     assert post(f"expenses{q}", body, "e1").json()["error"]["code"] == "all_branches_required"
     assert post(f"expenses{q}", {**body, "branch_id": s["b"]["HAW"].id}, "e2").status_code == 201
-    assert post(f"journal-entries/{entry[mine.id]}/reverse", {"reason": "my own branch"}, "r9").status_code == 201
+    assert post(f"expenses/{mine.id}/cancel", {"reason": "my own branch"}, "r9").status_code == 200

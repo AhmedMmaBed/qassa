@@ -32,6 +32,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — reports for any dates
 - Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
+- A year can no longer be closed before its last day (it stopped all sales). The next year opens by itself a month ahead.
+- An entry made by an invoice, payment or other document can no longer be reversed from the journal screen. Expenses, assets and KNET/gateway settlements entered by mistake are cancelled on their own screen.
+- Closing a month or a year shows a checklist first: some findings block it, others need a written reason. The month's figures are frozen with it.
+- New report: deferred revenue (packages and booking deposits still owed), compared with the documents.
 - The program link copied an API address; the reviews table showed a raw text key; the menu lit up two items at once.
 - A return refuses the same invoice line twice. `check_books` lists returns above their line.
 - Changing a product's price needs the price permission; purchase documents and what is owed to suppliers are no longer open to everyone who sees stock.

@@ -141,13 +141,18 @@ def post_entry(*, legal_entity_id: int, entry_date: date, lines: list[Line], mem
         raise
 
 
-def reverse_entry(entry: JournalEntry, *, on: date, user=None, reason="") -> JournalEntry:
+def reverse_entry(entry: JournalEntry, *, on: date, user=None, reason="", by_source=False) -> JournalEntry:
+    """Reverse a manual entry. An entry made by a document (invoice, payment, receipt…) is corrected on that document, or the
+    ledger and the document would disagree: only the service that owns the document may pass by_source=True."""
     if not reason:
         raise DomainError("A reason is required to reverse an entry", code="reason_required")
     if entry.status != JournalEntry.Status.POSTED:
         raise DomainError("Only posted entries can be reversed", code="je_not_posted")
     if entry.reversal_of_id is not None:
         raise DomainError("A reversal cannot itself be reversed; post a new entry", code="je_reverse_reversal")
+    if entry.source_type and not by_source:
+        raise DomainError("Correct this entry through the document it came from", code="je_reverse_source",
+                          details={"source_type": entry.source_type, "event_type": entry.event_type})
     if JournalEntry.objects.filter(reversal_of=entry).exists():
         raise ConflictError("Entry already reversed", code="je_already_reversed")
     lines = [Line(account=l.account, debit=l.credit, credit=l.debit, description=f"Reversal: {l.description}"[:255],

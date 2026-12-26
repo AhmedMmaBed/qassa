@@ -5,7 +5,7 @@ from celery import Celery
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "qassa.settings")
 app = Celery("qassa")
 app.config_from_object("django.conf:settings", namespace="CELERY")
-app.autodiscover_tasks(["apps.core", "apps.platform", "apps.notifications", "apps.loyalty"])
+app.autodiscover_tasks(["apps.core", "apps.platform", "apps.notifications", "apps.loyalty", "apps.accounting"])
 from celery.schedules import crontab  # noqa: E402
 
 app.conf.beat_schedule = {
@@ -15,5 +15,6 @@ app.conf.beat_schedule = {
     "installments": {"task": "apps.notifications.tasks.queue_installments", "schedule": crontab(hour=7, minute=25)},  # 10:25 Kuwait
     "rebook": {"task": "apps.notifications.tasks.queue_rebook", "schedule": crontab(hour=7, minute=10)},  # 10:10 Kuwait
     "daily-loyalty": {"task": "apps.loyalty.tasks.daily_loyalty", "schedule": crontab(hour=0, minute=20)},
+    "open-next-years": {"task": "apps.accounting.tasks.open_next_years", "schedule": crontab(hour=0, minute=40)},
     "daily-billing": {"task": "apps.platform.tasks.daily_billing", "schedule": crontab(hour=1, minute=10)},
 }

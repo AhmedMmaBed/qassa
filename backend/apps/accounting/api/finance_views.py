@@ -70,7 +70,8 @@ class ExpensesView(TenantAPIView):
         allowed = request.membership.branch_ids()
         if allowed is not None:
             qs = qs.filter(branch_id__in=allowed)
-        return Response(ExpenseOut(qs[:300], many=True).data)
+        gone = set(finance.cancelled("expense", "recorded"))
+        return Response([{**e, "cancelled": e["id"] in gone} for e in ExpenseOut(qs[:300], many=True).data])
 
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], request=ExpenseIn, responses={201: ExpenseOut})
     @idempotent
@@ -84,6 +85,28 @@ class ExpensesView(TenantAPIView):
                                    amount=v["amount"], paid_from=v["paid_from"], description=v["description"],
                                    reference=v["reference"], user=request.user)
         return Response(ExpenseOut(e).data, status=status.HTTP_201_CREATED)
+
+
+class CancelIn(serializers.Serializer):
+    reason = serializers.CharField(min_length=3, max_length=300)
+
+
+class CancelView(TenantAPIView):
+    """Take back a document entered by mistake: its entries are reversed today and the document stays, marked cancelled."""
+    required_permissions = {"POST": "accounting.journal.reverse"}
+    KINDS = {"expenses": (Expense, finance.cancel_expense), "assets": (FixedAsset, finance.cancel_asset),
+             "settlements": (ClearingSettlement, finance.cancel_settlement)}
+
+    @extend_schema(request=CancelIn, responses=dict)
+    @idempotent
+    def post(self, request, kind, pk):
+        s = CancelIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        model, cancel = self.KINDS[kind]
+        doc = get_object_or_404(model.objects.all(), pk=pk)
+        own_branch(request, getattr(doc, "branch_id", None))
+        cancel(doc, reason=s.validated_data["reason"], user=request.user)
+        return Response({"id": doc.id, "cancelled": True})
 
 
 class PayIn(serializers.Serializer):
@@ -136,7 +159,8 @@ class AssetsView(TenantAPIView):
         qs, allowed = FixedAsset.objects.filter(legal_entity=_entity(request)), request.membership.branch_ids()
         if allowed is not None:
             qs = qs.filter(branch_id__in=allowed)
-        return Response([_asset_out(a, today) for a in qs])
+        gone = set(finance.cancelled("asset", "acquired"))
+        return Response([{**_asset_out(a, today), "cancelled": a.id in gone} for a in qs])
 
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], request=AssetIn, responses={201: dict})
     @idempotent
@@ -181,8 +205,8 @@ class SettlementsView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True)], responses=dict)
     def get(self, request):
         company_wide(request)
-        entity = _entity(request)
-        rows = [{"id": s.id, "channel": s.channel, "settled_on": s.settled_on, "gross": str(s.gross), "fees": str(s.fees),
+        entity, gone = _entity(request), set(finance.cancelled("settlement", "settled"))
+        rows = [{"id": s.id, "cancelled": s.id in gone, "channel": s.channel, "settled_on": s.settled_on, "gross": str(s.gross), "fees": str(s.fees),
                  "net": str(s.gross - s.fees), "reference": s.reference} for s in ClearingSettlement.objects.filter(legal_entity=entity)[:200]]
         return Response({"status": finance.clearing_status(entity), "settlements": rows})
 
@@ -221,7 +245,23 @@ class BalanceSheetView(TenantAPIView):
         return Response(finance.balance_sheet(_entity(request), _date(request.query_params.get("as_of"), "as_of")))
 
 
+class DeferredRevenueView(TenantAPIView):
+    """Packages and deposits: opening, received, earned, refunded, closing, compared with the documents."""
+    required_permissions = {"GET": "accounting.view"}
+
+    @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True), OpenApiParameter("from", str, required=True),
+                               OpenApiParameter("to", str, required=True)], responses=dict)
+    def get(self, request):
+        from apps.accounting.services import deferred
+        company_wide(request)
+        return Response(deferred.report(_entity(request), _date(request.query_params.get("from"), "from"), _date(request.query_params.get("to"), "to")))
+
+
 # ---------- periods and year close ----------
+class YearCloseIn(serializers.Serializer):
+    reason = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
 class PeriodsView(TenantAPIView):
     required_permissions = {"GET": "accounting.view"}
 
@@ -248,11 +288,12 @@ class YearCloseView(TenantAPIView):
         company_wide(request)
         return Response(finance.closing_preview(get_object_or_404(FiscalYear.objects.all(), pk=pk)))
 
-    @extend_schema(request=None, responses=dict)
+    @extend_schema(request=YearCloseIn, responses=dict)
     def post(self, request, pk):
         company_wide(request)
-        from apps.accounting.api.views import _open_drawers
-        je = finance.close_year(get_object_or_404(FiscalYear.objects.all(), pk=pk), request.user, period_checks=[_open_drawers])
+        s = YearCloseIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        je = finance.close_year(get_object_or_404(FiscalYear.objects.all(), pk=pk), request.user, reason=s.validated_data["reason"])
         return Response({"entry": je.number}, status=status.HTTP_201_CREATED)
 
 

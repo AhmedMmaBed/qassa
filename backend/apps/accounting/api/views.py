@@ -190,18 +190,15 @@ class PeriodActionIn(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 
-def _open_drawers(period):
-    """A period cannot close while a cash drawer opened in it is still open or awaiting variance approval."""
-    import datetime
+class PeriodChecklistView(TenantAPIView):
+    """What stands in the way of closing this period, without closing it."""
+    required_permissions = {"GET": "accounting.period.close"}
 
-    from django.utils import timezone
-
-    from apps.pos.models import CashSession
-    end = timezone.make_aware(datetime.datetime.combine(period.end_date + datetime.timedelta(days=1), datetime.time(4)))
-    from django.db.models import Q
-    n = (CashSession.objects.filter(branch__legal_entity_id=period.legal_entity_id, opened_at__lt=end)
-         .filter(Q(status="open") | Q(variance_status="pending")).count())
-    return f"{n} cash drawer(s) still open or awaiting approval" if n else None
+    @extend_schema(responses=dict)
+    def get(self, request, pk):
+        from apps.accounting.services import closing
+        company_wide(request)
+        return Response(closing.checklist(get_object_or_404(FiscalPeriod.objects.select_related("legal_entity"), pk=pk)))
 
 
 class PeriodCloseView(TenantAPIView):
@@ -214,7 +211,7 @@ class PeriodCloseView(TenantAPIView):
         s = PeriodActionIn(data=request.data)
         s.is_valid(raise_exception=True)
         if action == "close":
-            p = close_period(period, request.user, pending_checks=[_open_drawers])
+            p = close_period(period, request.user, reason=s.validated_data["reason"])
         elif action == "reopen":
             p = reopen_period(period, request.user, s.validated_data["reason"])
         else:
