@@ -99,11 +99,16 @@ class LoginView(APIView):
 
     @extend_schema(request=LoginSerializer, responses={200: MeOut, 401: None}, description="Returns MeOut, or MfaStep when MFA is required.")
     def post(self, request):
+        from apps.core.throttling import Misses
         s = LoginSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         from apps.identity.services.accounts import user_for_login
-        user = authenticate(request, email=user_for_login(s.validated_data["email"]), password=s.validated_data["password"])
+        email = user_for_login(s.validated_data["email"])
+        misses = Misses("login", email, limit=20, seconds=900)
+        misses.check()
+        user = authenticate(request, email=email, password=s.validated_data["password"])
         if user is None or not user.is_active:
+            misses.add()
             audit("auth.login_failed", data={"email": s.validated_data["email"].lower()}, ip=request.META.get("REMOTE_ADDR"))
             return Response({"error": {"code": "invalid_credentials", "message": "", "details": {}}},
                             status=status.HTTP_401_UNAUTHORIZED)
