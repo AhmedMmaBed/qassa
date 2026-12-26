@@ -49,5 +49,5 @@ The live database is far smaller, but its server is slower too: measure on a cop
 Tried with made-up data: a clean upgrade passes with the source unchanged, one extra row is reported, a failed upgrade stops and cleans up.
 Building the image from the branch happens on the server and was not tried from the development container.
 
-The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. Its passwords have no defaults any more,
+The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. `seed_shop` adds a grocery with goods, stock and every retail feature. Its passwords have no defaults any more,
 and it shows login codes on screen, which is one more reason never to load real customers there.
