@@ -5,13 +5,13 @@ slug: salon-whatsapp-messages
 lang: ar
 category: growth
 tags: ["رسائل واتساب صالون", "تأكيد موعد", "تذكير بالموعد", "تسويق الصالونات"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: auto-messages-ar.webp
 image_alt: "إعدادات الرسائل التلقائية في قصّة: تأكيد الحجز والتذكير ونص رسالة الفاتورة، ببيانات تجريبية"
 cta: "أرسل التأكيد والتذكير تلقائيًا من رقم صالونك"
-draft: true
+draft: false
 sources:
   - title: "WhatsApp Business Messaging Policy"
     url: "https://whatsappbusiness.com/policy/"

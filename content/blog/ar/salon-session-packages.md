@@ -5,13 +5,13 @@ slug: salon-session-packages
 lang: ar
 category: growth
 tags: ["باقات صالون", "باقة جلسات", "تسعير خدمات الصالون", "ولاء العملاء"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: session-packages-ar.webp
 image_alt: "شاشة الباقات في قصّة: باقة 6 جلسات سشوار وباقة 4 جلسات قص مع قيمة الجلسة، ببيانات تجريبية"
 cta: "بِع باقات الجلسات وتابع رصيد كل عميل"
-draft: true
+draft: false
 sources:
   - title: "وزارة التجارة والصناعة – قرار وزاري رقم 32 لسنة 2026 بشأن منع التعاملات النقدية للشركات لبعض الأنشطة"
     url: "https://api.moci.gov.kw/ar/krr-ozry-rkm-32-lsn-2026-bshan-ltaamlt-lnkdy-llshrkt-lbaad-lansh/"

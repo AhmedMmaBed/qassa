@@ -5,13 +5,13 @@ slug: salon-whatsapp-messages
 lang: en
 category: growth
 tags: ["salon WhatsApp messages", "appointment reminder", "booking confirmation", "salon marketing"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: auto-messages-en.webp
 image_alt: "Qassa automatic message settings for confirmations, reminders and receipt wording, using sample data"
 cta: "Send confirmations and reminders from your salon's number"
-draft: true
+draft: false
 sources:
   - title: "WhatsApp Business Messaging Policy"
     url: "https://whatsappbusiness.com/policy/"

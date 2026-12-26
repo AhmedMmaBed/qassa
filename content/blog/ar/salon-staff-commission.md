@@ -5,13 +5,13 @@ slug: salon-staff-commission
 lang: ar
 category: finance
 tags: ["عمولات الموظفين", "عمولة الحلاق", "رواتب الصالون", "قانون العمل الكويتي"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: commissions-ar.webp
 image_alt: "شاشة العمولات في قصّة: نسبة كل موظفة والمبلغ المستحق لها بالدينار، ببيانات تجريبية"
 cta: "احسب عمولات فريقك تلقائيًا مع كل فاتورة"
-draft: true
+draft: false
 sources:
   - title: "قانون العمل في القطاع الأهلي رقم 6 لسنة 2010 – نسخة محفوظة من صفحة الهيئة العامة للقوى العاملة"
     url: "https://www.alkarama.org/sites/default/files/2017-06/Law%20Of%20Labor_AR.pdf"

@@ -5,13 +5,13 @@ slug: salon-pos-system-kuwait
 lang: ar
 category: operations
 tags: ["برنامج كاشير صالون", "سيستم صالون", "نقاط البيع", "الكويت"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: pos-checkout-ar.webp
 image_alt: "شاشة كاشير صالون رجالي في قصّة: الخدمات وأسعارها بالدينار والفاتورة، ببيانات تجريبية"
 cta: "جرّب قصّة على خدمات صالونك وأسعارك"
-draft: true
+draft: false
 sources:
   - title: "وزارة التجارة والصناعة – قرار وزاري رقم 32 لسنة 2026 بشأن منع التعاملات النقدية للشركات لبعض الأنشطة"
     url: "https://api.moci.gov.kw/ar/krr-ozry-rkm-32-lsn-2026-bshan-ltaamlt-lnkdy-llshrkt-lbaad-lansh/"

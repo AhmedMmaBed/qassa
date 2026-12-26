@@ -5,13 +5,13 @@ slug: salon-pos-system-kuwait
 lang: en
 category: operations
 tags: ["salon POS Kuwait", "barbershop POS", "salon software", "KNET"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: pos-checkout-en.webp
 image_alt: "Qassa checkout screen for a barbershop with services priced in Kuwaiti dinar, using sample data"
 cta: "Try Qassa with your own services and prices"
-draft: true
+draft: false
 sources:
   - title: "Ministry of Commerce and Industry – Ministerial Decision 32 of 2026 on cash transactions in certain activities (Arabic)"
     url: "https://api.moci.gov.kw/ar/krr-ozry-rkm-32-lsn-2026-bshan-ltaamlt-lnkdy-llshrkt-lbaad-lansh/"

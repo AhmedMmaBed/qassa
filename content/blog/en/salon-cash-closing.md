@@ -5,13 +5,13 @@ slug: salon-cash-closing
 lang: en
 category: operations
 tags: ["cash closing", "cash drawer", "till shortage", "KNET"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: close-shift-en.webp
 image_alt: "Qassa close drawer screen with a count of dinar notes and coins, using sample data"
 cta: "Close every shift with a count and a ready report"
-draft: true
+draft: false
 sources:
   - title: "Ministry of Commerce and Industry – Ministerial Decision 32 of 2026 on cash transactions in certain activities (Arabic)"
     url: "https://api.moci.gov.kw/ar/krr-ozry-rkm-32-lsn-2026-bshan-ltaamlt-lnkdy-llshrkt-lbaad-lansh/"

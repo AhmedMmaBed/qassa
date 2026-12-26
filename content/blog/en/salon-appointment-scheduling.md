@@ -5,13 +5,13 @@ slug: salon-appointment-scheduling
 lang: en
 category: bookings
 tags: ["salon scheduling", "appointment booking", "walk-ins", "staff rota"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: bookings-board-en.webp
 image_alt: "Qassa bookings board with waiting, on the chair and done columns, using sample data"
 cta: "Manage bookings and walk-ins on one screen"
-draft: true
+draft: false
 sources: []
 ---
 

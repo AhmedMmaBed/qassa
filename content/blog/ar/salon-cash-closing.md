@@ -5,13 +5,13 @@ slug: salon-cash-closing
 lang: ar
 category: operations
 tags: ["إقفال الصندوق", "تقفيل الكاشير", "عجز الصندوق", "كي نت"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: close-shift-ar.webp
 image_alt: "شاشة إغلاق الوردية في قصّة مع جدول عدّ فئات الدينار، ببيانات تجريبية"
 cta: "أقفل صندوقك بعدّ الفئات وتقرير وردية جاهز"
-draft: true
+draft: false
 sources:
   - title: "وزارة التجارة والصناعة – قرار وزاري رقم 32 لسنة 2026 بشأن منع التعاملات النقدية للشركات لبعض الأنشطة"
     url: "https://api.moci.gov.kw/ar/krr-ozry-rkm-32-lsn-2026-bshan-ltaamlt-lnkdy-llshrkt-lbaad-lansh/"

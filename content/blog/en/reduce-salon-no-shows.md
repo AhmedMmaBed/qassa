@@ -5,13 +5,13 @@ slug: reduce-salon-no-shows
 lang: en
 category: bookings
 tags: ["salon no-shows", "booking deposit", "WhatsApp reminders", "cancellation policy"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: no-show-calculator-en.webp
 image_alt: "No-show calculator on the Qassa website: 5 no-shows a week at a KWD 12 average invoice, an estimate"
 cta: "See what no-shows cost your salon"
-draft: true
+draft: false
 sources:
   - title: "Cochrane Review: Mobile phone messaging reminders for attendance at healthcare appointments (2013)"
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6485985"

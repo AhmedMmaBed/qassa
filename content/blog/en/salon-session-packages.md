@@ -5,13 +5,13 @@ slug: salon-session-packages
 lang: en
 category: growth
 tags: ["salon packages", "prepaid sessions", "salon pricing", "customer loyalty"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: session-packages-en.webp
 image_alt: "Qassa packages screen with six blow-dries and four cuts, showing value per session, using sample data"
 cta: "Sell session packages and track every balance"
-draft: true
+draft: false
 sources:
   - title: "Ministry of Commerce and Industry – Ministerial Decision 32 of 2026 on cash transactions in certain activities (Arabic)"
     url: "https://api.moci.gov.kw/ar/krr-ozry-rkm-32-lsn-2026-bshan-ltaamlt-lnkdy-llshrkt-lbaad-lansh/"

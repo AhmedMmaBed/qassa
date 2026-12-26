@@ -5,13 +5,13 @@ slug: reduce-salon-no-shows
 lang: ar
 category: bookings
 tags: ["الغياب عن الموعد", "عربون الحجز", "تذكير واتساب", "سياسة الإلغاء"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: no-show-calculator-ar.webp
 image_alt: "حاسبة الغياب في موقع قصّة: 5 غيابات أسبوعيًا بمتوسط فاتورة 12 دينارًا، والنتيجة تقديرية"
 cta: "احسب تكلفة الغياب في صالونك"
-draft: true
+draft: false
 sources:
   - title: "Cochrane Review: Mobile phone messaging reminders for attendance at healthcare appointments (2013)"
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6485985"

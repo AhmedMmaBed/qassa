@@ -5,13 +5,13 @@ slug: offline-salon-pos
 lang: ar
 category: operations
 tags: ["كاشير بدون نت", "نقاط بيع أوفلاين", "انقطاع الإنترنت", "برنامج كاشير صالون"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: offline-till-ar.webp
 image_alt: "كاشير قصّة أثناء انقطاع الإنترنت مع تنبيه بأن البيع يتم من النسخة المحفوظة، ببيانات تجريبية"
 cta: "جرّب البيع بدون إنترنت بنفسك"
-draft: true
+draft: false
 sources: []
 ---
 

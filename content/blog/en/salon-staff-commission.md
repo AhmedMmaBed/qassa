@@ -5,13 +5,13 @@ slug: salon-staff-commission
 lang: en
 category: finance
 tags: ["salon commission", "barber commission", "salon payroll", "Kuwait labour law"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: commissions-en.webp
 image_alt: "Qassa commissions screen with each staff member's rate and balance in KWD, using sample data"
 cta: "Calculate staff commission with every invoice"
-draft: true
+draft: false
 sources:
   - title: "Kuwait Private Sector Labour Law 6 of 2010 – archived copy of the Public Authority for Manpower page (Arabic)"
     url: "https://www.alkarama.org/sites/default/files/2017-06/Law%20Of%20Labor_AR.pdf"

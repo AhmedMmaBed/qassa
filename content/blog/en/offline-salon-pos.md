@@ -5,13 +5,13 @@ slug: offline-salon-pos
 lang: en
 category: operations
 tags: ["offline POS", "salon POS", "internet outage", "POS Kuwait"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "Qassa team"
 image: offline-till-en.webp
 image_alt: "Qassa till during an internet outage, selling from the copy saved on the device, using sample data"
 cta: "Try selling offline for yourself"
-draft: true
+draft: false
 sources: []
 ---
 

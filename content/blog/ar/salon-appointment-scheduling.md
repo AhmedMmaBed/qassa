@@ -5,13 +5,13 @@ slug: salon-appointment-scheduling
 lang: ar
 category: bookings
 tags: ["تنظيم مواعيد الصالون", "حجز مواعيد", "طابور الانتظار", "جدول الموظفين"]
-date: 2026-12-23
-updated: 2026-12-23
+date: 2026-12-26
+updated: 2026-12-26
 author: "فريق قصّة"
 image: bookings-board-ar.webp
 image_alt: "لوحة الحجوزات والانتظار في قصّة: بالانتظار وعلى الكرسي ومنتهٍ، ببيانات تجريبية"
 cta: "رتّب مواعيد صالونك وطابورك في شاشة واحدة"
-draft: true
+draft: false
 sources: []
 ---
 
