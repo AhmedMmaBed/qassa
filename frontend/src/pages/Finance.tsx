@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
+import { PrintSheet } from '../components/PrintSheet'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
 import { formatKWD } from '../money'
 import { useOrg } from './Org'
@@ -335,9 +336,14 @@ export function Statements() {
       <div className="r"><span className={`pill ${x.balanced ? 'good' : 'bad'}`}>{t(x.balanced ? 'acc.balanced' : 'acc.unbalanced')}</span></div>
     </div>
   })()
+  const between = (p: Record<string, string>) => p.as_of ? t('sheet.asOf', { d: p.as_of }) : t('sheet.between', { a: p.from, b: p.to })
+  const shown = tab === 'pl' ? pl.data && statement(pl.data, 'income_statement') : tab === 'bs' ? bs.data && statement(bs.data, 'balance_sheet')
+    : tab === 'deferred' ? df.data && <DeferredView d={df.data} lang={lang} /> : null
   return (
     <>
-      <Head title={t('nav.statements')} sub={t('fin.stSub')} />
+      <Head title={t('nav.statements')} sub={t('fin.stSub')}>
+        {shown && <PrintSheet title={t(`fin.tab.${tab}`)} period={between(tab === 'bs' ? { as_of: range.as_of } : { from: range.from, to: range.to })} note={t('sheet.draft')}>{shown}</PrintSheet>}
+      </Head>
       <div className="notice"><Icon name="alert" />{t('fin.draftNote')}</div>
       <div className="tabs">{(['pl', 'bs', 'deferred', 'versions'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`fin.tab.${x}`)}</button>)}</div>
       {tab !== 'versions' && <div className="row" style={{ marginBottom: 14 }}>
@@ -350,9 +356,7 @@ export function Statements() {
           <button className="btn" disabled={fz.busy} onClick={freeze}><Icon name="shield" />{t('fin.freeze')}</button></>}
       </div>}
       <ErrorText error={pl.error || bs.error || df.error || fz.error || vers.error} />
-      {tab === 'pl' && statement(pl.data, 'income_statement')}
-      {tab === 'bs' && statement(bs.data, 'balance_sheet')}
-      {tab === 'deferred' && df.data && <DeferredView d={df.data} lang={lang} />}
+      {shown}
       {tab === 'versions' && <div className="tw"><table><thead><tr><th>#</th><th>{t('fin.kind')}</th><th>{t('fin.params')}</th><th>{t('cust.notes')}</th><th>{t('fin.by')}</th><th>SHA-256</th></tr></thead>
         <tbody>{vers.data?.map((v) => <tr key={v.id} className="click" onClick={() => setView(v.id)}><td className="num">{v.id}</td><td>{t(`fin.k.${v.kind}`)}</td>
           <td className="small num">{span(v.params)}</td><td className="small">{v.note}</td><td className="small">{v.created_by}<div className="cap muted">{new Date(v.created_at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { timeZone: 'Asia/Kuwait' })}</div></td>
@@ -360,7 +364,9 @@ export function Statements() {
           {vers.data?.length === 0 && <tr><td colSpan={6} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
       <Dialog open={!!view} wide title={one.data ? `${t(`fin.k.${one.data.kind}`)} · ${span(one.data.params)}` : ''} onClose={() => setView(null)}>
         {one.data && <>
-          <span className={`pill ${one.data.intact ? 'good' : 'bad'}`}>{t(one.data.intact ? 'fin.intact' : 'fin.tampered')}</span>
+          <div className="row sb"><span className={`pill ${one.data.intact ? 'good' : 'bad'}`}>{t(one.data.intact ? 'fin.intact' : 'fin.tampered')}</span>
+            {['income_statement', 'balance_sheet'].includes(one.data.kind) && <PrintSheet title={t(`fin.k.${one.data.kind}`)} period={between(one.data.params)}
+              note={`${t('sheet.version', { n: view })} · ${t(one.data.intact ? 'fin.intact' : 'fin.tampered')} · SHA-256 \u2066${one.data.sha256}\u2069`}>{statement(one.data.data, one.data.kind)}</PrintSheet>}</div>
           {one.data.kind === 'xbrl' ? <div className="small muted">{t('fin.xbrlFrozen')}</div> : one.data.kind === 'period_close'
             ? <>{one.data.data.reason && <div className="small">{t('book.reason')}: {one.data.data.reason}</div>}<Checks rows={one.data.data.checks} /></> : statement(one.data.data, one.data.kind)}
         </>}

@@ -1,0 +1,21 @@
+/* A4 sheet for statements (components/PrintSheet.tsx). Kept apart from the 72 mm receipt rule in design.css. */
+@page sheet{size:A4;margin:14mm 12mm}
+.sheet{display:none}
+@media print{
+  body.sheet-on{background:#fff}
+  body.sheet-on>*:not(.sheet){display:none!important}
+  .sheet{display:block;page:sheet;background:#fff;font-size:12px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .sheet,.sheet *{visibility:visible;color:#000!important}
+  .sheet header{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}
+  .sheet header h1{font-size:18px;margin:6px 0 2px}
+  .sheet footer{border-top:1px solid #999;margin-top:16px;padding-top:6px;font-size:10px}
+  .sheet .stmt{max-width:none}
+  .sheet .card,.sheet .tw{border:0;box-shadow:none;padding:0;border-radius:0;overflow:visible;background:none}
+  .sheet .cards{display:block}.sheet .cards .card{margin-bottom:14px}
+  .sheet table{width:100%;min-width:0;font-size:11px}
+  .sheet th,.sheet td{padding:5px 6px;border-bottom:1px solid #ccc;background:none}
+  .sheet thead{display:table-header-group}
+  .sheet tr,.sheet .r{break-inside:avoid}
+  .sheet .pill{border:1px solid #000;background:none}
+  .sheet .notice{display:none}
+}
