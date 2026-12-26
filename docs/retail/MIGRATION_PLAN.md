@@ -49,5 +49,9 @@ The live database is far smaller, but its server is slower too: measure on a cop
 Tried with made-up data: a clean upgrade passes with the source unchanged, one extra row is reported, a failed upgrade stops and cleans up.
 Building the image from the branch happens on the server and was not tried from the development container.
 
+Without a shell on the server, `deploy/docker-compose.rehearsal.yml` does the same through Coolify. Done on 26 December 2026 with a fresh copy
+of the live database, from main `68f388a` to this branch: 48 migrations, 90 seconds, 95 tables and 32 triggers compared. Rows, content, ledger,
+invoice and payment totals were the same, except the permissions the migrations add to roles; every company's books agreed. The copy was deleted.
+
 The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. `seed_shop` adds a grocery with goods, stock and every retail feature. Its passwords have no defaults any more,
 and it shows login codes on screen, which is one more reason never to load real customers there.
