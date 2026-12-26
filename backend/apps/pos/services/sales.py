@@ -428,13 +428,14 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             subtotal=subtotal, discount_total=discount_total, total=total, is_credit=is_credit, business_date=today,
             issued_by=user, discount_approved_by=approved_by, coupon=coupon, points_redeemed=points, tip=tip,
             tip_staff_id=data.tip_staff_id if tip > 0 else None)
-        lines = []
+        lines, goods = [], ZERO
         for p in planned:
             ln = p["ln"]
             cost = ZERO
             if p["kind"] == "product":
                 move = stock.issue(branch_id=branch.id, product_id=p["product"].id, qty=ln.qty, source=("pos.invoice", inv.id), user=user)
                 cost = move.unit_cost
+                goods -= move.value
             line = InvoiceLine.objects.create(
                 invoice=inv, kind=p["kind"], service=p.get("service") if p["kind"] != "product" else None,
                 product=p.get("product"), package_plan=p.get("plan"), redeemed_package=p.get("package"),
@@ -450,7 +451,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
                 CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=F("sessions_left") - ln.qty)
             lines.append(line)
         ledger.post_invoice(inv, lines, user)
-        ledger.post_cogs(inv, lines, user)
+        ledger.post_cogs(inv, goods, user)
         ledger.post_package_redemptions(inv, lines, user)
         if tip > 0:
             ledger.post_tip(inv, user)
@@ -540,15 +541,15 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         seq = next_number(inv.tenant_id, f"credit_note:{inv.legal_entity_id}:{today.year}")
         cn = CreditNote.objects.create(invoice=inv, number=f"CN-{today.year}-{seq:06d}", reason=reason.strip(),
                                        total=money(total), business_date=today, issued_by=user)
-        cn_lines = []
+        cn_lines, goods = [], ZERO
         for ln, amount, restock in planned:
             cn_lines.append(CreditNoteLine.objects.create(credit_note=cn, invoice_line=ln, amount=amount, restock_qty=restock))
             if restock:
-                stock.receive(branch_id=inv.branch_id, product_id=ln.product_id, qty=restock, unit_cost=ln.unit_cost,
-                              kind="return", source=("pos.credit_note", cn.id), user=user, reason=reason)
+                goods += stock.take_back(invoice=inv, product_id=ln.product_id, qty=restock, unit_cost=ln.unit_cost,
+                                         source=("pos.credit_note", cn.id), user=user, reason=reason).value
             if ln.kind == "package":
                 CustomerPackage.objects.filter(sold_on_line=ln).update(voided=True, sessions_left=0)
-        ledger.post_credit_note(cn, inv, cn_lines, user)
+        ledger.post_credit_note(cn, inv, cn_lines, user, goods)
         commissions.reverse(cn, cn_lines, user)
         if inv.customer_id:
             pts.reverse_for_return(inv, cn)

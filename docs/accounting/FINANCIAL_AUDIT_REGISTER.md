@@ -4,7 +4,7 @@ Base: `main` @ `c2a8a7b` (PR #14 merged). Branch: `fix/accounting-financial-inte
 Run on local databases with synthetic data only. This review does not replace approval by an accountant licensed in Kuwait.
 
 **Update, second stage** (`fix/accounting-periods-and-corrections`): the rest of the brief arrived. O-02, O-03 and O-08 are corrected and
-63 of the 77 scenarios pass. Section 3 marks them. The state of every decision is in `ACCOUNTING_DECISIONS.md`.
+63 of the 77 scenarios passed. With O-13 (`fix/inventory-value-rounding`) 68 pass. Section 3 marks them. The state of every decision is in `ACCOUNTING_DECISIONS.md`.
 
 ## 1. Independent check of the December review
 
@@ -72,13 +72,13 @@ Rows marked ✅ are corrected; the others are not changed. "Policy" needs the ow
 | O-11 | Medium | A package holds one service only (`PackagePlan.service`), so mixed packages are not possible | Missing feature, no wrong figure | Needs the allocation rule | Pending the rules |
 | O-12 | Medium | Two legal entities in one company: invoice numbers collide (B03), packages and commissions cross entities (B04, B05) | Second entity cannot sell. Not reachable from the screens today | Fix before offering several entities | B03–B05 pass |
 | O-14 | Medium | No way to correct a wrong supplier payment, commission payout, tip payout or approved drawer difference. Reversing their entries from the journal screen used to be possible and left the document wrong; it is now refused | Needs a manual entry by the accountant | A reversal on each document, with the treasury work | Balance and ledger both return |
-| O-13 | Low | Average cost rounding leaves fils in the stock account (C08, W1–W4) | 0.001–0.009 in these cases | Value each stock level from its moves, so an empty shelf is worth zero. Coordinate with the retail branch's stock changes | Zero quantity gives a zero account |
+| O-13 | Low | ✅ Corrected for new movements. Average cost rounding left fils in the stock account (C08, W1–W4) | 0.001–0.009 in these cases | Each level keeps its value; the last piece takes what is left (`INVENTORY_COSTING.md`). Old differences stay visible until the owner approves a correction | `tests/test_stock_value.py` |
 
 ## 4. How to check a company's books
 
 `python manage.py check_books [--tenant ID]` compares every document with its entry and every control account with its documents, in a
 read-only transaction. It ends with exit code 1 if anything differs. On the synthetic scenario data it reported only the open findings
-O-03, O-12 and O-13, and no document without an entry. **It has not been run on real companies**; that is the owner's decision.
+O-03, O-12 and O-13 (as they were then), and no document without an entry. **It has not been run on real companies**; that is the owner's decision.
 
 Since the second stage it also checks booking deposits. It does not check the drawer cash (O-04, O-05, O-07) or the bank.
 

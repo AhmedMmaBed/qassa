@@ -13,6 +13,7 @@ From the owner's brief of December 2026. "Tested" means automated tests on synth
 | 07 Cashier float | Not started | | With decision 02 |
 | 08 Closing checklist | Tested, in part | `FINANCIAL_CLOSING.md` | Quarter, second approver, bank |
 | 09 Return of a package session | Not started | | Needs the answers below |
+| Section 24, stock rounding | Tested | `INVENTORY_COSTING.md` | Clearing differences from before; checks with the retail branch |
 | Sections 16–54 | Not started, except where the register says otherwise | `check_books` (32), one posting service (41) | In the brief's order of phases |
 
 ## For the accountant
