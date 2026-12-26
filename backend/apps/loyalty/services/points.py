@@ -79,6 +79,16 @@ def kept(invoice, at=None) -> Decimal:
     return max(invoice.total - (back.aggregate(s=Sum("total"))["s"] or Decimal("0")), Decimal("0"))
 
 
+def may_earn(invoice) -> Decimal:
+    """The share of the invoice (0 to 1) that is not goods the law keeps out of rewards."""
+    from apps.features.services import goods
+    lines = [ln for ln in invoice.lines.select_related("product__parent") if ln.product_id]
+    barred = goods.without_offers([ln.product for ln in lines], invoice.business_date) if lines else set()
+    if not barred or not invoice.total:
+        return Decimal(1)
+    return max(1 - sum((ln.line_total for ln in lines if ln.product_id in barred), Decimal("0")) / invoice.total, Decimal("0"))
+
+
 def _worth(invoice) -> Decimal:
     """What the invoice earns on: its total, less gift cards (their goods earn when they are bought), with the multipliers of the shop's rules."""
     from apps.inventory.models import ProductCategory

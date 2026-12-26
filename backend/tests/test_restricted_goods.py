@@ -93,6 +93,16 @@ def test_no_discount_offer_or_points(till):
     assert sum(PointsEntry.objects.filter(customer=cust, kind="earn").values_list("points", flat=True)) == 1
 
 
+def test_rewards_programs_leave_it_out_too(till):
+    from apps.loyalty.services.points import may_earn
+    t, owner, branch, p, sell = till
+    other = stocked(owner, branch, qty=5, price="6.000", name_ar="شاي", sku="TEA")
+    inv = sell(p, other, total=8)
+    assert may_earn(inv) == 1
+    rule(no_offers=True)
+    assert may_earn(inv) == D("0.75")
+
+
 def test_no_other_way_to_a_lower_price(till):
     from apps.inventory.models import BundleItem, PriceList, PriceListItem, Product
     from apps.pos.services import quotations

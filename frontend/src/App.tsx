@@ -47,6 +47,7 @@ import Imports from './pages/Imports'
 import Inventory from './pages/Inventory'
 import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
+import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
 import Purchasing from './pages/Purchasing'
@@ -197,6 +198,8 @@ export default function App() {
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
   if (/^\/display(\/|$)/.test(here())) return <CustomerDisplay />
+  if (here().startsWith('/loyalty/join/')) return <LoyaltyJoin />
+  if (here().startsWith('/loyalty/card/')) return <LoyaltyCard />
   if (!me) return <Login />   // the public site is plain HTML served by nginx (frontend/site)
 
   if (me.is_platform_staff && !membership?.support) {

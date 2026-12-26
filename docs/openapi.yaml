@@ -4171,6 +4171,11 @@ paths:
         schema:
           type: integer
         required: true
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Name, phone or card number
       tags:
       - v1
       security:
@@ -7864,12 +7869,52 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/public/loyalty/{merchant_slug}/{program_slug}/code:
+    post:
+      operationId: v1_public_loyalty_code_create
+      description: Send a WhatsApp code to the phone that wants to join. The answer
+        is the same whoever owns the number.
+      parameters:
+      - in: path
+        name: merchant_slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: program_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicCodeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublicCodeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublicCodeIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/public/loyalty/{merchant_slug}/{program_slug}/join:
     post:
       operationId: v1_public_loyalty_join_create
       description: |-
-        Public self-enrollment. Reuses an existing customer by phone without revealing whether one existed;
-        returns only the new membership's card token/number (never prior customer data).
+        Public self-enrollment, after the code sent to that phone (PublicCodeView): the card opens for the owner of
+        the number only. Reuses an existing customer or card; returns the card token and number, never customer data.
       parameters:
       - in: path
         name: merchant_slug
@@ -16774,6 +16819,13 @@ components:
         branding: {}
         is_active:
           type: boolean
+        join_path:
+          type: string
+          readOnly: true
+          description: Page where a customer joins, on the salon's web app
+        members:
+          type: integer
+          readOnly: true
     PatchedPromotion:
       type: object
       properties:
@@ -17185,6 +17237,8 @@ components:
       type: object
       properties:
         enabled:
+          type: boolean
+        rewards_enabled:
           type: boolean
         points_per_kd:
           type: integer
@@ -17960,9 +18014,18 @@ components:
         branding: {}
         is_active:
           type: boolean
+        join_path:
+          type: string
+          readOnly: true
+          description: Page where a customer joins, on the salon's web app
+        members:
+          type: integer
+          readOnly: true
       required:
       - id
+      - join_path
       - kind
+      - members
       - name_ar
       - rule_version
       - slug
@@ -18171,6 +18234,18 @@ components:
       - business_type
       - id
       - name_ar
+    PublicCodeIn:
+      type: object
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+        lang:
+          allOf:
+          - $ref: '#/components/schemas/LangEnum'
+          default: ar
+      required:
+      - phone
     PublicJoinIn:
       type: object
       properties:
@@ -18186,6 +18261,9 @@ components:
             format: email
           - type: string
             maxLength: 0
+        code:
+          type: string
+          maxLength: 8
         accept_terms:
           type: boolean
         marketing_opt_in:
@@ -18193,6 +18271,7 @@ components:
           default: false
       required:
       - accept_terms
+      - code
       - full_name
       - phone
     PublicSalon:
@@ -19346,6 +19425,8 @@ components:
       type: object
       properties:
         enabled:
+          type: boolean
+        rewards_enabled:
           type: boolean
         points_per_kd:
           type: integer

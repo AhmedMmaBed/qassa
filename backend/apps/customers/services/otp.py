@@ -54,7 +54,8 @@ def request_code(tenant, phone: str, *, lang="ar", ip=None) -> dict:
     return out
 
 
-def verify_code(tenant, phone: str, code: str) -> dict:
+def check_code(phone: str, code: str) -> OtpChallenge:
+    """Use up the latest code sent to this phone, or raise."""
     # The attempt is committed before any error is raised: a wrong guess must always count.
     with transaction.atomic():
         ch = (OtpChallenge.objects.select_for_update().filter(phone=phone, consumed_at__isnull=True)
@@ -73,6 +74,11 @@ def verify_code(tenant, phone: str, code: str) -> dict:
                                                 details={"left": MAX_ATTEMPTS - ch.attempts})
     if error is not None:
         raise error
+    return ch
+
+
+def verify_code(tenant, phone: str, code: str) -> dict:
+    ch = check_code(phone, code)
     customer = Customer.objects.select_related("merged_into").filter(phone=phone).first()
     customer = customer and customer.current      # the phone of a duplicate opens the account it was joined to
     customer = customer if customer and customer.is_active else None
