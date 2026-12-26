@@ -137,14 +137,16 @@ def set_tenant_limits(tenant, limits: dict, *, actor):
 
 
 @transaction.atomic
-def set_branch(branch, *, actor, activity_code=None, pos_mode=None, features: dict | None = None):
+def set_branch(branch, *, actor, activity_code=None, pos_mode=None, features: dict | None = None, site=None):
     """Runs inside the company's context. features: {code: true | false | null (follow the company)}"""
-    if activity_code is not None or pos_mode is not None:
+    if activity_code is not None or pos_mode is not None or site is not None:
         p, _ = BranchProfile.objects.get_or_create(branch=branch)
         if activity_code is not None:
             p.activity = activity(activity_code) if activity_code else None
         if pos_mode is not None:
             p.pos_mode = pos_mode
+        if site is not None:
+            p.site = site
         p.save()
     for code, on in (features or {}).items():
         if on is None:
@@ -152,4 +154,4 @@ def set_branch(branch, *, actor, activity_code=None, pos_mode=None, features: di
         else:
             BranchFeature.objects.update_or_create(branch=branch, feature=feature(code), defaults={"enabled": on})
     audit("branch.features", tenant_id=branch.tenant_id, actor=actor, obj=branch,
-          data={"activity": activity_code, "pos_mode": pos_mode, "features": features or {}})
+          data={"activity": activity_code, "pos_mode": pos_mode, "features": features or {}, **({"site": site} if site is not None else {})})

@@ -1,3 +1,4 @@
+import { cashProblem } from '../cashLimit'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth'
@@ -70,7 +71,8 @@ export default function OfflineRetailPOS({ device, bundle: b, onBundle, onBusy }
   const back = tendered ? fils(tendered) - cashDue : null
   const own = shop.methods
   const refNeeded = (m: string) => m === 'transfer' || (m === 'knet' && b.knet_reference !== false) || own.some((y) => m === `custom:${y.id}` && y.needs_reference)
-  const problems = [...(b.shift_open === false ? ['no_open_session'] : []), ...got.problems, ...(rows.some((p) => p.fils > 0n && refNeeded(p.method) && !p.reference.trim()) ? ['payment_reference_required'] : []), ...(back !== null && back < 0n ? ['tendered_short'] : [])]
+  const cashBad = cashProblem(b.cash_rules, got.total, cashDue)
+  const problems = [...(cashBad ? [cashBad.code] : []), ...(b.shift_open === false ? ['no_open_session'] : []), ...got.problems, ...(rows.some((p) => p.fils > 0n && refNeeded(p.method) && !p.reference.trim()) ? ['payment_reference_required'] : []), ...(back !== null && back < 0n ? ['tendered_short'] : [])]
   const canSell = lines.length > 0 && !problems.length && !busy && balanced(pays, got.total)
 
   const shown: Shown = done ? { ...NOTHING, status: 'paid', total: done.total, change: done.change } : lines.length ? { ...NOTHING, status: 'cart', subtotal: fromFils(got.subtotal), discount: fromFils(got.discount), total: fromFils(got.total),
@@ -194,7 +196,7 @@ export default function OfflineRetailPOS({ device, bundle: b, onBundle, onBusy }
         {pays.length === 1 && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}
         {cashDue > 0n && <div className="two"><label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sell() }} /></label><div className="field">{t('pos.change')}<b className="money" style={{ fontSize: 22 }}>{back !== null && back >= 0n ? formatKWD(fromFils(back), lang) : '—'}</b></div></div>}
         {lines.length > 0 && !balanced(pays, got.total) && <div className="notice bad">{t('till.notBalanced')}</div>}
-        {lines.length > 0 && problems.map((p) => <div className="notice bad" key={p}>{t(`errors.${p}`)}</div>)}
+        {lines.length > 0 && problems.map((p) => <div className="notice bad" key={p}>{t(`errors.${p}`, { limit: cashBad?.limit })}</div>)}
         <button id="checkout" className="btn brand lg" disabled={!canSell} onClick={sell}>{busy ? t('common.loading') : t('off.sell')}</button>
         <div className="cap muted">{t('off.shopLimits')}</div>
         {shop.offers_online_only.length > 0 && <details><summary className="cap muted">{t('off.offersLater', { n: shop.offers_online_only.length })}</summary>{shop.offers_online_only.map((o, i) => <div className="cap muted" key={i}>{nameOf(o, lang)}</div>)}</details>}

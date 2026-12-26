@@ -298,6 +298,10 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
         if amount <= 0 or amount > bill_balance(bill):
             raise DomainError(code="overpayment", details={"balance": str(bill_balance(bill))})
         br = bill.place
+        if method == "cash":
+            from apps.features.services import cash as law
+            if bad := law.broken(law.rules(br, buying=True), bill.amount, amount + (bill.payments.filter(method="cash").aggregate(s=Sum("amount"))["s"] or Decimal("0"))):
+                raise DomainError(code=bad[0], details=bad[1])
         session = None
         if method == "cash":
             session = open_session_for(br.id) or _raise("no_open_session")

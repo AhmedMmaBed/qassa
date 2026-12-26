@@ -69,7 +69,7 @@ export function BranchFeaturesDialog({ branch, onClose }: { branch: { id: number
   const { t, i18n } = useTranslation()
   const toast = useToast()
   const path = `/org/branches/${branch.id}/features`
-  const q = useQuery({ queryKey: ['branch-features', branch.id], queryFn: () => api<{ activity: Activity | null; pos_mode: string; features: State[] }>(path) })
+  const q = useQuery({ queryKey: ['branch-features', branch.id], queryFn: () => api<{ activity: Activity | null; pos_mode: string; site: string; features: State[] }>(path) })
   const { save, busy, error } = useSave([['branch-features', branch.id], ['features']], () => toast(t('common.saved')))
   const rows = q.data?.features ?? []
   const why = useReason(rows)
@@ -77,6 +77,8 @@ export function BranchFeaturesDialog({ branch, onClose }: { branch: { id: number
     <ErrorText error={q.error ?? error} />
     {q.data && <label className="field">{t('feat.posMode')}<select className="input" value={q.data.pos_mode} disabled={busy} onChange={(e) => save({ path, method: 'PATCH', body: { pos_mode: e.target.value } })}>
       {MODES.map((m) => <option key={m} value={m}>{t(`feat.mode.${m}`)}</option>)}</select></label>}
+    {q.data && <label className="field">{t('feat.site')}<select className="input" value={q.data.site} disabled={busy} onChange={(e) => save({ path, method: 'PATCH', body: { site: e.target.value } })}>
+      <option value="">{t('feat.sites.shop')}</option>{SITES.map((s) => <option key={s} value={s}>{t(`feat.sites.${s}`)}</option>)}</select><span className="cap muted">{t('feat.siteHelp')}</span></label>}
     <FeatureGroups features={rows} row={(f) => <label key={f.code} className="field" style={{ margin: '6px 0' }}><span className="small">{nameOf(f, i18n.language)}
       {!f.usable && f.reason !== 'off' && <span className="cap muted"> · {why(f.reason)}</span>}</span>
       <select className="input" value={f.own == null ? '' : f.own ? 'on' : 'off'} disabled={busy}
@@ -86,6 +88,38 @@ export function BranchFeaturesDialog({ branch, onClose }: { branch: { id: number
 }
 
 // ---------- platform ----------
+export const SITES = ['kiosk', 'exhibition', 'coop', 'market'] as const
+type Rule = { id: number; activity: string | null; name_ar: string; name_en: string; site: string; mode: string; amount: string; buying: boolean; starts_on: string; is_active: boolean; note: string }
+
+/** Cash by law, per activity or kind of place. Off until the platform turns each one on. */
+export function CashRulesCard() {
+  const { t, i18n } = useTranslation()
+  const toast = useToast()
+  const q = useQuery({ queryKey: ['cash-rules'], queryFn: () => api<Rule[]>('/platform/cash-rules') })
+  const acts = useActivities()
+  const [f, setF] = useState<(Omit<Rule, 'id' | 'name_ar' | 'name_en' | 'activity'> & { id?: number; target: string }) | null>(null)
+  const { save, busy, error, reset } = useSave([['cash-rules']], () => { toast(t('common.saved')); setF(null) })
+  const who = (r: Rule) => (r.site ? t(`feat.sites.${r.site}`) : nameOf(r, i18n.language))
+  const capped = f?.mode === 'whole' || f?.mode === 'part'
+  return <div className="card"><div className="row sb"><h2>{t('cashRule.title')}</h2>
+    <button type="button" className="btn sm" onClick={() => { reset(); setF({ target: '', site: '', mode: 'none', amount: '', buying: false, starts_on: '', is_active: false, note: '' }) }}><Icon name="plus" />{t('cashRule.add')}</button></div>
+    <p className="small muted">{t('cashRule.help')}</p><ErrorText error={q.error ?? (f ? null : error)} />
+    <div className="list">{q.data?.map((r) => <div className="li" key={r.id}><span className="grow"><b>{who(r)}</b><span className="cap muted" style={{ display: 'block' }}>{t(`cashRule.mode.${r.mode}`, { amount: formatKWD(r.amount, i18n.language as 'ar' | 'en') })} · {t('cashRule.from')} <bdi>{r.starts_on}</bdi></span></span>
+      <button type="button" className="btn ghost sm" onClick={() => { reset(); setF({ ...r, target: r.activity ?? `site:${r.site}` }) }}>{t('common.edit')}</button>
+      <input type="checkbox" className="sw" aria-label={who(r)} checked={r.is_active} disabled={busy} onChange={() => save({ path: `/platform/cash-rules/${r.id}`, method: 'PATCH', body: { is_active: !r.is_active } })} /></div>)}</div>
+    <Dialog open={!!f} title={t('cashRule.title')} onClose={() => setF(null)} busy={busy}
+      onSubmit={() => { const { id, target, amount, site: _, ...b } = f!; const at = target.startsWith('site:') ? { activity: null, site: target.slice(5) } : { activity: target, site: '' }
+        save({ path: id ? `/platform/cash-rules/${id}` : '/platform/cash-rules', method: id ? 'PATCH' : 'POST', body: { ...b, ...at, amount: capped ? amount : '0' } }) }}>
+      {f && <><label className="field">{t('cashRule.who')}<select className="input" required value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })}><option value="" />
+        {SITES.map((s) => <option key={s} value={`site:${s}`}>{t(`feat.sites.${s}`)}</option>)}{acts.data?.map((a) => <option key={a.code} value={a.code}>{nameOf(a, i18n.language)}</option>)}</select></label>
+        <label className="field">{t('cashRule.what')}<select className="input" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}>{['none', 'whole', 'part', 'open'].map((m) => <option key={m} value={m}>{t(`cashRule.pick.${m}`)}</option>)}</select></label>
+        {capped && <label className="field">{t('inv.amount')} (KWD)<input className="input" dir="ltr" inputMode="decimal" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.]/g, '') })} /></label>}
+        <label className="field">{t('cashRule.from')}<input className="input" type="date" dir="ltr" required value={f.starts_on} onChange={(e) => setF({ ...f, starts_on: e.target.value })} /></label>
+        <label className="chk">{t('cashRule.buying')}<input type="checkbox" className="sw" checked={f.buying} onChange={(e) => setF({ ...f, buying: e.target.checked })} /></label>
+        <ErrorText error={error} /></>}
+    </Dialog></div>
+}
+
 export function PlanFeaturesDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const toast = useToast()

@@ -1,4 +1,11 @@
 {
+  "cashRule": {
+    "title": "Cash by activity",
+    "help": "These rules are drafts and switched off. Turn each on once your lawyer agrees. When a branch is under several, the strictest counts.",
+    "add": "New rule", "who": "Applies to", "what": "Rule", "from": "From", "buying": "Covers what the shop buys in cash",
+    "mode": { "none": "No cash", "whole": "Above {{amount}} the whole sale takes no cash", "part": "At most {{amount}} in cash, the rest electronic", "open": "No limit" },
+    "pick": { "none": "No cash", "whole": "Above the amount: no cash for the whole sale", "part": "Cash up to the amount, the rest electronic", "open": "No limit" }
+  },
   "app": {
     "name": "Qassa POS",
     "tagline": "Salon system — kids, men, women"
@@ -232,6 +239,10 @@
     "price_changed": "Prices changed — review the cart",
     "service_has_no_price": "The service has no price",
     "discount_over_limit": "The discount exceeds your limit",
+    "cash_not_accepted": "Cash is not accepted here. Take the amount by KNET or another electronic method.",
+    "cash_part_over_limit": "At most KWD {{limit}} of a sale in cash, the rest by KNET or another electronic method.",
+    "cash_rule_target": "Choose one activity or one kind of place",
+    "cash_rule_exists": "There is already a rule starting that day",
     "cash_over_limit": "This sale is above the legal cash limit. Take the whole amount by KNET or another electronic method.",
     "discount_invalid": "Invalid discount",
     "overpayment": "Payment exceeds the amount due",
@@ -1784,6 +1795,8 @@
       "price_changed": "Price changed — kept at what the customer paid",
       "promotion_not_honoured": "Promotion no longer valid ({{v}}) — kept as a manual discount",
       "discount_over_limit": "Manual discount above the cashier's limit",
+      "cash_not_accepted": "Cash sale where cash is not accepted, made without internet",
+      "cash_part_over_limit": "More cash than allowed, made without internet",
       "cash_over_limit": "Cash sale above the limit, made without internet",
       "drawer_closed_before_sync": "The drawer closed before this receipt arrived — it may explain a drawer difference",
       "training_sale": "Sold during training, not recorded. If it was real, enter it again.",
@@ -2390,6 +2403,9 @@
     "activity": "Activity",
     "noActivity": "None (salon)",
     "industry": "Industry",
+    "site": "Kind of place",
+    "siteHelp": "The cash limit differs if the branch is in one of these places.",
+    "sites": { "shop": "Ordinary shop", "kiosk": "Kiosk or booth", "exhibition": "Exhibition", "coop": "Co-operative or parallel market", "market": "Popular or consumer market" },
     "posMode": "Till layout",
     "mode": {
       "salon": "Salon",

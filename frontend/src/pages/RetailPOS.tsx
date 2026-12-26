@@ -16,6 +16,7 @@ import { weighs, WeighButton } from '../hardware/WeighButton'
 import { inApp, printReceipt } from '../print'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Pop, PopStack, useToast } from '../components/ui'
+import { cashProblem } from '../cashLimit'
 import { useFeatures } from '../features'
 import { formatKWD, fromFils, toFils } from '../money'
 import { OfflineSetup } from '../offline/OfflineSetup'
@@ -45,7 +46,8 @@ export default function RetailPOS() {
   const lang = i18n.language as 'ar' | 'en'
   const { can, membership, me } = useAuth()
   const { branch } = useBranch()
-  const { has, mode } = useFeatures(branch?.id)
+  const { has, mode, cashRules } = useFeatures(branch?.id)
+  const noCash = !!cashRules?.some((r) => r.mode === 'none')
   const reg = useRegister()
   const toast = useToast()
   const nav = useNavigate()
@@ -205,7 +207,8 @@ export default function RetailPOS() {
   const refsOk = rows.every((p) => p.fils === 0n || !refNeeded(p.method) || p.reference.trim())
   const creditOk = !rows.some((p) => p.method === 'credit' && p.fils > 0n) || !!customer
   const piecesOk = !!quoteDoc || lines.every((l) => piecesMissing(l) === 0)
-  const canPay = piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
+  const cashBad = q ? cashProblem(cashRules, toFils(q.total), cashDue) : null
+  const canPay = !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
   const checkout = () => {
     if (!canPay) return
     const body = { ...cartBody, expected_total: q!.total, note, approval: approval?.token ?? '', payments: paymentsBody(pays, due) }
@@ -347,7 +350,7 @@ export default function RetailPOS() {
           <button type="button" className={leftover === 'store' ? 'on' : ''} onClick={() => setLeftover('store')}>{t('till.backStore')}</button></div>}
 
         {due > 0n && <>
-          <div className="pay">{methods.map(([m, name]) => <button type="button" key={m} className={rows.some((p) => p.method === m) ? 'on' : ''} disabled={m === 'credit' && !customer} title={m === 'credit' && !customer ? t('till.creditCustomer') : undefined}
+          <div className="pay">{methods.map(([m, name]) => <button type="button" key={m} className={rows.some((p) => p.method === m) ? 'on' : ''} disabled={(m === 'credit' && !customer) || (m === 'cash' && noCash)} title={m === 'credit' && !customer ? t('till.creditCustomer') : undefined}
             onClick={() => { if (!split) one(m); else if (!pays.some((p) => p.method === m)) setPays([...pays.filter((p) => p.amount !== null), { key: crypto.randomUUID(), method: m, amount: null, reference: '' }]) }}>{name}</button>)}</div>
           {split && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span>
             <input className="input mini" dir="ltr" inputMode="decimal" aria-label={t('inv.amount')} value={p.amount ?? fromFils(p.fils)} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, amount: e.target.value } : x)))} />
@@ -359,6 +362,7 @@ export default function RetailPOS() {
           {!split && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}
           {cashDue > 0n && <div className="two"><label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') checkout() }} /></label>
             <div className="field">{t('pos.change')}<b className="money" style={{ fontSize: 22 }}>{back !== null && back >= 0n ? formatKWD(back, lang) : '—'}</b></div></div>}
+          {cashBad && <div className="notice bad">{t(`errors.${cashBad.code}`, { limit: cashBad.limit })}</div>}
           {q && !balanced(pays, due) && <div className="notice bad">{t('till.notBalanced')}</div>}
           {rows.some((p) => p.method === 'credit' && p.fils > 0n) && <div className="small muted">{t('pos.creditHelp')}</div>}
         </>}

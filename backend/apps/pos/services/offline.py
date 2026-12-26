@@ -28,6 +28,7 @@ from django.utils import timezone
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.money import allocate, money
+from apps.features.services import cash
 from apps.platform.services.limits import check_limit
 from apps.pos.models import OfflineSale, PosDevice
 from apps.pos.services import sales
@@ -128,7 +129,8 @@ def bundle(branch, membership) -> dict:
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
             "discount_limit_percent": str(membership.discount_limit_percent),
-            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt()}
+            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt(), "cash_rules": cash.describe(branch),
+            **({"cash_limit": "0.000"} if branch.business_type == "retail" else {})}
 
 
 # what a receipt made offline may say about a line; everything else is decided here

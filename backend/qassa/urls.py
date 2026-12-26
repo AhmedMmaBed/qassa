@@ -167,6 +167,8 @@ urlpatterns = [
     path(api + "platform/industries/<int:pk>", feat.IndustryDetailView.as_view()),
     path(api + "platform/activities", feat.ActivitiesView.as_view()),
     path(api + "platform/activities/<int:pk>", feat.ActivityDetailView.as_view()),
+    path(api + "platform/cash-rules", feat.CashRulesView.as_view()),
+    path(api + "platform/cash-rules/<int:pk>", feat.CashRuleDetailView.as_view()),
     path(api + "platform/features", feat.PlatformFeaturesView.as_view()),
     path(api + "platform/features/<int:pk>", feat.PlatformFeatureDetailView.as_view()),
     path(api + "platform/plans/<int:pk>/features", feat.PlanFeaturesView.as_view()),

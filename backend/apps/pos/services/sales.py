@@ -232,25 +232,32 @@ def _knet_reference_required() -> bool:
 
 
 def cash_limit() -> Decimal:
+    """The platform's single limit, for salons. Shops follow the rules of their activity (features/services/cash.py)."""
     from apps.platform.models import PlatformSettings
     return PlatformSettings.get().cash_limit
 
 
-def _check_cash_limit(inv, payments, offline):
-    """The limit is on the sale, not on the cash: a sale above it takes no part in cash, at checkout or later. Tips are
+def _check_cash_limit(inv, payments, offline, branch_id):
+    """The limit is on the sale, not on one payment: what was already paid in cash counts, at checkout or later. Tips are
     not part of the sale. A sale already made without internet is kept, and shown to a manager."""
-    if not any(p.method == "cash" and money(p.amount) > 0 for p in payments):
+    from apps.features.services import cash as law
+    from apps.tenancy.models import Branch
+    new = money(sum((money(p.amount) for p in payments if p.method == "cash" and money(p.amount) > 0), ZERO))
+    if new <= 0:
         return
-    limit = cash_limit()
-    if not limit or inv.total <= limit:
+    found = law.rules(inv.branch) + (law.rules(Branch.objects.get(id=branch_id)) if branch_id != inv.branch_id else [])
+    if not found:
         return
-    if offline is None:
-        raise DomainError(code="cash_over_limit", message=f"No cash on sales above {limit}", details={"limit": str(limit), "total": str(inv.total)})
-    offline.flags.append("cash_over_limit")
+    before = {d: inv.payments.filter(direction=d, method="cash").aggregate(s=Sum("amount"))["s"] or ZERO for d in ("in", "out")}
+    if bad := law.broken(found, inv.total, before["in"] - before["out"] + new - (money(inv.tip) if inv.tip else ZERO)):
+        code, details = bad
+        if offline is None:
+            raise DomainError(code=code, message="This much cash is not accepted for this sale", details=details)
+        offline.flags.append(code)
 
 
 def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, offline=None, at_checkout=False):
-    _check_cash_limit(inv, payments, offline)
+    _check_cash_limit(inv, payments, offline, session_needed_branch)
     created = []
     for p in payments:
         amount = money(p.amount)

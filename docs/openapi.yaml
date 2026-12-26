@@ -4908,6 +4908,80 @@ paths:
               schema:
                 $ref: '#/components/schemas/Activity'
           description: ''
+  /api/v1/platform/cash-rules:
+    get:
+      operationId: v1_platform_cash_rules_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CashRule'
+          description: ''
+    post:
+      operationId: v1_platform_cash_rules_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashRule'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CashRule'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CashRule'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CashRule'
+          description: ''
+  /api/v1/platform/cash-rules/{id}:
+    patch:
+      operationId: v1_platform_cash_rules_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCashRule'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCashRule'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCashRule'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashRule'
+          description: ''
   /api/v1/platform/dashboard:
     get:
       operationId: v1_platform_dashboard_retrieve
@@ -12476,7 +12550,7 @@ components:
           - $ref: '#/components/schemas/FieldEnum'
           default: sale_price
         mode:
-          $ref: '#/components/schemas/ModeEnum'
+          $ref: '#/components/schemas/BulkPriceInModeEnum'
         value:
           type: string
           format: decimal
@@ -12492,6 +12566,16 @@ components:
       required:
       - mode
       - value
+    BulkPriceInModeEnum:
+      enum:
+      - set
+      - percent
+      - amount
+      type: string
+      description: |-
+        * `set` - set
+        * `percent` - percent
+        * `amount` - amount
     BusinessTypeEnum:
       enum:
       - kids
@@ -12574,6 +12658,61 @@ components:
       description: |-
         * `drop` - Drop
         * `add` - Add
+    CashRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        activity:
+          type: string
+          nullable: true
+        name_ar:
+          type: string
+          readOnly: true
+          default: ''
+        name_en:
+          type: string
+          readOnly: true
+          default: ''
+        site:
+          oneOf:
+          - $ref: '#/components/schemas/SiteEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        mode:
+          $ref: '#/components/schemas/CashRuleModeEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        buying:
+          type: boolean
+        starts_on:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        note:
+          type: string
+          maxLength: 200
+      required:
+      - id
+      - mode
+      - name_ar
+      - name_en
+      - starts_on
+    CashRuleModeEnum:
+      enum:
+      - open
+      - none
+      - whole
+      - part
+      type: string
+      description: |-
+        * `open` - Open
+        * `none` - None
+        * `whole` - Whole
+        * `part` - Part
     CashSessionStatusEnum:
       enum:
       - open
@@ -15121,16 +15260,6 @@ components:
       required:
       - sent
       - to
-    ModeEnum:
-      enum:
-      - set
-      - percent
-      - amount
-      type: string
-      description: |-
-        * `set` - set
-        * `percent` - percent
-        * `amount` - amount
     NewLocation:
       type: object
       properties:
@@ -15663,6 +15792,10 @@ components:
           additionalProperties:
             type: boolean
             nullable: true
+        site:
+          oneOf:
+          - $ref: '#/components/schemas/SiteEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     PatchedBranchWrite:
       type: object
       properties:
@@ -15724,6 +15857,43 @@ components:
           maxLength: 120
         is_active:
           type: boolean
+    PatchedCashRule:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        activity:
+          type: string
+          nullable: true
+        name_ar:
+          type: string
+          readOnly: true
+          default: ''
+        name_en:
+          type: string
+          readOnly: true
+          default: ''
+        site:
+          oneOf:
+          - $ref: '#/components/schemas/SiteEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        mode:
+          $ref: '#/components/schemas/CashRuleModeEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        buying:
+          type: boolean
+        starts_on:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        note:
+          type: string
+          maxLength: 200
     PatchedClaimStepIn:
       type: object
       properties:
@@ -19159,6 +19329,18 @@ components:
           default: '0.000'
       required:
       - name
+    SiteEnum:
+      enum:
+      - kiosk
+      - exhibition
+      - coop
+      - market
+      type: string
+      description: |-
+        * `kiosk` - Kiosk or booth
+        * `exhibition` - Exhibition
+        * `coop` - Co-operative or parallel market
+        * `market` - Popular or consumer market
     Staff:
       type: object
       properties:

@@ -9,9 +9,9 @@ from rest_framework.views import APIView
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
-from apps.features.models import (LIMITS, POS_MODES, Activity, BranchFeature, Feature, FeatureGrant, Industry, PlanFeature, PlanLimit,
+from apps.features.models import (LIMITS, POS_MODES, SITES, Activity, BranchFeature, BranchProfile, CashRule, Feature, FeatureGrant, Industry, PlanFeature, PlanLimit,
                                   TenantFeature, TenantLimit)
-from apps.features.services import manage, usage
+from apps.features.services import cash, manage, usage
 from apps.features.services.resolve import anywhere, resolve
 from apps.platform.models import Plan
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView, branch_for
@@ -37,11 +37,12 @@ class FeaturesView(TenantAPIView):
     def get(self, request):
         branch_id = request.query_params.get("branch_id")
         if branch_id:
-            res = resolve(request.tenant_id, branch_for(request, branch_id).id)
-            usable = res.usable
+            branch = branch_for(request, branch_id)
+            res = resolve(request.tenant_id, branch.id)
+            usable, more = res.usable, {"cash_rules": cash.describe(branch)}
         else:
-            res, usable = resolve(request.tenant_id), anywhere(request.tenant_id)
-        return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode, "features": sorted(usable)})
+            res, usable, more = resolve(request.tenant_id), anywhere(request.tenant_id), {}
+        return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode, "features": sorted(usable), **more})
 
 
 class FeatureSettingIn(serializers.Serializer):
@@ -74,6 +75,7 @@ class BranchFeaturesIn(serializers.Serializer):
     activity = serializers.SlugField(required=False, allow_blank=True)
     pos_mode = serializers.ChoiceField(choices=[("", ""), *POS_MODES], required=False, allow_blank=True)
     features = serializers.DictField(child=serializers.BooleanField(allow_null=True), required=False)
+    site = serializers.ChoiceField(choices=[("", ""), *SITES], required=False, allow_blank=True)
 
 
 class BranchFeaturesView(TenantAPIView):
@@ -82,7 +84,8 @@ class BranchFeaturesView(TenantAPIView):
     def _out(self, request, branch):
         res, rows = _states(request.tenant_id, branch.id)
         own = dict(BranchFeature.objects.filter(branch=branch).values_list("feature__code", "enabled"))
-        return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode,
+        site = BranchProfile.objects.filter(branch=branch).values_list("site", flat=True).first() or ""
+        return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode, "site": site, "cash_rules": cash.describe(branch),
                          "features": [{**r, "own": own.get(r["code"])} for r in rows if r["entitled"]]})
 
     @extend_schema(responses=dict)
@@ -95,7 +98,8 @@ class BranchFeaturesView(TenantAPIView):
         s = BranchFeaturesIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        manage.set_branch(branch, actor=request.user, activity_code=v.get("activity"), pos_mode=v.get("pos_mode"), features=v.get("features"))
+        manage.set_branch(branch, actor=request.user, activity_code=v.get("activity"), pos_mode=v.get("pos_mode"), features=v.get("features"),
+                          site=v.get("site"))
         return self._out(request, branch)
 
 
@@ -148,7 +152,7 @@ class _PlatformList(APIView):
         s = self.serializer_class(data=request.data)
         s.is_valid(raise_exception=True)
         obj = s.save()
-        audit(f"platform.{obj._meta.model_name}.added", actor=request.user, obj=obj, data={"code": obj.code})
+        audit(f"platform.{obj._meta.model_name}.added", actor=request.user, obj=obj, data={"code": getattr(obj, "code", str(obj.pk))})
         return Response(self.serializer_class(obj).data, status=status.HTTP_201_CREATED)
 
 
@@ -183,6 +187,39 @@ class ActivitiesView(_PlatformList):
 @extend_schema(request=ActivitySerializer, responses=ActivitySerializer)
 class ActivityDetailView(_PlatformDetail):
     serializer_class = ActivitySerializer
+
+
+class CashRuleSerializer(serializers.ModelSerializer):
+    activity = serializers.SlugRelatedField(slug_field="code", queryset=Activity.objects.all(), required=False, allow_null=True)
+    amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False)
+    name_ar = serializers.CharField(source="activity.name_ar", read_only=True, default="")
+    name_en = serializers.CharField(source="activity.name_en", read_only=True, default="")
+
+    class Meta:
+        model = CashRule
+        fields = ["id", "activity", "name_ar", "name_en", "site", "mode", "amount", "buying", "starts_on", "is_active", "note"]
+        validators = []
+
+    def validate(self, attrs):
+        v = lambda k, d=None: attrs.get(k, getattr(self.instance, k, d))   # noqa: E731
+        if bool(v("activity")) == bool(v("site", "")):
+            raise DomainError(code="cash_rule_target")
+        if v("mode") in ("whole", "part") and not v("amount", 0):
+            raise DomainError(code="amount_invalid")
+        same = CashRule.objects.filter(activity=v("activity"), site=v("site", ""), starts_on=v("starts_on"))
+        if same.exclude(pk=getattr(self.instance, "pk", None)).exists():
+            raise DomainError(code="cash_rule_exists")
+        return attrs
+
+
+@extend_schema(request=CashRuleSerializer, responses=CashRuleSerializer(many=True))
+class CashRulesView(_PlatformList):
+    serializer_class = CashRuleSerializer
+
+
+@extend_schema(request=CashRuleSerializer, responses=CashRuleSerializer)
+class CashRuleDetailView(_PlatformDetail):
+    serializer_class = CashRuleSerializer
 
 
 @extend_schema(responses=FeatureSerializer(many=True))

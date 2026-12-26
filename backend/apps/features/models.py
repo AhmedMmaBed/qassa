@@ -9,6 +9,7 @@ from apps.tenancy.scoping import TenantScopedModel
 
 POS_MODES = [("salon", "Salon"), ("fast", "Fast checkout"), ("touch", "Touchscreen"), ("fashion", "Fashion"),
              ("electronics", "Electronics"), ("wholesale", "Wholesale")]
+SITES = [("kiosk", "Kiosk or booth"), ("exhibition", "Exhibition"), ("coop", "Co-operative or parallel market"), ("market", "Popular or consumer market")]
 LIMITS = ["users", "products", "warehouses", "pos_devices", "registers"]   # branches and staff stay on Plan itself
 
 
@@ -135,9 +136,35 @@ class BranchProfile(TenantScopedModel):
     branch = models.OneToOneField("tenancy.Branch", on_delete=models.CASCADE, related_name="profile")
     activity = models.ForeignKey(Activity, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     pos_mode = models.CharField(max_length=12, choices=POS_MODES, blank=True)
+    site = models.CharField(max_length=10, choices=SITES, blank=True)      # a kind of place with cash rules of its own
 
     class Meta(TenantScopedModel.Meta):
         pass
+
+
+class CashRule(models.Model):
+    """How much cash a trade may take, by law. Set by the platform, for an activity or for a kind of place; the latest one that has
+    started counts. A branch under several rules follows the strictest. Nothing applies until a rule is switched on."""
+    class Mode(models.TextChoices):
+        OPEN = "open"        # any amount
+        NONE = "none"        # no cash at all
+        WHOLE = "whole"      # a sale above the amount takes no cash, not even part of it
+        PART = "part"        # at most the amount in cash, the rest another way
+
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, null=True, blank=True, related_name="cash_rules")
+    site = models.CharField(max_length=10, choices=SITES, blank=True)
+    mode = models.CharField(max_length=5, choices=Mode.choices)
+    amount = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    buying = models.BooleanField(default=False)      # covers what the shop buys in cash too (gold, phones)
+    starts_on = models.DateField()
+    is_active = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["activity__sort", "site", "starts_on", "id"]
+        constraints = [models.CheckConstraint(condition=(Q(activity__isnull=True) & ~Q(site="")) | (Q(activity__isnull=False) & Q(site="")), name="cashrule_one_target"),
+                       models.CheckConstraint(condition=Q(mode__in=("open", "none")) | Q(amount__gt=0), name="cashrule_amount"),
+                       models.UniqueConstraint(fields=["activity", "site", "starts_on"], nulls_distinct=False, name="uniq_cashrule_day")]
 
 
 class BranchFeature(TenantScopedModel):
