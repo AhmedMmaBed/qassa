@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("customers", "0006_retail_products"),
-        ("inventory", "0004_supplier_cash_payment"),
+        ("inventory", "0005_stock_value"),
         ("tenancy", "0017_alter_branch_business_type_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

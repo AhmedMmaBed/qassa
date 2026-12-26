@@ -31,3 +31,4 @@ a.bizcard{text-decoration:none}.b-kids{background:#0CD273}.b-men{background:#C9A
 .sh nav a,.sh .logo b{white-space:nowrap}
 @media (max-width:640px){.feats.n4{grid-template-columns:1fr}.hero{padding:36px 0 24px;gap:26px}.sec{padding:36px 0}.sh .wrap{padding:0 12px;gap:6px}.sh nav{gap:0}.sh nav a{padding:6px 7px;font-size:13px}.sh .logo{gap:7px}.sh .logo svg{width:32px;height:32px}.sh .logo b{font-size:14px}.sh .logo span{display:none}}
 @media (max-width:430px){.sh nav a.btn.brand{display:none}}   /* the same button is right below, in the hero */
+#lead .cap a { color: inherit; }

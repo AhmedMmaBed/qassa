@@ -45,7 +45,7 @@ def product_names(ids) -> dict:
 def held(ctx: Ctx) -> dict[int, dict]:
     """product → on hand, value"""
     return {r["product_id"]: {"on_hand": r["q"], "value": r["v"]} for r in levels(ctx).filter(qty__gt=0).order_by().values("product_id")
-            .annotate(q=Sum("qty"), v=Sum(F("qty") * F("avg_cost"), output_field=NUM))}
+            .annotate(q=Sum("qty"), v=Sum("value"))}
 
 
 def sold(ctx: Ctx) -> dict[int, dict]:
@@ -56,11 +56,11 @@ def sold(ctx: Ctx) -> dict[int, dict]:
 @report("stock_now", STOCK, "المخزون الحالي", "Current stock", perms=VIEW, filters=HERE)
 def stock_now(ctx, compare=""):
     q = levels(ctx).filter(qty__gt=0).select_related("product", "branch", "warehouse").order_by("product__name_ar", "product_id", "branch_id", F("warehouse_id").asc(nulls_first=True))
-    a = q.order_by().aggregate(q=Sum("qty"), r=Sum("reserved"), v=Sum(F("qty") * F("avg_cost"), output_field=NUM))
+    a = q.order_by().aggregate(q=Sum("qty"), r=Sum("reserved"), v=Sum("value"))
     return Table([NAME("المنتج", "Product"), SKU, BRANCH, PLACE, ON_HAND, Col("reserved", "qty", "محجوز لتحويل", "Held for a transfer"),
                   Col("cost", "money", "متوسط التكلفة", "Average cost", cost=True), VALUE],
                  Pages(q, lambda x: {"_key": x.product_id, "name": name(x.product.name_ar, x.product.name_en), "sku": x.product.sku, "branch": name(x.branch.name_ar, x.branch.name_en),
-                                     "place": place_name(x.warehouse), "on_hand": x.qty, "reserved": x.reserved, "cost": x.avg_cost, "value": x.qty * x.avg_cost}),
+                                     "place": place_name(x.warehouse), "on_hand": x.qty, "reserved": x.reserved, "cost": x.avg_cost, "value": x.value}),
                  {"on_hand": a["q"] or ZERO, "reserved": a["r"] or ZERO, "value": a["v"] or ZERO})
 
 
@@ -70,9 +70,9 @@ def stock_now(ctx, compare=""):
 def stock_value(ctx, compare=""):
     rows = []
     q = (levels(ctx).filter(qty__gt=0).order_by().values("product__category_id", "product__category__name_ar", "product__category__name_en")
-         .annotate(n=Count("product", distinct=True), q=Sum("qty"), v=Sum(F("qty") * F("avg_cost"), output_field=NUM),
+         .annotate(n=Count("product", distinct=True), q=Sum("qty"), v=Sum("value"),
                    s=Sum(F("qty") * F("product__sale_price"), filter=Q(product__kind="retail"), output_field=NUM),
-                   c=Sum(F("qty") * F("avg_cost"), filter=Q(product__kind="retail", product__sale_price__isnull=False), output_field=NUM)))
+                   c=Sum("value", filter=Q(product__kind="retail", product__sale_price__isnull=False), output_field=NUM)))
     for r in q:
         s = r["s"] or ZERO
         rows.append({"name": name(r["product__category__name_ar"], r["product__category__name_en"]) if r["product__category_id"] else ("بدون", "None"), "products": r["n"],

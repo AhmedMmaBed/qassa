@@ -64,15 +64,14 @@ def level(p, branch, wh=None):
 
 
 def ledger_ok():
-    """Stock at average cost = the inventory accounts, for the company and for every branch, and the platform's own book check agrees."""
-    for diff in check_books(Branch.objects.first().legal_entity):
-        assert diff["check"].startswith("INVENTORY_") and abs(D(diff["difference"])) < D("0.005"), diff      # fractions of a fils in the average
+    """The value of the shelves = the inventory accounts to the fils, for the company and for every branch, and the platform's own book check agrees."""
+    assert check_books(Branch.objects.first().legal_entity) == []
     from apps.accounting.models import AccountRoleMapping
     accs = AccountRoleMapping.objects.filter(role__in=["INVENTORY_RETAIL", "INVENTORY_SUPPLIES"]).values("account_id")
     for b in Branch.objects.all():
-        held = StockLevel.objects.filter(branch=b).aggregate(s=Sum(F("qty") * F("avg_cost")))["s"] or D("0")
+        held = StockLevel.objects.filter(branch=b).aggregate(s=Sum("value"))["s"] or D("0")
         x = JournalLine.objects.filter(account_id__in=accs, branch=b).aggregate(d=Sum("debit"), c=Sum("credit"))
-        assert abs(held - ((x["d"] or 0) - (x["c"] or 0))) < D("0.005"), b.name_en
+        assert held == (x["d"] or 0) - (x["c"] or 0), b.name_en
     for lv in StockLevel.objects.all():
         assert lv.qty == (StockMove.objects.filter(branch=lv.branch_id, warehouse=lv.warehouse_id, product=lv.product_id).aggregate(s=Sum("qty"))["s"] or 0)
         assert (lv.batches.aggregate(s=Sum("qty"))["s"] or 0) <= lv.qty

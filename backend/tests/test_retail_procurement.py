@@ -36,7 +36,7 @@ def supplier(name="Acme", **kw):
 
 def books_ok(t):
     from apps.tenancy.models import LegalEntity
-    assert [x for x in check_books(LegalEntity.objects.first()) if not x["check"].startswith("INVENTORY_")] == []
+    assert check_books(LegalEntity.objects.first()) == []
     ledger_ok()
 
 
@@ -352,3 +352,61 @@ def test_write_down_books_the_loss_now(shop):
     with pytest.raises(DatabaseError), transaction.atomic():
         p.value_changes.update(amount=1)
     books_ok(t)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_any_mix_of_retail_movements_keeps_the_account_equal_to_the_shelves(shop, seed):
+    """Two branches, a store room, transfers, bundles, returns both ways, freight, bills that differ and write-downs, at awkward costs."""
+    import random
+    t, owner, branch = shop
+    rnd, b2, wh = random.Random(seed), second_branch(t), Warehouse.objects.create(branch=branch, name="Store")
+    ps = [product(owner, f"p{i}", price="9.000", unit="kg") for i in range(3)]
+    kit = product(owner, "kit", "9.000", type="bundle", components=[{"component": ps[0], "qty": D("3")}, {"component": ps[1], "qty": D("0.333")}])
+    carrier, sold = supplier("Carrier"), []
+
+    def cost():
+        return str(D(rnd.randint(1, 2_000_000)) / 1_000_000)
+
+    notes = [grn(owner, branch, p, 24, cost()) for p in ps]
+
+    def attempt(f):
+        try:
+            with transaction.atomic():
+                return f()
+        except DomainError as e:
+            assert e.code in ("stock_insufficient", "return_too_much", "write_down_not_lower", "landed_nothing_to_carry", "receipt_all_returned"), e.code
+
+    for i in range(45):
+        p, act = rnd.choice(ps), rnd.choice(["get", "sell", "sell", "kit", "back", "move", "return", "freight", "bill", "down", "adjust"])
+        if act == "get":
+            notes.append(grn(owner, branch, p, rnd.choice(["1", "7", "24", "0.333"]), cost(), warehouse=rnd.choice([None, wh])))
+        elif act in ("sell", "kit"):
+            inv = attempt(lambda: sell(t, owner, branch, [{"product_id": (kit if act == "kit" else p).id, "qty": D(rnd.choice([1, 2, 3]))}]))
+            sold += [inv] if inv else []
+        elif act == "back" and sold:
+            inv = sold[-1]
+            ln = inv.lines.get()
+            if ln.credit_lines.count() < ln.qty:
+                sales.credit_note(inv, lines=[(ln.id, ln.unit_price, D(1))], reason="back", refund=None, user=owner)
+        elif act == "move":
+            def go():
+                a, b = rnd.choice([((branch, None), (b2, None)), ((branch, wh), (b2, None)), ((branch, wh), (branch, None)), ((b2, None), (branch, None))])
+                tr = transfers.request(from_branch=a[0], from_warehouse=a[1], to_branch=b[0], to_warehouse=b[1], lines=[transfers.LineIn(p.id, D(rnd.choice(["1", "0.250"])))], user=owner)
+                for f in (transfers.approve, transfers.send, transfers.receive):
+                    f(tr, user=owner)
+            attempt(go)
+        elif act == "return":
+            g = GoodsReceipt.objects.get(id=rnd.choice(notes).id)
+            attempt(lambda: payables.send_back(receipt=g, lines=[{"line_id": g.lines.get().id, "qty": "0.333"}], reason="bad", user=owner, warehouse=g.warehouse))
+        elif act == "freight":
+            attempt(lambda: payables.add_landed_cost(receipts=[rnd.choice(notes)], supplier_id=carrier.id, supplier_ref=f"F{i}", kind="freight", method="qty", amount=D(rnd.randint(1, 4000)) / 1000, user=owner))
+        elif act == "bill":
+            g = GoodsReceipt.objects.get(id=rnd.choice(notes).id)
+            if not hasattr(g, "bill"):
+                attempt(lambda: purchasing.record_bill(receipt=g, supplier_ref=f"B{i}", amount=max(g.total + D(rnd.randint(-900, 900)) / 1000, D(0)), user=owner, accept_difference=True, note="diff"))
+        elif act == "down":
+            attempt(lambda: purchasing.write_down(branch=branch, product_id=p.id, unit_value=cost(), reason="old", user=owner, warehouse=wh))
+        elif act == "adjust":
+            attempt(lambda: purchasing.adjust(branch=branch, product_id=p.id, qty_delta=rnd.choice(["-0.250", "2.5"]), reason="count", user=owner))
+        ledger_ok()
+    assert sold and all(x.value >= 0 and (x.qty or x.value == 0) for x in StockLevel.objects.all())

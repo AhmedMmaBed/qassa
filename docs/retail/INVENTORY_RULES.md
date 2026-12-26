@@ -15,7 +15,7 @@ How stock behaves once the stock features are on. A company without them (every 
 * Every change is a `StockMove`. No screen, import or API sets a quantity directly, and moves cannot be edited or deleted.
 * `available = on hand − reserved`. Only an approved transfer reserves.
 * Stock never goes below zero. The rule holds for sales, transfers, adjustments and counts, and is also a database constraint.
-* Valuation is the weighted average cost per product and place. Which batch is picked has no effect on it.
+* Valuation is the weighted average cost per product and place. Each place keeps its value to the fils (`StockLevel.value`), and every move changes it by exactly what is posted: see `docs/accounting/INVENTORY_COSTING.md`. Which batch is picked has no effect on it.
 
 ## Transfers
 `requested → approved → sent → done`, or `sent → review → done` when something is missing.

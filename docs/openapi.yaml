@@ -171,6 +171,41 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/assets/{id}/cancel:
+    post:
+      operationId: v1_accounting_assets_cancel_create
+      description: 'Take back a document entered by mistake: its entries are reversed
+        today and the document stays, marked cancelled.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/balance-sheet:
     get:
       operationId: v1_accounting_balance_sheet_retrieve
@@ -278,6 +313,39 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/deferred-revenue:
+    get:
+      operationId: v1_accounting_deferred_revenue_retrieve
+      description: 'Packages and deposits: opening, received, earned, refunded, closing,
+        compared with the documents.'
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/depreciation:
     post:
       operationId: v1_accounting_depreciation_create
@@ -363,6 +431,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpenseOut'
+          description: ''
+  /api/v1/accounting/expenses/{id}/cancel:
+    post:
+      operationId: v1_accounting_expenses_cancel_create
+      description: 'Take back a document entered by mistake: its entries are reversed
+        today and the document stays, marked cancelled.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/accounting/expenses/{id}/pay:
     post:
@@ -658,6 +761,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/PeriodStatus'
           description: ''
+  /api/v1/accounting/periods/{id}/checklist:
+    get:
+      operationId: v1_accounting_periods_checklist_retrieve
+      description: What stands in the way of closing this period, without closing
+        it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -783,6 +909,41 @@ paths:
       - cookieAuth: []
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/settlements/{id}/cancel:
+    post:
+      operationId: v1_accounting_settlements_cancel_create
+      description: 'Take back a document entered by mistake: its entries are reversed
+        today and the document stays, marked cancelled.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -1362,6 +1523,17 @@ paths:
         required: true
       tags:
       - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YearCloseIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/YearCloseIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/YearCloseIn'
       security:
       - cookieAuth: []
       responses:
@@ -12707,6 +12879,15 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    CancelIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 3
+      required:
+      - reason
     CardStepIn:
       type: object
       properties:
@@ -14889,6 +15070,15 @@ components:
         website:
           type: string
           writeOnly: true
+        source_page:
+          type: string
+          maxLength: 200
+        source_referrer:
+          type: string
+          maxLength: 100
+        source_campaign:
+          type: string
+          maxLength: 160
       required:
       - contact_name
       - phone
@@ -14927,6 +15117,15 @@ components:
         message:
           type: string
           readOnly: true
+        source_page:
+          type: string
+          readOnly: true
+        source_referrer:
+          type: string
+          readOnly: true
+        source_campaign:
+          type: string
+          readOnly: true
         status:
           $ref: '#/components/schemas/LeadStatusEnum'
         notes:
@@ -14947,6 +15146,9 @@ components:
       - phone
       - plan_code
       - salon_name
+      - source_campaign
+      - source_page
+      - source_referrer
     LeadStatusEnum:
       enum:
       - new
@@ -16433,6 +16635,15 @@ components:
           type: string
           readOnly: true
         message:
+          type: string
+          readOnly: true
+        source_page:
+          type: string
+          readOnly: true
+        source_referrer:
+          type: string
+          readOnly: true
+        source_campaign:
           type: string
           readOnly: true
         status:
@@ -20655,6 +20866,13 @@ components:
       required:
       - account_id
       - tag
+    YearCloseIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
     YearReopenIn:
       type: object
       properties:

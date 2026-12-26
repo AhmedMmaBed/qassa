@@ -178,7 +178,7 @@ def settlements(ctx, compare=""):
     from decimal import Decimal
 
     from apps.accounting.models import ClearingSettlement
-    from apps.accounting.services.finance import balance_of
+    from apps.accounting.services.finance import balance_of, cancelled
     from apps.accounting.services.posting import resolve_role
     from apps.finance.services import settlements as own
     from apps.pos.models import PaymentMethod
@@ -188,7 +188,7 @@ def settlements(ctx, compare=""):
     rows, waiting = [], defaultdict(lambda: ZERO)
     methods = {m.id: name(m.name_ar, m.name_en) for m in PaymentMethod.objects.all()}
     for e in LegalEntity.objects.all():
-        for s in ClearingSettlement.objects.filter(legal_entity=e, **span):
+        for s in ClearingSettlement.objects.filter(legal_entity=e, **span).exclude(id__in=cancelled("settlement", "settled")):
             rows.append((s, channels[s.channel]))
         for s in own.in_force(e).filter(**span):
             rows.append((s, methods[s.method_id]))

@@ -33,7 +33,7 @@
 - **صفحة جديدة:** ضيف الاسم في `config.ts` والمحتوى باللغتين في `content.ts`. الـ sitemap واللينكات بيتحدّثوا لوحدهم.
 - **شاشة جديدة في التطبيق:** ضيف أول جزء من مسارها في قايمة `deploy/nginx.conf.template`، والاختبار بيفشل لو اتنست.
 - **المدونة:** `BLOG_LIVE` في `config.ts` بيحط لينكاتها في الهيدر والفوتر والـ sitemap و `llms.txt`.
-- **مصدر الطلب من المدونة:** زرار المقال بيفتح `/?from=blog/<slug>#signup` (أو `/en?...`)، والفورم بيكتب اسم المقال في آخر الرسالة (`src/leadSource.ts`).
+- **مصدر الطلب:** الفورم بيبعت الصفحة (أو المقال، من `/?from=blog/<slug>#signup`) واسم الموقع اللي الزائر جه منه وعلامات `utm`. الكود في `src/leadSource.ts`، والعرض في لوحة المنصة ← طلبات التواصل. أي بيان جديد لازم يتكتب الأول في `public/legal/privacy.html`.
 - **الـ service worker:** بيحفظ للكاشير الصفحة اللي عليها `X-Qassa-Shell: 1` بس. ما تحطش الهيدر ده على صفحة عامة.
 - الاختبارات: `deploy/test_nginx.py` و `backend/tests/test_site_parts.py`.
 
@@ -83,10 +83,9 @@
 
 المصادر: [OpenAI](https://developers.openai.com/api/docs/bots) · [Anthropic](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler) · [Perplexity](https://docs.perplexity.ai/guides/bots) · [Google](https://developers.google.com/search/docs/appearance/ai-features) · [Cloudflare robots.txt](https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/) · [Cloudflare AI bots](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)
 
-## 6. القياس (اقتراح، مفيش حاجة اتركبت)
+## 6. القياس
 
 1. **Search Console:** مجاني ومن غير كود في الموقع.
-2. **مصدر كل طلب تواصل:** نحفظ مع الفورم الصفحة اللي اتبعت منها، واسم الموقع اللي جه منه الزائر، وعلامة الحملة (utm). يظهروا في شاشة الطلبات. من غير cookies، ومحتاج سطر في سياسة الخصوصية.
-3. **إحصائيات زوار:** Cloudflare Web Analytics أو Plausible، من غير إعلانات. محتاج موافقة المالك وتعديل السياسة قبل التشغيل.
-
-ملاحظة: سياسة الخصوصية الحالية مش بتذكر بيانات فورم التواصل (الاسم والجوال والصالون) ولا مدة حفظها. يُفضّل تتضاف.
+2. **مصدر كل طلب تواصل (شغال بموافقة المالك، 26 ديسمبر 2026):** بيظهر في طلبات التواصل. من غير cookies، ومكتوب في سياسة الخصوصية. "غير معروف أو مباشر" معناها إن الموقع السابق ما بعتش اسمه، وده بيحصل كتير من التطبيقات زي واتساب.
+   - عشان تعرف الإعلان جاب طلبات ولا لأ، استخدم رابط زي: `https://kuw1.com/barber-pos?utm_source=instagram&utm_campaign=ramadan`. ما تكتبش اسم أو رقم عميل في الرابط.
+3. **إحصائيات زوار (اقتراح، مش متركّب):** Cloudflare Web Analytics أو Plausible، من غير إعلانات. محتاج موافقة المالك وتعديل السياسة قبل التشغيل.

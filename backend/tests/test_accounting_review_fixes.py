@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from apps.accounting.models import Expense, FiscalPeriod, FiscalYear, JournalEntry
 from apps.accounting.services import finance
-from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
+from apps.accounting.services.posting import Line, post_entry, resolve_role
 from apps.catalog.models import ServicePrice
 from apps.core.errors import DomainError
 from apps.inventory.models import StockLevel, SupplierBill, SupplierPayment
@@ -94,7 +94,7 @@ def test_cash_expense_lowers_the_expected_cash(salon):
         wrong = expense(s, "2")
         expense(s, "1", on=date(timezone.localdate().year, 1, 1))   # paid long before this drawer was opened
         assert sales.expected_cash(drawer(s)) == D("13.000")
-        reverse_entry(JournalEntry.objects.get(source_type="expense", source_id=str(wrong.id)), on=timezone.localdate(), reason="typo", user=s["owner"])
+        finance.cancel_expense(wrong, reason="typo", user=s["owner"])
         assert sales.expected_cash(drawer(s)) == D("15.000")
         closed = sales.close_session(drawer(s), D("15"), s["owner"])
         assert closed.variance == 0
@@ -106,7 +106,7 @@ def test_a_reversed_accrued_expense_cannot_be_paid_and_leaves_the_profit(salon):
     s, today = salon, timezone.localdate()
     with tenant_context(s["t"].id):
         e = expense(s, "450", paid_from="accrued")
-        reverse_entry(JournalEntry.objects.get(source_type="expense", source_id=str(e.id)), on=today, reason="twice", user=s["owner"])
+        finance.cancel_expense(e, reason="twice", user=s["owner"])
         with pytest.raises(DomainError) as ei:
             finance.pay_accrued(e, paid_on=today, reference="T1", user=s["owner"])
         assert ei.value.code == "expense_reversed" and Expense.objects.get(id=e.id).paid_on is None
@@ -126,11 +126,12 @@ def test_depreciation_starts_in_the_month_of_purchase_and_reaches_the_full_cost(
 
 
 # ---------- year close ----------
-def test_a_reopened_year_is_not_shown_as_closed(salon):
+def test_a_reopened_year_is_not_shown_as_closed(salon, clock):
     s = salon
     with tenant_context(s["t"].id):
         expense(s, "10", paid_from="bank")
         fy = FiscalYear.objects.get()
+        clock(fy.end_date.year + 1, 1, 5, 12, 0)
         je = finance.close_year(fy, s["owner"])
     shown = lambda: owner(s).get(f"/api/v1/accounting/periods?legal_entity_id={s['entity'].id}").json()[0]["closing_entry"]  # noqa: E731
     assert shown() == je.number

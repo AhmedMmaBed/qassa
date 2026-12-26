@@ -11,6 +11,7 @@ from apps.accounting.coa_template import SALON_COA
 from apps.accounting.models import (DEBIT_NORMAL, Account, AccountRoleMapping, FiscalPeriod, FiscalYear,
                                     JournalEntry, JournalLine)
 from apps.audit.services.log import record as audit
+from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 
 ZERO = Decimal("0.000")
@@ -46,21 +47,30 @@ def create_fiscal_year(legal_entity, year: int) -> FiscalYear:
     return fy
 
 
-def close_period(period: FiscalPeriod, user, *, pending_checks=None) -> FiscalPeriod:
-    """Close a period. `pending_checks` lets later phases veto closing (unposted events, unreconciled cash…)."""
+def open_next_year(legal_entity, days_ahead=31) -> bool:
+    """Add the year after the last one on file when it is about to start (idempotent)."""
+    last = FiscalYear.objects.filter(legal_entity=legal_entity).order_by("-end_date").first()
+    if last is None or (last.end_date - accounting_date()).days >= days_ahead:
+        return False
+    with transaction.atomic():
+        create_fiscal_year(legal_entity, last.start_date.year + 1)
+    return True
+
+
+def close_period(period: FiscalPeriod, user, *, reason="", books=None) -> FiscalPeriod:
+    """Close a period after its checklist (services/closing.py), and keep the figures it was closed with."""
+    from apps.accounting.services import closing
     with transaction.atomic():
         p = FiscalPeriod.objects.select_for_update().get(pk=period.pk)
         if p.status == FiscalPeriod.Status.CLOSED:
             return p
-        if JournalEntry.objects.filter(period=p, status=JournalEntry.Status.DRAFT).exists():
-            raise DomainError("The period has draft entries", code="period_has_drafts")
-        for check in pending_checks or []:
-            problem = check(p)
-            if problem:
-                raise DomainError(problem, code="period_close_blocked")
+        findings = closing.checklist(p, books)
+        closing.require_closable(findings, reason)
         p.status, p.closed_at, p.closed_by = FiscalPeriod.Status.CLOSED, timezone.now(), user
         p.save(update_fields=["status", "closed_at", "closed_by"])
-        audit("period.closed", tenant_id=p.tenant_id, actor=user, obj=p)
+        closing.closing_report(p, findings, reason, user)
+        audit("period.closed", tenant_id=p.tenant_id, actor=user, obj=p, reason=reason.strip(),
+              data={"accepted": [f["code"] for f in findings if f["level"] == closing.REASON]})
         return p
 
 

@@ -835,8 +835,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
                     if ln.kind == "product" and ln.product.stocked else [])
             for product_id, per_unit, unit, track in back if restock else ():
                 qty = (restock * per_unit).quantize(Decimal("0.001"), ROUND_HALF_UP)
-                came_back += stock.receive(branch_id=inv.branch_id, product_id=product_id, qty=qty, unit_cost=unit,
-                              kind="return", source=("pos.credit_note", cn.id), user=user, reason=reason,
+                came_back += stock.take_back(invoice=inv, product_id=product_id, qty=qty, unit_cost=unit, source=("pos.credit_note", cn.id), user=user, reason=reason,
                               batches=tracked.batches_back(track.get("batches"), before * per_unit, qty),
                               serials=tracked.serials_back(track.get("serials"), ln, qty, serials)).value
             if ln.kind == "package":

@@ -69,5 +69,5 @@ def cancel(s, *, reason, user) -> None:
         raise DomainError(code="reason_required")
     je = JournalEntry.objects.get(source_type=SOURCE, source_id=str(s.id), event_type="settled")
     with transaction.atomic():
-        reverse_entry(je, on=max(accounting_date(), s.settled_on), user=user, reason=reason.strip())
+        reverse_entry(je, on=max(accounting_date(), s.settled_on), user=user, reason=reason.strip(), by_source=True)
         audit("finance.method_settlement_cancelled", tenant_id=s.tenant_id, actor=user, obj=s, reason=reason.strip())

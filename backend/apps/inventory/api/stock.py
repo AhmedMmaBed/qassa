@@ -292,9 +292,9 @@ class StockView(TenantAPIView):
             {"id": x.id, "product_id": x.product_id, "sku": x.product.sku, "name_ar": x.product.name_ar, "name_en": x.product.name_en,
              "branch_id": x.branch_id, "branch_name": x.branch.name_ar, "branch_name_en": x.branch.name_en, "warehouse_id": x.warehouse_id, "place": x.warehouse.name if x.warehouse_id else "",
              "kind": x.warehouse.kind if x.warehouse_id else "floor", "qty": qty_text(x.qty), "reserved": qty_text(x.reserved), "available": qty_text(x.available),
-             "track_batch": x.product.track_batch, "track_serial": x.product.track_serial, **({"value": str(money(x.qty * x.avg_cost))} if cost else {})} for x in rows])
+             "track_batch": x.product.track_batch, "track_serial": x.product.track_serial, **({"value": str(x.value)} if cost else {})} for x in rows])
         if cost:
-            out["value"] = str(money(StockLevel.objects.filter(id__in=qs.values("id")).aggregate(s=Sum(F("qty") * F("avg_cost")))["s"] or 0))
+            out["value"] = str(money(StockLevel.objects.filter(id__in=qs.values("id")).aggregate(s=Sum("value"))["s"] or 0))
         return Response(out)
 
 

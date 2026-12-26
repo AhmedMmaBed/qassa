@@ -1,7 +1,10 @@
 """Stock movements at weighted-average cost. All writes lock the level row: one product in one place.
 
 A place is a branch's shop floor (no warehouse) or one of its warehouses. Batches and serial numbers say which pieces moved;
-they never change the value, which is always the average cost of the place."""
+they never change the value, which is always the average cost of the place.
+
+A level keeps its value in fils next to its average cost. Every move changes it by exactly the amount that is posted, so the
+stock account always equals the shelves. Rounding is settled by the next piece that leaves, and the last one takes all that is left."""
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -35,8 +38,10 @@ def lock_levels(product_ids, *places) -> None:
          .values_list("id", flat=True))
 
 
-def worth(qty, avg_cost) -> Decimal:
-    return money(qty * avg_cost)
+def _worth(lvl, value) -> None:
+    lvl.value = value
+    lvl.avg_cost = (value / lvl.qty).quantize(COST_Q, ROUND_HALF_UP)
+    lvl.save(update_fields=["qty", "avg_cost", "value"])
 
 
 def tracking(product_id) -> dict:
@@ -59,30 +64,40 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
             warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None) -> StockMove:
     """Stock in at a cost; the average cost is re-weighted. batches: [{batch | number, expires_on, made_on, supplier_ref, qty}];
     serials: Serial rows coming back, or texts / {serial, serial2} for new ones.
-    value: the exact amount paid, when qty × unit_cost would round to something else."""
+    value: the exact amount, when it is not qty × unit_cost rounded."""
     qty, unit_cost = Decimal(qty), Decimal(unit_cost)
-    if qty <= 0 or unit_cost < 0:
+    value = money(qty * unit_cost if value is None else value)
+    if qty <= 0 or unit_cost < 0 or value < 0:
         raise DomainError(code="stock_qty_invalid")
     with transaction.atomic():
         lvl = _level(branch_id, product_id, warehouse_id)
-        track, before = tracking(product_id), worth(lvl.qty, lvl.avg_cost)
-        new_qty = lvl.qty + qty
-        paid = qty * unit_cost if value is None else Decimal(value)
-        lvl.avg_cost = ((lvl.qty * lvl.avg_cost + paid) / new_qty).quantize(COST_Q, ROUND_HALF_UP)
-        lvl.qty = new_qty
-        lvl.save(update_fields=["qty", "avg_cost"])
+        track = tracking(product_id)
+        lvl.qty += qty
+        _worth(lvl, lvl.value + value)
         got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
         items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
-        # goods coming back are worth what they add to the place, so many small returns never drift away from the ledger
-        added = worth(lvl.qty, lvl.avg_cost) - before if kind == Kind.RETURN else money(paid)
-        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=added, source=source, user=user, reason=reason,
+        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=value, source=source, user=user, reason=reason,
                       batches=got, serials=items)
 
 
+def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", batches=None, serials=None) -> StockMove:
+    """Sold pieces back on the shelf at the cost they left with: several partial returns add up to exactly the cost of the sale."""
+    from apps.pos.models import CreditNote
+    mine = StockMove.objects.filter(product_id=product_id, branch_id=invoice.branch_id)
+    sold = mine.filter(kind=Kind.SALE, source_type="pos.invoice", source_id=str(invoice.id)).aggregate(q=Sum("qty"), v=Sum("value"))
+    notes = [str(pk) for pk in CreditNote.objects.filter(invoice=invoice).values_list("pk", flat=True)]
+    back = mine.filter(kind=Kind.RETURN, source_type="pos.credit_note", source_id__in=notes).aggregate(q=Sum("qty"), v=Sum("value"))
+    value = None
+    if sold["q"]:
+        so_far = min((back["q"] or ZERO) + qty, -sold["q"])      # parts of a bundle are rounded: never more than what left
+        value = max(money(sold["v"] * so_far / sold["q"]) - (back["v"] or ZERO), ZERO)
+    return receive(branch_id=invoice.branch_id, product_id=product_id, qty=qty, unit_cost=unit_cost, kind=Kind.RETURN, source=source,
+                   user=user, reason=reason, batches=batches, serials=serials, value=value)
+
+
 def revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
-    """The pieces stay and their value changes. The caller holds the level's lock and posts the entry."""
-    lvl.avg_cost = max((lvl.qty * lvl.avg_cost + amount) / lvl.qty, ZERO).quantize(COST_Q, ROUND_HALF_UP)
-    lvl.save(update_fields=["avg_cost"])
+    """The pieces stay and their value changes. The caller holds the level's lock, posts the entry, and takes no more than there is."""
+    _worth(lvl, lvl.value + amount)
     StockValueChange.objects.create(branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id, product_id=lvl.product_id, kind=kind, amount=amount,
                                     source=source, reason=reason, created_by=user)
 
@@ -104,11 +119,12 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
                               details={"product": product_id, "name": track["name_ar"], "available": str(lvl.available)})
         taken = _batches_out(lvl, track, qty, batches, selling=kind == Kind.SALE) if track["track_batch"] else []
         items = _serials_out(lvl, track, qty, serials, kind) if track["track_serial"] else []
-        before = worth(lvl.qty, lvl.avg_cost)
         lvl.qty -= qty
-        lvl.save(update_fields=["qty", "reserved"])
-        # what the place is worth less, not qty × cost rounded alone: 24 single sales of 0.0125 are 0.300, not 0.312
-        return _write(lvl, kind=kind, qty=-qty, unit_cost=lvl.avg_cost, value=worth(lvl.qty, lvl.avg_cost) - before, source=source, user=user, reason=reason,
+        # the shelf goes down to what is left at the average cost, and the move takes the difference: nothing is lost in rounding
+        left = min(money(lvl.qty * lvl.avg_cost), lvl.value) if lvl.qty else ZERO
+        out, lvl.value = lvl.value - left, left
+        lvl.save(update_fields=["qty", "reserved", "value"])
+        return _write(lvl, kind=kind, qty=-qty, unit_cost=lvl.avg_cost, value=-out, source=source, user=user, reason=reason,
                       batches=taken, serials=items)
 
 
@@ -121,7 +137,7 @@ def move(*, product_id, qty, src, dst, source, user, reason="", batches=None, se
             _level(branch_id, product_id, wh)
         out = issue(branch_id=src[0], warehouse_id=src[1], product_id=product_id, qty=qty, kind=Kind.TRANSFER, source=source, user=user, reason=reason,
                     batches=batches, serials=serials, release=release)
-        back = receive(branch_id=dst[0], warehouse_id=dst[1], product_id=product_id, qty=qty, unit_cost=out.unit_cost, kind=Kind.TRANSFER, source=source,
+        back = receive(branch_id=dst[0], warehouse_id=dst[1], product_id=product_id, qty=qty, unit_cost=out.unit_cost, value=-out.value, kind=Kind.TRANSFER, source=source,
                        user=user, reason=reason, batches=[{"batch": b, "qty": q} for b, q in out.took_batches], serials=out.took_serials)
         return out, back
 

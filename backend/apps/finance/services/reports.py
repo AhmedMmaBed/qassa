@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from django.db import connection
-from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import F, Q, Sum
 
 from apps.accounting.models import DEBIT_NORMAL, Account, AccountRoleMapping, JournalEntry, JournalLine
 from apps.accounting.services.finance import balance_of
@@ -83,7 +83,7 @@ def cost_check(entity, branch_ids=None, limit=200) -> dict:
     levels = StockLevel.objects.filter(branch__legal_entity=entity, qty__gt=0)
     if branch_ids is not None:
         levels = levels.filter(branch_id__in=branch_ids)
-    value = levels.aggregate(v=Sum(ExpressionWrapper(F("qty") * F("avg_cost"), output_field=DecimalField(max_digits=30, decimal_places=9))))["v"] or ZERO
+    value = levels.aggregate(v=Sum("value"))["v"] or ZERO
     # one statement, because a large shop has hundreds of thousands of levels: the ORM would look the last cost up again in every condition
     with connection.cursor() as cur:
         cur.execute("""

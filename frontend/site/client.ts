@@ -1,9 +1,9 @@
 /** The little the marketing pages do in the browser: the contact form, picking a plan, the no-show calculator and
- *  remembering the language for the sign-in page. No tracking. Everything else works without it. */
+ *  remembering the language for the sign-in page and, in this tab only, how the visit began (src/leadSource.ts). No tracking. Everything else works without it. */
 import '../src/styles/design.css'
 import '../src/styles/site.css'
 import './site.css'
-import { withLeadSource } from '../src/leadSource'
+import { leadSource, mergeVisit, readVisit, type Visit } from '../src/leadSource'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null
 
@@ -18,13 +18,19 @@ document.addEventListener('click', (e) => {
   }
 })
 
+let visit = readVisit(location.search, document.referrer, location.hostname)
+try {
+  visit = mergeVisit(JSON.parse(sessionStorage.getItem('qassa.visit') ?? 'null') as Visit | null, visit)
+  sessionStorage.setItem('qassa.visit', JSON.stringify(visit))
+} catch { /* private mode: this page only */ }
+
 const form = $<HTMLFormElement>('lead'), sent = $('sent'), error = $('lead-error')
 if (form && sent && error) form.addEventListener('submit', async (e) => {
   e.preventDefault()
   const button = form.querySelector('button')!
   const data = Object.fromEntries(new FormData(form)) as Record<string, unknown>
   data.branches = Number(data.branches) || 1
-  data.message = withLeadSource(String(data.message ?? ''), location.search)   // which article the visitor came from
+  Object.assign(data, leadSource(visit, location.pathname))
   button.disabled = true
   error.hidden = true
   let code = 'network'

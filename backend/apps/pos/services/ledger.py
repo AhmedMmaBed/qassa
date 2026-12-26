@@ -42,8 +42,7 @@ def post_invoice(inv, lines, user):
 
 
 def post_cogs(inv, cost, user):
-    """Products sold: Dr COGS_PRODUCTS / Cr INVENTORY_RETAIL at what the stock moves took out of stock (§6.2 ex. 2)."""
-    cost = money(cost)
+    """Products sold: Dr COGS_PRODUCTS / Cr INVENTORY_RETAIL at the value of the stock moves (§6.2 ex. 2)."""
     if cost <= 0:
         return None
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=inv_date(inv), user=user, kind="auto",
@@ -117,9 +116,9 @@ def post_payment(p, inv, user, on=None):
                       event_type="payment.received" if p.direction == "in" else "refund.paid", memo=desc, lines=lines)
 
 
-def post_credit_note(cn, inv, cn_lines, user, restock=Decimal("0")):
+def post_credit_note(cn, inv, cn_lines, user, restock):
     """Dr SALES_RETURNS (or the package liability for an unused package) / Cr AR_CUSTOMERS; products put back on the
-    shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at their original cost (§6.2 ex. 7). restock: the value of their stock moves."""
+    shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at the cost they left with (restock, from the stock moves; §6.2 ex. 7)."""
     debits = _by_role([*(({"package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}.get(c.invoice_line.kind, "SALES_RETURNS"), c.amount - c.tax) for c in cn_lines),
                        *(("TAX_OUTPUT", c.tax) for c in cn_lines)])
     entry = post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",

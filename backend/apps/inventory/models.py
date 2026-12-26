@@ -310,7 +310,8 @@ class StockLevel(TenantScopedModel):
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="levels")
     qty = models.DecimalField(**QTY, default=0)
     reserved = models.DecimalField(**QTY, default=0)     # promised to a transfer: still here, not for sale
-    avg_cost = models.DecimalField(**COST, default=0)
+    avg_cost = models.DecimalField(**COST, default=0)     # what one piece costs when it leaves
+    value = models.DecimalField(**MONEY, default=0, db_default=0)   # what the shelf is worth in the ledger, to the fils
 
     @property
     def available(self):
@@ -321,6 +322,7 @@ class StockLevel(TenantScopedModel):
             models.UniqueConstraint(fields=["branch", "product", "warehouse"], name="uniq_stock_level", nulls_distinct=False),
             models.CheckConstraint(condition=Q(qty__gte=0), name="stock_not_negative"),
             models.CheckConstraint(condition=Q(reserved__gte=0) & Q(reserved__lte=F("qty")), name="stock_reserved_valid"),
+            models.CheckConstraint(condition=Q(value__gte=0) & (Q(qty__gt=0) | Q(value=0)), name="stock_empty_is_worth_nothing"),
         ]
 
 
@@ -342,7 +344,7 @@ class StockMove(TenantScopedModel):
     kind = models.CharField(max_length=8, choices=Kind.choices)
     qty = models.DecimalField(**QTY)              # + in, − out
     unit_cost = models.DecimalField(**COST)
-    value = models.DecimalField(**MONEY)          # qty × unit_cost, signed
+    value = models.DecimalField(**MONEY)          # signed; the exact amount posted, so value and not qty × unit_cost is what adds up
     source_type = models.CharField(max_length=40, blank=True)
     source_id = models.CharField(max_length=40, blank=True)
     reason = models.CharField(max_length=200, blank=True)

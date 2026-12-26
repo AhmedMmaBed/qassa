@@ -142,7 +142,7 @@ def _still_in_stock(receipt, line, qty, value, move) -> Decimal:
     since = StockMove.objects.filter(branch_id=move.branch_id, warehouse_id=move.warehouse_id, product_id=line.product_id, id__lt=move.id,
                                      id__gt=StockMove.objects.filter(source_type="inventory.grn", source_id=str(receipt.id)).order_by("id").values("id")[:1])
     sold = max(-_sum(since.exclude(kind__in=("receipt", "transfer", "supplier")), "qty"), ZERO)
-    return money(min(wrong * lvl.qty / (lvl.qty + sold), stock.worth(lvl.qty, lvl.avg_cost)))
+    return money(min(wrong * lvl.qty / (lvl.qty + sold), lvl.value))
 
 
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:

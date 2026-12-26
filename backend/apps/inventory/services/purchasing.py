@@ -136,6 +136,7 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     those already sold or used. Returns {line, to_stock: [(level, amount)], to_cost}."""
     lines = [ln for ln in receipt.lines.select_related("product") if ln.id in shares]
     gone, places = returned_qty(lines), _places(receipt, {ln.product_id for ln in lines})
+    worth = {lvl.id: lvl.value for rows in places.values() for lvl, _ in rows}
     out = []
     for ln in lines:
         share, qty = money(shares[ln.id]), ln.qty - gone.get(ln.id, Decimal("0"))
@@ -148,9 +149,9 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
             place[1] -= n
             need -= n
             v = money(share * n / qty)
-            if v < 0:                                # never push the average below zero
-                v = max(v, -money(lvl.qty * lvl.avg_cost))
+            v = max(v, -worth[lvl.id])               # a discount never takes a shelf below nothing
             if v:
+                worth[lvl.id] += v
                 parts.append((lvl, v))
                 left -= v
         out.append({"line": ln, "to_stock": parts, "to_cost": money(left)})
@@ -420,7 +421,7 @@ def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) 
     from apps.inventory.models import StockLevel
     with transaction.atomic():
         lvl = StockLevel.objects.select_for_update(of=("self",)).select_related("product").filter(branch=branch, product_id=product_id, warehouse=warehouse).first()
-        loss = money(stock.worth(lvl.qty, lvl.avg_cost) - stock.worth(lvl.qty, Decimal(unit_value))) if lvl and lvl.qty > 0 else Decimal("0")
+        loss = lvl.value - money(lvl.qty * Decimal(unit_value)) if lvl and lvl.qty > 0 else Decimal("0")
         if Decimal(unit_value) < 0 or loss <= 0:
             raise DomainError(code="write_down_not_lower")
         stock.revalue(lvl, -loss, kind="writedown", user=user, reason=reason.strip())

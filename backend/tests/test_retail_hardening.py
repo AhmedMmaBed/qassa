@@ -197,7 +197,7 @@ def test_many_small_sales_do_not_drift_from_the_ledger(shop):
     for inv in sold[:5]:
         sales.credit_note(inv, lines=[(inv.lines.get().id, D("0.025"), 1)], reason="r", refund=None, user=owner)
     lv = level(p, b)
-    assert not check_books(b.legal_entity) and abs(lv.qty * lv.avg_cost - balance("INVENTORY_RETAIL")) < D("0.001")
+    assert not check_books(b.legal_entity) and lv.value == balance("INVENTORY_RETAIL")
     assert -sum(StockMove.objects.filter(product=p, kind="sale").values_list("value", flat=True)) == D("0.112")      # not 9 × 0.013
 
 

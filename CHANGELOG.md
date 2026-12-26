@@ -24,12 +24,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The home page is plain HTML (Arabic at `/`, English at `/en`) with five landing pages; prices, trial length and contact details still come from the platform console, within a minute.
 - Titles, descriptions, canonical and hreflang links, share images, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`.
 ### Changed
+- Sign-in: wrong passwords are also counted per account; after 20 within a quarter of an hour that account waits for the next one.
 - Wrong addresses on the platform host return a real 404; sign-in and back-office pages are marked noindex.
 - Signed-out visitors on a back-office address see the sign-in page (it was the marketing page).
 - The offline till's saved page can no longer be replaced by a public page.
 ### Added — public blog
 - `/blog` (Arabic) and `/blog/en` (English) on the platform address: plain HTML built from `content/blog`, with RSS and `sitemap-blog.xml`. How to write: `docs/website/BLOG.md`.
-- A contact request that started from an article names it in the message.
+- Contact requests show where they came from: the page or article, the site before it and the campaign (`utm_*`). No cookies; the privacy policy and the form say so.
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
@@ -40,6 +41,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — reports for any dates
 - Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
+- The stock account now equals the value of the shelves to the fils, and a finished product leaves nothing in it. Returned products go back at exactly the cost they left with.
+- A year can no longer be closed before its last day (it stopped all sales). The next year opens by itself a month ahead.
+- An entry made by an invoice, payment or other document can no longer be reversed from the journal screen. Expenses, assets and KNET/gateway settlements entered by mistake are cancelled on their own screen.
+- Closing a month or a year shows a checklist first: some findings block it, others need a written reason. The month's figures are frozen with it.
+- New report: deferred revenue (packages and booking deposits still owed), compared with the documents.
 - The program link copied an API address; the reviews table showed a raw text key; the menu lit up two items at once.
 - A return refuses the same invoice line twice. `check_books` lists returns above their line.
 - Changing a product's price needs the price permission; purchase documents and what is owed to suppliers are no longer open to everyone who sees stock.

@@ -231,5 +231,5 @@ def cancel_filing(filing, *, reason, user) -> None:
         je = JournalEntry.objects.filter(source_type=FILING, source_id=str(f.id), event_type="filed").first()
         if je is None:
             raise DomainError(code="tax_filing_final")
-        reverse_entry(je, on=f.date_to, user=user, reason=reason.strip())
+        reverse_entry(je, on=f.date_to, user=user, reason=reason.strip(), by_source=True)
         audit("tax.filing_cancelled", tenant_id=f.tenant_id, actor=user, obj=f, reason=reason.strip())

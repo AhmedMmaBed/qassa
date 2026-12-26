@@ -47,7 +47,8 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 * Count differences are part of the cost of sales, whether or not they have an account of their own.
 * A settlement cannot be dated before the sales it settles.
 * An expired gift card stays owed. Its last day can be moved later, never earlier.
-* Average cost is kept to six decimals and only the entry is rounded, so many small sales do not drift from the ledger.
+* Each place keeps the value of its goods to the fils beside the average cost, so the stock accounts equal the shelves exactly. The last piece takes what is left.
+* An own payment method's settlement and a tax return are cancelled on their own screen; their entries cannot be reversed from the journal.
 
 ## Sales tax
 Off for everyone: it needs the `tax` feature **and** a registration of the legal entity. Kuwait has no VAT at present.
