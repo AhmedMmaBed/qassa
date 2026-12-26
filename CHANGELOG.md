@@ -20,6 +20,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.
+### Added — what an accountant can check
+- An accountant reads the cash drawer and its shift reports, and a new screen of supplier debts with their unpaid bills. Reading only.
+### Changed
+- Commissions, tips and supplier debts follow the member's branches, like the staff list.
 ### Added — reports for any dates
 - Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
