@@ -63,6 +63,7 @@ main{flex:1;width:100%;padding-block:28px 56px}
 .toc .l3{padding-inline-start:16px}
 @media (min-width:1001px){.cols:has(.toc){grid-template-columns:280px minmax(0,1fr);gap:48px}.toc{position:sticky;top:92px;max-height:calc(100vh - 112px);overflow:auto}}
 
+main{overflow-x:clip} /* Arabic letter tails can reach a pixel or two past the line */
 .body{max-width:720px;font-size:17px;line-height:1.95;overflow-wrap:break-word}
 .body>:first-child{margin-top:0}
 .body p,.body ul,.body ol{margin:0 0 18px}
