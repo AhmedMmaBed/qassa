@@ -51,10 +51,11 @@ def _salon_receipt() -> dict:
     """Salon settings the offline till needs: how staff is picked, and whether the receipt names them."""
     from apps.tenancy.models import SalonSettings
     from apps.tenancy.context import get_tenant_id
+    from apps.pos.services.sales import cash_limit
     from apps.tenancy.services.training import in_training
     s = SalonSettings.objects.first()
     return {"training": in_training(get_tenant_id()), "staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True,
-            "knet_reference": s.knet_reference if s else True,
+            "knet_reference": s.knet_reference if s else True, "cash_limit": str(cash_limit()),
             **({k: getattr(s, k) for k in ("receipt_header_ar", "receipt_header_en", "receipt_footer_ar", "receipt_footer_en",
                                            "commercial_registration", "show_customer_on_receipt", "show_payments_on_receipt")} if s else {})}
 
