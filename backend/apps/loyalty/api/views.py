@@ -1,3 +1,4 @@
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
@@ -6,7 +7,7 @@ from rest_framework.response import Response
 from apps.core.errors import DomainError
 from apps.customers.models import Customer
 from apps.loyalty.models import Coupon, CustomerPackage, LoyaltySettings, PackagePlan, PointsEntry
-from apps.loyalty.services import points
+from apps.loyalty.services import engine, points
 from apps.tenancy.api.base import TenantAPIView
 
 
@@ -67,7 +68,7 @@ class CustomerWalletView(TenantAPIView):
 class SettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = LoyaltySettings
-        fields = ["enabled", "points_per_kd", "point_value", "min_redeem", "tiers", "welcome_points", "birthday_points", "expiry_months"]
+        fields = ["enabled", "rewards_enabled", "points_per_kd", "point_value", "min_redeem", "tiers", "welcome_points", "birthday_points", "expiry_months"]
 
     def validate_tiers(self, v):
         if not isinstance(v, list) or len(v) > 6:
@@ -102,7 +103,10 @@ class LoyaltySettingsView(TenantAPIView):
         obj = LoyaltySettings.objects.first() or LoyaltySettings()
         s = SettingsSerializer(obj, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
-        return Response(SettingsSerializer(s.save()).data)
+        with transaction.atomic():
+            obj = s.save()
+            engine.check_one_points_system(settings=obj)
+        return Response(SettingsSerializer(obj).data)
 
 
 class CouponSerializer(serializers.ModelSerializer):

@@ -29,11 +29,13 @@ import { api, type Appointment } from './api/client'
 import Services from './pages/Services'
 import Staff from './pages/Staff'
 import Subscription from './pages/Subscription'
+import Payables from './pages/Payables'
 import TrialBalance from './pages/TrialBalance'
 import WhatsApp from './pages/WhatsApp'
 import Inventory from './pages/Inventory'
 import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
+import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
 import Users from './pages/Users'
@@ -58,6 +60,8 @@ function Shell({ biz, plat, title, sub, groups, children }: {
   const nav = useNavigate()
   const loc = useLocation()
   const [open, setOpen] = useState(false)
+  // the longest match, so /loyalty/programs does not light up /loyalty as well
+  const current = groups.flatMap(([, items]) => items.map((x) => x.path)).filter((p) => loc.pathname.startsWith(p)).sort((a, b) => b.length - a.length)[0]
   useBizTheme(biz)
   const { company, branch, setCompany } = useBranch()
   const ownerInBranch = !!membership?.all_branches && !membership.support && !company && !!branch
@@ -71,7 +75,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
           const vis = items.filter((x) => x.show)
           return vis.length ? <div key={g}>
             <div className="grp">{g}</div>
-            {vis.map((x) => <button key={x.path} className={loc.pathname.startsWith(x.path) ? 'on' : ''}
+            {vis.map((x) => <button key={x.path} className={x.path === current ? 'on' : ''}
               onClick={() => { nav(x.path); setOpen(false) }}><Icon name={x.icon} /><span>{x.label}</span>{!!x.badge && <span className="badge">{x.badge}</span>}</button>)}
           </div> : null
         })}
@@ -167,6 +171,8 @@ export default function App() {
   if (here() === '/set-password') return <SetPassword />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
+  if (here().startsWith('/loyalty/join/')) return <LoyaltyJoin />
+  if (here().startsWith('/loyalty/card/')) return <LoyaltyCard />
   if (!me) return <Login />   // the public site is plain HTML served by nginx (frontend/site)
 
   if (me.is_platform_staff && !membership?.support) {
@@ -213,13 +219,14 @@ function TenantApp() {
   const waiting = (appts.data ?? []).filter((a) => a.status === 'booked' || a.status === 'arrived' || a.status === 'in_service').length
   // the bank, the KNET clearing account and manual entries belong to the whole company: the server refuses them to a member of some branches
   const wholeCompany = !!membership.all_branches
-  const canCash = can('cash.session.open') || can('cash.variance.approve')
+  const canCash = can('cash.session.open') || can('cash.variance.approve') || can('accounting.journal.post')
   const acc = (all: boolean): NavItem[] => [
     { path: '/accounting/statements', label: t('nav.statements'), icon: 'chart', show: can('accounting.view') && all },
     { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
     { path: '/accounting/assets', label: t('nav.assets'), icon: 'box', show: can('accounting.view') },
     { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') && wholeCompany },
     { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
+    { path: '/accounting/payables', label: t('nav.payables'), icon: 'truck', show: can('accounting.journal.post') && can('report.view.cost_profit') },
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
@@ -319,6 +326,7 @@ function TenantApp() {
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/subscription" element={<Subscription />} />
         <Route path="/accounting/journal" element={<JournalEntry />} />
+        <Route path="/accounting/payables" element={<Payables />} />
         <Route path="/accounting/trial-balance" element={<TrialBalance />} />
         <Route path="/accounting/xbrl" element={<XbrlReport />} />
         <Route path="/accounting/statements" element={<Statements />} />

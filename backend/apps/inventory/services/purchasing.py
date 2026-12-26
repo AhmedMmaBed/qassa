@@ -126,15 +126,17 @@ def bill_balance(bill) -> Decimal:
     return money(bill.amount - (bill.payments.aggregate(s=Sum("amount"))["s"] or 0))
 
 
-def payables(as_of=None) -> dict:
+def payables(as_of=None, branch_ids=None) -> dict:
     """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open
     bill is. A bill's age is measured from its due_date (or its bill_date when no due date is set) relative
-    to `as_of` (today by default). Tenant-scoped through the default managers."""
+    to `as_of` (today by default). Tenant-scoped through the default managers; `branch_ids` limits it to goods those branches received."""
     from collections import defaultdict
     today = as_of or business_date()
     paid = dict(SupplierPayment.objects.values_list("bill_id").annotate(s=Sum("amount")).values_list("bill_id", "s"))
     bills = (SupplierBill.objects.select_related("receipt__supplier")
              .order_by("receipt__supplier__name", "bill_date"))
+    if branch_ids is not None:
+        bills = bills.filter(receipt__branch_id__in=branch_ids)
     BUCKETS = ("not_due", "d0_30", "d31_60", "d61_90", "d90_plus")
     by_sup = {}
     totals = {b: Decimal("0") for b in BUCKETS}
