@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — rewards programs, from the switch to the customer's card
+- The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
+- Customers join from their phone with a WhatsApp code and get a web card with their balance.
+- Members: search, add, stamp, give the reward, correct a balance, by permission.
+- A sale never earns points twice: the salon's own points and a points program cannot run together.
 ### Added — cash limit per sale
 - Platform settings: the largest sale that may be paid in cash (KWD 10 for salons in Kuwait). A sale above it takes no cash, not even part of it, at checkout or later. Off (0) until it is set; update the tills first, older ones show only a general error.
 - A sale made without internet is kept and goes to the offline receipts for review.
@@ -27,6 +32,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — reports for any dates
 - Reports: yesterday, last month, or any dates up to a year; a period over 31 days is charted by month (the chart used to drop the earlier days).
 ### Fixed
+- The program link copied an API address; the reviews table showed a raw text key; the menu lit up two items at once.
 - A return refuses the same invoice line twice. `check_books` lists returns above their line.
 - Changing a product's price needs the price permission; purchase documents and what is owed to suppliers are no longer open to everyone who sees stock.
 - A small coupon over many lines no longer gives a line a negative share; points, commissions and stock value on partial returns add up exactly.

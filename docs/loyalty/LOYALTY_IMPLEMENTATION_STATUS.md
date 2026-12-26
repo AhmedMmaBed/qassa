@@ -21,13 +21,17 @@ Verification: backend **265 passing** (6 new), `makemigrations --check` clean, O
 |---|---|---|
 | Programs API (list/create/update/**publish**) | ✅ | `apps/loyalty/api/rewards.py`, `GET/POST /api/v1/loyalty/programs`, `/programs/{id}`, `/programs/{id}/publish` |
 | Membership management (list/enrol/detail) | ✅ | `/api/v1/loyalty/memberships[/{id}]`; reuses an existing customer by phone, dup-safe |
-| Public enrollment (restricted schema) | ✅ | `GET /api/v1/public/loyalty/{merchant}/{program}` (preview, no PII), `POST …/join` (accept-terms, no data leak) |
+| Public enrollment (restricted schema) | ✅ | `GET /api/v1/public/loyalty/{merchant}/{program}` (preview, no PII), `POST …/code` (WhatsApp code), `POST …/join` (code + accept-terms, no data leak) |
 | Web wallet card (no wallet creds needed) | ✅ | `GET /api/v1/public/loyalty/card/{token}` — card state only, opaque token, no PII |
 | Feature-flag gating + rate-limited public endpoints | ✅ | `_require_flag`, `ScopedRateThrottle` |
 | Tests | ✅ | `tests/test_loyalty_api.py` (4): create/publish/enrol + dedupe, public enrol + web card + 404s, flag-off hides public |
 | Dashboard UI (programs page: list/create/publish + copy enrolment link) | ✅ | `frontend/src/pages/LoyaltyPrograms.tsx`, nav + route in `App.tsx` |
+| Switch per salon | ✅ | `rewards_enabled` in `/api/v1/loyalty/settings` (`marketing.manage`), off state in the page |
+| Customer pages: join + web card | ✅ | `/loyalty/join/<salon>/<program>`, `/loyalty/card/<token>` (`LoyaltyPublic.tsx`). Needs the salon's WhatsApp connected; otherwise staff add the member |
+| Members screen (search, add, stamp, give reward, correct) | ✅ | `LoyaltyPrograms.tsx` |
+| One points system per sale | ✅ | `engine.check_one_points_system()` |
 | Visual card designer | ⬜ Phase 2b | — |
-| Enrollment QR image download (PNG/SVG/PDF) | ⬜ Phase 2b | join URL available; QR rendering next |
+| Enrollment QR image | ✅ PNG | SVG/PDF not done |
 
 Verification (backend): 265 → **269 passing**; `makemigrations --check` clean; OpenAPI `--fail-on-warn` clean.
 
@@ -42,7 +46,7 @@ Verification (backend): 265 → **269 passing**; `makemigrations --check` clean;
 | Permissions | ✅ | cashier/branch_manager earn+redeem (+adjust for branch_manager); adjust/reverse/manage elevated. Catalog + sync migration `tenancy/0014` |
 | Concurrency / double-spend | ✅ | engine `select_for_update` on membership + unique idempotency key (Phase-1 PG tests) |
 | Redemption **in the checkout money flow** (discount applied to invoice) | ⬜ Phase 3b | reserve→apply→finalize across the cart; manual `/redeem` endpoint covers staff-driven redemption today |
-| Staff scanner **UI** (PWA) | ⬜ Phase 3b | backend API complete; mobile-responsive scanner page next |
+| Staff scanner **UI** (PWA) | ⬜ Phase 3b | staff find a member by name, phone or card number; no camera scan. Stamps are added by hand, not by the sale |
 | Offline earning queue | ⬜ Phase 3b | reuse existing offline sync; earn events keyed by invoice are already idempotent |
 
 Tests: `tests/test_loyalty_pos.py` (8, real PostgreSQL) — earn-once, no-block-without-membership, credit-sale-on-settle, proportional reversal, scan+earn+redeem+adjust, fail-closed on insufficient, elevated-permission gate, cross-tenant 404.

@@ -28,6 +28,7 @@ def publish(program: LoyaltyProgram, *, user=None) -> LoyaltyProgram:
     """Snapshot the current draft rules into an immutable version and mark the program published."""
     from django.utils import timezone
     with transaction.atomic():
+        check_one_points_system(program=program)
         p = LoyaltyProgram.objects.select_for_update().get(id=program.id)
         version = p.rule_version + 1
         LoyaltyProgramVersion.objects.create(program=p, version=version, rules=p.rules,
@@ -36,6 +37,25 @@ def publish(program: LoyaltyProgram, *, user=None) -> LoyaltyProgram:
         p.status = LoyaltyProgram.Status.PUBLISHED
         p.save(update_fields=["rule_version", "status"])
     return p
+
+
+def check_one_points_system(*, program=None, settings=None):
+    """One sale must not earn points twice. Refuses a live points program next to the salon's own points
+    (LoyaltySettings.enabled), and a second live points program, whose members would earn nothing.
+    `program` is about to go live, or `settings` is about to be saved. Call it in the transaction that saves."""
+    from apps.loyalty.models import LoyaltySettings
+    current = LoyaltySettings.objects.select_for_update().first()      # one change at a time
+    settings = settings or current
+    live = LoyaltyProgram.objects.filter(kind=LoyaltyProgram.Kind.POINTS, status=LoyaltyProgram.Status.PUBLISHED, is_active=True)
+    if program is not None:
+        if program.kind != LoyaltyProgram.Kind.POINTS:
+            return
+        if live.exclude(id=program.id).exists():
+            raise ConflictError(code="loyalty_one_points_program")
+    elif not (settings and settings.rewards_enabled and live.exists()):
+        return
+    if settings and settings.enabled:
+        raise ConflictError(code="loyalty_points_twice")
 
 
 def points_for_amount(program: LoyaltyProgram, payable: Decimal) -> int:

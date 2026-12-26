@@ -35,6 +35,7 @@ import WhatsApp from './pages/WhatsApp'
 import Inventory from './pages/Inventory'
 import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
+import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Commissions from './pages/Commissions'
 import Users from './pages/Users'
@@ -59,6 +60,8 @@ function Shell({ biz, plat, title, sub, groups, children }: {
   const nav = useNavigate()
   const loc = useLocation()
   const [open, setOpen] = useState(false)
+  // the longest match, so /loyalty/programs does not light up /loyalty as well
+  const current = groups.flatMap(([, items]) => items.map((x) => x.path)).filter((p) => loc.pathname.startsWith(p)).sort((a, b) => b.length - a.length)[0]
   useBizTheme(biz)
   const { company, branch, setCompany } = useBranch()
   const ownerInBranch = !!membership?.all_branches && !membership.support && !company && !!branch
@@ -72,7 +75,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
           const vis = items.filter((x) => x.show)
           return vis.length ? <div key={g}>
             <div className="grp">{g}</div>
-            {vis.map((x) => <button key={x.path} className={loc.pathname.startsWith(x.path) ? 'on' : ''}
+            {vis.map((x) => <button key={x.path} className={x.path === current ? 'on' : ''}
               onClick={() => { nav(x.path); setOpen(false) }}><Icon name={x.icon} /><span>{x.label}</span>{!!x.badge && <span className="badge">{x.badge}</span>}</button>)}
           </div> : null
         })}
@@ -168,6 +171,8 @@ export default function App() {
   if (here() === '/set-password') return <SetPassword />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
+  if (here().startsWith('/loyalty/join/')) return <LoyaltyJoin />
+  if (here().startsWith('/loyalty/card/')) return <LoyaltyCard />
   if (!me) return <Login />   // the public site is plain HTML served by nginx (frontend/site)
 
   if (me.is_platform_staff && !membership?.support) {
