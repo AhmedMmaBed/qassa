@@ -6,8 +6,8 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from apps.accounting.services.integrity import check_books
-from apps.inventory.models import StockLevel, StockMove
-from apps.inventory.services import purchasing
+from apps.inventory.models import Product, StockLevel, StockMove
+from apps.inventory.services import purchasing, stock
 from apps.inventory.services.purchasing import ReceiptLineIn
 from apps.pos.models import Invoice
 from apps.pos.services import sales
@@ -129,3 +129,20 @@ def test_the_database_refuses_value_on_an_empty_shelf(shop):
         get(s, (p, "1", "1"))
         with pytest.raises(IntegrityError), transaction.atomic():
             StockLevel.objects.filter(product_id=p).update(qty=0)
+
+
+def test_the_upgrade_accepts_an_average_cost_below_zero(shop):
+    """Before the value was kept, a large supplier's discount could leave a negative average: the upgrade must not stop on it."""
+    from importlib import import_module
+
+    from django.db import connection
+
+    with tenant_context(shop["t"].id):
+        for sku, qty, cost in (("BELOW", 2, "-35"), ("EMPTY", 0, "-1"), ("GOOD", 3, "1.5")):
+            product = Product.objects.create(sku=sku, name_ar=sku)
+            StockLevel.objects.create(branch=shop["b"]["HAW"], product=product, qty=qty, avg_cost=D(cost))
+        with connection.cursor() as c:
+            c.execute(import_module("apps.inventory.migrations.0005_stock_value").START)
+        got = {lv.product.sku: (lv.avg_cost, lv.value) for lv in StockLevel.objects.select_related("product").filter(product__sku__in=["BELOW", "EMPTY", "GOOD"])}
+        assert got == {"BELOW": (0, 0), "EMPTY": (0, 0), "GOOD": (D("1.5"), D("4.5"))}
+        stock.issue(branch_id=shop["b"]["HAW"].id, product_id=Product.objects.get(sku="BELOW").id, qty=2)   # still sells
