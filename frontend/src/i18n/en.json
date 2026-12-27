@@ -4242,8 +4242,6 @@
     "staff": "Staff",
     "books": "Accounting",
     "reports": "Reports",
-    "setup": "Settings",
-    "hello": "Welcome",
-    "pick": "Choose the section you want to work in."
+    "setup": "Settings"
   }
 }

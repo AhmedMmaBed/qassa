@@ -25,7 +25,6 @@ import { RegisterPicker, useRegister } from '../register'
 import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
 import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, PiecesDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
 import { Receipt } from './Invoices'
-import { Falcon } from '../falcon'
 import { safeFils, useOpenSession } from './POS'
 import { catTree, useCategories, type RProduct } from './Products'
 import { useSalonSettings } from './Settings'
@@ -295,7 +294,7 @@ export default function RetailPOS() {
         <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => remove(l)}><Icon name="close" /></button></td></tr> })}
       {!quoteDoc && cards.map((c) => <tr key={c.key}><td><b>{t('gift.card')}</b><div className="cap muted">{c.recipient}{c.code && <> <bdi dir="ltr">****{c.code.slice(-4)}</bdi></>}</div></td><td>1</td><td className="n money">{formatKWD(c.amount, lang)}</td>{mayDiscount && <td />}<td className="n money"><b>{formatKWD(c.amount, lang)}</b></td>
         <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => { setCards(cards.filter((x) => x !== c)); setKey(crypto.randomUUID()) }}><Icon name="close" /></button></td></tr>)}
-      {!quoteDoc && lines.length + cards.length === 0 && <tr><td colSpan={6} className="empty"><Falcon pose="stock" size={150} /><div>{t('till.empty')}</div></td></tr>}</tbody></table></div>
+      {!quoteDoc && lines.length + cards.length === 0 && <tr><td colSpan={6} className="empty">{t('till.empty')}</td></tr>}</tbody></table></div>
 
   const tile = (p: RProduct) => { const none = p.stocked && p.type !== 'variable' && Number(p.stock ?? 0) <= 0; return <button type="button" key={p.id} className="item" disabled={none || locked} onClick={() => pick(p)}>
     {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <span className="ic"><Icon name="box" /></span>}<b>{nameOf(p, lang)}</b>
@@ -403,7 +402,7 @@ export default function RetailPOS() {
       <ErrorText error={saveQuote.error} />{bossNeeded && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}</Dialog>
     {newCard && <NewCardDialog onClose={() => setNewCard(false)} onAdd={(c) => { setCards([...cards, c]); setKey(crypto.randomUUID()); setNewCard(false); setPays((x) => { const l = x.filter((p) => p.method !== 'gift' && p.method !== 'credit'); return l.length ? l : cashOnly() }) }} />}
     {sold && !receipt && <InvoiceCards invoice={sold} onClose={() => { setSold(null); setTimeout(() => scanRef.current?.focus(), 50) }} />}
-    {receipt && <Receipt invoice={receipt} gift cheer={<Falcon pose="success" size={110} />} onOpen={() => finished(receipt)} onClose={() => { setReceipt(null); qc.invalidateQueries({ queryKey: ['till-favs'] }); setTimeout(() => scanRef.current?.focus(), 50) }} />}
+    {receipt && <Receipt invoice={receipt} gift onOpen={() => finished(receipt)} onClose={() => { setReceipt(null); qc.invalidateQueries({ queryKey: ['till-favs'] }); setTimeout(() => scanRef.current?.focus(), 50) }} />}
   </div>
 }
 

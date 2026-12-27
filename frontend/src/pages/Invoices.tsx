@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { fillReceipt } from '../receiptText'
 import { methodLabel, usePayMethods } from '../payMethods'
 import { useTranslation } from 'react-i18next'
@@ -25,7 +25,7 @@ const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 
 /** Printable receipt (72 mm), using the design's #receipt / #printArea styles. */
-export function Receipt({ invoice: inv, onClose, gift = false, onOpen, cheer }: { cheer?: ReactNode; invoice: Invoice; onClose: () => void; gift?: boolean; onOpen?: () => void }) {
+export function Receipt({ invoice: inv, onClose, gift = false, onOpen }: { invoice: Invoice; onClose: () => void; gift?: boolean; onOpen?: () => void }) {
   useEffect(() => { onOpen?.() }, [])   // eslint-disable-line react-hooks/exhaustive-deps -- once, when it appears: the till prints it by itself
   const [noPrices, setNoPrices] = useState(false)      // a gift receipt: what and when, not how much
   const salon = useSalonSettings()
@@ -97,7 +97,6 @@ export function Receipt({ invoice: inv, onClose, gift = false, onOpen, cheer }: 
   return (
     <>
       <Dialog open title={t('inv.receipt')} onClose={onClose}>
-        {cheer && <div className="cheer">{cheer}</div>}
         {body}
         <div className="row">
           <button type="button" className="btn primary" onClick={() => printReceipt(() => setPrinting(true)).catch(() => undefined)}><Icon name="printer" />{t('inv.print')}</button>
