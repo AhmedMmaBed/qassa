@@ -10,6 +10,7 @@ from django.db import transaction
 from apps.features import catalogue
 from apps.features.services import manage, resolve
 from apps.identity.models import User
+from apps.inventory.models import Product
 from apps.platform.models import Plan, Subscription
 from apps.platform.services import shop_plans
 from apps.platform.services.onboarding import BranchSpec, OnboardingSpec, onboard_tenant
@@ -50,6 +51,8 @@ class Command(BaseCommand):
                 Subscription.objects.filter(tenant__memberships__user__email=OWNER, plan__business=Plan.Business.SALON).update(plan=Plan.objects.get(code="shop-chains"))
             else:
                 self.create(password)
+            # copies seeded before the scale button looked at the type of the product
+            Product.unscoped.filter(tenant__memberships__user__email__endswith=".dev", name_en="Test apples by weight", type="standard").update(type="weighted")
             for plan, email, ar, en, activity in BY_PLAN:
                 if not User.objects.filter(email=email).exists():
                     self.on_plan(plan, email, ar, en, activity, password)
@@ -85,7 +88,7 @@ class Command(BaseCommand):
         ensure_units(["pc", "kg"])
         lines = []
         for ar, en, code, price, cost, qty, unit in GOODS:
-            p = products.save(None, {"name_ar": ar, "name_en": en, "sale_price": D(price), "base_unit": Unit.objects.get(code=unit), "barcodes": [{"code": ean13(code)}]}, user=owner)
+            p = products.save(None, {"name_ar": ar, "name_en": en, "sale_price": D(price), "base_unit": Unit.objects.get(code=unit), "type": "weighted" if unit == "kg" else "standard", "barcodes": [{"code": ean13(code)}]}, user=owner)
             lines.append(purchasing.ReceiptLineIn(product_id=p.id, qty=D(qty), unit_cost=D(cost)))
         supplier = Supplier.objects.create(name="مورد تجريبي")
         purchasing.receive_goods(branch=branch, supplier_id=supplier.id, lines=lines, user=owner, notes="test stock")
