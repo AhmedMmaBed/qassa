@@ -1,9 +1,9 @@
 # KUW1 feature verification
 
-What the public site may say, and the code behind it. Checked on 26 December 2026 against `main` (`3b75337`) and the unmerged branch `feature/multi-industry-retail` ([PR 13](https://github.com/AhmedMmaBed/qassa/pull/13)).
+What the public site may say, and the code behind it. Checked on 27 December 2026 against `main` (`3b75337`) and `feature/multi-industry-retail` ([PR 13](https://github.com/AhmedMmaBed/qassa/pull/13)), which this branch contains.
 
 - **Live**: on `main`, used by the salon system. Approved to advertise.
-- **Test**: built on PR 13 only. Advertise as "Coming soon"; screenshots are labelled as the test version.
+- **Test**: built on PR 13 only. The site speaks of it as available, because this branch ships together with PR 13: **do not publish the site before PR 13 is live**. To publish earlier, set `RELEASED.retail` to false in `frontend/site/brand.ts` and restore the "coming soon" wording.
 - **Not built**: no code. "Planned" or not mentioned.
 
 Paths are under `backend/apps/` unless they start with another folder.
@@ -21,7 +21,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Receipts: print and WhatsApp | Live | `pos_tablet/lib/printer.dart`, `notifications/auto.py` | Approved | ESC/POS 58/80 mm. No tested model list |
 | Selling offline | Live | `pos/services/offline.py`, `frontend/src/pages/OfflinePOS.tsx` | Approved | Enabled devices; cash and KNET only |
 | Bookings and queue | Live | `booking/services/appointments.py`, `booking/services/slots.py` | Approved | Salons |
-| Barcode till, held sales, exchanges, gift cards, store credit, quotations | Test | PR 13: `pos/services/`, `pos/models.py` | Coming soon | No physical scanner, drawer or display tested |
+| Barcode till, held sales, exchanges, gift cards, store credit, quotations | Test | PR 13: `pos/services/`, `pos/models.py` | Available, once PR 13 is live | No physical scanner, drawer or display tested |
 | Online payment | Built, not live | `payments/services/` | Not offered | No live merchant account |
 
 ## KUW1 Inventory
@@ -31,9 +31,9 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Quantities and average cost per branch | Live | `inventory/services/stock.py` | Approved | No low-stock alert |
 | Suppliers, receiving, bills, payments | Live | `inventory/services/purchasing.py` | Approved | |
 | Adjustments with reason, movement log | Live | `inventory/services/stock.py` | Approved | |
-| Warehouses, transfers, stocktaking, purchase orders | Test | PR 13: `inventory/services/transfers.py`, `counts.py`, `procurement.py` | Coming soon | |
-| Expiry batches, serial/IMEI, warranty | Test | PR 13: `inventory/services/tracked.py`, `warranty.py` | Coming soon | |
-| Price lists, units, scale barcodes, promotions | Test | PR 13: `inventory/services/pricing.py`, `units.py`, `barcodes.py`, `loyalty/models.py` | Coming soon | |
+| Warehouses, transfers, stocktaking, purchase orders | Test | PR 13: `inventory/services/transfers.py`, `counts.py`, `procurement.py` | Available, once PR 13 is live | |
+| Expiry batches, serial/IMEI, warranty | Test | PR 13: `inventory/services/tracked.py`, `warranty.py` | Available, once PR 13 is live | |
+| Price lists, units, scale barcodes, promotions | Test | PR 13: `inventory/services/pricing.py`, `units.py`, `barcodes.py`, `loyalty/models.py` | Available, once PR 13 is live | |
 
 ## KUW1 Accounting
 
@@ -55,7 +55,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Rewards programs: stamp cards, join by QR, web card | Live since 26 December | `loyalty/api/rewards.py`, `frontend/src/pages/LoyaltyPublic.tsx` | Not on the site yet; may be added | Stamps are added by hand, not by the sale; joining needs the salon's WhatsApp |
 | Prepaid packages, coupons | Live | `loyalty/models.py` | Approved | Coupon: minimum, dates, number of uses |
 | WhatsApp: booking, reminder, receipt, win-back, rebook, rating, instalments | Live | `notifications/auto.py` | Approved | Marketing messages only to those who agreed. Needs the company's own number |
-| Gift cards, store credit | Test | PR 13: `pos/services/gift_cards.py`, `store_credit.py` | Coming soon | |
+| Gift cards, store credit | Test | PR 13: `pos/services/gift_cards.py`, `store_credit.py` | Available, once PR 13 is live | |
 
 ## KUW1 Analytics
 
@@ -63,7 +63,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 |---|---|---|---|---|
 | Sales, best sellers, staff, methods, peak hours, CSV | Live | `pos/services/reports.py`, `frontend/src/pages/Reports.tsx` | Approved | Up to one year; no comparison with a previous period |
 | Branch comparison | Live | `pos/services/reports.py` | Approved | In the overview: today and this month |
-| Margin, slow and dead stock | Test | PR 13: `reporting/` | Coming soon | |
+| Margin, slow and dead stock | Test | PR 13: `reporting/` | Available, once PR 13 is live | |
 
 ## KUW1 Business (owner)
 
@@ -85,7 +85,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 |---|---|---|
 | Salons and barbershops | Live | Approved |
 | Multi-branch | Live for salons | Approved |
-| Retail, supermarkets, wholesale | Test (PR 13) | Coming soon, with "Register interest" |
+| Retail, supermarkets, wholesale | Test (PR 13) | Available, once PR 13 is live |
 | Restaurants and cafés | Not built | Planned, `noindex`; the page says so in its heading |
 
 ## Security

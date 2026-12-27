@@ -39,3 +39,18 @@ export const TRADES: { to: string; pose: Pose; tab: L; c: string; tint: string; 
   { to: 'solutions/wholesale', pose: 'stock', c: '#1157CF', tint: '#DEEAFF', tab: b('الجملة والتوزيع', 'Wholesale'), h: b('من المخزن إلى العميل.', 'From the warehouse to the customer.'), p: b('تجار جملة وموزعون وموردون.', 'Wholesalers, distributors and suppliers.'),
     points: [b('قائمة أسعار لكل فئة عملاء', 'A price list for each customer group'), b('حد ائتمان وكشف حساب', 'Credit limits and statements'), b('مستودعات وتحويلات بينها', 'Warehouses and transfers between them')] },
 ]
+
+/** The falcon at the top of the other pages: its pose, and the light of the stage. `prop`: one of the tour's cards beside it. */
+export type Stage = { pose: Pose; accent: string; glow: string; prop?: Chapter['key'] }
+const lights = { blue: ['#6BA6FF', '#1474ED'], green: ['#68E0B6', '#12A782'], violet: ['#C6B4FF', '#8161F0'], gold: ['#FFD77D', '#C98A1E'], pink: ['#FFA9C6', '#D6396F'], orange: ['#FFB37A', '#E0651A'] } as const
+const on = (pose: Pose, light: keyof typeof lights, prop?: Stage['prop']): Stage => ({ pose, accent: lights[light][0], glow: lights[light][1], prop })
+export const STAGE: Record<string, Stage> = {
+  products: on('till', 'blue'), 'products/pos': on('till', 'blue', 'pos'), 'products/inventory': on('stock', 'green', 'stock'), 'products/loyalty': on('loyalty', 'gold', 'loyalty'),
+  'products/analytics': on('reports', 'violet', 'reports'), 'products/accounting': on('success', 'blue'), 'products/business': on('reports', 'green'), 'products/stock': on('stock', 'gold'),
+  solutions: on('success', 'violet'), 'solutions/retail': on('retail', 'violet'), 'solutions/supermarkets': on('grocery', 'green'), 'solutions/wholesale': on('stock', 'blue'), 'solutions/restaurants': on('restaurant', 'orange'),
+  'solutions/salons': on('salon', 'pink'), 'solutions/multi-branch': on('reports', 'blue'),
+  'clothing-store-pos': on('retail', 'violet'), 'electronics-store-pos': on('till', 'blue'), 'barber-pos': on('barber', 'gold'), 'ladies-salon-pos': on('salon', 'pink'), 'kids-salon-pos': on('kids', 'gold'),
+  'salon-booking': on('salon', 'pink'), 'salon-commissions': on('success', 'green'),
+  features: on('success', 'green'), pricing: on('loyalty', 'gold'), integrations: on('support', 'blue'), hardware: on('till', 'green'), about: on('success', 'blue'), security: on('success', 'violet'),
+  support: on('support', 'blue'), faq: on('support', 'violet'), contact: on('support', 'blue'), demo: on('success', 'blue'),
+}

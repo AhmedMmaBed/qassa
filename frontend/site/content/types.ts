@@ -14,6 +14,7 @@ export type Block = Base & (
   | { k: 'shot'; shot: Shot; points?: L[]; flip?: boolean; link?: [L, string] }
   | { k: 'table'; head: L[]; rows: L[][]; note?: L }
   | { k: 'links'; to: string[] }                                  // other pages, by path
+  | { k: 'tiles'; to: string[] }                                  // the main pages of a group, each with its falcon
   | { k: 'text'; paras: L[] }
   | { k: 'prices' })
 export type SitePage = {

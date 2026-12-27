@@ -4,13 +4,13 @@ import arJson from '../src/i18n/ar.json'
 import enJson from '../src/i18n/en.json'
 import { formatKWD } from '../src/money'
 import { ANALYTICS, BRAND, type Release } from './brand'
-import { BLOG, BLOG_LIVE, b, pathOf, SITE, SLUGS, type L, type Lang, type Slug } from './config'
+import { BLOG, BLOG_LIVE, b, pathOf, SHOPS, SALONS as SALON_SLUGS, SITE, SLUGS, type L, type Lang, type Slug } from './config'
 import { HOME } from './content/home'
 import { COMPANY, HOME_FAQ } from './content/pages'
 import { PAGES as SALONS, type Page, type Section } from './content/salons'
 import type { Block, Item, Shot, SitePage } from './content/types'
 import { FORM, INDUSTRIES, METHODS, SHOTS, UI } from './content/ui'
-import { CARDS, TOUR, TRADES, type Chapter, type Pose } from './content/tour'
+import { CARDS, STAGE, TOUR, TRADES, type Chapter, type Pose } from './content/tour'
 import { LOGO } from './logo'
 import { card, isSalon, isSoon, meta, noindex, SITE_PAGES } from './pages'
 import { live } from './ssi'
@@ -43,19 +43,19 @@ const Figure = ({ shot, lang, eager, sizes }: { shot: Shot; eager?: boolean; siz
 /* ---------- header and footer ---------- */
 const MENU = {
   products: [[UI.sell, ['products/pos', 'salon-booking']], [UI.manage, ['products/inventory', 'products/accounting', 'products/stock']], [UI.grow, ['products/loyalty']], [UI.monitor, ['products/analytics', 'products/business']]],
-  solutions: [[UI.now, ['solutions/salons', 'solutions/multi-branch']], [UI.next, ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale', 'solutions/restaurants']]],
+  solutions: [[UI.shops, ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale']], [UI.salons, ['solutions/salons', 'barber-pos', 'salon-booking']], [UI.every, ['solutions/multi-branch', 'solutions/restaurants']]],
   resources: [[UI.support, ['support', 'faq', 'contact']], [UI.explore, ['features', 'hardware', 'integrations']]],
   company: [[UI.company, ['about', 'security', 'contact']]],
 } satisfies Record<string, [L, string[]][]>
 
-function MenuLink({ path, here, lang, under }: { path: string; here: string; under: L } & P) {
+function MenuLink({ path, here, lang }: { path: string; here: string } & P) {
   const c = card(path)
-  return <a href={pathOf(lang, path)} aria-current={path === here ? 'page' : undefined}><b>{c.name[lang]}{(under !== UI.next || c.soon === 'restaurants') && <Soon r={c.soon} lang={lang} />}</b><span>{c.teaser[lang]}</span></a>
+  return <a href={pathOf(lang, path)} aria-current={path === here ? 'page' : undefined}><b>{c.name[lang]}<Soon r={c.soon} lang={lang} /></b><span>{c.teaser[lang]}</span></a>
 }
 function Mega({ id, here, lang }: { id: keyof typeof MENU; here: string } & P) {
   const all = id === 'products' ? UI.allProducts : id === 'solutions' ? UI.allSolutions : null
   return <details className={`mm mm-${id}`} name="menu"><summary>{UI[id][lang]}<Icon name="chevron-down" /></summary>
-    <div className="panel"><div className="cols">{MENU[id].map(([h, list]) => <div key={h.en}><p>{h[lang]}</p>{list.map((p) => <MenuLink key={p} path={p} here={here} lang={lang} under={h} />)}
+    <div className="panel"><div className="cols">{MENU[id].map(([h, list]) => <div key={h.en}><p>{h[lang]}</p>{list.map((p) => <MenuLink key={p} path={p} here={here} lang={lang} />)}
       {id === 'resources' && h === UI.support && BLOG_LIVE && <a href={BLOG[lang]}><b>{UI.blog[lang]}</b><span>{b('أدلة عملية لأصحاب الأعمال', 'Practical guides for owners')[lang]}</span></a>}</div>)}</div>
       {all && <a className="all" href={pathOf(lang, id)}>{all[lang]}</a>}</div></details>
 }
@@ -143,6 +143,8 @@ function Body({ x, lang }: { x: Block } & P) {
       return <div className={money ? 'split' : undefined}><Head {...x} lang={lang} /><div><div className="tw" tabIndex={0} role="region" aria-label={x.h[lang]}><table className={money ? 'ledger' : 'data stack'}><thead><tr>{x.head.map((h, i) => (h.en ? <th scope="col" key={i}>{h[lang]}</th> : <td key={i} />))}</tr></thead>
         <tbody>{x.rows.map((r) => <tr key={r[0].en}>{r.map((c, i) => (i ? <td key={i}>{money ? <bdi>{c[lang]}</bdi> : c[lang]}</td> : <th scope="row" key={i}>{c[lang]}</th>))}</tr>)}</tbody></table></div>{x.note && <p className="fine muted">{x.note[lang]}</p>}</div></div> }
     case 'links': return <div className="split"><Head {...x} lang={lang} /><Links to={x.to} lang={lang} /></div>
+    case 'tiles': return <><Head {...x} lang={lang} /><ul className={`tiles n${x.to.length}`}>{x.to.map((p) => { const c = card(p), s = STAGE[p]
+      return <li key={p} style={light(s)}><a href={pathOf(lang, p)}><span className="art"><Falcon pose={s.pose} sizes="260px" /></span><b>{c.name[lang]}<Soon r={c.soon} lang={lang} /></b><span>{c.teaser[lang]}</span></a></li> })}</ul></>
     case 'text': return <div className="split"><Head {...x} lang={lang} /><div className="prose">{x.paras.map((p) => <p key={p.en}>{p[lang]}</p>)}</div></div>
     case 'prices': return <><h2 className="vh">{x.h[lang]}</h2><Live part="prices" fallback={UI.pricesDown[lang]} /></>
   }
@@ -152,25 +154,27 @@ const Crumbs = ({ path, name, parent, lang }: { path: string; name: string; pare
   {parent && <li><a href={pathOf(lang, parent)}>{card(parent).name[lang]}</a></li>}<li><a href={pathOf(lang, path)} aria-current="page">{name}</a></li></ol></nav>
 
 /** The last section of a page: what to do next. */
-function Closing({ lang, h, p, href, soon, form }: { h: L; p: L; href: string; soon?: boolean; form?: ReactNode } & P) {
+function Closing({ lang, h, p, href, soon, form, pose = 'till' }: { h: L; p: L; href: string; soon?: boolean; form?: ReactNode; pose?: Pose } & P) {
   return <section className="sec dark closing"><div className={`wrap${form ? ' withform' : ''}`}><div><h2>{h[lang]}</h2><p>{p[lang]}</p>
-    <div className="cta">{!form && <a className="btn primary lg" href={href} data-track="click_book_demo">{(soon ? UI.register : UI.bookFree)[lang]}</a>}<a className="btn line lg" href={pathOf(lang, 'contact')}>{UI.sales[lang]}</a><Live part="contact" /></div></div>{form}</div></section>
+    <div className="cta">{!form && <a className="btn primary lg" href={href} data-track="click_book_demo">{(soon ? UI.register : UI.bookFree)[lang]}</a>}<a className="btn line lg" href={pathOf(lang, 'contact')}>{UI.sales[lang]}</a><Live part="contact" /></div></div>{form ?? <div className="bird" aria-hidden="true"><Falcon pose={pose} sizes="300px" /></div>}</div></section>
 }
 
 function Std({ path, page, lang }: { path: string; page: SitePage } & P) {
-  const soon = isSoon(page.soon), wide = page.shot && !page.shot.startsWith('mobile')
+  const soon = isSoon(page.soon), stage = STAGE[path], formFirst = path === 'demo' || path === 'contact'
   const href = demoPath(lang, { product: page.product, industry: page.industry })
   const lead = <div className="lead"><h1>{page.h1[lang]}</h1><p>{say(page.sub[lang])}</p>
     {soon && page.soonText && <div className="notice"><b>{(page.soon === 'restaurants' ? UI.planned : UI.soon)[lang]}</b><span>{page.soonText[lang]}</span></div>}
     {!page.form && page.parent && <div className="cta"><a className="btn primary lg" href={href} data-track="click_book_demo">{(soon ? UI.register : UI.bookFree)[lang]}</a>{!soon && <a className="btn line lg" href={pathOf(lang, 'pricing')}>{UI.seePrices[lang]}</a>}</div>}</div>
-  const formFirst = path === 'demo' || path === 'contact'
+  const crumbs = <Crumbs path={path} name={page.name[lang]} parent={page.parent} lang={lang} />
   return <>
-    <section className={`hero ${page.shot ? 'withshot' : ''} ${page.parent ?? ''}`}><div className="wrap"><Crumbs path={path} name={page.name[lang]} parent={page.parent} lang={lang} />
-      {formFirst ? <div className="formsplit"><div>{lead}{path === 'contact' && <Live part="contact" />}{page.blocks.map((x) => <div className="inner" key={x.h.en}><Body x={x} lang={lang} /></div>)}</div><Form lang={lang} /></div>
-        : page.shot ? <div className={wide ? 'duo' : 'duo mob'}>{lead}<Figure shot={page.shot} lang={lang} eager sizes="(min-width: 1100px) 760px, 94vw" /></div> : lead}</div></section>
-    {!formFirst && page.blocks.map((x) => <Sec key={x.h.en} tone={x.tone} id={x.id}><Body x={x} lang={lang} /></Sec>)}
+    {!stage ? <section className="hero"><div className="wrap">{crumbs}{lead}</div></section>
+      : <section className={`hero dark stage${page.shot ? ' withshot' : ''}${page.parent ? '' : ' low'}`} style={light(stage)}><div className="wrap">{crumbs}
+        {formFirst ? <div className="formsplit"><div>{lead}{path === 'contact' && <Live part="contact" />}<Scene path={path} lang={lang} /></div><Form lang={lang} /></div>
+          : <div className="duo">{lead}<Scene path={path} lang={lang} /></div>}</div></section>}
+    {page.shot && <section className={`peek${page.shot.startsWith('mobile') ? ' mob' : ''}`}><div className="wrap"><Figure shot={page.shot} lang={lang} eager sizes="(min-width: 1100px) 1040px, 94vw" /></div></section>}
+    {page.blocks.map((x) => <Sec key={x.h.en} tone={x.tone} id={x.id}><Body x={x} lang={lang} /></Sec>)}
     {page.faq.length > 0 && <Sec cls="qa" tone={formFirst ? 'soft' : undefined}><div className="split"><Head h={path === 'faq' ? COMPANY.faq.name : UI.faq} lang={lang} /><Faq items={page.faq} lang={lang} /></div></Sec>}
-    {formFirst || path === 'terms' ? null : <Closing lang={lang} h={page.cta?.h ?? UI.ctaH} p={page.cta?.p ?? UI.ctaP} href={href} soon={soon} form={page.form ? <Form lang={lang} /> : undefined} />}
+    {formFirst || path === 'terms' ? null : <Closing lang={lang} h={page.cta?.h ?? UI.ctaH} p={page.cta?.p ?? UI.ctaP} href={href} soon={soon} pose={stage?.pose === 'till' ? 'success' : 'till'} form={page.form ? <Form lang={lang} /> : undefined} />}
   </>
 }
 
@@ -179,6 +183,12 @@ function Falcon({ pose, eager, sizes = '(min-width: 1000px) 420px, 60vw', alt = 
   const at = (h: number) => file(`falcon/${pose}-${h}.webp`), small = at(480), big = pose === 'face' ? small : at(880)
   return <img className="falcon" src={small.url} srcSet={big === small ? undefined : `${small.url} ${small.w}w, ${big.url} ${big.w}w`} sizes={sizes} width={big.w} height={big.h} alt={alt}
     loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} />
+}
+const light = (s: { accent: string; glow: string }) => ({ '--accent': s.accent, '--glow': s.glow }) as CSSProperties
+/** The falcon on its lit disc, for every page but the home page. */
+function Scene({ path, lang, children }: { path: string; children?: ReactNode } & P) {
+  const s = STAGE[path]
+  return <div className={`vis${children || s.prop ? ' withprop' : ''}`} aria-hidden={children ? undefined : true}><div className="ring" /><div className="ring two" /><div className="disc" /><div className="pose"><Falcon pose={s.pose} eager /></div>{children ?? (s.prop && <Prop k={s.prop} lang={lang} />)}</div>
 }
 function Prop({ k, lang }: { k: Chapter['key'] } & P) {
   const { receipt: r, scan, chart, stamps } = CARDS
@@ -248,7 +258,7 @@ function Calc({ lang }: P) {
     <div className="out">{out('c-lost', t.lost, formatKWD('129.900', lang))}{out('c-back', t.back, formatKWD('38.970', lang))}<div><span>{t.plan}</span><output>{FROM}</output></div></div><p className="fine muted">{t.note}</p></div>
 }
 function Mock({ title, big, rows, lang }: Page['mock'] & P) {
-  return <div className="mock" role="img" aria-label={`${UI.example[lang]}: ${title}`}><div className="mh"><b>{title}</b><span>{UI.example[lang]}</span></div><div className="mb">{big}</div>
+  return <div className="prop mock" role="img" aria-label={`${UI.example[lang]}: ${title}`}><div className="mh"><b>{title}</b><span>{UI.example[lang]}</span></div><div className="mb">{big}</div>
     {rows.map(([k, v]) => <div className="mr" key={k}><span>{k}</span><b><bdi dir={/^[-\d.%]+$/.test(v) ? 'ltr' : 'auto'}>{v}</bdi></b></div>)}</div>
 }
 function OldBlock({ s }: { s: Section }) {
@@ -257,17 +267,17 @@ function OldBlock({ s }: { s: Section }) {
     {s.table && <><div className="tw" tabIndex={0} role="region" aria-label={s.h}><table className="data"><thead><tr>{s.table.head.map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{s.table.rows.map((r) => <tr key={r[0]}>{r.map((c, i) => (i ? <td key={i}><bdi dir="ltr">{c}</bdi></td> : <th scope="row" key={i}>{c}</th>))}</tr>)}</tbody></table></div>{s.table.note && <p className="fine muted">{s.table.note}</p>}</>}
     {s.cards && <dl className={`facts n${s.cards.length}`}>{s.cards.map((c) => <div key={c.t}><dt>{c.t}</dt><dd>{c.d}</dd></div>)}</dl>}</>
 }
-const SALON_INDUSTRY: Record<string, string> = { men: 'salon_men', women: 'salon_women', kids: 'salon_kids' }
+const SALON_INDUSTRY: Record<string, string> = { retail: 'retail', men: 'salon_men', women: 'salon_women', kids: 'salon_kids' }
 function Salon({ slug, page, lang }: { slug: Slug; page: Page } & P) {
   const faq = page.faq.map(([q, a]): [L, L] => [{ ar: q, en: q }, { ar: a, en: a }]), href = demoPath(lang, { industry: SALON_INDUSTRY[page.biz] })
   return <>
-    <section className="hero withshot solutions"><div className="wrap"><Crumbs path={slug} name={page.name} parent="solutions" lang={lang} />
-      <div className="duo even"><div className="lead"><h1>{page.h1}</h1><p>{page.sub}</p><div className="cta"><a className="btn primary lg" href={href} data-track="click_book_demo">{UI.bookFree[lang]}</a><a className="btn line lg" href={pathOf(lang, 'pricing')}>{UI.seePrices[lang]}</a></div><p className="fine">{say(UI.from[lang])}</p></div><Mock {...page.mock} lang={lang} /></div></div></section>
+    <section className="hero dark stage" style={light(STAGE[slug])}><div className="wrap"><Crumbs path={slug} name={page.name} parent="solutions" lang={lang} />
+      <div className="duo"><div className="lead"><h1>{page.h1}</h1><p>{page.sub}</p><div className="cta"><a className="btn primary lg" href={href} data-track="click_book_demo">{UI.bookFree[lang]}</a><a className="btn line lg" href={pathOf(lang, 'pricing')}>{UI.seePrices[lang]}</a></div><p className="fine">{say(UI.from[lang])}</p></div><Scene path={slug} lang={lang}><Mock {...page.mock} lang={lang} /></Scene></div></div></section>
     {page.sections.map((s, i) => <Sec key={s.h} tone={i % 2 ? 'soft' : undefined}><OldBlock s={s} /></Sec>)}
     {slug === 'salon-booking' && <Sec tone="soft" id="calc"><div className="head"><h2>{calcText(lang).title}</h2><p>{calcText(lang).sub}</p></div><Calc lang={lang} /></Sec>}
-    <Sec cls="qa" tone={page.sections.length % 2 || slug === 'salon-booking' ? undefined : undefined}><div className="split"><Head h={UI.faq} lang={lang} /><Faq items={faq} lang={lang} /></div></Sec>
-    <Sec tone="soft"><div className="split"><Head h={UI.related} lang={lang} /><Links to={['solutions/salons', ...SLUGS.filter((s) => s !== slug)]} lang={lang} /></div></Sec>
-    <Closing lang={lang} h={UI.ctaH} p={UI.ctaP} href={href} />
+    <Sec cls="qa"><div className="split"><Head h={UI.faq} lang={lang} /><Faq items={faq} lang={lang} /></div></Sec>
+    <Sec tone="soft"><div className="split"><Head h={UI.related} lang={lang} /><Links to={page.biz === 'retail' ? ['solutions/retail', ...SHOPS.filter((s) => s !== slug), 'solutions/supermarkets', 'products/pos', 'products/inventory'] : ['solutions/salons', ...SALON_SLUGS.filter((s) => s !== slug)]} lang={lang} /></div></Sec>
+    <Closing lang={lang} h={UI.ctaH} p={UI.ctaP} href={href} pose={STAGE[slug].pose === 'till' ? 'success' : 'till'} />
   </>
 }
 
@@ -331,5 +341,6 @@ export function notFound(a: Assets): string {
   files = a.files
   const half = (l: Lang) => <div lang={l} dir={l === 'ar' ? 'rtl' : 'ltr'}>{l === 'ar' ? <h1>{UI.nfTitle[l]}</h1> : <h2>{UI.nfTitle[l]}</h2>}<p>{UI.nfSub[l]}</p><a className="btn primary" href={pathOf(l)}>{UI.home[l]}</a></div>
   return doc(a, { lang: 'ar', title: `${UI.nfTitle.ar} | ${BRAND.NAME}`, head: <meta name="robots" content="noindex" />,
-    body: <><a className="skip" href="#main">{UI.skip.ar}</a><Header path="" lang="ar" /><main id="main" className="wrap nf" tabIndex={-1}>{half('ar')}{half('en')}</main><Footer path="" lang="ar" /></> })
+    body: <><a className="skip" href="#main">{UI.skip.ar}</a><Header path="" lang="ar" /><main id="main" tabIndex={-1}><section className="hero dark stage low" style={light({ accent: '#FFD77D', glow: '#C98A1E' })}><div className="wrap duo"><div className="nf">{half('ar')}{half('en')}</div>
+      <div className="vis" aria-hidden="true"><div className="ring" /><div className="ring two" /><div className="disc" /><div className="pose"><Falcon pose="warning" eager /></div></div></div></section></main><Footer path="" lang="ar" /></> })
 }

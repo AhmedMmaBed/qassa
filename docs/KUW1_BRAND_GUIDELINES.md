@@ -15,7 +15,7 @@ KUW1 is the public commercial name. **Qassa** stays the internal product name: c
 
 ## Logo
 
-"KUW" is drawn from Manrope ExtraBold. The "1" is a barcode guard bar: taller than the letters, in blue. The same bar appears in the home page's sale trace and on its receipt. Use it nowhere else as decoration.
+The owner's wordmark: "kuw1" in Manrope Bold with two crossed bars before it, the "1" in blue. The shapes are in `frontend/site/logo.ts`. The icon is the crossed bars alone, white on blue.
 
 Files are in `frontend/site/assets/brand/`:
 
@@ -29,7 +29,7 @@ Files are in `frontend/site/assets/brand/`:
 | `app-icon.svg`, `app-icon-1024.png` | App icon **concept**. The published apps still use their own icons. |
 | `og-ar.png`, `og-en.png` | Social sharing, 1200 × 630 |
 
-- Keep clear space of at least the width of the "1" on every side.
+- Keep clear space of at least the width of one bar on every side.
 - Smallest size: 60 px wide on screen, 15 mm in print. Below that use the icon.
 - Do not recolour the "1", tilt or outline the logo, add effects, or write the name in Arabic letters inside it.
 
@@ -39,21 +39,23 @@ Tokens are at the top of `frontend/site/site.css`; the blog reads the same ones.
 
 | Token | Value | Use |
 |---|---|---|
-| `--night` / `--panel` | `#09090B` / `#18181B` | Dark sections and panels |
-| `--blue` | `#3B82F6` | The "1", lines, focus ring, marks |
-| `--action` / `--action-hover` | `#2563EB` / `#1D4ED8` | Buttons with white text |
-| `--link` | `#1D4ED8` (`#93C5FD` on dark) | Links |
-| `--bg` / `--soft` / `--line` | `#FFFFFF` / `#F8FAFC` / `#E2E8F0` | Backgrounds and borders |
-| `--ink` / `--muted` | `#0F172A` / `#5B6B82` | Text |
+| `--night` / `--panel` | `#071426` / `#0F2745` | Dark sections and panels |
+| `--blue` / `--sky` | `#1364E8` / `#6BA6FF` on dark | The "1", lines, focus ring, marks |
+| `--action` / `--action-hover` | `#1364E8` / `#0F50BC` | Buttons with white text |
+| `--link` | `#1157CF` | Links |
+| `--bg` / `--soft` / `--line` | `#FFFFFF` / `#F3F7FC` / `#DDE7F3` | Backgrounds and borders |
+| `--ink` / `--muted` | `#0C2040` / `#51657E` | Text |
 | `--good` / `--warn` / `--bad` | `#22C55E` / `#F59E0B` / `#EF4444` | States |
-
-**Two differences from the brief**, both for WCAG AA contrast. White on `#3B82F6` is 3.68:1, so buttons start at `#2563EB`. Muted text is `#5B6B82` instead of `#64748B`, for a safer margin on light grey.
 
 Mix white, light grey and dark sections. A page has one or two dark sections, not more.
 
 ## Type
 
 Manrope for English and numbers, Noto Sans Arabic for Arabic. Both are under the Open Font License and served from our own domain. Arabic uses more line height (1.8 against 1.6) and no negative letter spacing. Sizes scale with the screen (`--h1`, `--h2`).
+
+## The falcon
+
+One pose for each product and trade, in `frontend/site/assets/falcon/`, cut from the owner's pictures with `scripts/cut_falcon.py`. Which page shows which pose, and the colour of its light, is `STAGE` in `frontend/site/content/tour.ts`. Every page opens with the falcon on a lit disc over navy and closes with it beside the button. One falcon on a screen at a time, except where trades or products are listed. It never stands for a real person or customer.
 
 ## Images
 

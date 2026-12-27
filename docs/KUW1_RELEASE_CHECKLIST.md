@@ -48,7 +48,7 @@ The branch includes `feat/lead-source` ([PR 27](https://github.com/AhmedMmaBed/q
 
 1. **Plan names.** The brief suggests Starter, Professional, Business, Enterprise. The site shows the names in Platform → Plans. Rename them there and checkout stays in step.
 2. **Plan features.** Check that every line in the plans is really delivered, such as WhatsApp support or an account manager. The site repeats them.
-3. **Retail pages.** They say "Coming soon" and collect interest. Release after PR 13 is merged and tried on real devices (steps in `KUW1_MARKETING_ARCHITECTURE.md`).
+3. **Retail pages.** On this branch they say "available". Publish only together with PR 13, after a try on real devices. The shop prices (Shop Basic, Pro, Chains) are approved for the test copy only.
 4. **Restaurants.** Nothing is built. Keep the "Planned" page, or remove it.
 5. **Analytics.** Which provider, if any. The privacy policy must change first.
 6. **App name.** The apps, login page and customer messages still say Qassa, as the brief asked. Visitors meet both names; the footer explains it.

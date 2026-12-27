@@ -50,7 +50,7 @@ export const PRODUCTS: Record<string, SitePage> = {
         [b('استلم في الفرع', 'Receive at the branch'), b('تزيد الكمية ويُعاد حساب متوسط التكلفة.', 'Quantities go up and the average cost is worked out again.')],
         [b('تابع المستحق', 'Follow what you owe'), b('تظهر الفاتورة في حساب المورد حتى تُدفع كاملة أو على دفعات.', 'The bill stays on the supplier’s account until it is paid, in full or in parts.')],
         [b('راجع القيود', 'Check the entries'), b('قيمة المخزون ودَين المورد مسجّلان في الحسابات تلقائيًا.', 'Stock value and the supplier’s balance are already in the books.')]] },
-      { k: 'rows', h: b('للمتاجر والمستودعات', 'For shops and warehouses'), p: b('هذه الإمكانات جزء من نسخة المتاجر، وليست متاحة للعملاء بعد.', 'These belong to the retail edition and are not available to customers yet.'), items: [
+      { k: 'rows', h: b('للمتاجر والمستودعات', 'For shops and warehouses'), p: b('تُفتح لأنشطة المتاجر والجملة، ولا تظهر لمن لا يحتاجها.', 'Switched on for shops and wholesalers, and hidden from anyone who does not need them.'), items: [
         { t: b('مستودعات وتحويلات', 'Warehouses and transfers'), d: b('تحويل بين الفروع والمستودعات بإرسال واستلام وفرق واضح بينهما.', 'Move stock between branches and warehouses, with sending, receiving and any gap between them.'), needs: 'retail' },
         { t: b('الجرد', 'Stocktaking'), d: b('عدّ كلي أو جزئي، ثم مراجعة الفروق قبل اعتمادها.', 'Full or partial counts, with differences reviewed before they are applied.'), needs: 'retail' },
         { t: b('أوامر الشراء', 'Purchase orders'), d: b('طلب ثم استلام جزئي أو كامل، مع توزيع تكاليف الشحن على الأصناف.', 'Order, then receive in part or in full, with freight costs spread over the items.'), needs: 'retail' },
@@ -59,7 +59,7 @@ export const PRODUCTS: Record<string, SitePage> = {
     faq: [
       [b('كيف تُحسب تكلفة المخزون؟', 'How is stock cost calculated?'), b('بمتوسط التكلفة المرجّح لكل فرع، ويُعاد حسابه مع كل استلام.', 'By weighted average cost per branch, worked out again at each delivery.')],
       [b('هل أستطيع تصحيح كمية خاطئة؟', 'Can I correct a wrong quantity?'), b('نعم، بتسوية لها سبب مكتوب، وتبقى ظاهرة في سجل الحركة وفي الحسابات.', 'Yes, with an adjustment that needs a written reason and stays visible in the movement log and the books.')],
-      [b('هل يمكن قراءة الباركود؟', 'Can it read barcodes?'), b('قراءة الباركود جزء من نسخة المتاجر القادمة. النسخة المتاحة اليوم تستخدم رمز الصنف (SKU).', 'Barcode reading is part of the upcoming retail edition. Today’s version uses item codes (SKU).')]],
+      [b('هل يمكن قراءة الباركود؟', 'Can it read barcodes?'), b('نعم للمتاجر: باركود لكل وحدة ومقاس ولون، بأي ماسح يعمل كلوحة مفاتيح. الصالونات تستخدم رمز الصنف (SKU).', 'Yes, for shops: a barcode for each unit, size and colour, with any scanner that types like a keyboard. Salons use item codes (SKU).')]],
     cta: { h: b('أحضر قائمة أصنافك إلى العرض', 'Bring your item list to the demo'), p: b('نريك كيف تدخل أصنافك ومورّدوك، وما الذي يظهر بعد أول فاتورة شراء.', 'We show you how your items and suppliers go in, and what you see after the first purchase.') },
   },
   'products/accounting': {
@@ -90,7 +90,7 @@ export const PRODUCTS: Record<string, SitePage> = {
     faq: [
       [b('هل يحتاج الموظف إلى معرفة بالمحاسبة؟', 'Do staff need to know accounting?'), b('لا. الكاشير يبيع والمشتري يسجل فاتورته، والقيود تُنشأ خلفهما.', 'No. The cashier sells, the buyer records a purchase, and the entries are created behind them.')],
       [b('هل أستطيع إعطاء المحاسب صلاحية محددة؟', 'Can I give my accountant limited access?'), b('نعم. للمحاسب دور يرى الحسابات والتقارير دون شاشة البيع، ويمكنك تعديل صلاحياته.', 'Yes. There is an accountant role that sees the books and reports without the till, and you can adjust its permissions.')],
-      [b('هل يدعم ضريبة القيمة المضافة؟', 'Does it handle VAT?'), b('لا توجد ضريبة قيمة مضافة مطبقة في الكويت حاليًا. إعدادات الضريبة جزء من نسخة المتاجر القادمة.', 'Kuwait does not currently apply VAT. Tax settings are part of the upcoming retail edition.')]],
+      [b('هل يدعم ضريبة القيمة المضافة؟', 'Does it handle VAT?'), b('لا توجد ضريبة قيمة مضافة مطبقة في الكويت حاليًا. إعدادات ضريبة المبيعات موجودة للمتاجر، ومغلقة حتى تحتاج إليها.', 'Kuwait does not currently apply VAT. Sales tax settings exist for shops and stay off until you need them.')]],
     cta: { h: b('ادعُ محاسبك إلى العرض', 'Invite your accountant to the demo'), p: b('نعرض القيود والقوائم على بيانات تجريبية ونجيب عن أسئلته مباشرة.', 'We go through the entries and statements on sample data and answer their questions directly.') },
   },
   'products/loyalty': {

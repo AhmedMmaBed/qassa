@@ -37,7 +37,7 @@ export const HOME = {
     { t: b('أجهزة الكاشير', 'POS terminals'), d: b('حاسوب أو جهاز لوحي، وتطبيق أندرويد', 'A computer or tablet, plus an Android app') },
     { t: b('طابعات الإيصالات', 'Receipt printers'), d: b('حرارية 58 و80 مم، USB وبلوتوث وشبكة', 'Thermal 58 and 80 mm, over USB, Bluetooth or network') },
     { t: b('أجهزة الدفع', 'Payment terminals'), d: b('جهاز كي نت من بنكك، دون ربط مباشر', 'Your bank’s KNET terminal, with no direct link') },
-    { t: b('ماسحات الباركود', 'Barcode scanners'), d: b('مع نسخة المتاجر', 'With the retail edition'), needs: 'retail' },
+    { t: b('ماسحات الباركود', 'Barcode scanners'), d: b('أي ماسح يعمل كلوحة مفاتيح', 'Any scanner that types like a keyboard'), needs: 'retail' },
     { t: b('أدراج النقود', 'Cash drawers'), d: b('تُفتح عبر الطابعة', 'Opened through the printer'), needs: 'retail' },
     { t: b('شاشات العميل', 'Customer displays'), d: b('شاشة ثانية للفاتورة', 'A second screen for the invoice'), needs: 'retail' },
     { t: b('أجهزة الجرد المحمولة', 'Handheld stock devices'), d: b('تطبيق KUW1 Stock', 'The KUW1 Stock app'), needs: 'stock' }] as Item[] },

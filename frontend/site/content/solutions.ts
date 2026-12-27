@@ -1,13 +1,13 @@
 import { b } from '../config'
 import type { SitePage } from './types'
 
-const retailNow = b('نسخة المتاجر مبنية ونختبرها حاليًا، وليست متاحة للعملاء بعد. الصور من نسخة الاختبار ببيانات تجريبية.', 'The retail edition is built and being tested. It is not available to customers yet. Screens are from the test version with sample data.')
+const retailNow = b('لم تُفتح نسخة المتاجر للعملاء بعد. الصور ببيانات تجريبية.', 'The shop edition is not open to customers yet. Screens use sample data.')
 
 export const SOLUTIONS: Record<string, SitePage> = {
   'solutions/retail': {
     name: b('محلات التجزئة', 'Retail shops'), teaser: b('ملابس وعطور وإلكترونيات وهدايا وأجهزة', 'Fashion, perfume, electronics, gifts and phones'), parent: 'solutions', industry: 'retail', shot: 'retail-pos', soon: 'retail', soonText: retailNow,
     title: b('برنامج إدارة المحلات والتجزئة في الكويت | KUW1', 'Retail Management Software Kuwait | KUW1'),
-    desc: b('برنامج إدارة محلات قادم للكويت: كاشير بالباركود، ومقاسات وألوان، وضمان وأرقام تسلسلية، ومخزون لكل فرع وحسابات مرتبطة. سجّل اهتمامك.', 'Upcoming retail management software for Kuwait: barcode till, sizes and colours, serial numbers and warranty, stock per branch and linked accounts.'),
+    desc: b('برنامج إدارة المحلات في الكويت: كاشير بالباركود، ومقاسات وألوان، وضمان وأرقام تسلسلية، وعروض وكروت هدايا، ومخزون لكل فرع وحسابات تلقائية.', 'Retail management software for Kuwait: barcode till, sizes and colours, serial numbers and warranty, offers and gift cards, stock per branch and automatic accounts.'),
     h1: b('المقاس الموجود، والسعر الصحيح، من أول مسحة', 'The right size and the right price, from the first scan'),
     sub: b('لمحلات الملابس والعطور والإلكترونيات والهواتف والهدايا والعدد: كل قطعة معروفة بمقاسها ولونها ورقمها التسلسلي، في كل فرع.', 'For fashion, perfume, electronics, phone, gift and hardware shops: every piece known by size, colour or serial number, in every branch.'),
     blocks: [
@@ -22,19 +22,25 @@ export const SOLUTIONS: Record<string, SitePage> = {
         [b('توزَّع على الفروع', 'It moves'), b('تحويل من المستودع يؤكده الفرع عند الاستلام.', 'Transferred from the warehouse and confirmed by the branch on arrival.')],
         [b('تُباع', 'It sells'), b('مسحة، دفع، إيصال. والرصيد ينقص في لحظته.', 'A scan, a payment, a receipt. The balance drops at once.')],
         [b('تدخل التقرير', 'It is counted'), b('هامش الصنف، وسرعة بيعه، وهل يستحق إعادة الطلب.', 'Its margin, how fast it sells and whether to order it again.')]] },
-      { k: 'links', tone: 'soft', h: b('المنتجات المناسبة لمحلك', 'Products that fit your shop'), to: ['products/pos', 'products/inventory', 'products/loyalty'] }],
+      { k: 'grid', h: b('أسباب ليعود الزبون', 'Reasons to come back'), items: [
+        { t: b('عروض تعمل وحدها', 'Offers that apply themselves'), d: b('اشترِ اثنين والثالث مجانًا، أو ثلاث قطع بسعر واحد، أو خصم في ساعات محددة.', 'Buy two and get the third free, any three for one price, or a discount at certain hours.') },
+        { t: b('كروت هدايا', 'Gift cards'), d: b('تُباع من الكاشير وتُستخدم على أكثر من مرة، ويظهر الرصيد المتبقي.', 'Sold at the till, spent over several visits, with the remaining balance shown.') },
+        { t: b('نقاط وبطاقة أختام', 'Points and stamp cards'), d: b('يجمعها الزبون مع كل شراء ويستبدلها في المحل.', 'Customers collect them as they buy and use them in the shop.') }] },
+      { k: 'links', tone: 'soft', h: b('صفحة لنشاطك', 'A page for your trade'), to: ['clothing-store-pos', 'electronics-store-pos', 'solutions/supermarkets', 'solutions/wholesale'] },
+      { k: 'links', h: b('المنتجات المناسبة لمحلك', 'Products that fit your shop'), to: ['products/pos', 'products/inventory', 'products/loyalty'] }],
     faq: [
-      [b('هل أستطيع البدء الآن؟', 'Can I start now?'), b('نسخة المتاجر ليست متاحة بعد. اترك بياناتك ونتواصل معك عند فتحها، ونعرض عليك نسخة الاختبار إن رغبت.', 'The retail edition is not open yet. Leave your details and we will contact you when it is, and show you the test version if you like.')],
-      [b('هل أستورد أصنافي من إكسل؟', 'Can I import my items from Excel?'), b('نعم، الاستيراد من إكسل جزء من نسخة المتاجر، بما فيه الباركود والأسعار والأرصدة الافتتاحية.', 'Yes. Excel import is part of the retail edition, including barcodes, prices and opening balances.')],
+      [b('ما أنواع المحلات التي يناسبها؟', 'Which kinds of shop does it suit?'), b('الملابس والأحذية، والهواتف والإلكترونيات، والعطور ومستحضرات التجميل، والهدايا والألعاب والقرطاسية، والمستلزمات المنزلية ومواد البناء. تختار النشاط عند فتح الحساب فتُجهَّز الأقسام والوحدات المناسبة له.', 'Clothes and shoes, phones and electronics, perfume and cosmetics, gifts, toys and stationery, home supplies and building materials. You choose the activity when the account is opened, and suitable sections and units are set up.')],
+      [b('هل أستورد أصنافي من إكسل؟', 'Can I import my items from Excel?'), b('نعم. يستورد النظام المنتجات والباركود والأسعار والكميات، ويعرض معاينة بالأخطاء قبل الحفظ.', 'Yes. The system imports products, barcodes, prices and quantities, and shows a preview with any errors before saving.')],
+      [b('ماذا يحدث إذا انقطع الإنترنت؟', 'What happens when the internet drops?'), b('إذا كان الجهاز مفعّلًا للبيع دون إنترنت يستمر البيع نقدًا أو كي نت، ويُحفظ كل إيصال على الجهاز حتى يُرسل. المرتجع وكروت الهدايا والبيع الآجل تحتاج إلى الإنترنت.', 'If the device is enabled for offline selling, cash and KNET sales continue and each receipt is kept on the device until it is sent. Returns, gift cards and sales on account need the internet.')],
       [b('هل يرتبط بمتجري الإلكتروني؟', 'Does it connect to my online shop?'), b('لا. لا يوجد ربط مع المتاجر الإلكترونية حاليًا.', 'No. There is no link to online shops at the moment.')]],
-    cta: { h: b('كن من أوائل المتاجر', 'Be one of the first shops'), p: b('أخبرنا بنوع بضاعتك وعدد فروعك، ونتواصل معك عند فتح نسخة المتاجر.', 'Tell us what you sell and how many branches you have. We will contact you when the retail edition opens.') },
+    cta: { h: b('جرّبه على بضاعتك', 'Try it on your own goods'), p: b('أرسل لنا عيّنة من قائمة أصنافك، ونعرض عليك النظام وهي داخله.', 'Send us a sample of your item list, and we will show you the system with it inside.') },
   },
   'solutions/supermarkets': {
     name: b('البقالات والسوبرماركت', 'Groceries and supermarkets'), teaser: b('بقالات وأسواق مركزية وجمعيات', 'Mini markets, supermarkets and co-ops'), parent: 'solutions', industry: 'supermarket', shot: 'retail-stock', soon: 'retail', soonText: retailNow,
     title: b('نظام كاشير سوبر ماركت وبقالة في الكويت | KUW1', 'Supermarket POS Kuwait | KUW1'),
-    desc: b('نظام كاشير سوبر ماركت قادم للكويت: مسح سريع، وأصناف بالوزن، وتواريخ صلاحية بالدفعة، وكرتون وحبة، وأوامر شراء للموردين. سجّل اهتمامك.', 'Upcoming supermarket POS for Kuwait: fast scanning, items by weight, expiry dates by batch, carton and piece units, and purchase orders to suppliers.'),
+    desc: b('نظام كاشير سوبر ماركت وبقالة في الكويت: مسح سريع، وأصناف بالوزن، وتواريخ صلاحية بالدفعة ومنع بيع المنتهي، وكرتون وحبة، وأوامر شراء للموردين.', 'Supermarket and grocery POS for Kuwait: fast scanning, items by weight, expiry dates by batch with expired goods blocked, carton and piece units, and purchase orders.'),
     h1: b('طابور أقصر، وصلاحية تحت السيطرة', 'Shorter queues, expiry dates under control'),
-    sub: b('آلاف الأصناف، وهوامش صغيرة، وبضاعة لها تاريخ. هذه النسخة مصممة لهذه الثلاثة معًا.', 'Thousands of items, thin margins and goods with a date on them. This edition is designed for all three at once.'),
+    sub: b('آلاف الأصناف، وهوامش صغيرة، وبضاعة لها تاريخ. النظام مصمم لهذه الثلاثة معًا.', 'Thousands of items, thin margins and goods with a date on them. The system is designed for all three at once.'),
     blocks: [
       { k: 'grid', h: b('أين يضيع ربح البقالة', 'Where a grocery loses its margin'), items: [
         { t: b('منتج انتهت صلاحيته على الرف', 'Goods that expire on the shelf'), d: b('كل دفعة بتاريخها، وقائمة بما يقترب انتهاؤه، والبيع من الأقدم أولًا.', 'Each batch keeps its date, near-expiry items are listed, and the oldest goes first.') },
@@ -42,17 +48,23 @@ export const SOLUTIONS: Record<string, SitePage> = {
         { t: b('كرتون بيع كحبة', 'A carton sold as a piece'), d: b('لكل وحدة باركود وسعر: حبة، وشدّة، وكرتون.', 'Each unit has its own barcode and price: piece, pack and carton.') },
         { t: b('رف فارغ وصنف مطلوب', 'An empty shelf for a popular item'), d: b('حد إعادة طلب واقتراح كمية من سرعة البيع.', 'Reorder levels, and a suggested quantity from how fast it sells.') }] },
       { k: 'shot', tone: 'soft', flip: true, shot: 'retail-pos', h: b('كاشير لا يحتاج إلى الفأرة', 'A till that does not need a mouse'), p: b('المسح يضيف الصنف، ومفتاح واحد يفتح الدفع. الفاتورة المعلّقة تعود متى رجع العميل بما نسيه.', 'Scanning adds the item and one key opens payment. A held invoice comes back when the customer returns with what they forgot.'), points: [b('أصناف بالوزن من ملصق الميزان', 'Weighed items from the scale’s label'), b('خصومات الكمية والعروض تلقائية', 'Quantity deals and offers applied automatically'), b('تقسيم الدفع بين نقد وكي نت', 'Payment split between cash and KNET')] },
-      { k: 'steps', h: b('يوم التوريد', 'Delivery day'), items: [
+      { k: 'steps', h: b('الصلاحية من الاستلام إلى الرف', 'Expiry, from delivery to shelf'), items: [
+        [b('تُسجَّل', 'Recorded'), b('رقم التشغيلة وتاريخ انتهائها عند استلام البضاعة.', 'The batch number and its expiry date, when goods arrive.')],
+        [b('تُباع بالترتيب', 'Sold in order'), b('يخصم البيع من التشغيلة الأقرب انتهاءً.', 'Sales come off the batch that expires first.')],
+        [b('تُنبّهك', 'Flagged'), b('ما قارب على الانتهاء في قائمة، لتخفّضه أو ترجعه.', 'What is close to expiring is listed, to discount or send back.')],
+        [b('تتوقف', 'Blocked'), b('التشغيلة المنتهية يرفضها الكاشير.', 'The till refuses an expired batch.')]] },
+      { k: 'steps', tone: 'soft', h: b('يوم التوريد', 'Delivery day'), items: [
         [b('أمر الشراء', 'Purchase order'), b('جاهز من النواقص، ويرسل إلى المورد.', 'Prepared from what is running low and sent to the supplier.')],
         [b('الاستلام', 'Receiving'), b('الكمية والتاريخ والسعر، صنفًا صنفًا.', 'Quantity, date and price, item by item.')],
         [b('الفرق', 'Differences'), b('الناقص والتالف يُسجَّلان قبل توقيع الفاتورة.', 'Short and damaged goods are recorded before the invoice is signed.')],
         [b('حساب المورد', 'Supplier account'), b('ما عليك ومتى يستحق.', 'What you owe and when it is due.')]] },
-      { k: 'links', tone: 'soft', h: b('المنتجات المناسبة لك', 'Products that fit you'), to: ['products/pos', 'products/inventory', 'products/stock'] }],
+      { k: 'links', h: b('المنتجات المناسبة لك', 'Products that fit you'), to: ['products/pos', 'products/inventory', 'products/loyalty'] }],
     faq: [
-      [b('هل يقرأ ملصقات الميزان؟', 'Does it read scale labels?'), b('نعم في نسخة الاختبار، للملصقات التي تحمل الوزن أو السعر داخل الباركود. لم نجرّب بعد موازين بعينها، ونختبر ميزانك معك قبل الاعتماد عليه.', 'In the test version, yes, for labels that carry the weight or price in the barcode. We have not tested specific scales yet, and would test yours with you before you rely on it.')],
+      [b('هل يقرأ ملصقات الميزان؟', 'Does it read scale labels?'), b('نعم، يقرأ الباركود الذي يحمل الوزن أو السعر بعد تعريف صيغته مرة واحدة. لم نجرّب بعد موازين بعينها، ونختبر ميزانك معك قبل أن تعتمد عليه.', 'Yes, it reads barcodes that carry the weight or the price once their format is set up. We have not tested specific scales yet, and will test yours with you before you rely on it.')],
+      [b('هل يجب تسجيل تاريخ الصلاحية لكل المنتجات؟', 'Do all products need an expiry date?'), b('لا. تفعّل المتابعة للمنتجات التي تحتاجها، مثل الألبان، وتترك غيرها.', 'No. Turn it on for the products that need it, such as dairy, and leave the rest.')],
       [b('هل يناسب الجمعيات التعاونية؟', 'Does it suit co-operative societies?'), b('البيع والمخزون والموردون نعم. حسابات المساهمين وأرباحهم غير موجودة، ولا نعد بها.', 'For sales, stock and suppliers, yes. Shareholder accounts and dividends are not included, and we do not promise them.')],
-      [b('ماذا لو انقطع الإنترنت في الذروة؟', 'What if the internet drops at peak time?'), b('البيع دون إنترنت موجود في الكاشير المتاح اليوم، وسنؤكد حدوده لنسخة المتاجر قبل إطلاقها.', 'Offline selling exists in the till available today. We will confirm exactly what it covers in the retail edition before launch.')]],
-    cta: { h: b('شاركنا أصعب ساعة في يومك', 'Tell us about your hardest hour'), p: b('نتواصل معك لنفهم حجم أصنافك وصناديقك، ونخبرك عند فتح النسخة.', 'We will contact you to understand your items and tills, and tell you when the edition opens.') },
+      [b('ماذا لو انقطع الإنترنت في الذروة؟', 'What if the internet drops at peak time?'), b('إذا كان الجهاز مفعّلًا للبيع دون إنترنت يستمر البيع نقدًا أو كي نت، وتُرسل الإيصالات عند عودة الاتصال. المرتجع وكروت الهدايا والبيع الآجل تنتظر الإنترنت.', 'If the device is enabled for offline selling, cash and KNET sales continue and the receipts are sent when the connection is back. Returns, gift cards and sales on account wait for the internet.')]],
+    cta: { h: b('شاركنا أصعب ساعة في يومك', 'Tell us about your hardest hour'), p: b('نعرض عليك النظام على أصنافك وعدد صناديقك، لا على أمثلة عامة.', 'We will show you the system with your items and number of tills, not with general examples.') },
   },
   'solutions/restaurants': {
     name: b('المطاعم والمقاهي', 'Restaurants and cafés'), teaser: b('ضمن الخطة، وليست متاحة بعد', 'Planned, not available yet'), parent: 'solutions', industry: 'restaurant', soon: 'restaurants', noindex: true,
@@ -99,7 +111,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
         { t: b('عدد الفروع', 'How many branches'), d: b('لكل باقة حد للفروع، وتجد الحدود الحالية في صفحة الأسعار.', 'Each plan has a branch limit; see the pricing page for the current ones.') }] },
       { k: 'links', tone: 'soft', h: b('الأكثر فائدة لشركة بفروع', 'Most useful with several branches'), to: ['products/analytics', 'products/business', 'products/accounting'] }],
     faq: [
-      [b('لمن تتوفر إدارة الفروع اليوم؟', 'Who can use branch management today?'), b('للصالونات بأنواعها. دعم فروع المتاجر والمستودعات يأتي مع نسخة المتاجر.', 'Salons of every kind. Shop branches and warehouses come with the retail edition.')],
+      [b('لمن تتوفر إدارة الفروع اليوم؟', 'Who can use branch management today?'), b('للصالونات والمتاجر. وللمتاجر فوق ذلك مستودعات وتحويل بضاعة بين الفروع.', 'Salons and shops. Shops also get warehouses and stock transfers between branches.')],
       [b('هل يمكن أن يعمل موظف في فرعين؟', 'Can someone work in two branches?'), b('نعم، تحدد الفروع التي يعمل فيها كل موظف، والفروع التي يراها كل مستخدم.', 'Yes. You choose the branches each staff member works in, and the ones each user can see.')],
       [b('هل يدعم الامتياز التجاري؟', 'Does it support franchises?'), b('يمكن إدارة الفروع ضمن شركة واحدة. حساب رسوم الامتياز وتقاريرها غير موجود.', 'You can manage branches within one company. Franchise fees and royalty reports are not included.')]],
     cta: { h: b('اعرض علينا خريطة فروعك', 'Show us your branches'), p: b('نبني معك هيكل الفروع والصلاحيات في العرض، على بيانات تجريبية.', 'In the demo we set up your branches and permissions with you, on sample data.') },
@@ -107,7 +119,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
   'solutions/wholesale': {
     name: b('الجملة والتوزيع', 'Wholesale and distribution'), teaser: b('تجار جملة وموزعون وموردون', 'Wholesalers, distributors and suppliers'), parent: 'solutions', industry: 'wholesale', shot: 'retail-rreports', soon: 'retail', soonText: retailNow,
     title: b('برنامج إدارة الجملة والتوزيع في الكويت | KUW1', 'Wholesale and Distribution Software Kuwait | KUW1'),
-    desc: b('برنامج قادم لتجار الجملة والموزعين في الكويت: قوائم أسعار لكل عميل، وحد ائتمان، وعروض أسعار تتحول إلى فواتير، ومستودعات. سجّل اهتمامك.', 'Upcoming software for wholesalers and distributors in Kuwait: customer price lists, credit limits, quotations that become invoices, and warehouses.'),
+    desc: b('برنامج لتجار الجملة والموزعين في الكويت: قوائم أسعار لكل فئة عملاء، وحد ائتمان، وعروض أسعار تتحول إلى فواتير، ومستودعات وتكلفة وصول.', 'Software for wholesalers and distributors in Kuwait: customer price lists, credit limits, quotations that become invoices, warehouses and landed cost.'),
     h1: b('لكل عميل سعره، ولكل عميل حدّه', 'Every customer has a price, and a limit'),
     sub: b('في الجملة، الخطأ ليس في البيع بل في السعر الخطأ والدين المتأخر. هنا يعرف النظام الاثنين قبل إصدار الفاتورة.', 'In wholesale the costly mistakes are the wrong price and the late debt. Here the system knows both before the invoice is issued.'),
     blocks: [
@@ -129,11 +141,11 @@ export const SOLUTIONS: Record<string, SitePage> = {
     faq: [
       [b('هل يوجد تطبيق لمندوبي المبيعات؟', 'Is there an app for sales reps?'), b('لا، لا يوجد تطبيق مندوبين ولا تتبع لمسارات التوزيع.', 'No. There is no sales-rep app and no route tracking.')],
       [b('هل يستطيع عملائي الطلب عبر الإنترنت؟', 'Can my customers order online?'), b('لا توجد بوابة طلبات للعملاء حاليًا.', 'There is no customer ordering portal at the moment.')],
-      [b('متى تتوفر النسخة؟', 'When will it be available?'), b('بعد انتهاء اختبار نسخة المتاجر. نتواصل أولًا مع من سجّل اهتمامه.', 'After testing of the retail edition is finished. People who registered hear first.')]],
-    cta: { h: b('أخبرنا كيف تسعّر وكيف تحصّل', 'Tell us how you price and collect'), p: b('نتواصل معك لنتأكد أن النسخة تناسب طريقتك قبل أن تنتظرها.', 'We will contact you to check the edition suits the way you work before you wait for it.') },
+      [b('هل أستورد أرصدة عملائي ومورديّ؟', 'Can I bring in my customers and suppliers?'), b('نستورد قوائم العملاء والأصناف من إكسل، ونراجع معك الأرصدة الافتتاحية قبل أول فاتورة.', 'We import customer and item lists from Excel, and go through opening balances with you before the first invoice.')]],
+    cta: { h: b('أخبرنا كيف تسعّر وكيف تحصّل', 'Tell us how you price and collect'), p: b('نجهّز العرض على قوائم أسعارك وحدود عملائك.', 'We prepare the demo around your price lists and customer limits.') },
   },
   'solutions/salons': {
-    name: b('الصالونات ومحلات الحلاقة', 'Salons and barbershops'), teaser: b('رجالي ونسائي وأطفال، متاح اليوم', 'Men’s, women’s and kids’, available today'), parent: 'solutions', industry: 'salon', shot: 'salon-bookings',
+    name: b('الصالونات ومحلات الحلاقة', 'Salons and barbershops'), teaser: b('رجالي ونسائي وأطفال', 'Men’s, women’s and kids’'), parent: 'solutions', industry: 'salon', shot: 'salon-bookings',
     title: b('نظام إدارة الصالونات في الكويت | KUW1', 'Salon Management Software Kuwait | KUW1'),
     desc: b('نظام صالونات متاح اليوم في الكويت: حجوزات وطابور وكاشير وباقات وعمولات وحسابات، لصالونات الرجال والنساء والأطفال، بالعربية والإنجليزية.', 'Salon software available today in Kuwait: bookings, queue, till, packages, commissions and accounts for men’s, women’s and kids’ salons, in Arabic and English.'),
     h1: b('من الحجز إلى العمولة، والصالون يسير وحده', 'From the booking to the commission, one flow'),

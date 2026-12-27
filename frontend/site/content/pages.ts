@@ -9,10 +9,13 @@ export const COMPANY: Record<string, SitePage> = {
     h1: b('سبعة منتجات، وسجل واحد لعملك', 'Seven products, one record of your business'),
     sub: b('لا تشتري أنظمة ثم تبحث عمن يربطها. كل منتج هنا يقرأ من البيانات نفسها ويكتب فيها.', 'No buying separate systems and then looking for someone to connect them. Every product here reads and writes the same data.'),
     blocks: [
-      { k: 'links', h: b('البيع والعملاء', 'Selling and customers'), to: ['products/pos', 'products/loyalty'] },
-      { k: 'links', tone: 'soft', h: b('المخزون والحسابات', 'Stock and accounts'), to: ['products/inventory', 'products/accounting'] },
-      { k: 'links', h: b('المتابعة والقرار', 'Oversight and decisions'), to: ['products/analytics', 'products/business'] },
-      { k: 'links', tone: 'soft', h: b('المستودع', 'The warehouse'), to: ['products/stock'] }],
+      { k: 'tiles', h: b('اختر من أين تبدأ', 'Pick where to start'), to: ['products/pos', 'products/inventory', 'products/loyalty', 'products/analytics', 'products/accounting', 'products/business'] },
+      { k: 'steps', tone: 'soft', h: b('فاتورة واحدة تمر على الجميع', 'One invoice passes through all of them'), items: [
+        [b('تُباع', 'Sold'), b('الكاشير يصدر الفاتورة ويحصّلها.', 'The till issues the invoice and takes payment.')],
+        [b('تُخصم', 'Taken off stock'), b('الأصناف تنقص من رصيد الفرع بتكلفتها.', 'Items leave the branch’s stock at their cost.')],
+        [b('تُقيَّد', 'Posted'), b('القيد المحاسبي يُكتب وحده.', 'The journal entry writes itself.')],
+        [b('تُرى', 'Seen'), b('النقاط في ملف العميل، والرقم في تقرير المالك.', 'Points in the customer’s file, and the figure in the owner’s report.')]] },
+      { k: 'links', h: b('للمستودع', 'For the warehouse'), to: ['products/stock'] }],
     faq: [
       [b('هل أشتري كل منتج وحده؟', 'Do I buy each product separately?'), b('لا. الاشتراك باقة واحدة تحدد عدد الفروع والمستخدمين والمزايا المفتوحة. تفاصيلها في صفحة الأسعار.', 'No. You subscribe to one plan, which sets the number of branches and users and the features included. The pricing page has the details.')],
       [b('هل أستطيع البدء بالكاشير فقط؟', 'Can I start with the till only?'), b('نعم. ابدأ بالبيع، ثم شغّل المخزون أو الولاء عندما تكون مستعدًا.', 'Yes. Start by selling, then turn on stock or loyalty when you are ready.')]],
@@ -20,15 +23,16 @@ export const COMPANY: Record<string, SitePage> = {
   solutions: {
     name: b('القطاعات', 'Solutions'), teaser: b('حسب نوع نشاطك', 'By type of business'),
     title: b('حلول KUW1 حسب النشاط: صالونات ومتاجر وجملة', 'KUW1 Solutions by Industry | Kuwait'),
-    desc: b('حلول KUW1 حسب نوع النشاط في الكويت: الصالونات والفروع المتعددة متاحة اليوم، والمتاجر والسوبرماركت والجملة قريبًا.', 'KUW1 by type of business in Kuwait: salons and multi-branch companies today, with retail shops, supermarkets and wholesale coming soon.'),
+    desc: b('حلول KUW1 حسب نوع النشاط في الكويت: محلات التجزئة، والبقالات والسوبرماركت، والجملة، والصالونات ومحلات الحلاقة، والشركات متعددة الفروع.', 'KUW1 by type of business in Kuwait: retail shops, supermarkets, wholesale, salons and barbershops, and companies with several branches.'),
     h1: b('نبدأ من يوم عملك، لا من قائمة المزايا', 'We start from your working day, not a feature list'),
-    sub: b('لكل نشاط زحمته وأخطاؤه وحساباته. اختر نشاطك، وسنقول لك بوضوح ما هو جاهز وما لم يجهز.', 'Every business has its own rush, mistakes and sums. Pick yours, and we will tell you plainly what is ready and what is not.'),
+    sub: b('لكل نشاط زحمته وأخطاؤه وحساباته. اختر نشاطك وشاهد ما الذي يتغير فيه.', 'Every business has its own rush, mistakes and sums. Pick yours and see what changes.'),
     blocks: [
-      { k: 'links', h: b('متاح اليوم', 'Available today'), to: ['solutions/salons', 'solutions/multi-branch'] },
-      { k: 'links', tone: 'soft', h: b('على الطريق', 'On the way'), to: ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale', 'solutions/restaurants'] }],
+      { k: 'tiles', h: b('كل نشاط له صقره', 'A falcon for every trade'), to: ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale', 'barber-pos', 'ladies-salon-pos', 'kids-salon-pos'] },
+      { k: 'links', tone: 'soft', h: b('تفاصيل أدق', 'More specific'), to: ['clothing-store-pos', 'electronics-store-pos', 'solutions/salons', 'salon-booking', 'salon-commissions', 'solutions/multi-branch'] },
+      { k: 'links', h: b('ضمن الخطة', 'Planned'), to: ['solutions/restaurants'] }],
     faq: [
       [b('نشاطي ليس في القائمة، ماذا أفعل؟', 'My business is not listed. What now?'), b('راسلنا بوصف قصير ليوم عملك. إن لم يكن النظام مناسبًا لك فسنقول ذلك.', 'Send us a short description of your day. If the system does not suit you, we will say so.')],
-      [b('لماذا تعرضون نسخًا لم تجهز؟', 'Why show editions that are not ready?'), b('لأن أصحاب المتاجر يسألون عنها، ونفضّل أن نقول «قريبًا» بوضوح على أن نبيع ما لا يعمل بعد.', 'Because shop owners ask, and we would rather say “coming soon” clearly than sell something that does not work yet.')]],
+      [b('أدير نشاطين مختلفين، هل يصلح؟', 'I run two different businesses. Will it work?'), b('أخبرنا بالنشاطين قبل البدء. الشاشات تُجهَّز حسب نوع النشاط، فنقول لك أفضل طريقة لفتح الحساب.', 'Tell us about both before you start. Screens are set up by type of business, so we will tell you the best way to open the account.')]],
   },
   features: {
     name: b('كل المزايا', 'All features'), teaser: b('القائمة الكاملة وحالة كل ميزة', 'The full list, with each one’s status'),
@@ -129,9 +133,9 @@ export const COMPANY: Record<string, SitePage> = {
       { k: 'table', h: b('فئات الأجهزة', 'Device by device'), head: [b('الجهاز', 'Device'), b('كيف يعمل مع KUW1', 'How it works with KUW1'), b('الحالة', 'Status')], rows: [
         [b('جهاز لوحي أو حاسوب', 'Tablet or computer'), b('أي متصفح حديث، وتطبيق أندرويد للأجهزة اللوحية', 'Any modern browser, plus an Android tablet app'), b('متاح', 'Available')],
         [b('طابعة إيصالات', 'Receipt printer'), b('حرارية 58 أو 80 مم تدعم ESC/POS، عبر USB أو بلوتوث أو الشبكة', '58 or 80 mm thermal with ESC/POS, over USB, Bluetooth or the network'), b('متاح', 'Available')],
-        [b('ماسح باركود', 'Barcode scanner'), b('الماسحات التي تعمل كلوحة مفاتيح', 'Scanners that act as a keyboard'), b('مع نسخة المتاجر', 'With the retail edition')],
-        [b('درج النقود', 'Cash drawer'), b('يفتح عبر الطابعة', 'Opened through the printer'), b('مع نسخة المتاجر', 'With the retail edition')],
-        [b('شاشة العميل', 'Customer display'), b('شاشة ثانية تعرض الفاتورة', 'A second screen showing the invoice'), b('مع نسخة المتاجر', 'With the retail edition')],
+        [b('ماسح باركود', 'Barcode scanner'), b('الماسحات التي تعمل كلوحة مفاتيح', 'Scanners that act as a keyboard'), b('متاح للمتاجر', 'Available for shops')],
+        [b('درج النقود', 'Cash drawer'), b('يفتح عبر الطابعة', 'Opened through the printer'), b('متاح للمتاجر', 'Available for shops')],
+        [b('شاشة العميل', 'Customer display'), b('شاشة ثانية تعرض الفاتورة', 'A second screen showing the invoice'), b('متاح للمتاجر', 'Available for shops')],
         [b('جهاز جرد محمول', 'Handheld for stock'), b('تطبيق KUW1 Stock', 'The KUW1 Stock app'), b('قريبًا', 'Coming soon')],
         [b('جهاز كي نت', 'KNET terminal'), b('جهاز البنك كما هو، ويُسجَّل رقم الموافقة في الفاتورة', 'Your bank’s terminal as it is; the approval code goes on the invoice'), b('دون ربط مباشر', 'No direct link')]],
         note: b('لا ننشر أسماء طرازات لأننا لم نختبر قائمة معتمدة بعد. أحضر طابعتك إلى العرض ونجرّبها معك.', 'We do not list models because we have not tested an approved list yet. Bring your printer to the demo and we will try it with you.') },
@@ -184,7 +188,7 @@ export const COMPANY: Record<string, SitePage> = {
     blocks: [
       { k: 'text', h: b('لماذا بدأنا بالصالونات', 'Why we started with salons'), paras: [
         b('الصالون يجمع أصعب ما في العمل الصغير: موعد، وموظف بعمولة، ومنتج من المخزون، وعميل يعود. من يحل ذلك جيدًا يفهم ما يحتاجه المتجر أيضًا.', 'A salon packs the hard parts of a small business into one visit: an appointment, staff on commission, a product from stock and a customer who returns. Solve that well and you understand what a shop needs too.'),
-        b('النسخة المتاحة اليوم للصالونات ومحلات الحلاقة. نسخة المتاجر تأتي بعدها، ونعلنها عندما تعمل عند عملاء حقيقيين.', 'The edition available today is for salons and barbershops. The retail edition comes next, and we will announce it when it is working for real customers.')] },
+        b('بدأنا بالصالونات ومحلات الحلاقة، ثم بنينا للمتاجر والبقالات والجملة على الأساس نفسه: الدينار، والوردية، والمخزون، والقيد.', 'We started with salons and barbershops, then built for shops, groceries and wholesalers on the same base: the dinar, the shift, the stock and the journal entry.')] },
       { k: 'rows', tone: 'soft', h: b('كيف نعمل', 'How we work'), items: [
         { t: b('العربية أولًا', 'Arabic first'), d: b('تُصمَّم الشاشة بالعربية ثم الإنجليزية، لا العكس.', 'Screens are designed in Arabic and then English, not the other way round.') },
         { t: b('الدينار بثلاث خانات', 'Three decimals, always'), d: b('الفلوس تُحسب بالفلس، دون تقريب خفي.', 'Money is worked out to the fils, with no hidden rounding.') },
@@ -276,7 +280,7 @@ export const COMPANY: Record<string, SitePage> = {
 
 /** Home shows the first ones; /faq shows them all. Keep the answers in step with the product. */
 export const HOME_FAQ: SitePage['faq'] = [
-  [b('ما هو KUW1؟', 'What is KUW1?'), b('KUW1 (كويت ون) منصة لإدارة الأعمال في الكويت تجمع البيع والمخزون والحسابات والعملاء والتقارير. النسخة المتاحة اليوم للصالونات ومحلات الحلاقة، ونسخة المتاجر قريبًا.', 'KUW1 (Kuwait One) is a business management platform for Kuwait that brings together sales, stock, accounts, customers and reports. The edition available today is for salons and barbershops, with retail coming soon.')],
+  [b('ما هو KUW1؟', 'What is KUW1?'), b('KUW1 (كويت ون) منصة لإدارة الأعمال في الكويت تجمع البيع والمخزون والحسابات والعملاء والتقارير. للمحلات والبقالات وتجار الجملة، وللصالونات ومحلات الحلاقة.', 'KUW1 (Kuwait One) is a business management platform for Kuwait that brings together sales, stock, accounts, customers and reports. It is for shops, groceries and wholesalers, and for salons and barbershops.')],
   [b('كيف أبدأ؟', 'How do I get started?'), b('اطلب عرضًا أو تجربة من الموقع. يتصل بك فريقنا ويفتح الحساب ويستورد بياناتك. لا يوجد تسجيل ذاتي حاليًا.', 'Request a demo or trial on this site. Our team calls you, opens the account and imports your data. There is no self sign-up at the moment.')],
   [b('كم سعر الاشتراك؟', 'How much does it cost?'), b('تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا دون بطاقة. تختلف الباقات في عدد الفروع والمستخدمين والمزايا.', 'Plans start from {from} a month, and the first {trial} days are free with no card. Plans differ in branches, users and features.')],
   [b('ما الأجهزة التي أحتاجها؟', 'What hardware do I need?'), b('جهاز لوحي أو حاسوب بمتصفح حديث. الطابعة الحرارية اختيارية، ويدعم تطبيق أندرويد طابعات 58 و80 مم.', 'A tablet or computer with a modern browser. A thermal printer is optional; the Android app supports 58 and 80 mm printers.')],
