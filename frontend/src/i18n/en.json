@@ -4229,5 +4229,19 @@
       "signature": "Signature",
       "stamp": "Stamp"
     }
+  },
+  "mod": {
+    "all": "All sections",
+    "find": "Type the name of any page, such as: stock",
+    "none": "No page by that name",
+    "comma": ", ",
+    "sales": "Sales",
+    "stock": "Products and stock",
+    "buying": "Purchasing and suppliers",
+    "customers": "Customers and marketing",
+    "staff": "Staff",
+    "books": "Accounting",
+    "reports": "Reports",
+    "setup": "Settings"
   }
 }
