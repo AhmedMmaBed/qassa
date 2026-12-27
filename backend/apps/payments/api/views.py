@@ -199,28 +199,19 @@ class InvoiceOnlineRefundView(TenantAPIView):
     @extend_schema(request=RefundIn, responses=dict)
     def post(self, request, pk):
         from apps.pos.api.views import _invoice
-        from apps.pos.services.sales import invoice_state
         from apps.payments.services import refunds
         s = RefundIn(data=request.data)
         s.is_valid(raise_exception=True)
         inv = _invoice(request, pk)
-        from django.core.cache import cache
-        lock = f"online-refund:{inv.tenant_id}:{inv.id}"
-        if not cache.add(lock, 1, timeout=120):   # one refund at a time per invoice, or two clicks could both pass the check
-            raise DomainError(code="refund_in_progress")
-        try:
+        with refunds.one_at_a_time(inv):
             return self._refund(request, inv, s.validated_data)
-        finally:
-            cache.delete(lock)
 
     def _refund(self, request, inv, v):
-        from apps.pos.services.sales import invoice_state
+        from apps.pos.services.sales import owed_to_customer
         from apps.payments.services import refunds
-        owed = -invoice_state(inv)["balance"]
-        amount = v["amount"]
-        pending = sum((r.amount for op in OnlinePayment.objects.filter(invoice=inv) for r in op.refunds.filter(status__in=["requested", "pending"])), 0)
-        if amount <= 0 or amount > owed - pending:
-            raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed - pending, 0))})
+        owed, amount = owed_to_customer(inv), v["amount"]
+        if amount <= 0 or amount > owed:
+            raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed, 0))})
         out, left = [], amount
         idem = request.headers.get("Idempotency-Key", "")
         for op in OnlinePayment.objects.filter(invoice=inv, status="paid").order_by("-id"):

@@ -880,8 +880,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             from apps.loyalty.services import engine as rewards
             rewards.reverse_for_return(inv, cn, user=user)
         if refund is not None and money(refund.amount) > 0:
-            state = invoice_state(inv)
-            owed_back = money(state["paid"] - (inv.total + inv.tip - state["credited"]))
+            owed_back = owed_to_customer(inv)
             amount = money(refund.amount)
             if amount > owed_back:
                 raise DomainError(code="refund_exceeds_paid", details={"max": str(max(owed_back, ZERO))})
@@ -890,6 +889,29 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             _give_back(inv, cn, refund.method, amount, user=user, branch_id=inv.branch_id, reference=refund.reference.strip())
         audit("pos.credit_note.issued", tenant_id=inv.tenant_id, actor=user, obj=cn, reason=reason,
               data={"invoice": inv.number, "total": str(cn.total), "refund": str(refund.amount) if refund else "0"})
+    return cn
+
+
+def owed_to_customer(inv: Invoice) -> Decimal:
+    """What returns left with the salon and nobody has given back yet. Money already on its way back online is not free to give again."""
+    from apps.payments.models import OnlineRefund
+    on_its_way = OnlineRefund.objects.filter(online_payment__invoice=inv, status__in=["requested", "pending"]).aggregate(s=Sum("amount"))["s"] or ZERO
+    return money(-invoice_state(inv)["balance"] - on_its_way)
+
+
+def give_back(inv: Invoice, *, method: str, amount, user) -> CreditNote:
+    """Give the customer what an earlier return left owed, for example a refund nobody wrote down. Cash leaves the drawer that is open now."""
+    amount = money(amount)
+    if amount <= 0:
+        raise DomainError(code="payment_empty")
+    with transaction.atomic():
+        inv = Invoice.objects.select_for_update().get(id=inv.id)
+        cn, owed = inv.credit_notes.order_by("-id").first(), owed_to_customer(inv)
+        if cn is None or amount > owed:
+            raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed, ZERO))})
+        _give_back(inv, cn, method, amount, user=user, branch_id=inv.branch_id)
+        audit("pos.credit_note.refunded", tenant_id=inv.tenant_id, actor=user, obj=cn,
+              data={"invoice": inv.number, "method": method, "refund": str(amount)})
     return cn
 
 
