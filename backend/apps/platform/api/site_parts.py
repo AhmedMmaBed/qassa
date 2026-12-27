@@ -17,10 +17,12 @@ CURRENCY = {"ar": "د.ك", "en": "KWD"}
 TEXT = {
     "ar": {"month": "شهر", "branch": "فرع", "branches": "فروع", "no_branch_limit": "فروع بلا حدود", "user": "مستخدم", "users": "مستخدم",
            "no_user_limit": "مستخدمون بلا حدود", "pick": "اطلب تجربة {n} يومًا", "feature": "الميزة", "popular": "الأكثر طلبًا",
-           "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أرغب في معرفة المزيد عن نظام KUW1 لإدارة أعمالي.", "yes": "متوفر", "no": "غير متوفر", "compare": "مقارنة الباقات"},
+           "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أرغب في معرفة المزيد عن نظام KUW1 لإدارة أعمالي.", "yes": "متوفر", "no": "غير متوفر", "compare": "مقارنة الباقات",
+           "till": "كاشير", "tills": "كاشيرات", "no_till_limit": "كاشيرات بلا حدود", "shop": "للمحلات", "salon": "للصالونات"},
     "en": {"month": "month", "branch": "branch", "branches": "branches", "no_branch_limit": "Unlimited branches", "user": "user", "users": "users",
            "no_user_limit": "Unlimited users", "pick": "Request a {n}-day trial", "feature": "Feature", "popular": "Most popular",
-           "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I would like to learn more about KUW1 for my business.", "yes": "Included", "no": "Not included", "compare": "Plan comparison"},
+           "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I would like to learn more about KUW1 for my business.", "yes": "Included", "no": "Not included", "compare": "Plan comparison",
+           "till": "till", "tills": "tills", "no_till_limit": "Unlimited tills", "shop": "For shops", "salon": "For salons"},
 }
 
 
@@ -29,11 +31,13 @@ def _limit(n, one, many, unlimited):
 
 
 def _plans(lang):
-    t = TEXT[lang]
-    return [{"code": p.code, "name": (p.name_en if lang == "en" else "") or p.name_ar, "price": f"{p.monthly_price:,.3f}", "raw": str(p.monthly_price),
+    from apps.features.models import PlanLimit
+    t, tills = TEXT[lang], dict(PlanLimit.objects.filter(key="registers").values_list("plan_id", "value"))
+    return [{"code": p.code, "business": p.business, "name": (p.name_en if lang == "en" else "") or p.name_ar, "price": f"{p.monthly_price:,.3f}", "raw": str(p.monthly_price),
              "highlight": p.highlight, "features": (p.features_en if lang == "en" else p.features_ar) or [],
              "limits": f"{_limit(p.max_branches, t['branch'], t['branches'], t['no_branch_limit'])} · "
-                       f"{_limit(p.max_staff, t['user'], t['users'], t['no_user_limit'])}"}
+                       f"{_limit(p.max_staff, t['user'], t['users'], t['no_user_limit'])}"
+                       + (f" · {_limit(tills.get(p.id, UNLIMITED), t['till'], t['tills'], t['no_till_limit'])}" if p.business == Plan.Business.SHOP else "")}
             for p in Plan.objects.filter(is_active=True).order_by("sort")]
 
 
@@ -63,9 +67,10 @@ def _render(part, lang):
     if part == "from":
         cheapest = min(Plan.objects.filter(is_active=True).values_list("monthly_price", flat=True))
         return f"{cheapest:,.3f} {CURRENCY[lang]}"
-    if part in ("plans", "prices"):   # the cards alone, or with the comparison under them
-        return render_to_string("platform/site_prices.html", {**ctx, "plans": plans, "rows": _comparison(plans) if part == "prices" and len(plans) > 1 else [],
-                                                              "pick": t["pick"].format(n=s.trial_days)}).strip()
+    if part in ("plans", "prices"):   # the cards alone, or with the comparison under them. Shops and salons are compared with their own kind; a heading only when both are sold
+        groups = [(kind, [p for p in plans if p["business"] == kind]) for kind in (Plan.Business.SHOP, Plan.Business.SALON)]
+        groups = [{"title": t[kind], "plans": ps, "rows": _comparison(ps) if part == "prices" and len(ps) > 1 else []} for kind, ps in groups if ps]
+        return render_to_string("platform/site_prices.html", {**ctx, "groups": groups, "titled": len(groups) > 1, "pick": t["pick"].format(n=s.trial_days)}).strip()
     if part == "plan-options":
         return render_to_string("platform/site_plan_options.html", {"plans": plans}).strip()
     if part == "plans-text":   # llms.txt (plain text)

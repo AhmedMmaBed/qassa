@@ -3,6 +3,11 @@ from django.db import models
 
 
 class Plan(models.Model):
+    class Business(models.TextChoices):
+        SALON = "salon"
+        SHOP = "shop"
+
+    business = models.CharField(max_length=5, choices=Business.choices, default=Business.SALON)   # who it is offered to
     code = models.SlugField(max_length=30, unique=True)
     name_ar = models.CharField(max_length=60)
     name_en = models.CharField(max_length=60)

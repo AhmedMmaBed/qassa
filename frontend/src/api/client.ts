@@ -108,9 +108,12 @@ export type Price = { id: number; branch: number | null; price: string; valid_fr
 export type Staff = { id: number; full_name_ar: string; full_name_en: string; phone: string; commission_percent: string; is_active: boolean; branch_ids: number[]; service_ids: number[] }
 export type Beneficiary = { id: number; full_name: string; relation: 'self' | 'child' | 'other'; birth_date: string | null; gender: '' | 'm' | 'f'; notes: string; is_active: boolean }
 export type Customer = { id: number; full_name: string; phone: string; email: string; preferred_language: 'ar' | 'en'; whatsapp_opt_in: boolean; marketing_opt_in: boolean; notes: string; is_active: boolean; created_at: string; beneficiaries: Beneficiary[]; group?: number | null; kind?: 'person' | 'company'; company_name?: string; tax_number?: string; tags?: string[]; referred_by?: number | null; merged_into?: number | null }
-export type Plan = { id: number; code: string; name_ar: string; name_en: string; monthly_price: string; max_branches: number; max_staff: number; custom_domain: boolean; is_active: boolean; sort: number; highlight?: boolean; features_ar?: string[]; features_en?: string[] }
+export type Plan = { id: number; code: string; business: 'salon' | 'shop'; name_ar: string; name_en: string; monthly_price: string; max_branches: number; max_staff: number; custom_domain: boolean; is_active: boolean; sort: number; highlight?: boolean; features_ar?: string[]; features_en?: string[] }
 export type SubscriptionInfo = { plan: { code: string; name_ar: string; name_en: string; monthly_price: string; max_branches: number; max_staff: number } | null; current_period_end: string | null; hosts: string[]; usage: { branches?: number; staff?: number } }
 export type TenantRow = { training?: boolean; id: number; name: string; slug: string; status: string; default_business_type: BizType; plan: string | null; branches: number; hosts: string[]; owner_phone: string; created_at: string }
+/** The plans offered to a kind of company, and the one it already has. */
+export const plansFor = (plans: Plan[] | undefined, biz: string | undefined, current?: string | null) =>
+  (plans ?? []).filter((p) => p.code === current || p.business === (biz === 'retail' ? 'shop' : 'salon'))
 export type Domain = { id: number; host: string; kind: 'subdomain' | 'custom'; is_active: boolean; created_at: string; activated_at: string | null }
 
 export type ApptItem = { id: number; service_id: number; staff_id: number; service_name_ar: string; service_name_en: string; starts_at: string; ends_at: string }

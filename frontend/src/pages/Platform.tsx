@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Domain, type Plan, type TenantRow } from '../api/client'
+import { api, plansFor, type Domain, type Plan, type TenantRow } from '../api/client'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
@@ -48,7 +48,7 @@ function ManageDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => v
         <label className="field">{t('platform.status')}<select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           {Object.keys(STATUS_PILL).map((s) => <option key={s} value={s}>{t(`platform.st.${s}`)}</option>)}</select></label>
         <label className="field">{t('platform.plan')}<select className="input" value={f.plan_code} onChange={(e) => setF({ ...f, plan_code: e.target.value })}>
-          {plans.data?.map((p) => <option key={p.code} value={p.code}>{nameOf(p, i18n.language)}</option>)}</select></label>
+          {plansFor(plans.data, tenant.default_business_type, tenant.plan).map((p) => <option key={p.code} value={p.code}>{nameOf(p, i18n.language)}</option>)}</select></label>
       </div>
       <label className="field">{t('platform.ownerPhone')}<input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={f.owner_phone} onChange={(e) => setF({ ...f, owner_phone: e.target.value })} /></label>
       <div className="small muted">{t('platform.ownerPhoneHelp')}</div>
@@ -141,7 +141,9 @@ export function PlatformPlans() {
       <Head title={t('platform.plans')} sub={t('platform.plansSub')}>
         <a className="btn" href="/ar/pricing" target="_blank" rel="noreferrer"><Icon name="eye" />{t('pc.previewSite')}</a>
       </Head>
-      <div className="cards">{plans.data?.map((p) => <div key={p.id} className="plan" style={p.highlight ? { borderColor: 'var(--ink)', borderWidth: 2 } : undefined}>
+      {(['salon', 'shop'] as const).filter((b) => plans.data?.some((p) => p.business === b)).map((b) => <div key={b} style={{ marginBottom: 18 }}>
+        {plans.data?.some((p) => p.business !== b) && <h2 style={{ marginBottom: 10 }}>{t(`platform.plansOf.${b}`)}</h2>}
+        <div className="cards">{plans.data?.filter((p) => p.business === b).map((p) => <div key={p.id} className="plan" style={p.highlight ? { borderColor: 'var(--ink)', borderWidth: 2 } : undefined}>
         <div className="row sb"><b>{nameOf(p, lang)}</b>{p.highlight && <span className="pill good">{t('site.popular')}</span>}</div>
         <div className="price">{formatKWD(p.monthly_price, lang)}<span className="small muted"> / {t('plan.month')}</span></div>
         <ul>
@@ -154,7 +156,7 @@ export function PlatformPlans() {
           <span className="small muted">{t('platform.subscribers', { n: (tenants.data ?? []).filter((x) => x.plan === p.code).length })}</span>
           <span className="row" style={{ gap: 6 }}><button className="btn sm" onClick={() => setFeat(p)}>{t('feat.title')}</button>
             <button className="btn sm" onClick={() => { reset(); setEdit({ ...p }) }}>{t('common.edit')}</button></span></div>
-      </div>)}</div>
+      </div>)}</div></div>)}
       {feat && <PlanFeaturesDialog plan={feat} onClose={() => setFeat(null)} />}
       <Dialog open={!!edit} title={t('platform.editPlan')} onClose={() => setEdit(null)} busy={busy}
         onSubmit={() => { const { id, code, ...body } = edit!; void code; save({ path: `/platform/plans/${id}`, method: 'PATCH', body: { ...body, features_ar: body.features_ar?.map((x) => x.trim()).filter(Boolean), features_en: body.features_en?.map((x) => x.trim()).filter(Boolean) } }) }}>

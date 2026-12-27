@@ -53,5 +53,11 @@ Without a shell on the server, `deploy/docker-compose.rehearsal.yml` does the sa
 of the live database, from main `68f388a` to this branch: 48 migrations, 90 seconds, 95 tables and 32 triggers compared. Rows, content, ledger,
 invoice and payment totals were the same, except the permissions the migrations add to roles; every company's books agreed. The copy was deleted.
 
-The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. `seed_shop` adds a grocery with goods, stock and every retail feature. Its passwords have no defaults any more,
+The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. `seed_shop` adds a grocery with goods, stock and every retail feature,
+and one shop on each smaller shop plan. Its passwords have no defaults any more,
 and it shows login codes on screen, which is one more reason never to load real customers there.
+
+## Shop plans
+`python manage.py shop_plans` adds the three shop plans (`apps/platform/services/shop_plans.py`): 15, 29 and 69 KWD a month, the owner's choice for the
+test copy. No migration adds them, because a visible plan is a public price. Without `--show` they stay hidden. The command never changes a plan that exists,
+so prices and lines are edited in the console. Extra branches, extra tills and yearly payment are not billed by the system; a different limit is set per company.
