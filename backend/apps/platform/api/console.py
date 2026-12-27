@@ -21,7 +21,7 @@ from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
-from apps.tenancy.models import Branch, Tenant
+from apps.tenancy.models import Branch, Membership, Tenant
 
 ZERO = Decimal("0.000")
 SUPPORT_MINUTES = 60
@@ -394,11 +394,7 @@ class SupportAccessView(APIView):
         tenant = get_object_or_404(Tenant.objects.all(), pk=pk)
         s = SupportIn(data=request.data)
         s.is_valid(raise_exception=True)
-        SupportAccess.objects.filter(staff=request.user, ended_at__isnull=True).update(ended_at=timezone.now())
-        acc = SupportAccess.objects.create(staff=request.user, tenant=tenant, reason=s.validated_data["reason"],
-                                           expires_at=timezone.now() + datetime.timedelta(minutes=SUPPORT_MINUTES))
-        audit("platform.support_access_started", tenant_id=tenant.id, actor=request.user, obj=tenant,
-              reason=acc.reason, acting_as_support=True, data={"expires_at": acc.expires_at.isoformat()})
+        acc = start_access(request.user, tenant, s.validated_data["reason"], SupportAccess.Kind.VIEW, SUPPORT_MINUTES)
         return Response({"tenant_id": tenant.id, "expires_at": acc.expires_at}, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses={204: None})
@@ -409,10 +405,30 @@ class SupportAccessView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def start_access(user, tenant, reason: str, kind: str, minutes: int) -> SupportAccess:
+    """One company at a time: a new access ends the one before."""
+    with transaction.atomic():
+        SupportAccess.objects.filter(staff=user, ended_at__isnull=True).update(ended_at=timezone.now())
+        acc = SupportAccess.objects.create(staff=user, tenant=tenant, reason=reason, kind=kind,
+                                           expires_at=timezone.now() + datetime.timedelta(minutes=minutes))
+        audit("platform.support_access_started" if kind == SupportAccess.Kind.VIEW else "platform.books_access_started", tenant_id=tenant.id,
+              actor=user, obj=tenant, reason=reason, acting_as_support=True, data={"expires_at": acc.expires_at.isoformat()})
+    return acc
+
+
+def may_enter_books(user) -> bool:
+    """Appointing and entering are two people's work, and someone of a customer's company never enters another's."""
+    return (user.is_platform_accountant and not user.is_platform_staff and not user.is_superuser
+            and not Membership.objects.filter(user=user, is_active=True).exists())
+
+
 def active_support(user, tenant_id=None):
-    if not (user and user.is_authenticated and user.is_platform_staff):
+    if not (user and user.is_authenticated):
         return SupportAccess.objects.none()
-    qs = SupportAccess.objects.select_related("tenant").filter(staff=user, ended_at__isnull=True, expires_at__gt=timezone.now())
+    kinds = [k for k, may in ((SupportAccess.Kind.VIEW, user.is_platform_staff), (SupportAccess.Kind.BOOKS, may_enter_books(user))) if may]
+    if not kinds:
+        return SupportAccess.objects.none()
+    qs = SupportAccess.objects.select_related("tenant").filter(staff=user, kind__in=kinds, ended_at__isnull=True, expires_at__gt=timezone.now())
     return qs.filter(tenant_id=tenant_id) if tenant_id else qs
 
 

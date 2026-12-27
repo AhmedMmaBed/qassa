@@ -39,6 +39,7 @@ from apps.notifications.api.views import (InvoiceWhatsAppView, MessagingSettings
 from apps.pos.api import views as pos
 from apps.customers.api import app as capp
 from apps.platform.api import console as con
+from apps.platform.api import books
 from apps.pos.api import manage
 from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
@@ -168,6 +169,10 @@ urlpatterns = [
     path(api + "public/leads", con.PublicLeadView.as_view()),
     path(api + "public/site", con.PublicSiteView.as_view()),
     path(api + "public/site/<str:lang>/<str:part>", PublicSitePartView.as_view()),
+    path(api + "platform/books", books.PlatformBooksView.as_view()),
+    path(api + "platform/books/accountants", books.AccountantsView.as_view()),
+    path(api + "platform/books/accountants/<int:pk>", books.AccountantView.as_view()),
+    path(api + "platform/tenants/<int:pk>/books", books.BooksAccessView.as_view()),
     path(api + "platform/settings", con.PlatformSettingsView.as_view()),
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
     # industries and features
@@ -201,6 +206,7 @@ urlpatterns = [
     path(api + "pos/quote", pos.QuoteView.as_view()),
     path(api + "reports/sales", rep.SalesReportView.as_view()),
     path(api + "reports/branches", rep.BranchesReportView.as_view()),
+    path(api + "sections/<slug:code>/summary", rrep.SectionView.as_view()),
     path(api + "reports/retail", rrep.RetailReportsView.as_view()),
     path(api + "reports/retail/<slug:code>", rrep.RetailReportView.as_view()),
     path(api + "reports/retail/<slug:code>/file", rrep.RetailReportFileView.as_view()),
@@ -222,6 +228,7 @@ urlpatterns = [
     path(api + "pos/invoices/<int:pk>", pos.InvoiceDetailView.as_view()),
     path(api + "pos/invoices/<int:pk>/payments", pos.InvoicePaymentsView.as_view()),
     path(api + "pos/invoices/<int:pk>/credit-notes", pos.InvoiceCreditNotesView.as_view()),
+    path(api + "pos/invoices/<int:pk>/refunds", pos.InvoiceRefundsView.as_view()),
     path(api + "pos/invoices/<int:pk>/installments", pos.InvoiceInstallmentsView.as_view()),
     path(api + "pos/installments", pos.InstallmentsView.as_view()),
     path(api + "pos/installments/<int:pk>/remind", pos.InstallmentRemindView.as_view()),
