@@ -454,6 +454,24 @@ def test_exchange_for_cheaper_goods_gives_the_rest_back(shop):
     assert Payment.objects.filter(method="store").count() == 5
 
 
+def test_exchange_leaves_out_what_is_on_its_way_back_online(shop):
+    from apps.payments.models import OnlinePayment, OnlineRefund
+    from apps.payments.services.refunds import one_at_a_time
+    t, owner, branch = shop
+    a, b = product(owner, "A", "5.000", qty=3, branch=branch), product(owner, "B", "1.000", qty=9, branch=branch)
+    c = client_for(owner, t)
+    inv = sell(t, owner, branch, [{"product_id": a.id, "qty": "2"}])
+    sales.credit_note(inv, lines=[(inv.lines.get().id, D("5"), 1)], reason="r", refund=None, user=owner)
+    paid = OnlinePayment.objects.create(reference="P1", invoice=inv, amount=D("10"), status="paid")
+    refund = OnlineRefund.objects.create(online_payment=paid, amount=D("5"), status="pending", reason="r")
+    with one_at_a_time(inv):                                  # a refund of this invoice is being sent right now
+        assert code(_exchange(c, inv, branch, "5", [{"product_id": b.id}])) == "refund_in_progress"
+    drawer = sales.expected_cash(sales.open_session_for(branch.id))
+    assert _exchange(c, inv, branch, "5", [{"product_id": b.id}]).status_code == 201
+    assert drawer - sales.expected_cash(sales.open_session_for(branch.id)) == D("4") == drawer - balance("CASH_DRAWER")
+    assert sales.invoice_state(inv)["balance"] == -refund.amount      # what is left is exactly what is on its way
+
+
 # ---------- off means off ----------
 def test_features_off_refuse_and_notes_print(shop):
     t, owner, branch = shop
