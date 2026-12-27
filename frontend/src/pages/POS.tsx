@@ -11,7 +11,7 @@ import { overCashLimit } from '../cashLimit'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
-import { formatKWD, fromFils, toFils } from '../money'
+import { formatKWD, fromFils, toFils, safeFils } from '../money'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
@@ -370,6 +370,4 @@ export default function POS() {
   )
 }
 
-export function safeFils(v: string) {
-  try { return toFils(v) } catch { return 0n }
-}
+export { safeFils }

@@ -160,6 +160,7 @@ unguessable value, not an enumerable integer, and scoped:
 | 116 | `/api/v1/pos/invoices` | GET | tenant | GET:pos.invoices.view |  |
 | 117 | `/api/v1/pos/invoices/<int:pk>` | GET | tenant | GET:pos.invoices.view | yes |
 | 118 | `/api/v1/pos/invoices/<int:pk>/credit-notes` | POST | tenant | POST:pos.return | yes |
+| 118a | `/api/v1/pos/invoices/<int:pk>/refunds` | POST | tenant | POST:pos.return | yes |
 | 119 | `/api/v1/pos/invoices/<int:pk>/installments` | DELETE,GET,POST | tenant | GET:pos.invoices.view; POST:pos.credit_sale; DELETE:pos.credit_sale | yes |
 | 120 | `/api/v1/pos/invoices/<int:pk>/online-refund` | POST | tenant | POST:pos.return | yes |
 | 121 | `/api/v1/pos/invoices/<int:pk>/pay-link` | POST | tenant | POST:pos.sell | yes |

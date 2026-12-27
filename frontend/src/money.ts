@@ -27,3 +27,7 @@ export function timesQty(price: string, qty: string): string {
   if (!/^\d+(\.\d{0,3})?$/.test(price.trim()) || !/^\d+(\.\d{0,3})?$/.test(qty.trim())) return ''
   return fromFils((toFils(price) * toFils(qty) + 500n) / 1000n)
 }
+
+export function safeFils(v: string) {
+  try { return toFils(v) } catch { return 0n }
+}

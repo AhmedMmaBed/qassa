@@ -1,5 +1,8 @@
 """Refunds through KlickPay. A refund is posted (Payment out / deposit release) only when KlickPay reports success,
 either in the API answer or later by a signed refund webhook (pending wallet balance)."""
+from contextlib import contextmanager
+
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -9,6 +12,18 @@ from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.payments.models import GatewayAccount, OnlinePayment, OnlineRefund
 from apps.payments.services import klickpay
+
+
+@contextmanager
+def one_at_a_time(inv):
+    """One refund at a time per invoice, online or from the drawer: two clicks could otherwise both pass the check."""
+    lock = f"online-refund:{inv.tenant_id}:{inv.id}"
+    if not cache.add(lock, 1, timeout=120):
+        raise DomainError(code="refund_in_progress")
+    try:
+        yield
+    finally:
+        cache.delete(lock)
 
 
 def refundable(op) -> "money":
