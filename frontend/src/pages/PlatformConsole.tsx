@@ -189,6 +189,8 @@ export function PlatformLeads() {
   const q = useQuery({ queryKey: ['leads'], queryFn: () => api<Lead[]>('/platform/leads') })
   const [edit, setEdit] = useState<Lead | null>(null)
   const s = useSave<Lead>([['leads'], ['pdash']], () => { setEdit(null); toast(t('common.saved')) })
+  const [gone, setGone] = useState<Lead | null>(null)   // waiting for the second yes
+  const del = useSave<void>([['leads'], ['pdash']], () => { setGone(null); toast(t('pc.leadDeleted')) })
   return (
     <>
       <Head title={t('pc.leads')} sub={t('pc.leadsSub')} />
@@ -213,8 +215,13 @@ export function PlatformLeads() {
             {['new', 'contacted', 'converted', 'rejected'].map((x) => <option key={x} value={x}>{t(`pc.ls.${x}`)}</option>)}</select></label>
           <label className="field">{t('cust.notes')}<textarea className="input" rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
           <div className="cap muted">{t('pc.convertHint')}</div>
+          <button type="button" className="btn sm ghost danger" style={{ justifySelf: 'start', alignSelf: 'start' }} onClick={() => { del.reset(); setGone(edit); setEdit(null) }}>{t('pc.deleteLead')}</button>
           <ErrorText error={s.error} />
         </>}
+      </Dialog>
+      <Dialog open={!!gone} title={t('pc.deleteLead')} onClose={() => setGone(null)} busy={del.busy} submitLabel={t('pc.deleteForGood')}
+        onSubmit={() => del.save({ path: `/platform/leads/${gone!.id}`, method: 'DELETE' })}>
+        {gone && <><p>{t('pc.deleteLeadAsk', { salon: gone.salon_name, name: gone.contact_name })}</p><ErrorText error={del.error} /></>}
       </Dialog>
     </>
   )
