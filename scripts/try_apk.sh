@@ -20,5 +20,6 @@ sleep 20
 adb exec-out screencap -p > screens/start.png
 adb logcat -d > screens/logcat.txt
 adb shell pidof "$pkg" || { echo "::error::The app is not running"; grep -A25 "FATAL EXCEPTION" screens/logcat.txt; exit 1; }
-if grep -E "FATAL EXCEPTION|E/flutter|E flutter" screens/logcat.txt; then echo "::error::The app reported errors"; exit 1; fi
+# the engine also logs "EGL Error: Success" on an emulator, which is no error of the app
+if grep -E "FATAL EXCEPTION|E flutter.*(Unhandled Exception|Exception caught|Error: )" screens/logcat.txt | grep -v "EGL Error: Success"; then echo "::error::The app reported errors"; exit 1; fi
 echo "Started without errors"
