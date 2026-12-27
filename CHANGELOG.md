@@ -8,6 +8,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Every page opens on the lit stage with its own falcon and closes with one; product and industry pages are lists of falcons; icons and sharing pictures use the new wordmark.
 - A home page after the owner's design: a scroll tour in four chapters with the falcon, and one falcon for each trade. No animation library; without JavaScript or with reduced motion the chapters are plain sections.
 - The site speaks of shops as available: publish it only once the retail version is live.
+- The site and five new blog articles, in Arabic and English, cover the safe and bank deposits, a manager's approval at the till, supplier statements and clearance, a product's history and stamp cards. The blog now speaks to shops as well as salons.
 
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.

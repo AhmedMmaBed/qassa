@@ -31,6 +31,12 @@
 
 شركات وتطبيقات ظهرت في النتايج: Dexef، Ezi-Pos Cloud، H-Tech، Fresha، Zenoti، Epos Now، My Salons، Glo، Bookpeep، Roza POS. الأسماء هنا للمتابعة بس، ومش بنذكر منافس بالاسم في المقالات.
 
+## مقالات المزايا الجديدة (27 ديسمبر 2026)
+
+مكتوبة بالعربي والإنجليزي وبتنزل مع نسخة المحلات:
+`cash-drawer-safe-bank`، `manager-discount-approval`، `supplier-account-statement`، `product-movement-history`، `digital-stamp-card`.
+القاعدة لكل ميزة بعد كده في `docs/website/BLOG.md`.
+
 ## الجدول
 
 التواريخ بداية الأسبوع، ومشروطة بالموافقة على كل مقال. ✍️ = مسودة مكتوبة بالعربي والإنجليزي.
@@ -58,7 +64,7 @@
 |---|---|---|---|---|---|
 | 31 يناير | `salon-service-pricing` | تسعير خدمات الصالون | how to price salon services | بيراجع أسعاره | salon-staff-commission، salon-session-packages |
 | 7 فبراير | `kids-salon-management` | إدارة صالون أطفال | kids salon management | صاحب صالون أطفال | salon-appointment-scheduling |
-| 14 فبراير | `salon-loyalty-program` | برنامج ولاء للصالون | salon loyalty program | عايز العميل يرجع | salon-session-packages، salon-whatsapp-messages |
+| 14 فبراير | `salon-loyalty-program` (نقاط ومستويات؛ الأختام في `digital-stamp-card`) | برنامج ولاء للصالون | salon loyalty program | عايز العميل يرجع | digital-stamp-card، salon-session-packages |
 | 21 فبراير | `salon-daily-reports` | تقارير الصالون اليومية | salon reports and KPIs | عايز يتابع من بعيد | salon-cash-closing |
 
 ### مارس: التحكم والتوسّع

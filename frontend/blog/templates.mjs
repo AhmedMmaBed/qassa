@@ -7,22 +7,22 @@ import { esc, postPath } from './posts.mjs'
 const T = {
   ar: {
     dir: 'rtl', brand: 'KUW1', team: 'فريق KUW1', blog: 'المدونة', title: 'مدونة KUW1', home: 'الرئيسية',
-    sub: 'أفكار وأدلة عملية لأصحاب الصالونات في الكويت: الحجوزات والكاشير والموظفون والحسابات.',
+    sub: 'أفكار وأدلة عملية لأصحاب المحلات والصالونات في الكويت: الكاشير والمخزون والحجوزات والموظفون والحسابات.',
     features: 'المنتجات', prices: 'الأسعار', login: 'تسجيل الدخول', try: 'احجز عرضًا', other: 'English', all: 'كل المقالات', cats: 'التصنيفات',
     toc: 'محتويات المقال', related: 'مقالات مرتبطة', sources: 'المصادر', by: 'بقلم', published: 'نُشر في', updated: 'آخر تحديث', tags: 'الوسوم',
     mins: (n) => (n === 1 ? 'دقيقة قراءة' : n === 2 ? 'دقيقتا قراءة' : n <= 10 ? `${n} دقائق قراءة` : `${n} دقيقة قراءة`),
-    ctaSub: 'اترك بياناتك ويتواصل معك فريقنا ليجهّز حساب صالونك.', wa: 'راسلنا عبر واتساب', waText: (t) => `مرحبًا، قرأت مقال «${t}» وأريد معرفة المزيد عن KUW1`,
-    listCta: 'جرّب KUW1 في صالونك', empty: 'المقالات الأولى في الطريق.', emptySub: 'حتى ذلك الوقت، تعرّف على ما يقدّمه KUW1 لصالونك.', draft: 'مسودة — غير منشورة',
+    ctaSub: 'اترك بياناتك ويتواصل معك فريقنا ليجهّز حساب نشاطك.', wa: 'راسلنا عبر واتساب', waText: (t) => `مرحبًا، قرأت مقال «${t}» وأريد معرفة المزيد عن KUW1`,
+    listCta: 'جرّب KUW1 في نشاطك', empty: 'المقالات الأولى في الطريق.', emptySub: 'حتى ذلك الوقت، تعرّف على ما يقدّمه KUW1 لنشاطك.', draft: 'مسودة — غير منشورة',
     privacy: 'سياسة الخصوصية', nfTitle: 'الصفحة غير موجودة', nfSub: 'ربما تغيّر رابط المقال أو حُذف.', crumbs: 'مسار الصفحة', skip: 'انتقل إلى المحتوى', nav: 'القائمة الرئيسية',
   },
   en: {
     dir: 'ltr', brand: 'KUW1', team: 'KUW1 team', blog: 'Blog', title: 'KUW1 blog', home: 'Home',
-    sub: 'Practical ideas and guides for salon owners in Kuwait: bookings, checkout, staff and accounts.',
+    sub: 'Practical ideas and guides for shop and salon owners in Kuwait: checkout, stock, bookings, staff and accounts.',
     features: 'Products', prices: 'Pricing', login: 'Log in', try: 'Book a demo', other: 'العربية', all: 'All articles', cats: 'Categories',
     toc: 'In this article', related: 'Related articles', sources: 'Sources', by: 'By', published: 'Published', updated: 'Updated', tags: 'Tags',
     mins: (n) => `${n} min read`,
-    ctaSub: 'Leave your details and our team will set up your salon’s account.', wa: 'WhatsApp us', waText: (t) => `Hello, I read “${t}” and would like to know more about KUW1`,
-    listCta: 'Try KUW1 in your salon', empty: 'The first articles are on their way.', emptySub: 'Until then, see what KUW1 can do for your salon.', draft: 'Draft — not published',
+    ctaSub: 'Leave your details and our team will set up your account.', wa: 'WhatsApp us', waText: (t) => `Hello, I read “${t}” and would like to know more about KUW1`,
+    listCta: 'Try KUW1 in your business', empty: 'The first articles are on their way.', emptySub: 'Until then, see what KUW1 can do for your business.', draft: 'Draft — not published',
     privacy: 'Privacy policy', nfTitle: 'Page not found', nfSub: 'The article may have moved or been removed.', crumbs: 'Breadcrumb', skip: 'Skip to content', nav: 'Main menu',
   },
 }

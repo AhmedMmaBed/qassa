@@ -57,6 +57,11 @@ export const SHOTS: Record<string, ReturnType<typeof b>> = {
   'retail-serials': b('الأرقام التسلسلية للأجهزة المباعة وتاريخ انتهاء ضمانها', 'Serial numbers of devices sold and when each warranty ends'),
   'retail-warranty': b('طلبات الضمان والمشكلة وحالة كل طلب', 'Warranty claims with the problem and status of each'),
   'retail-variants': b('منتجات متجر أجهزة وملابس، منها قميص بثمانية مقاسات وألوان', 'Products of a devices and clothing shop, including a shirt in eight sizes and colours'),
+  'retail-treasury': b('الخزنة والتحويلات: الموجود في كل درج وخزنة، وسجل نقل النقد وحالته', 'Safe and transfers: what each drawer and safe holds, and the log of cash moves with their status'),
+  'retail-approval': b('نافذة موافقة المدير برمزه على فاتورة في شاشة الكاشير', 'A manager approving an invoice with a PIN on the till screen'),
+  'retail-suppliers': b('كشف حساب مورد: المستلم والمدفوع والمرتجع والرصيد', 'A supplier’s statement: received, paid, sent back and the balance'),
+  'retail-history': b('صفحة منتج وفيها كل حركة والرصيد بعدها', 'A product’s page with every movement and the balance after it'),
+  'retail-rewards': b('مشتركو كارت الأختام وعدد أختام كل عميل', 'Members of a stamp card and how many stamps each one has'),
   'mobile-company': b('نظرة الشركة على شاشة الجوال: مبيعات كل فرع اليوم', 'Company overview on a phone: each branch’s sales today'),
   'mobile-reports': b('تقرير المبيعات على شاشة الجوال', 'Sales report on a phone'),
 }
