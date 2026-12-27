@@ -5,9 +5,10 @@ services:
   backup:
     build: { context: . }
     restart: unless-stopped
-    networks: [live, closed]
+    networks: [live]
     volumes:
       - work:/work
+      - trial:/trial
       - { type: volume, source: media, target: /media, read_only: true }
     environment:
       PGHOST: ${BACKUP_DB_HOST:?name of the live db container on its network}
@@ -36,28 +37,29 @@ services:
     cpus: 1
     pids_limit: 200
     logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }
-  # Runs check_books of the version that is live on the restored copy, once a week. It waits in a shell the rest of the time, has no way out
-  # and no live secret. Set BACKUP_APP_IMAGE to the image of the live backend, again after every release.
+  # Runs check_books of the version that is live on the restored copy, once a week. It waits in a shell the rest of the time. It has
+  # no network at all, no live secret, and sees only the socket of the copy, where it can read and not write. Set BACKUP_APP_IMAGE to the image of the live backend, again after every release.
   books:
     image: ${BACKUP_APP_IMAGE:-busybox}
     pull_policy: missing
     restart: unless-stopped
     user: "999:999"                                         # same as the backup container, so both can use the shared folder
-    networks: [closed]
-    volumes: ["work:/work"]
+    depends_on: [backup]                                    # makes the shared folder with the right owner
+    network_mode: none
+    volumes: ["trial:/trial"]
     environment:
       QASSA_ENV: development
       DJANGO_SECRET_KEY: trial-only-the-copy-has-no-visitors
-      POSTGRES_HOST: backup
+      POSTGRES_HOST: /trial
       POSTGRES_DB: trial
-      POSTGRES_USER: trial
+      POSTGRES_USER: books
       POSTGRES_PASSWORD: unused
       REDIS_URL: redis://none:6379/1
       PYTHONDONTWRITEBYTECODE: "1"
     command:
       - sh
       - -c
-      - while true; do if [ -f /work/books.ask ]; then rm -f /work/books.ask; python manage.py check_books > /work/books.tmp 2>&1; mv /work/books.tmp /work/books.answer; fi; sleep 3; done
+      - while true; do if [ -f /trial/books.ask ]; then rm -f /trial/books.ask; python manage.py check_books > /trial/books.tmp 2>&1; mv /trial/books.tmp /trial/books.answer; fi; sleep 3; done
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
@@ -68,7 +70,7 @@ services:
     logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }
 networks:
   live: { external: true, name: "${BACKUP_LIVE_NETWORK:?}" }
-  closed: { internal: true }
 volumes:
   work:
+  trial:
   media: { external: true, name: "${BACKUP_MEDIA_VOLUME:?}" }

@@ -23,7 +23,7 @@ Redis is a cache and is not kept. The code is in GitHub.
 - **Encrypted before it leaves**, with [age](https://age-encryption.org), to public keys only. The secret key is never on the server: without it nobody can open a copy, the owner included. Keep it in two places.
 - **Cannot be deleted**: each copy is stored with an object lock in compliance mode, and the server's storage key can write but not delete. `qassa-backup check-lock` tries to delete a copy with that key and fails if it can.
 - **Checked each time**: what was written is opened again (with a key that exists only during that run) and compared with what was read; the storage compares a checksum of the upload.
-- **Trial restore**: the encrypted copy is restored into an empty database inside the backup container, on a socket. Every table's row count and content, triggers, constraints, indexes, functions and sequences are compared with the live ones of the same moment, and every file the database names must be in the copy. `check_books` of the live version then runs on it. Companies may already have differences in the live books, so it reports only when more companies have them than last time.
+- **Trial restore**: the encrypted copy is restored into an empty database inside the backup container, by an ordinary database user; no network reaches it. Every table's row count and content, triggers, constraints, indexes and functions are compared with the live ones of the same moment, no counter (sequence) may be behind its table, and every file the database names must be in the copy. `check_books` of the live version then runs on it, in a container without a network that can only read. Companies may already have differences in the live books, so it reports only when more companies have them than last time.
 - **Alarm**: an outside watcher (for example healthchecks.io) is told of each result, and raises the alarm itself when it hears nothing. It fails when a step fails, a copy is under half the size of the last one, a file is missing or the disk is short of room. Messages carry sizes and table counts only.
 - **Never fills the disk**: it stops before starting when less than `BACKUP_KEEP_FREE_GB` would stay free. Nothing is kept on the server afterwards.
 
@@ -58,7 +58,7 @@ Needed: S3 with object lock in **compliance** mode, a key without the right to d
 | Cloudflare R2 | first 10 GB free, then $0.015 per GB ($0.0185 in 2027) | bucket rules, which an account administrator can remove | not found in its documents | no |
 | Hetzner Object Storage | €6.49 with 1 TB | object lock exists; modes not checked | by bucket policy only | yes |
 
-Bucket: private, object lock on when it is created, no default retention. Key: this bucket only, `listBuckets, writeFiles, readFileRetentions, writeFileRetentions`; no `deleteFiles`, `readFiles` or `bypassGovernance`. Two-step sign-in on the account.
+Bucket: private, object lock on when it is created, no default retention. Key: this bucket only, `listBuckets, writeFiles, readFileRetentions, writeFileRetentions`; no `deleteFiles`, `readFiles` or `bypassGovernance`. Two-step sign-in, a spending cap and a spending alert on the account.
 
 ## Settings to keep (names only)
 | Where | Names |
@@ -75,7 +75,7 @@ Bucket: private, object lock on when it is created, no default retention. Key: t
 1. The owner makes the storage account, bucket, lifecycle rules and key, the age key (`age-keygen`, on their own computer) and the watcher's three checks.
 2. A database user that only reads:
    ```sql
-   create role qassa_backup login password '…' bypassrls;
+   create role qassa_backup login password '…' bypassrls connection limit 3;   -- long and random; guard it like the live password
    grant pg_read_all_data to qassa_backup;
    ```
 3. Set the `BACKUP_*` values in Coolify, deploy, then run in the container: `qassa-backup check-lock`, then `qassa-backup trial` at night.
@@ -87,7 +87,7 @@ When a copy really is meant to be much smaller, delete `/work/state.json` in the
 ## Restoring everything (technical)
 Never over a live database: restore beside it, compare, then switch.
 1. New server with Docker and Coolify. Add the application from GitHub at the version that was live, with the kept settings. Start **only** `db`.
-2. With the storage account (not the server's key) download `db.dump.age` and `media.tar.age` of the same folder. If a file looks deleted, show all versions: a deletion only hides it.
+2. With the storage account (not the server's key) download `db.dump.age` and `media.tar.age` of the same folder. If a file looks deleted, show all versions: a deletion only hides it. After a break-in take a version from before it.
 3. Database, into the empty `qassa`:
    ```bash
    age -d -i owner.key db.dump.age | docker exec -i DB_CONTAINER pg_restore -U qassa -d qassa --no-owner --no-acl --exit-on-error

@@ -3,7 +3,7 @@
 #   deploy/tests/run_backup.sh <backup image>
 set -euo pipefail
 IMG=${1:?image}; ID=qbt$$; T=$(mktemp -d); PG=$(sed -n 's/^FROM //p' "$(dirname "$0")/../backup/Dockerfile")
-trap 'docker rm -fv $ID-db $ID-s3 $ID-b >/dev/null 2>&1; docker volume rm $ID-m $ID-w >/dev/null 2>&1; docker network rm $ID >/dev/null 2>&1; rm -rf "$T"' EXIT
+trap 'docker rm -fv $ID-db $ID-s3 $ID-b >/dev/null 2>&1; docker rm -fv $ID-k >/dev/null 2>&1; docker volume rm $ID-m $ID-w $ID-t >/dev/null 2>&1; docker network rm $ID >/dev/null 2>&1; rm -rf "$T"' EXIT
 docker network create $ID >/dev/null
 docker run -d --name $ID-db --network $ID -e POSTGRES_USER=qassa -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=qassa ${PG_IMAGE:-$PG} >/dev/null
 docker run -d --name $ID-s3 --network $ID ${S3_IMAGE:-motoserver/moto:5.1.4} >/dev/null
@@ -31,7 +31,7 @@ BACKUP_S3_KEY_ID=k
 BACKUP_S3_KEY=s
 BACKUP_KEEP_FREE_GB=1
 V
-b() { docker run --rm -i --network $ID --env-file "$T/env" -v $ID-w:/work -v $ID-m:/media:ro --read-only --tmpfs /tmp --cap-drop ALL "${X[@]}" $IMG "$@"; }
+b() { docker run --rm -i --network $ID --env-file "$T/env" -v $ID-w:/work -v $ID-t:/trial -v $ID-m:/media:ro --read-only --tmpfs /tmp --cap-drop ALL "${X[@]}" $IMG "$@"; }
 X=()
 py() { b python3 - ; }
 py <<'P'
@@ -40,13 +40,29 @@ for i in range(40):
     try: boto3.client("s3",endpoint_url=os.environ["BACKUP_S3_ENDPOINT"],aws_access_key_id="k",aws_secret_access_key="s",region_name="us-east-1").create_bucket(Bucket="copies",ObjectLockEnabledForBucket=True); break
     except Exception: time.sleep(1)
 P
-n=0
-good() { n=$((n+1)); if b "${@:2}" >"$T/out" 2>&1; then echo "ok   $1"; else echo "FAIL $1"; cat "$T/out"; exit 1; fi; sed 's/^/       /' "$T/out"; }
-bad() { n=$((n+1)); if b "${@:3}" >"$T/out" 2>&1; then echo "FAIL $1: it did not notice"; cat "$T/out"; exit 1; fi; grep -q "$2" "$T/out" || { echo "FAIL $1: wrong reason"; cat "$T/out"; exit 1; }; echo "ok   $1"; sed 's/^/       /' "$T/out"; }
+good() { if b "${@:2}" >"$T/out" 2>&1; then echo "ok   $1"; else echo "FAIL $1"; cat "$T/out"; exit 1; fi; sed 's/^/       /' "$T/out"; }
+bad() { if b "${@:3}" >"$T/out" 2>&1; then echo "FAIL $1: it did not notice"; cat "$T/out"; exit 1; fi; grep -q "$2" "$T/out" || { echo "FAIL $1: wrong reason"; cat "$T/out"; exit 1; }; echo "ok   $1"; sed 's/^/       /' "$T/out"; }
 
 good "hourly copy" qassa-backup hourly
 good "nightly copy with a trial restore" qassa-backup trial
 grep -q 'the same' "$T/out"
+# while a copy is open: stand in for the check_books container and try to do more than read; then try from the live network
+docker run -d --name $ID-k --network none -v $ID-t:/trial $IMG bash -c 'while :; do if [ -f /trial/books.ask ]; then rm /trial/books.ask
+  t() { psql -h /trial -d trial -XAtq -v ON_ERROR_STOP=1 "$@" 2>&1; }; bad=0
+  [ "$(t -U books -c "select count(*) from pos_invoice")" = 30000 ] || { echo "cannot read"; bad=1; }
+  [ "$(t -U books -c "select rolsuper from pg_roles where rolname=current_user")" = f ] || { echo "administrator"; bad=1; }
+  t -U books -c "set default_transaction_read_only=off; delete from pos_invoice" && { echo "can write"; bad=1; }
+  t -U books -c "copy (select 1) to program \$\$cat\$\$" && { echo "can run programs"; bad=1; }
+  for u in trial trial_admin postgres; do t -w -U $u -c "select 1" && { echo "$u without a password"; bad=1; }; done
+  ls /trial/run-* /trial/state.json /work/* 2>/dev/null && bad=1
+  sleep 4; [ $bad = 0 ] && echo "company 1 / entity 1: agrees" >/trial/books.tmp || echo "refused" >/trial/books.tmp; mv /trial/books.tmp /trial/books.answer; fi; sleep 1; done' >/dev/null
+X=(--name $ID-b -e BACKUP_BOOKS=1)
+( for _ in $(seq 40); do docker logs $ID-k 2>&1 | grep -q "must be superuser\|permission denied" && break; sleep 0.5; done
+  docker run --rm --network $ID --entrypoint bash $IMG -c "for p in 5432 5433; do timeout 2 bash -c '</dev/tcp/$ID-b/'\$p 2>/dev/null && echo open; done; getent hosts $ID-b >/dev/null && echo looked" >"$T/net" 2>&1 ) &
+good "trial restore with check_books beside it, which can only read" qassa-backup trial
+wait $!; grep -q '1 companies agree' "$T/out"
+[ "$(cat "$T/net")" = looked ] && echo "ok   the copy is not reachable from the live network" || { echo "FAIL network: $(cat "$T/net")"; docker logs $ID-k; exit 1; }
+X=()
 good "copy before a deployment" qassa-backup predeploy
 good "stored copies cannot be deleted" qassa-backup check-lock
 
@@ -79,7 +95,9 @@ X=(-e BACKUP_KEEP_FREE_GB=999999); bad "a disk that is nearly full" "not enough 
 X=(-e BACKUP_S3_BUCKET=nowhere); bad "storage that refuses" "NoSuchBucket" qassa-backup hourly
 X=(-e PGPASSWORD=wrong); bad "a database that refuses" "database:" qassa-backup hourly
 X=(-e BACKUP_AGE_RECIPIENTS=AGE-SECRET-KEY-1ABC); bad "a secret key where a public one belongs" "never a secret key" qassa-backup hourly
-X=(); q -c 'delete from pos_invoice where id>100'
+X=(); q -c "create table one(id serial primary key); insert into one values (5)"
+good "a counter already behind in the live database is not an alarm" qassa-backup trial
+q -c 'delete from pos_invoice where id>100'
 bad "a copy that shrank" "suspiciously small" qassa-backup hourly
 [ -z "$(b sh -c 'ls -d /work/run-* /work/trial-* 2>/dev/null')" ] && echo "ok   nothing left on the disk"
 echo "all passed"

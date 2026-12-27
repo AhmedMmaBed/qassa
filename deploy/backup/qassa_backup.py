@@ -11,11 +11,12 @@
 Nothing unencrypted is written to disk except the throw-away database of a trial restore, deleted at the end.
 The live database is only read. Messages hold sizes, counts of tables and results, never names or data.
 """
-import base64, datetime as dt, fcntl, hashlib, json, os, re, shutil, signal, subprocess, sys, tarfile, tempfile, time, urllib.request
+import base64, datetime as dt, fcntl, hashlib, json, os, re, secrets, shutil, signal, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 
 E = os.environ.get
 WORK, MEDIA = Path(E("BACKUP_WORK", "/work")), Path(E("BACKUP_MEDIA", "/media"))
+SHARED = Path(E("BACKUP_SHARED", "/trial"))     # all that the container running check_books can see: a socket, a question and an answer
 KUWAIT = dt.timezone(dt.timedelta(hours=3))
 # folder: (days the storage refuses to delete it). The storage's own lifecycle rules delete later than this.
 LOCK_DAYS = {"hourly": 3, "daily": 8, "weekly": 32, "monthly": 370, "predeploy": 32}
@@ -32,9 +33,9 @@ def say(text):
     print(f"{dt.datetime.now(KUWAIT):%Y-%m-%d %H:%M:%S} {text}", flush=True)
 
 
-def tail(path, n=300):
+def tail(source, n=300):
     """Tool errors can quote a row of data (`Key (phone)=...`, `COPY ...`), so only the first line of each message is kept."""
-    lines = [l for l in Path(path).read_text(errors="replace").splitlines() if re.search(r"error|fatal", l, re.I)]
+    lines = [l for l in (Path(source).read_text(errors="replace") if isinstance(source, Path) else source).splitlines() if re.search(r"error|fatal", l, re.I)]
     return re.sub(r'"[^"]*"|\([^)]*\)|\'[^\']*\'', "…", " / ".join(lines[-3:]))[:n]
 
 
@@ -49,7 +50,7 @@ class Snapshot:
         return self
 
     def ask(self, sql):
-        self.p.stdin.write(sql + "\n\\echo __end__\n"); self.p.stdin.flush()
+        self.p.stdin.write(sql.rstrip().rstrip(";") + ";\n\\echo __end__\n"); self.p.stdin.flush()
         out = []
         for line in self.p.stdout:
             if line == "__end__\n":
@@ -80,7 +81,7 @@ def facts(ask):
             ("indexes", "concat(indexrelid::regclass,indisvalid)", "pg_get_indexdef(indexrelid)", f"pg_index where indrelid in (select oid from pg_class where relnamespace {ours})"),
             ("functions", "concat(proname,pg_get_function_identity_arguments(oid))", "coalesce(prosrc,'')", f"pg_proc where pronamespace {ours}")):
         out[k] = ask(f"select count(*)||' '||coalesce(sum(hashtextextended({name}||{same(text)},0)::numeric),0) from {where};")[0]
-    out["sequences"] = ask("select count(*)||' '||coalesce(sum(hashtextextended(schemaname||sequencename||coalesce(last_value,0),0)::numeric),0) from pg_sequences;")[0]
+    out["sequences"] = str(sorted(ask("select schemaname||'.'||sequencename from pg_sequences;")))       # names: see behind()
     return out
 
 
@@ -221,22 +222,29 @@ def send(path, folder, key):
 
 
 # ---- trial restore ----
-def trial(files, secret, expected):
-    """Restore what was just encrypted into a new database in a folder of its own, reachable by a socket only. Returns (problems, seconds)."""
+def trial(files, secret, expected, late_before):
+    """Restore what was just encrypted into a new database that no network reaches. Returns (problems, seconds).
+    The restore runs as an ordinary user, so nothing inside a copy can act as the database's administrator."""
     t0, bad = time.time(), []
     d = Path(tempfile.mkdtemp(prefix="trial-", dir=WORK)); d.chmod(0o700)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PG") or k == "PG_MAJOR"}      # the live address is not even known here
-    env |= {"PGHOST": str(d), "PGUSER": "trial", "PGDATABASE": "trial"}
-    run = lambda *a, **k: subprocess.run(a, env=env, check=True, capture_output=True, text=True, **k)
+    base = {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}      # these processes get no address, password or key
+    admin = base | {"PGHOST": str(SHARED), "PGUSER": "trial_admin", "PGDATABASE": "postgres", "PGPASSWORD": secrets.token_urlsafe(32)}
+    env = base | {"PGHOST": str(SHARED), "PGUSER": "trial", "PGDATABASE": "trial", "PGPASSWORD": secrets.token_urlsafe(32)}
+    run = lambda *a, env=env, **k: subprocess.run(a, env=env, check=True, capture_output=True, text=True, **k)
     try:
-        run("initdb", "-D", str(d / "db"), "-U", "trial", "-A", "trust", "--no-sync", "-E", "UTF8", "--locale=C.UTF-8")
-        listen = "*" if books_on() else ""       # only for the container that runs check_books, on a network with no way out
-        if books_on():
-            with open(d / "db/pg_hba.conf", "a") as f:
-                f.write("host trial trial samenet trust\n")
+        (d / "pw").write_text(admin["PGPASSWORD"])
+        run("initdb", "-D", str(d / "db"), "-U", "trial_admin", "-A", "scram-sha-256", f"--pwfile={d / 'pw'}", "--no-sync", "-E", "UTF8",
+            "--locale=C.UTF-8", env=base)
+        (d / "pw").unlink()
+        # check_books: no password, but it can only read; everyone else needs a password that exists only during this run
+        (d / "db/pg_hba.conf").write_text("local trial books trust\nlocal all books reject\nlocal all all scram-sha-256\n")
         run("pg_ctl", "-D", str(d / "db"), "-w", "-l", str(d / "log"), "-o",
-            f"-k {d} -c listen_addresses='{listen}' -c port=5432 -c fsync=off -c shared_buffers=128MB -c max_wal_size=512MB", "start")
-        run("createdb", "-T", "template0", "trial")
+            f"-k {SHARED} -c listen_addresses='' -c fsync=off -c shared_buffers=128MB -c max_wal_size=512MB", "start", env=admin)
+        run("psql", "-XAtq", "-v", "ON_ERROR_STOP=1", env=admin, input=f"""
+            create role trial login password '{env["PGPASSWORD"]}';
+            create role books login nosuperuser nocreatedb nocreaterole connection limit 5;
+            grant pg_read_all_data to books; alter role books set default_transaction_read_only = on;
+            create database trial owner trial template template0;""")
         p = opened(files["db"], secret)
         with open(d / "restore.err", "w+") as err:
             r = subprocess.run(["pg_restore", "-d", "trial", "--no-owner", "--no-acl", "--exit-on-error"], stdin=p.stdout, stderr=err, env=env)
@@ -248,16 +256,28 @@ def trial(files, secret, expected):
         diff = sorted(k for k in expected.keys() | got.keys() if expected.get(k) != got.get(k))
         if diff:
             bad.append(f"{len(diff)} of {len(expected)} tables and rules differ from the live ones: " + ", ".join(diff[:5]))
+        late = sorted(set(behind(ask)) - set(late_before))        # a table whose one row has a fixed number is behind in the live one too
+        if late:
+            bad.append(f"{len(late)} counters are behind their tables: " + ", ".join(late[:5]))
         if "media" in files:
             gone = missing(ask, files["media"], secret)
             if gone:
                 bad.append(f"{gone} files the database names are not in the copy")
         if books_on():
-            bad += books(d)
+            bad += books()
     finally:
-        subprocess.run(["pg_ctl", "-D", str(d / "db"), "-m", "immediate", "-w", "stop"], env=env, capture_output=True)
+        subprocess.run(["pg_ctl", "-D", str(d / "db"), "-m", "immediate", "-w", "stop"], env=base, capture_output=True)
         shutil.rmtree(d, ignore_errors=True)
     return bad, int(time.time() - t0)
+
+
+def behind(ask):
+    """Counters move while people work, whatever moment is copied, so they cannot be compared with the live ones. What matters is that
+    none is behind the rows of its table: the next sale would get a number already used."""
+    owned = ask("""select format('select %L where (select coalesce(max(%I),0) from %s) > (select case when is_called then last_value else last_value-1 end from %s)',
+        d.objid::regclass, a.attname, d.refobjid::regclass, d.objid::regclass) from pg_depend d join pg_class c on c.oid=d.objid and c.relkind='S'
+        join pg_attribute a on a.attrelid=d.refobjid and a.attnum=d.refobjsubid where d.deptype in ('a','i')""")
+    return ask(" union all ".join(owned)) if owned else []
 
 
 def missing(ask, path, secret):
@@ -277,10 +297,10 @@ def books_on():
     return bool(E("BACKUP_BOOKS"))
 
 
-def books(d):
+def books():
     """Ask the container that has the live version of Qassa to run check_books on the restored copy. Its result is compared with the last
     one: a restored table is already proven equal to the live one, so a difference between ledger and documents was there before."""
-    ask, answer = WORK / "books.ask", WORK / "books.answer"
+    ask, answer = SHARED / "books.ask", SHARED / "books.answer"
     answer.unlink(missing_ok=True); ask.write_text("trial")
     try:
         for _ in range(600):
@@ -291,10 +311,12 @@ def books(d):
             return ["check_books did not answer"]
     finally:
         ask.unlink(missing_ok=True)
-    text = answer.read_text(errors="replace"); answer.unlink()
+    with open(os.open(answer, os.O_RDONLY | os.O_NOFOLLOW), errors="replace") as f:       # written by another container: a plain file, and not all of it
+        text = f.read(200_000)
+    answer.unlink()
     agree, differ = len(re.findall(r": agrees$", text, re.M)), len(re.findall(r": \d+ differences$", text, re.M))
     if not agree + differ:
-        return ["check_books could not run on the copy (is it the version the live site runs?)"]
+        return ["check_books could not run on the copy (is it the version the live site runs?): " + tail(text)]
     seen, now = state().get("books"), [agree, differ]
     say(f"check_books on the copy: {agree} companies agree, {differ} have differences")
     remember(books=now)
@@ -344,7 +366,7 @@ def backup(kind, with_trial=False):
         with Snapshot() as s:
             files["db"] = box / "db.dump.age"
             size, digest = encrypt(dump_database(s.id), files["db"], public)
-            expected = facts(s.ask) if with_trial else {}
+            expected, late = (facts(s.ask), behind(s.ask)) if with_trial else ({}, [])
         verify(files["db"], secret, size, digest)
         sizes = {"db": size}
         if full:           # after the database, so every file the database names is already there
@@ -360,7 +382,7 @@ def backup(kind, with_trial=False):
             send(p, folder, f"{folder}/{stamp}/{p.name}")
         text = f"{kind}: " + ", ".join(f"{k} {n / 1e6:.1f} MB" for k, n in sizes.items()) + (f", {count[0]} files" if full else "")
         if with_trial:
-            problems, secs = trial(files, secret, expected)
+            problems, secs = trial(files, secret, expected, late)
             bad += problems
             text += f"; trial restore of {sum('.' in k for k in expected)} tables in {secs} s: " + ("NOT the same" if problems else "the same")
             remember(trial=now.isoformat()) if not problems else None
@@ -385,7 +407,7 @@ def job(kind, with_trial=False):
         except Failed as e:
             text, ok = f"{kind}: FAILED: {e}", False
         except Exception as e:                     # a library's message may hold an address: name the kind of error only
-            code = getattr(e, "response", {}).get("Error", {}).get("Code", "")
+            code = e.cmd[0] if isinstance(e, subprocess.CalledProcessError) else getattr(e, "response", {}).get("Error", {}).get("Code", "")
             text, ok = f"{kind}: FAILED: {type(e).__name__} {code}", False
     say(text)
     if kind != "predeploy" or not ok:              # a hand-made copy must not hide that the nightly one did not run

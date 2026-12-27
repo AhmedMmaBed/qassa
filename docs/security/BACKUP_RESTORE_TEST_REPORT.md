@@ -39,14 +39,16 @@ scheduling are owner infrastructure steps (see §Owner).
 
 | Tried | Result |
 |---|---|
-| Copy, encrypt, upload, restore, compare | 99 tables with triggers, constraints, indexes, functions and sequences the same; 15 s in all |
-| `check_books` on the restored copy | ran, 3 companies agree. The seed has no sales, so this shows that it runs, not that it finds a fault |
+| Copy, encrypt, upload, restore, compare | 179 tables with triggers, constraints, indexes and functions the same; 20 s in all |
+| `check_books` on the restored copy | ran, 6 companies agree. The seed has no sales, so this shows that it runs, not that it finds a fault |
 | One value changed, a constraint or a trigger removed in a restored copy | each noticed |
-| Container that runs `check_books` | cannot reach the internet or the live database |
+| Container that runs `check_books` | no network; it can read the copy and cannot write, run programs or sign in as another user |
+| The copy, from the live network, during a trial | not reachable |
 | Writing to the live database with the backup's connection | refused |
 | `deploy/tests/run_backup.sh` (in CI) | restore with the owner's key alone; another key opens nothing; a stored copy cannot be deleted; a missing file, an unreadable folder, a full disk, refusing storage, a wrong password and a shrunken copy each raise the alarm |
 
-The first run raised a false alarm: PostgreSQL prints a restored constraint with its casts in another place. The comparison now leaves casts and brackets out.
+False alarms found and removed: PostgreSQL prints a restored constraint with its casts in another place (casts and brackets are left out of the
+comparison), and counters move while people sell (they are checked against their own table instead).
 
 **Not tried yet:** the real storage and its lock, the outside watcher, real data, the live server, and a full recovery on a new server.
 
