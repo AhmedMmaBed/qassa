@@ -28,10 +28,10 @@ def check_limit(tenant_id: int, kind: str, current):
 
 def plan_limit(sub, kind: str) -> int | None:
     """What the plan (or the company's own agreement) allows, and what was bought on top."""
-    from apps.platform.services.billing import extra
+    from apps.platform.services.billing import bought
     limit = (sub.plan.max_branches if kind == "branches" else sub.plan.max_staff if kind == "staff"
              else _configured(sub.tenant_id, sub.plan_id, kind))
-    return None if limit is None else limit + extra(sub, kind)
+    return None if limit is None else limit + bought(sub, kind)
 
 
 def _configured(tenant_id: int, plan_id: int, kind: str) -> int | None:
