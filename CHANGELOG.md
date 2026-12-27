@@ -11,6 +11,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Plans of their own for shops (Shop Basic, Pro, Chains), added with `manage.py shop_plans`; the console, set-up wizard, subscription screen and pricing page keep them apart from the salons' plans.
 - The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
+- Every supplier has a number, given or chosen (3003), and a new product's code is that number and a serial of the supplier's own (30030001). Codes already in use stay; salons keep P0001.
 - A page for each product with its history: sales and returns, purchases, adjustments, stocktakes and transfers, with the paper behind each and the balance after it.
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
 - Offers, gift cards, store credit, credit limits; sales tax; retail reports and alerts; printers, scales, customer's screen; a handheld app.

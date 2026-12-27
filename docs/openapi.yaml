@@ -4121,6 +4121,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/Supplier'
           description: ''
+  /api/v1/inventory/suppliers/{id}:
+    patch:
+      operationId: v1_inventory_suppliers_partial_update
+      description: Name, phone and number, for companies without the buying screens
+        too.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplier'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
   /api/v1/inventory/write-down:
     post:
       operationId: v1_inventory_write_down_create
@@ -17683,6 +17716,9 @@ components:
         id:
           type: integer
           readOnly: true
+        code:
+          type: string
+          maxLength: 6
         name:
           type: string
           maxLength: 150
@@ -20215,6 +20251,9 @@ components:
         id:
           type: integer
           readOnly: true
+        code:
+          type: string
+          maxLength: 6
         name:
           type: string
           maxLength: 150

@@ -9,6 +9,7 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import { formatKWD } from '../money'
+import { SupplierNo } from '../purchasing/common'
 import { batchBody, PlaceSelect, TrackIn, usable, useWarehouses, type BatchRow } from '../stock/common'
 
 type Tab = 'products' | 'receipts' | 'suppliers' | 'moves' | 'payables'
@@ -40,13 +41,14 @@ export default function Inventory() {
   const [bill, setBill] = useState<{ receipt: Receipt; supplier_ref: string; amount: string; tax?: string; due_date: string; accept_difference: boolean; note: string } | null>(null)
   const billGap = bill ? (Number(bill.amount) - (Number(bill.tax) || 0) - Number(bill.receipt.total)).toFixed(3).replace('-0.000', '0.000') : '0.000'
   const [pay, setPay] = useState<{ receipt: Receipt; amount: string; method: 'cash' | 'transfer'; reference: string } | null>(null)
-  const [sup, setSup] = useState<{ name: string; phone: string } | null>(null)
+  const [sup, setSup] = useState<{ id?: number; name: string; phone: string; code: string } | null>(null)
   const done = () => { toast(t('common.saved')); setPForm(null); setAdj(null); setGrn(null); setBill(null); setPay(null); setSup(null); setGrnKey(crypto.randomUUID()) }
   const pSave = useSave<Product>([['products']], done)
   const aSave = useSave<unknown>([['products'], ['moves']], done)
   const gSave = useSave<Receipt>([['receipts'], ['products'], ['moves']], done)
   const sSave = useSave<Supplier>([['suppliers']], done)
   const { has } = useFeatures(branch?.id)
+  const shop = has('product_catalogue')
   const houses = useWarehouses(branch?.id, !!branch && has('warehouses'))
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
@@ -63,7 +65,7 @@ export default function Inventory() {
       <Head title={t('nav.inventory')} sub={t('inv2.sub')}>
         {tab === 'products' && purchase && <button className="btn primary" onClick={() => { pSave.reset(); setPForm({ sku: '', name_ar: '', name_en: '', kind: 'retail', unit: 'pcs', sale_price: '', open_price: false, is_active: true }) }}><Icon name="plus" />{t('inv2.addProduct')}</button>}
         {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: 'later', reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
-        {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
+        {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '', code: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
       <div className="tabs">{(['products', ...(purchase || showCost ? ['receipts' as Tab] : []), 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
 
@@ -92,9 +94,10 @@ export default function Inventory() {
             {purchase && r.bill && r.bill.balance !== '0.000' && <button className="btn sm" onClick={() => { gSave.reset(); setPay({ receipt: r, amount: r.bill!.balance, method: 'cash', reference: '' }) }}>{t('inv2.pay')}</button>}</td></tr>)}
           {receipts.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
-      {tab === 'suppliers' && <div className="tw"><table><thead><tr><th>{t('inv2.supplier')}</th><th>{t('org.phone')}</th></tr></thead>
-        <tbody>{suppliers.data?.map((s) => <tr key={s.id}><td><b>{s.name}</b></td><td className="num">{s.phone || '—'}</td></tr>)}
-          {suppliers.data?.length === 0 && <tr><td colSpan={2} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
+      {tab === 'suppliers' && <div className="tw"><table><thead><tr>{shop && <th>{t('inv2.supNo')}</th>}<th>{t('inv2.supplier')}</th><th>{t('org.phone')}</th>{shop && <th />}</tr></thead>
+        <tbody>{suppliers.data?.map((s) => <tr key={s.id}>{shop && <td className="num"><bdi>{s.code}</bdi></td>}<td><b>{s.name}</b></td><td className="num">{s.phone || '—'}</td>
+          {shop && <td>{can('inventory.order') && <button className="btn sm" onClick={() => { sSave.reset(); setSup({ id: s.id, name: s.name, phone: s.phone, code: s.code }) }}>{t('common.edit')}</button>}</td>}</tr>)}
+          {suppliers.data?.length === 0 && <tr><td colSpan={shop ? 4 : 2} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
       {tab === 'moves' && <div className="tw"><table><thead><tr><th>{t('inv.time')}</th><th>{t('inv2.product')}</th><th>{t('inv2.moveKind')}</th><th className="n">{t('inv2.qty')}</th>{showCost && <th className="n">{t('inv2.value')}</th>}<th>{t('book.reason')}</th></tr></thead>
         <tbody>{moves.data?.map((m) => <tr key={m.id}><td className="num">{new Date(m.created_at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })}</td>
@@ -225,10 +228,11 @@ export default function Inventory() {
         </>}
       </Dialog>
 
-      <Dialog open={!!sup} title={t('inv2.addSupplier')} onClose={() => setSup(null)} busy={sSave.busy} onSubmit={() => sSave.save({ path: '/inventory/suppliers', body: sup })}>
+      <Dialog open={!!sup} title={sup?.id ? sup.name : t('inv2.addSupplier')} onClose={() => setSup(null)} busy={sSave.busy} onSubmit={() => sup && sSave.save({ path: sup.id ? `/inventory/suppliers/${sup.id}` : '/inventory/suppliers', method: sup.id ? 'PATCH' : 'POST', body: { name: sup.name, phone: sup.phone, ...(shop ? { code: sup.code } : {}) } })}>
         {sup && <>
           <label className="field">{t('inv2.supplier')}<input className="input" value={sup.name} onChange={(e) => setSup({ ...sup, name: e.target.value })} required /></label>
           <label className="field">{t('org.phone')}<input className="input" dir="ltr" value={sup.phone} onChange={(e) => setSup({ ...sup, phone: e.target.value })} /></label>
+          {shop && <SupplierNo value={sup.code} onChange={(code) => setSup({ ...sup, code })} />}
           <ErrorText error={sSave.error} />
         </>}
       </Dialog>

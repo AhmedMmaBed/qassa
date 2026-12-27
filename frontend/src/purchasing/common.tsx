@@ -6,7 +6,7 @@ import { formatKWD } from '../money'
 import type { RProduct } from '../pages/Products'
 import { ProductPick } from '../stock/common'
 
-export type Supplier = { id: number; name: string; phone: string; is_active: boolean; email: string; contact: string; tax_number: string; address: string; credit_days: number | null; credit_limit: string | null; notes: string }
+export type Supplier = { id: number; code: string; name: string; phone: string; is_active: boolean; email: string; contact: string; tax_number: string; address: string; credit_days: number | null; credit_limit: string | null; notes: string }
 export type Named = { product_id: number; sku: string; name_ar: string; name_en: string; unit: string; track_batch: boolean; track_expiry: boolean; track_serial: boolean }
 export type Unit = { id: number; name_ar: string; name_en: string; factor: string; for_purchase: boolean }
 export type Want = { product_id: number; sku: string; name_ar: string; name_en: string; unit: string; qty: string }
@@ -29,11 +29,17 @@ export const TONE: Record<string, string> = { draft: 'mute', submitted: 'info', 
 export const costText = (v: string, lang: 'ar' | 'en') => formatKWD(v.replace(/(\.\d{3}\d*?)0+$/, '$1'), lang)
 
 export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: () => api<Supplier[]>('/inventory/suppliers') }).data ?? []
+/** A supplier's own number. Empty: the system gives the next free one. */
+export function SupplierNo({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation()
+  return <label className="field">{t('inv2.supNo')}<input className="input" dir="ltr" inputMode="numeric" pattern="[1-9][0-9]{1,5}" maxLength={6} placeholder={t('ret.auto')} title={t('inv2.supNoHelp')} value={value} onChange={(e) => onChange(e.target.value.trim())} />
+    <span className="cap muted">{t('inv2.supNoHelp')}</span></label>
+}
 export function SupplierPick({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
   const { t } = useTranslation()
   const rows = useSuppliers()
   return <label className="field">{label ?? t('inv2.supplier')}<select className="input" value={value} onChange={(e) => onChange(e.target.value)} required><option value="">—</option>
-    {rows.filter((s) => s.is_active || String(s.id) === value).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+    {rows.filter((s) => s.is_active || String(s.id) === value).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
 }
 export const wanted = (p: RProduct, qty = '1'): Want => ({ product_id: p.id, sku: p.sku, name_ar: p.name_ar, name_en: p.name_en, unit: p.unit_name, qty })
 

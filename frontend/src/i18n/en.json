@@ -677,7 +677,10 @@
     "loyalty_points_twice": "The regular loyalty points are on. Turn them off first, so one invoice does not earn points twice.",
     "loyalty_one_points_program": "Another points program is running. Pause it first.",
     "addon_not_sold": "This add-on is not sold with the chosen plan",
-    "yearly_not_sold": "Yearly payment is not offered with this plan"
+    "yearly_not_sold": "Yearly payment is not offered with this plan",
+    "supplier_code_invalid": "A supplier number is 2 to 6 digits and does not start with zero",
+    "supplier_code_exists": "Another supplier has this number",
+    "supplier_code_used": "This number cannot change: the supplier's products carry it"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1259,7 +1262,9 @@
       "of": "of {{v}}"
     },
     "find": "Search by name or SKU",
-    "shownOf": "Showing {{n}} of {{all}}. Search to reach the rest."
+    "shownOf": "Showing {{n}} of {{all}}. Search to reach the rest.",
+    "supNo": "Supplier number",
+    "supNoHelp": "2 to 6 digits, for example 3003. The codes of their products begin with it, and it stays once a product uses it."
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",
@@ -2839,7 +2844,11 @@
         "counts": "This product has not been in an approved stocktake",
         "transfers": "No transfers"
       }
-    }
+    },
+    "pickSupplier": "Choose the supplier",
+    "noSupplier": "No supplier (a general code starting with P)",
+    "codeWillBe": "Product code: the supplier's number, then a serial of their own, like",
+    "codeNext": ". The next number is taken when you save."
   },
   "impc": {
     "title": "Import from Excel",

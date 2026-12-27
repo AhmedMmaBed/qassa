@@ -97,9 +97,8 @@ class Command(BaseCommand):
         from apps.inventory.services import products, purchasing
         from apps.inventory.services.units import ensure_units
         ensure_units(["pc", "kg"])
-        lines = []
+        lines, supplier = [], Supplier.objects.create(name="مورد تجريبي")
         for ar, en, code, price, cost, qty, unit in GOODS:
-            p = products.save(None, {"name_ar": ar, "name_en": en, "sale_price": D(price), "base_unit": Unit.objects.get(code=unit), "type": "weighted" if unit == "kg" else "standard", "barcodes": [{"code": ean13(code)}]}, user=owner)
+            p = products.save(None, {"name_ar": ar, "name_en": en, "sale_price": D(price), "base_unit": Unit.objects.get(code=unit), "default_supplier": supplier, "type": "weighted" if unit == "kg" else "standard", "barcodes": [{"code": ean13(code)}]}, user=owner)
             lines.append(purchasing.ReceiptLineIn(product_id=p.id, qty=D(qty), unit_cost=D(cost)))
-        supplier = Supplier.objects.create(name="مورد تجريبي")
         purchasing.receive_goods(branch=branch, supplier_id=supplier.id, lines=lines, user=owner, notes="test stock")

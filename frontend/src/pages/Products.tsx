@@ -13,6 +13,7 @@ import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { TaxRatePick } from '../accounting/TaxRatePick'
 import { useFeatures } from '../features'
 import { formatKWD } from '../money'
+import { SupplierNo, useSuppliers, type Supplier } from '../purchasing/common'
 
 export type RUnit = { id: number; code: string; name_ar: string; name_en: string; decimals: number; is_active: boolean }
 export type RCategory = { id: number; parent: number | null; name_ar: string; name_en: string; sort: number; is_active: boolean }
@@ -122,9 +123,32 @@ export function ProductLoader({ id, edit, onClose }: { id: number; edit: boolean
   return <ProductDialog key={q.dataUpdatedAt} product={q.data} edit={edit} onClose={onClose} />
 }
 
-type Form = Record<'name_ar' | 'name_en' | 'sku' | 'type' | 'category' | 'brand' | 'base_unit' | 'sale_price' | 'purchase_price' | 'wholesale_price' | 'min_price' | 'max_discount_percent' | 'reorder_level' | 'max_stock' | 'warranty_months' | 'plu' | 'description_ar' | 'tax_category' | 'restricted', string>
+/** Chosen on purpose: goods the shop makes itself or buys from nobody in particular. */
+const OWN = 'own'
+
+/** The supplier comes first: a new product's code is the supplier's number and a serial of their own. */
+function SupplierField({ value, edit, fresh, typed, onChange }: { value: string; edit: boolean; fresh: boolean; typed: boolean; onChange: (v: string) => void }) {
+  const { t } = useTranslation()
+  const { can } = useAuth()
+  const rows = useSuppliers()
+  const [add, setAdd] = useState<{ name: string; phone: string; code: string } | null>(null)
+  const { save, busy, error, reset } = useSave<Supplier>([['suppliers']], (s) => { onChange(String(s.id)); setAdd(null) })
+  const chosen = rows.find((s) => String(s.id) === value)
+  return <><div className="row" style={{ alignItems: 'end', flexWrap: 'nowrap' }}>
+    <label className="field" style={{ flex: 1 }}>{t('inv2.supplier')}<select className="input" value={value} disabled={!edit} required={fresh && !typed} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{fresh ? t('ret.pickSupplier') : '—'}</option>{fresh && <option value={OWN}>{t('ret.noSupplier')}</option>}
+      {rows.filter((s) => s.is_active || s === chosen).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}</select></label>
+    {edit && can('inventory.purchase') && <button type="button" className="btn" style={{ marginBottom: 12 }} onClick={() => { reset(); setAdd({ name: '', phone: '', code: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}</div>
+    {fresh && !typed && chosen && <p className="small muted">{t('ret.codeWillBe')} <bdi className="num">{chosen.code}0001</bdi>{t('ret.codeNext')}</p>}
+    {add && <Dialog open title={t('inv2.addSupplier')} onClose={() => setAdd(null)} busy={busy} onSubmit={() => save({ path: '/inventory/suppliers', body: add })}>
+      <label className="field">{t('common.name')}<input className="input" value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} required autoFocus /></label>
+      <label className="field">{t('org.phone')}<input className="input" dir="ltr" value={add.phone} onChange={(e) => setAdd({ ...add, phone: e.target.value })} /></label>
+      <SupplierNo value={add.code} onChange={(code) => setAdd({ ...add, code })} /><ErrorText error={error} /></Dialog>}</>
+}
+
+type Form = Record<'name_ar' | 'name_en' | 'sku' | 'type' | 'category' | 'brand' | 'base_unit' | 'sale_price' | 'purchase_price' | 'wholesale_price' | 'min_price' | 'max_discount_percent' | 'reorder_level' | 'max_stock' | 'warranty_months' | 'plu' | 'description_ar' | 'tax_category' | 'restricted' | 'default_supplier', string>
   & { open_price: boolean; is_active: boolean; is_favorite: boolean; track_serial: boolean; track_batch: boolean; track_expiry: boolean }
-const NUM = ['category', 'brand', 'base_unit', 'sale_price', 'purchase_price', 'wholesale_price', 'min_price', 'max_discount_percent', 'reorder_level', 'max_stock'] as const
+const NUM = ['default_supplier', 'category', 'brand', 'base_unit', 'sale_price', 'purchase_price', 'wholesale_price', 'min_price', 'max_discount_percent', 'reorder_level', 'max_stock'] as const
 
 function ProductDialog({ product, edit, onClose }: { product: Full | null; edit: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation()
@@ -136,7 +160,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const cats = useCategories(), brands = useBrands(), units = useUnits()
   const s = (v: string | number | null | undefined) => (v == null ? '' : String(v))
   const [f, setF] = useState<Form>(() => ({
-    name_ar: product?.name_ar ?? '', name_en: product?.name_en ?? '', sku: product?.sku ?? '', type: product?.type ?? 'standard', category: s(product?.category), brand: s(product?.brand),
+    name_ar: product?.name_ar ?? '', name_en: product?.name_en ?? '', sku: product?.sku ?? '', type: product?.type ?? 'standard', default_supplier: product ? s(product.default_supplier) : '', category: s(product?.category), brand: s(product?.brand),
     base_unit: s(product?.base_unit), sale_price: s(product?.sale_price), purchase_price: s(product?.purchase_price), wholesale_price: s(product?.wholesale_price), min_price: s(product?.min_price),
     max_discount_percent: s(product?.max_discount_percent), reorder_level: s(product?.reorder_level), max_stock: s(product?.max_stock), warranty_months: s(product?.warranty_months || ''), plu: product?.plu ?? '', tax_category: product?.tax_category ?? '', restricted: product?.restricted ?? '',
     description_ar: product?.description_ar ?? '', open_price: product?.open_price ?? false, is_favorite: product?.is_favorite ?? false, is_active: product?.is_active ?? true,
@@ -162,6 +186,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const submit = () => {
     const body: Record<string, unknown> = { ...f, base_unit: base, warranty_months: Number(f.warranty_months || 0) }
     NUM.forEach((k) => { body[k] = body[k] === '' ? null : body[k] })
+    if (body.default_supplier === OWN) body.default_supplier = null
     if (!f.sku) delete body.sku
     if (product && !('purchase_price' in product)) delete body.purchase_price
     if (!priceEdit) { delete body.sale_price; delete body.wholesale_price; delete body.min_price; delete body.open_price; delete body.max_discount_percent }
@@ -177,6 +202,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
       <label className="field">{t('ret.typeLabel')}<select className="input" disabled={!edit} value={f.type} onChange={(e) => set('type', e.target.value)}>{[...new Set([...types, f.type])].map((x) => <option key={x} value={x}>{t(`ret.type.${x}`)}</option>)}</select></label>
       {text('sku', t('inv2.sku') + ' ' + (product ? '' : t('ret.auto')), { ltr: true })}
     </div>
+    <SupplierField value={f.default_supplier} edit={edit} fresh={!product} typed={!!f.sku} onChange={(v) => set('default_supplier', v)} />
     <div className="two">
       <label className="field">{t('ret.category')}<select className="input" disabled={!edit} value={f.category} onChange={(e) => set('category', e.target.value)}><option value="">—</option><CatOptions rows={cats.data ?? []} /></select></label>
       <label className="field">{t('ret.brand')}<select className="input" disabled={!edit} value={f.brand} onChange={(e) => set('brand', e.target.value)}><option value="">—</option>{brands.data?.map((b) => <option key={b.id} value={b.id}>{nameOf(b, lang)}</option>)}</select></label>
