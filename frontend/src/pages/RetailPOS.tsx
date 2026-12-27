@@ -11,9 +11,8 @@ import { cardBody, cardReady, checkCard, InvoiceCards, NewCardDialog, type NewCa
 import { useDebounced } from '../till/useDebounced'
 import { ErrorText } from '../components/ErrorText'
 import { NOTHING, useDisplay, type Shown } from '../display/publish'
-import { direct, openDrawer, useHardware } from '../hardware/hardware'
+import { useHardware } from '../hardware/hardware'
 import { weighs, WeighButton } from '../hardware/WeighButton'
-import { inApp, printReceipt } from '../print'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Pop, PopStack, useToast } from '../components/ui'
 import { cashProblem } from '../cashLimit'
@@ -24,6 +23,9 @@ import { usePayMethods } from '../payMethods'
 import { RegisterPicker, useRegister } from '../register'
 import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
 import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, PiecesDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
+import { useAutoPrint } from '../till/autoPrint'
+import { QuickCash } from '../till/QuickCash'
+import { Together } from '../till/Together'
 import { Receipt } from './Invoices'
 import { safeFils, useOpenSession } from './POS'
 import { catTree, useCategories, type RProduct } from './Products'
@@ -184,15 +186,7 @@ export default function RetailPOS() {
     lines: q.lines.map((r, i) => { const l = quoteDoc ? undefined : lines[i], d = quoteDoc?.lines[i]; return { name: l ? nameOf(l.product, lang) : d ? nameOf(d, lang) : t('gift.card'), qty: r.qty ?? l?.qty ?? '1', unit: l ? l.product.units.find((u) => u.id === l.unit_id)?.name_ar ?? l.product.unit_name : d?.unit_name ?? '', price: r.unit_price ?? '0', total: r.total } }) }
     : thanks && !counter ? { ...NOTHING, status: 'paid', ...thanks } : NOTHING
   useDisplay(shown)
-  const handled = useRef(0)
-  const finished = (inv: Invoice) => {
-    if (handled.current === inv.id) return      // one receipt, one print, one opening of the drawer
-    handled.current = inv.id
-    const p = hw.receipt, cash = inv.payments.some((x) => x.method === 'cash' && x.direction === 'in')
-    if (inApp() || !direct(p)) return
-    if (p.settings.auto) printReceipt(() => undefined, { drawer: cash }).catch(() => undefined)
-    else if (p.settings.drawer && cash) openDrawer(p).catch(() => undefined)
-  }
+  const finished = useAutoPrint(hw.receipt)
 
   const reset = useCallback(() => {
     setLines([]); setCards([]); setGiftErr(null); setGiftLeft(null); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
@@ -341,6 +335,7 @@ export default function RetailPOS() {
           <div className="cap muted">{[(wallet.data?.points ?? 0) > 0 && `⭐ ${wallet.data!.points} ${t('pos.pointsUnit')}`, credit > 0n && `${t('pos.m.store')} ${formatKWD(credit, lang)}`, account.data && toFils(account.data.owed) > 0n && `${t('crm.owes')} ${formatKWD(account.data.owed, lang)}`,
             account.data?.left != null && `${t('crm.left')} ${formatKWD(account.data.left, lang)}`].filter(Boolean).join(' · ')}</div></CustomerBox>
         {tiles && cart}
+        {settings?.till_together && !locked && <Together branch={branch.id} last={lines.at(-1)?.product.id} inCart={lines.map((l) => l.product.id)} onPick={pick} />}
         {!locked && has('product_catalogue') && <details><summary className="small muted">{t('till.moreOptions')}</summary><div className="two" style={{ marginTop: 8 }}>
           <input className="input" dir="ltr" placeholder={t('pos.coupon')} aria-label={t('pos.coupon')} style={{ textTransform: 'uppercase' }} value={coupon} onChange={(e) => setCoupon(e.target.value)} />
           {(wallet.data?.points ?? 0) > 0 ? <input className="input" dir="ltr" inputMode="numeric" placeholder={t('pos.redeemPoints', { n: wallet.data!.points })} value={points} onChange={(e) => setPoints(e.target.value.replace(/\D/g, ''))} /> : <span />}</div>
@@ -368,6 +363,7 @@ export default function RetailPOS() {
           {!split && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}
           {cashDue > 0n && <div className="two"><label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') checkout() }} /></label>
             <div className="field">{t('pos.change')}<b className="money" style={{ fontSize: 22 }}>{back !== null && back >= 0n ? formatKWD(back, lang) : '—'}</b></div></div>}
+          {cashDue > 0n && settings?.till_quick_cash && <QuickCash due={cashDue} value={tendered ? safeFils(tendered) : null} onPick={setTendered} />}
           {cashBad && <div className="notice bad">{t(`errors.${cashBad.code}`, { limit: cashBad.limit })}</div>}
           {q && !balanced(pays, due) && <div className="notice bad">{t('till.notBalanced')}</div>}
           {rows.some((p) => p.method === 'credit' && p.fils > 0n) && <div className="small muted">{t('pos.creditHelp')}</div>}

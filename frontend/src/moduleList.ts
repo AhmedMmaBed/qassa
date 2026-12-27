@@ -11,7 +11,7 @@ export const MODULES: [id: string, icon: string, paths: string[]][] = [
   ['staff', 'user', ['/staff', '/commissions', '/users']],
   ['books', 'wallet', ['/accounting/expenses', '/accounting/statements', '/accounting/journal', '/accounting/trial-balance', '/accounting/assets', '/accounting/settlements', '/accounting/periods', '/accounting/retail', '/accounting/tax', '/accounting/xbrl']],
   ['reports', 'chart', ['/reports', '/reports/retail', '/insights']],
-  ['setup', 'settings', ['/settings', '/org', '/devices', '/features', '/whatsapp', '/online-payments', '/subscription', '/support']],
+  ['setup', 'settings', ['/settings', '/till-settings', '/org', '/devices', '/features', '/whatsapp', '/online-payments', '/subscription', '/support']],
 ]
 /** Reached from the bar at the top, not from a module. */
 export const OUTSIDE = ['/home', '/company', '/pos']

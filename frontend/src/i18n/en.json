@@ -978,6 +978,9 @@
       "gift": "Gift card"
     },
     "tendered": "Cash tendered",
+    "cartBack": "The invoice that was open is back. Check it before payment.",
+    "cartBookingDone": "The saved invoice was for a booking already paid or cancelled, so it was not opened.",
+    "cartPaidBefore": "This invoice may already be recorded. Check the invoices page, then press “Clear” to start a new one.",
     "change": "Change",
     "knetRef": "KNET approval code",
     "transferRef": "Transfer reference",
@@ -2999,6 +3002,20 @@
       "imei_invalid": "Invalid IMEI"
     }
   },
+  "tset": {
+    "title": "Till settings",
+    "sub": "Every addition to the till has a switch here: turn it on or off at any time.",
+    "soon": "Open tills follow within 5 minutes, or when the page is reloaded.",
+    "till_keep_cart": "Keep the open invoice",
+    "till_keep_cartHelp": "If the page is reloaded or closed before payment, the invoice comes back as it was, for the same person on the same device, for up to 12 hours.",
+    "till_quick_cash": "Quick cash buttons",
+    "till_quick_cashHelp": "One press for the exact amount or 5, 10 and 20. The change is worked out by itself.",
+    "till_auto_print": "Print the receipt and open the drawer by themselves",
+    "till_auto_printHelp": "After every invoice, as the printer is set up on the devices page. The drawer opens for cash only.",
+    "needsHardware": "Needs the “Hardware” feature first.",
+    "till_together": "Suggest what is bought with it",
+    "till_togetherHelp": "Shows the cashier up to 3 products customers often buy with the last one, from the last 6 months of invoices."
+  },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
     "register": "Register",
@@ -3030,6 +3047,9 @@
     "variants": "{{n}} options",
     "favorites": "Favourites",
     "favorite": "Show first at the till",
+    "quickCash": "Quick amounts",
+    "exact": "Exact amount",
+    "together": "Often bought with it",
     "moreTiles": "The first 60 products are shown. Search for the rest.",
     "items": "{{n}} items",
     "addToCart": "Add to cart",
