@@ -67,21 +67,22 @@ def aging(rows, days: int, today: date) -> dict:
     return {k: str(money(v)) for k, v in out.items()}
 
 
-def summary(customer) -> dict:
+def summary(customer, branch_ids=None) -> dict:
+    """The total and the limit are the company's; the invoices listed are those of the reader's branches (None: all)."""
     t, rows, today = terms(customer), list(open_invoices(customer)), business_date()
     total = money(sum((i.due for i in rows), ZERO))
     return {"owed": str(total), "limit": None if t["limit"] is None else str(t["limit"]), "days": t["days"],
             "left": None if t["limit"] is None else str(max(money(t["limit"] - total), ZERO)), "aging": aging(rows, t["days"], today),
             "invoices": [{"id": i.id, "number": i.number, "branch": i.branch_id, "date": i.business_date.isoformat(), "total": str(i.total), "due": str(money(i.due)),
-                          "due_on": (i.business_date + timedelta(days=t["days"])).isoformat()} for i in rows]}
+                          "due_on": (i.business_date + timedelta(days=t["days"])).isoformat()} for i in rows if branch_ids is None or i.branch_id in branch_ids]}
 
 
-def statement(customer, d_from: date, d_to: date) -> dict:
-    """Every invoice, return and payment of the customer between two days, with the balance after each."""
-    ids = customer.all_ids
-    inv = Invoice.objects.filter(customer_id__in=ids)
-    cn = CreditNote.objects.filter(invoice__customer_id__in=ids)
-    pay = Payment.objects.filter(invoice__customer_id__in=ids)
+def statement(customer, d_from: date, d_to: date, branch_ids=None) -> dict:
+    """Every invoice, return and payment of the customer between two days, with the balance after each. branch_ids: of these branches' invoices only."""
+    inv = Invoice.objects.filter(customer_id__in=customer.all_ids)
+    if branch_ids is not None:
+        inv = inv.filter(branch_id__in=branch_ids)
+    cn, pay = CreditNote.objects.filter(invoice__in=inv), Payment.objects.filter(invoice__in=inv)
 
     def total(qs, field, before):
         return qs.filter(business_date__lt=before).aggregate(s=Sum(field))["s"] or ZERO

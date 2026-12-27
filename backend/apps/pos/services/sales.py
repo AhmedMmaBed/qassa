@@ -312,6 +312,9 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
         pay = Payment.objects.create(branch_id=session_needed_branch, invoice=inv, direction="in", method=p.method, amount=amount,
                                      custom_method=custom, reference=reference, cash_session=session,
                                      business_date=inv.business_date if at_checkout else business_date(), received_by=user)
+        # writing the row waited for whoever was closing this session, and keeps it from being closed until this commits
+        if session and not offline and not CashSession.objects.filter(id=session.id, status=CashSession.Status.OPEN).exists():
+            raise DomainError(code="no_open_session", message="Open the cash drawer first")
         if p.method == "store" and not p.exchange:
             store_credit.record(inv.customer.current, -amount, pay, user)
         if card:

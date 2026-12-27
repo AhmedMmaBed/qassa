@@ -17,6 +17,12 @@ from apps.imports.services.kinds import KINDS
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 
+def shows_rows(request, job) -> bool:
+    """A sheet may hold what the goods cost: whoever may not see costs sees only the sheets they uploaded."""
+    with_cost = {"unit_cost", "purchase_price"} & {c.key for c in jobs.kind_of(job.kind).columns}
+    return not with_cost or job.created_by_id == request.user.id or request.membership.has_perm("report.view.cost_profit")
+
+
 class JobOut(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
     sample = serializers.SerializerMethodField()
@@ -32,10 +38,10 @@ class JobOut(serializers.ModelSerializer):
         return jobs.progress(obj)
 
     def get_sample(self, obj) -> list[list[str]]:
-        return [r[1:] for r in obj.rows[:10]]
+        return [r[1:] for r in obj.rows[:10]] if shows_rows(self.context["request"], obj) else []
 
     def get_errors(self, obj) -> list[dict]:
-        return obj.errors[:100]
+        return obj.errors[:100] if shows_rows(self.context["request"], obj) else [{**e, "value": ""} for e in obj.errors[:100]]
 
 
 class _ImportView(TenantAPIView):
@@ -49,6 +55,9 @@ class _ImportView(TenantAPIView):
         if kind.feature != "import_center":
             resolve.require(request.tenant_id, kind.feature)
         return kind
+
+    def _out(self, job):
+        return JobOut(job, context={"request": self.request}).data
 
     def _job(self, request, pk):
         job = get_object_or_404(ImportJob.objects.select_related("created_by"), pk=pk)
@@ -91,20 +100,20 @@ class ImportsView(_ImportView):
     @extend_schema(operation_id="imports_list", responses=JobOut(many=True))
     def get(self, request):
         kinds = [k.code for k in KINDS.values() if request.membership.has_perm(k.permission)]
-        return Response(JobOut(ImportJob.objects.select_related("created_by").defer("rows").filter(kind__in=kinds).order_by("-id")[:50], many=True).data)
+        return Response(JobOut(ImportJob.objects.select_related("created_by").defer("rows").filter(kind__in=kinds).order_by("-id")[:50], many=True, context={"request": request}).data)
 
     @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses={201: JobOut})
     def post(self, request):
         code = request.data.get("kind", "")
         self._may(request, code)
         job = jobs.upload(code, request.FILES.get("file"), user=request.user, tenant_id=request.tenant_id)
-        return Response(JobOut(job).data, status=status.HTTP_201_CREATED)
+        return Response(self._out(job), status=status.HTTP_201_CREATED)
 
 
 class ImportJobView(_ImportView):
     @extend_schema(operation_id="imports_one", responses=JobOut)
     def get(self, request, pk):
-        return Response(JobOut(self._job(request, pk)).data)
+        return Response(self._out(self._job(request, pk)))
 
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
@@ -134,7 +143,7 @@ class ImportCheckView(_ImportView):
         options = {"update_existing": v["update_existing"], "allow_repeat": v["allow_repeat"]}
         if v.get("branch_id"):
             options["branch_id"] = branch_for(request, v["branch_id"]).id
-        return Response(JobOut(jobs.start(job.id, user=request.user, commit=False, mapping=v.get("mapping"), options=options)).data)
+        return Response(self._out(jobs.start(job.id, user=request.user, commit=False, mapping=v.get("mapping"), options=options)))
 
 
 class CommitIn(serializers.Serializer):
@@ -149,7 +158,7 @@ class ImportCommitView(_ImportView):
         s.is_valid(raise_exception=True)
         if job.options.get("branch_id"):
             branch_for(request, job.options["branch_id"])
-        return Response(JobOut(jobs.start(job.id, user=request.user, commit=True, options=s.validated_data)).data)
+        return Response(self._out(jobs.start(job.id, user=request.user, commit=True, options=s.validated_data)))
 
 
 class ImportErrorsView(_ImportView):
@@ -157,6 +166,8 @@ class ImportErrorsView(_ImportView):
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request, pk):
         job = self._job(request, pk)
+        if not shows_rows(request, job):
+            raise PermissionDenied("Missing permission: report.view.cost_profit")
         rows = {r[0]: r[1:] for r in job.rows}
         safe = lambda v: f"'{v}" if str(v)[:1] in "=+-@\t\r" else v     # noqa: E731 — a cell never becomes a formula
         out = io.StringIO()

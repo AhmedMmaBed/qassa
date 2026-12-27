@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Sum
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
@@ -15,7 +16,7 @@ from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.customers.api.views import CustomerSerializer
 from apps.customers.models import Customer, CustomerAddress, CustomerGroup, CustomerSegment
-from apps.customers.services import crm
+from apps.customers.services import crm, groups
 from apps.inventory.api.retail import paged
 from apps.pos.api.views import SalePaymentIn
 from apps.pos.services import receivables, sales
@@ -39,7 +40,7 @@ class AccountView(TenantAPIView):
     required_permissions = {"GET": "customers.view", "PATCH": "customers.credit"}
 
     def _out(self, c):
-        return Response(receivables.summary(c) | {"own_limit": None if c.credit_limit is None else str(c.credit_limit), "own_days": c.payment_days})
+        return Response(receivables.summary(c, self.request.membership.branch_ids()) | {"own_limit": None if c.credit_limit is None else str(c.credit_limit), "own_days": c.payment_days})
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
@@ -68,7 +69,7 @@ class StatementView(TenantAPIView):
     def get(self, request, pk):
         from apps.pos.api.report_views import _range
         c = _customer(pk)
-        return Response(receivables.statement(c, *_range(request)) | {"customer": {"id": c.id, "name": c.full_name, "phone": c.phone, "company": c.company_name}})
+        return Response(receivables.statement(c, *_range(request), request.membership.branch_ids()) | {"customer": {"id": c.id, "name": c.full_name, "phone": c.phone, "company": c.company_name}})
 
 
 class AccountPaymentIn(SalePaymentIn):
@@ -198,6 +199,9 @@ class MergeView(TenantAPIView):
         s = MergeIn(data=request.data)
         s.is_valid(raise_exception=True)
         keep, drop = (get_object_or_404(Customer.objects.all(), pk=x) for x in (pk, s.validated_data["other_id"]))
+        moves = any(getattr(keep, f) is None and getattr(drop, f) is not None for f in ("credit_limit", "payment_days")) or (keep.group_id is None and groups.has_credit(drop.group))
+        if moves and not request.membership.has_perm("customers.credit"):
+            raise PermissionDenied("Missing permission: customers.credit")        # the credit terms would come along
         return Response(CustomerSerializer(crm.merge(keep, drop, reason=s.validated_data["reason"], user=request.user)).data, status=status.HTTP_201_CREATED)
 
 
@@ -280,7 +284,8 @@ class DebtorsView(TenantAPIView):
     def get(self, request):
         from apps.pos.models import Invoice
         rows, today = {}, business_date()
-        qs = receivables.with_balance(Invoice.objects.filter(is_credit=True, customer__isnull=False)).filter(due__gt=0).select_related("customer__group", "customer__merged_into__group")
+        mine = request.membership.branch_ids()
+        qs = receivables.with_balance(Invoice.objects.filter(is_credit=True, customer__isnull=False, **({} if mine is None else {"branch_id__in": mine}))).filter(due__gt=0).select_related("customer__group", "customer__merged_into__group")
         for inv in qs:
             rows.setdefault(inv.customer.current, []).append(inv)
         out = []

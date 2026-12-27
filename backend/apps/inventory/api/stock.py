@@ -852,7 +852,7 @@ class SerialView(TenantAPIView):
 
     @extend_schema(operation_id="serials_one", responses=dict)
     def get(self, request, pk):
-        s, mine = get_object_or_404(_serials().select_related("sold_line__invoice__customer"), pk=pk), request.membership.branch_ids()
+        s, mine = get_object_or_404(_serials().filter(my_places(request)).select_related("sold_line__invoice__customer"), pk=pk), request.membership.branch_ids()
         if mine is not None and s.branch_id not in mine:
             raise PermissionDenied("No access to this branch")
         inv = s.sold_line.invoice if s.sold_line_id else None

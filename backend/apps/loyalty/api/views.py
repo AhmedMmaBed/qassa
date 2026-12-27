@@ -146,6 +146,13 @@ class CouponSerializer(serializers.ModelSerializer):
         return data
 
 
+def _own_coupon(request, s):
+    """A coupon that opens an offer follows the offer: a member of some branches writes them for their own offers only."""
+    from apps.loyalty.api.promotions import _own_offer
+    for p in {s.validated_data.get("promotion"), s.instance.promotion if s.instance else None} - {None}:
+        _own_offer(request, p)
+
+
 class CouponsView(TenantAPIView):
     required_permissions = {"GET": "catalog.view", "POST": "marketing.manage"}
 
@@ -158,6 +165,7 @@ class CouponsView(TenantAPIView):
         from django.db import IntegrityError, transaction
         s = CouponSerializer(data=request.data)
         s.is_valid(raise_exception=True)
+        _own_coupon(request, s)
         try:
             with transaction.atomic():
                 c = s.save()
@@ -174,6 +182,7 @@ class CouponDetailView(TenantAPIView):
         c = get_object_or_404(Coupon.objects.all(), pk=pk)
         s = CouponSerializer(c, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
+        _own_coupon(request, s)
         return Response(CouponSerializer(s.save()).data)
 
 

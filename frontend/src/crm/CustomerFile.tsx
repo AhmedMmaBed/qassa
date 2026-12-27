@@ -58,9 +58,9 @@ function AccountTab({ c }: { c: Customer }) {
     <div className="grid stats"><Stat label={t('crm.owes')} value={formatKWD(a.owed, lang)} sub={t('crm.openInvoices', { n: a.invoices.length })} />
       <Stat label={t('crm.limit')} value={a.limit === null ? t('crm.noLimit') : formatKWD(a.limit, lang)} sub={a.left === null ? t('crm.dueIn', { n: a.days }) : `${t('crm.left')} ${formatKWD(a.left, lang)} · ${t('crm.dueIn', { n: a.days })}`} /></div>
     <div className="row"><button type="button" className="btn sm" onClick={() => setStatement(true)}><Icon name="file" />{t('crm.statement')}</button>
-      {can('pos.sell') && branch && a.invoices.length > 0 && <button type="button" className="btn sm primary" onClick={() => { paySave.reset(); setPay({ method: 'cash', amount: a.owed, reference: '', key: crypto.randomUUID() }) }}>{t('crm.pay')}</button>}
+      {can('pos.sell') && branch && Number(a.owed) > 0 && <button type="button" className="btn sm primary" onClick={() => { paySave.reset(); setPay({ method: 'cash', amount: a.owed, reference: '', key: crypto.randomUUID() }) }}>{t('crm.pay')}</button>}
       {can('customers.credit') && <button type="button" className="btn sm" onClick={() => { termSave.reset(); setTerms({ credit_limit: a.own_limit ?? '', payment_days: a.own_days === null ? '' : String(a.own_days) }) }}>{t('crm.terms')}</button>}</div>
-    {a.invoices.length > 0 && <><Aging aging={a.aging} />
+    {Number(a.owed) > 0 && <><Aging aging={a.aging} />
       <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('crm.date')}</th><th>{t('crm.dueOn')}</th><th className="n">{t('pos.total')}</th><th className="n">{t('crm.rest')}</th></tr></thead><tbody>
         {a.invoices.map((i) => <tr key={i.id}><td><bdi>{i.number}</bdi></td><td className="num">{i.date}</td><td className="num">{i.due_on} {i.due_on < today() && <span className="pill bad">{t('crm.late')}</span>}</td><td className="n money">{formatKWD(i.total, lang)}</td><td className="n money"><b>{formatKWD(i.due, lang)}</b></td></tr>)}</tbody></table></div></>}
     {pay && <Dialog open title={t('crm.pay')} onClose={() => setPay(null)} busy={paySave.busy} onSubmit={() => paySave.save({ path: `/customers/${c.id}/payments`, idempotencyKey: pay.key, body: { branch_id: branch!.id, amount: pay.amount, reference: pay.reference,

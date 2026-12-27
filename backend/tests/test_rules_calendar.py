@@ -95,3 +95,25 @@ def test_energy_drinks_only_in_a_cooperative(till):
     assert sell(p, ("cash", 1)) == "goods_not_here"
     on(date(2026, 12, 28), site="coop")
     assert isinstance(sell(p, ("cash", 1)), Invoice)
+
+
+@pytest.mark.parametrize("activity,site", [("jewelry", None), (None, "exhibition")])
+def test_no_cash_for_jewellery_nor_at_an_exhibition(till, activity, site):
+    on, sell, goods = till
+    p = goods()
+    on(date(2027, 1, 20), activity, site)
+    assert sell(p, ("cash", 20)) == "cash_not_accepted"
+
+
+def test_a_pharmacy_takes_no_part_of_a_large_sale_in_cash(till):
+    on, sell, goods = till
+    p = goods()
+    on(date(2027, 1, 20), "pharmacy")
+    assert sell(p, ("cash", 5), ("knet", 15)) == "cash_over_limit"
+
+
+def test_no_tobacco_in_a_pharmacy(till):
+    on, sell, goods = till
+    p = goods(price="1.000", restricted="tobacco")
+    on(date(2027, 1, 1), "pharmacy")
+    assert sell(p, ("cash", 1)) == "goods_not_here"
