@@ -7,13 +7,13 @@ category: operations
 tags: [كاشير, تجهيز الصالون, نقل البيانات]
 date: 2026-12-23
 updated: 2026-12-23
-author: فريق قصّة
+author: فريق KUW1
 image: cover.png
 image_alt: رسم لشاشة كاشير صالون عليها فاتورة وجدول مواعيد
-cta: جهّز صالونك مع قصّة
+cta: جهّز صالونك مع KUW1
 draft: true
 sources:
-  - title: صفحة قصّة الرئيسية
+  - title: صفحة KUW1 الرئيسية
     url: https://kuw1.com/
 ---
 

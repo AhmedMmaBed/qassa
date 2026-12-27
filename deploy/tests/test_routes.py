@@ -35,7 +35,7 @@ is_react = lambda b: '<div id="root">' in b             # noqa: E731
 is_flutter = lambda b: "flutter" in b.lower()           # noqa: E731
 
 # --- blog on the platform address: full text in the HTML, one address per page, real 404s
-for path, text in [("/blog", "مدونة قصّة"), ("/blog/en", "Qassa blog"), ("/blog/sample-article", "رتّب بياناتك أولًا"),
+for path, text in [("/blog", "مدونة KUW1"), ("/blog/en", "KUW1 blog"), ("/blog/sample-article", "رتّب بياناتك أولًا"),
                    ("/blog/en/sample-article", "Tidy your data first"), ("/blog/category/operations", "إدارة الصالون")]:
     s, b, h = get(PLATFORM, path)
     check(f"{path} is a blog page", s == 200 and is_blog(b) and text in b and h["content-type"].startswith("text/html"), (s, b[:80]))

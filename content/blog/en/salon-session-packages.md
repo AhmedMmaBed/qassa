@@ -7,9 +7,9 @@ category: growth
 tags: ["salon packages", "prepaid sessions", "salon pricing", "customer loyalty"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: session-packages-en.webp
-image_alt: "Qassa packages screen with six blow-dries and four cuts, showing value per session, using sample data"
+image_alt: "KUW1 packages screen with six blow-dries and four cuts, showing value per session, using sample data"
 cta: "Sell session packages and track every balance"
 draft: false
 sources:
@@ -78,7 +78,7 @@ Most packages cost more than KWD 10, and Ministerial Decision 32 of 2026 bars sa
 4. Remind customers of their balance after each visit.
 5. After a month, ask whether buyers came more often or simply paid less for the same visits.
 
-## How Qassa helps
+## How KUW1 helps
 
 You create a package with a service, number of sessions, price and validity. It is sold at the till to a registered customer, whose balance appears on the next visit so the cashier can use a session. The session value is fixed at sale. The money is booked as a liability, then as revenue session by session, and [staff commission](/blog/en/salon-staff-commission) is based on the session value when it is delivered.
 

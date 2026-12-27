@@ -7,9 +7,9 @@ category: operations
 tags: ["cash closing", "cash drawer", "till shortage", "KNET"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: close-shift-en.webp
-image_alt: "Qassa close drawer screen with a count of dinar notes and coins, using sample data"
+image_alt: "KUW1 close drawer screen with a count of dinar notes and coins, using sample data"
 cta: "Close every shift with a count and a ready report"
 draft: false
 sources:
@@ -98,9 +98,9 @@ Watch for **patterns**. Half a dinar once a month is not the same as a dinar eve
 - Refunds need a manager.
 - One surprise count a week.
 
-## How Qassa helps
+## How KUW1 helps
 
-You open a shift with a float. Qassa works out expected cash from cash sales, refunds, tips and purchases paid from the drawer. At closing you enter the number of each note and coin and see the difference. Whoever opened or closed the shift cannot approve its difference. The shift report shows sales by payment method and by staff member.
+You open a shift with a float. KUW1 works out expected cash from cash sales, refunds, tips and purchases paid from the drawer. At closing you enter the number of each note and coin and see the difference. Whoever opened or closed the shift cannot approve its difference. The shift report shows sales by payment method and by staff member.
 
 Choosing the payment method is still the cashier's job, so train them on the KWD 10 rule.
 

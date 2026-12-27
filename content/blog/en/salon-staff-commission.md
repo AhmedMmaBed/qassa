@@ -7,9 +7,9 @@ category: finance
 tags: ["salon commission", "barber commission", "salon payroll", "Kuwait labour law"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: commissions-en.webp
-image_alt: "Qassa commissions screen with each staff member's rate and balance in KWD, using sample data"
+image_alt: "KUW1 commissions screen with each staff member's rate and balance in KWD, using sample data"
 cta: "Calculate staff commission with every invoice"
 draft: false
 sources:
@@ -81,7 +81,7 @@ From Private Sector Labour Law 6 of 2010:
 
 > Commission is ___% of the net value, after discount, of services delivered by the employee. Package sessions count at their session value when delivered. Commission is reversed in proportion to any refund. It is reviewed on the last day of the month and paid by bank transfer with the salary. The employee may view the invoices behind it.
 
-## How Qassa calculates it
+## How KUW1 calculates it
 
 You set a rate per staff member and the cashier picks who did each service. Commission is recorded when the invoice is issued, on the net after discount. Returns reverse it in proportion, and package sessions count at their session value. Each person has a statement showing the invoices behind the total:
 

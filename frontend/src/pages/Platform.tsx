@@ -142,7 +142,7 @@ export function PlatformPlans() {
   return (
     <>
       <Head title={t('platform.plans')} sub={t('platform.plansSub')}>
-        <a className="btn" href="/#price" target="_blank" rel="noreferrer"><Icon name="eye" />{t('pc.previewSite')}</a>
+        <a className="btn" href="/ar/pricing" target="_blank" rel="noreferrer"><Icon name="eye" />{t('pc.previewSite')}</a>
       </Head>
       {(['salon', 'shop'] as const).filter((b) => plans.data?.some((p) => p.business === b)).map((b) => <div key={b} style={{ marginBottom: 18 }}>
         {plans.data?.some((p) => p.business !== b) && <h2 style={{ marginBottom: 10 }}>{t(`platform.plansOf.${b}`)}</h2>}
