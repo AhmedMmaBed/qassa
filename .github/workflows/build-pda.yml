@@ -1,0 +1,37 @@
+# A trial APK of the handheld app (pda/), to install by hand on a shop's PDA. Not for a store and not for customers:
+# it is signed with a throwaway debug key and uses no secrets, so each new build needs the old one removed first.
+# The second job starts it on an Android emulator, because the tests of the app do not run on Android itself.
+name: Build PDA trial app
+on:
+  workflow_dispatch: {}
+  push: { branches: [feature/multi-industry-retail], paths: ["pda/**", ".github/workflows/build-pda.yml"] }
+permissions: { contents: read }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: pda } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk qassa-pda-trial.apk && sha256sum qassa-pda-trial.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: qassa-pda-trial, path: pda/qassa-pda-trial.apk, retention-days: 14 }
+  start:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: qassa-pda-trial }
+      - run: scripts/try_apk.sh qassa-pda-trial.apk com.qassa.qassa_retail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: qassa-pda-screens, path: "screens/", retention-days: 14 }
