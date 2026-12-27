@@ -15,8 +15,8 @@ from apps.core.money import money
 from apps.features.services import resolve
 from apps.inventory.api.stock import may_use
 from apps.pos.api.report_views import _range, _SafeCsv, _scope
-from apps.reporting import buying, finance, insights, sales, stock  # noqa: F401 -- each fills the list of reports
-from apps.reporting.core import COST, REPORTS, Ctx, Pages, Report, ordered, plain
+from apps.reporting import buying, finance, insights, sales, sections, stock  # noqa: F401 -- each fills the list of reports
+from apps.reporting.core import COST, REPORTS, Col, Ctx, Pages, Report, ordered, plain
 from apps.tenancy.api.base import TenantAPIView
 
 PAGE, EXPORT_MAX = 100, 50000
@@ -227,6 +227,41 @@ class InsightsView(TenantAPIView):
         found = {"as_of": timezone.now().isoformat(), "items": sorted(out, key=lambda x: order.index(x["level"]))}
         if time.monotonic() - began > 2:       # a very large shop: the answer is kept for a quarter of an hour, and says when it was worked out
             cache.set(kept, found, 900)
+        return Response(found)
+
+
+class SectionView(TenantAPIView):
+    """The summary of one section of a shop: only the figures and lists whose own page this member may open."""
+
+    @extend_schema(operation_id="section_summary", parameters=[P("branch_id", int)], responses=dict)
+    def get(self, request, code):
+        import time
+        from django.core.cache import cache
+        if code not in sections.ITEMS or request.membership.tenant.default_business_type != "retail":
+            raise NotFound()
+        ctx = context(request, ("branch",))
+        ctx._usable = usable_for(request)
+        mine = [x for x in sections.ITEMS[code] if may_open(request, x)]
+        kept = "section:" + hashlib.sha256(repr((request.tenant_id, code, [x.code for x in mine], ctx, "hardware" in ctx._usable)).encode()).hexdigest()
+        if hit := cache.get(kept):
+            return Response(hit)
+        began, figures, lists = time.monotonic(), [], []
+        for x in mine:
+            got = x.fn(ctx)
+            head = {"code": x.code, "ar": x.ar, "en": x.en, "to": x.to, "all_branches": x.all_branches}
+            if x.type:
+                was = got if isinstance(got, sections.Beside) else None
+                v = was.value if was else got
+                if v is not None:
+                    c = Col(x.code, x.type, x.ar, x.en)
+                    figures.append(head | {"type": x.type, "value": plain(c, v), "beside": {"ar": was.ar, "en": was.en, "value": plain(c, was.was)} if was else None})
+                continue
+            cols, n = [c for c in got.cols if ctx.cost or not c.cost], len(got.rows)
+            most = 20 if x.look == "checks" else 7 if x.look == "days" else sections.FIRST
+            lists.append(head | {"look": x.look, "columns": [column(c) for c in cols], "rows": [line(cols, r) for r in got.rows[:most]], "count": n})
+        found = {"code": code, "as_of": timezone.now().isoformat(), "figures": figures, "lists": lists}
+        if time.monotonic() - began > 1:       # a very large shop: kept for five minutes, and the screen says when it was worked out
+            cache.set(kept, found, 300)
         return Response(found)
 
 

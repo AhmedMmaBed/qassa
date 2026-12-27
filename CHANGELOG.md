@@ -170,6 +170,7 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 
 ## [0.1.0] — 2026-10-25 — Phase 1: foundation
 ### Added
+- Shops: each section opens on a summary of its own: a few figures and short lists, each leading to its page. The server sends only what the member's permissions and branches allow. Salons are unchanged.
 - Django 5.2 LTS backend: identity (Argon2, sessions, CSRF, login rate limit), TOTP MFA for sensitive roles.
 - Multi-tenancy: tenant / legal entity / branch / membership; server-side tenant context; composite same-tenant foreign keys in PostgreSQL; per-branch business type (kids / men / women).
 - Roles and permissions (25 permissions, 9 role templates) enforced on the server; branch scope.

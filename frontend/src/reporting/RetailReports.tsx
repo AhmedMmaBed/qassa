@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, download } from '../api/client'
@@ -10,6 +10,7 @@ import { Head, Icon, nameOf, Stat } from '../components/ui'
 import { catTree, ProductSearch, useBrands, useCategories } from '../pages/Products'
 import { useSuppliers } from '../purchasing/common'
 import { usable, useWarehouses } from '../stock/common'
+import { opened } from './opened'
 import { type Col, DataTable, type Lang, type Row, show, title, type Value } from './common'
 
 type Listed = { code: string; group: 'sales' | 'stock' | 'finance' | 'buying'; ar: string; en: string; note_ar: string; note_en: string; filters: string[] }
@@ -55,6 +56,8 @@ export default function RetailReports() {
   const list = useQuery({ queryKey: ['rrep-list'], queryFn: () => api<Listed[]>('/reports/retail') })
   const code = sp.get('r') ?? 'sales_daily'
   const cur = list.data?.find((x) => x.code === code) ?? list.data?.[0]
+  const seen = cur?.code, shop = membership?.tenant_id
+  useEffect(() => { if (seen && shop) opened(shop, seen) }, [seen, shop])
   const has = (f: string) => !!cur?.filters.includes(f)
   const get = (k: string, d = '') => sp.get(k) ?? d
   const set = (o: Record<string, string>) => { const n = new URLSearchParams(sp); Object.entries(o).forEach(([k, v]) => (v || k === 'branch' ? n.set(k, v) : n.delete(k))); if (!('page' in o)) n.delete('page'); setSp(n, { replace: true }) }
