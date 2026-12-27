@@ -551,3 +551,50 @@ def test_salon_payment_methods(salon):
     rep = client_for(s["manager"], s["t"]).get(f"/api/v1/pos/sessions/{sess["id"]}/report").json()
     row = next(p for p in rep["payments"] if p["method"].startswith("custom:"))
     assert row["name_ar"] == "تابي" and row["net"] == "5.000"
+
+
+def test_a_forgotten_refund_is_recorded_later_once(salon):
+    s = salon
+    open_drawer(s)
+    inv = checkout(s, s["cashier"], [{"service_id": s["wash"].id}], [{"method": "cash", "amount": "15.000"}]).json()
+    url, m = f"/api/v1/pos/invoices/{inv['id']}", client_for(s["manager"], s["t"])
+
+    def give(amount, key, c=m, method="cash"):
+        return c.post(f"{url}/refunds", {"method": method, "amount": amount}, format="json", HTTP_IDEMPOTENCY_KEY=key)
+
+    def code(r):
+        return r.json()["error"]["code"]
+    assert code(give("1", "g0")) == "refund_more_than_owed"            # nothing was returned
+    assert m.post(f"{url}/credit-notes", {"lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "15.000"}], "reason": "x"},
+                  format="json", HTTP_IDEMPOTENCY_KEY="cn").json()["state"]["balance"] == "-15.000"
+    assert balance(s, "CASH_DRAWER") == D("15") and balance(s, "AR_CUSTOMERS") == D("-15")
+    assert give("5", "g1", client_for(s["cashier"], s["t"])).status_code == 403
+    assert code(give("15.001", "g2")) == "refund_more_than_owed" and code(give("0", "g3")) == "payment_empty"
+    assert give("5", "g4", method="knet").status_code == 400 and code(give("5", "g5", method="gift")) == "refund_no_gift_card"
+    first, again = give("5", "g6"), give("5", "g6")                     # the same press twice
+    assert first.status_code == again.status_code == 201 and again.json()["state"]["balance"] == "-10.000"
+    assert give("10", "g7").json()["state"]["balance"] == "0.000" and code(give("0.001", "g8")) == "refund_more_than_owed"
+    assert balance(s, "CASH_DRAWER") == 0 and balance(s, "AR_CUSTOMERS") == 0
+    with tenant_context(s["t"].id):
+        from apps.pos.models import Payment
+        from apps.pos.services import sales
+        back = Payment.objects.filter(direction="out")
+        assert back.count() == 2 and all(p.credit_note_id and p.cash_session_id for p in back)
+        shift = sales.open_session_for(back[0].branch_id)
+        assert sales.expected_cash(shift) == shift.opening_float           # the count will not show a shortage
+
+
+def test_a_later_refund_needs_an_open_drawer_and_the_same_company(salon):
+    s = salon
+    open_drawer(s)
+    inv = checkout(s, s["cashier"], [{"service_id": s["wash"].id}], [{"method": "cash", "amount": "15.000"}]).json()
+    m = client_for(s["manager"], s["t"])
+    m.post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {"lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "5.000"}], "reason": "x"},
+           format="json", HTTP_IDEMPOTENCY_KEY="cn")
+    with tenant_context(s["t"].id):
+        from apps.pos.models import Invoice
+        from apps.pos.services import sales
+        sales.close_session(sales.open_session_for(Invoice.objects.get(id=inv["id"]).branch_id), D("15"), s["owner"])
+    r = m.post(f"/api/v1/pos/invoices/{inv['id']}/refunds", {"method": "cash", "amount": "5"}, format="json", HTTP_IDEMPOTENCY_KEY="g")
+    assert r.json()["error"]["code"] == "no_open_session" and balance(s, "AR_CUSTOMERS") == D("-5")
+    assert m.post("/api/v1/pos/invoices/99999999/refunds", {"method": "cash", "amount": "5"}, format="json", HTTP_IDEMPOTENCY_KEY="g9").status_code == 404
