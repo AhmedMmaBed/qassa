@@ -7315,6 +7315,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvoiceOut'
           description: ''
+  /api/v1/pos/invoices/{id}/refunds:
+    post:
+      operationId: v1_pos_invoices_refunds_create
+      description: Give back what an earlier return left owed to the customer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiveBackIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GiveBackIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GiveBackIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
   /api/v1/pos/invoices/{id}/whatsapp:
     post:
       operationId: v1_pos_invoices_whatsapp_create
@@ -7864,6 +7897,35 @@ paths:
       description: 'The shift report printed at close (and reprintable later): totals,
         payments, returns, drawer count, per staff.'
       parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/pos/together/{id}:
+    get:
+      operationId: pos_together
+      description: 'What the till suggests with a product: often bought with it here,
+        sellable now, never restricted goods. Worked out at most once an hour for
+        each product.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
       - in: path
         name: id
         schema:
@@ -10670,6 +10732,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalonSettings'
+          description: ''
+  /api/v1/sections/{code}/summary:
+    get:
+      operationId: section_summary
+      description: 'The summary of one section of a shop: only the figures and lists
+        whose own page this member may open.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/staff:
     get:
@@ -14649,6 +14738,28 @@ components:
           maxLength: 300
       required:
       - amount
+    GiveBackIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/GiveBackInMethodEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+      required:
+      - amount
+      - method
+    GiveBackInMethodEnum:
+      enum:
+      - cash
+      - store
+      - gift
+      type: string
+      description: |-
+        * `cash` - cash
+        * `store` - store
+        * `gift` - gift
     GoLiveIn:
       type: object
       properties:
@@ -17864,6 +17975,14 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        till_keep_cart:
+          type: boolean
+        till_quick_cash:
+          type: boolean
+        till_auto_print:
+          type: boolean
+        till_together:
+          type: boolean
         transfer_limit:
           type: string
           format: decimal
@@ -19884,6 +20003,14 @@ components:
         staff_assignment:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
+          type: boolean
+        till_keep_cart:
+          type: boolean
+        till_quick_cash:
+          type: boolean
+        till_auto_print:
+          type: boolean
+        till_together:
           type: boolean
         transfer_limit:
           type: string

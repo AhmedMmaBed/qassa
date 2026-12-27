@@ -4433,5 +4433,23 @@
     "books": "Accounting",
     "reports": "Reports",
     "setup": "Settings"
+  },
+  "sec": {
+    "summary": "Section summary",
+    "sub": "The main figures now. Press one to open its page.",
+    "open": "Open page",
+    "fill": "Complete",
+    "allBranches": "All branches",
+    "none": "Nothing here",
+    "clear": "Nothing is missing",
+    "nothing": "There are no figures for you here. Open the pages from the menu.",
+    "alerts": "Worth a look",
+    "often": "Most used reports",
+    "todo": {
+      "registration": "The commercial registration number is missing",
+      "address": "The company's address is missing",
+      "branch_phone": "Branches without a phone number: {{n}}",
+      "printer": "Branches without a receipt printer added: {{n}}"
+    }
   }
 }

@@ -184,3 +184,9 @@ body.tablet .mbar,body.tablet .mtabs{display:none}
 /* a packing of a product: unit, count and price side by side, under each other on a phone */
 .packrow{display:grid;grid-template-columns:1.2fr 1fr 1.2fr auto;gap:8px;align-items:end;margin-bottom:8px}.packrow .field{margin:0}.packrow .packnote{grid-column:1/-1}
 @media (max-width:640px){.packrow{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}}
+/* the summary of a section */
+.sec{display:grid;gap:14px}.sec>.head{margin-bottom:0}
+.secgo,.secno{display:flex;flex-direction:column;align-items:flex-start;text-align:start}.secgo{color:inherit;cursor:pointer}.stat.secgo:hover{border-color:var(--brand-700)}
+.li.secgo{flex-direction:row;align-items:center;width:100%;border-width:0 0 1px;background:none}
+.secbar{padding:7px 0}.secbar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.secdays bdi{white-space:nowrap}

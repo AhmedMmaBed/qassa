@@ -11,6 +11,14 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The site and five new blog articles, in Arabic and English, cover the safe and bank deposits, a manager's approval at the till, supplier statements and clearance, a product's history and stamp cards. The blog now speaks to shops as well as salons.
 - The POS page shows a till, its drawer and a safe as a short film in steps: take the payment, then move the cash to the safe, with the expected cash changing beside it. It loads only when the visitor comes near it; without JavaScript or with reduced motion it is pictures. Source: `design/cash-drawer`.
 
+### Fixed — goods sent back or charged late after a write-down or a move (shops)
+- Goods sent back to the supplier after they were written down give back their own part of that loss; the pieces left keep their value. Goods of a later receipt are not concerned.
+- When the goods that shared an average cost with a returned receipt have been moved to another place or branch, their value is corrected there instead of showing a profit.
+- When written-down goods share a shelf with newer ones, sending the old ones back leaves the newer ones at their full cost.
+- A return from a place that never held the product says that there is not enough stock, instead of a general error.
+- A late cost of one or two fils over several places is split exactly.
+- Freight or a dearer invoice on written-down goods is a loss at once, and a cheaper invoice lowers the loss: written-down goods never become worth more.
+- An own payment method can only be settled up to its own payments on that date, not those of other methods sharing the account.
 ### Fixed — refund of a return on the website
 - The refund is filled in by itself with what the customer is owed for the return. An empty amount is no longer accepted silently: the employee enters it or chooses "No refund now".
 - A refund that was not recorded can be recorded later from the invoice ("Refund the customer"), never above what is owed and never while the same money is on its way back online. Cash leaves the drawer open at that moment, so that the count matches.
@@ -183,6 +191,7 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 
 ## [0.1.0] — 2026-10-25 — Phase 1: foundation
 ### Added
+- Shops: each section opens on a summary of its own: a few figures and short lists, each leading to its page. The server sends only what the member's permissions and branches allow. Salons are unchanged.
 - Django 5.2 LTS backend: identity (Argon2, sessions, CSRF, login rate limit), TOTP MFA for sensitive roles.
 - Multi-tenancy: tenant / legal entity / branch / membership; server-side tenant context; composite same-tenant foreign keys in PostgreSQL; per-branch business type (kids / men / women).
 - Roles and permissions (25 permissions, 9 role templates) enforced on the server; branch scope.
