@@ -46,6 +46,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — public blog
 - `/blog` (Arabic) and `/blog/en` (English) on the platform address: plain HTML built from `content/blog`, with RSS and `sitemap-blog.xml`. How to write: `docs/website/BLOG.md`.
 - Contact requests show where they came from: the page or article, the site before it and the campaign (`utm_*`). No cookies; the privacy policy and the form say so.
+- Contact requests can be deleted for good from the platform console, as the privacy policy promises; the audit log keeps only the request's number.
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.

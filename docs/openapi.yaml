@@ -5634,6 +5634,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/LeadOut'
           description: ''
+    delete:
+      operationId: v1_platform_leads_destroy
+      description: |-
+        For good, when the person asks (the privacy policy promises it). The audit row can never be removed, so it
+        holds the request's number only, nothing about the person.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/platform/payments/accounts:
     get:
       operationId: platform_payments_accounts_list
