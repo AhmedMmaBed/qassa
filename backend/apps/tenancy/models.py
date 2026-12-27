@@ -174,6 +174,11 @@ class SalonSettings(TenantScopedModel):
     staff_assignment = models.CharField(max_length=10, choices=[("line", "Per service line"), ("invoice", "Once per invoice")], default="line")
     # KNET approval number at the till: asked and required, or not asked at all
     knet_reference = models.BooleanField(default=True)
+    # The till settings screen (D-018): every new help for the till is a switch here, off until the owner turns it on.
+    till_keep_cart = models.BooleanField(default=False)       # salons: the invoice being prepared survives a reload
+    till_quick_cash = models.BooleanField(default=False)      # buttons for the exact amount and the notes that cover it
+    till_auto_print = models.BooleanField(default=False)      # salons: print and open the drawer as the printer's settings say
+    till_together = models.BooleanField(default=False)        # shops: suggest what is often bought with the last product
     # cash moved between drawer, safe and bank: above it a second person approves, up to it a cashier may do it alone.
     # Empty: a cashier always needs approval, a manager never does (accounting/services/treasury.py)
     transfer_limit = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)

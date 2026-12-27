@@ -8,6 +8,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The same money is no longer in the drawer twice. A sale that certainly belongs to the shift uses up its overage by itself; any other waits on the offline receipts screen for a second person, and the month does not close until then.
 - The shift report shows the receipts that arrived after the count and what is left of the difference. The count and the shift are never changed.
 - A cash sale made without internet just after another till closed the drawer can now be posted.
+### Added — till settings: every addition to the till has its own switch, off until the owner turns it on
+- Salons: the invoice being prepared comes back after a reload or a closed page. Kept on the device for 12 hours, for that person and branch, without names or phones. If the sale had gone through and only its answer was lost, paying again gives the same invoice.
+- Salons: the receipt prints and the drawer opens by themselves, as the printer's settings say.
+- Both tills: buttons for the exact amount and the notes that cover it.
+- Shops: up to three products often bought with the last one added, in stock and never restricted goods.
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.
