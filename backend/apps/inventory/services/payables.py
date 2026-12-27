@@ -240,7 +240,7 @@ def refund(*, doc: SupplierReturn, amount, method, user, reference="") -> Suppli
         if amount <= 0 or amount > open_credit(doc):
             raise DomainError(code="overpayment", details={"balance": str(open_credit(doc))})
         br = doc.receipt.branch
-        session = (open_session_for(br.id) or _raise("no_open_session")) if method == "cash" else None
+        session = (open_session_for(br.id, lock=True) or _raise("no_open_session")) if method == "cash" else None
         r = SupplierRefund.objects.create(supplier_return=doc, amount=amount, received_on=accounting_date(), method=method, cash_session=session,
                                           reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=r.received_on, user=user, kind="auto", branch_id=br.id, source_type="inventory.supplier_refund",
@@ -251,19 +251,13 @@ def refund(*, doc: SupplierReturn, amount, method, user, reference="") -> Suppli
 
 
 # ---------- one supplier ----------
-def _bills(supplier):
-    from django.db.models import Q
-    return SupplierBill.objects.filter(Q(receipt__supplier=supplier) | Q(supplier=supplier))
-
-
-def statement(supplier: Supplier, d_from: date, d_to: date) -> dict:
-    """Bills raise what is owed; payments and debit notes lower it; money given back raises it again."""
-    bills, notes = _bills(supplier), SupplierReturn.objects.filter(receipt__supplier=supplier, before_bill=False)
-    rows = [(b.bill_date, b.created_at, "bill", b.supplier_ref, b.amount) for b in bills]
-    rows += [(p.paid_on, p.created_at, "payment", p.reference, -p.amount) for p in SupplierPayment.objects.filter(bill__in=bills).exclude(method="debit")]
-    rows += [(n.returned_on, n.created_at, "debit_note", n.number, -n.total) for n in notes]
+def statement(papers, d_from: date, d_to: date) -> dict:
+    """papers: supplier_accounts.Papers, the documents the reader may see. Bills raise what is owed; payments and debit notes lower it; money given back raises it again."""
+    rows = [(b.bill_date, b.created_at, "bill", b.supplier_ref, b.amount) for b in papers.bills]
+    rows += [(p.paid_on, p.created_at, "payment", p.reference, -p.amount) for p in papers.payments]
+    rows += [(n.returned_on, n.created_at, "debit_note", n.number, -n.total) for n in papers.returns]
     rows += [(r.received_on, r.created_at, "refund", r.reference or r.supplier_return.number, r.amount)
-             for r in SupplierRefund.objects.select_related("supplier_return").filter(supplier_return__in=notes)]
+             for r in papers.refunds.select_related("supplier_return")]
     rows.sort(key=lambda x: (x[0], x[1]))
     opening = balance = sum((r[4] for r in rows if r[0] < d_from), ZERO)
     out = []
@@ -274,10 +268,8 @@ def statement(supplier: Supplier, d_from: date, d_to: date) -> dict:
     return {"from": d_from.isoformat(), "to": d_to.isoformat(), "opening": str(money(opening)), "rows": out, "closing": str(money(balance))}
 
 
-def owed(supplier) -> Decimal:
-    bills, notes = _bills(supplier), SupplierReturn.objects.filter(receipt__supplier=supplier, before_bill=False)
-    return money(_sum(bills) - _sum(SupplierPayment.objects.filter(bill__in=bills).exclude(method="debit")) - _sum(notes, "total")
-                 + _sum(SupplierRefund.objects.filter(supplier_return__in=notes)))
+def owed(papers) -> Decimal:
+    return money(_sum(papers.bills) - _sum(papers.payments) - _sum(papers.returns, "total") + _sum(papers.refunds))
 
 
 def performance(d_from: date, d_to: date, branch_ids=None) -> list[dict]:

@@ -21,6 +21,8 @@ export function Suppliers() {
   const rows = useSuppliers()
   const [span, setSpan] = useState({ from: iso(new Date(Date.now() - 90 * 864e5)), to: iso(new Date()) })
   const [id, setId] = useState<number | null>(null)
+  const { can } = useAuth()
+  const account = (['inventory.order', 'inventory.order.approve', 'report.view.cost_profit'] as const).some((p) => can(p))
   const perf = useQuery({ queryKey: ['supplier-perf', span], queryFn: () => api<Perf[]>(`/purchasing/performance?from=${span.from}&to=${span.to}`) })
   const of = (s: Supplier) => perf.data?.find((p) => p.supplier_id === s.id)
   const pct = (v: string | null | undefined) => (v ? <bdi>{v}%</bdi> : '—')
@@ -28,7 +30,7 @@ export function Suppliers() {
     <div className="row" style={{ marginBottom: 12 }}>{(['from', 'to'] as const).map((k) => <label className="row small" key={k}>{t(`stk.${k}`)}<input className="input" type="date" value={span[k]} onChange={(e) => e.target.value && setSpan({ ...span, [k]: e.target.value })} /></label>)}</div>
     <ErrorText error={perf.error} />
     <div className="tw"><table><thead><tr><th>{t('inv2.supplier')}</th><th className="n">{t('pur.bought')}</th><th className="n">{t('pur.orders')}</th><th className="n">{t('pur.onTime')}</th><th className="n">{t('pur.fillRate')}</th><th className="n">{t('pur.returnRate')}</th><th className="n">{t('pur.leadDays')}</th></tr></thead>
-      <tbody>{rows.map((s) => { const p = of(s); return <tr key={s.id} className="click" onClick={() => setId(s.id)}><td><bdi className="num muted">{s.code}</bdi> <b>{s.name}</b> <bdi className="cap muted">{s.phone}</bdi></td><td className="n money">{p ? formatKWD(p.received, lang) : '—'}</td><td className="n num">{p?.orders ?? '—'}</td>
+      <tbody>{rows.map((s) => { const p = of(s); return <tr key={s.id} className={account ? 'click' : undefined} onClick={account ? () => setId(s.id) : undefined}><td><bdi className="num muted">{s.code}</bdi> <b>{s.name}</b> <bdi className="cap muted">{s.phone}</bdi></td><td className="n money">{p ? formatKWD(p.received, lang) : '—'}</td><td className="n num">{p?.orders ?? '—'}</td>
         <td className="n">{pct(p?.on_time)}</td><td className="n">{pct(p?.fill_rate)}</td><td className="n">{pct(p?.return_rate)}</td><td className="n num">{p?.lead_days ?? '—'}</td></tr> })}
         {!rows.length && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>
     {id && <SupplierView key={id} id={id} span={span} onClose={() => setId(null)} />}

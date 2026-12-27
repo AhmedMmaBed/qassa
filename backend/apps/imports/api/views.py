@@ -134,7 +134,7 @@ class ImportCheckView(_ImportView):
         options = {"update_existing": v["update_existing"], "allow_repeat": v["allow_repeat"]}
         if v.get("branch_id"):
             options["branch_id"] = branch_for(request, v["branch_id"]).id
-        return Response(JobOut(jobs.start(job.id, commit=False, mapping=v.get("mapping"), options=options)).data)
+        return Response(JobOut(jobs.start(job.id, user=request.user, commit=False, mapping=v.get("mapping"), options=options)).data)
 
 
 class CommitIn(serializers.Serializer):
@@ -149,7 +149,7 @@ class ImportCommitView(_ImportView):
         s.is_valid(raise_exception=True)
         if job.options.get("branch_id"):
             branch_for(request, job.options["branch_id"])
-        return Response(JobOut(jobs.start(job.id, commit=True, options=s.validated_data)).data)
+        return Response(JobOut(jobs.start(job.id, user=request.user, commit=True, options=s.validated_data)).data)
 
 
 class ImportErrorsView(_ImportView):

@@ -248,8 +248,8 @@ def test_each_side_of_a_transfer_decides_about_its_own_stock(shop):
     tid = boss.post(API + "stock/transfers", {"from_branch_id": b.id, "to_branch_id": other.id, "lines": [{"product_id": p.id, "qty": "5"}]}).json()["id"]
     there, here = as_("branch_manager", t, other, email="there@x.test"), as_("branch_manager", t, b, email="here@x.test")
     assert there.post(API + f"stock/transfers/{tid}/cancel", {"reason": "x"}).status_code == 403
-    for step in ("approve", "send"):
-        assert here.post(API + f"stock/transfers/{tid}/{step}", {}).status_code == 200
+    for who, step in ((here, "approve"), (boss, "send")):       # whoever sent it does not write off what is missing
+        assert who.post(API + f"stock/transfers/{tid}/{step}", {}).status_code == 200
     line = StockTransfer.objects.get(id=tid).lines.get().id
     assert there.post(API + f"stock/transfers/{tid}/receive", {"lines": [{"line_id": line, "qty": "1"}]}).status_code == 200
     settle = {"reason": "gone", "lines": [{"line_id": line, "lost": "4"}]}

@@ -329,6 +329,7 @@ const serverErrors = <String, List<String>>{
   "price_not_allowed": ["ليس لديك صلاحية تغيير الأسعار", "You may not change prices"],
   "price_override_forbidden": ["تغيير السعر يحتاج موافقة مدير", "Changing the price needs a manager's approval"],
   "price_required": ["أدخل سعر المنتج", "Enter the product price"],
+  "price_value_missing": ["اكتب قيمة كل سعر أو نسبة", "Enter a value for every price or percentage"],
   "product_not_stocked": ["هذا المنتج ليس له مخزون", "This product does not keep stock"],
   "product_not_variable": ["هذا المنتج ليس له مقاسات أو ألوان", "This product does not have variants"],
   "product_type_locked": ["لا يمكن تغيير نوع المنتج بعد حركة مخزون أو بيع", "The product type can't change after stock moves or sales"],

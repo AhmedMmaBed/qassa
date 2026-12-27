@@ -693,7 +693,8 @@
     "transfer_self_approval": "Someone other than the person who asked must approve the move",
     "transfer_state": "This move has changed. Refresh the page",
     "transfer_waiting": "A request to move cash of this drawer is waiting. Approve or cancel it before closing the shift",
-    "approval_other_cart": "The approval was for a different cart. Ask again"
+    "approval_other_cart": "The approval was for a different cart. Ask again",
+    "price_value_missing": "Enter a value for every price or percentage"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

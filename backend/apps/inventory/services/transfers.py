@@ -16,10 +16,12 @@ from apps.core.errors import ConflictError, DomainError
 from apps.core.services.infra import next_number
 from apps.inventory.models import Product, Serial, StockLevel, StockMoveBatch, StockTransfer, StockTransferLine, Warehouse
 from apps.inventory.services import stock
+from apps.inventory.services.duties import second_person
 from apps.inventory.services.purchasing import INV_ROLE
 
 ZERO = Decimal("0")
 S = StockTransfer.Status
+APPROVE = "inventory.transfer.approve"
 
 
 @dataclass
@@ -111,6 +113,7 @@ def approve(t, *, user, qtys: dict[int, Decimal] | None = None) -> StockTransfer
     """qtys: line id → approved quantity (less than asked is fine). Reserves the goods at the sender."""
     with transaction.atomic():
         t = _take(t, S.REQUESTED)
+        second_person(t.tenant_id, user, {t.requested_by_id}, APPROVE, places=[(t.from_branch_id, t.from_warehouse_id)])
         lines, some = _per_line(t, qtys), False
         for ln in lines.values():
             ln.approved = Decimal((qtys or {}).get(ln.id, ln.qty))
@@ -236,6 +239,10 @@ def settle(t, *, user, lines: dict[int, dict], reason) -> StockTransfer:
         raise DomainError(code="reason_required")
     with transaction.atomic():
         t = _take(t, S.REVIEW)
+        ours = any(Decimal(str(d.get(k) or 0)) > 0 for d in lines.values() for k in ("returned", "lost"))
+        found = any(Decimal(str(d.get("found") or 0)) > 0 for d in lines.values())
+        second_person(t.tenant_id, user, {t.sent_by_id, t.received_by_id}, APPROVE, places=[
+            *([(t.from_branch_id, t.from_warehouse_id)] if ours else []), *([(t.to_branch_id, t.to_warehouse_id)] if found else [])])
         _lock_goods(t)
         transit = transit_of(t.from_branch)
         for ln in _per_line(t, lines).values():

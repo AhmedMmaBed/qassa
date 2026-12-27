@@ -101,9 +101,9 @@ def test_supermarket(s):
     s.post(f"imports/{pk}/check")
     if s.get(f"imports/{pk}")["status"] == "checking":      # a large file runs in the background after commit, which a test never reaches
         from apps.imports.services import jobs
-        jobs.execute(pk, commit=False)
+        jobs.execute(pk, commit=False, user_id=jobs.ImportJob.objects.get(id=pk).created_by_id)
         jobs.ImportJob.objects.filter(id=pk).update(status="running")
-        jobs.execute(pk, commit=True)
+        jobs.execute(pk, commit=True, user_id=jobs.ImportJob.objects.get(id=pk).created_by_id)
     else:
         s.post(f"imports/{pk}/commit", {"skip_errors": True})
     assert s.get(f"imports/{pk}")["result"]["created"] == n == Product.objects.count() and Barcode.objects.count() == 2 * n

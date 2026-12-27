@@ -17,6 +17,7 @@ from apps.core.services.infra import next_number
 from apps.inventory.models import (Batch, BatchLevel, Product, ProductCategory, ProductLocation, Serial, StockCount, StockCountEntry, StockCountLine,
                                    StockCountMember, StockLevel, StockMove, StockMoveBatch, StockMoveSerial)
 from apps.inventory.services import barcodes, purchasing, stock
+from apps.inventory.services.duties import second_person
 
 ZERO = Decimal("0")
 S = StockCount.Status
@@ -199,6 +200,8 @@ def approve(count, *, user, uncounted="keep") -> StockCount:
         raise DomainError(code="bad_action")
     with transaction.atomic():
         c = _open(count, S.REVIEW)
+        writers = {c.created_by_id, *StockCountEntry.objects.filter(line__count=c).values_list("created_by_id", flat=True)}
+        second_person(c.tenant_id, user, writers, "inventory.count.approve", places=[(c.branch_id, c.warehouse_id)])
         changed = 0
         stock.lock_levels(c.lines.values_list("product_id", flat=True), (c.branch_id, c.warehouse_id))
         for ln in c.lines.select_related("product", "batch").select_for_update(of=("self",)).order_by("product_id", "id"):

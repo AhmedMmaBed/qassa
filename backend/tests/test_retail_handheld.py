@@ -75,7 +75,8 @@ def test_a_limited_member_sends_and_receives_only_at_their_end(shop):
     r = post(c, "stock/transfers", {"from_branch_id": branch.id, "from_warehouse_id": wh.id, "to_branch_id": b2.id, "lines": line})
     assert r.status_code == 201, r.content
     pk = r.json()["id"]
-    assert post(c, f"stock/transfers/{pk}/approve", {}).status_code == 200 and post(c, f"stock/transfers/{pk}/send", {}).status_code == 200
+    assert post(c, f"stock/transfers/{pk}/approve", {}).status_code == 422            # their own request
+    assert post(client_for(owner, t), f"stock/transfers/{pk}/approve", {}).status_code == 200 and post(c, f"stock/transfers/{pk}/send", {}).status_code == 200
     assert post(c, f"stock/transfers/{pk}/receive", {}).status_code == 403
     hidden = transfers.request(from_branch=branch, from_warehouse=None, to_branch=b2, to_warehouse=None, lines=[transfers.LineIn(p.id, D(1))], user=owner)
     assert c.get(API + f"stock/transfers/{hidden.id}").status_code == 403

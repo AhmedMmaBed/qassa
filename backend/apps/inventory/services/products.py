@@ -142,6 +142,13 @@ def save(product: Product | None, data: dict, *, user) -> Product:
     return p
 
 
+def reprices(cur: ProductUnit | None, row: dict) -> bool:
+    """Would this row change what a packing sells for? Its price, how many pieces it holds, or putting back one that had a price."""
+    if cur is None:
+        return row.get("price") is not None
+    return ("price" in row and row["price"] != cur.price) or ("factor" in row and row["factor"] != cur.factor) or (not cur.is_active and cur.price is not None)
+
+
 def set_units(p: Product, rows: list[dict], user):
     """rows: unit, factor, price, for_sale, for_purchase. A unit that was used keeps its row: it is switched off."""
     if p.base_unit_id is None and rows:

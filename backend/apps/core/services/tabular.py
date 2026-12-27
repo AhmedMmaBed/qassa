@@ -7,6 +7,7 @@ from apps.core.errors import DomainError
 
 MAX_ROWS = 5000
 MAX_COLS = 100
+MAX_TEXT = 20_000_000                # characters in all cells: many cells may point at one long text, so the file itself can be small
 MAX_UNPACKED = 150 * 1024 * 1024      # a small .xlsx can hold gigabytes: it is a zip file
 
 
@@ -16,9 +17,14 @@ def _norm(h) -> str:
 
 def _first_rows(rows, limit) -> list[list]:
     """Rows up to the last filled one. Stops as soon as the sheet turns out too long, so a huge file is never read to its end."""
-    out, filled, end = [], 0, 0
+    out, filled, end, text = [], 0, 0, 0
     for r in rows:
-        some = any(c not in (None, "") for c in r)
+        while r and r[-1] in (None, ""):
+            r.pop()
+        text += sum(len(c) + 4 if isinstance(c, str) else 12 for c in r if c is not None)
+        if text > MAX_TEXT:
+            raise DomainError(code="import_too_big")
+        some = bool(r)
         filled += some
         if filled > limit + 1 or len(out) > 10 * limit + 1000:
             raise DomainError(code="import_too_many", details={"max": limit})

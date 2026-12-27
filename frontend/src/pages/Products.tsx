@@ -353,7 +353,7 @@ function BulkDialog({ onClose }: { onClose: () => void }) {
 
 // ---------- price lists ----------
 type PList = { id: number; name: string; branch: number | null; customer_group: number | null; customer?: number | null; customer_name?: string; priority: number; valid_from: string | null; valid_to: string | null; is_active: boolean; item_count: number }
-type PItem = { product: number | null; product_name: string; category: number | null; product_unit: number | null; min_qty: string; method: string; value: string }
+type PItem = { product: number | null; product_name: string; category: number | null; product_unit: number | null; min_qty: string; method: string; value: string | null }   // null: made from the cost, hidden from whoever may not see costs
 
 function PriceLists({ edit }: { edit: boolean }) {
   const { t, i18n } = useTranslation()
@@ -405,8 +405,8 @@ function PriceListDialog({ id, edit, groups, onClose }: { id: number | null; edi
     <div className="tw"><table><thead><tr><th>{t('ret.appliesTo')}</th><th>{t('ret.minQty')}</th><th>{t('ret.how')}</th><th>{t('ret.value')}</th><th /></tr></thead><tbody>
       {f.items.map((x, i) => <tr key={i}><td>{x.product ? x.product_name : <select className="input" aria-label={t('ret.category')} value={x.category ?? ''} onChange={(e) => item(i, { category: e.target.value ? Number(e.target.value) : null })}><option value="">{t('ret.everything')}</option><CatOptions rows={cats.data ?? []} /></select>}</td>
         <td><input className="input" style={{ width: 80 }} dir="ltr" inputMode="decimal" aria-label={t('ret.minQty')} value={x.min_qty} onChange={(e) => item(i, { min_qty: e.target.value })} /></td>
-        <td><select className="input" aria-label={t('ret.how')} value={x.method} onChange={(e) => item(i, { method: e.target.value })}>{[...(x.product ? ['fixed'] : []), 'percent', 'markup', 'margin'].map((m) => <option key={m} value={m}>{t(`ret.method.${m}`)}</option>)}</select></td>
-        <td><input className="input" style={{ width: 100 }} dir="ltr" inputMode="decimal" required aria-label={t('ret.value')} value={x.value} onChange={(e) => item(i, { value: e.target.value })} /></td>
+        <td><select className="input" aria-label={t('ret.how')} value={x.method} onChange={(e) => item(i, { method: e.target.value, value: x.value ?? '' })}>{[...(x.product ? ['fixed'] : []), 'percent', 'markup', 'margin'].map((m) => <option key={m} value={m}>{t(`ret.method.${m}`)}</option>)}</select></td>
+        <td><input className="input" style={{ width: 100 }} dir="ltr" inputMode="decimal" required={x.value !== null} placeholder={x.value === null ? '•••' : undefined} aria-label={t('ret.value')} value={x.value ?? ''} onChange={(e) => item(i, { value: e.target.value })} /></td>
         <td>{edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => set({ items: f.items.filter((_, j) => j !== i) })}><Icon name="close" /></button>}</td></tr>)}
       {f.items.length === 0 && <tr><td colSpan={5} className="empty">{t('ret.noRules')}</td></tr>}</tbody></table></div>
     {edit && <div style={{ marginTop: 8 }}><ProductSearch placeholder={t('ret.addProductRule')} onPick={(p) => set({ items: [...f.items, { product: p.id, product_name: nameOf(p, lang), category: null, product_unit: null, min_qty: '0', method: 'fixed', value: p.sale_price ?? '' }] })} />

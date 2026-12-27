@@ -116,8 +116,8 @@ class CustomerDetailView(TenantAPIView):
         s = CustomerSerializer(customer, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         s.validated_data.pop("add_self", None)
-        if s.validated_data.get("group") != customer.group:
-            groups.check(request.membership, s.validated_data.get("group"))
+        if "group" in s.validated_data and s.validated_data["group"] != customer.group:
+            groups.check(request.membership, s.validated_data.get("group"), leaving=customer.group)
         before = {k: getattr(customer, k) for k in ("marketing_opt_in", "whatsapp_opt_in")}
         if customer.merged_into_id:
             raise DomainError(code="merge_inactive")

@@ -22,6 +22,7 @@ from apps.core.dates import day_bounds
 from apps.core.errors import DomainError
 from apps.core.money import qty_text
 from apps.customers.models import Customer, CustomerGroup
+from apps.customers.services.groups import has_credit
 from apps.features.services import resolve
 from apps.inventory.models import (Barcode, Brand, PriceChange, PriceList, PriceListItem, Product, ProductCategory, ProductUnit, ScaleFormat,
                                    StockLevel, Supplier, Unit, Warehouse)
@@ -124,6 +125,9 @@ class GroupSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if d.get("wholesale", False) and not getattr(self.instance, "wholesale", False) and (request is None or not request.membership.has_perm(PRICES)):
             raise PermissionDenied(f"Missing permission: {PRICES}")
+        if self.instance is not None and has_credit(self.instance) and d.get("is_active", self.instance.is_active) != self.instance.is_active and (
+                request is None or not request.membership.has_perm("customers.credit")):
+            raise PermissionDenied("Missing permission: customers.credit")      # switched off, the group's limit is gone
         if any(k in d and d[k] != getattr(self.instance, k, None) for k in ("credit_limit", "payment_days")):
             if request is None or not request.membership.has_perm("customers.credit"):
                 raise PermissionDenied("Missing permission: customers.credit")
@@ -339,8 +343,12 @@ def _allowed(request, data: dict, product=None):
         resolve.require(request.tenant_id, kind)
     if product is not None and not request.membership.has_perm(PRICES):
         changed = [f for f in (*svc.PRICE_FIELDS, "open_price", "max_discount_percent") if f in data and data[f] != getattr(product, f)]
-        old = {u.unit_id: u.price for u in product.units.filter(is_active=True)}
-        if changed or any(r.get("price") != old.get(r["unit"].id) for r in data.get("units") or ()):
+        if "units" in data:
+            have, rows = {u.unit_id: u for u in product.units.all()}, data["units"] or ()
+            kept = {r["unit"].id for r in rows}
+            if any(svc.reprices(have.get(r["unit"].id), r) for r in rows) or any(u.is_active and u.unit_id not in kept for u in have.values()):
+                changed.append("units")
+        if changed:
             raise PermissionDenied("Changing prices needs the price permission")
 
 
@@ -628,12 +636,16 @@ class PriceListItemIn(serializers.Serializer):
     product_unit = Ref(ProductUnit, required=False, allow_null=True)
     min_qty = serializers.DecimalField(**QTY, default=Decimal("0"))
     method = serializers.ChoiceField(choices=PriceListItem.Method.choices, default="fixed")
-    value = serializers.DecimalField(**MONEY)
+    value = serializers.DecimalField(**MONEY, allow_null=True)     # null: as it was, for whoever may not see it
 
     def validate(self, d):
+        d.setdefault("min_qty", Decimal("0"))      # a PATCH leaves defaults out, for the rows inside it too
+        d.setdefault("method", "fixed")
         p, u = d.get("product"), d.get("product_unit")
         if (p and d.get("category")) or (d["method"] == "fixed" and not p) or (u and (not p or u.product_id != p.id)):
             raise serializers.ValidationError("a fixed price needs one product; a rule is for a product, a category or everything")
+        if d["value"] is None:
+            return d
         if (d["method"] == "percent" and d["value"] > 100) or (d["method"] == "margin" and d["value"] >= 100):
             raise serializers.ValidationError({"value": "percentage too large"})
         return d
@@ -664,10 +676,12 @@ class PriceListSerializer(serializers.ModelSerializer):
         return d
 
 
-def _list_items(pl) -> list[dict]:
+def _list_items(pl, cost: bool) -> list[dict]:
+    """cost: may the reader see costs? A percentage over the cost, with the price beside it, gives the cost away."""
     return [{"id": i.id, "product": i.product_id, "product_name": i.product.name_ar if i.product_id else "", "sku": i.product.sku if i.product_id else "",
              "category": i.category_id, "category_name": i.category.name_ar if i.category_id else "", "product_unit": i.product_unit_id,
-             "unit_name": i.product_unit.unit.name_ar if i.product_unit_id else "", "min_qty": qty_text(i.min_qty), "method": i.method, "value": str(i.value)}
+             "unit_name": i.product_unit.unit.name_ar if i.product_unit_id else "", "min_qty": qty_text(i.min_qty), "method": i.method,
+             "value": str(i.value) if cost or i.method not in ("markup", "margin") else None}
             for i in pl.items.select_related("product", "category", "product_unit__unit").order_by("product__name_ar", "min_qty", "id")]
 
 
@@ -702,6 +716,12 @@ def _write_list(request, s) -> PriceList:
     with transaction.atomic():
         pl = _save(s, "name_exists")
         if items is not None:
+            was = {(i.product_id, i.category_id, i.product_unit_id, i.min_qty, i.method): i.value for i in pl.items.all()}
+            for i in items:
+                if i["value"] is None:
+                    i["value"] = was.get((*(getattr(i.get(k), "id", None) for k in ("product", "category", "product_unit")), i["min_qty"], i["method"]))
+                    if i["value"] is None:
+                        raise DomainError(code="price_value_missing")
             keys = {(*(getattr(i.get(k), "id", None) for k in ("product", "category", "product_unit")), i["min_qty"]) for i in items}
             if len(keys) != len(items):
                 raise DomainError(code="price_list_duplicate")
@@ -738,7 +758,7 @@ class PriceListView(TenantAPIView):
     @extend_schema(operation_id="retail_price_list_one", responses=dict)
     def get(self, request, pk):
         pl = get_object_or_404(_lists(request), pk=pk)
-        return Response({**_lists_out(request, pl), "items": _list_items(pl)})
+        return Response({**_lists_out(request, pl), "items": _list_items(pl, _sees_cost(request))})
 
     @extend_schema(request=PriceListSerializer, responses=dict)
     def patch(self, request, pk):
@@ -746,7 +766,7 @@ class PriceListView(TenantAPIView):
         s = PriceListSerializer(pl, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         pl = _write_list(request, s)
-        return Response({**_lists_out(request, pl), "items": _list_items(pl)})
+        return Response({**_lists_out(request, pl), "items": _list_items(pl, _sees_cost(request))})
 
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
