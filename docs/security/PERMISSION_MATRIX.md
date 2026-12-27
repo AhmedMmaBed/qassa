@@ -36,7 +36,8 @@ Source of truth: `backend/apps/tenancy/permissions_catalog.py` and per-view `req
 - Explicitly granted, time-limited (1 hour), audited ("view as support"), **read-only** (writes refused), and attributable to the real admin via the audit actor. See `SECURITY_AUDIT_REPORT.md` §4.
 
 ## Platform accountant (`apps/platform/api/books.py`)
-- Appointed by platform staff; cannot be a member of any company at the time; two-step sign-in is mandatory; staff cannot enter the books unless appointed.
+- Appointed by platform staff, with an email that has no account yet (or that of a former accountant, who gets a new password); two-step sign-in is mandatory.
+- Platform staff never enter the books, and an accountant never belongs to a company: companies cannot invite a platform account or get a link for one (`accounts.refuse_platform`).
 - One company at a time, 2 hours, written reason. Every audit row written during it is marked `acting_as_support` and shows the accountant as actor.
 - Writes need one of `accounting.journal.post`, `accounting.journal.reverse`, `accounting.period.close`, `accounting.setup`. Posted entries stay protected by the triggers: reversal or cancellation only.
 - Removing the appointment ends the access in use at once.

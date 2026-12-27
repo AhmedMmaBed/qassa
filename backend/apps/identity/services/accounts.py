@@ -21,6 +21,16 @@ def link_for(user, purpose: str) -> str:
     return f"{settings.QASSA['PUBLIC_ADMIN_URL'].rstrip('/')}/set-password?uid={uid}&token={token}&p={purpose}"
 
 
+def of_platform(user) -> bool:
+    return user.is_platform_staff or user.is_platform_accountant or user.is_superuser
+
+
+def refuse_platform(user) -> None:
+    """The accounts of the platform's own people never belong to a customer's company, nor get a link from one."""
+    if user is not None and of_platform(user):
+        raise DomainError(code="email_not_available")
+
+
 def deliver(user, purpose: str, *, tenant_whatsapp: bool = False) -> dict:
     """Send an invitation / reset link. Returns how it went out; includes the link only when nothing could send it."""
     link = link_for(user, purpose)

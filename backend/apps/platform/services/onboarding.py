@@ -116,8 +116,9 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
             roles = {key: Role.objects.create(key=key, name_ar=t["name_ar"], name_en=t["name_en"],
                                               permissions=sorted(t["permissions"]), is_system=True)
                      for key, t in ROLE_TEMPLATES.items()}
-            owner = User.objects.filter(email=spec.owner_email.lower()).first()
-            from apps.identity.services.accounts import owner_phone_for
+            from apps.identity.services.accounts import owner_phone_for, refuse_platform
+            owner = User.objects.select_for_update().filter(email=spec.owner_email.lower()).first()
+            refuse_platform(owner)
             phone = owner_phone_for(spec.owner_phone, except_user_id=owner.id if owner else None)
             if owner is None:
                 # two-step verification is the owner's choice (they can turn it on from Settings); platform staff keep it mandatory

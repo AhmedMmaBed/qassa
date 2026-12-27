@@ -697,7 +697,8 @@
     "transfer_waiting": "A request to move cash of this drawer is waiting. Approve or cancel it before closing the shift",
     "approval_other_cart": "The approval was for a different cart. Ask again",
     "price_value_missing": "Enter a value for every price or percentage",
-    "accountant_email_used": "This email is used in a company or is blocked. Use another email for the accountant."
+    "accountant_email_used": "This email is already in use. Use a new email made for the accountant.",
+    "email_not_available": "This email cannot be used here. Use another one."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

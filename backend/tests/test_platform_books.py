@@ -3,12 +3,16 @@ import datetime
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.accounting.models import Account, JournalEntry
 from apps.audit.models import AuditLog
+from apps.core.errors import DomainError
 from apps.identity.models import User
 from apps.platform.models import SupportAccess
+from apps.platform.services.onboarding import OnboardingSpec, onboard_tenant
 from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Membership, Role
 from tests.conftest import client_for
 
 pytestmark = pytest.mark.django_db
@@ -121,3 +125,73 @@ def test_two_step_sign_in_cannot_be_turned_off(company_a):
     u = accountant()
     r = client_for(u, company_a[0]).post("/api/v1/auth/mfa/preference", {"enabled": False, "password": "Ops-Pass-2026!!"}, format="json")
     assert r.status_code == 400 and r.json()["error"]["code"] == "mfa_mandatory"
+
+
+def _add(c, email, name="محاسب"):
+    return c.post("/api/v1/platform/books/accountants", {"full_name": name, "email": email}, format="json")
+
+
+def test_a_company_cannot_invite_or_send_a_link_to_a_platform_account(company_a):
+    t, _, _ = company_a[:3]
+    owner = client_for(User.objects.get(memberships__tenant=t, memberships__role__key="owner"), t)
+    assert _add(client_for(staff(), t), "new@books.test").status_code == 201
+    User.objects.create_superuser("root@qassa.test", "Ops-Pass-2026!!")
+    for email in ("new@books.test", "New@Books.test", "ops@qassa.test", "root@qassa.test"):
+        r = owner.post("/api/v1/users", {"email": email, "full_name": "x", "role": "accountant", "all_branches": True}, format="json", HTTP_IDEMPOTENCY_KEY=email)
+        assert r.json()["error"]["code"] == "email_not_available", r.content
+    assert not Membership.objects.filter(user__email__in=["new@books.test", "ops@qassa.test"]).exists()
+    m = Membership.objects.create(user=User.objects.get(email="new@books.test"), tenant=t, role=Role.unscoped.get(tenant=t, key="accountant"))
+    assert owner.post(f"/api/v1/users/{m.id}/resend").json()["error"]["code"] == "email_not_available"
+
+
+def test_only_a_new_or_a_former_accountant_account_is_appointed(company_a):
+    t, _, _ = company_a[:3]
+    me = staff()
+    c = client_for(me, t)
+    User.objects.create_user("other@qassa.test", "Ops-Pass-2026!!", is_platform_staff=True)
+    User.objects.create_superuser("root@qassa.test", "Ops-Pass-2026!!")
+    User.objects.create_user("plain@qassa.test", "Ops-Pass-2026!!")
+    for email in (me.email, "other@qassa.test", "root@qassa.test", "plain@qassa.test"):
+        assert _add(c, email).json()["error"]["code"] == "accountant_email_used", email
+    assert User.objects.filter(is_platform_accountant=True).count() == 0
+    both = User.objects.create_user("both@qassa.test", "Ops-Pass-2026!!", is_platform_staff=True, is_platform_accountant=True)
+    assert c.post(f"/api/v1/platform/books/accountants/{both.id}").status_code == 404                  # no link to a staff account
+    b = client_for(both, t)
+    assert b.post(f"/api/v1/platform/tenants/{t.id}/books", WHY, format="json").status_code == 403      # appointing and entering stay apart
+    assert not b.get("/api/v1/platform/books").json()["can_enter"]
+
+
+def test_appointed_again_starts_with_a_new_password_and_no_open_session(company_a):
+    t, _, _ = company_a[:3]
+    c = client_for(staff(), t)
+    assert _add(c, "new@books.test").status_code == 201
+    u = User.objects.get(email="new@books.test")
+    assert _add(c, u.email).json()["error"]["code"] == "accountant_email_used"                         # already appointed
+    assert c.delete(f"/api/v1/platform/books/accountants/{u.id}").status_code == 204
+    u.refresh_from_db()
+    u.set_password("Ops-Pass-2026!!")
+    u.save()
+    old = APIClient()
+    old.force_login(u)
+    assert old.get("/api/v1/auth/me").status_code == 200
+    assert _add(c, u.email).json()["invite"]
+    u.refresh_from_db()
+    assert u.is_platform_accountant and u.mfa_required and not u.has_usable_password()
+    assert old.get("/api/v1/auth/me").status_code in (401, 403)
+
+
+def test_a_member_of_a_company_does_not_enter(company_a, company_b):
+    t, other = company_a[0], company_b[0]
+    u = accountant()
+    c = client_for(u, t)
+    assert c.post(f"/api/v1/platform/tenants/{t.id}/books", WHY, format="json").status_code == 201 and c.get("/api/v1/org").status_code == 200
+    Membership.objects.create(user=u, tenant=other, role=Role.unscoped.get(tenant=other, key="accountant"))
+    assert c.get("/api/v1/org").status_code == 403 and c.post(f"/api/v1/platform/tenants/{t.id}/books", WHY, format="json").status_code == 403
+
+
+def test_a_platform_account_does_not_become_an_owner():
+    u = accountant()
+    with pytest.raises(DomainError) as e:
+        onboard_tenant(OnboardingSpec(tenant_name="محل", owner_email=u.email, owner_name="x", legal_name_ar="محل", legal_name_en="Shop", business_type="retail",
+                                      owner_password="Owner-Pass-2026!", plan_code="basic", branches=[]))
+    assert e.value.code == "email_not_available" and not Membership.objects.filter(user=u).exists()

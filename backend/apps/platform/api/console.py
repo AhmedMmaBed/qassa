@@ -21,7 +21,7 @@ from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
-from apps.tenancy.models import Branch, Tenant
+from apps.tenancy.models import Branch, Membership, Tenant
 
 ZERO = Decimal("0.000")
 SUPPORT_MINUTES = 60
@@ -416,10 +416,16 @@ def start_access(user, tenant, reason: str, kind: str, minutes: int) -> SupportA
     return acc
 
 
+def may_enter_books(user) -> bool:
+    """Appointing and entering are two people's work, and someone of a customer's company never enters another's."""
+    return (user.is_platform_accountant and not user.is_platform_staff and not user.is_superuser
+            and not Membership.objects.filter(user=user, is_active=True).exists())
+
+
 def active_support(user, tenant_id=None):
     if not (user and user.is_authenticated):
         return SupportAccess.objects.none()
-    kinds = [k for k, may in ((SupportAccess.Kind.VIEW, user.is_platform_staff), (SupportAccess.Kind.BOOKS, user.is_platform_accountant)) if may]
+    kinds = [k for k, may in ((SupportAccess.Kind.VIEW, user.is_platform_staff), (SupportAccess.Kind.BOOKS, may_enter_books(user))) if may]
     if not kinds:
         return SupportAccess.objects.none()
     qs = SupportAccess.objects.select_related("tenant").filter(staff=user, kind__in=kinds, ended_at__isnull=True, expires_at__gt=timezone.now())
