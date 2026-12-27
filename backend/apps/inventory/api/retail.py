@@ -1,5 +1,6 @@
 """The retail catalogue: categories, brands, units, products with variants and barcodes, price lists.
 Each endpoint belongs to a feature; a company without it gets feature_disabled, whatever its screens show."""
+from datetime import date
 from decimal import Decimal
 from types import FunctionType
 
@@ -17,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services.log import record as audit
+from apps.core.dates import day_bounds
 from apps.core.errors import DomainError
 from apps.core.money import qty_text
 from apps.customers.models import Customer, CustomerGroup
@@ -24,7 +26,7 @@ from apps.features.services import resolve
 from apps.inventory.models import (Barcode, Brand, PriceChange, PriceList, PriceListItem, Product, ProductCategory, ProductUnit, ScaleFormat,
                                    StockLevel, Supplier, Unit, Warehouse)
 from apps.inventory.services.stock import find_serial
-from apps.inventory.services import barcodes, pricing
+from apps.inventory.services import barcodes, history, pricing
 from apps.inventory.services import products as svc
 from apps.inventory.services.units import STANDARD, ensure_units
 from apps.tenancy.api.base import TenantAPIView, branch_for
@@ -317,6 +319,10 @@ def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
     return out
 
 
+# purchase documents show what the salon pays: for whoever records purchases or may see costs
+SEE_PURCHASES = ("inventory.purchase", "report.view.cost_profit")
+
+
 def _sees_cost(request) -> bool:
     """What goods cost is for those who order them and those who see profit. Keeping stock or selling needs neither."""
     return any(request.membership.has_perm(p) for p in ("report.view.cost_profit", "inventory.order", "inventory.order.approve"))
@@ -552,6 +558,35 @@ class PriceHistoryView(TenantAPIView):
         return Response([{"field": c.field, "old": str(c.old) if c.old is not None else None, "new": str(c.new) if c.new is not None else None, "source": c.source,
                           "by": (c.changed_by.full_name or c.changed_by.email) if c.changed_by_id else "", "at": c.changed_at}
                          for c in PriceChange.objects.select_related("changed_by").filter(product=p).order_by("-id")[:200]])
+
+
+class ProductHistoryView(TenantAPIView):
+    """What happened to one product: sales, purchases, corrections, transfers and stocktakes, within the branches and places of the caller."""
+    required_feature = "product_catalogue"
+    required_permissions = {"GET": "inventory.view"}
+
+    @extend_schema(parameters=[OpenApiParameter("group", str, enum=history.GROUPS), OpenApiParameter("branch_id", int), OpenApiParameter("from", OpenApiTypes.DATE),
+                               OpenApiParameter("to", OpenApiTypes.DATE), OpenApiParameter("page", int), OpenApiParameter("page_size", int)], responses=dict)
+    def get(self, request, pk):
+        p = get_object_or_404(Product.objects.all(), pk=pk)
+        q, me = request.query_params, request.membership
+        group = q.get("group") if q.get("group") in history.GROUPS else "all"
+
+        def day(key):
+            try:
+                return date.fromisoformat(q[key]) if q.get(key) else None
+            except ValueError:
+                raise DomainError(code="bad_dates")
+        since, until = day("from"), day("to")
+        h = history.History(p, branches={branch_for(request, q["branch_id"]).id} if q.get("branch_id") else me.branch_ids(), places=me.place_ids(),
+                            start=day_bounds(since)[0] if since else None, end=day_bounds(until)[1] if until else None)
+
+        def num(key, default, top):
+            return min(max(int(q[key]), 1), top) if q.get(key, "").isdigit() else default
+        page, size = num("page", 1, 100_000), num("page_size", 50, 200)
+        rows, count = h.page(group, (page - 1) * size, size, invoices=me.has_perm("pos.invoices.view"),
+                             purchases=any(me.has_perm(x) for x in SEE_PURCHASES), cost=_sees_cost(request))
+        return Response({"count": count, "page": page, "page_size": size, "totals": h.totals(), "results": rows})
 
 
 class BulkPriceIn(serializers.Serializer):

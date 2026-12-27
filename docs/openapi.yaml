@@ -9909,6 +9909,62 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/retail/products/{id}/history:
+    get:
+      operationId: v1_retail_products_history_retrieve
+      description: 'What happened to one product: sales, purchases, corrections, transfers
+        and stocktakes, within the branches and places of the caller.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: group
+        schema:
+          type: string
+          enum:
+          - adjustments
+          - all
+          - counts
+          - purchases
+          - sales
+          - transfers
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/retail/products/{id}/image:
     post:
       operationId: v1_retail_products_image_create

@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.features.services import resolve
+from apps.inventory.api.retail import SEE_PURCHASES
 from apps.inventory.api.stock import BatchIn, batch_rows, my_places, warehouse_for
 from apps.inventory.models import GoodsReceipt, Product, StockLevel, StockMove, Supplier, SupplierBill
 from apps.inventory.services import products, purchasing
@@ -199,10 +200,6 @@ def _grns():
 def _my_branches(request, qs):
     mine = request.membership.branch_ids()
     return qs if mine is None else qs.filter(branch_id__in=mine)
-
-
-# purchase documents show what the salon pays: for whoever records purchases or may see costs
-SEE_PURCHASES = ("inventory.purchase", "report.view.cost_profit")
 
 
 class ReceiptsView(TenantAPIView):
