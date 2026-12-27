@@ -18,6 +18,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
 - Offers, gift cards, store credit, credit limits; sales tax; retail reports and alerts; printers, scales, customer's screen; a handheld app.
 - After the accounting review: a supplier return no longer shows a profit that is not there, late freight never lands on newer goods, damaged goods can be written down, an expired gift card can be given a later day, a settlement cannot be dated before its sales.
+- The profit reports by product, category and branch call their figure "profit on sales", and show the cost of sales in the books beside it with the part no sale line explains. "Gross profit" is the income statement's only.
 - Restricted goods (tobacco, energy drinks): the age the cashier confirms, where they may be sold, no discounts or points; drafts switched off. Expired or blocked batches cannot be sold even when picked by hand.
 - Cash rules per activity and kind of place (no cash, whole sale, cash part), with a start date; drafts switched off until the platform turns them on. Salons keep their single limit.
 ### Added — safe, bank deposits and the cashier's float (docs/accounting/TREASURY_ARCHITECTURE.md)

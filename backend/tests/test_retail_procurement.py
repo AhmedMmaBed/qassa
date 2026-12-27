@@ -410,3 +410,27 @@ def test_any_mix_of_retail_movements_keeps_the_account_equal_to_the_shelves(shop
             attempt(lambda: purchasing.adjust(branch=branch, product_id=p.id, qty_delta=rnd.choice(["-0.250", "2.5"]), reason="count", user=owner))
         ledger_ok()
     assert sold and all(x.value >= 0 and (x.qty or x.value == 0) for x in StockLevel.objects.all())
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_nothing_sold_is_no_cost_and_no_profit(shop, seed):
+    """Receipts, bills that differ and goods sent back, in any order, before any sale."""
+    import random
+    t, owner, branch = shop
+    rnd, p, got = random.Random(seed), product(owner), []
+    for _ in range(14):
+        what = rnd.choice(("receive", "receive", "return", "return", "bill")) if got else "receive"
+        try:
+            with transaction.atomic():
+                if what == "receive":
+                    got.append(grn(owner, branch, p, rnd.randint(1, 12), rnd.choice(("1", "2", "3.333", "0.777", "5"))))
+                    continue
+                g = GoodsReceipt.objects.get(id=rnd.choice(got).id)
+                if what == "return":
+                    payables.send_back(receipt=g, reason="x", user=owner, lines=[{"line_id": g.lines.get().id, "qty": rnd.randint(1, int(g.lines.get().qty))}])
+                else:
+                    purchasing.record_bill(receipt=g, supplier_ref="b", amount=purchasing.expected_bill(g) + D(rnd.choice(("0", "1.5", "4"))), user=owner, accept_difference=True, note="n")
+        except DomainError:         # already billed, or more than came
+            continue
+        assert balance("COGS_PRODUCTS") == 0
+    books_ok(t)
