@@ -21,6 +21,8 @@ OWNER = "owner@baqala.dev"
 # plan, owner, name, activity: exactly what the plan gives, to see the difference between plans
 BY_PLAN = [("shop-basic", "owner@basic-shop.dev", "محل الباقة الأساسية", "Basic Plan Shop", "grocery"),
            ("shop-pro", "owner@pro-shop.dev", "محل الباقة الاحترافية", "Pro Plan Shop", "supermarket")]
+# the made-up companies of this command and of seed_dev, never another address
+DOMAINS = ("baqala.dev", "basic-shop.dev", "pro-shop.dev", "mykids.dev", "gentle.dev", "lamsa.dev", "qassa.dev")
 STAFF = [("cashier", "cashier@baqala.dev", True), ("inventory_officer", "store@baqala.dev", True), ("accountant", "accountant@baqala.dev", False)]
 # name, barcode (200… = in-store numbers, never a real product), price, cost, quantity, unit
 GOODS = [("حليب تجريبي 1 لتر", "Test milk 1 L", "200000000001", "0.450", "0.310", "60", "pc"),
@@ -56,7 +58,16 @@ class Command(BaseCommand):
             for plan, email, ar, en, activity in BY_PLAN:
                 if not User.objects.filter(email=email).exists():
                     self.on_plan(plan, email, ar, en, activity, password)
+            if settings.ENVIRONMENT == "staging":
+                self.follow_password(password)
         self.stdout.write(self.style.SUCCESS("Test shops are ready"))
+
+    def follow_password(self, password):
+        """SEED_PASSWORD was changed on a copy that is already seeded: its made-up accounts take the new one."""
+        for u in User.objects.filter(email__regex=r"@(" + "|".join(d.replace(".", r"\.") for d in DOMAINS) + ")$"):
+            if not u.check_password(password):
+                u.set_password(password)
+                u.save(update_fields=["password"])
 
     def on_plan(self, plan, email, ar, en, activity, password):
         t = onboard_tenant(OnboardingSpec(tenant_name=ar, owner_email=email, owner_name="Owner", legal_name_ar=ar, legal_name_en=en, business_type="retail",
