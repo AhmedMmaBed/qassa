@@ -26,7 +26,7 @@ def _of(qs, entity, bill=""):
 def _documents(entity):
     """(name, documents that must have an entry, source type, event)"""
     from apps.inventory.models import GoodsReceipt, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
-    from apps.pos.models import CashSession, CreditNote, Invoice, Payment
+    from apps.pos.models import CashSession, CreditNote, Invoice, LateCash, Payment
     from apps.staff.models import CommissionEntry, TipPayout
     return [
         ("invoice", Invoice.objects.filter(legal_entity=entity, total__gt=0), "pos.invoice", "invoice.issued"),
@@ -37,6 +37,7 @@ def _documents(entity):
         ("cash_variance", CashSession.objects.filter(branch__legal_entity=entity, variance_status="approved"), "pos.cash_session", "cash.variance"),
         ("cash_opening", CashSession.objects.filter(branch__legal_entity=entity, opening_status="approved", float_source="unexplained"),
          "pos.cash_session", "cash.opening_variance"),
+        ("late_cash", LateCash.objects.filter(session__branch__legal_entity=entity).exclude(status="pending"), "pos.late_cash", "cash.late_sale"),
         ("cash_transfer", CashTransfer.objects.filter(legal_entity=entity, status__in=("in_transit", "done")), "cash_transfer", "moved"),
         ("goods_receipt", GoodsReceipt.objects.filter(branch__legal_entity=entity, total__gt=0), "inventory.grn", "goods.received"),
         ("supplier_bill", _of(SupplierBill.objects.all(), entity).filter(amount__gt=0), "inventory.bill", "bill.recorded"),

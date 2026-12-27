@@ -215,6 +215,7 @@ urlpatterns = [
     path(api + "pos/offline/bundle", pos.OfflineBundleView.as_view()),
     path(api + "pos/offline/sync", pos.OfflineSyncView.as_view()),
     path(api + "pos/offline/sales", pos.OfflineSalesView.as_view()),
+    path(api + "pos/offline/sales/<int:pk>/approve-cash", pos.OfflineCashView.as_view()),
     path(api + "pos/offline/sales/<int:pk>/<str:action>", pos.OfflineSaleActionView.as_view()),
     path(api + "pos/invoices", pos.InvoicesView.as_view()),
     path(api + "pos/invoices/<int:pk>", pos.InvoiceDetailView.as_view()),

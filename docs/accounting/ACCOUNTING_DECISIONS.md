@@ -6,7 +6,7 @@ From the owner's brief of December 2026. "Tested" means automated tests on synth
 |---|---|---|---|
 | 01 Revenue and packages | Tested, in part | Profit from the ledger; deferred revenue report agreeing with the documents; value fixed at sale | Extension, partial refund, mixed packages |
 | 02 Treasury | Tested, in part | `TREASURY_ARCHITECTURE.md`: safes, petty cash, bank deposits, cash in transit, approval, cancelling | Several bank accounts, attached documents, a deposit the bank credits for another amount |
-| 03 Offline sales after closing | Not started | Unposted offline sales block closing the month | Matching a late sale with an approved overage |
+| 03 Offline sales after closing | Tested | `OFFLINE_RECONCILIATION.md`: a certain match is settled by itself, the rest waits for a second person | Cashier and shift inside the signed receipt |
 | 04 Fixed assets | Not started | An asset entered by mistake can be cancelled | Supplier credit and payments, sale, disposal, impairment |
 | 05 Years and periods | Tested, in part | Next year opened ahead, no overlaps, no early closing | Soft close, approval of reopening |
 | 06 Entries made by documents | Tested | Not reversible from the journal screen or by any service but the document's own | Reversals listed in O-14 |

@@ -27,7 +27,7 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
   return f >= 1000 ? t('cash.kd', { n: f / 1000 }) : f === 500 ? t('cash.halfKd') : f === 250 ? t('cash.quarterKd') : t('cash.fils', { n: f })
 }
 
-type Report = { kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
+type Report = { late_cash: string; late_cash_waiting: boolean; difference_left: string | null; kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
   invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
   payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
   variance: string | null; variance_status: string
@@ -93,6 +93,8 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     {r.expected_cash && row(t('cash.expected'), formatKWD(r.expected_cash, lang))}
     {r.counted_cash && row(t('cash.counted'), formatKWD(r.counted_cash, lang))}
     {r.variance && r.variance !== '0.000' && row(t('cash.variance'), formatKWD(r.variance, lang), true)}
+    {r.late_cash !== '0.000' && row(`${t('cash.lateSales')}${r.late_cash_waiting ? ` (${t('cash.lateWaiting')})` : ''}`, formatKWD(r.late_cash, lang))}
+    {r.late_cash !== '0.000' && r.difference_left && row(t('cash.diffLeft'), formatKWD(r.difference_left, lang), true)}
     <hr /><b className="small">{t('shift.staff')}</b>
     {r.staff.map((s) => <div className="r" key={s.staff_id}><span>{lang === 'en' ? s.name_en : s.name_ar} · <bdi>{s.invoices}</bdi> {t('shift.inv')}</span><span className="money">{formatKWD(s.sales, lang)}</span></div>)}
     {r.staff.length === 0 && <div className="cap muted">—</div>}

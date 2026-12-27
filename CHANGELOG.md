@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Fixed — offline cash sales that arrive after the drawer was counted (docs/accounting/OFFLINE_RECONCILIATION.md)
+- The same money is no longer in the drawer twice. A sale that certainly belongs to the shift uses up its overage by itself; any other waits on the offline receipts screen for a second person, and the month does not close until then.
+- The shift report shows the receipts that arrived after the count and what is left of the difference. The count and the shift are never changed.
+- A cash sale made without internet just after another till closed the drawer can now be posted.
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.

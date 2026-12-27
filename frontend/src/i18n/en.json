@@ -683,6 +683,8 @@
     "supplier_code_exists": "Another supplier has this number",
     "supplier_code_used": "This number cannot change: the supplier's products carry it",
     "entity_unknown": "Company not found",
+    "late_cash_not_waiting": "No cash of this receipt is waiting for approval",
+    "late_cash_waiting": "Approve this receipt's cash against the drawer difference first",
     "float_mismatch": "The opening cash differs from what the drawer held at the last count. Say where the difference came from or went to",
     "transfer_date_invalid": "That date does not fit: drawer cash is moved today, never in the future, and is confirmed on or after the day it moved",
     "transfer_drawer_counted": "The drawer has been counted since, so this cannot be taken back. Record a move the other way instead",
@@ -1093,6 +1095,9 @@
     "noCashToCount": "No cash went into the drawer this shift (no float, no cash sales), so there is nothing to count. Press Save to close.",
     "heldNow": "In the drawer since the last count",
     "ofFloat": "Of which, opening difference",
+    "lateSales": "Receipts that arrived after the count",
+    "lateWaiting": "waiting for approval",
+    "diffLeft": "Difference still unexplained",
     "openDiff": "Opening difference",
     "moreThanHeld": "{{v}} more than the last count. Where did it come from?",
     "lessThanHeld": "{{v}} less than the last count. Where did it go?",
@@ -1885,6 +1890,7 @@
     "chk": {
       "draft_entries": "Draft entries: {{n}}",
       "open_drawers": "Cash drawers open or with a difference awaiting approval: {{n}}",
+      "late_cash_waiting": "Cash of sales that arrived after the drawer was counted, awaiting approval: {{n}}",
       "offline_not_posted": "Offline sales not posted: {{n}}",
       "unbalanced_entries": "Unbalanced entries: {{n}}",
       "entry_outside_period": "Entries dated outside their month: {{n}}",
@@ -1952,6 +1958,13 @@
     "printed": "Printed by {{by}} at {{at}}"
   },
   "off": {
+    "cash": "{{a}} in cash arrived after the drawer was counted",
+    "cashMatched": "Taken off the shift's overage automatically",
+    "cashApproved": "Approved by a manager",
+    "cashCovered": "The shift's overage covers {{a}}",
+    "cashShort": "The other {{a}} becomes a shortage of the shift",
+    "cashApprove": "Approve cash",
+    "cashAsk": "The drawer was counted before this receipt arrived, and the count stays as it is. Approving takes the receipt's cash off the drawer, so the same money is not counted twice. Check with the cashier that this cash was in the drawer when it was counted. Whoever ran the shift or sent the receipt cannot approve it.",
     "notReady": "No internet, and offline selling is not enabled on this device. Enable it from the till once you are online.",
     "mode": "Offline",
     "banner": "Offline — selling from this device's saved copy (updated {{age}} ago). {{n}} receipts waiting to be sent.",
@@ -1978,6 +1991,7 @@
     "thisDevice": "Waiting on this device",
     "devices": "Enabled devices",
     "st": {
+      "late_cash": "Late cash",
       "review": "Needs review",
       "conflict": "Not posted",
       "synced": "OK",

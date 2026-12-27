@@ -306,9 +306,30 @@ class OfflineSale(TenantScopedModel):
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.UniqueConstraint(fields=["tenant", "uuid"], name="uniq_offline_sale_uuid"),
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_offlinesale_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "uuid"], name="uniq_offline_sale_uuid"),
                        models.UniqueConstraint(fields=["device", "seq"], name="uniq_offline_sale_seq")]
         ordering = ["device_id", "seq"]
+
+
+class LateCash(TenantScopedModel):
+    """The cash of an offline sale received after its drawer was counted, taken off the drawer once (services/late_cash.py)."""
+    class Status(models.TextChoices):
+        PENDING = "pending"      # nothing says the count had it: a second person approves
+        MATCHED = "matched"      # the shift's overage covered it: posted by itself
+        APPROVED = "approved"
+
+    sale = models.OneToOneField(OfflineSale, on_delete=models.PROTECT, related_name="late_cash")
+    session = models.ForeignKey(CashSession, on_delete=models.PROTECT, related_name="late_cash")
+    amount = models.DecimalField(**MONEY)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+    posted_on = models.DateField(null=True, blank=True)      # accounting date of its entry
+    posted_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey("identity.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="latecash_amount_gt_0")]
 
 
 class InstallmentPlan(TenantScopedModel):
