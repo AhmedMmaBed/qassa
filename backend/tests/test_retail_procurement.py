@@ -354,6 +354,127 @@ def test_write_down_books_the_loss_now(shop):
     books_ok(t)
 
 
+def freight(c, g, amount):
+    r = c.post(URL + "landed-costs", {"receipt_ids": [g.id], "supplier_id": supplier("Carrier").id, "supplier_ref": f"F{amount}", "kind": "freight", "amount": amount})
+    assert r.status_code == 201, r.content
+    return r.json()["lines"][0]
+
+
+def down(branch, p, to, owner, wh=None):
+    return purchasing.write_down(branch=branch, product_id=p.id, unit_value=D(to), reason="old", user=owner, warehouse=wh)
+
+
+def carry(owner, p, qty, src, dst):
+    stock.move(product_id=p.id, qty=D(qty), src=src, dst=dst, source=("test", f"{src}{dst}"), user=owner)
+
+
+@pytest.mark.parametrize("sold", [0, 5])
+def test_written_down_goods_sent_back_give_their_loss_back(shop, sold):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    g = grn(owner, branch, p, 10 + sold, "2.000")
+    if sold:
+        stock.issue(branch_id=branch.id, product_id=p.id, qty=sold, source=("test", "1"), user=owner)
+    down(branch, p, "1", owner)
+    posted = 2 * sold                                      # the test's own issue posts nothing
+    for left in (5, 2, 0):                                # in several returns, to the last piece
+        send(c, g, str(int(level(p, branch).qty) - left))
+        assert level(p, branch).value == left == balance("INVENTORY_LOSSES") == balance("INVENTORY_RETAIL") - posted
+        assert balance("COGS_PRODUCTS") == 0
+    if not sold:
+        books_ok(t)
+
+
+def test_a_write_down_only_concerns_the_goods_it_was_made_on(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    cheap, dear = grn(owner, branch, p, 10, "0.500"), grn(owner, branch, p, 10, "2.000")
+    down(branch, p, "1", owner)                            # 25 → 20
+    new = grn(owner, branch, p, 10, "2.000")
+    send(c, new, "5")                                      # came later: nothing to give back
+    assert balance("INVENTORY_LOSSES") == D("5.000") and level(p, branch).value == D("30.000")
+    send(c, new, "5")
+    send(c, dear)                                          # what is left cost 5, and lost nothing
+    assert balance("INVENTORY_LOSSES") == 0 and level(p, branch).value == D("5.000") and balance("COGS_PRODUCTS") == 0
+    send(c, cheap)
+    assert level(p, branch).value == 0 == balance("COGS_PRODUCTS")
+    books_ok(t)
+
+
+def test_a_write_down_follows_the_goods_to_another_place(shop):
+    t, owner, branch = shop
+    c, p, wh = client_for(owner, t), product(owner), Warehouse.objects.create(branch=branch, name="Store")
+    g = grn(owner, branch, p, 10, "2.000")
+    down(branch, p, "1", owner)
+    carry(owner, p, 6, (branch.id, None), (branch.id, wh.id))
+    r = c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "warehouse_id": wh.id, "lines": [{"line_id": g.lines.get().id, "qty": "4"}]})
+    assert r.status_code == 201, r.content
+    assert level(p, branch, wh).value == 2 and level(p, branch).value == 4 and balance("INVENTORY_LOSSES") == 6 and balance("COGS_PRODUCTS") == 0
+    books_ok(t)
+
+
+@pytest.mark.parametrize("sold,cogs", [(0, "0"), (5, "5.000")])
+def test_a_return_corrects_goods_moved_elsewhere(shop, sold, cogs):
+    t, owner, branch = shop
+    b2 = second_branch(t)
+    c, p, wh = client_for(owner, t), product(owner), Warehouse.objects.create(branch=branch, name="Store")
+    grn(owner, branch, p, 10, "1.000")
+    g = grn(owner, branch, p, 10, "2.000")
+    carry(owner, p, 10, (branch.id, None), (branch.id, wh.id))
+    if sold:
+        out = stock.issue(branch_id=branch.id, warehouse_id=wh.id, product_id=p.id, qty=sold, source=("test", "1"), user=owner)
+        assert -out.value == D("7.500")
+    other = grn(owner, b2, p, 10, "1.500")                 # never shared a shelf with them
+    send(c, g)
+    assert level(p, branch, wh).value == 10 - sold and other.total == level(p, b2).value == 15
+    # the test's own issue posts nothing, so its 7.500 is not in the ledger: only the correction is
+    assert balance("COGS_PRODUCTS") == (D(cogs) - D("7.500") if sold else 0)
+    if not sold:
+        books_ok(t)
+
+
+def test_a_return_from_the_store_room_corrects_the_shop(shop):
+    t, owner, branch = shop
+    c, p, wh = client_for(owner, t), product(owner), Warehouse.objects.create(branch=branch, name="Store")
+    grn(owner, branch, p, 10, "1.000")
+    g = grn(owner, branch, p, 10, "2.000")
+    carry(owner, p, 10, (branch.id, None), (branch.id, wh.id))
+    r = c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "warehouse_id": wh.id, "lines": [{"line_id": g.lines.get().id, "qty": "10"}]})
+    assert r.status_code == 201, r.content
+    assert level(p, branch).value == 10 and level(p, branch, wh).value == 0 == balance("COGS_PRODUCTS")
+    books_ok(t)
+
+
+def test_a_return_corrects_goods_sent_to_another_branch(shop):
+    t, owner, branch = shop
+    b2, p, c = second_branch(t), product(owner), client_for(owner, t)
+    grn(owner, branch, p, 10, "1.000")
+    g = grn(owner, branch, p, 10, "2.000")
+    tr = transfers.request(from_branch=branch, from_warehouse=None, to_branch=b2, to_warehouse=None, lines=[transfers.LineIn(p.id, D(10))], user=owner)
+    transfers.send(transfers.approve(tr, user=owner), user=owner)
+    tr.refresh_from_db()
+    transfers.receive(tr, user=owner)
+    send(c, g)
+    assert level(p, b2).value == 10 == balance("INVENTORY_RETAIL") and balance("COGS_PRODUCTS") == 0
+    books_ok(t)
+
+
+def test_late_costs_and_discounts_on_written_down_goods(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    g = grn(owner, branch, p, 10, "2.000")
+    down(branch, p, "1", owner)
+    assert freight(c, g, "5")["to_stock"] == "0.000"        # it still sells for 10
+    assert level(p, branch).value == 10 and balance("INVENTORY_LOSSES") == 15 and balance("COGS_PRODUCTS") == 0
+    purchasing.record_bill(receipt=g, supplier_ref="B", amount="17", user=owner, accept_difference=True, note="discount")
+    assert level(p, branch).value == 10 and balance("INVENTORY_LOSSES") == 12
+    send(c, g, "5")                                         # 1.700 back for what is carried at 1: half the loss, and their freight is gone
+    assert level(p, branch).value == 5 and balance("INVENTORY_LOSSES") == 6 and balance("COGS_PRODUCTS") == D("2.500")
+    new = grn(owner, branch, p, 5, "1.000")
+    assert freight(c, new, "2")["to_stock"] == "2.000"      # the goods of a later receipt were never written down
+    books_ok(t)
+
+
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_any_mix_of_retail_movements_keeps_the_account_equal_to_the_shelves(shop, seed):
     """Two branches, a store room, transfers, bundles, returns both ways, freight, bills that differ and write-downs, at awkward costs."""

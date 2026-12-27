@@ -159,15 +159,22 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
 
 
 def spread_lines(receipt, parts, memo, *, kind, user) -> list:
-    """Ledger lines for spread_cost, and the stock cards updated to match them."""
-    out = []
+    """Ledger lines for spread_cost, and the stock cards updated to match them. Goods written down since they came do not become worth
+    more: what lands on them is a loss (and part["lost"] says how much)."""
+    from apps.inventory.services import carrying
+    out, downs = [], {}
     for part in parts:
-        goods, text = part["line"].product.kind, f"{memo} {part['line'].product.sku}"
-        for role, v, branch_id in [*[(INV_ROLE[goods], v, lvl.branch_id) for lvl, v in part["to_stock"]], (COST_ROLE[goods], part["to_cost"], receipt.branch_id)]:
+        p, rows = part["line"].product, []
+        goods, text, part["lost"] = p.kind, f"{memo} {p.sku}", Decimal("0")
+        if part["to_stock"] and p.id not in downs:
+            downs[p.id] = carrying.written_down(receipt, p.id)
+        for lvl, v in part["to_stock"]:              # keep the stock card = ledger
+            loss = carrying.change(lvl, v, downs[p.id][lvl.branch_id, lvl.warehouse_id], kind=kind, user=user, source=receipt.number, reason=memo)
+            part["lost"] += loss
+            rows += [(INV_ROLE[goods], v - loss, lvl.branch_id), ("INVENTORY_LOSSES", loss, lvl.branch_id)]
+        for role, v, branch_id in [*rows, (COST_ROLE[goods], part["to_cost"], receipt.branch_id)]:
             if v:
                 out.append(Line(role, branch_id=branch_id, description=text, **({"debit": v} if v > 0 else {"credit": -v})))
-        for lvl, v in part["to_stock"]:              # keep the stock card = ledger
-            stock.revalue(lvl, v, kind=kind, user=user, source=receipt.number, reason=memo)
     return out
 
 

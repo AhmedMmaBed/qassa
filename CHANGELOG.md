@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Fixed — goods sent back or charged late after a write-down or a move (shops)
+- Goods sent back to the supplier after they were written down give back their own part of that loss; the pieces left keep their value. Goods of a later receipt are not concerned.
+- When the goods that shared an average cost with a returned receipt have been moved to another place or branch, their value is corrected there instead of showing a profit.
+- Freight or a dearer invoice on written-down goods is a loss at once, and a cheaper invoice lowers the loss: written-down goods never become worth more.
+- An own payment method can only be settled up to its own payments on that date, not those of other methods sharing the account.
 ### Fixed — offline cash sales that arrive after the drawer was counted (docs/accounting/OFFLINE_RECONCILIATION.md)
 - The same money is no longer in the drawer twice. A sale that certainly belongs to the shift uses up its overage by itself; any other waits on the offline receipts screen for a second person, and the month does not close until then.
 - The shift report shows the receipts that arrived after the count and what is left of the difference. The count and the shift are never changed.
