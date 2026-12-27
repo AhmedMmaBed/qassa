@@ -4323,6 +4323,8 @@
     "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled."
   },
   "mod": {
+    "open": "Open pages",
+    "close": "Close {{name}}",
     "all": "All sections",
     "find": "Type the name of any page, such as: stock",
     "none": "No page by that name",
