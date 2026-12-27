@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import io
+from decimal import Decimal
 
 from django.http import HttpResponse
 from django.utils import timezone
@@ -239,3 +240,29 @@ class TogetherView(TenantAPIView):
         found = insights.pairs(context(request, ("branch",)), pk)[:5]
         names = stock.product_names([r["b"] for r in found])
         return Response({"items": [{"product_id": r["b"], "name_ar": names[r["b"]]["name"][0], "name_en": names[r["b"]]["name"][1], "times": r["times"], "confidence": str(r["confidence"])} for r in found]})
+
+
+class TillTogetherView(TenantAPIView):
+    """What the till suggests with a product: often bought with it here, sellable now, never restricted goods. Worked out at most once an hour for each product."""
+    required_feature = "retail_pos"
+    required_permissions = {"GET": "pos.sell"}
+
+    @extend_schema(operation_id="pos_together", parameters=[P("branch_id", int, required=True)], responses=dict)
+    def get(self, request, pk):
+        from django.core.cache import cache
+        from apps.features.services import goods
+        from apps.inventory.api.retail import filter_products, product_out
+        from apps.tenancy.api.base import branch_for
+        from apps.tenancy.models import SalonSettings
+        branch = branch_for(request, request.query_params.get("branch_id"))
+        if not SalonSettings.objects.filter(till_together=True).exists():       # the switch in the till settings
+            return Response({"results": []})
+        kept = f"till-together:{request.tenant_id}:{branch.id}:{pk}"
+        ids = cache.get(kept)
+        if ids is None:
+            ids = [r["b"] for r in insights.pairs(context(request, ("branch",)), pk)[:10]]
+            cache.set(kept, ids, 3600)
+        rows = {p.id: p for p in filter_products({"till": "true"}).filter(id__in=ids)}
+        kinds = goods.kinds_of(rows.values())
+        out = [product_out(rows[i], branch_id=branch.id) for i in ids if i in rows and not kinds[i]]
+        return Response({"results": [p for p in out if not p["stocked"] or Decimal(p["stock"]) > 0][:5]})

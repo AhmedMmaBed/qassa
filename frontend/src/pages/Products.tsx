@@ -12,10 +12,10 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { TaxRatePick } from '../accounting/TaxRatePick'
 import { useFeatures } from '../features'
-import { formatKWD } from '../money'
+import { formatKWD, timesQty } from '../money'
 import { SupplierNo, useSuppliers, type Supplier } from '../purchasing/common'
 
-export type RUnit = { id: number; code: string; name_ar: string; name_en: string; decimals: number; is_active: boolean }
+export type RUnit = { id: number; code: string; name_ar: string; name_en: string; decimals: number; size: string | null; is_active: boolean }
 export type RCategory = { id: number; parent: number | null; name_ar: string; name_en: string; sort: number; is_active: boolean }
 export type RProduct = {
   id: number; sku: string; name_ar: string; name_en: string; type: string; kind: string; parent: number | null; attributes: Record<string, string | string[]>
@@ -183,7 +183,23 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const flag = (k: 'open_price' | 'is_favorite' | 'is_active' | 'track_serial' | 'track_batch' | 'track_expiry', label: string) =>
     <label className="chk">{label}<input type="checkbox" className="sw" disabled={!edit || (k === 'open_price' && !priceEdit)} checked={f[k]} onChange={(e) => set(k, e.target.checked)} /></label>
 
+  // ---- the screen in parts: what every product needs first, the rest one tap away
+  const many = f.type === 'variable', counted = !['variable', 'bundle', 'nonstock', 'digital'].includes(f.type)
+  const parts = ['basic', ...(has('units') && !many ? ['units'] : []), 'prices', 'stock', 'more', ...(product && many ? ['variants'] : [])]
+  const [part, setPart] = useState(product && many ? 'variants' : 'basic')
+  const at = parts.includes(part) ? part : 'basic'
+  const box = useRef<HTMLDivElement>(null)
+  /** Something needed is missing in a part that is not being looked at: go there, so the browser can point at it. */
+  const missing = () => (!f.name_ar.trim() || (!product && !f.sku && !f.default_supplier) ? 'basic' : has('units') && !many && packs.some((x) => x.unit && !x.factor.trim()) ? 'units' : '')
+  const pick = (i: number, id: string) => setPacks(packs.map((y, j) => {
+    if (j !== i) return y
+    const size = (x: string) => { const n = units.data?.find((u) => String(u.id) === x)?.size; return n ? String(Number(n)) : '' }
+    return { ...y, unit: id, factor: !y.factor || y.factor === size(y.unit) ? size(id) : y.factor }      // a count that was typed stays
+  }))
+
   const submit = () => {
+    const gap = missing()
+    if (gap) { setPart(gap); setTimeout(() => box.current?.closest('form')?.reportValidity()); return }
     const body: Record<string, unknown> = { ...f, base_unit: base, warranty_months: Number(f.warranty_months || 0) }
     NUM.forEach((k) => { body[k] = body[k] === '' ? null : body[k] })
     if (body.default_supplier === OWN) body.default_supplier = null
@@ -197,27 +213,17 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
     save({ path: product ? `/retail/products/${product.id}` : '/retail/products', method: product ? 'PATCH' : 'POST', body })
   }
   return <Dialog open wide title={product ? nameOf(product, lang) : t('inv2.addProduct')} onClose={onClose} busy={busy} onSubmit={edit ? submit : undefined}>
-    <div className="two">{text('name_ar', t('common.nameAr'), { req: true })}{text('name_en', t('common.nameEn'), { ltr: true })}</div>
-    <div className="two">
-      <label className="field">{t('ret.typeLabel')}<select className="input" disabled={!edit} value={f.type} onChange={(e) => set('type', e.target.value)}>{[...new Set([...types, f.type])].map((x) => <option key={x} value={x}>{t(`ret.type.${x}`)}</option>)}</select></label>
-      {text('sku', t('inv2.sku') + ' ' + (product ? '' : t('ret.auto')), { ltr: true })}
-    </div>
-    <SupplierField value={f.default_supplier} edit={edit} fresh={!product} typed={!!f.sku} onChange={(v) => set('default_supplier', v)} />
-    <div className="two">
-      <label className="field">{t('ret.category')}<select className="input" disabled={!edit} value={f.category} onChange={(e) => set('category', e.target.value)}><option value="">—</option><CatOptions rows={cats.data ?? []} /></select></label>
-      <label className="field">{t('ret.brand')}<select className="input" disabled={!edit} value={f.brand} onChange={(e) => set('brand', e.target.value)}><option value="">—</option>{brands.data?.map((b) => <option key={b.id} value={b.id}>{nameOf(b, lang)}</option>)}</select></label>
-    </div>
-    <div className="two">
-      <label className="field">{t('ret.baseUnit')}<select className="input" disabled={!edit} value={base} onChange={(e) => set('base_unit', e.target.value)}>{units.data?.filter((u) => u.is_active || String(u.id) === base).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)}</option>)}</select></label>
-      {text('sale_price', `${t('inv2.salePrice')} (${unitName(base) || 'KWD'})`, { num: true, off: !priceEdit || f.open_price })}
-    </div>
-    {edit && units.data?.length === 0 && <div className="row small" style={{ marginBottom: 10 }}>{t('ret.noUnits')}<button type="button" className="btn sm" disabled={std.busy} onClick={() => std.save({ path: '/retail/units/standard' })}>{t('ret.standardUnits')}</button><ErrorText error={std.error} /></div>}
-    <div className="two">{(!product || 'purchase_price' in product) && text('purchase_price', t('ret.purchasePrice'), { num: true })}{text('min_price', t('ret.minPrice'), { num: true, off: !priceEdit })}</div>
-    <div className="two">{has('wholesale_pricing') && text('wholesale_price', t('ret.wholesale'), { num: true, off: !priceEdit })}{text('max_discount_percent', t('ret.maxDiscount'), { num: true, off: !priceEdit })}</div>
-    {!['variable', 'bundle', 'nonstock', 'digital'].includes(f.type) && <div className="two">{text('reorder_level', t('ret.reorder'), { num: true })}{text('max_stock', t('ret.maxStock'), { num: true })}</div>}
-    {f.type === 'weighted' && text('plu', t('ret.plu'), { ltr: true })}
+    <div className="tabs" role="tablist" ref={box}>{parts.map((x) => <button key={x} type="button" role="tab" aria-selected={x === at} className={x === at ? 'on' : ''} onClick={() => setPart(x)}>{t(`ret.part.${x}`)}{x === 'units' && packs.length > 0 && <> <span className="pill mute">{packs.length}</span></>}</button>)}</div>
 
-    {has('barcode') && f.type !== 'variable' && <fieldset className="card" style={{ marginBlock: 10 }}><legend><b>{t('ret.barcodes')}</b></legend>
+    {at === 'basic' && <>
+    <div className="two">{text('name_ar', t('common.nameAr'), { req: true })}{text('name_en', t('common.nameEn'), { ltr: true })}</div>
+    <SupplierField value={f.default_supplier} edit={edit} fresh={!product} typed={!!f.sku} onChange={(v) => set('default_supplier', v)} />
+    <div className="two"><label className="field">{t('ret.category')}<select className="input" disabled={!edit} value={f.category} onChange={(e) => set('category', e.target.value)}><option value="">—</option><CatOptions rows={cats.data ?? []} /></select></label><label className="field">{t('ret.typeLabel')}<select className="input" disabled={!edit} value={f.type} onChange={(e) => set('type', e.target.value)}>{[...new Set([...types, f.type])].map((x) => <option key={x} value={x}>{t(`ret.type.${x}`)}</option>)}</select></label></div>
+    <div className="two"><label className="field">{t('ret.baseUnit')}<select className="input" disabled={!edit} value={base} onChange={(e) => set('base_unit', e.target.value)}>{units.data?.filter((u) => u.is_active || String(u.id) === base).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)}</option>)}</select></label>
+      {text('sale_price', `${t('inv2.salePrice')} (${unitName(base) || 'KWD'})`, { num: true, off: !priceEdit || f.open_price })}</div>
+    {edit && units.data?.length === 0 && <div className="row small" style={{ marginBottom: 10 }}>{t('ret.noUnits')}<button type="button" className="btn sm" disabled={std.busy} onClick={() => std.save({ path: '/retail/units/standard' })}>{t('ret.standardUnits')}</button><ErrorText error={std.error} /></div>}
+    {f.type === 'weighted' && text('plu', t('ret.plu'), { ltr: true })}
+    {has('barcode') && !many && <fieldset className="card" style={{ marginBlock: 10 }}><legend><b>{t('ret.barcodes')}</b></legend>
       {codes.map((c, i) => <div className="row" key={i} style={{ marginBottom: 6 }}>
         <input className="input" dir="ltr" style={{ flex: 1 }} disabled={!edit} aria-label={t('ret.barcode')} placeholder={c.make ? t('ret.willMake') : t('ret.scanHere')} value={c.code} autoFocus={!c.code && !c.make && i > 0}
           onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} onChange={(e) => setCodes(codes.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))} />
@@ -226,36 +232,57 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
         {edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => setCodes(codes.filter((_, j) => j !== i))}><Icon name="close" /></button>}</div>)}
       {edit && <div className="row"><button type="button" className="btn sm" onClick={() => setCodes([...codes, { code: '', unit: '', make: false }])}><Icon name="plus" />{t('ret.addBarcode')}</button>
         <button type="button" className="btn sm" onClick={() => setCodes([...codes, { code: '', unit: '', make: true }])}>{t('ret.makeBarcode')}</button></div>}</fieldset>}
-
-    {has('units') && f.type !== 'variable' && <fieldset className="card" style={{ marginBlock: 10 }}><legend><b>{t('ret.packs')}</b></legend>
-      {packs.map((x, i) => <div className="row" key={i} style={{ marginBottom: 6 }}>
-        <select className="input" style={{ flex: '1 1 110px' }} disabled={!edit} aria-label={t('inv2.unit')} value={x.unit} onChange={(e) => setPacks(packs.map((y, j) => (j === i ? { ...y, unit: e.target.value } : y)))}><option value="">{t('inv2.unit')}</option>
-          {units.data?.filter((u) => String(u.id) !== base).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)}</option>)}</select>
-        <span>=</span><input className="input" style={{ width: 80 }} dir="ltr" inputMode="decimal" disabled={!edit} aria-label={t('ret.factor')} value={x.factor} onChange={(e) => setPacks(packs.map((y, j) => (j === i ? { ...y, factor: e.target.value } : y)))} />
-        <span className="small">{unitName(base)}</span>
-        <input className="input" style={{ width: 110 }} dir="ltr" inputMode="decimal" disabled={!priceEdit} placeholder={t('ret.packPrice')} aria-label={t('ret.packPrice')} value={x.price} onChange={(e) => setPacks(packs.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} />
-        {edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => setPacks(packs.filter((_, j) => j !== i))}><Icon name="close" /></button>}</div>)}
-      {edit && <button type="button" className="btn sm" onClick={() => setPacks([...packs, { unit: '', factor: '', price: '' }])}><Icon name="plus" />{t('ret.addPack')}</button>}</fieldset>}
-
     {f.type === 'bundle' && <fieldset className="card" style={{ marginBlock: 10 }}><legend><b>{t('ret.components')}</b></legend>
       {comps.map((c, i) => <div className="row" key={c.component} style={{ marginBottom: 6 }}><span style={{ flex: 1 }}>{c.name}</span>
         <input className="input" style={{ width: 90 }} dir="ltr" inputMode="decimal" aria-label={t('inv2.qty')} disabled={!edit} value={c.qty} onChange={(e) => setComps(comps.map((y, j) => (j === i ? { ...y, qty: e.target.value } : y)))} />
         {edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => setComps(comps.filter((_, j) => j !== i))}><Icon name="close" /></button>}</div>)}
       {edit && <ProductSearch onPick={(p) => !comps.some((c) => c.component === p.id) && setComps([...comps, { component: p.id, name: nameOf(p, lang), qty: '1' }])} />}</fieldset>}
+    </>}
 
-    {flag('is_favorite', t('till.favorite'))}{flag('open_price', t('inv2.openPriceQ'))}
+    {at === 'units' && <fieldset className="card" style={{ marginBlock: 10 }}><legend><b>{t('ret.packs')}</b></legend>
+      <p className="small muted">{t('ret.packsHelp')}</p>
+      {packs.map((x, i) => {
+        const auto = f.open_price ? '' : timesQty(f.sale_price, x.factor)
+        return <div className="packrow" key={i}>
+          <label className="field">{t('inv2.unit')}<select className="input" disabled={!edit} value={x.unit} onChange={(e) => pick(i, e.target.value)}><option value="">—</option>
+            {units.data?.filter((u) => String(u.id) === x.unit || (u.is_active && String(u.id) !== base && !packs.some((y) => y.unit === String(u.id)))).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)}{u.size ? ` (${Number(u.size)})` : ''}</option>)}</select></label>
+          <label className="field">{t('ret.factor')} ({unitName(base)})<input className="input" dir="ltr" inputMode="decimal" required={!!x.unit} disabled={!edit} value={x.factor} onChange={(e) => setPacks(packs.map((y, j) => (j === i ? { ...y, factor: e.target.value } : y)))} /></label>
+          <label className="field"><span className="row" style={{ justifyContent: 'space-between' }}>{t('ret.packPrice')}<span className={`pill ${x.price ? 'warn' : 'good'}`}>{t(x.price ? 'ret.priceTyped' : 'ret.priceAuto')}</span></span>
+            <input className="input" dir="ltr" inputMode="decimal" disabled={!priceEdit} placeholder={auto} value={x.price} onChange={(e) => setPacks(packs.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} /></label>
+          {edit && <button type="button" className="btn ghost sm" aria-label={t('common.remove')} onClick={() => setPacks(packs.filter((_, j) => j !== i))}><Icon name="close" /></button>}
+          {x.price && auto && x.price !== auto && <div className="small muted packnote">{t('ret.autoWouldBe')} <bdi>{formatKWD(auto, lang as 'ar' | 'en')}</bdi>{priceEdit && <> <button type="button" className="btn sm" onClick={() => setPacks(packs.map((y, j) => (j === i ? { ...y, price: '' } : y)))}>{t('ret.useAuto')}</button></>}</div>}
+        </div>})}
+      {edit && <button type="button" className="btn sm" onClick={() => setPacks([...packs, { unit: '', factor: '', price: '' }])}><Icon name="plus" />{t('ret.addPack')}</button>}</fieldset>}
+
+    {at === 'prices' && <>
+    {product && 'avg_cost' in product && product.stocked && <p className="small">{t('ret.avgCost')}: <b className="num">{product.avg_cost == null ? '—' : formatKWD(Number(product.avg_cost).toFixed(3), lang as 'ar' | 'en')}</b></p>}
+    <div className="two">{(!product || 'purchase_price' in product) && text('purchase_price', t('ret.purchasePrice'), { num: true })}{text('min_price', t('ret.minPrice'), { num: true, off: !priceEdit })}</div>
+    <div className="two">{has('wholesale_pricing') && text('wholesale_price', t('ret.wholesale'), { num: true, off: !priceEdit })}{text('max_discount_percent', t('ret.maxDiscount'), { num: true, off: !priceEdit })}</div>
+    {flag('open_price', t('inv2.openPriceQ'))}
+    {has('tax') && <TaxRatePick value={f.tax_category} onChange={(tax_category) => setF({ ...f, tax_category })} />}
+    {product && can('catalog.price.change') && <History id={product.id} />}
+    </>}
+
+    {at === 'stock' && <>
+    {counted && <div className="two">{text('reorder_level', t('ret.reorder'), { num: true })}{text('max_stock', t('ret.maxStock'), { num: true })}</div>}
     {has('serials') && flag('track_serial', t('ret.trackSerial'))}
     {has('batches') && flag('track_batch', t('ret.trackBatch'))}
     {has('expiry') && flag('track_expiry', t('ret.trackExpiry'))}
-    {has('tax') && <TaxRatePick value={f.tax_category} onChange={(tax_category) => setF({ ...f, tax_category })} />}
+    {has('warranty') && text('warranty_months', t('ret.warranty'), { num: true })}
+    {!counted && !['serials', 'batches', 'expiry', 'warranty'].some(has) && <p className="muted">{t('ret.notCounted')}</p>}
+    </>}
+
+    {at === 'more' && <>
+    <div className="two">{text('sku', t('inv2.sku') + ' ' + (product ? '' : t('ret.auto')), { ltr: true })}<label className="field">{t('ret.brand')}<select className="input" disabled={!edit} value={f.brand} onChange={(e) => set('brand', e.target.value)}><option value="">—</option>{brands.data?.map((b) => <option key={b.id} value={b.id}>{nameOf(b, lang)}</option>)}</select></label></div>
     <label className="field">{t('ret.restricted')}<select className="input" disabled={!edit} value={f.restricted} onChange={(e) => set('restricted', e.target.value)}><option value="">{t('ret.restrictedNone')}</option>
       {['tobacco', 'energy'].map((g) => <option key={g} value={g}>{t(`goods.${g}`)}</option>)}</select></label>
-    {has('warranty') && text('warranty_months', t('ret.warranty'), { num: true })}
+    {flag('is_favorite', t('till.favorite'))}
     {product && flag('is_active', t('common.active'))}
-    <ErrorText error={error} />
     {product && edit && <ImageRow product={product} onDone={refresh} />}
-    {product?.type === 'variable' && <Variants product={product} edit={edit} onDone={refresh} />}
-    {product && can('catalog.price.change') && <History id={product.id} />}
+    </>}
+
+    {at === 'variants' && product && <Variants product={product} edit={edit} onDone={refresh} />}
+    <ErrorText error={error} />
   </Dialog>
 }
 
@@ -427,7 +454,7 @@ function Lists({ edit }: { edit: boolean }) {
   return <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0,1fr)' }}>
     <SmallList path="categories" qk="r-cats" title={t('ret.categories')} edit={edit} fields={[ar, en, { key: 'parent', label: t('ret.parent'), kind: 'parent' }]} />
     <SmallList path="brands" qk="r-brands" title={t('ret.brands')} edit={edit} fields={[ar, en, { key: 'manufacturer', label: t('ret.manufacturer'), show: true }]} />
-    <SmallList path="units" qk="r-units" title={t('ret.units')} edit={edit} standard fields={[{ key: 'code', label: t('ret.code'), req: true, show: true }, ar, en, { key: 'decimals', label: t('ret.decimals'), kind: 'num', show: true }]} />
+    <SmallList path="units" qk="r-units" title={t('ret.units')} edit={edit} standard fields={[{ key: 'code', label: t('ret.code'), req: true, show: true }, ar, en, { key: 'size', label: t('ret.unitSize'), kind: 'opt', show: true }, { key: 'decimals', label: t('ret.decimals'), kind: 'num', show: true }]} help={t('ret.unitSizeHelp')} />
     {has('customer_groups') && can('customers.view') && <SmallList path="customer-groups" qk="r-groups" title={t('ret.groups')} edit={can('customers.manage')} fields={[ar, en, ...(has('wholesale_pricing') ? [{ key: 'wholesale', label: t('ret.groupWholesale'), kind: 'bool', show: true } as Field] : []), ...(has('credit_limits') && can('customers.credit') ? [{ key: 'credit_limit', label: t('crm.limit'), kind: 'opt', show: true }, { key: 'payment_days', label: t('crm.days'), kind: 'opt', show: true }] as Field[] : [])]} />}
     {has('weighed_products') && <SmallList path="scale-formats" qk="r-scales" title={t('ret.scales')} help={t('ret.scalesHelp')} edit={edit} fields={[{ key: 'prefix', label: t('ret.prefix'), req: true, show: true }, { key: 'item_digits', label: t('ret.itemDigits'), kind: 'num', show: true },
       { key: 'holds', label: t('ret.holds'), kind: 'holds', show: true }, { key: 'value_digits', label: t('ret.valueDigits'), kind: 'num', show: true }, { key: 'value_decimals', label: t('ret.valueDecimals'), kind: 'num', show: true }]} />}
@@ -442,7 +469,7 @@ function SmallList({ path, qk, title, help, fields, edit, standard }: { path: st
   const { save, busy, error, reset } = useSave<unknown>([[qk]], () => setF(null))
   const DEF: Record<string, unknown> = path === 'scale-formats' ? { prefix: '20', item_digits: 5, holds: 'weight', value_digits: 5, value_decimals: 3 } : path === 'units' ? { decimals: 0 } : {}
   const rows = path === 'categories' ? catTree((q.data ?? []) as unknown as RCategory[]) as unknown as (Row & { depth: number })[] : (q.data ?? []) as (Row & { depth?: number })[]
-  const cell = (r: Row, x: Field) => (x.kind === 'bool' ? (r[x.key] ? t('common.yes') : '—') : x.kind === 'holds' ? t(`ret.holdsKind.${r[x.key]}`) : x.kind === 'opt' ? String(r[x.key] ?? '—') : String(r[x.key] || (r[x.key] === 0 ? 0 : '—')))
+  const cell = (r: Row, x: Field) => (x.kind === 'bool' ? (r[x.key] ? t('common.yes') : '—') : x.kind === 'holds' ? t(`ret.holdsKind.${r[x.key]}`) : x.key === 'size' ? (r.size == null ? '—' : String(Number(r.size))) : x.kind === 'opt' ? String(r[x.key] ?? '—') : String(r[x.key] || (r[x.key] === 0 ? 0 : '—')))
   const shown = fields.filter((x) => x.show)
   return <section className="card"><div className="head"><div><h2>{title}</h2>{help && <div className="small muted">{help}</div>}</div>{edit && <div className="row">
     {standard && <button className="btn sm" disabled={busy} onClick={() => save({ path: '/retail/units/standard' })}>{t('ret.standardUnits')}</button>}

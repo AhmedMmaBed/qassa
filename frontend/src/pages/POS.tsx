@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { api, type Appointment, type CashSession, type Category, type Customer, type Invoice, type PackagePlan, type Product, type Quote, type Wallet } from '../api/client'
+import { api, ApiError, type Appointment, type CashSession, type Category, type Customer, type Invoice, type PackagePlan, type Product, type Quote, type Wallet } from '../api/client'
 import { useAuth } from '../auth'
 import { OfflineSetup } from '../offline/OfflineSetup'
 import { useBranch } from '../branch'
@@ -11,12 +11,16 @@ import { overCashLimit } from '../cashLimit'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
-import { formatKWD, fromFils, toFils } from '../money'
+import { formatKWD, fromFils, toFils, safeFils } from '../money'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
 import { usePayMethods } from '../payMethods'
 import { useRegister } from '../register'
+import { useHardware } from '../hardware/hardware'
+import { useAutoPrint } from '../till/autoPrint'
+import { QuickCash } from '../till/QuickCash'
+import { cartKey, dropCart, loadCart, storeCart, withoutCustomer } from '../till/salonCart'
 
 type Kind = 'service' | 'product' | 'package'
 type CartLine = { key: string; kind: Kind; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null; unit_price?: string }
@@ -40,7 +44,7 @@ function useDebounced<T>(value: T, ms = 300) {
 export default function POS() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
-  const { can, membership } = useAuth()
+  const { can, membership, me } = useAuth()
   // Tablet / iPad mode (reference assets/css/tablet.css): full-screen, touch-sized till; remembered on the device.
   const [tablet, setTabletState] = useState(() => { try { return localStorage.getItem('qassa.tablet') === '1' } catch { return false } })
   const setTablet = (on: boolean) => { setTabletState(on); try { localStorage.setItem('qassa.tablet', on ? '1' : '0') } catch { /* private mode */ } }
@@ -85,7 +89,7 @@ export default function POS() {
   const [split, setSplit] = useState({ cash: '', card: '' })
   const [ref, setRef] = useState('')
   const [paidNow, setPaidNow] = useState('')
-  const [key, setKey] = useState(() => crypto.randomUUID())
+  const [key, setKey] = useState<string>(() => crypto.randomUUID())
   const [receipt, setReceipt] = useState<Invoice | null>(null)
   const kidName = customer?.beneficiaries.find((b) => b.id === beneficiary && b.relation !== 'self')?.full_name ?? ''
   // Reference quick fields: child's name + guardian's mobile. Reuses the guardian if the number exists, adds the child if new.
@@ -116,6 +120,34 @@ export default function POS() {
     if (a.customer) api<Customer>(`/customers/${a.customer}`).then((c) => { setCustomer(c); setBeneficiary(a.beneficiary) }).catch(() => undefined)
     nav('.', { replace: true, state: null })
   }, [loc.state, nav])
+
+  // ---- the invoice being prepared survives a reload or a closed page (a switch in the till settings)
+  const keep = !!salonSet?.till_keep_cart
+  const place = cartKey(membership?.tenant_id, branch?.id, me?.id)
+  const [kept, setKept] = useState('')                                  // the place this cart belongs to; nothing is written before it was read
+  const [fromBooking, setFromBooking] = useState(() => !!(loc.state as { appointment?: Appointment } | null)?.appointment)
+  useEffect(() => {
+    if (!keep || !branch || kept === place) return
+    if (kept) { reset(); setKept(''); return }                          // another branch: its own cart
+    if (fromBooking) { setFromBooking(false); setKept(place); return }  // the booking just opened comes first
+    const c = loadCart(place)
+    if (!c) { setKept(place); return }
+    let live = true
+    const gone = (e: unknown) => { if (e instanceof ApiError && [403, 404].includes(e.status)) return null; throw e }
+    Promise.all([c.appointment ? api<Appointment>(`/booking/appointments/${c.appointment}`).catch(gone) : null, c.customer ? api<Customer>(`/customers/${c.customer}`).catch(gone) : null]).then(([a, cust]) => {
+      if (!live) return
+      setKept(place)
+      // a booking paid or cancelled meanwhile must not be paid again as an ordinary sale
+      if (c.appointment && (!a || a.invoice_id || ['invoiced', 'cancelled', 'no_show'].includes(a.status))) { dropCart(place); toast(t('pos.cartBookingDone')); return }
+      const x = cust ? c : withoutCustomer(c)
+      setLines((now) => [...x.lines, ...now]); setKey(x.key); setAppointment(a); setCustomer(cust); setBeneficiary(cust?.beneficiaries.some((b) => b.id === x.beneficiary) ? x.beneficiary : null)
+      setCoupon(x.coupon); setPoints(x.points); setTip(x.tip); setTipStaff(x.tipStaff); setInvStaff(x.invStaff); toast(t('pos.cartBack'))
+    }).catch(() => undefined)                                           // no connection: it stays on the device for the next time
+    return () => { live = false }
+  }, [keep, branch, place, kept])   // eslint-disable-line react-hooks/exhaustive-deps -- read once for each place
+  useEffect(() => {
+    if (keep && kept === place) storeCart(place, { key, lines, customer: customer?.id ?? null, beneficiary, appointment: appointment?.id ?? null, coupon, points, tip, tipStaff, invStaff })
+  }, [keep, kept, place, key, lines, customer, beneficiary, appointment, coupon, points, tip, tipStaff, invStaff])
 
   const payload = (l: CartLine) => ({
     [l.kind === 'service' ? 'service_id' : l.kind === 'product' ? 'product_id' : 'package_plan_id']: l.id,
@@ -173,6 +205,8 @@ export default function POS() {
   const { save, busy, error } = useSave<Invoice>([['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
     setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset()
   })
+  const printer = useHardware().receipt
+  const finished = useAutoPrint(salonSet?.till_auto_print ? printer : null)
   const checkout = () => save({ path: '/pos/checkout', idempotencyKey: key, body: {
     ...cartBody, appointment_id: appointment?.id ?? null, beneficiary_id: beneficiary, expected_total: quote.data!.total,
     tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: payments() } })
@@ -310,6 +344,7 @@ export default function POS() {
           </div>}
           {total > 0n && mode === 'cash' && <>
             <label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
+            {salonSet?.till_quick_cash && <QuickCash due={total} value={tendered ? safeFils(tendered) : null} onPick={setTendered} />}
             {change !== null && <div className="tot"><span className="muted">{t('pos.change')}</span><b className="money">{change >= 0n ? formatKWD(fromFils(change), lang) : '—'}</b></div>}
           </>}
           {mode === 'split' && <div className="two">
@@ -325,15 +360,14 @@ export default function POS() {
           {noCash && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
           {!splitOk && <div className="notice bad">{t('pos.splitMismatch')}</div>}
           <ErrorText error={error} />
+          {keep && error instanceof ApiError && error.code === 'idempotency_key_mismatch' && <div className="notice">{t('pos.cartPaidBefore')}</div>}
           <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) || !splitOk || noCash || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
             onClick={checkout}>{busy ? t('common.loading') : t('pos.checkout')}</button>
         </div>
       </div>
-      {receipt && <Receipt invoice={receipt} onClose={() => setReceipt(null)} />}
+      {receipt && <Receipt invoice={receipt} onOpen={() => finished(receipt)} onClose={() => setReceipt(null)} />}
     </div>
   )
 }
 
-export function safeFils(v: string) {
-  try { return toFils(v) } catch { return 0n }
-}
+export { safeFils }

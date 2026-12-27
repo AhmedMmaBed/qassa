@@ -1,4 +1,5 @@
-"""Everything that happened to one product, newest first: sales and returns, purchases, corrections, transfers and stocktakes.
+"""Everything that happened to one product, newest first: sales and returns, purchases, corrections, transfers, stocktakes, and what
+changed its cost (freight, a dearer bill, a write-down) or its price without a piece moving.
 Read only. The stock moves are the source; a stocktake is told from its own line, so one that found no difference shows too,
 and goods without stock (a service item, a bundle) are told from the invoices."""
 from collections import defaultdict
@@ -7,14 +8,16 @@ from decimal import Decimal
 from django.db.models import CharField, F, Max, Q, Sum, Value
 
 from apps.core.money import qty_text
-from apps.inventory.models import GoodsReceipt, Product, StockCountLine, StockMove, StockTransfer, SupplierReturn
+from apps.inventory.models import (GoodsReceipt, PriceChange, Product, StockCountLine, StockLevel, StockMove, StockTransfer, StockValueChange,
+                                   SupplierReturn)
+from apps.inventory.services import stock
 
 ZERO = Decimal("0")
 K = StockMove.Kind
 SALES = (K.SALE, K.RETURN)
 FIXES = (K.ADJUST, K.DAMAGE, K.EXPIRY, K.CONSUME)
 OPENING = Q(source_type="inventory.opening")
-GROUPS = ("all", "sales", "purchases", "adjustments", "transfers", "counts")
+GROUPS = ("all", "sales", "purchases", "adjustments", "transfers", "counts", "costs")
 BACK = 20       # rows read before a page to find those of the same instant (the batches of one stocktake)
 
 
@@ -26,11 +29,13 @@ class History:
 
         def scope(at, branch, place, goods):
             q = Q(**{f"{goods}__in": ids})
-            if branches is not None:
+            if branch is None:                  # the company's own, like a price
+                pass
+            elif branches is not None:
                 q &= Q(**{f"{branch}__in": branches})
             if places is not None and place:
                 q &= Q(**{f"{place}__in": places - {0}}) | (Q(**{f"{place}__isnull": True}) if 0 in places else Q(pk__in=[]))
-            elif places is not None and 0 not in places:
+            elif places is not None and branch and 0 not in places:
                 q &= Q(pk__in=[])               # sales leave from the shop floor
             when = Q()
             if start:
@@ -42,6 +47,11 @@ class History:
         q, when = scope("created_at", "branch_id", "warehouse", "product_id")
         self.every_move = StockMove.objects.filter(q).order_by()
         self.moves = self.every_move.filter(when)
+        self.every_worth = StockValueChange.objects.filter(q).order_by()
+        self.worth = self.every_worth.filter(when)
+        self.levels = StockLevel.objects.filter(q)
+        q, when = scope("changed_at", None, None, "product_id")
+        self.priced = PriceChange.objects.filter(q, when).order_by()
         q, when = scope("count__closed_at", "count__branch_id", "count__warehouse", "product_id")
         self.counts = StockCountLine.objects.filter(q, when, count__status="approved", adjusted__isnull=False).order_by()
         q, when = scope("invoice__issued_at", "invoice__branch_id", None, "product_id")
@@ -49,8 +59,8 @@ class History:
         q, when = scope("credit_note__issued_at", "credit_note__invoice__branch_id", None, "invoice_line__product_id")
         self.back = CreditNoteLine.objects.filter(q, when).order_by()
 
-    def keys(self, group):
-        """(source, id, when) of every row of a group, newest first."""
+    def keys(self, group, cost=False, prices=False):
+        """(source, id, when) of every row of a group the reader may see, newest first."""
         def rows(src, qs, at):
             return qs.annotate(src=Value(src, output_field=CharField()), at=F(at)).values_list("src", "id", "at")
         parts, not_count = [], ~Q(source_type="inventory.count")
@@ -66,12 +76,15 @@ class History:
                 parts.append(rows("back", self.back, "credit_note__issued_at"))
             else:       # money given back while the goods did not return to the shelf: no stock move tells of it
                 parts.append(rows("back", self.back.filter(restock_qty=0), "credit_note__issued_at"))
+        if group in ("all", "costs"):
+            parts.append(rows("worth", self.worth if cost else self.worth.filter(pk__in=[]), "created_at"))
+            parts.append(rows("price", self.priced if prices else self.priced.filter(pk__in=[]), "changed_at"))
         return parts[0].union(*parts[1:], all=True).order_by("-at", "-src", "-id")
 
-    def page(self, group, first, size, *, invoices, purchases, cost):
+    def page(self, group, first, size, *, invoices, purchases, cost, prices):
         """rows of a page and the number of all. invoices / purchases / cost: whether the reader may see sales documents and
-        prices, purchase documents, and what goods cost."""
-        keys = self.keys(group)
+        prices, purchase documents, what goods cost, and changes of price."""
+        keys = self.keys(group, cost, prices)
         skip = max(0, first - BACK)
         got = list(keys[skip:first + size])
         before, got = got[:first - skip], got[first - skip:]
@@ -85,9 +98,12 @@ class History:
         found |= {("back", x.id): x for x in self.back.filter(id__in=by["back"])
                   .select_related("invoice_line__product", "invoice_line__invoice__branch", "credit_note__issued_by")}
 
+        found |= {("worth", x.id): x for x in self.worth.filter(id__in=by["worth"]).select_related("product", "branch", "warehouse", "created_by")}
+        found |= {("price", x.id): x for x in self.priced.filter(id__in=by["price"]).select_related("product", "changed_by")}
+
         def change(src, x):
             return x.qty if src == "move" else x.adjusted if src == "count" else ZERO
-        left = None
+        left = value = None
         if group == "all" and self.stocked and got:      # what was there after each row: walk back from the newest one of the page
             left = self.every_move.filter(created_at__lte=got[0][2]).aggregate(s=Sum("qty"))["s"] or ZERO
             left -= sum((change(s, found[s, pk]) for s, pk, at in before if at == got[0][2]), ZERO)
@@ -95,12 +111,28 @@ class History:
         if cost and by["count"]:
             for m in StockMove.objects.filter(source_type="inventory.count", source_id__in={str(found["count", x].count_id) for x in by["count"]}).order_by("id"):
                 booked[m.source_id, m.product_id, m.qty].append(m.value)
+
+        def worth(src, x):
+            if src == "count":
+                same = booked[str(x.count_id), x.product_id, x.adjusted]
+                return same[0] if same else ZERO
+            return x.value if src == "move" else x.amount if src == "worth" else ZERO
+        if left is not None and cost:       # and what it was worth: value ÷ quantity is the average cost
+            value = sum((qs.filter(created_at__lte=got[0][2]).aggregate(s=Sum(f))["s"] or ZERO for qs, f in ((self.every_move, "value"), (self.every_worth, "amount"))), ZERO)
+            for s, pk, at in before:
+                if at == got[0][2]:
+                    value -= worth(s, found[s, pk])
+                if s == "count":
+                    _next(booked, found[s, pk])
         docs = _documents([found["move", pk] for s, pk, _ in got if s == "move"])
         out = []
         for src, pk, at in got:
             x = found[src, pk]
             row = {"id": f"{src}-{pk}", "at": at, "document": "", "invoice_id": None, "party": "", "reason": "", "amount": None,
-                   "batch": "", "counted": None, "expected": None, "after": None if left is None else qty_text(left)}
+                   "batch": "", "counted": None, "expected": None, "after": None if left is None else qty_text(left),
+                   "avg_after": str((value / left).quantize(stock.COST_Q)) if value is not None and left > 0 else None, "field": "", "old": None, "new": None}
+            if value is not None:
+                value -= worth(src, x)
             if left is not None:
                 left -= change(src, x)
             if src == "move":
@@ -110,9 +142,14 @@ class History:
                 c = x.count
                 row |= {"type": "count", "qty": qty_text(x.adjusted), "document": c.number, "batch": x.batch.number if x.batch_id else "",
                         "counted": qty_text(x.counted) if x.counted is not None else None, "expected": qty_text(x.expected) if x.expected is not None else None}
-                worth = booked[str(c.id), x.product_id, x.adjusted]
-                row["amount"] = str(worth.pop(0)) if worth else None
+                row["amount"] = _next(booked, x)
                 goods, branch, place, who = x.product, c.branch, c.warehouse, c.closed_by
+            elif src == "worth":
+                row |= {"type": f"cost_{x.kind}", "qty": "0", "reason": x.reason, "amount": str(x.amount)}
+                goods, branch, place, who = x.product, x.branch, x.warehouse, x.created_by
+            elif src == "price":
+                row |= {"type": "price", "qty": "0", "field": x.field, "old": str(x.old) if x.old is not None else None, "new": str(x.new) if x.new is not None else None}
+                goods, branch, place, who = x.product, None, None, x.changed_by
             else:
                 line = x if src == "sold" else x.invoice_line
                 doc = line.invoice if src == "sold" else x.credit_note
@@ -121,10 +158,21 @@ class History:
                 if invoices:
                     row |= {"document": doc.number, "invoice_id": line.invoice_id, "amount": str(line.line_total if src == "sold" else -x.amount)}
                 goods, branch, place, who = line.product, line.invoice.branch, None, doc.issued_by
-            row |= {"product_id": goods.id, "name_ar": goods.name_ar, "name_en": goods.name_en, "branch_id": branch.id, "branch_name": branch.name_ar,
-                    "branch_name_en": branch.name_en, "place": place.name if place else "", "by": (who.full_name or who.email) if who else ""}
+            row |= {"product_id": goods.id, "name_ar": goods.name_ar, "name_en": goods.name_en, "branch_id": branch.id if branch else None,
+                    "branch_name": branch.name_ar if branch else "", "branch_name_en": branch.name_en if branch else "", "place": place.name if place else "", "by": (who.full_name or who.email) if who else ""}
             out.append(row)
         return out, keys.count()
+
+    def costs(self) -> dict | None:
+        """What a piece costs now, over all the places the reader sees and in each of them."""
+        if not self.stocked:
+            return None
+        every = list(self.levels.select_related("product", "branch", "warehouse").order_by("product_id", "branch_id", F("warehouse_id").asc(nulls_first=True)))
+        rows, avg = [x for x in every if x.qty > 0], stock.average(every)
+        return {"average": str(avg) if avg is not None else None, "value": str(sum((x.value for x in rows), ZERO)),
+                "places": [{"product_id": x.product_id, "name_ar": x.product.name_ar, "name_en": x.product.name_en, "branch_id": x.branch_id, "branch_name": x.branch.name_ar,
+                            "branch_name_en": x.branch.name_en, "place": x.warehouse.name if x.warehouse_id else "", "qty": qty_text(x.qty), "average": str(x.avg_cost),
+                            "value": str(x.value)} for x in rows]}
 
     def totals(self) -> dict:
         """The same period in a few numbers. Sold is after returns, bought is after what went back to the supplier."""
@@ -142,6 +190,12 @@ class History:
         return {"sold": qty_text(sold), "last_sale": last_sale, "bought": qty_text(m["bought"] or ZERO), "last_purchase": m["last_purchase"],
                 "adjusted": qty_text(m["adjusted"] or ZERO), "count_difference": qty_text(c["diff"] or ZERO), "last_count": c["last"],
                 "on_hand": qty_text(on_hand) if self.stocked else None}
+
+
+def _next(booked, x):
+    """The booked value of a stocktake line. Lines alike take one each."""
+    rows = booked[str(x.count_id), x.product_id, x.adjusted]
+    return str(rows.pop(0)) if rows else None
 
 
 def _documents(moves) -> dict:

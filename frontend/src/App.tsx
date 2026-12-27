@@ -22,6 +22,7 @@ import GiftCards from './crm/GiftCards'
 import OfflinePOS from './pages/OfflinePOS'
 import CustomerDisplay from './display/CustomerDisplay'
 import Devices from './hardware/Devices'
+import TillSettings from './till/TillSettings'
 import HardwareHost from './hardware/HardwareHost'
 import Labels from './hardware/Labels'
 import OfflineReceipts from './pages/OfflineReceipts'
@@ -291,6 +292,7 @@ function TenantApp() {
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
+    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
     { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
@@ -362,7 +364,7 @@ function TenantApp() {
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
     // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
-    ...(canCo ? [[t('nav.g.system'), system.filter((x) => x.path === '/devices')] as [string, NavItem[]]] : [
+    ...(canCo ? [[t('nav.g.system'), system.filter((x) => ['/devices', '/till-settings'].includes(x.path))] as [string, NavItem[]]] : [
       [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses' && x.path !== '/treasury')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],
@@ -395,6 +397,7 @@ function TenantApp() {
     <Route path="/products" element={<Products />} />
     <Route path="/products/:id" element={<ProductView />} />
     <Route path="/devices" element={<Devices />} />
+    <Route path="/till-settings" element={can('org.manage') ? <TillSettings /> : <Navigate to="/" replace />} />
     <Route path="/labels" element={<Labels />} />
     <Route path="/stock" element={<Stock />} />
     <Route path="/purchasing" element={<Purchasing />} />

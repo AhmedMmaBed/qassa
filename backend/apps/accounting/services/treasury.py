@@ -16,7 +16,7 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import money
-from apps.pos.models import CashMovement, CashSession, Register
+from apps.pos.models import CashMovement, CashSession, LateCash, Register
 from apps.tenancy.context import get_register
 from apps.tenancy.models import Branch, LegalEntity, SalonSettings
 
@@ -95,7 +95,8 @@ def drawer_holds(branch_id, register_id=None) -> Decimal:
 
 
 def drawer_in_books(branch_id) -> Decimal:
-    """All the branch's drawers together, as the ledger should have them: less the differences still waiting for approval
+    """All the branch's drawers together, as the ledger should have them: less the differences still waiting for approval,
+    plus late offline cash still waiting,
     and the moves recorded before the treasury (pos.CashMovement), which have no entry."""
     s = CashSession.objects.filter(branch_id=branch_id)
     if not s.exists():
@@ -103,7 +104,9 @@ def drawer_in_books(branch_id) -> Decimal:
     waiting = ((s.filter(variance_status="pending").aggregate(s=Sum("variance"))["s"] or ZERO)
                + (s.filter(opening_status="pending").aggregate(s=Sum("opening_variance"))["s"] or ZERO))
     old = {k: CashMovement.objects.filter(session__branch_id=branch_id, kind=k).aggregate(s=Sum("amount"))["s"] or ZERO for k in ("add", "drop")}
-    return sum((drawer_holds(branch_id, r) for r in drawers(branch_id)), ZERO) - waiting - old["add"] + old["drop"]
+    # posted with its sale, not yet taken off the drawer that was counted before it arrived
+    late = LateCash.objects.filter(session__branch_id=branch_id, status="pending").aggregate(s=Sum("amount"))["s"] or ZERO
+    return sum((drawer_holds(branch_id, r) for r in drawers(branch_id)), ZERO) - waiting + late - old["add"] + old["drop"]
 
 
 def balance(entity_id, kind: str, branch_id=None) -> Decimal:

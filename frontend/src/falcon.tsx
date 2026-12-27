@@ -21,7 +21,7 @@ export type Pose = keyof typeof POSES
 /** A page without a picture of its own takes its module's. */
 const OF_PAGE: Record<string, Pose> = {
   '/home': 'face', '/company': 'face', '/pos': 'till', '/invoices': 'success', '/products': 'grocery', '/customers': 'support', '/gift-cards': 'retail', '/feedback': 'success',
-  '/offline-receipts': 'warning', '/devices': 'till', '/whatsapp': 'support', '/support': 'support', '/subscription': 'success', '/online-payments': 'till',
+  '/offline-receipts': 'warning', '/devices': 'till', '/till-settings': 'till', '/whatsapp': 'support', '/support': 'support', '/subscription': 'success', '/online-payments': 'till',
 }
 const OF_MODULE: Record<string, Pose> = { sales: 'till', stock: 'stock', buying: 'retail', customers: 'loyalty', staff: 'support', books: 'reports', reports: 'reports', setup: 'face' }
 export const poseOf = (path: string, module?: string): Pose => OF_PAGE[path] ?? OF_MODULE[module ?? ''] ?? 'face'

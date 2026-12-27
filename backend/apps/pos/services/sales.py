@@ -20,7 +20,7 @@ from apps.core.services.infra import lock_number, next_number
 from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
 from apps.finance.services import tax as sales_tax
-from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment, Register
+from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, LateCash, Payment, Register
 from apps.pos.services import gift_cards, ledger, quotations, receivables, store_credit
 from apps.staff.models import StaffMember
 from apps.tenancy.context import get_register
@@ -154,6 +154,13 @@ def session_at(branch_id, at, register_id=None) -> CashSession | None:
             .filter(Q(closed_at__isnull=True) | Q(closed_at__gt=at)).order_by("-opened_at").first())
 
 
+def _offline_drawer(branch_id, offline) -> CashSession | None:
+    """The drawer an offline cash sale went into, locked so that it is not closed meanwhile without counting this sale."""
+    from apps.pos.services.late_cash import last_closed_before
+    found = session_at(branch_id, offline.at, offline.register_id) or last_closed_before(branch_id, offline.at, offline.register_id)
+    return CashSession.objects.select_for_update(no_key=True).get(id=found.id) if found else None
+
+
 def drawer_movements(session: CashSession) -> dict:
     """What entered (+) and left (-) the drawer during the shift, by kind. Each movement is in one kind only."""
     from apps.accounting.services.finance import drawer_expenses
@@ -162,7 +169,9 @@ def drawer_movements(session: CashSession) -> dict:
     def total(qs):
         return money(qs.aggregate(s=Sum("amount"))["s"] or ZERO)
     cash = session.payments.filter(method="cash")
-    return {"received": total(cash.filter(direction="in")), "refunded": -total(cash.filter(direction="out")),
+    # an offline sale received after the count is not part of what was expected: the shift report shows it apart
+    late = LateCash.objects.filter(session=session).values("sale__invoice_id")
+    return {"received": total(cash.filter(direction="in").exclude(invoice_id__in=late)), "refunded": -total(cash.filter(direction="out")),
             "tips": -total(session.tip_payouts.filter(method="cash")), "suppliers": total(session.supplier_refunds) - total(session.supplier_payments),
             "expenses": -money(drawer_expenses(session)),
             "moved_in": total(session.transfers_in.filter(status__in=POSTED)) + total(session.movements.filter(kind="add")),
@@ -304,7 +313,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
             raise DomainError(code="payment_reference_required", details={"method": p.method})
         session = None
         if p.method == "cash":
-            session = session_at(session_needed_branch, offline.at, offline.register_id) if offline else open_session_for(session_needed_branch)
+            session = _offline_drawer(session_needed_branch, offline) if offline else open_session_for(session_needed_branch)
             if session is None:
                 raise DomainError(code="no_open_session", message="Open the cash drawer first")
             if offline and session.status != CashSession.Status.OPEN:
@@ -871,8 +880,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             from apps.loyalty.services import engine as rewards
             rewards.reverse_for_return(inv, cn, user=user)
         if refund is not None and money(refund.amount) > 0:
-            state = invoice_state(inv)
-            owed_back = money(state["paid"] - (inv.total + inv.tip - state["credited"]))
+            owed_back = owed_to_customer(inv)
             amount = money(refund.amount)
             if amount > owed_back:
                 raise DomainError(code="refund_exceeds_paid", details={"max": str(max(owed_back, ZERO))})
@@ -881,6 +889,29 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             _give_back(inv, cn, refund.method, amount, user=user, branch_id=inv.branch_id, reference=refund.reference.strip())
         audit("pos.credit_note.issued", tenant_id=inv.tenant_id, actor=user, obj=cn, reason=reason,
               data={"invoice": inv.number, "total": str(cn.total), "refund": str(refund.amount) if refund else "0"})
+    return cn
+
+
+def owed_to_customer(inv: Invoice) -> Decimal:
+    """What returns left with the salon and nobody has given back yet. Money already on its way back online is not free to give again."""
+    from apps.payments.models import OnlineRefund
+    on_its_way = OnlineRefund.objects.filter(online_payment__invoice=inv, status__in=["requested", "pending"]).aggregate(s=Sum("amount"))["s"] or ZERO
+    return money(-invoice_state(inv)["balance"] - on_its_way)
+
+
+def give_back(inv: Invoice, *, method: str, amount, user) -> CreditNote:
+    """Give the customer what an earlier return left owed, for example a refund nobody wrote down. Cash leaves the drawer that is open now."""
+    amount = money(amount)
+    if amount <= 0:
+        raise DomainError(code="payment_empty")
+    with transaction.atomic():
+        inv = Invoice.objects.select_for_update().get(id=inv.id)
+        cn, owed = inv.credit_notes.order_by("-id").first(), owed_to_customer(inv)
+        if cn is None or amount > owed:
+            raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed, ZERO))})
+        _give_back(inv, cn, method, amount, user=user, branch_id=inv.branch_id)
+        audit("pos.credit_note.refunded", tenant_id=inv.tenant_id, actor=user, obj=cn,
+              data={"invoice": inv.number, "method": method, "refund": str(amount)})
     return cn
 
 

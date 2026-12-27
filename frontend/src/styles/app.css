@@ -155,6 +155,7 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 .mtabs>span.on{background:var(--brand-soft);border-color:var(--brand-700);color:var(--brand-700)}
 .mtabs button{display:flex;align-items:center;gap:8px;border:0;background:none;color:inherit;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;min-height:38px;padding:0 12px}
 .mtabs .on button{font-weight:700}.mtabs .x{padding:0 10px}.mtabs .x .icon{width:14px;height:14px}
+.mtabs{flex:none}   /* a long page must not squeeze the row */
 @media print{.mtabs{display:none}}
 body.tablet .mbar,body.tablet .mtabs{display:none}
 @media (max-width:820px){
@@ -180,3 +181,6 @@ body.tablet .mbar,body.tablet .mtabs{display:none}
 @keyframes enter-open{from{clip-path:circle(120% at 50% 45%)}to{clip-path:circle(0 at 50% 45%)}}
 @media (max-width:820px){.kuw1 img{height:20px}.mods .mname{font-size:14px}.enter-in{zoom:.72}}
 @media print{.enter{display:none}}
+/* a packing of a product: unit, count and price side by side, under each other on a phone */
+.packrow{display:grid;grid-template-columns:1.2fr 1fr 1.2fr auto;gap:8px;align-items:end;margin-bottom:8px}.packrow .field{margin:0}.packrow .packnote{grid-column:1/-1}
+@media (max-width:640px){.packrow{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}}

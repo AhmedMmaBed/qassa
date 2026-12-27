@@ -11,6 +11,19 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The site and five new blog articles, in Arabic and English, cover the safe and bank deposits, a manager's approval at the till, supplier statements and clearance, a product's history and stamp cards. The blog now speaks to shops as well as salons.
 - The POS page shows a till, its drawer and a safe as a short film in steps: take the payment, then move the cash to the safe, with the expected cash changing beside it. It loads only when the visitor comes near it; without JavaScript or with reduced motion it is pictures. Source: `design/cash-drawer`.
 
+### Fixed — refund of a return on the website
+- The refund is filled in by itself with what the customer is owed for the return. An empty amount is no longer accepted silently: the employee enters it or chooses "No refund now".
+- A refund that was not recorded can be recorded later from the invoice ("Refund the customer"), never above what is owed and never while the same money is on its way back online. Cash leaves the drawer open at that moment, so that the count matches.
+- An invoice that owes the customer says so, and no longer offers to collect.
+### Fixed — offline cash sales that arrive after the drawer was counted (docs/accounting/OFFLINE_RECONCILIATION.md)
+- The same money is no longer in the drawer twice. A sale that certainly belongs to the shift uses up its overage by itself; any other waits on the offline receipts screen for a second person, and the month does not close until then.
+- The shift report shows the receipts that arrived after the count and what is left of the difference. The count and the shift are never changed.
+- A cash sale made without internet just after another till closed the drawer can now be posted.
+### Added — till settings: every addition to the till has its own switch, off until the owner turns it on
+- Salons: the invoice being prepared comes back after a reload or a closed page. Kept on the device for 12 hours, for that person and branch, without names or phones. If the sale had gone through and only its answer was lost, paying again gives the same invoice.
+- Salons: the receipt prints and the drawer opens by themselves, as the printer's settings say.
+- Both tills: buttons for the exact amount and the notes that cover it.
+- Shops: up to three products often bought with the last one added, in stock and never restricted goods.
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.
@@ -18,6 +31,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Plans of their own for shops (Shop Basic, Pro, Chains), added with `manage.py shop_plans`; the console, set-up wizard, subscription screen and pricing page keep them apart from the salons' plans.
 - The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
+- The product form is in parts (basics, units, prices, stock, more) with what every product needs first. A unit has a usual count, such as 12 for a carton: it is filled in when a product gets the unit, and the price follows the piece price until one is typed. A typed price is never overwritten.
+- A product's page shows its average cost over all places and in each, the average after every movement, and what changed its cost or price without goods moving. Costs are only for people who may see them.
 - Supplier accounts: every supplier's balance and statement (goods received, payments, returns), and a clearance to print and sign once nothing is left, or a balance confirmation until then.
 - Shops: the pages are gathered in eight sections with a search, and the side menu shows only the section you are in. KUW1's logo is at the top, and its falcon brings each page in with a short animation (none for those who ask their device for less motion). Salons keep their menu.
 - Shops: the pages a person opens stay open side by side under the top bar, up to ten. Each comes back with what was typed, filtered and scrolled. The till saves its own cart as before. A shop opens on its main branch, not the first by code.

@@ -78,6 +78,10 @@ class SalonSettingsSerializer(serializers.Serializer):
     show_payments_on_receipt = serializers.BooleanField(required=False)
     staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
     knet_reference = serializers.BooleanField(required=False)
+    till_keep_cart = serializers.BooleanField(required=False)
+    till_quick_cash = serializers.BooleanField(required=False)
+    till_auto_print = serializers.BooleanField(required=False)
+    till_together = serializers.BooleanField(required=False)
     transfer_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
     phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)
     cash_limit = serializers.SerializerMethodField()   # set by the platform for every salon; a shop follows cash_rules of its branch

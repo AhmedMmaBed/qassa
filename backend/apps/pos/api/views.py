@@ -428,8 +428,34 @@ class InvoiceCreditNotesView(TenantAPIView):
         refund = sales.PaymentIn(**v["refund"]) if v.get("refund") else None
         if refund and refund.method == "cash" and not request.membership.has_perm("pos.sell"):
             raise PermissionDenied("Cash refunds need POS access")
-        sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
-                          refund=refund, user=request.user)
+        from contextlib import nullcontext
+        from apps.payments.services.refunds import one_at_a_time
+        with one_at_a_time(inv) if refund else nullcontext():
+            sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
+                              refund=refund, user=request.user)
+        return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
+
+
+class GiveBackIn(serializers.Serializer):
+    method = serializers.ChoiceField(choices=["cash", "store", "gift"])
+    amount = serializers.DecimalField(**AMOUNT, min_value=0)
+
+
+class InvoiceRefundsView(TenantAPIView):
+    """Give back what an earlier return left owed to the customer."""
+    required_permissions = {"POST": "pos.return"}
+
+    @extend_schema(request=GiveBackIn, responses={201: InvoiceOut})
+    @idempotent
+    def post(self, request, pk):
+        from apps.payments.services.refunds import one_at_a_time
+        inv = _invoice(request, pk)
+        s = GiveBackIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        if s.validated_data["method"] == "cash" and not request.membership.has_perm("pos.sell"):
+            raise PermissionDenied("Cash refunds need POS access")
+        with one_at_a_time(inv):
+            sales.give_back(inv, user=request.user, **s.validated_data)
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 
@@ -481,10 +507,21 @@ class SyncIn(serializers.Serializer):
     sales = serializers.ListField(child=serializers.DictField(), max_length=200)
 
 
+def _late_out(x):
+    """Cash that reached the server after its drawer was counted, and what that shift's difference still leaves unexplained."""
+    late = getattr(x, "late_cash", None)
+    if late is None:
+        return None
+    from apps.pos.services.late_cash import overage_left
+    s, left = late.session, overage_left(late.session, but=late)
+    return {"amount": str(late.amount), "status": late.status, "session_id": s.id, "closed_at": s.closed_at, "variance": str(s.variance),
+            "covered": str(min(left, late.amount))}
+
+
 def _sale_out(x):
     return {"id": x.id, "uuid": str(x.uuid), "seq": x.seq, "ref": f"OFF-{x.device_id}-{x.seq}", "status": x.status, "flags": x.flags,
             "error": x.error, "invoice_id": x.invoice_id, "invoice_number": x.invoice.number if x.invoice_id else None,
-            "created_at": x.created_at_client, "total": x.payload.get("total"), "device": x.device.name}
+            "created_at": x.created_at_client, "total": x.payload.get("total"), "device": x.device.name, "late_cash": _late_out(x)}
 
 
 class OfflineSyncView(TenantAPIView):
@@ -526,8 +563,10 @@ class OfflineSalesView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("status", str)], responses=dict)
     def get(self, request):
         from apps.pos.models import OfflineSale
-        qs = OfflineSale.objects.select_related("device", "invoice").order_by("-id")
-        if request.query_params.get("status"):
+        qs = OfflineSale.objects.select_related("device", "invoice", "late_cash__session").order_by("-id")
+        if request.query_params.get("status") == "late_cash":     # cash settled after the count, by itself or by a person
+            qs = qs.filter(late_cash__isnull=False)
+        elif request.query_params.get("status"):
             qs = qs.filter(status=request.query_params["status"])
         allowed = request.membership.branch_ids()
         if allowed is not None:
@@ -551,6 +590,20 @@ class OfflineSaleActionView(TenantAPIView):
         else:
             raise DomainError(code="bad_action")
         return Response(_sale_out(OfflineSale.objects.select_related("device", "invoice").get(id=sale.id)))
+
+
+class OfflineCashView(TenantAPIView):
+    """A second person accepts that this late sale's cash was in, or missing from, the drawer as it was counted."""
+    required_permissions = {"POST": "cash.variance.approve"}
+
+    @extend_schema(operation_id="v1_pos_offline_sale_approve_cash", request=None, responses=dict)
+    def post(self, request, pk):
+        from apps.pos.models import OfflineSale
+        from apps.pos.services import offline
+        sale = get_object_or_404(OfflineSale.objects.select_related("device__branch"), pk=pk)
+        branch_for(request, sale.device.branch_id)
+        offline.approve_cash(sale, user=request.user)
+        return Response(_sale_out(OfflineSale.objects.select_related("device", "invoice", "late_cash__session").get(id=sale.id)))
 
 
 # ---------- the salon's own payment methods ----------

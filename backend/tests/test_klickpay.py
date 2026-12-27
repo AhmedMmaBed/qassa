@@ -256,6 +256,8 @@ def test_refund_waits_for_wallet_then_webhook_completes_it(salon, kpr):
     assert balance(s, "GATEWAY_CLEARING") == D("15.000")                      # nothing posted while it waits
     assert m.post(f"/api/v1/pos/invoices/{inv['id']}/online-refund", {"amount": "1.000", "reason": "x"},
                   format="json").json()["error"]["code"] == "refund_more_than_owed"   # no double refund while pending
+    assert m.post(f"/api/v1/pos/invoices/{inv['id']}/refunds", {"method": "cash", "amount": "1.000"}, format="json",
+                  HTTP_IDEMPOTENCY_KEY="cash1").json()["error"]["code"] == "refund_more_than_owed"   # nor from the drawer
     body = {"invoice_id": "QI123ABC", "payment_id": "QI123ABC", "refund_reference": "RF2", "event_type": "refund.success", "refund_status": "success"}
     raw, h = _signed(secret, body)
     APIClient().post(f"/api/v1/payments/klickpay/webhook/{token}", raw, content_type="application/json", **h)
