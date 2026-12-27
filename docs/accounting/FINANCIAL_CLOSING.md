@@ -7,13 +7,14 @@ every branch.
 |---|---|
 | Draft entries, unbalanced entries, entries dated outside their month | Blocks |
 | A document without its entry (invoice, payment, receipt, expense…) | Blocks |
-| A cash drawer still open, or its difference not yet approved | Blocks |
+| A cash drawer still open, or its closing or opening difference not yet approved | Blocks |
+| A request to move cash still waiting for approval | Blocks |
 | A sale made offline that could not be posted | Blocks |
 | An account that differs from its documents | Needs a written reason; the exact difference is shown, however small |
 | Depreciation missing for this month or an earlier one | Needs a reason |
 | Offline sales or online payments waiting for review | Needs a reason |
 | The month has not ended | Needs a reason |
-| KNET or gateway money not settled, accrued expenses unpaid, earlier months open | Shown only |
+| KNET or gateway money not settled, cash on its way to the bank, accrued expenses unpaid, earlier months open | Shown only |
 
 - The reason goes to the audit log and to the closing report: a frozen copy of the trial balance and the findings, which the database
   refuses to change (Statements → Frozen versions).

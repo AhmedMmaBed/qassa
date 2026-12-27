@@ -185,7 +185,7 @@ def test_return_after_payment_leaves_credit_to_use_or_get_back(shop):
     assert r["open"] == "3.000" and balance("AP_SUPPLIERS") == before and purchasing.bill_balance(g2.bill) == D("15.000")       # no second entry
     assert code(c.post(URL + f"returns/{d['id']}/apply", {"bill_id": g2.bill.id, "amount": "4"})) == "overpayment"
     assert code(c.post(URL + f"returns/{d['id']}/refund", {"amount": "3"})) == "payment_reference_required"
-    s = sales.open_session(branch=branch, opening_float=D("10"), user=owner)
+    s = sales.open_session(branch=branch, opening_float=D("10"), user=owner, source="owner")
     assert c.post(URL + f"returns/{d['id']}/refund", {"amount": "3", "method": "cash"}).json()["open"] == "0.000"
     assert sales.expected_cash(s) == D("13.000")
     st = c.get(URL + f"suppliers/{sup.id}/statement").json()
