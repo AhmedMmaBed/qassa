@@ -5,6 +5,7 @@ from django.core.management import CommandError, call_command
 from apps.accounting.services.integrity import check_books
 from apps.features.models import CashRule, GoodsRule
 from apps.features.services import resolve
+from apps.identity.models import User
 from apps.inventory.models import Product, StockLevel
 from apps.platform.models import Plan, Subscription
 from apps.tenancy.context import tenant_context
@@ -79,3 +80,19 @@ def test_never_in_production_and_never_without_a_password_on_staging(settings, m
     settings.ENVIRONMENT = "staging"
     with pytest.raises(CommandError):
         call_command("seed_shop")
+
+
+def test_a_changed_password_reaches_the_made_up_accounts_only(settings, monkeypatch):
+    ensure_plans()
+    ensure_catalogue()
+    settings.ENVIRONMENT = "staging"
+    monkeypatch.setenv("SEED_PASSWORD", "First-Pass-2026-aa")
+    call_command("seed_shop")
+    User.objects.create_user("someone@real-shop.dev", "Their-Own-Pass-2026")
+    User.objects.create_user("support@qassa.dev", "First-Pass-2026-aa", is_platform_staff=True, mfa_required=True)
+    monkeypatch.setenv("SEED_PASSWORD", "Second-Pass-2026-bb")
+    call_command("seed_shop")
+    for email in ("owner@baqala.dev", "store@baqala.dev", "owner@pro-shop.dev", "support@qassa.dev"):
+        assert User.objects.get(email=email).check_password("Second-Pass-2026-bb")
+    assert User.objects.get(email="support@qassa.dev").mfa_required
+    assert User.objects.get(email="someone@real-shop.dev").check_password("Their-Own-Pass-2026")

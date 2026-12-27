@@ -54,7 +54,9 @@ Sent to the printer's address on the shop's network, port 9100, in TSPL or ZPL. 
   languages); `backend/tests/test_retail_handheld.py`; a run of a web build of this app in a browser against a local server: receiving with a batch and serial
   number while the server was out of reach and its sending afterwards, sending a transfer, counting batches with a break in the connection, a write-off,
   approving an order, the day summary, Arabic and English.
-- **Not run**: an APK or iOS build (no Android SDK or Mac here), the Android broadcast adapter, camera scanning, a real label printer, any handheld. Not
+- **Trial APK**: `.github/workflows/build-pda.yml` builds one on each change of `pda/` (debug key, no secrets, 14 days) and starts it on an Android 11 emulator: it opens on the
+  address screen. Nothing further was clicked on Android.
+- **Not run**: an iOS build, the Android broadcast adapter, camera scanning, a real label printer, any handheld. Not
   clicked: receiving without an order, a transfer request, taking a transfer in, moving inside the branch, handing a count in.
 - **Needs an outside account**: push notifications (Firebase and Apple). Until then alerts are shown inside the app when it is open.
 - **Left out**: approval of expenses, as there is no approval step for expenses in the system yet and that area is being changed on another branch.
