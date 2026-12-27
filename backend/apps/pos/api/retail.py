@@ -235,6 +235,7 @@ class ExchangeView(TenantAPIView):
     @idempotent
     def post(self, request, pk):
         from rest_framework.exceptions import PermissionDenied
+        from apps.payments.services.refunds import one_at_a_time
         inv = pos._invoice(request, pk)
         s = ExchangeIn(data=request.data)
         s.is_valid(raise_exception=True)
@@ -243,7 +244,7 @@ class ExchangeView(TenantAPIView):
             raise PermissionDenied("Missing permission: pos.sell")
         branch = branch_for(request, v["cart"]["branch_id"])
         cart = {**v["cart"], "customer_id": v["cart"].get("customer_id") or inv.customer_id}
-        with approval.approved(v["cart"]["approval"], cart=v["cart"], kind="sale", **pos.approval_scope(request, branch)) as (approver, total):
+        with approval.approved(v["cart"]["approval"], cart=v["cart"], kind="sale", **pos.approval_scope(request, branch)) as (approver, total), one_at_a_time(inv):
             if approver is not None:
                 cart["expected_total"] = total
             new = sales.exchange(inv, returns=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["returns"]], reason=v["reason"],
