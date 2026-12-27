@@ -45,7 +45,11 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 * Goods sent back to a supplier are valued at the price on its invoice.
 * Points are earned on what the customer kept: a return takes back its share.
 * Count differences are part of the cost of sales, whether or not they have an account of their own.
-* A settlement cannot be dated before the sales it settles.
+* A settlement cannot be dated before the sales it settles, counted for that payment method alone.
+* **Written-down goods** (`services/carrying.py`): freight or a dearer bill that lands on them is Dr Inventory losses, a cheaper bill Cr Inventory losses, up to the write-down still inside
+  them. Sent back to the supplier, they give back the loss of the pieces that go (own cost less what they were written down to). The goods of a later receipt are not concerned.
+* **Return to the supplier:** the difference between the debit note and the average cost corrects the goods that shared that average, wherever they were moved since (other places, on the road,
+  other branches of the same company). Only the share of what was sold or used goes to cost of sales.
 * An expired gift card stays owed. Its last day can be moved later, never earlier.
 * Each place keeps the value of its goods to the fils beside the average cost, so the stock accounts equal the shelves exactly. The last piece takes what is left.
 * An own payment method's settlement and a tax return are cancelled on their own screen; their entries cannot be reversed from the journal.

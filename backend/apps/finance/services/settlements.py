@@ -2,7 +2,8 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import CharField, Exists, OuterRef, Q, Sum
+from django.db.models.functions import Cast
 
 from apps.accounting.models import JournalEntry
 from apps.accounting.services.finance import balance_of
@@ -37,6 +38,15 @@ def owed(entity) -> dict[int, dict]:
     return out
 
 
+def _open_on(entity, method, day) -> Decimal:
+    """What the provider owed for this method at the end of a day: its own payments by the date they were booked on, less its settlements."""
+    booked = JournalEntry.objects.filter(source_type="pos.payment", source_id=Cast(OuterRef("pk"), CharField()), entry_date__lte=day)
+    r = Payment.objects.filter(Exists(booked), invoice__legal_entity=entity, method="custom", custom_method=method).aggregate(
+        i=Sum("amount", filter=Q(direction="in")), o=Sum("amount", filter=Q(direction="out")))
+    done = in_force(entity).filter(method=method, settled_on__lte=day).aggregate(s=Sum("gross"))["s"]
+    return (r["i"] or ZERO) - (r["o"] or ZERO) - (done or ZERO)
+
+
 def settle(entity, *, method_id, settled_on, gross, fees, reference, user) -> MethodSettlement:
     gross, fees = money(gross), money(fees or 0)
     if gross <= 0 or fees < 0 or fees >= gross or settled_on > accounting_date():
@@ -52,8 +62,9 @@ def settle(entity, *, method_id, settled_on, gross, fees, reference, user) -> Me
             raise DomainError(code="settlement_exists")
         # what an accountant already cleared by hand has left the account, whatever the payments say
         clearing = resolve_role(entity.id, "OTHER_PAYMENTS_CLEARING")
-        # and money cannot reach the bank before the sale it comes from
-        left = min(owed(entity).get(method.id, {"open": ZERO})["open"], balance_of(entity.id, clearing), balance_of(entity.id, clearing, settled_on))
+        # and money cannot reach the bank before the sale it comes from, whichever other methods share the account
+        left = min(owed(entity).get(method.id, {"open": ZERO})["open"], _open_on(entity, method, settled_on),
+                   balance_of(entity.id, clearing), balance_of(entity.id, clearing, settled_on))
         if gross > left:
             raise DomainError(code="settlement_exceeds_clearing", details={"open": str(left)})
         s = MethodSettlement.objects.create(legal_entity=entity, method=method, settled_on=settled_on, gross=gross, fees=fees, reference=reference.strip(), created_by=user)
