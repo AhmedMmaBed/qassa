@@ -10865,6 +10865,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/SalonSettings'
           description: ''
+  /api/v1/sections/{code}/summary:
+    get:
+      operationId: section_summary
+      description: 'The summary of one section of a shop: only the figures and lists
+        whose own page this member may open.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff:
     get:
       operationId: v1_staff_list

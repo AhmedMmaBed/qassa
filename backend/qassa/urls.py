@@ -206,6 +206,7 @@ urlpatterns = [
     path(api + "pos/quote", pos.QuoteView.as_view()),
     path(api + "reports/sales", rep.SalesReportView.as_view()),
     path(api + "reports/branches", rep.BranchesReportView.as_view()),
+    path(api + "sections/<slug:code>/summary", rrep.SectionView.as_view()),
     path(api + "reports/retail", rrep.RetailReportsView.as_view()),
     path(api + "reports/retail/<slug:code>", rrep.RetailReportView.as_view()),
     path(api + "reports/retail/<slug:code>/file", rrep.RetailReportFileView.as_view()),
