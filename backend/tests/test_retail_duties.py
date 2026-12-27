@@ -301,3 +301,22 @@ def test_a_piece_in_a_place_one_may_not_enter(shop):  # noqa: F811
 def test_a_strange_character_in_a_name_does_not_stop_the_sheet():
     from apps.reporting.api import _xlsx
     assert _xlsx([["a\x0bb", 1], ["=1", None]], 1, False)[0][:2] == b"PK"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_debt_is_not_collected_into_a_drawer_being_closed(shop, monkeypatch):  # noqa: F811
+    t, owner, branch = shop
+    p, who = stocked(owner, branch, 10, price="10.000"), Customer.objects.create(full_name="x", phone="96555512345")
+    s = sales.open_session(branch, "0", owner)
+    inv = sales.checkout(sales.CheckoutIn(branch=branch, customer_id=who.id, lines=[sales.LineIn(product_id=p.id)], payments=[]), user=owner, membership=Membership.objects.get(user=owner))
+    said = []
+
+    def second():
+        try:
+            sales.collect(inv, [sales.PaymentIn("cash", D("10"))], user=owner)
+        except DomainError as e:
+            said.append(e.code)
+            raise
+    out = race(t, lambda: sales.close_session(s, "0", owner), second, sales, "next_number", monkeypatch)
+    assert out["first"] == "ok" and said == ["no_open_session"], out
+    assert inv.payments.count() == 0
