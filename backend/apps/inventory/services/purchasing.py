@@ -140,7 +140,7 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     out = []
     for ln in lines:
         share, qty = money(shares[ln.id]), ln.qty - gone.get(ln.id, Decimal("0"))
-        need, left, parts = qty, share, []
+        need, left, parts, done = qty, share, [], Decimal("0")
         for place in places[ln.product_id]:         # the same product on two lines shares one shelf
             lvl, room = place
             n = min(room, need)
@@ -148,7 +148,8 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
                 continue
             place[1] -= n
             need -= n
-            v = money(share * n / qty)
+            v = money(share * (done + n) / qty) - money(share * done / qty)      # running totals: the parts never add up to more than the whole
+            done += n
             v = max(v, -worth[lvl.id])               # a discount never takes a shelf below nothing
             if v:
                 worth[lvl.id] += v

@@ -75,11 +75,12 @@ def written_down(receipt, product_id) -> dict:
     return out
 
 
-def change(lvl, v, down: Down, *, kind, user, source, reason="") -> Decimal:
-    """Add v to what the place is worth, except what the write-down takes. Returns the part that is a loss (+) or a loss given back (−)."""
+def change(lvl, v, down: Down, *, kind, user, source, reason="", free=ZERO) -> Decimal:
+    """Add v to what the place is worth, except what the write-down takes. Returns the part that is a loss (+) or a loss given back (−).
+    free: the part of a rise that belongs to goods beside the written-down ones, so the write-down does not take it."""
     loss = ZERO
     if down.active:
-        loss = v if v > 0 else -min(-v, stock.money(down.lost))
+        loss = max(v - free, ZERO) if v > 0 else -min(-v, stock.money(down.lost))
         down.lost += loss
     if loss < 0:                      # first back to its cost, then down: never below nothing on the way
         stock.revalue(lvl, -loss, kind=DOWN, user=user, source=source, reason=reason)
@@ -118,7 +119,7 @@ def reach(receipt, product_id, place, upto) -> tuple[list, Decimal]:
     if place in went:
         went[place] = max(went[place] + upto.qty, ZERO)
     sold, out = max(sold, ZERO), []
-    levels = StockLevel.objects.select_for_update().filter(product_id=product_id).order_by("branch_id", "warehouse_id")
+    levels = StockLevel.objects.select_for_update(of=("self",)).filter(product_id=product_id, branch__legal_entity_id=receipt.branch.legal_entity_id).order_by("branch_id", "warehouse_id")
     for lvl in levels:
         at = (lvl.branch_id, lvl.warehouse_id)
         if at in start:

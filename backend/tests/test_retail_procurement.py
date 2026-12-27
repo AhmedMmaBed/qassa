@@ -459,6 +459,62 @@ def test_a_return_corrects_goods_sent_to_another_branch(shop):
     books_ok(t)
 
 
+def test_written_down_goods_beside_newer_ones_sent_back(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    old = grn(owner, branch, p, 10, "2.000")
+    down(branch, p, "1", owner)
+    new = grn(owner, branch, p, 10, "2.000")
+    send(c, old, "5")                                       # the newer ones keep their 2, the old ones their 1
+    assert level(p, branch).value == 25 == balance("INVENTORY_RETAIL") and balance("INVENTORY_LOSSES") == 5 and balance("COGS_PRODUCTS") == 0
+    send(c, old, "5")
+    assert level(p, branch).value == 20 and balance("INVENTORY_LOSSES") == 0 == balance("COGS_PRODUCTS")
+    send(c, new)
+    assert level(p, branch).value == 0 == balance("INVENTORY_LOSSES") == balance("COGS_PRODUCTS")
+    books_ok(t)
+
+
+def test_written_down_goods_mixed_then_moved_and_sent_back(shop):
+    t, owner, branch = shop
+    c, p, wh = client_for(owner, t), product(owner), Warehouse.objects.create(branch=branch, name="Store")
+    old = grn(owner, branch, p, 10, "2.000")
+    down(branch, p, "1", owner)
+    grn(owner, branch, p, 10, "2.000")
+    carry(owner, p, 10, (branch.id, None), (branch.id, wh.id))
+    send(c, old, "5")
+    assert level(p, branch).value + level(p, branch, wh).value == 25 and balance("INVENTORY_LOSSES") == 5 and balance("COGS_PRODUCTS") == 0
+    books_ok(t)
+
+
+def test_a_dearer_piece_left_behind_stays_at_what_it_was_written_down_to(shop):
+    t, owner, branch = shop
+    c, p = client_for(owner, t), product(owner)
+    cheap = grn(owner, branch, p, 10, "1.000")
+    grn(owner, branch, p, 10, "2.000")
+    down(branch, p, "1.200", owner)
+    send(c, cheap)
+    assert level(p, branch).value == 12 and balance("INVENTORY_LOSSES") == 8 and balance("COGS_PRODUCTS") == 0
+    books_ok(t)
+
+
+def test_a_return_from_a_place_that_never_held_the_goods(shop):
+    t, owner, branch = shop
+    c, p, wh = client_for(owner, t), product(owner), Warehouse.objects.create(branch=branch, name="Store")
+    g = grn(owner, branch, p, 10, "2.000")
+    r = c.post(URL + "returns", {"receipt_id": g.id, "reason": "bad", "warehouse_id": wh.id, "lines": [{"line_id": g.lines.get().id, "qty": "1"}]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "stock_insufficient" and level(p, branch).value == 20
+
+
+def test_one_fils_of_freight_over_two_places(shop):
+    t, owner, branch = shop
+    c, p, wh = client_for(owner, t), product(owner), Warehouse.objects.create(branch=branch, name="Store")
+    g = grn(owner, branch, p, 10, "2.000")
+    carry(owner, p, 5, (branch.id, None), (branch.id, wh.id))
+    assert freight(c, g, "0.001")["to_stock"] == "0.001"
+    assert level(p, branch).value + level(p, branch, wh).value == D("20.001") and balance("COGS_PRODUCTS") == 0
+    books_ok(t)
+
+
 def test_late_costs_and_discounts_on_written_down_goods(shop):
     t, owner, branch = shop
     c, p = client_for(owner, t), product(owner)

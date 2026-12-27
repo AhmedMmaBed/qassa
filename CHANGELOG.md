@@ -7,6 +7,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Fixed — goods sent back or charged late after a write-down or a move (shops)
 - Goods sent back to the supplier after they were written down give back their own part of that loss; the pieces left keep their value. Goods of a later receipt are not concerned.
 - When the goods that shared an average cost with a returned receipt have been moved to another place or branch, their value is corrected there instead of showing a profit.
+- When written-down goods share a shelf with newer ones, sending the old ones back leaves the newer ones at their full cost.
+- A return from a place that never held the product says that there is not enough stock, instead of a general error.
+- A late cost of one or two fils over several places is split exactly.
 - Freight or a dearer invoice on written-down goods is a loss at once, and a cheaper invoice lowers the loss: written-down goods never become worth more.
 - An own payment method can only be settled up to its own payments on that date, not those of other methods sharing the account.
 ### Fixed — refund of a return on the website

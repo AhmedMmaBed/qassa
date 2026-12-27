@@ -146,7 +146,8 @@ def _send_line(receipt, ln, qty, value, place, ledger, doc, *, reason, user, bat
     inv, cost, br = purchasing.INV_ROLE[ln.product.kind], purchasing.COST_ROLE[ln.product.kind], receipt.branch_id
     freight, downs = _freight(ln, qty), carrying.written_down(receipt, ln.product_id)
     down, note = downs[place], dict(user=user, source=doc.number, reason=reason)
-    back, here = ZERO, StockLevel.objects.get(branch_id=place[0], warehouse_id=place[1], product_id=ln.product_id)
+    back = rest = ZERO
+    here = StockLevel.objects.filter(branch_id=place[0], warehouse_id=place[1], product_id=ln.product_id).first()     # None: never held here, refused below
     if down.active:
         back = max(money(min(value + freight - down.floor * qty, down.lost)), ZERO)
         if back:
@@ -165,6 +166,8 @@ def _send_line(receipt, ln, qty, value, place, ledger, doc, *, reason, user, bat
             ledger[inv, br] -= rest
             left -= rest
     wrong = left + freight
+    # the pieces were carried at what they were written down to. What the average took above that came from newer goods on the same shelf, and goes back to them
+    newer = max(rest - back - move.value - down.floor * qty, ZERO) if down.active or back else ZERO
     places, sold = carrying.reach(receipt, ln.product_id, place, move)
     pieces = sum((n for _, n in places), ZERO) + sold
     for lvl, n in places:
@@ -173,7 +176,7 @@ def _send_line(receipt, ln, qty, value, place, ledger, doc, *, reason, user, bat
             continue
         loss = ZERO
         if v > 0:
-            loss = carrying.change(lvl, v, downs[lvl.branch_id, lvl.warehouse_id], kind="return", **note)
+            loss = carrying.change(lvl, v, downs[lvl.branch_id, lvl.warehouse_id], kind="return", free=money(newer * n / pieces), **note)
         else:
             stock.revalue(lvl, v, kind="return", **note)
         ledger[inv, lvl.branch_id] += v - loss
