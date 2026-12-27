@@ -69,27 +69,6 @@ export const SOLUTIONS: Record<string, SitePage> = {
       [b('ماذا لو انقطع الإنترنت في الذروة؟', 'What if the internet drops at peak time?'), b('إذا كان الجهاز مفعّلًا للبيع دون إنترنت يستمر البيع نقدًا أو كي نت، وتُرسل الإيصالات عند عودة الاتصال. المرتجع وكروت الهدايا والبيع الآجل تنتظر الإنترنت.', 'If the device is enabled for offline selling, cash and KNET sales continue and the receipts are sent when the connection is back. Returns, gift cards and sales on account wait for the internet.')]],
     cta: { h: b('شاركنا أصعب ساعة في يومك', 'Tell us about your hardest hour'), p: b('نعرض عليك النظام على أصنافك وعدد صناديقك، لا على أمثلة عامة.', 'We will show you the system with your items and number of tills, not with general examples.') },
   },
-  'solutions/restaurants': {
-    name: b('المطاعم والمقاهي', 'Restaurants and cafés'), teaser: b('ضمن الخطة، وليست متاحة بعد', 'Planned, not available yet'), parent: 'solutions', industry: 'restaurant', soon: 'restaurants', noindex: true,
-    soonText: b('لا توجد لدينا نسخة للمطاعم اليوم، ولا تاريخ لإطلاقها. هذه الصفحة تشرح ما نفكر فيه وتجمع رأيك.', 'We have no restaurant edition today and no launch date. This page explains what we are considering and asks for your view.'),
-    title: b('برنامج نقاط بيع المطاعم والمقاهي | KUW1', 'Restaurant and Café POS | KUW1'),
-    desc: b('نسخة المطاعم والمقاهي من KUW1 ما زالت فكرة ضمن الخطة وليست متاحة. أخبرنا كيف يعمل مطعمك لنبني ما يحتاجه فعلًا.', 'The restaurant and café edition of KUW1 is planned, not available. Tell us how your kitchen and counter work so we build what you really need.'),
-    h1: b('للمطاعم والمقاهي: لسنا جاهزين بعد', 'Restaurants and cafés: we are not ready yet'),
-    sub: b('الطاولات وشاشة المطبخ والإضافات على الطبق تحتاج إلى نظام صُمم لها. ولن نبيعك كاشير محلات باسم مطعم.', 'Tables, a kitchen screen and dish add-ons need a system designed for them. We will not sell you a shop till with a restaurant label on it.'),
-    blocks: [
-      { k: 'rows', h: b('ما ندرس بناءه', 'What we are considering'), items: [
-        { t: b('الطلب', 'Orders'), d: b('داخل المحل وسفري، مع إضافات وملاحظات لكل صنف.', 'Dine-in and takeaway, with add-ons and notes per item.'), needs: 'restaurants' },
-        { t: b('المطبخ', 'Kitchen'), d: b('وصول الطلب إلى المحطة المناسبة ومتابعة وقته.', 'Orders reaching the right station, with their timing.'), needs: 'restaurants' },
-        { t: b('الوصفات', 'Recipes'), d: b('خصم المكونات من المخزون مع كل طبق، ومعرفة تكلفته.', 'Ingredients taken from stock with each dish, and its cost.'), needs: 'restaurants' }] },
-      { k: 'text', tone: 'soft', h: b('ساعدنا أن نبدأ من المكان الصحيح', 'Help us start in the right place'), paras: [
-        b('المقهى الصغير وعربة الطعام والمطبخ السحابي لا يعملون بالطريقة نفسها. نصف ساعة معك تفيدنا أكثر من قائمة مزايا طويلة.', 'A small café, a food truck and a cloud kitchen do not work the same way. Half an hour with you is worth more to us than a long feature list.'),
-        b('إن كنت تحتاج إلى نظام هذا الشهر، فاختر نظامًا مخصصًا للمطاعم متاحًا اليوم.', 'If you need a system this month, choose a restaurant system that is available today.')] },
-      { k: 'links', h: b('المتاح اليوم من KUW1', 'Available from KUW1 today'), to: ['products/accounting', 'solutions/salons'] }],
-    faq: [
-      [b('هل أستطيع استخدام الكاشير الحالي في مقهى؟', 'Could I use the current till in a café?'), b('لا ننصح بذلك. الكاشير المتاح اليوم مصمم للصالونات، ولا يدعم الطاولات أو طلبات المطبخ.', 'We do not recommend it. Today’s till is designed for salons and has no tables or kitchen orders.')],
-      [b('هل سترتبطون بتطبيقات التوصيل؟', 'Will you connect to delivery apps?'), b('لا يوجد ربط حاليًا، ولا نعد به قبل أن يُبنى ويُجرَّب.', 'There is no such link today, and we will not promise one before it is built and tested.')]],
-    cta: { h: b('احكِ لنا كيف يعمل مطعمك', 'Tell us how your place works'), p: b('نقرأ كل رد، ونتواصل معك إذا بدأنا البناء.', 'We read every reply and will be in touch if we start building.') },
-  },
   'solutions/multi-branch': {
     name: b('الشركات متعددة الفروع', 'Multi-branch businesses'), teaser: b('إدارة مركزية وصلاحيات لكل فرع', 'Central management, permissions per branch'), parent: 'solutions', industry: 'multi_branch', shot: 'retail-company',
     title: b('برنامج إدارة الفروع في الكويت | KUW1', 'Multi-Branch Management Software Kuwait | KUW1'),

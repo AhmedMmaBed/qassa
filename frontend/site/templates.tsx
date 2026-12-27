@@ -26,7 +26,7 @@ const Icon = ({ name }: { name: string }) => <svg className="icon" aria-hidden="
 /** Live HTML (not text): the directive must not sit inside an element React escapes, so it goes in raw. */
 const Live = ({ part, fallback = '' }: { part: Parameters<typeof live>[0]; fallback?: string }) => <div className="live" dangerouslySetInnerHTML={{ __html: live(part, fallback) }} />
 const Logo = () => <svg className="logo" viewBox={LOGO.box} role="img" aria-label={BRAND.NAME}><g className="bars" transform={LOGO.turn}>{LOGO.bars.map((r) => <rect key={r.y} {...r} />)}</g><path className="kuw" d={LOGO.kuw} /><path className="one" d={LOGO.one} /></svg>
-const Soon = ({ r, lang }: { r?: Release } & P) => (isSoon(r) ? <>{' '}<span className="soon">{(r === 'restaurants' ? UI.planned : UI.soon)[lang]}</span></> : null)
+const Soon = ({ r, lang }: { r?: Release } & P) => (isSoon(r) ? <>{' '}<span className="soon">{UI.soon[lang]}</span></> : null)
 const demoPath = (lang: Lang, q: Record<string, string | undefined> = {}) => {
   const s = new URLSearchParams(Object.entries(q).filter((x): x is [string, string] => !!x[1])).toString()
   return pathOf(lang, 'demo') + (s && `?${s}`)
@@ -43,7 +43,7 @@ const Figure = ({ shot, lang, eager, sizes }: { shot: Shot; eager?: boolean; siz
 /* ---------- header and footer ---------- */
 const MENU = {
   products: [[UI.sell, ['products/pos', 'salon-booking']], [UI.manage, ['products/inventory', 'products/accounting', 'products/stock']], [UI.grow, ['products/loyalty']], [UI.monitor, ['products/analytics', 'products/business']]],
-  solutions: [[UI.shops, ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale']], [UI.salons, ['solutions/salons', 'barber-pos', 'salon-booking']], [UI.every, ['solutions/multi-branch', 'solutions/restaurants']]],
+  solutions: [[UI.shops, ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale']], [UI.salons, ['solutions/salons', 'barber-pos', 'salon-booking']], [UI.every, ['solutions/multi-branch']]],
   resources: [[UI.support, ['support', 'faq', 'contact']], [UI.explore, ['features', 'hardware', 'integrations']]],
   company: [[UI.company, ['about', 'security', 'contact']]],
 } satisfies Record<string, [L, string[]][]>
@@ -82,7 +82,7 @@ function Footer({ path, lang }: { path: string } & P) {
     <div className="cols"><div className="who"><a className="brand" href={pathOf(lang)} aria-label={`${BRAND.NAME}: ${UI.home[lang]}`}><Logo /></a><p>{lang === 'ar' ? BRAND.TAGLINE_AR : BRAND.TAGLINE}</p><Live part="contact-line" />
       {BRAND.SOCIAL_LINKS.length > 0 && <ul className="social">{BRAND.SOCIAL_LINKS.map((s) => <li key={s.url}><a href={s.url} rel="noopener">{s.name}</a></li>)}</ul>}</div>
       {col(UI.products, ['products/pos', 'products/inventory', 'products/accounting', 'products/loyalty', 'products/analytics', 'products/business', 'products/stock', 'features'])}
-      {col(UI.solutions, ['solutions/salons', ...SLUGS, 'solutions/multi-branch', 'solutions/retail', 'solutions/supermarkets', 'solutions/wholesale', 'solutions/restaurants'])}
+      {col(UI.solutions, ['solutions/salons', ...SLUGS, 'solutions/multi-branch', 'solutions/retail', 'solutions/supermarkets', 'solutions/wholesale'])}
       {col(UI.company, ['about', 'security', 'pricing', 'contact', 'demo'], BLOG_LIVE && <li><a href={BLOG[lang]}>{UI.blog[lang]}</a></li>)}
       {col(UI.support, ['support', 'faq', 'hardware', 'integrations'], <li><a href="/login" data-track="click_login">{UI.login[lang]}</a></li>)}
       {col(UI.legal, ['terms'], <><li><a href="/privacy">{UI.privacy[lang]}</a></li><li><a href="/delete-account">{UI.del[lang]}</a></li></>)}</div>
@@ -163,7 +163,7 @@ function Std({ path, page, lang }: { path: string; page: SitePage } & P) {
   const soon = isSoon(page.soon), stage = STAGE[path], formFirst = path === 'demo' || path === 'contact'
   const href = demoPath(lang, { product: page.product, industry: page.industry })
   const lead = <div className="lead"><h1>{page.h1[lang]}</h1><p>{say(page.sub[lang])}</p>
-    {soon && page.soonText && <div className="notice"><b>{(page.soon === 'restaurants' ? UI.planned : UI.soon)[lang]}</b><span>{page.soonText[lang]}</span></div>}
+    {soon && page.soonText && <div className="notice"><b>{UI.soon[lang]}</b><span>{page.soonText[lang]}</span></div>}
     {!page.form && page.parent && <div className="cta"><a className="btn primary lg" href={href} data-track="click_book_demo">{(soon ? UI.register : UI.bookFree)[lang]}</a>{!soon && <a className="btn line lg" href={pathOf(lang, 'pricing')}>{UI.seePrices[lang]}</a>}</div>}</div>
   const crumbs = <Crumbs path={path} name={page.name[lang]} parent={page.parent} lang={lang} />
   return <>

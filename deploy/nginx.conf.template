@@ -77,6 +77,7 @@ server {
   location @site_empty { return 204; }
   # KUW1 pages live under /ar/ and /en/. Short addresses people type go to the Arabic page. Not /products, /features or
   # /support: the last is an app screen, and the others may become one.
+  location ~ ^/(ar|en)/solutions/restaurants$ { absolute_redirect off; return 302 /$1/solutions; }   # taken down until a restaurant version exists
   location = /ar { absolute_redirect off; return 301 /; }
   location ~ ^/((?:solutions(?:/[a-z-]+)?)|pricing|integrations|hardware|demo|contact|about|security|faq|terms)$ { absolute_redirect off; return 301 /ar/$1$is_args$args; }
   location ~ ^/ar/(clothing-store-pos|electronics-store-pos|barber-pos|ladies-salon-pos|kids-salon-pos|salon-booking|salon-commissions)$ { absolute_redirect off; return 301 /$1; }

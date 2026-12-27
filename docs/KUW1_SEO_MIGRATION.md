@@ -38,7 +38,7 @@ Each page is canonical to itself on `https://kuw1.com`. `hreflang` lists `ar`, `
 
 ## Sitemap
 
-`/sitemap.xml` → `sitemap-pages.xml` and `sitemap-blog.xml`. It lists 60 pages plus the two policy pages. Left out and `noindex`: `terms` (legal review) and `solutions/restaurants` (not built), in both languages.
+`/sitemap.xml` → `sitemap-pages.xml` and `sitemap-blog.xml`. It lists 60 pages plus the two policy pages. Left out and `noindex`: `terms` (legal review), in both languages.
 
 ## Around deployment
 

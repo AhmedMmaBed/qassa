@@ -2,7 +2,8 @@
 <div class="prices">{% for p in g.plans %}<div class="plan{% if p.highlight %} hl{% endif %}" data-hl="{{ t.popular }}">
 <h3>{{ p.name }}</h3>
 <div class="price" data-price="{{ p.raw }}">{{ p.price }} {{ currency }} <span class="small muted">/ {{ t.month }}</span></div>
-<div class="small">{{ p.limits }}</div>
+{% if p.yearly %}<div class="yr">{{ p.yearly }}</div>
+{% endif %}<div class="small">{{ p.limits }}</div>
 <ul>{% for f in p.features %}<li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ f }}</li>{% endfor %}</ul>
 <a class="btn {% if p.highlight %}brand{% else %}primary{% endif %}" href="#signup" data-plan="{{ p.code }}">{{ pick }}</a>
 </div>{% endfor %}</div>

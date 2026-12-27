@@ -10,13 +10,13 @@ Plain HTML made at build time from `frontend/site`, served by nginx on the platf
 |---|---|
 | Main | `products` `solutions` `features` `pricing` `integrations` `hardware` `demo` `contact` `about` `security` `support` `faq` `terms` |
 | Products | `products/` + `pos` `inventory` `accounting` `loyalty` `analytics` `business` `stock` |
-| Industries | `solutions/` + `salons` `multi-branch` `retail` `supermarkets` `wholesale` `restaurants` |
+| Industries | `solutions/` + `salons` `multi-branch` `retail` `supermarkets` `wholesale` |
 | Published earlier | `barber-pos` `ladies-salon-pos` `kids-salon-pos` `salon-booking` `salon-commissions` (Arabic without a prefix) |
 | Elsewhere | `/blog`, `/blog/en`, `/privacy`, `/delete-account` |
 
 Login (`/login`) and every app, payment, rating and API address are as they were. Redirects: `docs/KUW1_SEO_MIGRATION.md`.
 
-`terms` and `solutions/restaurants` are `noindex` and out of the sitemap: the first waits for legal review, the second describes something not built.
+`terms` is `noindex` and out of the sitemap: it waits for legal review.
 
 ## Files in `frontend/site`
 

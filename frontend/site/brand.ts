@@ -21,12 +21,11 @@ export const BRAND = {
 /** What customers can use today. While a value is false, everything that depends on it is labelled "Coming soon" and is
  *  described to search engines the same way. Turn one on only after the code is on main and docs/KUW1_FEATURE_VERIFICATION.md
  *  says so. */
-export type Release = 'retail' | 'stock' | 'apps' | 'restaurants' | 'onlinePay'
+export type Release = 'retail' | 'stock' | 'apps' | 'onlinePay'
 export const RELEASED: Record<Release, boolean> = {
   retail: true,         // stores, barcodes, warehouses, purchase orders, wholesale (docs/retail)
   stock: false,         // handheld app for warehouse staff (same branch, never tried on a real device)
   apps: false,          // management app for owners (same branch); the web version is live
-  restaurants: false,   // nothing built
   onlinePay: false,     // built, but no live merchant account
 }
 

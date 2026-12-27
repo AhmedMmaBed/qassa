@@ -9,7 +9,7 @@ export const UI = {
   other: b('English', 'العربية'), login: b('تسجيل الدخول', 'Log in'), demo: b('احجز عرضًا', 'Book a demo'), start: b('ابدأ الآن', 'Get started'),
   bookFree: b('احجز عرضًا تجريبيًا مجانيًا', 'Book a Free Demo'), explore: b('اكتشف المنصة', 'Explore the Platform'), sales: b('تحدّث مع المبيعات', 'Talk to sales'),
   register: b('سجّل اهتمامك', 'Register interest'), seePrices: b('اطّلع على الأسعار', 'See pricing'), learn: b('اعرف المزيد عن', 'More about'),
-  soon: b('قريبًا', 'Coming soon'), planned: b('ضمن الخطة', 'Planned'), preview: b('شاشة من نسخة الاختبار، ببيانات تجريبية', 'A screen from the test version, with sample data'), sample: b('شاشة حقيقية من النظام، ببيانات تجريبية', 'A real screen, with sample data'),
+  soon: b('قريبًا', 'Coming soon'), preview: b('شاشة من نسخة الاختبار، ببيانات تجريبية', 'A screen from the test version, with sample data'), sample: b('شاشة حقيقية من النظام، ببيانات تجريبية', 'A real screen, with sample data'),
   faq: b('أسئلة شائعة', 'Common questions'), pricesDown: b('تعذّر عرض الأسعار الآن. اترك بياناتك وسنرسلها لك.', 'Prices can’t be shown right now. Leave your details and we’ll send them.'),
   privacy: b('سياسة الخصوصية', 'Privacy policy'), del: b('حذف الحساب', 'Delete account'), rights: b('كل الحقوق محفوظة', 'All rights reserved'), legal: b('قانوني', 'Legal'), support: b('المساعدة', 'Help'), language: b('اللغة', 'Language'),
   former: b('KUW1 هو الاسم الجديد لنظام «قصّة» للصالونات.', 'KUW1 is the new name for the Qassa salon system.'),
@@ -31,7 +31,7 @@ export const FORM = {
 /** Codes are stored with the lead (backend: Lead.Industry, Lead.ContactMethod, Lead.Product). */
 export const INDUSTRIES: [string, ReturnType<typeof b>][] = [
   ['salon_men', b('صالون رجالي أو حلاقة', 'Barbershop or men’s salon')], ['salon_women', b('صالون نسائي', 'Women’s salon')], ['salon_kids', b('صالون أطفال', 'Kids’ salon')],
-  ['retail', b('محل تجزئة', 'Retail shop')], ['supermarket', b('بقالة أو سوبرماركت', 'Grocery or supermarket')], ['restaurant', b('مطعم أو مقهى', 'Restaurant or café')], ['wholesale', b('جملة أو توزيع', 'Wholesale or distribution')], ['other', b('نشاط آخر', 'Something else')]]
+  ['retail', b('محل تجزئة', 'Retail shop')], ['supermarket', b('بقالة أو سوبرماركت', 'Grocery or supermarket')], ['wholesale', b('جملة أو توزيع', 'Wholesale or distribution')], ['other', b('نشاط آخر', 'Something else')]]
 export const METHODS: [string, ReturnType<typeof b>][] = [['phone', b('مكالمة', 'Phone call')], ['whatsapp', b('واتساب', 'WhatsApp')], ['email', b('بريد إلكتروني', 'Email')]]
 
 export const SHOTS: Record<string, ReturnType<typeof b>> = {

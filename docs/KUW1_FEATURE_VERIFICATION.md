@@ -86,7 +86,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Salons and barbershops | Live | Approved |
 | Multi-branch | Live for salons | Approved |
 | Retail, supermarkets, wholesale | Test (PR 13) | Available, once PR 13 is live |
-| Restaurants and cafés | Not built | Planned, `noindex`; the page says so in its heading |
+| Restaurants and cafés | Not built | Not on the site, by the owner’s decision; the old address leads to `solutions` |
 
 ## Security
 

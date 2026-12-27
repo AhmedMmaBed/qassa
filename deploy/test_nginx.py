@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST, SITE, PWA = ROOT / "frontend/dist", ROOT / "frontend/site-dist", ROOT / "deploy/pwa"
 PLATFORM, SALON = "kuw1.com", "cut.kuw1.com"
 EXPIRED = 2.2   # the test keeps live pieces for 1 s, and nginx counts whole seconds
-NOINDEX = {"/ar/solutions/restaurants", "/en/solutions/restaurants", "/ar/terms", "/en/terms"}   # not ready, or still under legal review
+NOINDEX = {"/ar/terms", "/en/terms"}   # still under legal review
 PAGES = ["/"] + ["/" + p.relative_to(SITE).with_suffix("").as_posix() for p in SITE.rglob("*.html") if p.stem not in ("index", "404")]
 
 
@@ -108,7 +108,7 @@ class NginxTest(unittest.TestCase):
 
     # ---- public site ----
     def test_public_pages_are_complete_without_javascript(self):
-        self.assertEqual(len(PAGES), 68)
+        self.assertEqual(len(PAGES), 66)
         seen = {}
         for path in PAGES:
             with self.subTest(path):
@@ -144,7 +144,7 @@ class NginxTest(unittest.TestCase):
                 body = self.get(path)[2]
                 raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', body, re.S)[1]
                 graph = {x["@type"]: x for x in json.loads(raw)["@graph"]}
-                soon = path.endswith(("/solutions/restaurants", "/products/stock", "/terms"))
+                soon = path.endswith(("/products/stock", "/terms"))
                 self.assertEqual("SoftwareApplication" in graph, not soon)   # what cannot be bought yet is not offered to search engines
                 if not soon:
                     self.assertEqual(graph["SoftwareApplication"]["offers"][0]["price"], "15.000")
@@ -250,6 +250,11 @@ class NginxTest(unittest.TestCase):
             s, h, _ = self.get(f)
             self.assertEqual((s, h["cache-control"]), (200, "public, max-age=31536000, immutable"), f)
         self.assertEqual(self.get("/site/nope.webp")[0], 404)
+
+    def test_the_restaurant_page_leads_to_the_solutions(self):
+        for lang in ("ar", "en"):
+            s, h, _ = self.get(f"/{lang}/solutions/restaurants")
+            self.assertEqual((s, h["location"]), (302, f"/{lang}/solutions"))
 
     def test_wrong_addresses_are_real_404s(self):
         for path in ["/nope", "/en/nope", "/wp-login.php", "/barber-pos.html", "/index.html", "/404.html", "/posx", "/a.png", "/ar/nope", "/solutions/nope/x", "/%D9%82%D8%B5%D8%A9"]:

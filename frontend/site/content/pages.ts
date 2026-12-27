@@ -28,8 +28,7 @@ export const COMPANY: Record<string, SitePage> = {
     sub: b('لكل نشاط زحمته وأخطاؤه وحساباته. اختر نشاطك وشاهد ما الذي يتغير فيه.', 'Every business has its own rush, mistakes and sums. Pick yours and see what changes.'),
     blocks: [
       { k: 'tiles', h: b('كل نشاط له صقره', 'A falcon for every trade'), to: ['solutions/retail', 'solutions/supermarkets', 'solutions/wholesale', 'barber-pos', 'ladies-salon-pos', 'kids-salon-pos'] },
-      { k: 'links', tone: 'soft', h: b('تفاصيل أدق', 'More specific'), to: ['clothing-store-pos', 'electronics-store-pos', 'solutions/salons', 'salon-booking', 'salon-commissions', 'solutions/multi-branch'] },
-      { k: 'links', h: b('ضمن الخطة', 'Planned'), to: ['solutions/restaurants'] }],
+      { k: 'links', tone: 'soft', h: b('تفاصيل أدق', 'More specific'), to: ['clothing-store-pos', 'electronics-store-pos', 'solutions/salons', 'salon-booking', 'salon-commissions', 'solutions/multi-branch'] }],
     faq: [
       [b('نشاطي ليس في القائمة، ماذا أفعل؟', 'My business is not listed. What now?'), b('راسلنا بوصف قصير ليوم عملك. إن لم يكن النظام مناسبًا لك فسنقول ذلك.', 'Send us a short description of your day. If the system does not suit you, we will say so.')],
       [b('أدير نشاطين مختلفين، هل يصلح؟', 'I run two different businesses. Will it work?'), b('أخبرنا بالنشاطين قبل البدء. الشاشات تُجهَّز حسب نوع النشاط، فنقول لك أفضل طريقة لفتح الحساب.', 'Tell us about both before you start. Screens are set up by type of business, so we will tell you the best way to open the account.')]],
@@ -86,18 +85,18 @@ export const COMPANY: Record<string, SitePage> = {
     title: b('أسعار KUW1: باقات شهرية بالدينار الكويتي', 'KUW1 Pricing: Monthly Plans in Kuwaiti Dinars'),
     desc: b('قارن باقات KUW1 الشهرية بالدينار الكويتي: عدد الفروع والمستخدمين والمزايا في كل باقة، مع فترة تجربة مجانية دون بطاقة.', 'Compare KUW1’s monthly plans in Kuwaiti dinars: branches, users and features in each one, with a free trial and no card needed.'),
     h1: b('سعر شهري واضح، بالدينار', 'A clear monthly price, in dinars'),
-    sub: b('أول {trial} يومًا مجانًا ودون بطاقة. تدفع بعدها فاتورة شهرية، ولا يوجد عقد سنوي.', 'The first {trial} days are free, with no card. After that it is one monthly invoice, with no annual contract.'),
+    sub: b('أول {trial} يومًا مجانًا ودون بطاقة. تدفع بعدها فاتورة شهرية، ولا يوجد عقد سنوي. وللمحلات دفع سنة كاملة بسعر أقل إن أرادت.', 'The first {trial} days are free, with no card. After that it is one monthly invoice, with no annual contract. Shops can choose to pay for a full year at a lower price.'),
     blocks: [
       { k: 'prices', id: 'price', h: b('الباقات', 'Plans') },
       { k: 'rows', tone: 'soft', h: b('ما يشمله السعر وما لا يشمله', 'What the price covers, and what it does not'), items: [
         { t: b('يشمل', 'Included'), d: b('استخدام النظام ضمن حدود الباقة، والتحديثات، وفتح الحساب واستيراد العملاء والخدمات من إكسل.', 'Use of the system within the plan’s limits, updates, opening the account and importing customers and services from Excel.') },
         { t: b('الأجهزة', 'Hardware'), d: b('لا يشملها السعر ولا نبيعها. يعمل النظام على جهازك الحالي، وصفحة الأجهزة تشرح المناسب.', 'Not included, and we do not sell it. The system runs on what you have, and the hardware page explains what suits it.') },
-        { t: b('الدفع', 'Payment'), d: b('تحويل بنكي أو كي نت، على فاتورة شهرية.', 'Bank transfer or KNET, against a monthly invoice.') },
+        { t: b('الدفع', 'Payment'), d: b('تحويل بنكي أو كي نت، على فاتورة شهرية، أو سنوية لباقات المحلات.', 'Bank transfer or KNET, against a monthly invoice, or a yearly one for shop plans.') },
         { t: b('التوقف', 'Leaving'), d: b('تتوقف متى شئت، ويمكنك طلب نسخة من بياناتك.', 'Stop whenever you like, and ask for a copy of your data.') }] },
       { k: 'text', h: b('أكثر من حدود الباقات؟', 'Bigger than the plans?'), paras: [
         b('إن كان لديك فروع كثيرة أو متطلبات خاصة، فاكتب ذلك في الطلب. نتفق على السعر كتابة قبل أن تبدأ، ولن تفاجئك فاتورة.', 'If you have many branches or special requirements, say so in the request. We agree the price in writing before you start, so no invoice surprises you.')] }],
     faq: [
-      [b('هل توجد باقة سنوية؟', 'Is there an annual plan?'), b('الاشتراك شهري في الأصل. باقات المحلات يمكن دفعها عن سنة كاملة، فاسألنا عن السعر. باقات الصالونات شهرية فقط.', 'Plans are monthly. Shop plans can also be paid for a full year; ask us for the price. Salon plans are monthly only.')],
+      [b('هل توجد باقة سنوية؟', 'Is there an annual plan?'), b('الاشتراك شهري في الأصل. باقات المحلات يمكن دفعها عن سنة كاملة بسعر أقل، وتجد سعر السنة تحت السعر الشهري لكل باقة. باقات الصالونات شهرية فقط.', 'Plans are monthly. Shop plans can also be paid for a full year at a lower price, shown under each plan’s monthly price. Salon plans are monthly only.')],
       [b('ماذا يحدث بعد التجربة؟', 'What happens after the trial?'), b('نتصل بك قبل نهايتها. إن قررت الاستمرار نصدر أول فاتورة، وإن لم ترغب لا تدفع شيئًا.', 'We call you before it ends. If you continue we issue the first invoice, and if not you pay nothing.')],
       [b('هل أستطيع تغيير الباقة؟', 'Can I change plan?'), b('نعم. اطلب ذلك من فريقنا، ويُطبَّق السعر الجديد على الفاتورة التالية.', 'Yes. Ask our team, and the new price applies from the next invoice.')]],
   },

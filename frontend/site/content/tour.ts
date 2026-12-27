@@ -47,7 +47,7 @@ const on = (pose: Pose, light: keyof typeof lights, prop?: Stage['prop']): Stage
 export const STAGE: Record<string, Stage> = {
   products: on('till', 'blue'), 'products/pos': on('till', 'blue', 'pos'), 'products/inventory': on('stock', 'green', 'stock'), 'products/loyalty': on('loyalty', 'gold', 'loyalty'),
   'products/analytics': on('reports', 'violet', 'reports'), 'products/accounting': on('success', 'blue'), 'products/business': on('reports', 'green'), 'products/stock': on('stock', 'gold'),
-  solutions: on('success', 'violet'), 'solutions/retail': on('retail', 'violet'), 'solutions/supermarkets': on('grocery', 'green'), 'solutions/wholesale': on('stock', 'blue'), 'solutions/restaurants': on('restaurant', 'orange'),
+  solutions: on('success', 'violet'), 'solutions/retail': on('retail', 'violet'), 'solutions/supermarkets': on('grocery', 'green'), 'solutions/wholesale': on('stock', 'blue'),
   'solutions/salons': on('salon', 'pink'), 'solutions/multi-branch': on('reports', 'blue'),
   'clothing-store-pos': on('retail', 'violet'), 'electronics-store-pos': on('till', 'blue'), 'barber-pos': on('barber', 'gold'), 'ladies-salon-pos': on('salon', 'pink'), 'kids-salon-pos': on('kids', 'gold'),
   'salon-booking': on('salon', 'pink'), 'salon-commissions': on('success', 'green'),

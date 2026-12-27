@@ -57,6 +57,10 @@ def test_shop_plans_are_shown_beside_the_salons_own(db):
     assert all(x in shops for x in ("Shop Basic", "29.000 KWD", "1 branch · 3 users · 1 till<", "3 branches · 10 users · 9 tills", "10 branches · Unlimited users · Unlimited tills"))
     assert "Shop" not in salons and "One dashboard" in salons and "One dashboard" not in shops and "till" not in salons
     assert "Everything in Shop Basic" not in shops[shops.index("<table>"):]
+    assert "or 290.000 KWD for a full year, the price of 10 months" in shops and "full year" not in salons
+    assert "أو 150.000 د.ك للسنة كاملة، بسعر 10 أشهر" in get("ar/plans") and "150.000 KWD for a full year" in get("en/plans-text")
+    Plan.objects.filter(code="shop-pro").update(yearly_months=0)
+    assert "290.000" not in get("en/prices")                              # a year is not sold: not shown
     assert 'value="shop-pro"' in get("ar/plan-options") and len(json.loads("{" + get("en/offers").lstrip(",") + "}")["offers"]) == 5
 
 
