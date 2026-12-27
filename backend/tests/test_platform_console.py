@@ -97,6 +97,24 @@ def test_lead_keeps_where_it_came_from(db):
     assert staff.get("/api/v1/platform/leads").json()[0]["source_page"] == ""
 
 
+def test_lead_deleted_for_good_leaves_no_personal_data(company_a):
+    from rest_framework.test import APIClient
+    from apps.audit.models import AuditLog
+    for name in ("نجوم", "لمسة"):
+        assert APIClient().post("/api/v1/public/leads", {"salon_name": name, "contact_name": "أم سالم", "phone": "55512345"}, format="json").status_code == 201
+    lead, other = Lead.objects.get(salon_name="نجوم"), Lead.objects.get(salon_name="لمسة")
+    url = f"/api/v1/platform/leads/{lead.id}"
+    assert APIClient().delete(url).status_code in (401, 403)
+    assert client_for(_owner(company_a[0]), company_a[0]).delete(url).status_code == 403   # a salon owner is not platform staff
+    assert Lead.objects.count() == 2
+    staff = client_for(_staff())
+    assert staff.delete(url).status_code == 204
+    assert list(Lead.objects.all()) == [other]
+    assert staff.delete(url).status_code == 404
+    row = AuditLog.objects.get(action="platform.lead_deleted")
+    assert (row.object_type, row.object_id, row.data) == ("Lead", str(lead.id), {}) and row.actor.is_platform_staff
+
+
 def test_support_access_is_read_only_audited_and_expires(company_a):
     from apps.audit.models import AuditLog
     t, e, _ = company_a
