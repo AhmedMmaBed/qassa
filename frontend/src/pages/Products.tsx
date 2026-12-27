@@ -98,12 +98,12 @@ function ProductList() {
         const low = p.stocked && p.reorder_level != null && Number(p.stock) <= Number(p.reorder_level)
         return <tr key={p.id}>
           <td><div className="row" style={{ flexWrap: 'nowrap' }}>{p.image_url && <img src={p.image_url} alt="" width={36} height={36} style={{ borderRadius: 8, objectFit: 'cover' }} loading="lazy" />}
-            <span><b>{nameOf(p, lang)}</b>{!p.is_active && <> <span className="pill mute">{t('common.inactive')}</span></>}
+            <span><Link to={`/products/${p.id}`} style={{ color: 'inherit', textDecoration: 'none' }}><b>{nameOf(p, lang)}</b></Link>{!p.is_active && <> <span className="pill mute">{t('common.inactive')}</span></>}
               {p.type !== 'standard' && <> <span className="pill info">{p.type === 'variable' ? t('ret.variants', { n: p.variant_count }) : t(`ret.type.${p.type}`)}</span></>}</span></div></td>
           <td className="num"><bdi>{p.sku}</bdi></td><td className="num"><bdi>{p.barcodes[0]?.code ?? '—'}</bdi></td><td>{lang === 'en' ? p.category_name_en : p.category_name}</td>
           <td className="n">{p.stocked ? <span className={`pill ${Number(p.stock) <= 0 ? 'bad' : low ? 'warn' : 'good'}`}><bdi>{p.stock}</bdi> {lang === 'en' ? p.unit_name_en : p.unit_name}</span> : '—'}</td>
           <td className="n money">{p.open_price ? <span className="pill info">{t('inv2.openPrice')}</span> : p.sale_price ? formatKWD(p.sale_price, lang) : '—'}</td>
-          <td><div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}><button className="btn sm" onClick={() => setOpen(p.id)}>{edit ? t('common.edit') : t('ret.view')}</button>{labels && <Link className="btn sm ghost" to={`/labels?ids=${p.id}:1`} aria-label={t('lab.title')} title={t('lab.title')}><Icon name="tag" /></Link>}</div></td></tr>
+          <td><div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}><Link className="btn sm" to={`/products/${p.id}`}>{t('ret.view')}</Link>{edit && <button className="btn sm" onClick={() => setOpen(p.id)}>{t('common.edit')}</button>}{labels && <Link className="btn sm ghost" to={`/labels?ids=${p.id}:1`} aria-label={t('lab.title')} title={t('lab.title')}><Icon name="tag" /></Link>}</div></td></tr>
       })}
         {list.data?.count === 0 && <tr><td colSpan={7} className="empty">{q || cat ? t('ret.noMatch') : t('ret.none')}</td></tr>}</tbody></table></div>
     {pages > 1 && <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
@@ -115,7 +115,7 @@ function ProductList() {
   </>
 }
 
-function ProductLoader({ id, edit, onClose }: { id: number; edit: boolean; onClose: () => void }) {
+export function ProductLoader({ id, edit, onClose }: { id: number; edit: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const q = useQuery({ queryKey: ['r-product', id], queryFn: () => api<Full>(`/retail/products/${id}`), staleTime: 0, gcTime: 0 })
   if (!q.data) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>

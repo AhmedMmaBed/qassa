@@ -56,6 +56,7 @@ import Stock, { STOCK_FEATURES } from './pages/Stock'
 import Insights from './reporting/Insights'
 import RetailReports from './reporting/RetailReports'
 import Products from './pages/Products'
+import ProductView from './pages/ProductView'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import Rate from './pages/Rate'
@@ -365,6 +366,7 @@ function TenantApp() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/products/:id" element={<ProductView />} />
         <Route path="/devices" element={<Devices />} />
         <Route path="/labels" element={<Labels />} />
         <Route path="/stock" element={<Stock />} />

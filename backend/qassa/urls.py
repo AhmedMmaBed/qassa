@@ -306,6 +306,7 @@ urlpatterns = [
     path(api + "retail/products/<int:pk>/barcodes", retail.ProductBarcodesView.as_view()),
     path(api + "retail/products/<int:pk>/image", retail.ProductImageView.as_view()),
     path(api + "retail/products/<int:pk>/prices", retail.PriceHistoryView.as_view()),
+    path(api + "retail/products/<int:pk>/history", retail.ProductHistoryView.as_view()),
     path(api + "retail/barcodes/<int:pk>", retail.BarcodeView.as_view()),
     path(api + "retail/scan", retail.ScanView.as_view()),
     path(api + "retail/prices/bulk", retail.BulkPriceView.as_view()),

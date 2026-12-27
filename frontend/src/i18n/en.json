@@ -2807,7 +2807,39 @@
     },
     "valueDigits": "Value digits",
     "valueDecimals": "Of which decimals",
-    "noUnits": "No units yet (piece, kilo, carton…)"
+    "noUnits": "No units yet (piece, kilo, carton…)",
+    "log": {
+      "data": "Product details",
+      "last": "Last {{at}}",
+      "never": "Not yet",
+      "sold": "Sold, after returns",
+      "bought": "Bought, after returns to supplier",
+      "fixed": "Adjustments",
+      "countDiff": "Stocktake differences",
+      "allBranches": "All branches",
+      "after": "Balance after",
+      "by": "By",
+      "count": "Stocktake",
+      "opening": "Opening stock",
+      "same": "No difference",
+      "valueNote": "Sales and returns are at the selling price; everything else is at cost.",
+      "g": {
+        "all": "All",
+        "sales": "Sales",
+        "purchases": "Purchases",
+        "adjustments": "Adjustments",
+        "counts": "Stocktakes",
+        "transfers": "Transfers"
+      },
+      "none": {
+        "all": "Nothing has happened to this product",
+        "sales": "No sales",
+        "purchases": "No purchases",
+        "adjustments": "No adjustments",
+        "counts": "This product has not been in an approved stocktake",
+        "transfers": "No transfers"
+      }
+    }
   },
   "impc": {
     "title": "Import from Excel",
