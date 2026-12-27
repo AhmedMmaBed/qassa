@@ -4,7 +4,7 @@
 name: Build PDA trial app
 on:
   workflow_dispatch: {}
-  push: { branches: [feature/multi-industry-retail], paths: ["pda/**", ".github/workflows/build-pda.yml"] }
+  push: { branches: [feature/multi-industry-retail], paths: ["pda/**", "scripts/try_apk.sh", ".github/workflows/build-pda.yml"] }
 permissions: { contents: read }
 jobs:
   android:
