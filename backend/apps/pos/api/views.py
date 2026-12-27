@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.services.treasury import FLOAT_SOURCES, UNEXPLAINED, approve_opening, drawer_holds
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
@@ -24,7 +25,7 @@ class SessionOut(serializers.ModelSerializer):
         model = CashSession
         fields = ["id", "branch", "status", "opened_by", "opened_at", "opening_float", "closed_by", "closed_at",
                   "expected_cash", "counted_cash", "denominations", "variance", "variance_status", "variance_approved_by", "notes",
-                  "expected_now"]
+                  "expected_now", "opening_variance", "opening_status", "float_source", "opening_denominations"]
 
     def get_expected_now(self, obj) -> str | None:
         return str(sales.expected_cash(obj)) if obj.status == CashSession.Status.OPEN else None
@@ -33,6 +34,15 @@ class SessionOut(serializers.ModelSerializer):
 class OpenIn(serializers.Serializer):
     branch_id = serializers.IntegerField()
     opening_float = serializers.DecimalField(**AMOUNT, min_value=0)
+
+
+    # left out by tills from before this rule: their difference is not refused, it waits for a manager
+    float_source = serializers.ChoiceField(choices=[*FLOAT_SOURCES, UNEXPLAINED], required=False, allow_blank=True, default=UNEXPLAINED)
+    denominations = serializers.DictField(child=serializers.IntegerField(min_value=0), required=False, default=dict)
+
+
+class OpeningIn(serializers.Serializer):
+    source = serializers.ChoiceField(choices=[*FLOAT_SOURCES, UNEXPLAINED], required=False, allow_blank=True, default="")
 
 
 class CloseIn(serializers.Serializer):
@@ -57,7 +67,9 @@ class SessionsView(TenantAPIView):
     def post(self, request):
         s = OpenIn(data=request.data)
         s.is_valid(raise_exception=True)
-        session = sales.open_session(branch_for(request, s.validated_data["branch_id"]), s.validated_data["opening_float"], request.user)
+        v = s.validated_data
+        session = sales.open_session(branch_for(request, v["branch_id"]), v["opening_float"], request.user, source=v["float_source"],
+                                     membership=request.membership, denominations=v["denominations"])
         return Response(SessionOut(session).data, status=status.HTTP_201_CREATED)
 
 
@@ -95,6 +107,28 @@ class SessionApproveView(TenantAPIView):
         session = get_object_or_404(CashSession.objects.all(), pk=pk)
         branch_for(request, session.branch_id)
         return Response(SessionOut(sales.approve_variance(session, request.user, request.membership)).data)
+
+
+class DrawerView(TenantAPIView):
+    """What must be in the branch's drawer now, open or closed: the cash the next shift starts from."""
+    required_permissions = {"GET": SEE_DRAWER}
+
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=dict)
+    def get(self, request):
+        branch = branch_for(request, request.query_params.get("branch_id"))
+        return Response({"held": str(drawer_holds(branch.id))})
+
+
+class SessionApproveOpeningView(TenantAPIView):
+    required_permissions = {"POST": "cash.variance.approve"}
+
+    @extend_schema(request=OpeningIn, responses=SessionOut)
+    def post(self, request, pk):
+        session = get_object_or_404(CashSession.objects.select_related("branch"), pk=pk)
+        branch_for(request, session.branch_id)
+        s = OpeningIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(SessionOut(approve_opening(session, user=request.user, membership=request.membership, source=s.validated_data["source"])).data)
 
 
 class SaleLineIn(serializers.Serializer):

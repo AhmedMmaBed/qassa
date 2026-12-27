@@ -60,13 +60,32 @@ class CheckoutIn:
 
 
 # ---------- cash drawer ----------
-def open_session(branch: Branch, opening_float, user) -> CashSession:
+def open_session(branch: Branch, opening_float, user, *, source: str = "", membership=None, denominations=None) -> CashSession:
+    """Open a shift. Its cash must be what the drawer held at the last count (and what moved since); any difference says
+    where it came from or went to: `source`, one of treasury.FLOAT_SOURCES, or "unexplained", which a manager must settle."""
+    from apps.accounting.services import treasury
+    counts = {}
+    if denominations:
+        opening_float, counts = count_denominations(denominations)
+    opening_float = money(opening_float)
     try:
         with transaction.atomic():
-            s = CashSession.objects.create(branch=branch, opening_float=money(opening_float), opened_by=user)
-    except IntegrityError:
-        raise ConflictError(code="session_already_open", message="This branch already has an open drawer")
-    audit("cash.session.opened", tenant_id=s.tenant_id, actor=user, obj=s, data={"float": str(s.opening_float)})
+            treasury.lock_entity(branch.legal_entity_id)
+            if open_session_for(branch.id):
+                raise ConflictError(code="session_already_open", message="This branch already has an open drawer")
+            held = treasury.drawer_holds(branch.id)
+            diff = money(opening_float - held)
+            if diff and not source:
+                raise DomainError(code="float_mismatch", message="The opening cash differs from what the drawer held", details={"expected": str(held)})
+            s = CashSession.objects.create(branch=branch, opening_float=opening_float, opened_by=user, opening_variance=diff, opening_denominations=counts)
+            if diff:
+                treasury.explain_opening(s, source, user=user, membership=membership)
+            audit("cash.session.opened", tenant_id=s.tenant_id, actor=user, obj=s,
+                  data={"float": str(s.opening_float), "held": str(held), "source": s.float_source})
+    except IntegrityError as exc:
+        if "one_open_session_per_branch" not in str(exc):
+            raise
+        raise ConflictError(code="session_already_open", message="This branch already has an open drawer") from exc
     return s
 
 
@@ -89,13 +108,22 @@ def session_at(branch_id, at) -> CashSession | None:
             .filter(Q(closed_at__isnull=True) | Q(closed_at__gt=at)).order_by("-opened_at").first())
 
 
-def expected_cash(session: CashSession) -> Decimal:
-    def total(direction):
-        return session.payments.filter(method="cash", direction=direction).aggregate(s=Sum("amount"))["s"] or ZERO
-    tips_out = session.tip_payouts.filter(method="cash").aggregate(s=Sum("amount"))["s"] or ZERO   # tips handed out of the drawer
-    suppliers_out = session.supplier_payments.aggregate(s=Sum("amount"))["s"] or ZERO   # suppliers paid from the drawer
+def drawer_movements(session: CashSession) -> dict:
+    """What entered (+) and left (-) the drawer during the shift, by kind. Each movement is in one kind only."""
     from apps.accounting.services.finance import drawer_expenses
-    return money(session.opening_float + total("in") - total("out") - tips_out - suppliers_out - drawer_expenses(session))
+    from apps.accounting.services.treasury import POSTED
+
+    def total(qs):
+        return money(qs.aggregate(s=Sum("amount"))["s"] or ZERO)
+    cash = session.payments.filter(method="cash")
+    return {"received": total(cash.filter(direction="in")), "refunded": -total(cash.filter(direction="out")),
+            "tips": -total(session.tip_payouts.filter(method="cash")), "suppliers": -total(session.supplier_payments),
+            "expenses": -money(drawer_expenses(session)), "moved_in": total(session.transfers_in.filter(status__in=POSTED)),
+            "moved_out": -total(session.transfers_out.filter(status__in=POSTED))}
+
+
+def expected_cash(session: CashSession) -> Decimal:
+    return money(session.opening_float + sum(drawer_movements(session).values(), ZERO))
 
 
 # Kuwaiti dinar notes and coins, largest first (value in KWD)
@@ -117,10 +145,12 @@ def count_denominations(counts: dict) -> tuple[Decimal, dict]:
 
 
 def close_session(session: CashSession, counted, user, notes="", denominations=None) -> CashSession:
+    from apps.accounting.services.treasury import refuse_if_waiting
     with transaction.atomic():
         s = CashSession.objects.select_for_update().get(id=session.id)
         if s.status != CashSession.Status.OPEN:
             raise DomainError(code="session_not_open")
+        refuse_if_waiting(s.branch_id)
         s.expected_cash = expected_cash(s)
         if denominations:  # the server computes the total from the count; a typed total is ignored
             counted, s.denominations = count_denominations(denominations)

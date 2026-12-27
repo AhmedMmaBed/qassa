@@ -12,6 +12,7 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { printReceipt } from '../print'
 import { useTraining } from './Settings'
 import { methodLabel, usePayMethods } from '../payMethods'
+import { MoveCash } from './Treasury'
 
 // Kuwaiti notes and coins (same list as the server)
 const NOTES = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250']
@@ -24,7 +25,7 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
   return f >= 1000 ? t('cash.kd', { n: f / 1000 }) : f === 500 ? t('cash.halfKd') : f === 250 ? t('cash.quarterKd') : t('cash.fils', { n: f })
 }
 
-type Report = { branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
+type Report = { drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
   invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
   payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
   variance: string | null; variance_status: string
@@ -84,6 +85,8 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     {r.payments.length === 0 && <div className="cap muted">—</div>}
     <hr /><b className="small">{t('shift.drawer')}</b>
     {row(t('cash.float'), formatKWD(r.opening_float, lang))}
+    {r.opening_variance !== '0.000' && row(`${t('cash.ofFloat')} (${t(`cash.src.${r.float_source}`)})`, formatKWD(r.opening_variance, lang))}
+    {Object.entries(r.drawer).filter(([, v]) => v !== '0.000').map(([k, v]) => <div key={k}>{row(t(`cash.moves.${k}`), formatKWD(v, lang))}</div>)}
     {r.expected_cash && row(t('cash.expected'), formatKWD(r.expected_cash, lang))}
     {r.counted_cash && row(t('cash.counted'), formatKWD(r.counted_cash, lang))}
     {r.variance && r.variance !== '0.000' && row(t('cash.variance'), formatKWD(r.variance, lang), true)}
@@ -103,6 +106,61 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   </>
 }
 
+type Counts = Record<string, string>
+const counted = (c: Counts) => fromFils(Object.entries(c).reduce((a, [d, n]) => a + toFils(d) * BigInt(Number(n) || 0), 0n))
+const counts = (c: Counts) => Object.fromEntries(Object.entries(c).filter(([, n]) => Number(n) > 0).map(([k, n]) => [k, Number(n)]))
+
+/** A drawer count, note by note and coin by coin, with its total. */
+function CountTable({ value, onChange }: { value: Counts; onChange: (c: Counts) => void }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as 'ar' | 'en'
+  return <>
+    {[[t('cash.notes'), NOTES], [t('cash.coins'), COINS]].map(([title, list]) => <div key={title as string}>
+      <h3 style={{ marginBottom: 6 }}>{title as string}</h3>
+      <div className="tw"><table><thead><tr><th>{t('cash.denomination')}</th><th>{t('cash.pieces')}</th><th className="n">{t('cash.subtotal')}</th></tr></thead>
+        <tbody>{(list as string[]).map((d) => { const n = Number(value[d] || 0); return <tr key={d}>
+          <td><b>{denomLabel(d, t)}</b></td>
+          <td><input className="input" dir="ltr" inputMode="numeric" pattern="\d*" style={{ width: 90, padding: '4px 8px' }} value={value[d] ?? ''}
+            onChange={(e) => onChange({ ...value, [d]: e.target.value.replace(/\D/g, '') })} /></td>
+          <td className="n money">{n ? formatKWD(fromFils(toFils(d) * BigInt(n)), lang) : '—'}</td></tr> })}</tbody></table></div>
+    </div>)}
+    <div className="tot big"><span>{t('cash.counted')}</span><span className="money">{formatKWD(counted(value), lang)}</span></div>
+  </>
+}
+
+const SOURCES = ['safe', 'main_safe', 'petty', 'bank', 'owner', 'unexplained']
+const safeFils = (v: string) => { try { return toFils(v || '0') } catch { return null } }
+
+/** Opening a shift: its cash is what the drawer held at the last count; a difference says where it came from or went to. */
+function OpenShift({ branchId, onClose, onDone }: { branchId: number; onClose: () => void; onDone: () => void }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as 'ar' | 'en'
+  const q = useQuery({ queryKey: ['session', branchId, 'held'], queryFn: () => api<{ held: string }>(`/pos/drawer?branch_id=${branchId}`), staleTime: 0, gcTime: 0 })
+  const [typed, setTyped] = useState<string | null>(null)
+  const [count, setCount] = useState<Counts | null>(null)
+  const [source, setSource] = useState('')
+  const s = useSave<CashSession>([['session'], ['treasury']], onDone)
+  const held = q.data?.held ?? '0'
+  const value = count ? counted(count) : typed ?? (q.data ? held : '')
+  const fils = safeFils(value)
+  const diff = fils === null || !q.data ? 0n : fils - toFils(held)
+  return <Dialog open title={t('cash.openBtn')} onClose={onClose} busy={s.busy || q.isPending}
+    onSubmit={() => s.save({ path: '/pos/sessions', body: { branch_id: branchId, opening_float: value || '0', denominations: count ? counts(count) : {}, float_source: diff ? source : '' } })}>
+    <ErrorText error={q.error} />
+    <div className="tot"><span className="muted">{t('cash.heldNow')}</span><span className="money">{formatKWD(held, lang)}</span></div>
+    {count ? <CountTable value={count} onChange={setCount} />
+      : <label className="field">{t('cash.floatHelp')}<input className="input" dir="ltr" inputMode="decimal" value={value} onChange={(e) => setTyped(e.target.value)} required /></label>}
+    <label className="chk">{t('cash.countIt')}<input type="checkbox" className="sw" checked={!!count} onChange={(e) => setCount(e.target.checked ? {} : null)} /></label>
+    {diff !== 0n && <>
+      <label className="field">{t(diff > 0n ? 'cash.moreThanHeld' : 'cash.lessThanHeld', { v: formatKWD(fromFils(diff < 0n ? -diff : diff), lang) })}
+        <select className="input" value={source} onChange={(e) => setSource(e.target.value)} required><option value="" />
+          {SOURCES.map((x) => <option key={x} value={x}>{t(`cash.src.${x}`)}</option>)}</select></label>
+      <div className="cap muted">{t('cash.waitsManager')}</div>
+    </>}
+    <ErrorText error={s.error} />
+  </Dialog>
+}
+
 export default function Cash() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
@@ -110,14 +168,16 @@ export default function Cash() {
   const { branch } = useBranch()
   const toast = useToast()
   const list = useQuery({ queryKey: ['session', branch?.id, 'all'], enabled: !!branch, queryFn: () => api<CashSession[]>(`/pos/sessions?branch_id=${branch!.id}`) })
-  const [opening, setOpening] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
   const [closing, setClosing] = useState<{ counts: Record<string, string>; notes: string } | null>(null)
   const [report, setReport] = useState<number | null>(null)
   const { membership } = useAuth()
   // the offline till sells only while the shift is open: refresh its snapshot when the shift opens or closes
   const syncOffline = () => { if (membership && branch) getDevice(membership.tenant_id).then((d) => d && refreshBundle(membership.tenant_id, branch.id)).catch(() => undefined) }
-  const ok = () => { toast(t('common.saved')); setOpening(null); setClosing(null); syncOffline() }
-  const openS = useSave<CashSession>([['session']], ok)
+  const ok = () => { toast(t('common.saved')); setOpening(false); setClosing(null); syncOffline() }
+  const approveOpen = useSave<CashSession>([['session'], ['treasury']], () => { setSettle(null); ok() })
+  const [settle, setSettle] = useState<{ s: CashSession; source: string } | null>(null)
+  const [moving, setMoving] = useState(false)
   const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)
   const open = list.data?.find((s) => s.status === 'open')
@@ -127,7 +187,8 @@ export default function Cash() {
   return (
     <>
       <Head title={t('nav.cash')} sub={t('cash.sub')}>
-        {!open && can('cash.session.open') && <button className="btn primary" onClick={() => { openS.reset(); setOpening('') }}><Icon name="key" />{t('cash.openBtn')}</button>}
+        {branch && <button className="btn" onClick={() => setMoving(true)}><Icon name="bank" />{t('trs.move')}</button>}
+        {!open && can('cash.session.open') && <button className="btn primary" onClick={() => setOpening(true)}><Icon name="key" />{t('cash.openBtn')}</button>}
         {open && can('cash.session.open') && <button className="btn primary" onClick={() => { closeS.reset(); setClosing({ counts: {}, notes: '' }) }}><Icon name="shield" />{t('cash.closeBtn')}</button>}
       </Head>
       <ErrorText error={list.error || approve.error} />
@@ -145,18 +206,26 @@ export default function Cash() {
           <td className="n money">{formatKWD(s.opening_float, lang)}</td><td className="n money">{s.expected_cash ? formatKWD(s.expected_cash, lang) : '—'}</td>
           <td className="n money">{s.counted_cash ? formatKWD(s.counted_cash, lang) : '—'}</td>
           <td className="n money" style={{ color: s.variance && s.variance !== '0.000' ? 'var(--danger)' : undefined }}>{s.variance ? formatKWD(s.variance, lang) : '—'}</td>
-          <td>{vPill(s)}</td>
+          <td>{vPill(s)}{s.opening_status === 'pending' && <div style={{ marginTop: 4 }}><span className="pill warn">{t('cash.openPending')} · {formatKWD(s.opening_variance, lang)}</span></div>}</td>
           <td>{s.status === 'closed' && <button className="btn sm ghost" onClick={() => setReport(s.id)}><Icon name="printer" />{t('shift.report')}</button>}
-            {s.variance_status === 'pending' && can('cash.variance.approve') && <button className="btn sm" disabled={approve.busy} onClick={() => approve.save({ path: `/pos/sessions/${s.id}/approve` })}>{t('cash.approve')}</button>}</td></tr>)}
+            {s.variance_status === 'pending' && can('cash.variance.approve') && <button className="btn sm" disabled={approve.busy} onClick={() => approve.save({ path: `/pos/sessions/${s.id}/approve` })}>{t('cash.approve')}</button>}
+            {s.opening_status === 'pending' && can('cash.variance.approve') && <button className="btn sm" onClick={() => { approveOpen.reset(); setSettle({ s, source: s.float_source }) }}>{t('cash.approveOpen')}</button>}</td></tr>)}
           {list.data?.length === 0 && <tr><td colSpan={8} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>
 
-      <Dialog open={opening !== null} title={t('cash.openBtn')} onClose={() => setOpening(null)} busy={openS.busy}
-        onSubmit={() => openS.save({ path: '/pos/sessions', body: { branch_id: branch!.id, opening_float: opening || '0' } })}>
-        <label className="field">{t('cash.floatHelp')}<input className="input" dir="ltr" inputMode="decimal" value={opening ?? ''} onChange={(e) => setOpening(e.target.value)} required /></label>
-        <ErrorText error={openS.error} />
+      {opening && branch && <OpenShift branchId={branch.id} onClose={() => setOpening(false)} onDone={ok} />}
+      {moving && branch && <MoveCash branch={branch} from="drawer" onClose={() => setMoving(false)} />}
+      <Dialog open={!!settle} title={t('cash.approveOpen')} onClose={() => setSettle(null)} busy={approveOpen.busy} submitLabel={t('trs.approve')}
+        onSubmit={() => approveOpen.save({ path: `/pos/sessions/${settle!.s.id}/approve-opening`, body: { source: settle!.source } })}>
+        {settle && <>
+          <div className="tot"><span>{t('cash.openDiff')}</span><b className="money">{formatKWD(settle.s.opening_variance, lang)}</b></div>
+          <label className="field">{t(settle.s.opening_variance.startsWith('-') ? 'trs.to' : 'trs.from')}<select className="input" value={settle.source} onChange={(e) => setSettle({ ...settle, source: e.target.value })}>
+            {SOURCES.map((x) => <option key={x} value={x}>{t(`cash.src.${x}`)}</option>)}</select></label>
+          <div className="cap muted">{t('cash.approveOpenHelp')}</div>
+          <ErrorText error={approveOpen.error} />
+        </>}
       </Dialog>
       <Dialog open={!!closing} title={t('cash.closeBtn')} onClose={() => setClosing(null)} busy={closeS.busy}
-        onSubmit={() => closeS.save({ path: `/pos/sessions/${open!.id}/close`, body: { denominations: Object.fromEntries(Object.entries(closing!.counts).filter(([, n]) => Number(n) > 0).map(([k, n]) => [k, Number(n)])), notes: closing!.notes } })}>
+        onSubmit={() => closeS.save({ path: `/pos/sessions/${open!.id}/close`, body: { denominations: counts(closing!.counts), notes: closing!.notes } })}>
         {closing && noCash && <>
           <div className="notice info"><Icon name="info" />{t('cash.noCashToCount')}</div>
           <label className="field">{t('cust.notes')}<textarea className="input" value={closing.notes} onChange={(e) => setClosing({ ...closing, notes: e.target.value })} /></label>
@@ -164,16 +233,7 @@ export default function Cash() {
         </>}
         {closing && !noCash && <>
           <div className="notice info"><Icon name="info" />{t('cash.countHelp')}</div>
-          {[[t('cash.notes'), NOTES], [t('cash.coins'), COINS]].map(([title, list]) => <div key={title as string}>
-            <h3 style={{ marginBottom: 6 }}>{title as string}</h3>
-            <div className="tw"><table><thead><tr><th>{t('cash.denomination')}</th><th>{t('cash.pieces')}</th><th className="n">{t('cash.subtotal')}</th></tr></thead>
-              <tbody>{(list as string[]).map((d) => { const n = Number(closing.counts[d] || 0); return <tr key={d}>
-                <td><b>{denomLabel(d, t)}</b></td>
-                <td><input className="input" dir="ltr" inputMode="numeric" pattern="\d*" style={{ width: 90, padding: '4px 8px' }} value={closing.counts[d] ?? ''}
-                  onChange={(e) => setClosing({ ...closing, counts: { ...closing.counts, [d]: e.target.value.replace(/\D/g, '') } })} /></td>
-                <td className="n money">{n ? formatKWD(fromFils(toFils(d) * BigInt(n)), lang) : '—'}</td></tr> })}</tbody></table></div>
-          </div>)}
-          <div className="tot big"><span>{t('cash.counted')}</span><span className="money">{formatKWD(fromFils(Object.entries(closing.counts).reduce((a, [d, n]) => a + toFils(d) * BigInt(Number(n) || 0), 0n)), lang)}</span></div>
+          <CountTable value={closing.counts} onChange={(c) => setClosing({ ...closing, counts: c })} />
           {open?.expected_now && <div className="tot"><span className="muted">{t('cash.expected')}</span><span className="money">{formatKWD(open.expected_now, lang)}</span></div>}
           <label className="field">{t('cust.notes')}<textarea className="input" value={closing.notes} onChange={(e) => setClosing({ ...closing, notes: e.target.value })} /></label>
           <ErrorText error={closeS.error} />

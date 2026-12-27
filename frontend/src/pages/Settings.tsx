@@ -13,7 +13,7 @@ import { usePayMethods, type PayMethod } from '../payMethods'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string; cash_limit?: string }
+export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string; cash_limit?: string; transfer_limit?: string | null }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
 
 /** Whether the salon is still practising. The settings are re-read while it is, so every screen notices going live. */
@@ -68,6 +68,7 @@ export default function Settings() {
         <label className="chk"><span>{t('set.showStaff')}</span><input type="checkbox" className="sw" disabled={!manage} checked={f.show_staff_on_receipt} onChange={(e) => setF({ ...f, show_staff_on_receipt: e.target.checked })} /></label>
         <label className="field" style={{ maxWidth: 260 }}>{t('set.countryCode')}<input className="input" dir="ltr" inputMode="numeric" disabled={!manage} value={'+' + (f.phone_country_code ?? '965')} onChange={(e) => setF({ ...f, phone_country_code: e.target.value.replace(/\D/g, '').slice(0, 4) })} /><small className="muted">{t('set.countryCodeHelp')}</small></label>
         <label className="chk"><span>{t('set.knetRef')}<small>{t('set.knetRefHelp')}</small></span><input type="checkbox" className="sw" disabled={!manage} checked={f.knet_reference !== false} onChange={(e) => setF({ ...f, knet_reference: e.target.checked })} /></label>
+        <label className="field" style={{ maxWidth: 320 }}>{t('set.moveLimit')}<input className="input" dir="ltr" inputMode="decimal" disabled={!manage} value={f.transfer_limit ?? ''} onChange={(e) => setF({ ...f, transfer_limit: e.target.value.trim() || null })} /><small className="muted">{t('set.moveLimitHelp')}</small></label>
         {save}
       </div>}
       {tab === 'tax' && f && <div className="card" style={{ maxWidth: 620 }}>

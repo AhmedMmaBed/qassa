@@ -134,12 +134,14 @@ def post_credit_note(cn, inv, cn_lines, user, restock):
 
 
 def post_cash_variance(session, legal_entity_id, user):
+    return post_cash_difference(session, session.variance, session.closed_at, "cash.variance", legal_entity_id, user)
+
+
+def post_cash_difference(session, diff, at, event, legal_entity_id, user):
     """Shortage: Dr CASH_OVER_SHORT / Cr CASH_DRAWER. Overage: the reverse."""
-    v = session.variance
-    amount = abs(v)
-    short = v < 0
-    return post_entry(legal_entity_id=legal_entity_id, entry_date=accounting_date(session.closed_at), user=user, kind="auto",
+    amount, short = abs(diff), diff < 0
+    return post_entry(legal_entity_id=legal_entity_id, entry_date=accounting_date(at), user=user, kind="auto",
                       branch_id=session.branch_id, source_type="pos.cash_session", source_id=str(session.id),
-                      event_type="cash.variance", memo=f"Cash {'shortage' if short else 'overage'} session {session.id}",
+                      event_type=event, memo=f"Cash {'shortage' if short else 'overage'} session {session.id}",
                       lines=[Line("CASH_OVER_SHORT", branch_id=session.branch_id, **({"debit": amount} if short else {"credit": amount})),
                              Line("CASH_DRAWER", branch_id=session.branch_id, **({"credit": amount} if short else {"debit": amount}))])
