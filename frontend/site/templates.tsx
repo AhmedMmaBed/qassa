@@ -130,6 +130,20 @@ const Links = ({ to, lang }: { to: string[] } & P) => <ul className="links">{to.
   return <li key={p}><a href={pathOf(lang, p)}><b>{c.name[lang]}<Soon r={c.soon} lang={lang} /></b><span>{c.teaser[lang]}</span><Icon name="chevron-right" /></a></li> })}</ul>
 const Faq = ({ items, lang }: { items: [L, L][] } & P) => <div className="faq">{items.map(([q, a]) => <details key={q.en}><summary>{q[lang]}</summary><p>{say(a[lang])}</p></details>)}</div>
 
+/** One picture per step, and a short film between two of them that client.ts loads when the section comes near. Without scripts it is a picture and a list. */
+function Drawer({ x, lang }: { x: Extract<Block, { k: 'drawer' }> } & P) {
+  const at = (n: string) => file(`drawer/${n}`), last = x.steps.length - 1
+  const sum = (l: L, v: number, id: string) => <div><dt>{l[lang]}</dt><dd><bdi data-sum={id}>{formatKWD(v.toFixed(3), lang)}</bdi></dd></div>
+  return <><Head {...x} lang={lang} /><div className="drawer" data-drawer={x.steps.map((s) => `${s.drawer},${s.safe}`).join(' ')}>
+    <div className="film" role="img" aria-label={x.alt[lang]}>{x.steps.map((_, i) => { const p = at(`step${i}-${lang}.webp`)
+      return <img key={i} className={i === last ? 'on' : undefined} src={p.url} width={p.w} height={p.h} alt="" loading="lazy" decoding="async" /> })}
+      {x.steps.slice(1).map((s, i) => <video key={s.t.en} muted playsInline preload="none" tabIndex={-1} data-mp4={at(`film${i + 1}-${lang}.mp4`).url} data-webm={at(`film${i + 1}-${lang}.webm`).url} />)}</div>
+    <div className="tell"><ol aria-live="polite">{x.steps.map((s) => <li key={s.t.en}><h3>{s.t[lang]}</h3><p>{s.d[lang]}</p></li>)}</ol>
+      <dl>{sum(UI.inDrawer, x.steps[last].drawer, 'drawer')}{sum(UI.inSafe, x.steps[last].safe, 'safe')}</dl>
+      <div className="go" hidden>{x.steps.map((s, i) => <button key={s.t.en} type="button" className={`btn ${i === last ? 'line' : 'primary'} lg`} data-track="drawer_step">{s.go[lang]}</button>)}</div>
+      <p className="fine muted">{UI.figures[lang]}</p></div></div></>
+}
+
 function Body({ x, lang }: { x: Block } & P) {
   switch (x.k) {
     case 'rows': return <div className="split"><Head {...x} lang={lang} /><Items items={x.items} lang={lang} cls="rows" /></div>
@@ -146,6 +160,7 @@ function Body({ x, lang }: { x: Block } & P) {
     case 'tiles': return <><Head {...x} lang={lang} /><ul className={`tiles n${x.to.length}`}>{x.to.map((p) => { const c = card(p), s = STAGE[p]
       return <li key={p} style={light(s)}><a href={pathOf(lang, p)}><span className="art"><Falcon pose={s.pose} sizes="260px" /></span><b>{c.name[lang]}<Soon r={c.soon} lang={lang} /></b><span>{c.teaser[lang]}</span></a></li> })}</ul></>
     case 'text': return <div className="split"><Head {...x} lang={lang} /><div className="prose">{x.paras.map((p) => <p key={p.en}>{p[lang]}</p>)}</div></div>
+    case 'drawer': return <Drawer x={x} lang={lang} />
     case 'prices': return <><h2 className="vh">{x.h[lang]}</h2><Live part="prices" fallback={UI.pricesDown[lang]} /></>
   }
 }

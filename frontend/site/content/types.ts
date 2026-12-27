@@ -17,6 +17,7 @@ export type Block = Base & (
   | { k: 'links'; to: string[] }                                  // other pages, by path
   | { k: 'tiles'; to: string[] }                                  // the main pages of a group, each with its falcon
   | { k: 'text'; paras: L[] }
+  | { k: 'drawer'; alt: L; steps: { t: L; d: L; go: L; drawer: number; safe: number }[] }   // the cash drawer, step by step (assets/drawer)
   | { k: 'prices' })
 export type SitePage = {
   name: L; teaser: L; title: L; desc: L; h1: L; sub: L

@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, '..'), out = join(root, 'site-dist'), 
 
 /* Images, fonts and logos: copied to /site/<name>.<hash>.<ext>, so nginx can let browsers keep them for a year. */
 const assets = {}, files = []
-for (const dir of ['shots', 'fonts', 'brand', 'falcon']) for (const f of await readdir(join(root, 'site/assets', dir))) {
+for (const dir of ['shots', 'fonts', 'brand', 'falcon', 'drawer']) for (const f of await readdir(join(root, 'site/assets', dir))) {
   if (extname(f) === '.txt') continue   // font licences stay in the repository
   const body = await readFile(join(root, 'site/assets', dir, f)), ext = extname(f)
   const name = `${basename(f, ext)}.${createHash('sha256').update(body).digest('hex').slice(0, 8)}${ext}`

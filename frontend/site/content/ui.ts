@@ -4,6 +4,7 @@ import { b } from '../config'
 export const UI = {
   skip: b('انتقل إلى المحتوى', 'Skip to content'), home: b('الرئيسية', 'Home'), menu: b('القائمة', 'Menu'), main: b('القائمة الرئيسية', 'Main menu'), crumbs: b('مسار الصفحة', 'Breadcrumb'),
   products: b('المنتجات', 'Products'), solutions: b('القطاعات', 'Solutions'), pricing: b('الأسعار', 'Pricing'), resources: b('الموارد', 'Resources'), company: b('الشركة', 'Company'),
+  inDrawer: b('المتوقع في الدرج', 'Expected in the drawer'), inSafe: b('في الخزنة', 'In the safe'), figures: b('مثال بأرقام توضيحية', 'An example with sample figures'),
   sell: b('البيع', 'Sell'), manage: b('الإدارة', 'Manage'), grow: b('النمو', 'Grow'), monitor: b('المتابعة', 'Monitor'), shops: b('المتاجر', 'Shops'), salons: b('الصالونات', 'Salons'), every: b('لكل الأنشطة', 'Any business'),
   allProducts: b('كل المنتجات', 'All products'), allSolutions: b('كل القطاعات', 'All solutions'), blog: b('المدونة', 'Blog'),
   other: b('English', 'العربية'), login: b('تسجيل الدخول', 'Log in'), demo: b('احجز عرضًا', 'Book a demo'), start: b('ابدأ الآن', 'Get started'),

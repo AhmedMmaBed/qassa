@@ -109,6 +109,54 @@ if (reveal.length && 'IntersectionObserver' in window && !matchMedia('(prefers-r
   reveal.forEach((r) => { r.classList.add('wait'); io.observe(r) })
 }
 
+/* ---------- the cash drawer: a picture for each step, a film between two ---------- */
+for (const box of all<HTMLElement>('[data-drawer]')) {
+  const sums = box.dataset.drawer!.split(' ').map((s) => s.split(',').map(Number)), out = all<HTMLElement>('[data-sum]', box)
+  const stills = all<HTMLElement>('.film img', box), films = all<HTMLVideoElement>('video', box), texts = all<HTMLElement>('.tell li', box), buttons = all<HTMLButtonElement>('.go button', box)
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  let run = 0
+  const put = (v: number[]) => out.forEach((o, i) => { o.textContent = o.textContent!.replace(/[\d,]+\.\d{3}/, v[i].toFixed(3)) })
+  const rest = (i: number, focus: boolean) => {   // the state at the end of a step
+    cancelAnimationFrame(run)
+    const free = document.activeElement === document.body || box.contains(document.activeElement)   // do not take focus from someone who moved on
+    stills.forEach((s, j) => s.classList.toggle('on', i === j))
+    films.forEach((f) => { f.classList.remove('on'); f.pause() })
+    texts.forEach((t, j) => { t.hidden = i !== j })
+    buttons.forEach((b, j) => { b.hidden = i !== j; b.disabled = false })
+    put(sums[i])
+    if (focus && free) buttons[i].focus({ preventScroll: true })
+  }
+  const play = (i: number) => {
+    const film = films[i - 1], from = sums[i - 1], to = sums[i]
+    if (calm.matches || !film.src && !film.childElementCount) { rest(i, true); return }
+    let over = false
+    const end = () => { if (!over) { over = true; clearTimeout(late); rest(i, true) } }
+    const late = setTimeout(() => { if (!film.currentTime) end() }, 2500)   // a slow line: skip to the picture
+    const tick = () => {
+      if (over) return
+      const k = Math.min(1, Math.max(0, film.currentTime / film.duration * 2 - 0.7)) || 0
+      put(from.map((v, j) => v + (to[j] - v) * k * k * (3 - 2 * k)))
+      run = requestAnimationFrame(tick)
+    }
+    buttons[i - 1].disabled = true
+    film.currentTime = 0
+    film.onended = film.onerror = end
+    film.play().then(() => { if (!over) { film.classList.add('on'); tick() } }, end)
+  }
+  buttons.forEach((b, i) => b.addEventListener('click', () => (i + 1 < sums.length ? play(i + 1) : rest(0, true))))
+  box.querySelector<HTMLElement>('.go')!.hidden = false
+  rest(0, false)
+  const load = () => films.forEach((f) => {
+    for (const t of ['mp4', 'webm']) f.append(Object.assign(document.createElement('source'), { src: f.dataset[t], type: `video/${t}` }))
+    f.preload = 'auto'
+    f.load()
+  })
+  if ('IntersectionObserver' in window && !calm.matches) {
+    const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); load() } }, { rootMargin: '300px' })
+    near.observe(box)
+  }
+}
+
 /* ---------- the tour: four chapters on one pinned stage, chosen by scrolling ---------- */
 const tour = $('tour')
 if (tour) {
