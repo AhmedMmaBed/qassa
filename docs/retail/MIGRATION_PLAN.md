@@ -58,6 +58,6 @@ and one shop on each smaller shop plan. Its passwords have no defaults any more,
 and it shows login codes on screen, which is one more reason never to load real customers there.
 
 ## Shop plans
-`python manage.py shop_plans` adds the three shop plans (`apps/platform/services/shop_plans.py`): 15, 29 and 69 KWD a month, the owner's choice for the
-test copy. No migration adds them, because a visible plan is a public price. Without `--show` they stay hidden. The command never changes a plan that exists,
+`python manage.py shop_plans` adds the three shop plans (`apps/platform/services/shop_plans.py`): 15, 29 and 69 KWD a month, approved by the owner on
+27 December 2026. They are on the test copy only until the merge and the deploy are approved. No migration adds them, because a visible plan is a public price. Without `--show` they stay hidden. The command never changes a plan that exists,
 so prices and lines are edited in the console. Extra branches, extra tills and yearly payment are not billed by the system; a different limit is set per company.

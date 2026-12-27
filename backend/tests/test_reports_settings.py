@@ -1,6 +1,10 @@
 """Reports from issued documents, branch scope, cost visibility; salon and platform settings; CSV export."""
-import pytest
+from datetime import timedelta
 
+import pytest
+from django.utils import timezone
+
+from apps.core.dates import accounting_date, business_date
 from apps.identity.models import User
 from tests.conftest import client_for
 from tests.test_phase3_operations import checkout, open_drawer, salon  # noqa: F401
@@ -29,7 +33,9 @@ def test_sales_report_numbers_scope_and_cost(salon):
     assert m["items"][0]["name_ar"] == "غسيل" and m["items"][0]["total"] == "15.000"
     assert {x["method"]: x["total"] for x in m["methods"]} == {"cash": "25.000"}
     assert sum(h["invoices"] for h in m["hours"]) == 2 and m["staff"][0]["total"] == "25.000"
-    owner = client_for(s["owner"], s["t"]).get("/api/v1/reports/sales").json()
+    # sales go by the business day (from 4 am), profit by the calendar date of the entry: between midnight and 4 am these are two days
+    owner = client_for(s["owner"], s["t"]).get(f"/api/v1/reports/sales?from={business_date()}&to={accounting_date()}").json()
+    assert owner["stats"]["sales"] == "25.000"
     assert owner["profit"]["revenue"] == "25.000"                       # cost/profit only with report.view.cost_profit
     assert "profit" not in m                                           # a branch manager does not see cost and profit
     other = s["b"]["JAH"].id
@@ -37,6 +43,26 @@ def test_sales_report_numbers_scope_and_cost(salon):
     br = client_for(s["owner"], s["t"]).get("/api/v1/reports/branches").json()
     haw = next(x for x in br if x["branch_id"] == s["b"]["HAW"].id)
     assert haw["today"] == "25.000" and haw["invoices_today"] == 2 and haw["drawer_open"]
+
+
+@pytest.fixture
+def after_midnight(settings):
+    """It is now before the business day starts. Asked for before `salon`, whose prices start on the business day."""
+    settings.QASSA = {**settings.QASSA, "BUSINESS_DAY_START_HOUR": timezone.localtime().hour + 1}
+
+
+def test_a_sale_after_midnight_is_yesterdays_shift_and_todays_profit(after_midnight, salon):
+    """The books use the real date (accountant's review, 2026-11), so the profit of the report agrees with the income statement."""
+    s = salon
+    open_drawer(s)
+    sell(s, "a", [s["cut"].id])
+    shift, today = business_date(), accounting_date()
+    assert shift == today - timedelta(days=1)
+    get = lambda a, b: client_for(s["owner"], s["t"]).get(f"/api/v1/reports/sales?from={a}&to={b}").json()
+    old, new, both = get(shift, shift), get(today, today), get(shift, today)
+    assert (old["stats"]["sales"], old["profit"]["revenue"]) == ("5.000", "0.000")
+    assert (new["stats"]["sales"], new["profit"]["revenue"]) == ("0.000", "5.000")
+    assert (both["stats"]["sales"], both["profit"]["revenue"]) == ("5.000", "5.000")
 
 
 def test_salon_and_platform_settings_and_export(salon):

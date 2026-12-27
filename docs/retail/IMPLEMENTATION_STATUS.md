@@ -6,7 +6,7 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 | Phase | Built | Tested | Needs |
 |---|---|---|---|
 | 0 Audit and baseline | yes | existing suite run on unchanged `main` | — |
-| 1 Industries, activities, features, limits, wizard | yes | `tests/test_features.py`, browser run of the wizard and feature screens | owner: which plans get which retail features and at what price |
+| 1 Industries, activities, features, limits, wizard | yes | `tests/test_features.py`, browser run of the wizard and feature screens | shop plans and prices approved by the owner (MIGRATION_PLAN) |
 | 2 Products, variants, barcodes, units, price lists, import | yes | `tests/test_retail_products.py`; browser run of the product list, new product, lists and import screens (Arabic desktop, English phone) | accountant: opening stock is posted Dr inventory / Cr opening balance |
 | 3 Retail POS | yes | `tests/test_retail_till.py`, `cart.test.ts`; browser run of scan, hold, resume, sale, exchange, quotation, manager approval, split payment, variants, X report (Arabic desktop), till and drawer (English phone) | accountant: store credit and exchanges go through the customer wallet account |
 | 4 Inventory | yes | `tests/test_retail_stock.py`, `countQueue.test.ts`, `cart.test.ts`; browser run of balances, moving stock, a transfer with a shortage, a blind count, batches, serial numbers, a sale by serial number (Arabic desktop) | accountant: transfer, loss and warranty entries (ACCOUNTING_RULES) |
@@ -45,7 +45,6 @@ Meaning of the columns: **built** = code is on this branch; **tested** = an auto
 | Review and approval of the merge | owner | everything |
 | A rehearsal of the migrations on a staging copy of the real database | owner, with whoever runs the server | release |
 | Entries and policies read by a qualified accountant (ACCOUNTING_RULES has the questions) | accountant | the first retail customer |
-| Which plans include which features, and prices | owner | selling it |
 | The shop's own printer, drawer, scale, scanner and handheld | pilot shop | promising that hardware |
 | A signed installer for the bridge | owner (certificate) | network printers at customers |
 | An outside penetration test | outside company | selling widely |
