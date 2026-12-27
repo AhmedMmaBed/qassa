@@ -48,5 +48,6 @@ function Form({ b, tenantId, reason }: { b: Billing; tenantId: number; reason: s
     <ErrorText error={s.error ?? (changed ? pre.error : null)} />
     <button type="button" className="btn" style={{ marginTop: 8 }} disabled={!changed || !reason.trim() || s.busy || !pre.data}
       onClick={() => s.save({ path, method: 'PUT', body: { cycle, extras, reason } })}>{t('bill.save')}</button>
+    {changed && <div className="notice"><Icon name="alert" />{t('bill.unsaved')}</div>}
   </>
 }

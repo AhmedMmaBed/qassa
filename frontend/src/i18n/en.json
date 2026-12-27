@@ -4116,6 +4116,7 @@
     "pdaPrice": "PDA device a month",
     "priceHelp": "Leave empty when it is not sold with the plan",
     "added": "Added during the period",
-    "yearlyUpgrade": "For a company that paid for a year, a dearer plan is invoiced at once for the days left."
+    "yearlyUpgrade": "For a company that paid for a year, a dearer plan is invoiced at once for the days left.",
+    "unsaved": "Not saved yet. Give the reason above and press this button; the Save button below does not save it."
   }
 }
