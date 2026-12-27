@@ -6,6 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView
 
 from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
+from apps.accounting.api import treasury_views as trs
 from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
@@ -92,6 +93,9 @@ urlpatterns = [
     path(api + "accounting/settlements", fin.SettlementsView.as_view()),
     path(api + "accounting/income-statement", fin.IncomeStatementView.as_view()),
     path(api + "accounting/balance-sheet", fin.BalanceSheetView.as_view()),
+    path(api + "accounting/treasury", trs.TreasuryView.as_view()),
+    path(api + "accounting/transfers", trs.TransfersView.as_view()),
+    path(api + "accounting/transfers/<int:pk>/<str:action>", trs.TransferActionView.as_view()),
     path(api + "accounting/deferred-revenue", fin.DeferredRevenueView.as_view()),
     path(api + "accounting/expenses/<int:pk>/cancel", fin.CancelView.as_view(), {"kind": "expenses"}),
     path(api + "accounting/assets/<int:pk>/cancel", fin.CancelView.as_view(), {"kind": "assets"}),
@@ -190,6 +194,8 @@ urlpatterns = [
     path(api + "pos/sessions", pos.SessionsView.as_view()),
     path(api + "pos/sessions/<int:pk>/close", pos.SessionCloseView.as_view()),
     path(api + "pos/sessions/<int:pk>/approve", pos.SessionApproveView.as_view()),
+    path(api + "pos/sessions/<int:pk>/approve-opening", pos.SessionApproveOpeningView.as_view()),
+    path(api + "pos/drawer", pos.DrawerView.as_view()),
     path(api + "pos/sessions/<int:pk>/report", pos.SessionReportView.as_view()),
     path(api + "pos/checkout", pos.CheckoutView.as_view()),
     path(api + "pos/quote", pos.QuoteView.as_view()),
@@ -251,7 +257,6 @@ urlpatterns = [
     path(api + "roles/<int:pk>", usr.RoleDetailView.as_view()),
     path(api + "pos/registers", till.RegistersView.as_view()),
     path(api + "pos/registers/<int:pk>", till.RegisterView.as_view()),
-    path(api + "pos/sessions/<int:pk>/cash", till.CashMovesView.as_view()),
     path(api + "pos/held", till.HeldSalesView.as_view()),
     path(api + "pos/held/<int:pk>/<str:action>", till.HeldSaleView.as_view()),
     path(api + "pos/quotations", till.QuotationsView.as_view()),

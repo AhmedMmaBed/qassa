@@ -154,6 +154,7 @@ class Expense(TenantScopedModel):
         BANK = "bank"
         CASH = "cash"          # the branch cash drawer
         ACCRUED = "accrued"    # owed; settled later with pay_accrued()
+        PETTY = "petty"        # the branch's petty cash
 
     legal_entity = models.ForeignKey("tenancy.LegalEntity", on_delete=models.PROTECT)
     branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT)
@@ -173,6 +174,58 @@ class Expense(TenantScopedModel):
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="expense_amount_gt_0"),
                        models.UniqueConstraint(fields=["tenant", "id"], name="uniq_expense_tenant_id")]
         ordering = ["-expense_date", "-id"]
+
+
+class CashTransfer(TenantScopedModel):
+    """The company's own money moved from one place to another (services/treasury.py): never a sale, an expense or a payment.
+    A place is a kind and, for a drawer, a safe or petty cash, its branch; a safe without a branch is the main safe."""
+    class Place(models.TextChoices):
+        DRAWER = "drawer"
+        SAFE = "safe"
+        PETTY = "petty"
+        BANK = "bank"
+        OWNER = "owner"
+
+    class Status(models.TextChoices):
+        PENDING = "pending"        # asked for; nothing posted until a second person approves
+        TRANSIT = "in_transit"     # left the drawer or the safe, not yet confirmed by the bank
+        DONE = "done"
+        CANCELLED = "cancelled"
+
+    legal_entity = models.ForeignKey("tenancy.LegalEntity", on_delete=models.PROTECT, related_name="+")
+    from_kind = models.CharField(max_length=6, choices=Place.choices)
+    from_branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    to_kind = models.CharField(max_length=6, choices=Place.choices)
+    to_branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # which drawer of the branch, when it has several (pos.Register); empty: the branch's single drawer
+    from_register = models.ForeignKey("pos.Register", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    to_register = models.ForeignKey("pos.Register", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    amount = models.DecimalField(**MONEY)
+    currency = models.CharField(max_length=3, default="KWD")
+    moved_on = models.DateField()          # accounting date
+    business_date = models.DateField()     # the salon day it belongs to
+    status = models.CharField(max_length=10, choices=Status.choices)
+    reference = models.CharField(max_length=80, blank=True)    # deposit slip or withdrawal number
+    note = models.CharField(max_length=200, blank=True)
+    confirmed_on = models.DateField(null=True, blank=True)     # the bank's date
+    confirmed_by = models.ForeignKey("identity.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # the drawers it was taken from and put in, when they were open; opening_session: it explains that shift's opening cash
+    from_session = models.ForeignKey("pos.CashSession", null=True, blank=True, on_delete=models.PROTECT, related_name="transfers_out")
+    to_session = models.ForeignKey("pos.CashSession", null=True, blank=True, on_delete=models.PROTECT, related_name="transfers_in")
+    opening_session = models.ForeignKey("pos.CashSession", null=True, blank=True, on_delete=models.PROTECT, related_name="opening_transfers")
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_by = models.ForeignKey("identity.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    posted_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey("identity.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    cancel_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="cashtransfer_amount_gt_0"),
+                       models.UniqueConstraint(fields=["tenant", "id"], name="uniq_cashtransfer_tenant_id"),
+                       models.UniqueConstraint(fields=["legal_entity", "reference", "amount", "confirmed_on"], name="uniq_bank_deposit_slip",
+                                               condition=models.Q(to_kind="bank", status="done") & ~models.Q(reference=""))]
+        ordering = ["-id"]
 
 
 class FixedAsset(TenantScopedModel):

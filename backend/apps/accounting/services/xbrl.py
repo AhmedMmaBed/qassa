@@ -16,6 +16,8 @@ TAGS = {(c["statement"], c["tag"]) for c in CATALOG}
 # Default line per chart-of-accounts role; the accountant can override any account.
 ROLE_DEFAULTS = {
     "CASH_DRAWER": "ifrs-full:CashAndCashEquivalents", "BANK": "ifrs-full:CashAndCashEquivalents",
+    "CASH_SAFE": "ifrs-full:CashAndCashEquivalents", "PETTY_CASH": "ifrs-full:CashAndCashEquivalents",
+    "CASH_IN_TRANSIT": "ifrs-full:CashAndCashEquivalents",
     "KNET_CLEARING": "ifrs-full:TradeAndOtherReceivables", "GATEWAY_CLEARING": "ifrs-full:TradeAndOtherReceivables",
     "AR_CUSTOMERS": "ifrs-full:TradeAndOtherReceivables",
     "INVENTORY_RETAIL": "ifrs-full:Inventories", "INVENTORY_SUPPLIES": "ifrs-full:Inventories",

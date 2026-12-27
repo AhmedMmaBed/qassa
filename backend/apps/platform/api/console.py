@@ -380,6 +380,15 @@ class PlatformLeadDetailView(APIView):
         s.save()
         return Response(s.data)
 
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        """For good, when the person asks (the privacy policy promises it). The audit row can never be removed, so it
+        holds the request's number only, nothing about the person."""
+        with transaction.atomic():
+            get_object_or_404(Lead.objects.select_for_update(), pk=pk).delete()
+            audit("platform.lead_deleted", actor=request.user, object_type="Lead", object_id=pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 # ---------- support access ----------
 class SupportIn(serializers.Serializer):

@@ -6,8 +6,10 @@ from decimal import Decimal as D
 import pytest
 from django.db import IntegrityError, transaction
 
-from apps.accounting.models import Account
+from apps.accounting.models import Account, CashTransfer
+from apps.accounting.services import treasury
 from apps.accounting.services.finance import record_expense
+from apps.accounting.services.integrity import check_books
 from apps.audit.models import AuditLog
 from apps.core.dates import accounting_date, business_date
 from apps.core.errors import DomainError
@@ -113,27 +115,99 @@ def test_offline_receipt_goes_to_its_tablets_drawer(shop):
 
 
 # ---------- drawer and safe, X and Z ----------
+def cash_differences(branch):
+    """The product helper puts stock in without its entry, so only the cash checks are read here."""
+    return [x for x in check_books(branch.legal_entity) if x["check"].startswith("CASH")]
+
+
+def move(c, branch, frm, to, amount, **kw):
+    """frm and to: a register's id, 0 for the branch's single drawer, or another place."""
+    side = lambda s, x: {f"{s}_kind": "drawer" if isinstance(x, int) else x, f"{s}_branch_id": None if x in ("bank", "owner") and x != 0 else branch.id,   # noqa: E731
+                         f"{s}_register": x if isinstance(x, int) else None}
+    return c.post(API + "accounting/transfers", {"legal_entity_id": branch.legal_entity_id, "amount": amount, **side("from", frm), **side("to", to), **kw})
+
+
 def test_cash_moves_and_z_number(shop):
     t, owner, branch = shop
     p = product(owner, price="50.000", qty=5, branch=branch)
     sell(t, owner, branch, [{"product_id": p.id}])
     s = sales.open_session_for(branch.id)
     c = client_for(owner, t)
-    drawer = balance("CASH_DRAWER")
-    r = c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "drop", "amount": "40", "note": "للخزنة"})
-    assert r.status_code == 201 and r.json()["expected_now"] == "10.000"
-    assert c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "add", "amount": "5"}).json()["expected_now"] == "15.000"
-    assert code(c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "drop", "amount": "15.001"})) == "drawer_not_enough"
-    assert balance("CASH_DRAWER") == drawer                       # the money never left the branch
+    r = move(c, branch, 0, "safe", "40", note="للخزنة")
+    assert r.status_code == 201 and r.json()["status"] == "done" and sales.expected_cash(s) == D("10")
+    assert balance("CASH_DRAWER") == D("10") and balance("CASH_SAFE") == D("40")       # the move has its own entry
+    assert move(c, branch, "safe", 0, "5").status_code == 201 and sales.expected_cash(s) == D("15")
+    assert code(move(c, branch, 0, "safe", "15.001")) == "transfer_not_enough"
     x = shift_report(s)
-    assert x["kind"] == "X" and x["z_number"] is None and [m["kind"] for m in x["cash_movements"]] == ["drop", "add"]
+    assert x["kind"] == "X" and x["z_number"] is None and [(m["kind"], m["amount"]) for m in x["cash_movements"]] == [("drop", "40.000"), ("add", "5.000")]
     sales.close_session(s, D("15"), owner)
     s.refresh_from_db()
     assert (s.status, s.variance, s.z_number) == ("closed", D("0"), 1)
     assert shift_report(s)["kind"] == "Z"
-    assert code(c.post(API + f"pos/sessions/{s.id}/cash", {"kind": "add", "amount": "1"})) == "session_not_open"
+    assert cash_differences(branch) == []
+
+
+def test_moves_recorded_before_the_treasury_still_count(shop):
+    """They had no entry: the drawer was short of them, the ledger was not."""
+    t, owner, branch = shop
+    p = product(owner, price="50.000", qty=5, branch=branch)
+    sell(t, owner, branch, [{"product_id": p.id}])
+    s = sales.open_session_for(branch.id)
+    CashMovement.objects.create(session=s, kind="drop", amount=D("40"), user=owner)
+    CashMovement.objects.create(session=s, kind="add", amount=D("5"), user=owner)
+    assert sales.expected_cash(s) == D("15") and balance("CASH_DRAWER") == D("50") and cash_differences(branch) == []
+    assert [m["kind"] for m in shift_report(s)["cash_movements"]] == ["drop", "add"]
     with pytest.raises(Exception, match="immutable"), transaction.atomic():
         CashMovement.objects.update(amount=1)
+
+
+def test_each_register_is_its_own_drawer_in_the_treasury(shop):
+    t, owner, branch = shop
+    c = client_for(owner, t)
+    a, b = (Register.objects.create(branch=branch, name=n).id for n in ("A", "B"))
+
+    def start(reg, amount, source=""):
+        return c.post(API + "pos/sessions", {"branch_id": branch.id, "opening_float": amount, "float_source": source}, HTTP_X_REGISTER=str(reg))
+    sa, sb = (CashSession.objects.get(id=start(r, n, "owner").json()["id"]) for r, n in ((a, "20"), (b, "30")))
+    ledger = balance("CASH_DRAWER")
+    assert ledger == D("50")
+    # between two drawers of one branch: the branch's cash stays as it was
+    assert move(c, branch, a, b, "5").status_code == 201
+    assert (sales.expected_cash(sa), sales.expected_cash(sb), balance("CASH_DRAWER")) == (D("15"), D("35"), ledger)
+    assert code(move(c, branch, a, a, "1")) == "transfer_places_invalid"
+    assert code(move(c, branch, a, "safe", "15.001")) == "transfer_not_enough"          # the other drawer's cash is not its own
+    r = c.post(API + "accounting/transfers", {"legal_entity_id": branch.legal_entity_id, "amount": "1", "from_kind": "drawer", "from_branch_id": branch.id,
+                                              "to_kind": "safe", "to_branch_id": branch.id})
+    assert code(r) == "register_required"                                                # two open drawers and none named
+    assert code(move(c, branch, 999999, "safe", "1")) == "register_unknown"
+    # one closes: its count is remembered for it alone, and a move of the other does not touch it
+    sales.close_session(sa, D("15"), owner)
+    assert move(c, branch, b, "safe", "35").status_code == 201 and sales.expected_cash(sb) == 0
+    assert (treasury.drawer_holds(branch.id, a), treasury.drawer_holds(branch.id, b), balance("CASH_DRAWER")) == (D("15"), D("0"), D("15"))
+    assert c.get(API + "pos/drawer", {"branch_id": branch.id}, HTTP_X_REGISTER=str(a)).json()["held"] == "15.000"
+    # taken from the closed drawer: missing at its next opening, not at the other's
+    m = move(c, branch, a, "safe", "4").json()
+    assert m["from_register"] == a and treasury.drawer_holds(branch.id, a) == D("11")
+    again = start(a, "11")
+    assert again.status_code == 201 and again.json()["opening_status"] == "none"
+    places = c.get(API + "accounting/treasury", {"legal_entity_id": branch.legal_entity_id}).json()["places"]
+    assert [(x["name"], x["amount"]) for x in places if x["kind"] == "drawer" and x["branch"] == branch.id] == [("A", "11.000"), ("B", "0.000")]
+    assert cash_differences(branch) == []
+    with pytest.raises(Exception, match="immutable|frozen|cannot"), transaction.atomic():
+        CashTransfer.objects.filter(id=m["id"]).update(from_register=b)
+
+
+def test_drawer_used_before_the_registers_keeps_its_cash(shop):
+    t, owner, branch = shop
+    c = client_for(owner, t)
+    r = c.post(API + "pos/sessions", {"branch_id": branch.id, "opening_float": "20", "float_source": "owner"})
+    s = CashSession.objects.get(id=r.json()["id"])
+    sales.close_session(s, D("20"), owner)
+    r = Register.objects.create(branch=branch, name="A")
+    assert (treasury.drawer_holds(branch.id), treasury.drawer_holds(branch.id, r.id)) == (D("20"), D("0"))
+    assert move(c, branch, 0, r.id, "20").status_code == 201
+    assert (treasury.drawer_holds(branch.id), treasury.drawer_holds(branch.id, r.id), balance("CASH_DRAWER")) == (D("0"), D("20"), D("20"))
+    assert cash_differences(branch) == []
 
 
 # ---------- held carts ----------

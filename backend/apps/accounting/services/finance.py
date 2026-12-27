@@ -18,7 +18,7 @@ from apps.core.money import money
 
 ZERO = Decimal("0.000")
 CLOSING = "fiscal_year"   # source_type of year-end closing entries (excluded from period activity)
-PAY_ROLE = {"bank": "BANK", "cash": "CASH_DRAWER", "accrued": "ACCRUED_EXPENSES"}
+PAY_ROLE = {"bank": "BANK", "cash": "CASH_DRAWER", "accrued": "ACCRUED_EXPENSES", "petty": "PETTY_CASH"}
 
 
 def _q3(v: Decimal) -> Decimal:
@@ -33,9 +33,15 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
         raise DomainError(code="amount_invalid")
     if account.legal_entity_id != entity.id or account.type != "expense" or not account.is_postable or account.is_control:
         raise DomainError(code="expense_account_invalid")
-    if paid_from == "cash" and branch is None:
+    if paid_from in ("cash", "petty") and branch is None:
         raise DomainError(code="branch_required")
     with transaction.atomic():
+        if paid_from == "petty":
+            from apps.accounting.services import treasury
+            treasury.lock_entity(entity.id)
+            held = treasury.balance(entity.id, "petty", branch.id)
+            if amount > held:
+                raise DomainError(code="transfer_not_enough", details={"available": str(held)})
         session = None
         if paid_from == "cash":   # money taken from the drawer that is open now lowers what must be in it at the count
             from apps.pos.services.sales import open_session_for

@@ -17,6 +17,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
 - Supplier accounts: every supplier's balance and statement (goods received, payments, returns), and a clearance to print and sign once nothing is left, or a balance confirmation until then.
+- Shops: the pages are gathered in eight sections with a search, and the side menu shows only the section you are in. KUW1's logo is at the top, and its falcon brings each page in with a short animation (none for those who ask their device for less motion). Salons keep their menu.
 - Every supplier has a number, given or chosen (3003), and a new product's code is that number and a serial of the supplier's own (30030001). Codes already in use stay; salons keep P0001.
 - A page for each product with its history: sales and returns, purchases, adjustments, stocktakes and transfers, with the paper behind each and the balance after it.
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
@@ -29,6 +30,12 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - 32 pages in Arabic and English: products, industries, features, pricing, integrations, hardware, demo, contact, about, security, help, questions and terms. Existing addresses keep working. What customers cannot use yet is labelled "Coming soon" or "Planned".
 - Requests from the site also keep the type of business, product, current system, preferred contact method, language and first page of the visit. The same form sent twice within 24 hours is saved once. If a sales WhatsApp number and the platform number are set up, sales gets a message without personal details.
 - Database: one additive migration, `platform.0012_lead_details`.
+### Added — safe, bank deposits and the cashier's float (docs/accounting/TREASURY_ARCHITECTURE.md)
+- Cash is moved between the drawer, the safe, petty cash, the bank and the owner. What leaves an open drawer lowers what is expected in it, so banking the day's cash is no longer a shortage. A deposit waits "on its way to the bank" until its slip is recorded.
+- A cashier's move waits for a manager; a limit in the settings frees small ones and holds large ones for a second person.
+- A shift opens with what the drawer held at the last count. A difference says where the money came from or went to, or waits for a manager. Older tills still open; their difference waits too.
+- Expenses can be paid from petty cash. The shift report shows every movement of the drawer.
+- `check_books` and the closing checklist now compare the drawer with the books: salons that opened with a float before this version will see it as a difference.
 ### Added — rewards programs, from the switch to the customer's card
 - The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
 - Customers join from their phone with a WhatsApp code and get a web card with their balance.
@@ -50,6 +57,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — public blog
 - `/blog` (Arabic) and `/blog/en` (English) on the platform address: plain HTML built from `content/blog`, with RSS and `sitemap-blog.xml`. How to write: `docs/website/BLOG.md`.
 - Contact requests show where they came from: the page or article, the site before it and the campaign (`utm_*`). No cookies; the privacy policy and the form say so.
+- Contact requests can be deleted for good from the platform console, as the privacy policy promises; the audit log keeps only the request's number.
 ### Added — Google Play and App Store
 - Customer app: choose the salon by code or link, delete account, privacy link; store files, texts and answers in `docs/store`.
 - Till: store builds without self-update, tablets only; iPad only on iOS.

@@ -58,6 +58,8 @@ import RetailReports from './reporting/RetailReports'
 import Products from './pages/Products'
 import ProductView from './pages/ProductView'
 import SupplierAccounts from './pages/SupplierAccounts'
+import { closest, gather, type Module, type NavItem, type Page } from './moduleList'
+import { ModuleHome, ModuleShell } from './modules'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import Rate from './pages/Rate'
@@ -68,6 +70,7 @@ import Feedback from './pages/Feedback'
 import RetailBooks from './accounting/RetailBooks'
 import Tax from './accounting/Tax'
 import XbrlReport from './pages/XbrlReport'
+import Treasury from './pages/Treasury'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
 
 const ACCOUNT_PERMS = ['inventory.order', 'inventory.order.approve', 'report.view.cost_profit']
@@ -75,8 +78,6 @@ const ACCOUNT_PERMS = ['inventory.order', 'inventory.order.approve', 'report.vie
 const REPORT_PERMS = ['pos.invoices.view', 'inventory.view', 'accounting.view', 'report.view.cost_profit']
 
 const ellipsis = { display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
-
-type NavItem = { path: string; label: string; icon: string; show: boolean; badge?: number }
 
 function Shell({ biz, plat, title, sub, groups, children }: {
   biz: Biz; plat?: boolean; title: string; sub: string; groups: [string, NavItem[]][]; children: React.ReactNode
@@ -124,6 +125,20 @@ function Shell({ biz, plat, title, sub, groups, children }: {
       </div>
     </div>
   )
+}
+
+/** A shop's modules, or the menu at the side for everyone else. */
+function Frame({ modules: m, ...rest }: Parameters<typeof Shell>[0] & { modules?: { modules: Module[]; till?: Page; home: string } }) {
+  return m ? <ShopFrame {...m} title={rest.title}>{rest.children}</ShopFrame> : <Shell {...rest} />
+}
+
+function ShopFrame({ title, children, ...m }: { modules: Module[]; till?: Page; home: string; title: string; children: React.ReactNode }) {
+  const { t, i18n } = useTranslation()
+  const { me, membership, logout } = useAuth()
+  useBizTheme('retail')
+  const role = i18n.language === 'en' ? membership!.role_name.en : membership!.role_name.ar
+  return <ModuleShell {...m} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner />{!membership!.support && <OfflineBanner />}</>}
+    me={{ name: me!.full_name || me!.email, role, actions: <><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }}>{children}</ModuleShell>
 }
 
 /** The till switches to offline selling by itself when the connection drops (D-013). */
@@ -249,6 +264,7 @@ function TenantApp() {
   useRegister()      // before the screens below ask anything
   const loc = useLocation()
   const canCo = !!membership.all_branches && can('pos.invoices.view')
+  const shop = membership.tenant_business_type === 'retail'      // shops have modules; salons keep the menu they know
   const today = new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
   const appts = useQuery({ enabled: !company && !!branch && can('booking.view') && has('appointments'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
     queryFn: () => api<Appointment[]>(`/booking/appointments?branch_id=${branch!.id}&date=${today}`) })
@@ -259,6 +275,7 @@ function TenantApp() {
   const acc = (all: boolean): NavItem[] => [
     { path: '/accounting/statements', label: t('nav.statements'), icon: 'chart', show: can('accounting.view') && all },
     { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
+    { path: '/treasury', label: t('nav.treasury'), icon: 'wallet', show: canCash || can('accounting.view') },
     { path: '/accounting/assets', label: t('nav.assets'), icon: 'box', show: can('accounting.view') },
     { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') && wholeCompany },
     { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
@@ -272,14 +289,14 @@ function TenantApp() {
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
-    { path: '/devices', label: t('hw.title'), icon: 'printer', show: !company && (has('hardware') || has('customer_display')) && can('pos.sell') },
+    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
     { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
   ]
   // Same menus as the reference (js/core/auth-nav.js CPAGES / PAGES), plus the accounting screens it doesn't have.
-  const groups: [string, NavItem[]][] = company ? [
+  const companyMenu: [string, NavItem[]][] = [
     [t('nav.g.company'), [
       { path: '/company', label: t('nav.overview'), icon: 'chart', show: true },
       { path: '/org', label: t('nav.branchesNav'), icon: 'store', show: true },
@@ -302,7 +319,8 @@ function TenantApp() {
     ]],
     [t('nav.accounting'), acc(true)],
     [t('nav.g.system'), system],
-  ] : [
+  ]
+  const branchMenu: [string, NavItem[]][] = [
     [t('nav.g.main'), [
       { path: '/home', label: t('nav.home'), icon: 'home', show: true },
       { path: '/pos', label: t('nav.pos'), icon: 'cart', show: can('pos.sell') },
@@ -335,6 +353,7 @@ function TenantApp() {
       { path: '/staff', label: t('nav.staff'), icon: 'user', show: can('staff.view') },
       { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
       { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: canCash },
+      { path: '/treasury', label: t('nav.treasury'), icon: 'wallet', show: canCash || can('accounting.view') },
       { path: '/reports', label: t('nav.reports'), icon: 'chart', show: can('pos.invoices.view') },
       { path: '/reports/retail', label: t('rrep.title'), icon: 'chart', show: has('retail_reports') && REPORT_PERMS.some(can) },
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
@@ -342,19 +361,23 @@ function TenantApp() {
     ]],
     // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
     ...(canCo ? [[t('nav.g.system'), system.filter((x) => x.path === '/devices')] as [string, NavItem[]]] : [
-      [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses')],
+      [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses' && x.path !== '/treasury')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],
     ] as [string, NavItem[]][]),
   ]
+  const groups = company ? companyMenu : branchMenu
+  const { modules, till } = gather(groups, !shop || !canCo ? [] : company ? branchMenu : companyMenu, company)
   const home = company ? '/company' : '/home'
   // a page typed into the address bar that this person may not open: back to their home page
   const here = groups.flatMap(([, items]) => items).filter((x) => x.path === loc.pathname)
   const needs: Record<string, string> = { '/pos': 'pos.sell', '/bookings': 'booking.view', '/inventory': 'inventory.view' }
-  const blocked = (here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash) || (loc.pathname === '/bookings' && !has('appointments'))
+  const listed = shop && closest(modules, loc.pathname).page?.path === loc.pathname      // may be on the other menu
+  const blocked = (!listed && here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash) || (loc.pathname === '/bookings' && !has('appointments'))
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   return (
-    <Shell biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups}>
+    <Frame biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups} modules={shop ? { modules, till, home } : undefined}>
+      {shop && ['/home', '/company'].includes(loc.pathname) && <ModuleHome modules={modules} />}
       {blocked ? <Navigate to={home} replace /> : <Routes>
         <Route path="/pos" element={<TillRoute />} />
         <Route path="/quotations" element={<Quotations />} />
@@ -363,6 +386,7 @@ function TenantApp() {
         <Route path="/invoices" element={<Invoices />} />
         <Route path="/installments" element={<Installments />} />
         <Route path="/cash" element={<Cash />} />
+        <Route path="/treasury" element={<Treasury />} />
         <Route path="/org" element={<Org />} />
         <Route path="/services" element={<Services />} />
         <Route path="/staff" element={<Staff />} />
@@ -406,8 +430,8 @@ function TenantApp() {
         <Route path="/accounting/assets" element={<Assets />} />
         <Route path="/accounting/settlements" element={<Settlements />} />
         <Route path="/accounting/periods" element={<Periods />} />
-        <Route path="*" element={<Navigate to={home} replace />} />
+        <Route path="*" element={<Navigate to={shop && membership.role === 'cashier' && can('pos.sell') ? '/pos' : home} replace />} />
       </Routes>}
-    </Shell>
+    </Frame>
   )
 }
