@@ -338,6 +338,9 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
             name = supplier_name.strip() or _raise("supplier_unknown")
             sup = Supplier.objects.filter(name__iexact=name).first() or Supplier.objects.create(name=name)
             supplier_id = sup.id
+        else:
+            sup = Supplier.objects.filter(id=supplier_id).first() or _raise("supplier_unknown")
+        shop = products.by_supplier(branch.tenant_id)
         ins = []
         for ln in lines:
             pid = ln.product_id
@@ -349,7 +352,7 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
                 if p is None:
                     products.check_limit(branch.tenant_id)
                     price = np.get("sale_price")
-                    p = Product.objects.create(sku=products.next_sku(), name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
+                    p = Product.objects.create(sku=products.next_sku(sup), default_supplier=sup if shop else None, name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
                                                sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None)
                 pid = p.id
             ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials))

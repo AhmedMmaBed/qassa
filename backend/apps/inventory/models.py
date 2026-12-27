@@ -1,6 +1,6 @@
 """Products, stock per branch at weighted-average cost, suppliers and purchasing (architecture §6.2 examples 2, 8).
 Stock never goes negative (policy default). Moves are immutable; corrections are new moves."""
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q
 
 from apps.tenancy.scoping import TenantScopedModel
@@ -382,7 +382,9 @@ class StockValueChange(TenantScopedModel):
 
 
 class Supplier(TenantScopedModel):
+    FIRST_CODE = 3001
     name = models.CharField(max_length=150)
+    code = models.CharField(max_length=6, blank=True)          # their number: what the codes of their products begin with (services/products.next_sku)
     phone = models.CharField(max_length=20, blank=True)
     is_active = models.BooleanField(default=True)
     email = models.EmailField(blank=True)
@@ -394,7 +396,22 @@ class Supplier(TenantScopedModel):
     notes = models.CharField(max_length=300, blank=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_supplier_tenant_id")]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_supplier_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "code"], condition=~Q(code=""), name="uniq_supplier_code")]
+
+    def save(self, *args, **kwargs):
+        """A new supplier always gets a number: the first free one from 3001."""
+        if self._state.adding and not self.code:
+            from apps.core.services.infra import lock_number
+            from apps.tenancy.context import get_tenant_id
+            with transaction.atomic():
+                lock_number(self.tenant_id or get_tenant_id(), "supplier_code")        # two people adding at once
+                taken, n = set(Supplier.objects.exclude(code="").values_list("code", flat=True)), self.FIRST_CODE
+                while str(n) in taken:
+                    n += 1
+                self.code = str(n)
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
 
 class GoodsReceipt(TenantScopedModel):

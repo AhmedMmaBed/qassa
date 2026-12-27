@@ -585,8 +585,9 @@ class SupplierView(TenantAPIView):
         sup = get_object_or_404(Supplier, pk=pk)
         s = SupplierSerializer(sup, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
+        fields = sorted(s.validated_data)
         s.save()
-        audit("inventory.supplier_changed", tenant_id=request.tenant_id, actor=request.user, obj=sup, data={"fields": sorted(s.validated_data)})
+        audit("inventory.supplier_changed", tenant_id=request.tenant_id, actor=request.user, obj=sup, data={"fields": fields})
         return Response(self._out(sup))
 
 

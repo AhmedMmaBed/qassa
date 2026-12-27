@@ -677,7 +677,11 @@
     "loyalty_points_twice": "The regular loyalty points are on. Turn them off first, so one invoice does not earn points twice.",
     "loyalty_one_points_program": "Another points program is running. Pause it first.",
     "addon_not_sold": "This add-on is not sold with the chosen plan",
-    "yearly_not_sold": "Yearly payment is not offered with this plan"
+    "yearly_not_sold": "Yearly payment is not offered with this plan",
+    "supplier_code_invalid": "A supplier number is 2 to 6 digits and does not start with zero",
+    "supplier_code_exists": "Another supplier has this number",
+    "supplier_code_used": "This number cannot change: the supplier's products carry it",
+    "entity_unknown": "Company not found"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1259,7 +1263,9 @@
       "of": "of {{v}}"
     },
     "find": "Search by name or SKU",
-    "shownOf": "Showing {{n}} of {{all}}. Search to reach the rest."
+    "shownOf": "Showing {{n}} of {{all}}. Search to reach the rest.",
+    "supNo": "Supplier number",
+    "supNoHelp": "2 to 6 digits, for example 3003. The codes of their products begin with it, and it stays once a product uses it."
   },
   "mkt": {
     "sub": "Session packages, coupons and loyalty points",
@@ -2863,7 +2869,11 @@
         "counts": "This product has not been in an approved stocktake",
         "transfers": "No transfers"
       }
-    }
+    },
+    "pickSupplier": "Choose the supplier",
+    "noSupplier": "No supplier (a general code starting with P)",
+    "codeWillBe": "Product code: the supplier's number, then a serial of their own, like",
+    "codeNext": ". The next number is taken when you save."
   },
   "impc": {
     "title": "Import from Excel",
@@ -4174,5 +4184,74 @@
     "added": "Added during the period",
     "yearlyUpgrade": "For a company that paid for a year, a dearer plan is invoiced at once for the days left.",
     "unsaved": "Not saved yet. Give the reason above and press this button; the Save button below does not save it."
+  },
+  "sacc": {
+    "title": "Supplier accounts",
+    "sub": "Each supplier's statement, and clearance",
+    "pick": "Choose a supplier",
+    "search": "Search by name, number or phone",
+    "balance": "Balance",
+    "forThem": "We owe",
+    "forUs": "They owe us",
+    "settled": "No balance",
+    "unbilled": "Received without an invoice",
+    "printStatement": "Print statement",
+    "statementOf": "Supplier statement",
+    "clearance": "Clearance certificate",
+    "confirmation": "Balance confirmation",
+    "entity": "Company",
+    "inPeriod": "In this period",
+    "received": "Received from them",
+    "paid": "Paid to them",
+    "returned": "Sent back",
+    "cash": "Cash",
+    "transfer": "Transfer",
+    "branch": "Branch",
+    "fromThem": "Received",
+    "toThem": "Paid or sent back",
+    "came": "Quantity received",
+    "wentBack": "Sent back",
+    "tab": {
+      "moves": "Movements",
+      "goods": "Goods received"
+    },
+    "k": {
+      "goods": "Goods received",
+      "cost": "Freight and customs",
+      "payment": "Payment",
+      "return": "Return",
+      "refund": "Refund"
+    },
+    "pickEntity": "You have more than one company. Choose one to issue a clearance.",
+    "why": {
+      "clear": "The account is fully settled as of today. You can print the clearance.",
+      "owed": "{{v}} is still owed to this supplier today. The clearance comes after it is paid; you can print a balance confirmation now.",
+      "credit": "This supplier owes you {{v}} today. The clearance comes after it is settled; you can print a balance confirmation now.",
+      "unbilled": "Goods worth {{v}} have no invoice recorded. Record and pay the invoice to issue the clearance.",
+      "partial": "You see only some branches of this company, and a clearance needs all of them.",
+      "nothing": "There are no dealings with this supplier."
+    },
+    "text": {
+      "clear": "We, {{supplier}}, confirm that we have received from {{company}} everything due to us for supplies and dealings between us up to {{date}}, that neither party owes the other any amount for them, and we give this clearance accordingly.",
+      "owed": "We, {{supplier}}, confirm that the balance due to us from {{company}} as of {{date}} is {{amount}}.",
+      "credit": "We, {{supplier}}, confirm that the balance we owe to {{company}} as of {{date}} is {{amount}}.",
+      "zero": "We, {{supplier}}, confirm that no balance is due on the invoices recorded between us and {{company}} as of {{date}}.",
+      "unbilled": "This does not include goods received worth {{unbilled}} whose invoice is not recorded yet."
+    },
+    "sum": {
+      "bought": "Total invoices",
+      "returned": "Total returns",
+      "paid": "Total paid",
+      "refunded": "Refunded to us",
+      "left": "Balance"
+    },
+    "sign": {
+      "them": "For the supplier",
+      "us": "For the company",
+      "name": "Name",
+      "civil": "Civil ID",
+      "signature": "Signature",
+      "stamp": "Stamp"
+    }
   }
 }

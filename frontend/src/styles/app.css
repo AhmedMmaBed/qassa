@@ -125,3 +125,8 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 @media (max-width:1500px){.rrep{grid-template-columns:minmax(0,1fr)}.rlist{display:none}.rpick{display:block}}
 .rrep .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .rrep .stat .v{font-size:19px;white-space:nowrap}
+/* a supplier's statement: on a phone the two money columns become one amount under the movement */
+.sacc .amt{display:none}
+@media screen and (max-width:640px){.sacc .by,.sacc .docno{display:none}.sacc .amt{display:block}.sacc td{white-space:normal}.sacc td:first-child,.sacc .money{white-space:nowrap}}
+/* a paper shown in a dialog: the page behind it takes no paper of its own */
+@media print{body:has(dialog[open] #printArea.a4) .app{height:0!important;min-height:0!important;overflow:hidden!important}body:has(dialog[open] #printArea.a4){min-height:0!important}#printArea.a4 tr{break-inside:avoid}}

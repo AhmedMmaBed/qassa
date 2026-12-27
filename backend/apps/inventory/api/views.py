@@ -8,6 +8,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.features.services import resolve
@@ -99,7 +100,25 @@ class ProductDetailView(TenantAPIView):
 class SupplierSerializer(serializers.ModelSerializer):
     class Meta:
         model = Supplier
-        fields = ["id", "name", "phone", "is_active", "email", "contact", "tax_number", "address", "credit_days", "credit_limit", "notes"]
+        validators = []
+        fields = ["id", "code", "name", "phone", "is_active", "email", "contact", "tax_number", "address", "credit_days", "credit_limit", "notes"]
+
+
+    def save(self, **kwargs):
+        """The number has rules of its own; left empty, a new supplier is given one."""
+        code = self.validated_data.pop("code", None)
+        s = self.instance or Supplier()
+        for k, v in self.validated_data.items():
+            setattr(s, k, v)
+        if code:
+            products.set_supplier_code(s, code)
+        try:
+            with transaction.atomic():
+                s.save()
+        except IntegrityError:
+            raise DomainError(code="supplier_code_exists")
+        self.instance = s
+        return s
 
 
 class SuppliersView(TenantAPIView):
@@ -114,6 +133,20 @@ class SuppliersView(TenantAPIView):
         s = SupplierSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         return Response(SupplierSerializer(s.save()).data, status=status.HTTP_201_CREATED)
+
+
+class SupplierEditView(TenantAPIView):
+    """Name, phone and number, for companies without the buying screens too."""
+    required_permissions = {"PATCH": "inventory.order"}
+
+    @extend_schema(request=SupplierSerializer, responses=SupplierSerializer)
+    def patch(self, request, pk):
+        s = SupplierSerializer(get_object_or_404(Supplier, pk=pk), data={k: request.data[k] for k in ("name", "phone", "code") if k in request.data}, partial=True)
+        s.is_valid(raise_exception=True)
+        fields = sorted(s.validated_data)
+        sup = s.save()
+        audit("inventory.supplier_changed", tenant_id=request.tenant_id, actor=request.user, obj=sup, data={"fields": fields})
+        return Response(SupplierSerializer(sup).data)
 
 
 class PieceIn(serializers.Serializer):

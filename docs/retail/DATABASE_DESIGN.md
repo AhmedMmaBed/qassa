@@ -10,7 +10,7 @@ Resolution: active in the catalogue → granted by plan or agreement → its req
 ## Phase 2: catalogue
 | Table | Purpose | Notable rules |
 |---|---|---|
-| `inventory_product` (extended) | product, variant (`parent`), bundle | SKU unique per company; variants are ordinary products, so stock, sales and reports need no special case |
+| `inventory_product` (extended) | product, variant (`parent`), bundle | SKU unique per company, made of the supplier number and a serial of its own (`3003` + `0001`), `P0001` without a supplier; variants are ordinary products, so stock, sales and reports need no special case |
 | `ProductCategory` | tree | name unique under its parent |
 | `Brand`, `Unit` | lists | `Unit.decimals` 0–3 decides whether fractions can be sold |
 | `ProductUnit` | carton, box | factor > 0, optional own price |

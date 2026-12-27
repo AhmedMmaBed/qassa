@@ -1,14 +1,16 @@
 """Creating and changing catalogue products. Every way in (screen, quick purchase, import) goes through the same rules:
 the plan's product limit, one meaning per barcode, price history, and no unit change once stock has moved."""
 import itertools
+import re
 import uuid
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
-from apps.inventory.models import Barcode, BundleItem, PriceChange, Product, ProductUnit, StockMove, SupplierItem
+from apps.inventory.models import Barcode, BundleItem, PriceChange, Product, ProductUnit, StockMove, Supplier, SupplierItem
 from apps.inventory.services import barcodes
 from apps.platform.models import Subscription
 
@@ -25,7 +27,49 @@ def check_limit(tenant_id, adding: int = 1):
         raise DomainError(code="plan_limit_products", message=f"Plan allows {limit} products", details={"limit": limit, "plan": sub.plan.code})
 
 
-def next_sku() -> str:
+def by_supplier(tenant_id) -> bool:
+    """Shops number their products by supplier; salons keep the plain P0001."""
+    from apps.features.services import resolve
+    return "product_catalogue" in resolve.anywhere(tenant_id)
+
+
+def next_serial(supplier) -> int:
+    """The serial after the highest one used under this supplier's number. Call inside a transaction: it holds the supplier."""
+    Supplier.objects.select_for_update().get(id=supplier.id)
+    width = 4
+    while True:
+        top = Product.objects.filter(sku__regex=rf"^{supplier.code}[0-9]{{{width}}}$").aggregate(m=Max("sku"))["m"]
+        n = int(top[len(supplier.code):]) + 1 if top else (1 if width == 4 else 10 ** (width - 1))
+        if n < 10 ** width:
+            return n
+        width += 1
+
+
+def sku_of(supplier, serial: int) -> str:
+    return f"{supplier.code}{serial:04d}"
+
+
+def set_supplier_code(supplier, code: str):
+    """2 to 6 digits, one supplier each. It stays once products carry it: a code printed on a shelf must keep its meaning."""
+    code = str(code or "").strip()
+    if code == supplier.code or (not code and supplier.pk is None):
+        return
+    if not re.fullmatch(r"[1-9][0-9]{1,5}", code):
+        raise DomainError(code="supplier_code_invalid")
+    if Supplier.objects.filter(code=code).exclude(pk=supplier.pk).exists():
+        raise DomainError(code="supplier_code_exists")
+    if supplier.pk and supplier.code and Product.objects.filter(default_supplier=supplier, sku__regex=rf"^{supplier.code}[0-9]{{4,}}").exists():
+        raise DomainError(code="supplier_code_used")
+    supplier.code = code
+
+
+def next_sku(supplier=None) -> str:
+    """The code of a new product: the supplier's number, then a serial of that supplier's own (3003 + 0001). Without a supplier, P0001."""
+    if supplier is not None and supplier.code and by_supplier(supplier.tenant_id):
+        n = next_serial(supplier)
+        while Product.objects.filter(sku=sku_of(supplier, n)).exists():
+            n += 1
+        return sku_of(supplier, n)
     n = Product.objects.count() + 1
     while Product.objects.filter(sku=f"P{n:04d}").exists():
         n += 1
@@ -72,7 +116,7 @@ def save(product: Product | None, data: dict, *, user) -> Product:
     for k, v in data.items():
         setattr(p, k, v)
     if not p.sku:
-        p.sku = next_sku()
+        p.sku = next_sku(p.default_supplier)
     _check(p)
     if p.is_active and not was_active:
         from apps.tenancy.context import get_tenant_id

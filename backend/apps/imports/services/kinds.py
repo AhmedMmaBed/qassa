@@ -183,8 +183,16 @@ def run_products(rows, ctx):
     n = Product.objects.count()
     pending = []      # rows whose product is new, written in chunks
 
-    def next_sku():
+    shop, serials = products.by_supplier(tenant_id), {}
+
+    def next_sku(supplier):
         nonlocal n
+        if supplier is not None and shop:
+            while True:
+                at = serials[supplier.id] = serials[supplier.id] + 1 if supplier.id in serials else products.next_serial(supplier)
+                sku = products.sku_of(supplier, at)
+                if sku not in by_sku and sku not in seen:
+                    return sku
         while True:
             n += 1
             if f"p{n:04d}" not in by_sku and f"p{n:04d}" not in seen:
@@ -304,7 +312,7 @@ def run_products(rows, ctx):
                         n_new += 1
                     elif parent.type != "variable":
                         raise Bad("product_not_variable", row["model"])
-                sku = sku or next_sku()
+                sku = sku or next_sku(supplier)
                 p = Product(tenant_id=tenant_id, sku=sku, base_unit=base or default_unit, parent=parent, attributes=attrs if parent else {},
                             type="weighted" if plu else "standard", **vals)
                 if p.track_expiry:
@@ -577,7 +585,12 @@ def run_suppliers(rows, ctx):
         if name.lower() in have:
             ctx.skipped += 1
             return
-        Supplier.objects.create(name=name, phone=row.get("phone", "")[:20])
+        s = Supplier(name=name, phone=row.get("phone", "")[:20])
+        try:
+            products.set_supplier_code(s, row.get("code", ""))
+        except DomainError as e:
+            raise Bad(e.code, row["code"])
+        s.save()
         have.add(name.lower())
         ctx.created += 1
     _each(rows, ctx, one)
@@ -616,5 +629,5 @@ KINDS = {k.code: k for k in [
          needs_branch=True, all_or_nothing=True),
     Kind("customers", [NAME, Col("phone", "الهاتف", "Phone", ("الموبايل", "mobile", "tel"), True, "55551234"), Col("email", "الإيميل", "Email", ("البريد",)),
                        Col("group", "المجموعة", "Group"), Col("notes", "ملاحظات", "Notes")], run_customers, "customers.manage"),
-    Kind("suppliers", [NAME, PHONE], run_suppliers, "inventory.purchase"),
+    Kind("suppliers", [NAME, PHONE, Col("code", "رقم المورد", "Supplier number", ("الرقم", "supplier no", "code"), sample="3003")], run_suppliers, "inventory.purchase"),
 ]}
