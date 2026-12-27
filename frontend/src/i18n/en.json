@@ -1999,7 +1999,7 @@
     "profit": "Profit summary",
     "cogs": "Cost of products",
     "net": "Net",
-    "profitNote": "Same figures as the income statement. A package counts as its sessions are given, not on the day it is sold",
+    "profitNote": "Same figures as the income statement. A package counts as its sessions are given, not on the day it is sold. Sales between midnight and 4 am belong to the previous day's shift, and their profit to the new date",
     "costs": "Expenses + commissions",
     "costsSub": "Including product cost",
     "netProfit": "Net profit",

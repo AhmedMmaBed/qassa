@@ -11,6 +11,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
+- The profit on the sales report says that sales between midnight and 4 am count in the previous day's shift but on the new date in the books.
 - Plans of their own for shops (Shop Basic, Pro, Chains), added with `manage.py shop_plans`; the console, set-up wizard, subscription screen and pricing page keep them apart from the salons' plans.
 - The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
