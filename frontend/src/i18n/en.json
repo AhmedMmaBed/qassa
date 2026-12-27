@@ -1991,6 +1991,7 @@
     "thisDevice": "Waiting on this device",
     "devices": "Enabled devices",
     "st": {
+      "late_cash": "Late cash",
       "review": "Needs review",
       "conflict": "Not posted",
       "synced": "OK",

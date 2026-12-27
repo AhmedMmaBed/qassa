@@ -538,7 +538,9 @@ class OfflineSalesView(TenantAPIView):
     def get(self, request):
         from apps.pos.models import OfflineSale
         qs = OfflineSale.objects.select_related("device", "invoice", "late_cash__session").order_by("-id")
-        if request.query_params.get("status"):
+        if request.query_params.get("status") == "late_cash":     # cash settled after the count, by itself or by a person
+            qs = qs.filter(late_cash__isnull=False)
+        elif request.query_params.get("status"):
             qs = qs.filter(status=request.query_params["status"])
         allowed = request.membership.branch_ids()
         if allowed is not None:

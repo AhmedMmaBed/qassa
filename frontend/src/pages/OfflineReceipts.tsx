@@ -20,7 +20,7 @@ export default function OfflineReceipts() {
   const lang = i18n.language as 'ar' | 'en'
   const { can, membership } = useAuth()
   const toast = useToast()
-  const [f, setF] = useState<'review' | 'conflict' | ''>('review')
+  const [f, setF] = useState<'review' | 'conflict' | 'late_cash' | ''>('review')
   const sales = useQuery({ queryKey: ['offline-sales', f], queryFn: () => api<Sale[]>(`/pos/offline/sales${f ? `?status=${f}` : ''}`) })
   const devices = useQuery({ queryKey: ['pos-devices'], queryFn: () => api<Dev[]>('/pos/devices') })
   const local = useQuery({ queryKey: ['offline-local'], queryFn: () => pending(membership!.tenant_id).then((x) => x.length), enabled: !!membership })
@@ -41,7 +41,7 @@ export default function OfflineReceipts() {
         <Stat label={t('off.thisDevice')} value={<bdi>{local.data ?? 0}</bdi>} />
         <Stat label={t('off.devices')} value={<bdi>{devices.data?.length ?? 0}</bdi>} />
       </div>
-      <div className="seg" style={{ marginBottom: 14 }}>{(['review', 'conflict', ''] as const).map((x) => <button key={x} className={f === x ? 'on' : ''} onClick={() => setF(x)}>{t(`off.st.${x || 'all'}`)}</button>)}</div>
+      <div className="seg" style={{ marginBottom: 14 }}>{(['review', 'conflict', 'late_cash', ''] as const).map((x) => <button key={x} className={f === x ? 'on' : ''} onClick={() => setF(x)}>{t(`off.st.${x || 'all'}`)}</button>)}</div>
       <div className="tw"><table><thead><tr><th>{t('off.ref')}</th><th>{t('inv.time')}</th><th>{t('off.device')}</th><th className="n">{t('pos.total')}</th><th>{t('inv.number')}</th><th>{t('off.what')}</th><th /></tr></thead>
         <tbody>{sales.data?.map((x) => <tr key={x.id}>
           <td className="num">{x.ref}</td><td className="small">{fmt(x.created_at)}</td><td className="small">{x.device}</td>

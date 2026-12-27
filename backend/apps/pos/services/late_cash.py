@@ -38,13 +38,21 @@ def overage_left(session: CashSession, but: LateCash | None = None) -> Decimal:
 
 def _certain(sale, session, amount) -> bool:
     at = sale.created_at_client
-    if not session.opened_at <= at < session.closed_at:
+    if not session.opened_at <= at < session.closed_at or not _time_fits(sale):
         return False
     if sale.device.register_id is None:   # the device names no counter: certain only if one drawer was open in the branch
         others = CashSession.objects.filter(branch_id=session.branch_id, opened_at__lte=at).exclude(id=session.id)
         if others.exclude(closed_at__lte=at).exists():
             return False
     return overage_left(session) >= amount and _open(session, accounting_date(session.closed_at))
+
+
+def _time_fits(sale) -> bool:
+    """The time is the device's own clock: it must agree with the device's other receipts, which are numbered in order, and
+    with the day the device was registered. Otherwise a person looks."""
+    at, others = sale.created_at_client, OfflineSale.objects.filter(device_id=sale.device_id)
+    return (sale.device.created_at <= at and not others.filter(seq__lt=sale.seq, created_at_client__gt=at).exists()
+            and not others.filter(seq__gt=sale.seq, created_at_client__lt=at).exists())
 
 
 def _open(session, day) -> bool:

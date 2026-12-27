@@ -16,11 +16,20 @@ from apps.accounting.services.ledger import close_period, reopen_period
 from apps.pos.models import CashSession, Invoice, LateCash, OfflineSale, PosDevice, Register
 from apps.tenancy.context import tenant_context
 from tests.conftest import client_for
-from tests.test_offline import device, drawer, receipt, sync
+from tests.test_offline import device as register
+from tests.test_offline import drawer, receipt, sync
 from tests.test_phase3_operations import balance, salon  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 D = Decimal
+
+
+def device(s):
+    """A device registered an hour ago, like the drawer."""
+    d = register(s)
+    with tenant_context(s["t"].id):
+        PosDevice.objects.filter(id=d["id"]).update(created_at=timezone.now() - timedelta(hours=1))
+    return d
 
 
 def who(s, name):
@@ -104,7 +113,7 @@ def test_the_overage_may_be_approved_after_the_sale_arrives(base):
 def test_one_overage_is_used_once_and_a_part_of_it_stays(base):
     s = base
     count(s, str(s["float"] + 12))
-    one, two, three = (sync(s, s["dev"], cut(s, s["dev"], n))[0] for n in (2, 1, 3))      # out of order
+    one, two, three = (sync(s, s["dev"], cut(s, s["dev"], n, ago=12 - n))[0] for n in (2, 1, 3))      # out of order
     assert [x["late_cash"]["status"] for x in (one, two, three)] == ["matched", "matched", "pending"]
     assert three["late_cash"]["covered"] == "2.000" and three["status"] == "review" and three["flags"] == ["drawer_closed_before_sync"]
     assert books(s) == []                                      # waiting is not a hidden difference
@@ -161,6 +170,24 @@ def test_a_device_without_its_counter_never_picks_a_drawer_by_guess(base):
     assert sync(s, s["dev"], cut(s, s["dev"], 2))[0]["late_cash"]["status"] == "matched"
     with tenant_context(s["t"].id):
         assert LateCash.objects.get(status="matched").session.register_id == b.id
+
+
+def test_a_clock_set_back_is_not_trusted(base):
+    """A sale of the next shift, dated into the counted one to be covered by its overage."""
+    s = base
+    count(s, str(s["float"] + 5))
+    assert who(s, "cashier").post("/api/v1/pos/sessions", {"branch_id": s["b"]["HAW"].id, "opening_float": str(s["float"] + 5)}, format="json").status_code == 201
+    assert sync(s, s["dev"], cut(s, s["dev"], 1, ago=0))[0]["late_cash"] is None
+    back = sync(s, s["dev"], cut(s, s["dev"], 2, ago=10))[0]
+    assert (back["status"], back["late_cash"]["status"]) == ("review", "pending")
+    # the other way round: the backdated receipt is there first, and the honest number before it contradicts it
+    dev = device(s)
+    sync(s, dev, cut(s, dev, 5, ago=20))
+    assert sync(s, dev, cut(s, dev, 4, ago=10))[0]["late_cash"]["status"] == "pending"
+    new = register(s)                                              # registered now, "sold" before that
+    assert sync(s, new, cut(s, new, 1, ago=10))[0]["late_cash"]["status"] == "pending"
+    listed = who(s, "manager").get("/api/v1/pos/offline/sales?status=late_cash").json()
+    assert len(listed) == 4 and all(x["late_cash"] for x in listed)
 
 
 def test_card_sales_and_open_drawers_have_nothing_to_settle(base):

@@ -18,7 +18,8 @@ receipts and what is left of the difference.
 
 ## By itself, or by a person
 It is settled by itself only when **all** of these hold. The amount alone is never enough.
-- The signed receipt was made while that shift was open.
+- The signed receipt was made while that shift was open, and its time agrees with the numbers of the device's other receipts and with
+  the day the device was registered.
 - The drawer is known: the device names its counter, or only one drawer of the branch was open then.
 - The shift has an overage, approved or waiting, that covers all of the sale after what earlier late sales used.
 - The month in which the shift was counted is open.
@@ -42,5 +43,6 @@ shift counted before it, and always waits for a person.
 - The time of a sale is the device's clock. A receipt is accepted up to 7 days old and 5 minutes ahead.
 - The user kept on a receipt is whoever was signed in when it was sent. The till does not yet write the cashier or the shift inside the
   signed receipt.
+- What was settled, by itself or by a person, is listed under "Late cash" on the offline receipts screen.
 - A match says the money was counted, not who put it there: an overage with another cause would be used the same way.
 - Late sales received before this version are not touched. `check_books` still shows them as a drawer difference.
