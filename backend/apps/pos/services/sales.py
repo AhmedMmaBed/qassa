@@ -291,7 +291,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
         if p.method == "gift":
             if offline:
                 raise DomainError(code="gift_card_offline")
-            card = p.card if p.exchange else gift_cards.take(reference, amount, inv.legal_entity_id, inv.tenant_id, inv.branch_id)
+            card = p.card if p.exchange else gift_cards.take(reference, amount, inv.legal_entity_id, inv.tenant_id, inv.branch_id, user)
             reference = f"****{card.last4}"
         if p.method == "custom":
             from apps.pos.models import PaymentMethod
@@ -978,13 +978,13 @@ def _raise(code):
     raise DomainError(code=code)
 
 
-def quote(data: CheckoutIn) -> dict:
+def quote(data: CheckoutIn, need_stock=True) -> dict:
     """The exact totals checkout would charge (coupons, points, package sessions), without writing anything."""
     customer = _customer(data.customer_id)
     with transaction.atomic():
         promised = quotations.apply(data, business_date()) if data.quotation_id else None
         customer = customer or (promised.customer if promised else None)
-        planned = _plan_lines(data, data.branch, business_date(), customer)
+        planned = _plan_lines(data, data.branch, business_date(), customer, need_stock=need_stock)
         got = _apply_promotions(planned, data, customer, business_date())
         for p in planned:
             p["low"] = promised is None and (_too_cheap(p) or p.get("changed", False))

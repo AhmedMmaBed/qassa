@@ -75,7 +75,8 @@ export default function RetailPOS() {
   const [exchange, setExchange] = useState<Exchange | null>(null)
   const [leftover, setLeftover] = useState<'cash' | 'store'>('cash')
   const [ageOk, setAgeOk] = useState(0)      // the age the cashier has checked for this customer
-  const [approval, setApproval] = useState<{ token: string; by: string } | null>(null)
+  const [approval, setApproval] = useState<{ token: string; by: string; kind: 'sale' | 'quotation'; total: string } | null>(null)
+  const [bossFor, setBossFor] = useState<'sale' | 'quotation'>('sale')
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [receipt, setReceipt] = useState<Invoice | null>(null)
   const [win, setWin] = useState<'held' | 'invoices' | 'keys' | 'approval' | 'hold' | 'quote' | 'more' | null>(null)
@@ -211,9 +212,12 @@ export default function RetailPOS() {
   const cashBad = q ? cashProblem(cashRules, toFils(q.total), cashDue) : null
   const age = q?.age_check ?? 0
   const canPay = ageOk >= age && !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
+  // an approval is for this cart at this total: one given for a quotation, or before a price changed, is asked for again
+  const noteFor = (kind: 'sale' | 'quotation') => (approval?.kind === kind && (kind === 'quotation' || approval.total === q?.total) ? approval.token : '')
+  const askBoss = (kind: 'sale' | 'quotation') => { setBossFor(kind); setWin('approval') }
   const checkout = () => {
     if (!canPay) return
-    const body = { ...cartBody, expected_total: q!.total, note, approval: approval?.token ?? '', payments: paymentsBody(pays, due), age_checked: age > 0 && ageOk >= age }
+    const body = { ...cartBody, expected_total: q!.total, note, approval: noteFor('sale'), payments: paymentsBody(pays, due), age_checked: age > 0 && ageOk >= age }
     if (exchange) sale.save({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } })
     else sale.save({ path: '/pos/checkout', idempotencyKey: key, body })
   }
@@ -368,11 +372,11 @@ export default function RetailPOS() {
           {q && !balanced(pays, due) && <div className="notice bad">{t('till.notBalanced')}</div>}
           {rows.some((p) => p.method === 'credit' && p.fils > 0n) && <div className="small muted">{t('pos.creditHelp')}</div>}
         </>}
-        {approval && <div className="notice info"><Icon name="shield" />{t('till.approvedBy', { name: approval.by })}</div>}
+        {approval && !!noteFor('sale') && <div className="notice info"><Icon name="shield" />{t('till.approvedBy', { name: approval.by })}</div>}
         {age > 0 && <label className="chk notice">{t('till.ageCheck', { age })}<input type="checkbox" className="sw" checked={ageOk >= age} onChange={(e) => setAgeOk(e.target.checked ? age : 0)} /></label>}
         {!piecesOk && <div className="notice">{t('till.piecesFirst')}</div>}
         <ErrorText error={sale.error} />
-        {bossNeeded && !approval && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}
+        {bossNeeded && !noteFor('sale') && <button type="button" className="btn" onClick={() => askBoss('sale')}><Icon name="shield" />{t('till.askManager')}</button>}
         <button id="checkout" className="btn brand lg" disabled={!canPay} onClick={checkout}>{sale.busy ? t('common.loading') : exchange ? t('till.finishExchange') : t('pos.checkout')} <kbd>{keys.pay}</kbd></button>
         {!locked && !exchange && <div className="row">{has('held_sales') && <button type="button" className="btn grow" disabled={!lines.length || cards.length > 0} onClick={() => setWin('hold')}><Icon name="clock" />{t('till.hold')}</button>}
           {has('quotations') && <button type="button" className="btn grow" disabled={!lines.length || cards.length > 0 || !lines.every(lineReady)} onClick={() => setWin('quote')}><Icon name="file" />{t('till.makeQuote')}</button>}</div>}
@@ -383,7 +387,7 @@ export default function RetailPOS() {
     {win === 'invoices' && <InvoiceFinder branch={branch.id} onClose={() => setWin(null)} onExchange={has('exchanges') && can('pos.return') ? (inv) => { setWin(null); setExchangeFrom(inv) } : undefined} />}
     {exchangeFrom && <ExchangeDialog invoice={exchangeFrom} onClose={() => setExchangeFrom(null)} onPick={(x) => { reset(); setExchange(x); setExchangeFrom(null) }} />}
     {win === 'keys' && <KeysDialog keys={keys} onClose={() => setWin(null)} onSave={(k) => { saveKeys(k); setKeys(k); setWin(null) }} />}
-    {win === 'approval' && <ApprovalDialog onClose={() => setWin(null)} onApproved={(token, by) => { setApproval({ token, by }); sale.reset(); saveQuote.reset(); setWin(null) }} />}
+    {win === 'approval' && <ApprovalDialog cart={cartBody} kind={bossFor} total={q?.total} onClose={() => setWin(null)} onApproved={(token, by, sum) => { setApproval({ token, by, kind: bossFor, total: sum }); sale.reset(); saveQuote.reset(); setWin(bossFor === 'quotation' ? 'quote' : null) }} />}
     {model && <VariantDialog model={model} branch={branch.id} onPick={pick} onClose={() => setModel(null)} />}
     {pieces && (() => {      // p…: just added, q…: a quotation line, otherwise the line's key
       const close = () => { setPieces(null); setTimeout(() => scanRef.current?.focus(), 50) }
@@ -396,10 +400,10 @@ export default function RetailPOS() {
       onSubmit={() => hold.save({ path: `/pos/held?branch_id=${branch.id}`, body: { label, cart: { lines, customer, note }, total: q?.total ?? '0' } })}>
       <label className="field">{t('till.holdLabel')}<input className="input" autoFocus maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} /></label><ErrorText error={hold.error} /></Dialog>
     <Dialog open={win === 'quote'} title={t('till.makeQuote')} onClose={() => setWin(null)} busy={saveQuote.busy} submitLabel={t('till.makeQuote')}
-      onSubmit={() => saveQuote.save({ path: '/pos/quotations', body: { ...cartBody, note, approval: approval?.token ?? '', valid_days: Number(days) || 7, customer_name: customer ? '' : label } })}>
+      onSubmit={() => saveQuote.save({ path: '/pos/quotations', body: { ...cartBody, note, approval: noteFor('quotation'), valid_days: Number(days) || 7, customer_name: customer ? '' : label } })}>
       {!customer && <label className="field">{t('cust.name')}<input className="input" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} /></label>}
       <label className="field">{t('till.validDays')}<input className="input" dir="ltr" type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} /></label>
-      <ErrorText error={saveQuote.error} />{bossNeeded && <button type="button" className="btn" onClick={() => setWin('approval')}><Icon name="shield" />{t('till.askManager')}</button>}</Dialog>
+      <ErrorText error={saveQuote.error} />{bossNeeded && <button type="button" className="btn" onClick={() => askBoss('quotation')}><Icon name="shield" />{t('till.askManager')}</button>}</Dialog>
     {newCard && <NewCardDialog onClose={() => setNewCard(false)} onAdd={(c) => { setCards([...cards, c]); setKey(crypto.randomUUID()); setNewCard(false); setPays((x) => { const l = x.filter((p) => p.method !== 'gift' && p.method !== 'credit'); return l.length ? l : cashOnly() }) }} />}
     {sold && !receipt && <InvoiceCards invoice={sold} onClose={() => { setSold(null); setTimeout(() => scanRef.current?.focus(), 50) }} />}
     {receipt && <Receipt invoice={receipt} gift onOpen={() => finished(receipt)} onClose={() => { setReceipt(null); qc.invalidateQueries({ queryKey: ['till-favs'] }); setTimeout(() => scanRef.current?.focus(), 50) }} />}

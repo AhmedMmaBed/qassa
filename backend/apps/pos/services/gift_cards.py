@@ -14,6 +14,7 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.core.secrets import decrypt, encrypt
+from apps.core.throttling import Misses
 from apps.features.services import resolve
 from apps.pos.models import GiftCard, GiftCardEntry
 
@@ -40,10 +41,14 @@ def balance(card) -> Decimal:
     return money(card.entries.aggregate(s=Sum("amount"))["s"] or ZERO)
 
 
-def find(tenant_id: int, code: str, lock=False) -> GiftCard:
+def find(tenant_id: int, code: str, user, lock=False) -> GiftCard:
+    """Codes that do not exist are counted per person, wherever they are typed: the check, a sale, a debt or an exchange."""
+    wrong = Misses("gift", f"{tenant_id}:{user.id}", 15, 900)
+    wrong.check()
     qs = GiftCard.objects.select_for_update(of=("self",)) if lock else GiftCard.objects.all()
     card = qs.filter(code_hash=digest(tenant_id, code)).first() if len(normal(code)) >= SHORTEST else None
     if card is None:
+        wrong.add()
         raise DomainError(code="gift_card_unknown")
     return card
 
@@ -95,10 +100,10 @@ def forget_codes() -> int:
     return GiftCard.objects.filter(created_at__lt=timezone.now() - READABLE).exclude(code_enc="").update(code_enc="")
 
 
-def take(code: str, amount, legal_entity_id: int, tenant_id: int, branch_id: int) -> GiftCard:
+def take(code: str, amount, legal_entity_id: int, tenant_id: int, branch_id: int, user) -> GiftCard:
     """Check that the card covers the amount. The card stays locked until the sale commits, so it cannot be spent twice."""
     resolve.require(tenant_id, "gift_cards", branch_id=branch_id)
-    card = find(tenant_id, code, lock=True)
+    card = find(tenant_id, code, user, lock=True)
     _usable(card, legal_entity_id)
     if (have := balance(card)) < amount:
         raise DomainError(code="gift_card_not_enough", details={"balance": str(have)})

@@ -14,6 +14,7 @@ from apps.platform.models import PlatformSettings
 from apps.pos.models import Invoice
 from apps.pos.services import sales
 from apps.tenancy.models import Membership
+from tests.conftest import draft_rules
 from tests.test_features import code
 from tests.test_retail_products import API, shop  # noqa: F401
 from tests.test_retail_stock import client_for, stocked
@@ -45,6 +46,7 @@ def goods(shop):  # noqa: F811
 
 
 def test_the_drafts_change_nothing_and_a_shop_is_not_a_salon(goods):
+    draft_rules()
     t, owner, branch, p = goods
     PlatformSettings.get()
     PlatformSettings.objects.update(cash_limit="10.000")

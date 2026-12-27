@@ -12680,9 +12680,24 @@ components:
         pin:
           type: string
           pattern: ^\d{4,6}$
+        cart:
+          $ref: '#/components/schemas/CheckoutIn'
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/ApproveInKindEnum'
+          default: sale
       required:
+      - cart
       - membership_id
       - pin
+    ApproveInKindEnum:
+      enum:
+      - sale
+      - quotation
+      type: string
+      description: |-
+        * `sale` - sale
+        * `quotation` - quotation
     AssetIn:
       type: object
       properties:

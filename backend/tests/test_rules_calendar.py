@@ -1,10 +1,8 @@
 """The drafted rules themselves, switched on: what a shop may do the day before each start date and on the day."""
 from datetime import date
-from importlib import import_module
 from decimal import Decimal as D
 
 import pytest
-from django.apps import apps
 
 from apps.core import dates
 from apps.core.errors import DomainError
@@ -13,6 +11,7 @@ from apps.features.services import manage
 from apps.pos.models import Invoice
 from apps.pos.services import sales
 from apps.tenancy.models import Membership
+from tests.conftest import draft_rules
 from tests.test_retail_products import shop  # noqa: F401
 from tests.test_retail_stock import stocked
 
@@ -21,8 +20,7 @@ from tests.test_retail_stock import stocked
 def till(shop, monkeypatch):  # noqa: F811
     t, owner, branch = shop
     sales.open_session(branch, "0", owner)
-    for name in ("0007_cash_rules_draft", "0009_goods_rules_draft"):       # a test that empties the tables may have run before
-        import_module(f"apps.features.migrations.{name}").draft(apps, None)
+    draft_rules()
     CashRule.objects.update(is_active=True)
     GoodsRule.objects.update(is_active=True)
 

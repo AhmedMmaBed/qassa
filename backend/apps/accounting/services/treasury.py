@@ -171,6 +171,14 @@ def _needs_second_person(membership, amount, from_kind, from_branch_id) -> bool:
     return _company_level(from_kind, from_branch_id) or limit is None or amount > limit
 
 
+def _someone_elses_drawer(user, *sides) -> bool:
+    """In a branch with registers, moving cash alone is for one's own open drawer: a shortage must not be passed to a colleague's.
+    Whose it is comes from the shift, not from what the device says."""
+    tills = [(b.id, reg) for kind, b, reg in sides if kind == "drawer" and reg]
+    return len(tills) > 1 or any(not CashSession.objects.filter(branch_id=b, register_id=r, status=CashSession.Status.OPEN, opened_by=user).exists()
+                                 for b, r in tills)
+
+
 # ---------- transfers ----------
 def lock_entity(entity_id):
     """Cash moves of one company one after the other, so the same money is never moved twice (sales are not held up)."""
@@ -254,7 +262,9 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
     with transaction.atomic():
         lock_entity(entity.id)
         _require_cash(entity.id, from_kind, t.from_branch_id, amount, from_till)
-        if _needs_second_person(membership, amount, from_kind, t.from_branch_id):
+        if (_needs_second_person(membership, amount, from_kind, t.from_branch_id)
+                or not may_approve(membership, from_kind, t.from_branch_id)
+                and _someone_elses_drawer(user, (from_kind, from_branch, from_till), (to_kind, to_branch, to_till))):
             for side in ((from_kind, t.from_branch_id, from_till), (to_kind, t.to_branch_id, to_till)):
                 _open_drawer(*side)   # waits for a shift being closed: it must see this request
             t.save()
