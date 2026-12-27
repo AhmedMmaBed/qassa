@@ -10,6 +10,7 @@ from apps.accounting.models import CashTransfer
 from apps.accounting.services import treasury
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
+from apps.pos.models import CashSession, Register
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.models import Branch, LegalEntity
 
@@ -23,7 +24,7 @@ class TransferOut(serializers.ModelSerializer):
 
     class Meta:
         model = CashTransfer
-        fields = ["id", "from_kind", "from_branch", "to_kind", "to_branch", "amount", "currency", "moved_on", "business_date", "status", "reference",
+        fields = ["id", "from_kind", "from_branch", "from_register", "to_kind", "to_branch", "to_register", "amount", "currency", "moved_on", "business_date", "status", "reference",
                   "note", "confirmed_on", "created_by", "created_by_name", "approved_by_name", "created_at", "opening_session", "cancel_reason"]
 
     def _name(self, u) -> str:
@@ -36,12 +37,15 @@ class TransferOut(serializers.ModelSerializer):
         return self._name(t.approved_by)
 
 
-class TransferIn(serializers.Serializer):
+class CashTransferIn(serializers.Serializer):
     legal_entity_id = serializers.IntegerField()
     from_kind = serializers.ChoiceField(choices=CashTransfer.Place.choices)
     from_branch_id = serializers.IntegerField(required=False, allow_null=True, default=None)
     to_kind = serializers.ChoiceField(choices=CashTransfer.Place.choices)
     to_branch_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    # a drawer of a branch with several: its register; 0 = the branch's single drawer; left out = the till that asks
+    from_register = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=0)
+    to_register = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=0)
     amount = serializers.DecimalField(max_digits=18, decimal_places=3)
     moved_on = serializers.DateField(required=False, allow_null=True, default=None)
     confirmed_on = serializers.DateField(required=False, allow_null=True, default=None)
@@ -82,7 +86,14 @@ class TreasuryView(TenantAPIView):
         safes = sees_safes(m)   # a cashier sees the drawer only
         places = []
         for b in branches:
-            places.append({"kind": "drawer", "branch": b.id, "amount": str(treasury.drawer_holds(b.id))})
+            tills = treasury.drawers(b.id)
+            names = dict(Register.objects.filter(id__in=[x for x in tills if x]).values_list("id", "name"))
+            if not CashSession.objects.filter(branch=b).exists():   # nothing says yet which drawer holds the opening balance
+                places.append({"kind": "drawer", "branch": b.id, "register": None, "name": "", "amount": str(treasury.drawer_holds(b.id))})
+                tills = [x for x in tills if x]
+                places += [{"kind": "drawer", "branch": b.id, "register": x, "name": names[x], "amount": "0.000"} for x in tills]
+            else:
+                places += [{"kind": "drawer", "branch": b.id, "register": x, "name": names.get(x, ""), "amount": str(treasury.drawer_holds(b.id, x))} for x in tills]
             if safes:
                 places += [{"kind": k, "branch": b.id, "amount": str(treasury.balance(entity.id, k, b.id))} for k in ("safe", "petty")]
         if safes and allowed is None:
@@ -96,10 +107,10 @@ class TreasuryView(TenantAPIView):
 class TransfersView(TenantAPIView):
     required_permissions = {"POST": ASK}
 
-    @extend_schema(request=TransferIn, responses={201: TransferOut})
+    @extend_schema(request=CashTransferIn, responses={201: TransferOut})
     @idempotent
     def post(self, request):
-        s = TransferIn(data=request.data)
+        s = CashTransferIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = dict(s.validated_data)
         entity = get_object_or_404(LegalEntity.objects.all(), pk=v.pop("legal_entity_id"))

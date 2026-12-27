@@ -22,5 +22,5 @@ account takes no manual entries, so clearing it needs a one-off correction docum
 
 ## Not covered
 
-FIFO, specific identification, net realisable value, landed costs, transfers between branches and unit conversion. The retail branch has
-its own work on some of these.
+FIFO and specific identification. For shops (docs/retail) the same rule holds per place, warehouses included: a transfer arrives with
+exactly the value that left, and freight, supplier returns and write-downs change the value by the amount posted.

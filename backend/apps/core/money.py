@@ -29,6 +29,18 @@ def money(value) -> Decimal:
     return d.quantize(KWD_PLACES, rounding=ROUND_HALF_UP)
 
 
+def qty_number(value) -> int | float:
+    """A quantity for display and JSON: 2 for 2.000, 1.25 for 1.250. Never used to calculate."""
+    d = _to_decimal(value or 0)
+    return int(d) if d == d.to_integral_value() else float(d)
+
+
+def qty_text(value) -> str:
+    """The exact quantity as text, without padding zeros."""
+    d = _to_decimal(value or 0).normalize()
+    return format(d if d.as_tuple().exponent <= 0 else d.quantize(Decimal("1")), "f")
+
+
 def cost(value) -> Decimal:
     return _to_decimal(value).quantize(COST_PLACES, rounding=ROUND_HALF_UP)
 

@@ -1,5 +1,6 @@
 """Receive goods → supplier bill → payment (architecture §6.2 example 8). No expense is booked on payment."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -8,11 +9,13 @@ from django.db.models import Sum
 from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date
-from apps.core.errors import DomainError
+from apps.core.errors import ConflictError, DomainError
 from apps.core.money import money
 from apps.core.services.infra import next_number
+from apps.finance.services.chart import role_or
+from apps.finance.services.tax import check_input
 from apps.inventory.models import GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
-from apps.inventory.services import stock
+from apps.inventory.services import products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
 
@@ -22,31 +25,41 @@ class ReceiptLineIn:
     product_id: int
     qty: Decimal
     unit_cost: Decimal
+    batches: list = field(default_factory=list)     # see stock.receive
+    serials: list = field(default_factory=list)
+    order_line_id: int | None = None
+    value: Decimal | None = None                    # what the order says this quantity costs, after discounts
 
 
-def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, notes="") -> GoodsReceipt:
+def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, notes="", warehouse=None, order=None) -> GoodsReceipt:
     if not lines:
         raise DomainError(code="receipt_empty")
+    if warehouse is not None and (warehouse.branch_id != branch.id or warehouse.kind == "transit" or not warehouse.is_active):
+        raise DomainError(code="warehouse_unknown")
     supplier = Supplier.objects.filter(id=supplier_id, is_active=True).first() or _raise("supplier_unknown")
-    products = {p.id: p for p in Product.objects.filter(id__in=[ln.product_id for ln in lines], is_active=True)}
+    found = {p.id: p for p in Product.objects.filter(id__in=[ln.product_id for ln in lines], is_active=True)}
     today = accounting_date()   # goods arrive on a calendar date, not a shift
     planned, by_role, total = [], {}, Decimal("0")
     for ln in lines:
-        p = products.get(ln.product_id) or _raise("product_unknown")
+        p = found.get(ln.product_id) or _raise("product_unknown")
+        if not p.stocked:
+            raise DomainError(code="product_not_stocked", details={"product": p.name_ar})
         qty, cost = Decimal(ln.qty), Decimal(ln.unit_cost)
         if qty <= 0 or cost < 0:
             raise DomainError(code="stock_qty_invalid")
-        line_total = money(qty * cost)
-        planned.append((p, qty, cost, line_total))
+        line_total = money(qty * cost) if ln.value is None else money(ln.value)
+        planned.append((p, qty, cost, line_total, ln))
         by_role[INV_ROLE[p.kind]] = by_role.get(INV_ROLE[p.kind], Decimal("0")) + line_total
         total += line_total
     with transaction.atomic():
         seq = next_number(branch.tenant_id, f"grn:{today.year}")
-        grn = GoodsReceipt.objects.create(number=f"GRN-{today.year}-{seq:06d}", branch=branch, supplier=supplier,
+        grn = GoodsReceipt.objects.create(number=f"GRN-{today.year}-{seq:06d}", branch=branch, supplier=supplier, warehouse=warehouse, order=order,
                                           received_on=today, total=money(total), notes=notes, created_by=user)
-        for p, qty, cost, line_total in planned:
-            GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total)
-            stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, value=line_total, source=("inventory.grn", grn.id), user=user)
+        for p, qty, cost, line_total, ln in planned:
+            GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total, order_line_id=ln.order_line_id)
+            stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user,
+                          warehouse_id=grn.warehouse_id, batches=ln.batches, serials=ln.serials, supplier_id=supplier.id,
+                          value=line_total)
         if grn.total > 0:   # free goods (samples, bonus) are counted on the shelf at no value: nothing to post
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.grn", source_id=str(grn.id), event_type="goods.received", memo=f"{grn.number} {supplier.name}",
@@ -59,60 +72,150 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
 COST_ROLE = {Product.Kind.RETAIL: "COGS_PRODUCTS", Product.Kind.SUPPLY: "COST_OF_SERVICES_SUPPLIES"}
 
 
-def _bill_difference_split(receipt: GoodsReceipt, diff: Decimal) -> list[dict]:
-    """Where a bill/receipt price difference goes (accountant's review): per receipt line in proportion to its value;
-    the part matching what is still on the shelf goes to inventory (and its average cost), the part already sold or used
-    to cost of sales / supplies consumed."""
-    from apps.core.money import allocate
-    from apps.inventory.models import StockLevel
-    lines = list(receipt.lines.select_related("product").order_by("id"))
-    # goods received free and billed after all: shared by quantity, there is no value to go by
-    weights = [ln.line_total if receipt.total > 0 else ln.qty for ln in lines]
-    levels = {lvl.product_id: lvl for lvl in StockLevel.objects.select_for_update().filter(
-        branch_id=receipt.branch_id, product_id__in=[ln.product_id for ln in lines]).order_by("product_id")}   # no sale in between
-    worth = {pid: lvl.value for pid, lvl in levels.items()}
-    shelf = {pid: max(lvl.qty, Decimal("0")) for pid, lvl in levels.items()}   # the same product on two lines shares one shelf
-    shares = allocate(diff, weights) if diff else [Decimal("0")] * len(lines)
-    out = []
-    for ln, share in zip(lines, shares):
-        lvl = levels.get(ln.product_id)
-        on_hand = min(shelf.get(ln.product_id, Decimal("0")), ln.qty)
-        if lvl:
-            shelf[ln.product_id] -= on_hand
-        to_stock = money(share * on_hand / ln.qty) if ln.qty else Decimal("0")
-        to_stock = max(to_stock, -worth.get(ln.product_id, Decimal("0")))      # a discount never takes a shelf below nothing
-        if lvl:
-            worth[ln.product_id] += to_stock
-        out.append({"product": ln.product, "level": lvl, "on_hand": on_hand, "to_stock": to_stock, "to_cost": money(share - to_stock)})
+def returned_qty(lines) -> dict:
+    """receipt line id → what went back to the supplier."""
+    from apps.inventory.models import SupplierReturnLine
+    return dict(SupplierReturnLine.objects.filter(receipt_line__in=lines).values_list("receipt_line_id").annotate(s=Sum("qty")))
+
+
+def expected_bill(receipt: GoodsReceipt) -> Decimal:
+    """What the supplier's invoice should say: the goods received less those sent back before it arrived."""
+    return money(receipt.total - (receipt.returns.filter(before_bill=True).aggregate(s=Sum("total"))["s"] or 0))
+
+
+def _places(receipt, product_ids) -> dict:
+    """product id → stock levels where this receipt's pieces can be, each with how many at most: where they were received, the
+    branch's other places, then the branches they were sent on to since."""
+    from django.db.models import F
+
+    from apps.inventory.models import StockLevel, StockTransferLine
+    out = {pid: [] for pid in product_ids}
+    here = StockLevel.objects.select_for_update().filter(branch_id=receipt.branch_id, product_id__in=product_ids).order_by("id")
+    for lvl in sorted(here, key=lambda x: (x.warehouse_id != receipt.warehouse_id, x.id)):
+        out[lvl.product_id].append([lvl, max(lvl.qty, Decimal("0"))])
+    sent = (StockTransferLine.objects.filter(transfer__from_branch_id=receipt.branch_id, transfer__sent_at__gte=receipt.created_at, product_id__in=product_ids)
+            .exclude(transfer__to_branch_id=receipt.branch_id).order_by().values("product_id", "transfer__to_branch_id", "transfer__to_warehouse_id")
+            .annotate(n=Sum(F("received"))).order_by("transfer__to_branch_id"))
+    for r in sent:
+        lvl = StockLevel.objects.select_for_update().filter(branch_id=r["transfer__to_branch_id"], product_id=r["product_id"],
+                                                            warehouse_id=r["transfer__to_warehouse_id"]).first()
+        if lvl and r["n"]:
+            out[r["product_id"]].append([lvl, min(max(lvl.qty - _came_later(receipt, lvl).get(lvl.warehouse_id, Decimal("0")), Decimal("0")), r["n"])])
+    for pid, places in out.items():
+        mine = [x for x in places if x[0].branch_id == receipt.branch_id]
+        if mine:
+            later = _came_later(receipt, mine[0][0])
+            extra = Decimal("0")
+            for place in mine:                          # goods that came in after this receipt are not its own
+                came = later.pop(place[0].warehouse_id, Decimal("0"))
+                extra += came - min(place[1], came)
+                place[1] -= min(place[1], came)
+            extra += sum(later.values(), Decimal("0"))
+            for place in mine:                          # they have been moved inside the branch since, or sold before these
+                take = min(place[1], extra)
+                place[1] -= take
+                extra -= take
     return out
 
 
+def _came_later(receipt, lvl) -> dict:
+    """warehouse id → pieces of the product that reached the branch from outside after this receipt (less those sent back to their
+    supplier). What is sold is taken to be the oldest, so a late cost never lands on newer goods."""
+    from apps.inventory.models import SupplierReturnLine
+    last = StockMove.objects.filter(source_type="inventory.grn", source_id=str(receipt.id)).order_by("-id").values_list("id", flat=True).first() or 0
+    out = {r["warehouse_id"]: r["n"] for r in StockMove.objects.filter(
+        branch_id=lvl.branch_id, product_id=lvl.product_id, id__gt=last, qty__gt=0, kind=StockMove.Kind.RECEIPT).order_by().values("warehouse_id").annotate(n=Sum("qty"))}
+    back = SupplierReturnLine.objects.filter(receipt_line__product_id=lvl.product_id, receipt_line__receipt__branch_id=lvl.branch_id, receipt_line__receipt_id__gt=receipt.id)
+    for r in back.order_by().values("supplier_return__warehouse_id").annotate(n=Sum("qty")):
+        out[r["supplier_return__warehouse_id"]] = max(out.get(r["supplier_return__warehouse_id"], Decimal("0")) - r["n"], Decimal("0"))
+    return out
+
+
+def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
+    """An amount per receipt line (id → amount, may be negative), split between the pieces still in stock, wherever they are now, and
+    those already sold or used. Returns {line, to_stock: [(level, amount)], to_cost}."""
+    lines = [ln for ln in receipt.lines.select_related("product") if ln.id in shares]
+    gone, places = returned_qty(lines), _places(receipt, {ln.product_id for ln in lines})
+    worth = {lvl.id: lvl.value for rows in places.values() for lvl, _ in rows}
+    out = []
+    for ln in lines:
+        share, qty = money(shares[ln.id]), ln.qty - gone.get(ln.id, Decimal("0"))
+        need, left, parts = qty, share, []
+        for place in places[ln.product_id]:         # the same product on two lines shares one shelf
+            lvl, room = place
+            n = min(room, need)
+            if n <= 0:
+                continue
+            place[1] -= n
+            need -= n
+            v = money(share * n / qty)
+            v = max(v, -worth[lvl.id])               # a discount never takes a shelf below nothing
+            if v:
+                worth[lvl.id] += v
+                parts.append((lvl, v))
+                left -= v
+        out.append({"line": ln, "to_stock": parts, "to_cost": money(left)})
+    return out
+
+
+def spread_lines(receipt, parts, memo, *, kind, user) -> list:
+    """Ledger lines for spread_cost, and the stock cards updated to match them."""
+    out = []
+    for part in parts:
+        goods, text = part["line"].product.kind, f"{memo} {part['line'].product.sku}"
+        for role, v, branch_id in [*[(INV_ROLE[goods], v, lvl.branch_id) for lvl, v in part["to_stock"]], (COST_ROLE[goods], part["to_cost"], receipt.branch_id)]:
+            if v:
+                out.append(Line(role, branch_id=branch_id, description=text, **({"debit": v} if v > 0 else {"credit": -v})))
+        for lvl, v in part["to_stock"]:              # keep the stock card = ledger
+            stock.revalue(lvl, v, kind=kind, user=user, source=receipt.number, reason=memo)
+    return out
+
+
+def bill_difference(receipt: GoodsReceipt, diff: Decimal, user=None) -> list:
+    """Where a bill/receipt price difference goes (accountant's review): per receipt line in proportion to its value; the part
+    matching what is still in stock goes to inventory (and its average cost), the part already sold or used to cost of sales."""
+    from apps.core.money import allocate
+    lines = list(receipt.lines.all())
+    gone = returned_qty(lines)
+    # goods received free and billed after all: shared by quantity, there is no value to go by
+    weights = [(ln.line_total if receipt.total > 0 else ln.qty) * (ln.qty - gone.get(ln.id, Decimal("0"))) / ln.qty for ln in lines]
+    shares = {ln.id: v for ln, v in zip(lines, allocate(diff, weights))}
+    return spread_lines(receipt, spread_cost(receipt, shares), "price difference", kind="bill", user=user)
+
+
 def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, due_date=None, user,
-                accept_difference=False, note="") -> SupplierBill:
+                accept_difference=False, note="", tax=0) -> SupplierBill:
     """Supplier bill against a receipt. A different amount is refused unless the accountant accepts the difference
-    (with a note): it is then split between stock still on hand and cost of what was already sold or used."""
-    amount = money(amount)
+    (with a note): it is then split between stock still on hand and cost of what was already sold or used.
+    tax: the sales tax inside `amount`; it is claimed back, so it is no part of what the goods cost."""
+    amount, tax = money(amount), money(tax or 0)
     if hasattr(receipt, "bill"):
         raise DomainError(code="bill_exists")
-    diff = money(amount - receipt.total)
+    expected = expected_bill(receipt)
+    if expected <= 0 < receipt.total:
+        raise DomainError(code="receipt_all_returned")
+    diff = money(amount - tax - expected)
     if diff and not accept_difference:
         raise DomainError(code="bill_amount_mismatch", message="Bill differs from the received value — refer to the accountant",
-                          details={"received": str(receipt.total), "difference": str(diff)})
+                          details={"received": str(expected + tax), "difference": str(diff)})
     if diff and not note.strip():
         raise DomainError(code="reason_required")
+    bill_date = bill_date or accounting_date()
+    check_input(receipt.branch.legal_entity_id, bill_date, amount, tax)
+    if due_date is None and receipt.supplier.credit_days is not None:
+        due_date = bill_date + timedelta(days=receipt.supplier.credit_days)
     with transaction.atomic():
-        bill = SupplierBill.objects.create(receipt=receipt, supplier_ref=supplier_ref.strip(), amount=amount,
-                                           bill_date=bill_date or accounting_date(), due_date=due_date, created_by=user)
+        GoodsReceipt.objects.select_for_update().get(id=receipt.id)       # a return of these goods waits, and sees the bill
+        if expected_bill(receipt) != expected:
+            raise ConflictError(code="receipt_changed")
+        bill = SupplierBill.objects.create(receipt=receipt, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax,
+                                           bill_date=bill_date, due_date=due_date, created_by=user)
         br = receipt.branch_id
-        lines = [Line("GRNI", debit=receipt.total, branch_id=br)] if receipt.total > 0 else []
-        for part in _bill_difference_split(receipt, diff) if diff else []:
-            kind = part["product"].kind
-            for role, v in ((INV_ROLE[kind], part["to_stock"]), (COST_ROLE[kind], part["to_cost"])):
-                if v:
-                    lines.append(Line(role, branch_id=br, description=f"price difference {part['product'].sku}",
-                                      **({"debit": v} if v > 0 else {"credit": -v})))
-            if part["to_stock"]:   # keep the stock card = ledger; there is a share only where pieces are left
-                stock.revalue(part["level"], part["to_stock"])
+        lines = [Line("GRNI", debit=expected, branch_id=br)] if expected > 0 else []
+        if diff:
+            lines += bill_difference(receipt, diff, user)
+        if tax:
+            lines.append(Line("TAX_INPUT", debit=tax, branch_id=br))
         if amount > 0:
             lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=br))
         if lines:
@@ -121,7 +224,7 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
                        memo=f"{receipt.supplier.name} {bill.supplier_ref}" + (f" — difference {diff}: {note.strip()}" if diff else ""), lines=lines)
         if diff:
             audit("inventory.bill_difference", tenant_id=receipt.tenant_id, actor=user, obj=bill, reason=note.strip(),
-                  data={"received": str(receipt.total), "billed": str(amount), "difference": str(diff)})
+                  data={"received": str(expected), "billed": str(amount), "difference": str(diff)})
     return bill
 
 
@@ -136,10 +239,9 @@ def payables(as_of=None, branch_ids=None) -> dict:
     from collections import defaultdict
     today = as_of or business_date()
     paid = dict(SupplierPayment.objects.values_list("bill_id").annotate(s=Sum("amount")).values_list("bill_id", "s"))
-    bills = (SupplierBill.objects.select_related("receipt__supplier")
-             .order_by("receipt__supplier__name", "bill_date"))
+    bills = sorted(SupplierBill.objects.select_related("receipt__supplier", "supplier", "landed_cost"), key=lambda b: (b.party.name, b.bill_date))
     if branch_ids is not None:
-        bills = bills.filter(receipt__branch_id__in=branch_ids)
+        bills = [b for b in bills if b.place.id in branch_ids]
     BUCKETS = ("not_due", "d0_30", "d31_60", "d61_90", "d90_plus")
     by_sup = {}
     totals = {b: Decimal("0") for b in BUCKETS}
@@ -160,14 +262,15 @@ def payables(as_of=None, branch_ids=None) -> dict:
             bucket = "d61_90"
         else:
             bucket = "d90_plus"
-        sup = bill.receipt.supplier
+        sup = bill.party
         row = by_sup.get(sup.id)
         if row is None:
             row = by_sup[sup.id] = {"supplier_id": sup.id, "supplier": sup.name, "phone": sup.phone,
                                     "total": Decimal("0"), "buckets": {b: Decimal("0") for b in BUCKETS}, "bills": []}
         row["total"] += bal
         row["buckets"][bucket] += bal
-        row["bills"].append({"bill_id": bill.id, "receipt_id": bill.receipt_id, "number": bill.receipt.number,
+        row["bills"].append({"bill_id": bill.id, "receipt_id": bill.receipt_id,
+                             "number": bill.receipt.number if bill.receipt_id else bill.landed_cost.number,
                              "supplier_ref": bill.supplier_ref, "bill_date": bill.bill_date.isoformat(),
                              "due_date": bill.due_date.isoformat() if bill.due_date else None,
                              "amount": str(bill.amount), "balance": str(bal),
@@ -187,23 +290,27 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
     (the drawer's expected cash goes down by the same amount, so the count still balances)."""
     from apps.pos.services.sales import open_session_for
     amount = money(amount)
-    if method not in SupplierPayment.Method.values:
+    if method not in ("transfer", "cash"):
         raise DomainError(code="payment_method_unknown")
     if method == "transfer" and not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
-        bill = SupplierBill.objects.select_for_update().select_related("receipt__branch", "receipt__supplier").get(id=bill.id)
+        bill = SupplierBill.objects.select_for_update(of=("self",)).select_related("receipt__branch", "receipt__supplier", "branch", "supplier").get(id=bill.id)
         if amount <= 0 or amount > bill_balance(bill):
             raise DomainError(code="overpayment", details={"balance": str(bill_balance(bill))})
-        br = bill.receipt.branch
+        br = bill.place
+        if method == "cash":
+            from apps.features.services import cash as law
+            if bad := law.broken(law.rules(br, buying=True), bill.amount, amount + (bill.payments.filter(method="cash").aggregate(s=Sum("amount"))["s"] or Decimal("0"))):
+                raise DomainError(code=bad[0], details=bad[1])
         session = None
         if method == "cash":
-            session = open_session_for(br.id) or _raise("no_open_session")
+            session = open_session_for(br.id, lock=True) or _raise("no_open_session")
         pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=accounting_date(), method=method, cash_session=session,
                                              reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=pay.paid_on, user=user, kind="auto", branch_id=br.id,
                    source_type="inventory.supplier_payment", source_id=str(pay.id), event_type="supplier.paid",
-                   memo=f"{bill.receipt.supplier.name} {reference or 'cash'}",
+                   memo=f"{bill.party.name} {reference or 'cash'}",
                    lines=[Line("AP_SUPPLIERS", debit=amount, branch_id=br.id),
                           Line("CASH_DRAWER" if method == "cash" else "BANK", credit=amount, branch_id=br.id)])
     return pay
@@ -214,11 +321,13 @@ class PurchaseLineIn:
     qty: Decimal
     unit_cost: Decimal
     product_id: int | None = None
+    batches: list = field(default_factory=list)
+    serials: list = field(default_factory=list)
     new_product: dict | None = None    # {name_ar, name_en?, kind, sale_price?}: added to the catalogue on the way
 
 
 def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, supplier_name="", supplier_ref="",
-             pay="later", paid_amount=None, reference="", notes="") -> GoodsReceipt:
+             pay="later", paid_amount=None, reference="", notes="", warehouse=None, tax=0) -> GoodsReceipt:
     """Everything a salon does when stock arrives, in one step: the goods go on the shelf, the supplier's invoice is
     recorded at the same amount, and (optionally) it is paid now in cash from the drawer or by transfer.
     pay: later | cash | transfer. Same entries as receiving, billing and paying one after the other."""
@@ -229,6 +338,9 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
             name = supplier_name.strip() or _raise("supplier_unknown")
             sup = Supplier.objects.filter(name__iexact=name).first() or Supplier.objects.create(name=name)
             supplier_id = sup.id
+        else:
+            sup = Supplier.objects.filter(id=supplier_id).first() or _raise("supplier_unknown")
+        shop = products.by_supplier(branch.tenant_id)
         ins = []
         for ln in lines:
             pid = ln.product_id
@@ -238,18 +350,16 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
                 kind = np.get("kind") if np.get("kind") in Product.Kind.values else Product.Kind.RETAIL
                 p = Product.objects.filter(name_ar=name, is_active=True).first()
                 if p is None:
-                    n = Product.objects.count() + 1
-                    while Product.objects.filter(sku=f"P{n:04d}").exists():
-                        n += 1
+                    products.check_limit(branch.tenant_id)
                     price = np.get("sale_price")
-                    p = Product.objects.create(sku=f"P{n:04d}", name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
+                    p = Product.objects.create(sku=products.next_sku(sup), default_supplier=sup if shop else None, name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
                                                sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None)
                 pid = p.id
-            ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost))
-        grn = receive_goods(branch=branch, supplier_id=supplier_id, lines=ins, user=user, notes=notes)
-        bill = record_bill(receipt=grn, supplier_ref=supplier_ref.strip() or grn.number, amount=grn.total, user=user)
-        if pay != "later" and grn.total > 0:
-            amount = money(paid_amount) if paid_amount not in (None, "") else grn.total
+            ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials))
+        grn = receive_goods(branch=branch, supplier_id=supplier_id, lines=ins, user=user, notes=notes, warehouse=warehouse)
+        bill = record_bill(receipt=grn, supplier_ref=supplier_ref.strip() or grn.number, amount=grn.total + money(tax or 0), tax=tax, user=user)
+        if pay != "later" and bill.amount > 0:
+            amount = money(paid_amount) if paid_amount not in (None, "") else bill.amount
             if amount > 0:
                 pay_bill(bill=bill, amount=amount, reference=reference, user=user, method=pay)
         audit("inventory.purchase", tenant_id=branch.tenant_id, actor=user, obj=grn, data={"total": str(grn.total), "pay": pay})
@@ -261,36 +371,69 @@ ADJUST_ROLE = {  # accountant's review: supplies are not cost of products sold; 
     "consumed": {Product.Kind.RETAIL: "COGS_PRODUCTS", Product.Kind.SUPPLY: "COST_OF_SERVICES_SUPPLIES"},
     "damaged": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
     "shrinkage": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
+    "expired": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
 }
+OWN_ROLE = {"expired": "EXPIRY_LOSSES", "count": "COUNT_DIFFERENCES"}
+MOVE_KIND = {"damaged": StockMove.Kind.DAMAGE, "expired": StockMove.Kind.EXPIRY}
 
 
-def adjust(*, branch, product_id, qty_delta, reason, user, cause="count") -> StockMove:
+def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", warehouse=None, batches=None, serials=None,
+           source=("inventory.adjust", ""), role=None) -> StockMove:
     """Stock correction. cause: count (stock-take difference), consumed (supplies used in services), damaged,
-    shrinkage (missing). The other side follows the item's kind and the cause (ADJUST_ROLE)."""
+    shrinkage (missing), expired. The other side follows the item's kind and the cause (ADJUST_ROLE),
+    unless the company gave that kind of loss an account of its own (OWN_ROLE, or `role` from the caller)."""
     if cause not in ADJUST_ROLE:
         raise DomainError(code="adjust_cause_unknown")
     if not reason.strip():
         raise DomainError(code="reason_required")
     p = Product.objects.filter(id=product_id).first() or _raise("product_unknown")
+    if not p.stocked:
+        raise DomainError(code="product_not_stocked", details={"product": p.name_ar})
     qty = Decimal(qty_delta)
+    wh = warehouse.id if warehouse else None
+    if warehouse is not None and warehouse.branch_id != branch.id:
+        raise DomainError(code="warehouse_unknown")
+    kind = MOVE_KIND.get(cause, StockMove.Kind.ADJUST) if qty < 0 else StockMove.Kind.ADJUST
     with transaction.atomic():
         if qty > 0:
             from apps.inventory.models import StockLevel
-            lvl = StockLevel.objects.filter(branch=branch, product=p).first()
+            lvl = StockLevel.objects.filter(branch=branch, product=p, warehouse=warehouse).first()
             move = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=lvl.avg_cost if lvl else 0,
-                                 kind=StockMove.Kind.ADJUST, source=("inventory.adjust", ""), user=user, reason=reason)
+                                 kind=kind, source=source, user=user, reason=reason, warehouse_id=wh, batches=batches, serials=serials)
         else:
-            move = stock.issue(branch_id=branch.id, product_id=p.id, qty=-qty, kind=StockMove.Kind.ADJUST,
-                               source=("inventory.adjust", ""), user=user, reason=reason)
+            move = stock.issue(branch_id=branch.id, product_id=p.id, qty=-qty, kind=kind, source=source, user=user, reason=reason,
+                               warehouse_id=wh, batches=batches, serials=serials)
         value = abs(move.value)
         if value > 0:
             inv, gain = INV_ROLE[p.kind], qty > 0
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.adjust", source_id=str(move.id), event_type="stock.adjusted", memo=reason,
                        lines=[Line(inv, branch_id=branch.id, **({"debit": value} if gain else {"credit": value})),
-                              Line(ADJUST_ROLE[cause][p.kind], branch_id=branch.id, **({"credit": value} if gain else {"debit": value}))])
+                              Line(role_or(branch.legal_entity_id, role or OWN_ROLE.get(cause), ADJUST_ROLE[cause][p.kind]), branch_id=branch.id, **({"credit": value} if gain else {"debit": value}))])
         audit("inventory.adjusted", tenant_id=branch.tenant_id, actor=user, obj=move, reason=reason, data={"qty": str(qty), "cause": cause})
     return move
+
+
+def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) -> Decimal:
+    """Goods worth less than they cost (damaged, out of season) are carried at what they can be sold for, less the cost of selling
+    them; the loss is booked now, not when they are sold. The pieces stay in stock. Returns the loss."""
+    if not reason.strip():
+        raise DomainError(code="reason_required")
+    if warehouse is not None and warehouse.branch_id != branch.id:
+        raise DomainError(code="warehouse_unknown")
+    from apps.inventory.models import StockLevel
+    with transaction.atomic():
+        lvl = StockLevel.objects.select_for_update(of=("self",)).select_related("product").filter(branch=branch, product_id=product_id, warehouse=warehouse).first()
+        loss = lvl.value - money(lvl.qty * Decimal(unit_value)) if lvl and lvl.qty > 0 else Decimal("0")
+        if Decimal(unit_value) < 0 or loss <= 0:
+            raise DomainError(code="write_down_not_lower")
+        stock.revalue(lvl, -loss, kind="writedown", user=user, reason=reason.strip())
+        change = lvl.product.value_changes.filter(kind="writedown").order_by("-id").first()
+        post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
+                   source_type="inventory.write_down", source_id=str(change.id), event_type="stock.written_down", memo=reason.strip(),
+                   lines=[Line("INVENTORY_LOSSES", debit=loss, branch_id=branch.id, description=lvl.product.sku), Line(INV_ROLE[lvl.product.kind], credit=loss, branch_id=branch.id)])
+        audit("inventory.written_down", tenant_id=branch.tenant_id, actor=user, obj=lvl.product, reason=reason, data={"loss": str(loss), "unit_value": str(unit_value), "qty": str(lvl.qty)})
+    return loss
 
 
 def _raise(code):

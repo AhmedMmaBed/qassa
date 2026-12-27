@@ -80,11 +80,15 @@ class SalonSettingsSerializer(serializers.Serializer):
     knet_reference = serializers.BooleanField(required=False)
     transfer_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
     phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)
-    cash_limit = serializers.SerializerMethodField()   # set by the platform for every salon
+    cash_limit = serializers.SerializerMethodField()   # set by the platform for every salon; a shop follows cash_rules of its branch
 
     def get_cash_limit(self, obj) -> str:
         from apps.pos.services.sales import cash_limit
-        return str(cash_limit())
+        return "0.000" if self.context.get("retail") else str(cash_limit())
+
+
+def _shop(request) -> dict:
+    return {"retail": request.membership.tenant.default_business_type == "retail"}
 
 
 class SalonSettingsView(TenantAPIView):
@@ -94,7 +98,7 @@ class SalonSettingsView(TenantAPIView):
     @extend_schema(responses=SalonSettingsSerializer)
     def get(self, request):
         from apps.tenancy.models import SalonSettings
-        return Response(SalonSettingsSerializer(SalonSettings.objects.get_or_create(tenant_id=request.tenant_id)[0]).data)
+        return Response(SalonSettingsSerializer(SalonSettings.objects.get_or_create(tenant_id=request.tenant_id)[0], context=_shop(request)).data)
 
     @extend_schema(request=SalonSettingsSerializer, responses=SalonSettingsSerializer)
     def patch(self, request):
@@ -108,7 +112,7 @@ class SalonSettingsView(TenantAPIView):
         obj.save()
         audit("org.salon_settings", tenant_id=request.tenant_id, actor=request.user, obj=obj,
               data={k: str(v) if isinstance(v, Decimal) else v for k, v in s.validated_data.items()})
-        return Response(SalonSettingsSerializer(obj).data)
+        return Response(SalonSettingsSerializer(obj, context=_shop(request)).data)
 
 
 class ExportView(TenantAPIView):

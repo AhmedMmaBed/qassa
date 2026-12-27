@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import OuterRef, Q, Subquery, Sum
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
@@ -16,7 +16,8 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import money
-from apps.pos.models import CashSession
+from apps.pos.models import CashMovement, CashSession, Register
+from apps.tenancy.context import get_register
 from apps.tenancy.models import Branch, LegalEntity, SalonSettings
 
 ZERO = Decimal("0.000")
@@ -29,41 +30,80 @@ FLOAT_SOURCES = {"safe": ("safe", True), "main_safe": ("safe", False), "petty": 
 
 
 # ---------- what a place holds ----------
-def last_closed(branch_id) -> CashSession | None:
-    return CashSession.objects.filter(branch_id=branch_id, status=CashSession.Status.CLOSED).order_by("-closed_at", "-id").first()
+def till(branch, register_id=None) -> int | None:
+    """The drawer of a branch a request means: the one named (0: the branch's single drawer), the till it comes from, the only
+    one open, or the branch's single drawer. Several drawers and none named is refused: cash is never moved by guess."""
+    if register_id == 0:
+        return None
+    mine = Register.objects.filter(branch=branch)
+    if register_id:
+        if not mine.filter(id=register_id).exists():
+            raise DomainError(code="register_unknown")
+        return register_id
+    if (rid := get_register()) and mine.filter(id=rid, is_active=True).exists():
+        return rid
+    opened = list(CashSession.objects.filter(branch=branch, status=CashSession.Status.OPEN).values_list("register_id", flat=True)[:2])
+    if len(opened) == 1:
+        return opened[0]
+    if opened or mine.filter(is_active=True).exists():
+        raise DomainError(code="register_required")
+    return None
 
 
-def _since(branch_id, counted_at) -> Decimal:
-    """Cash that entered or left the drawer while no shift was open, after it was last counted."""
+def drawers(branch_id) -> list[int | None]:
+    """Every drawer of a branch: its registers, and the branch's single drawer if it has no registers or was used before them."""
+    ids = list(Register.objects.filter(branch_id=branch_id).order_by("id").values_list("id", flat=True))
+    single = not ids or CashSession.objects.filter(branch_id=branch_id, register__isnull=True).exists()
+    return [None, *ids] if single else ids
+
+
+def last_closed(branch_id, register_id=None) -> CashSession | None:
+    return (CashSession.objects.filter(branch_id=branch_id, register_id=register_id, status=CashSession.Status.CLOSED)
+            .order_by("-closed_at", "-id").first())
+
+
+def _since(branch_id, register_id, counted_at) -> Decimal:
+    """Cash that entered or left the drawer while it had no open shift, after it was last counted (None: never counted)."""
     def total(qs):
         return qs.aggregate(s=Sum("amount"))["s"] or ZERO
-    moves = CashTransfer.objects.filter(status__in=POSTED, opening_session__isnull=True, posted_at__gt=counted_at)
-    # an expense dated before the last count was already missing from it
-    spent = Expense.objects.filter(branch_id=branch_id, paid_from="cash", cash_session__isnull=True, created_at__gt=counted_at,
-                                   expense_date__gte=accounting_date(counted_at)).exclude(id__in=cancelled("expense", "recorded"))
-    return (total(moves.filter(to_kind="drawer", to_branch_id=branch_id, to_session__isnull=True))
-            - total(moves.filter(from_kind="drawer", from_branch_id=branch_id, from_session__isnull=True)) - total(spent))
+    moves = CashTransfer.objects.filter(status__in=POSTED, opening_session__isnull=True)
+    spent = ZERO
+    if counted_at:
+        moves = moves.filter(posted_at__gt=counted_at)
+        # an expense dated before the last count was already missing from it. It came out of the drawer that was closed last
+        closed = CashSession.objects.filter(branch_id=branch_id, closed_at__lte=OuterRef("created_at")).order_by("-closed_at", "-id")
+        spent = total(Expense.objects.filter(branch_id=branch_id, paid_from="cash", cash_session__isnull=True, created_at__gt=counted_at,
+                                             expense_date__gte=accounting_date(counted_at)).exclude(id__in=cancelled("expense", "recorded"))
+                      .annotate(after=Subquery(closed.values("id")[:1]))
+                      .filter(after__in=CashSession.objects.filter(branch_id=branch_id, register_id=register_id).values("id")))
+    return (total(moves.filter(to_kind="drawer", to_branch_id=branch_id, to_register_id=register_id, to_session__isnull=True))
+            - total(moves.filter(from_kind="drawer", from_branch_id=branch_id, from_register_id=register_id, from_session__isnull=True)) - spent)
 
 
-def drawer_holds(branch_id) -> Decimal:
-    """What must be in the branch's drawer now: the open shift's expected cash, or the last count and what moved since.
-    Before its first shift: what the books say, so cash entered with the opening balances is not entered again."""
-    from apps.pos.services.sales import expected_cash, open_session_for
-    session = open_session_for(branch_id)
+def drawer_holds(branch_id, register_id=None) -> Decimal:
+    """What must be in a drawer now: the open shift's expected cash, or the last count and what moved since.
+    Before the branch's first shift: what the books say, so cash entered with the opening balances is not entered again."""
+    from apps.pos.services.sales import expected_cash
+    session = CashSession.objects.filter(branch_id=branch_id, register_id=register_id, status=CashSession.Status.OPEN).first()
     if session:
         return expected_cash(session)
-    last = last_closed(branch_id)
-    if last is None:
-        return max(ZERO, balance(Branch.objects.values_list("legal_entity_id", flat=True).get(id=branch_id), "drawer", branch_id))
-    return money(last.counted_cash + _since(branch_id, last.closed_at))
+    if last := last_closed(branch_id, register_id):
+        return money(last.counted_cash + _since(branch_id, register_id, last.closed_at))
+    if CashSession.objects.filter(branch_id=branch_id).exists():   # a new register beside drawers in use
+        return money(_since(branch_id, register_id, None))
+    return max(ZERO, balance(Branch.objects.values_list("legal_entity_id", flat=True).get(id=branch_id), "drawer", branch_id))
 
 
 def drawer_in_books(branch_id) -> Decimal:
-    """The same, less the differences still waiting for approval (they have no entry yet)."""
+    """All the branch's drawers together, as the ledger should have them: less the differences still waiting for approval
+    and the moves recorded before the treasury (pos.CashMovement), which have no entry."""
     s = CashSession.objects.filter(branch_id=branch_id)
+    if not s.exists():
+        return drawer_holds(branch_id)
     waiting = ((s.filter(variance_status="pending").aggregate(s=Sum("variance"))["s"] or ZERO)
                + (s.filter(opening_status="pending").aggregate(s=Sum("opening_variance"))["s"] or ZERO))
-    return drawer_holds(branch_id) - waiting
+    old = {k: CashMovement.objects.filter(session__branch_id=branch_id, kind=k).aggregate(s=Sum("amount"))["s"] or ZERO for k in ("add", "drop")}
+    return sum((drawer_holds(branch_id, r) for r in drawers(branch_id)), ZERO) - waiting - old["add"] + old["drop"]
 
 
 def balance(entity_id, kind: str, branch_id=None) -> Decimal:
@@ -75,10 +115,10 @@ def balance(entity_id, kind: str, branch_id=None) -> Decimal:
     return (s["d"] or ZERO) - (s["c"] or ZERO)
 
 
-def _require_cash(entity_id, kind, branch_id, amount):
+def _require_cash(entity_id, kind, branch_id, amount, register_id=None):
     if kind not in CASH:   # the bank and the owner are not counted here
         return
-    held = drawer_holds(branch_id) if kind == "drawer" else balance(entity_id, kind, branch_id)
+    held = drawer_holds(branch_id, register_id) if kind == "drawer" else balance(entity_id, kind, branch_id)
     if amount > held:
         raise DomainError(code="transfer_not_enough", details={"available": str(held)})
 
@@ -131,16 +171,24 @@ def _needs_second_person(membership, amount, from_kind, from_branch_id) -> bool:
     return _company_level(from_kind, from_branch_id) or limit is None or amount > limit
 
 
+def _someone_elses_drawer(user, *sides) -> bool:
+    """In a branch with registers, moving cash alone is for one's own open drawer: a shortage must not be passed to a colleague's.
+    Whose it is comes from the shift, not from what the device says."""
+    tills = [(b.id, reg) for kind, b, reg in sides if kind == "drawer" and reg]
+    return len(tills) > 1 or any(not CashSession.objects.filter(branch_id=b, register_id=r, status=CashSession.Status.OPEN, opened_by=user).exists()
+                                 for b, r in tills)
+
+
 # ---------- transfers ----------
 def lock_entity(entity_id):
     """Cash moves of one company one after the other, so the same money is never moved twice (sales are not held up)."""
     LegalEntity.objects.select_for_update(no_key=True).get(id=entity_id)
 
 
-def _open_drawer(kind, branch_id):
+def _open_drawer(kind, branch_id, register_id):
     if kind != "drawer":
         return None
-    return CashSession.objects.select_for_update().filter(branch_id=branch_id, status=CashSession.Status.OPEN).first()
+    return CashSession.objects.select_for_update().filter(branch_id=branch_id, register_id=register_id, status=CashSession.Status.OPEN).first()
 
 
 def _entry(t, event, on, debit, credit, user):
@@ -155,8 +203,9 @@ def _entry(t, event, on, debit, credit, user):
 def _post(t: CashTransfer, user) -> None:
     """Take the money out of its place. The drawers are the ones open now: that is when the cash moves in the books."""
     if t.opening_session_id is None:
-        _require_cash(t.legal_entity_id, t.from_kind, t.from_branch_id, t.amount)
-        t.from_session, t.to_session = _open_drawer(t.from_kind, t.from_branch_id), _open_drawer(t.to_kind, t.to_branch_id)
+        _require_cash(t.legal_entity_id, t.from_kind, t.from_branch_id, t.amount, t.from_register_id)
+        t.from_session = _open_drawer(t.from_kind, t.from_branch_id, t.from_register_id)
+        t.to_session = _open_drawer(t.to_kind, t.to_branch_id, t.to_register_id)
     waits = t.to_kind == "bank" and t.confirmed_on is None
     on_the_way = waits or (t.confirmed_on is not None and t.confirmed_on > t.moved_on)   # it reached the bank on a later day
     t.status, t.posted_at = (CashTransfer.Status.TRANSIT if waits else CashTransfer.Status.DONE), timezone.now()
@@ -183,8 +232,8 @@ def _check_confirmation(t, confirmed_on: date, reference: str):
         raise DomainError(code="transfer_date_invalid")
 
 
-def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branch=None, to_branch=None, reference="", note="",
-             moved_on: date | None = None, confirmed_on: date | None = None) -> CashTransfer:
+def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branch=None, to_branch=None, from_register=None, to_register=None,
+             reference="", note="", moved_on: date | None = None, confirmed_on: date | None = None) -> CashTransfer:
     """Record a move. It is posted at once, or waits for a second person (`_needs_second_person`). Cash sent to the bank
     stays in transit until the bank's slip is recorded; with the slip in hand (confirmed_on), it reaches the bank at once."""
     amount, today = money(amount), accounting_date()
@@ -192,7 +241,9 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
     if amount <= 0:
         raise DomainError(code="amount_invalid")
     sides = ((from_kind, from_branch), (to_kind, to_branch))
-    if from_kind == to_kind and from_branch == to_branch or not any(k in CASH for k, _ in sides):
+    from_till = till(from_branch, from_register) if from_kind == "drawer" and from_branch else None
+    to_till = till(to_branch, to_register) if to_kind == "drawer" and to_branch else None
+    if (from_kind, from_branch, from_till) == (to_kind, to_branch, to_till) or not any(k in CASH for k, _ in sides):
         raise DomainError(code="transfer_places_invalid")
     for kind, branch in sides:
         if (kind in ("drawer", "petty") and branch is None) or (kind in ("bank", "owner") and branch is not None):
@@ -202,7 +253,7 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
     if moved_on > today or (moved_on != today and "drawer" in (from_kind, to_kind)):   # a drawer is counted, never changed backwards
         raise DomainError(code="transfer_date_invalid")
     t = CashTransfer(legal_entity=entity, from_kind=from_kind, from_branch=from_branch, to_kind=to_kind, to_branch=to_branch, amount=amount,
-                     moved_on=moved_on, business_date=business_date() if moved_on == today else moved_on, reference=reference.strip(),
+                     from_register_id=from_till, to_register_id=to_till, moved_on=moved_on, business_date=business_date() if moved_on == today else moved_on, reference=reference.strip(),
                      note=note.strip(), created_by=user, status=CashTransfer.Status.PENDING)
     if to_kind == "bank" and confirmed_on:
         _check_confirmation(t, confirmed_on, reference)
@@ -210,16 +261,18 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
             t.confirmed_on, t.confirmed_by = confirmed_on, user
     with transaction.atomic():
         lock_entity(entity.id)
-        _require_cash(entity.id, from_kind, from_branch.id if from_branch else None, amount)
-        if _needs_second_person(membership, amount, from_kind, t.from_branch_id):
-            for kind, branch_id in ((from_kind, t.from_branch_id), (to_kind, t.to_branch_id)):
-                _open_drawer(kind, branch_id)   # waits for a shift being closed: it must see this request
+        _require_cash(entity.id, from_kind, t.from_branch_id, amount, from_till)
+        if (_needs_second_person(membership, amount, from_kind, t.from_branch_id)
+                or not may_approve(membership, from_kind, t.from_branch_id)
+                and _someone_elses_drawer(user, (from_kind, from_branch, from_till), (to_kind, to_branch, to_till))):
+            for side in ((from_kind, t.from_branch_id, from_till), (to_kind, t.to_branch_id, to_till)):
+                _open_drawer(*side)   # waits for a shift being closed: it must see this request
             t.save()
         else:
             _save(t)
             _post(t, user)
         audit("cash.transfer.recorded", tenant_id=t.tenant_id, actor=user, obj=t,
-              data={"amount": str(amount), "from": [from_kind, t.from_branch_id], "to": [to_kind, t.to_branch_id], "status": t.status})
+              data={"amount": str(amount), "from": [from_kind, t.from_branch_id, from_till], "to": [to_kind, t.to_branch_id, to_till], "status": t.status})
     return t
 
 
@@ -266,15 +319,16 @@ def cancel(t: CashTransfer, *, reason: str, user, membership) -> CashTransfer:
         if t.status != CashTransfer.Status.PENDING:
             if t.opening_session_id:
                 raise DomainError(code="transfer_drawer_counted")
-            for kind, branch_id, session_id in ((t.from_kind, t.from_branch_id, t.from_session_id), (t.to_kind, t.to_branch_id, t.to_session_id)):
+            for kind, branch_id, register_id, session_id in ((t.from_kind, t.from_branch_id, t.from_register_id, t.from_session_id),
+                                                             (t.to_kind, t.to_branch_id, t.to_register_id, t.to_session_id)):
                 if kind != "drawer":
                     continue
-                counted = (_open_drawer(kind, branch_id) or CashSession()).id != session_id if session_id else (
-                    CashSession.objects.filter(branch_id=branch_id, opened_at__gt=t.posted_at).exists())
+                counted = (_open_drawer(kind, branch_id, register_id) or CashSession()).id != session_id if session_id else (
+                    CashSession.objects.filter(branch_id=branch_id, register_id=register_id, opened_at__gt=t.posted_at).exists())
                 if counted:
                     raise DomainError(code="transfer_drawer_counted")
             if t.to_kind != "bank":
-                _require_cash(t.legal_entity_id, t.to_kind, t.to_branch_id, t.amount)   # it may have been spent since
+                _require_cash(t.legal_entity_id, t.to_kind, t.to_branch_id, t.amount, t.to_register_id)   # it may have been spent since
             _take_back("cash_transfer", t, reason, user)
         t.status, t.cancelled_by, t.cancel_reason = CashTransfer.Status.CANCELLED, user, reason.strip()
         t.save()
@@ -282,9 +336,10 @@ def cancel(t: CashTransfer, *, reason: str, user, membership) -> CashTransfer:
     return t
 
 
-def refuse_if_waiting(branch_id):
+def refuse_if_waiting(branch_id, register_id=None):
     """A shift is not counted while a request to move its cash is unanswered: nobody could say what must be in it."""
-    waiting = CashTransfer.objects.filter(Q(from_kind="drawer", from_branch_id=branch_id) | Q(to_kind="drawer", to_branch_id=branch_id),
+    waiting = CashTransfer.objects.filter(Q(from_kind="drawer", from_branch_id=branch_id, from_register_id=register_id)
+                                          | Q(to_kind="drawer", to_branch_id=branch_id, to_register_id=register_id),
                                           status=CashTransfer.Status.PENDING)
     if waiting.exists():
         raise DomainError(code="transfer_waiting")
@@ -305,6 +360,7 @@ def _post_opening(session: CashSession, source: str, user):
         _require_cash(entity_id, from_kind, from_branch.id if from_branch else None, amount)
     t = CashTransfer.objects.create(
         legal_entity_id=entity_id, from_kind=from_kind, from_branch=from_branch, to_kind=to_kind, to_branch=to_branch, amount=amount,
+        from_register_id=session.register_id if from_kind == "drawer" else None, to_register_id=session.register_id if to_kind == "drawer" else None,
         moved_on=accounting_date(session.opened_at), business_date=business_date(session.opened_at), status=CashTransfer.Status.PENDING,
         created_by=session.opened_by, approved_by=user if user.id != session.opened_by_id else None, opening_session=session)
     _post(t, user)

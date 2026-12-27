@@ -11,7 +11,8 @@ MAX_PIXELS = 40_000_000  # ~40 MP: refuse decompression-bomb images (tiny file, 
 SIDE = 900
 
 
-def store(service, f):
+def save_jpeg(obj, f, name=None):
+    """Check, resize and attach the picture to obj.image; the caller saves the row."""
     if f.size > MAX_IN:
         raise DomainError(code="image_too_big")
     from PIL import Image, ImageOps, UnidentifiedImageError
@@ -27,9 +28,13 @@ def store(service, f):
     img.thumbnail((SIDE, SIDE))
     out = io.BytesIO()
     img.save(out, "JPEG", quality=82, optimize=True)
-    if service.image:
-        service.image.delete(save=False)
-    service.image.save(f"{service.tenant_id}-{service.id}-{uuid.uuid4().hex[:8]}.jpg", ContentFile(out.getvalue()), save=False)
+    if obj.image:
+        obj.image.delete(save=False)
+    obj.image.save(name or f"{obj.tenant_id}-{obj.id}-{uuid.uuid4().hex[:8]}.jpg", ContentFile(out.getvalue()), save=False)
+
+
+def store(service, f):
+    save_jpeg(service, f)
     service.image_version += 1
     service.save(update_fields=["image", "image_version"])
     return service

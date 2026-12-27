@@ -7,13 +7,14 @@ from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
-from apps.tenancy.context import set_context
+from apps.tenancy.context import set_context, set_register
 from apps.tenancy.models import Membership
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 class TenantAPIView(APIView):
+    required_feature: str | None = None        # e.g. "barcode": refused with feature_disabled when the company cannot use it
     # e.g. {"GET": "accounting.view", "POST": "accounting.journal.post"}; a tuple means any one of them is enough
     required_permissions: dict[str, str | tuple[str, ...]] = {}
 
@@ -53,6 +54,13 @@ class TenantAPIView(APIView):
         request.membership = membership
         request.support_access = support
         set_context(tenant.id, membership)
+        till = request.headers.get("X-Register", "")
+        set_register(int(till) if till.isdigit() and len(till) < 10 else None)   # only looked up inside this company and branch
+        request.required_feature = self.required_feature
+        if self.required_feature:
+            from apps.features.services import resolve
+            if self.required_feature not in resolve.anywhere(tenant.id):
+                resolve.require(tenant.id, self.required_feature)   # raises with the reason
 
 
 def support_membership(user, tenant_id):
@@ -95,4 +103,7 @@ def branch_for(request, branch_id):
     allowed = request.membership.branch_ids()
     if allowed is not None and branch.id not in allowed:
         raise PermissionDenied("No access to this branch")
+    if getattr(request, "required_feature", None):
+        from apps.features.services.resolve import require
+        require(branch.tenant_id, request.required_feature, branch_id=branch.id)
     return branch

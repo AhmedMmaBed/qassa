@@ -197,6 +197,9 @@ class CashTransfer(TenantScopedModel):
     from_branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     to_kind = models.CharField(max_length=6, choices=Place.choices)
     to_branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # which drawer of the branch, when it has several (pos.Register); empty: the branch's single drawer
+    from_register = models.ForeignKey("pos.Register", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    to_register = models.ForeignKey("pos.Register", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     amount = models.DecimalField(**MONEY)
     currency = models.CharField(max_length=3, default="KWD")
     moved_on = models.DateField()          # accounting date

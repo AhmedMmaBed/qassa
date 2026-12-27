@@ -119,7 +119,7 @@ def test_any_mix_of_movements_keeps_the_account_equal_to_the_shelves(shop, seed)
             else:
                 for ln in Invoice.objects.order_by("-id").first().lines.all() if Invoice.objects.exists() else []:
                     if not ln.credit_lines.exists():
-                        give_back(s, ln.invoice, (ln, rnd.randint(1, ln.qty)))
+                        give_back(s, ln.invoice, (ln, rnd.randint(1, int(ln.qty))))
             agrees(s)
 
 

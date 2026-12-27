@@ -79,7 +79,9 @@ def check_code(phone: str, code: str) -> OtpChallenge:
 
 def verify_code(tenant, phone: str, code: str) -> dict:
     ch = check_code(phone, code)
-    customer = Customer.objects.filter(phone=phone, is_active=True).first()
+    customer = Customer.objects.select_related("merged_into").filter(phone=phone).first()
+    customer = customer and customer.current      # the phone of a duplicate opens the account it was joined to
+    customer = customer if customer and customer.is_active else None
     if customer is None:
         return {"new": True, "registration_token": signing.dumps({"t": tenant.id, "p": phone}, salt=REG_SALT)}
     audit("customer.login", tenant_id=tenant.id, obj=customer, data={"channel": ch.channel})

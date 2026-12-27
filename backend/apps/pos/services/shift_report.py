@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
 
-from apps.core.money import money
+from apps.core.money import money, qty_number
 from apps.pos.models import CashSession, CreditNote, Invoice, InvoiceLine, Payment
 
 ZERO = Decimal("0")
@@ -33,7 +33,7 @@ def shift_report(session: CashSession) -> dict:
         m["in" if p.direction == "in" else "out"] += p.amount
         m["count"] += 1
     window = Q(issued_at__gte=session.opened_at) & (Q(issued_at__lte=session.closed_at) if session.closed_at else Q())
-    returns = CreditNote.objects.filter(window, invoice__branch_id=session.branch_id).aggregate(n=Count("id"), total=Sum("total"))
+    returns = CreditNote.objects.filter(Q(cash_session=session) | (window & Q(cash_session__isnull=True)), invoice__branch_id=session.branch_id).aggregate(n=Count("id"), total=Sum("total"))
     staff = (InvoiceLine.objects.filter(invoice__cash_session=session, staff__isnull=False)
              .values("staff_id", "staff__full_name_ar", "staff__full_name_en")
              .annotate(invoices=Count("invoice", distinct=True), services=Sum("qty"), sales=Sum("line_total"))
@@ -46,6 +46,9 @@ def shift_report(session: CashSession) -> dict:
         "opening_held": _s(session.opening_float - session.opening_variance), "opening_variance": _s(session.opening_variance),
         "opening_status": session.opening_status, "float_source": session.float_source,
         "staff_detail": detail,
+        "kind": "X" if session.status == CashSession.Status.OPEN else "Z", "z_number": session.z_number,
+        "register": session.register.name if session.register_id else "",
+        "cash_movements": _moves(session),
         "session_id": session.id, "branch": session.branch.name_ar, "branch_en": session.branch.name_en or session.branch.name_ar,
         "status": session.status, "opened_at": session.opened_at.isoformat(),
         "closed_at": session.closed_at.isoformat() if session.closed_at else None,
@@ -53,6 +56,7 @@ def shift_report(session: CashSession) -> dict:
         "closed_by": (session.closed_by.full_name or session.closed_by.email) if session.closed_by_id else "",
         "invoices": agg["n"] or 0, "credit_invoices": agg["credit"] or 0,
         "sales_total": _s(agg["total"]), "discounts": _s((agg["disc"] or ZERO) - prepaid), "tips": _s(agg["tip"]),
+        "gift_cards": _s(InvoiceLine.objects.filter(invoice__cash_session=session, kind="giftcard").aggregate(s=Sum("line_total"))["s"]),   # inside sales_total
         "returns_count": returns["n"] or 0, "returns_total": _s(returns["total"]),
         "transactions": sum(m["count"] for m in methods.values()),
         "payments": [{"method": m["method"], "name_ar": m["name_ar"], "name_en": m["name_en"],
@@ -62,8 +66,17 @@ def shift_report(session: CashSession) -> dict:
         "counted_cash": _s(session.counted_cash) if session.counted_cash is not None else None,
         "variance": _s(session.variance) if session.variance is not None else None, "variance_status": session.variance_status,
         "staff": [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"] or r["staff__full_name_ar"],
-                   "invoices": r["invoices"], "services": r["services"] or 0, "sales": _s(r["sales"])} for r in staff],
+                   "invoices": r["invoices"], "services": qty_number(r["services"]), "sales": _s(r["sales"])} for r in staff],
     }
+
+
+def _moves(session) -> list[dict]:
+    """Each move of cash between this drawer and another place; `movements` were recorded before the treasury."""
+    from apps.accounting.services.treasury import POSTED
+    rows = [(m.created_at, m.kind, m.amount, m.note, m.user) for m in session.movements.select_related("user")]
+    for kind, moves in (("add", session.transfers_in), ("drop", session.transfers_out)):
+        rows += [(t.posted_at, kind, t.amount, t.note, t.created_by) for t in moves.filter(status__in=POSTED).select_related("created_by")]
+    return [{"kind": k, "amount": _s(a), "note": n, "by": u.full_name or u.email, "at": at.isoformat()} for at, k, a, n, u in sorted(rows, key=lambda r: r[0])]
 
 
 def _staff_detail(session: CashSession) -> list[dict]:

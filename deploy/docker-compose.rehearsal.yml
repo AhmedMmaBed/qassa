@@ -1,0 +1,105 @@
+# Try the upgrade on a throw-away copy of the live database, through Coolify (scripts/rehearse_upgrade.sh does the same from a shell).
+# Temporary application, "raw compose" on, no domain. Delete it afterwards. It never connects to the live database:
+#   1. a pg_dump of the live database is put in BACKUP_DIR of its volume, by a one-off task in the live db container;
+#   2. this stack mounts that folder only, read-only, and restores the file into a database kept in memory;
+#   3. OLD_IMAGE checks the books, NEW_IMAGE upgrades and checks again, and `report` prints counts and differences.
+# The network has no way out, and the first step stops if it finds one. No live secret is needed here.
+x-app: &app
+  pull_policy: never
+  networks: [closed]
+  mem_limit: 1g
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  environment: &env
+    QASSA_ENV: development
+    DJANGO_SECRET_KEY: rehearsal-only-the-copy-has-no-visitors
+    POSTGRES_HOST: db
+    POSTGRES_DB: qassa
+    POSTGRES_USER: qassa
+    POSTGRES_PASSWORD: rehearsal-only
+    REDIS_URL: redis://none:6379/1
+    PGHOST: db
+    PGUSER: qassa
+    PGDATABASE: qassa
+    PGPASSWORD: rehearsal-only
+x-pg: &pg
+  image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+  networks: [closed]
+  security_opt: ["no-new-privileges:true"]
+services:
+  db:
+    <<: *pg
+    environment: { POSTGRES_DB: qassa, POSTGRES_USER: qassa, POSTGRES_PASSWORD: rehearsal-only }
+    tmpfs: ["/var/lib/postgresql/data:size=1500m"]      # gone when the container stops
+    volumes: ["out:/out"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U qassa"], interval: 3s, retries: 40 }
+    mem_limit: 2g
+  restore:
+    <<: *pg
+    environment: *env
+    depends_on: { db: { condition: service_healthy } }
+    volumes:
+      - "out:/out"
+      - { type: volume, source: live, target: /backup, read_only: true, volume: { subpath: "${BACKUP_DIR:-qassa-backups}" } }
+    entrypoint: ["bash", "-euo", "pipefail", "-c"]
+    command:
+      - |
+        if timeout 4 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "this network can reach the internet: stopping" >&2; exit 1; fi
+        pg_restore -d qassa --no-owner --exit-on-error "/backup/${DUMP:?}"
+        psql -v ON_ERROR_STOP=1 -q <<'Q'
+        create schema rehearsal;
+        create table rehearsal.facts(stage text, k text, v text);
+        -- numbers are compared as numbers: a whole quantity that became a decimal one is still the same quantity
+        create table rehearsal.cols as select c.table_name t, string_agg(case when data_type in ('smallint','integer','bigint','numeric')
+            then format('trim_scale(%I::numeric)', column_name) else format('%I::text', column_name) end, ',' order by ordinal_position) c
+          from information_schema.columns c join pg_tables p on p.schemaname='public' and p.tablename=c.table_name
+          where c.table_schema='public' and table_name not in ('django_migrations','django_content_type','auth_permission') group by 1;
+        create function rehearsal.take(s text) returns void language plpgsql as $$f$$
+        declare r record; begin
+          for r in select * from rehearsal.cols loop
+            execute format('insert into rehearsal.facts select %L, %L, count(*)::text from public.%I', s, 'rows '||r.t, r.t);
+            execute format('insert into rehearsal.facts select %L, %L, md5(coalesce(string_agg(h, '''' order by h),'''')) from (select md5(row(%s)::text) h from public.%I) x', s, 'content '||r.t, r.c, r.t);
+          end loop;
+          insert into rehearsal.facts select s, 'journal', coalesce(sum(debit),0)||' '||coalesce(sum(credit),0) from accounting_journalline;
+          insert into rehearsal.facts select s, 'invoices', coalesce(sum(total),0)::text from pos_invoice;
+          insert into rehearsal.facts select s, 'payments '||direction, sum(amount)::text from pos_payment group by direction;
+          insert into rehearsal.facts select s, 'trigger '||tgname||' '||tgrelid::regclass, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal;
+        end $$f$$;
+        select rehearsal.take('before');
+        Q
+  old_books:
+    <<: *app
+    image: ${OLD_IMAGE:?}
+    depends_on: { restore: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "python manage.py check_books > /out/books_before.txt 2>&1 || true"
+  upgrade:
+    <<: *app
+    image: ${NEW_IMAGE:?}
+    depends_on: { old_books: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "s=$$(date +%s); python manage.py migrate --noinput > /out/migrate.txt 2>&1; echo $$? > /out/migrate_code; echo $$(( $$(date +%s) - s )) > /out/seconds; python manage.py check_books > /out/books_after.txt 2>&1 || true"
+  report:
+    <<: *pg
+    environment: *env
+    depends_on: { upgrade: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        {
+        echo "== upgrade: exit $$(cat /out/migrate_code), $$(cat /out/seconds) s, $$(grep -c ' OK$$' /out/migrate.txt) migrations"
+        [ "$$(cat /out/migrate_code)" = 0 ] || tail -8 /out/migrate.txt
+        psql -q -c "select rehearsal.take('after')" >/dev/null
+        echo "== compared: $$(psql -Atc "select count(*) filter (where k like 'rows %')||' tables, '||count(*) filter (where k like 'trigger %')||' triggers, '||max(v) filter (where k='rows pos_invoice')||' invoices' from rehearsal.facts where stage='before'")"
+        echo "== different after the upgrade (nothing listed = the same):"
+        psql -Atc "select b.k||': '||left(b.v,60)||' -> '||coalesce(left(a.v,60),'gone') from rehearsal.facts b left join rehearsal.facts a on a.stage='after' and a.k=b.k where b.stage='before' and a.v is distinct from b.v order by 1"
+        echo "== books before | after"; diff /out/books_before.txt /out/books_after.txt && echo same; tail -12 /out/books_after.txt
+        echo "== end"
+        } 2>&1
+        sleep 3600
+networks:
+  closed: { internal: true }
+volumes:
+  live: { external: true, name: "${LIVE_VOLUME}" }
+  out: { driver: local, driver_opts: { type: tmpfs, device: tmpfs, o: "mode=1777,size=20m" } }

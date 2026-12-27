@@ -4,6 +4,22 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — retail (docs/retail), every feature off until a company is given it
+- Business activities, features by plan, and a set-up wizard for shops beside salons.
+- Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.
+- The profit on the sales report says that sales between midnight and 4 am count in the previous day's shift but on the new date in the books.
+- Plans of their own for shops (Shop Basic, Pro, Chains), added with `manage.py shop_plans`; the console, set-up wizard, subscription screen and pricing page keep them apart from the salons' plans.
+- The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
+- Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
+- Supplier accounts: every supplier's balance and statement (goods received, payments, returns), and a clearance to print and sign once nothing is left, or a balance confirmation until then.
+- Shops: the pages are gathered in eight sections with a search, and the side menu shows only the section you are in. KUW1's logo is at the top, and its falcon brings each page in with a short animation (none for those who ask their device for less motion). Salons keep their menu.
+- Every supplier has a number, given or chosen (3003), and a new product's code is that number and a serial of the supplier's own (30030001). Codes already in use stay; salons keep P0001.
+- A page for each product with its history: sales and returns, purchases, adjustments, stocktakes and transfers, with the paper behind each and the balance after it.
+- Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
+- Offers, gift cards, store credit, credit limits; sales tax; retail reports and alerts; printers, scales, customer's screen; a handheld app.
+- After the accounting review: a supplier return no longer shows a profit that is not there, late freight never lands on newer goods, damaged goods can be written down, an expired gift card can be given a later day, a settlement cannot be dated before its sales.
+- Restricted goods (tobacco, energy drinks): the age the cashier confirms, where they may be sold, no discounts or points; drafts switched off. Expired or blocked batches cannot be sold even when picked by hand.
+- Cash rules per activity and kind of place (no cash, whole sale, cash part), with a start date; drafts switched off until the platform turns them on. Salons keep their single limit.
 ### Added — safe, bank deposits and the cashier's float (docs/accounting/TREASURY_ARCHITECTURE.md)
 - Cash is moved between the drawer, the safe, petty cash, the bank and the owner. What leaves an open drawer lowers what is expected in it, so banking the day's cash is no longer a shortage. A deposit waits "on its way to the bank" until its slip is recorded.
 - A cashier's move waits for a manager; a limit in the settings frees small ones and holds large ones for a second person.
@@ -24,6 +40,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The home page is plain HTML (Arabic at `/`, English at `/en`) with five landing pages; prices, trial length and contact details still come from the platform console, within a minute.
 - Titles, descriptions, canonical and hreflang links, share images, structured data, `sitemap.xml`, `robots.txt`, `llms.txt`.
 ### Changed
+- Test copy: `deploy/docker-compose.staging.yml` now starts (Redis and the web container stopped at boot), and seeds a made-up grocery (`seed_shop`).
+- Public home page arrives whole for clients that do not ask for gzip.
 - Sign-in: wrong passwords are also counted per account; after 20 within a quarter of an hour that account waits for the next one.
 - Wrong addresses on the platform host return a real 404; sign-in and back-office pages are marked noindex.
 - Signed-out visitors on a back-office address see the sign-in page (it was the marketing page).

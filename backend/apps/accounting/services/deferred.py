@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from apps.accounting.models import JournalEntry, JournalLine
 from apps.accounting.services.closing import _midnight_after
 from apps.accounting.services.posting import resolve_role
+from apps.core.money import money
 
 ZERO = Decimal("0.000")
 # what each event does to the balance; the sign says how it is shown (received +, everything else is a deduction)
@@ -45,8 +46,8 @@ def packages_owed(entity, as_of: date) -> list[dict]:
     given = Q(redemptions__invoice__offline_at__lt=before) | Q(redemptions__invoice__offline_at__isnull=True, redemptions__invoice__issued_at__lt=before)
     out = []
     for k in rows.annotate(used=Sum("redemptions__qty", filter=given), value=Sum(F("redemptions__unit_price") * F("redemptions__qty"), filter=given)).order_by("expires_on", "id"):
-        left = k.sessions_total - (k.used or 0)
-        owed = k.sold_on_line.line_total - (k.value or ZERO)
+        left = k.sessions_total - int(k.used or 0)
+        owed = money(k.sold_on_line.line_total - (k.value or ZERO))
         if left > 0 and owed:   # a finished package owes nothing, whatever its rounding
             out.append({"id": k.id, "customer": k.customer.full_name, "name_ar": k.plan.name_ar, "name_en": k.plan.name_en,
                         "invoice": k.sold_on_line.invoice.number, "sold": k.sold_on_line.line_total, "sessions": k.sessions_total,

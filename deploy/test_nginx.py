@@ -62,7 +62,7 @@ class NginxTest(unittest.TestCase):
         (cls.tmp / "cache").mkdir()
         (cls.tmp / "proxy.inc").write_text((ROOT / "deploy/proxy.inc").read_text().replace("backend:8000", f"127.0.0.1:{cls.backend.server_port}"))
         conf = (ROOT / "deploy/nginx.conf.template").read_text().replace("${PLATFORM_HOST}", f"{PLATFORM} www.{PLATFORM}")
-        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/conf.d/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"),
+        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"),
                      ("/usr/share/nginx/html/admin", str(DIST)), ("/usr/share/nginx/html/site", str(SITE)), ("/usr/share/nginx/html/pwa", str(PWA)),
                      ("proxy_cache_valid 200 1m", "proxy_cache_valid 200 1s")]:
             assert a in conf, a
@@ -72,7 +72,7 @@ class NginxTest(unittest.TestCase):
         mime = next(p for p in ("/etc/nginx/mime.types", "/usr/local/nginx/conf/mime.types", "/opt/homebrew/etc/nginx/mime.types") if pathlib.Path(p).exists())
         (cls.tmp / "nginx.conf").write_text(
             f"worker_processes 1; pid {cls.tmp}/pid; error_log {cls.tmp}/error.log warn; daemon off; events {{}}\n"
-            f"http {{ include {mime}; default_type application/octet-stream; access_log off; client_body_temp_path {cls.tmp}/b; proxy_temp_path {cls.tmp}/p;"
+            f"http {{ include {mime}; default_type application/octet-stream; sendfile on; access_log off; client_body_temp_path {cls.tmp}/b; proxy_temp_path {cls.tmp}/p;"
             f" fastcgi_temp_path {cls.tmp}/f; uwsgi_temp_path {cls.tmp}/u; scgi_temp_path {cls.tmp}/s; include {cls.tmp}/site.conf; }}\n")
         cls.nginx = subprocess.Popen([shutil.which("nginx") or "/usr/sbin/nginx", "-c", f"{cls.tmp}/nginx.conf", "-e", f"{cls.tmp}/error.log"])
         for _ in range(100):
@@ -107,7 +107,7 @@ class NginxTest(unittest.TestCase):
 
     # ---- public site ----
     def test_public_pages_are_complete_without_javascript(self):
-        self.assertEqual(len(PAGES), 12)
+        self.assertEqual(len(PAGES), 20)
         seen = {}
         for path in PAGES:
             with self.subTest(path):
@@ -132,7 +132,7 @@ class NginxTest(unittest.TestCase):
                 ar, en = (re.search(f'hrefLang="{x}" href="https://kuw1.com(.*?)"', body, re.I)[1] for x in ("ar", "en"))
                 self.assertIn(path, (ar, en))
                 self.assertIn(f'href="https://kuw1.com{path}"', self.get(en if path == ar else ar)[2])
-        self.assertEqual(len(set(seen.values())), 12)
+        self.assertEqual(len(set(seen.values())), 20)
 
     def test_structured_data_is_valid_and_matches_the_page(self):
         import html
@@ -170,6 +170,19 @@ class NginxTest(unittest.TestCase):
                 self.assertNotIn("Traceback", body)
         finally:
             Backend.down, Backend.price = False, "15.000"
+            time.sleep(EXPIRED)
+            self.get("/")
+
+    def test_a_long_cached_piece_arrives_whole_without_gzip(self):
+        try:
+            Backend.price = "9" * 9000
+            time.sleep(EXPIRED)
+            for _ in range(3):   # the first fills the cache, the next come from it; a broken page raises here
+                body = self.get("/")[2]
+            self.assertIn("PRICE " + Backend.price, body)
+            self.assertIn("</html>", body)
+        finally:
+            Backend.price = "15.000"
             time.sleep(EXPIRED)
             self.get("/")
 
@@ -231,7 +244,7 @@ class NginxTest(unittest.TestCase):
     # ---- back-office and API on the platform address ----
     def test_every_app_route_opens_the_app(self):
         src = (ROOT / "frontend/src/App.tsx").read_text()
-        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos"}
+        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos", "/display"}
         self.assertGreater(len(routes), 35)
         for path in routes:
             with self.subTest(path):

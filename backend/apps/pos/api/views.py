@@ -1,7 +1,8 @@
 from datetime import date
+from decimal import Decimal
 
 from django.db.models import Q
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
@@ -10,9 +11,11 @@ from rest_framework.response import Response
 from apps.accounting.services.treasury import FLOAT_SOURCES, UNEXPLAINED, approve_opening, drawer_holds
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
-from apps.core.services.infra import idempotent
+from apps.core.money import qty_number, qty_text
+from apps.core.services.infra import again_after_deadlock, idempotent
 from apps.pos.models import CashSession, Invoice
 from apps.pos.services import sales
+from apps.pos.services.approval import approved
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 AMOUNT = dict(max_digits=18, decimal_places=3)
@@ -20,10 +23,11 @@ AMOUNT = dict(max_digits=18, decimal_places=3)
 
 class SessionOut(serializers.ModelSerializer):
     expected_now = serializers.SerializerMethodField()
+    register_name = serializers.CharField(source="register.name", default="", read_only=True)
 
     class Meta:
         model = CashSession
-        fields = ["id", "branch", "status", "opened_by", "opened_at", "opening_float", "closed_by", "closed_at",
+        fields = ["id", "branch", "register", "register_name", "z_number", "status", "opened_by", "opened_at", "opening_float", "closed_by", "closed_at",
                   "expected_cash", "counted_cash", "denominations", "variance", "variance_status", "variance_approved_by", "notes",
                   "expected_now", "opening_variance", "opening_status", "float_source", "opening_denominations"]
 
@@ -59,7 +63,7 @@ class SessionsView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=SessionOut(many=True))
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        return Response(SessionOut(CashSession.objects.filter(branch=branch).order_by("-id")[:30], many=True).data)
+        return Response(SessionOut(CashSession.objects.select_related("register").filter(branch=branch).order_by("-id")[:30], many=True).data)
 
     @extend_schema(request=OpenIn, responses={201: SessionOut})
     def post(self, request):
@@ -107,6 +111,24 @@ class SessionApproveView(TenantAPIView):
         return Response(SessionOut(sales.approve_variance(session, request.user, request.membership)).data)
 
 
+@extend_schema_field(float)
+class QtyField(serializers.Field):
+    """2 for two pieces, 1.25 for a kilo and a quarter: a JSON number, as the tills already read it."""
+    def __init__(self, **kw):
+        super().__init__(read_only=True, **kw)
+
+    def to_representation(self, value):
+        return qty_number(value)
+
+
+class GiftCardIn(serializers.Serializer):
+    amount = serializers.DecimalField(**AMOUNT, min_value=Decimal("0.001"))
+    code = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")    # a printed card's own number; empty = the system makes one
+    expires_on = serializers.DateField(required=False, allow_null=True)
+    recipient = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    message = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
 class DrawerView(TenantAPIView):
     """What must be in the branch's drawer now, open or closed: the cash the next shift starts from."""
     required_permissions = {"GET": SEE_DRAWER}
@@ -114,7 +136,7 @@ class DrawerView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=dict)
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        return Response({"held": str(drawer_holds(branch.id))})
+        return Response({"held": str(drawer_holds(branch.id, till.id if (till := sales._register(branch)) else None))})
 
 
 class SessionApproveOpeningView(TenantAPIView):
@@ -130,18 +152,23 @@ class SessionApproveOpeningView(TenantAPIView):
 
 
 class SaleLineIn(serializers.Serializer):
+    gift_card = GiftCardIn(required=False, allow_null=True)
     service_id = serializers.IntegerField(required=False, allow_null=True)
     product_id = serializers.IntegerField(required=False, allow_null=True)
     package_plan_id = serializers.IntegerField(required=False, allow_null=True)
     redeem_package_id = serializers.IntegerField(required=False, allow_null=True)
-    qty = serializers.IntegerField(min_value=1, max_value=50, default=1)
+    qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"), default="1")   # services and packages: 1 to 50, whole
+    unit_id = serializers.IntegerField(required=False, allow_null=True)   # products: the packing it is sold in
+    barcode = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     discount = serializers.DecimalField(**AMOUNT, min_value=0, default="0")
     staff_id = serializers.IntegerField(required=False, allow_null=True)
     unit_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # open-price products only
+    override_price = serializers.DecimalField(**AMOUNT, min_value=0, required=False, allow_null=True)   # retail POS: needs pos.discount.override or an approval
+    serials = serializers.ListField(child=serializers.CharField(max_length=60), required=False, default=list, max_length=500)   # products tracked piece by piece
 
 
 class SalePaymentIn(serializers.Serializer):
-    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom"])
+    method = serializers.ChoiceField(choices=["cash", "knet", "transfer", "custom", "store", "gift"])   # gift: the card's code is the reference
     method_id = serializers.IntegerField(required=False, allow_null=True)   # custom: the salon's own method
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
@@ -149,7 +176,7 @@ class SalePaymentIn(serializers.Serializer):
 
 class CheckoutIn(serializers.Serializer):
     branch_id = serializers.IntegerField()
-    lines = SaleLineIn(many=True)
+    lines = SaleLineIn(many=True, required=False, default=list, max_length=500)
     payments = SalePaymentIn(many=True, required=False, default=list)
     customer_id = serializers.IntegerField(required=False, allow_null=True)
     beneficiary_id = serializers.IntegerField(required=False, allow_null=True)
@@ -159,12 +186,32 @@ class CheckoutIn(serializers.Serializer):
     redeem_points = serializers.IntegerField(required=False, min_value=0, default=0)
     tip = serializers.DecimalField(**AMOUNT, min_value=0, required=False, default="0")
     tip_staff_id = serializers.IntegerField(required=False, allow_null=True)
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
+    quotation_id = serializers.IntegerField(required=False, allow_null=True)   # its lines and prices are used instead of `lines`
+    approval = serializers.CharField(required=False, allow_blank=True, default="", max_length=400)   # from POST /pos/approvals
+    age_checked = serializers.BooleanField(required=False, default=False)   # restricted goods: the cashier saw the Civil ID
 
     def validate_lines(self, lines):
         for ln in lines:
-            if sum(1 for k in ("service_id", "product_id", "package_plan_id") if ln.get(k)) != 1:
-                raise serializers.ValidationError("each line needs exactly one of service_id, product_id, package_plan_id")
+            if sum(1 for k in ("service_id", "product_id", "package_plan_id", "gift_card") if ln.get(k)) != 1:
+                raise serializers.ValidationError("each line needs exactly one of service_id, product_id, package_plan_id, gift_card")
         return lines
+
+
+def cart_of(v, branch, approver=None) -> sales.CheckoutIn:
+    """Validated CheckoutIn data as the service takes it."""
+    if any(x.get("override_price") is not None for x in v["lines"]) or v.get("quotation_id"):
+        from apps.features.services import resolve
+        resolve.require(branch.tenant_id, "retail_pos", *(["quotations"] if v.get("quotation_id") else []), branch_id=branch.id)
+    return sales.CheckoutIn(
+        branch=branch, lines=[sales.LineIn(**x) for x in v["lines"]], payments=[sales.PaymentIn(**x) for x in v["payments"]],
+        customer_id=v.get("customer_id"), beneficiary_id=v.get("beneficiary_id"), appointment_id=v.get("appointment_id"),
+        expected_total=v.get("expected_total"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"], tip=v["tip"],
+        tip_staff_id=v.get("tip_staff_id"), note=v["note"], quotation_id=v.get("quotation_id"), approver=approver, age_checked=v.get("age_checked", False))
+
+
+def approval_scope(request, branch) -> dict:
+    return dict(permission="pos.discount.override", tenant_id=request.tenant_id, branch_id=branch.id, cashier_id=request.user.id)
 
 
 class InvoiceLineOut(serializers.Serializer):
@@ -176,10 +223,18 @@ class InvoiceLineOut(serializers.Serializer):
     staff_id = serializers.IntegerField(allow_null=True)
     name_ar = serializers.CharField()
     name_en = serializers.CharField()
-    qty = serializers.IntegerField()
+    qty = QtyField()
+    quantity = serializers.SerializerMethodField()   # the same, exact, as text
+    unit_name = serializers.CharField()
+    batches = serializers.ListField(child=serializers.DictField())
+    serials = serializers.ListField(child=serializers.DictField())
+    promotions = serializers.ListField(child=serializers.DictField())
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
     line_total = serializers.DecimalField(**AMOUNT)
+    tax_code = serializers.CharField()
+    tax_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
+    tax = serializers.DecimalField(**AMOUNT)
     returned = serializers.SerializerMethodField()
     staff_name_ar = serializers.SerializerMethodField()
     staff_name_en = serializers.SerializerMethodField()
@@ -189,6 +244,9 @@ class InvoiceLineOut(serializers.Serializer):
 
     def get_staff_name_en(self, obj) -> str:
         return (obj.staff.full_name_en or obj.staff.full_name_ar) if obj.staff_id else ""
+
+    def get_quantity(self, obj) -> str:
+        return qty_text(obj.qty)
 
     def get_returned(self, obj) -> str:
         return str(sum((c.amount for c in obj.credit_lines.all()), 0))
@@ -234,7 +292,7 @@ class InvoiceOut(serializers.ModelSerializer):
     class Meta:
         model = Invoice
         fields = ["id", "number", "branch", "customer", "customer_name", "customer_phone", "beneficiary", "beneficiary_name",
-                  "appointment", "subtotal", "discount_total", "total", "tip", "points_redeemed", "is_credit", "business_date", "issued_at",
+                  "appointment", "subtotal", "discount_total", "total", "tax_total", "tax_number", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
                   "issued_by_name", "lines", "payments", "credit_notes", "state", "offline_ref", "offline_at"]
 
     def get_customer_name(self, obj) -> str:
@@ -273,12 +331,9 @@ class CheckoutView(TenantAPIView):
         s = CheckoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        inv = sales.checkout(sales.CheckoutIn(
-            branch=branch_for(request, v["branch_id"]), lines=[sales.LineIn(**x) for x in v["lines"]],
-            payments=[sales.PaymentIn(**x) for x in v["payments"]], customer_id=v.get("customer_id"),
-            beneficiary_id=v.get("beneficiary_id"), appointment_id=v.get("appointment_id"),
-            expected_total=v.get("expected_total"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"],
-            tip=v["tip"], tip_staff_id=v.get("tip_staff_id")), user=request.user, membership=request.membership)
+        branch = branch_for(request, v["branch_id"])
+        with approved(v["approval"], cart=v, kind="sale", **approval_scope(request, branch)) as (approver, total):
+            inv = sales.checkout(cart_of(v if approver is None else {**v, "expected_total": total}, branch, approver), user=request.user, membership=request.membership)
         return Response(InvoiceOut(_invoices().get(id=inv.id)).data, status=status.HTTP_201_CREATED)
 
 
@@ -290,9 +345,13 @@ class QuoteView(TenantAPIView):
         s = CheckoutIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        return Response(sales.quote(sales.CheckoutIn(
-            branch=branch_for(request, v["branch_id"]), lines=[sales.LineIn(**x) for x in v["lines"]],
-            customer_id=v.get("customer_id"), coupon_code=v["coupon_code"], redeem_points=v["redeem_points"])))
+        from apps.inventory.api.retail import _sees_cost
+        from apps.inventory.services import pricing
+        out = sales.quote(cart_of({**v, "payments": [], "appointment_id": None}, branch_for(request, v["branch_id"])))
+        if not _sees_cost(request):
+            for ln in out["lines"]:
+                ln["rule"] = pricing.public(ln["rule"])
+        return Response(out)
 
 
 class InvoicesView(TenantAPIView):
@@ -346,7 +405,8 @@ class InvoicePaymentsView(TenantAPIView):
 class ReturnLineIn(serializers.Serializer):
     invoice_line_id = serializers.IntegerField()
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
-    restock_qty = serializers.IntegerField(min_value=0, default=0)
+    restock_qty = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0, default="0")
+    serials = serializers.ListField(child=serializers.CharField(max_length=60), required=False, default=list, max_length=500)   # which pieces came back
 
 
 class CreditNoteIn(serializers.Serializer):
@@ -368,7 +428,7 @@ class InvoiceCreditNotesView(TenantAPIView):
         refund = sales.PaymentIn(**v["refund"]) if v.get("refund") else None
         if refund and refund.method == "cash" and not request.membership.has_perm("pos.sell"):
             raise PermissionDenied("Cash refunds need POS access")
-        sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"]) for x in v["lines"]], reason=v["reason"],
+        sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
                           refund=refund, user=request.user)
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
@@ -450,7 +510,7 @@ class OfflineSyncView(TenantAPIView):
         for item in sorted(s.validated_data["sales"], key=seq_of):
             uid = str(item["payload"].get("uuid")) if isinstance(item.get("payload"), dict) else None
             try:
-                sale = offline.receive(device, item, user=request.user, membership=request.membership)
+                sale = again_after_deadlock(lambda: offline.receive(device, item, user=request.user, membership=request.membership))
                 results.append(_sale_out(sale))
             except DomainError as e:
                 results.append({"uuid": uid, "rejected": e.code})

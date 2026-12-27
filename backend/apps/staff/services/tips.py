@@ -34,7 +34,7 @@ def pay_out(*, staff, branch, amount, method, reference, user) -> TipPayout:
             raise DomainError(code="overpayment", details={"balance": str(owed(staff))})
         session = None
         if method == "cash":
-            session = open_session_for(branch.id)
+            session = open_session_for(branch.id, lock=True)
             if session is None:
                 raise DomainError(code="no_open_session")
         t = TipPayout.objects.create(staff=staff, branch=branch, amount=amount, method=method, cash_session=session,

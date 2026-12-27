@@ -3,12 +3,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Beneficiary, type Customer, type Wallet } from '../api/client'
 import { useAuth } from '../auth'
+import { CustomerFile, Debtors, Duplicates, Segments } from '../crm/CustomerFile'
+import { useFeatures } from '../features'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { formatKWD } from '../money'
 
-type CForm = { id?: number; full_name: string; phone: string; email: string; preferred_language: 'ar' | 'en'; whatsapp_opt_in: boolean; marketing_opt_in: boolean; notes: string; add_self: boolean }
+type CForm = { id?: number; full_name: string; phone: string; email: string; preferred_language: 'ar' | 'en'; whatsapp_opt_in: boolean; marketing_opt_in: boolean; notes: string; add_self: boolean; group?: number | null; kind?: 'person' | 'company'; company_name?: string; tax_number?: string; tags?: string[] }
 type BForm = { id?: number; full_name: string; relation: Beneficiary['relation']; birth_date: string; gender: Beneficiary['gender']; notes: string }
 
 const age = (d: string | null) => {
@@ -29,7 +31,7 @@ export default function Customers() {
   const [q, setQ] = useState('')
   const { membership } = useAuth()
   const kidsBiz = membership?.tenant_business_type === 'kids'
-  const [view, setView] = useState<'kids' | 'guardians'>(kidsBiz ? 'kids' : 'guardians')
+  const [view, setView] = useState<'kids' | 'guardians' | 'debtors' | 'segments' | 'duplicates'>(kidsBiz ? 'kids' : 'guardians')
   const kids = useQuery({ queryKey: ['customers', 'kids', q], enabled: view === 'kids', queryFn: () => api<Kid[]>(`/customers/kids?q=${encodeURIComponent(q)}`) })
   const list = useQuery({ queryKey: ['customers', q], enabled: view === 'guardians', queryFn: () => api<Customer[]>(`/customers?q=${encodeURIComponent(q)}`) })
   const [cForm, setCForm] = useState<CForm | null>(null)
@@ -40,9 +42,13 @@ export default function Customers() {
   const cSave = useSave<Customer>([['customers'], ['customer']], (c) => { setCForm(null); toast(t('common.saved')); if (!cForm?.id) setProfile(c.id) })
   const bSave = useSave<Beneficiary>([['customers'], ['customer']], () => { setBForm(null); toast(t('common.saved')) })
   const manage = can('customers.manage')
+  const { has } = useFeatures()
+  const crm = has('customer_groups')
+  const groups = useQuery({ queryKey: ['r-groups'], enabled: crm && !!cForm, queryFn: () => api<{ id: number; name_ar: string; name_en: string; is_active: boolean }[]>('/retail/customer-groups') })
+  const extra = [...(has('credit_limits') && can('customers.credit') ? ['debtors' as const] : []), ...(crm ? ['segments' as const] : []), ...(crm && can('customers.merge') ? ['duplicates' as const] : [])]
 
   const openNew = () => { cSave.reset(); setCForm({ full_name: '', phone: '', email: '', preferred_language: 'ar', whatsapp_opt_in: true, marketing_opt_in: false, notes: '', add_self: true }) }
-  const submitC = () => { const { id, ...body } = cForm!; cSave.save({ path: id ? `/customers/${id}` : '/customers', method: id ? 'PATCH' : 'POST', body }) }
+  const submitC = () => { const { id, tags, ...rest } = cForm!; const body = { ...rest, ...(crm ? { tags: (tags ?? []).map((x) => x.trim()).filter(Boolean) } : {}) }; cSave.save({ path: id ? `/customers/${id}` : '/customers', method: id ? 'PATCH' : 'POST', body }) }
   const submitB = () => {
     const { id, ...rest } = bForm!
     const body = { ...rest, birth_date: rest.birth_date || null }
@@ -59,6 +65,8 @@ export default function Customers() {
       <ErrorText error={list.error} />
       {kidsBiz && <div className="tabs"><button className={view === 'kids' ? 'on' : ''} onClick={() => setView('kids')}>{t('cust.tabKids')}</button>
         <button className={view === 'guardians' ? 'on' : ''} onClick={() => setView('guardians')}>{t('cust.tabGuardians')}</button></div>}
+      {!kidsBiz && extra.length > 0 && <div className="tabs"><button className={view === 'guardians' ? 'on' : ''} onClick={() => setView('guardians')}>{t('ret.all')}</button>{extra.map((x) => <button key={x} className={view === x ? 'on' : ''} onClick={() => setView(x)}>{t(`crm.view.${x}`)}</button>)}</div>}
+      {view === 'debtors' && <Debtors onOpen={setProfile} />}{view === 'segments' && <Segments onOpen={setProfile} />}{view === 'duplicates' && <Duplicates />}
       {view === 'kids' && <><ErrorText error={kids.error} /><div className="tw"><table><thead><tr><th>{t('cust.kid')}</th><th>{t('cust.age')}</th><th>{t('cust.guardian')}</th><th className="n">{t('cust.visits')}</th><th className="n">{t('cust.spent')}</th><th>{t('cust.lastVisit')}</th><th>{t('cust.status')}</th><th></th></tr></thead>
         <tbody>{kids.data?.map((k) => { const d = sinceDays(k.last_visit), a = age(k.birth_date)
           const st = k.visits === 0 ? ['mute', 'new0'] : d !== null && d > 60 ? ['bad', 'away'] : k.visits >= 3 ? ['good', 'regular'] : ['info', 'new']
@@ -74,7 +82,7 @@ export default function Customers() {
           {kids.isPending && <tr><td colSpan={8} className="empty">{t('common.loading')}</td></tr>}</tbody></table></div></>}
       {view === 'guardians' &&       <div className="tw"><table><thead><tr><th>{t('cust.name')}</th><th>{t('org.phone')}</th><th>{t('cust.beneficiaries')}</th><th>{t('cust.whatsapp')}</th><th></th></tr></thead>
         <tbody>{list.data?.map((x) => <tr key={x.id} className="click" onClick={() => setProfile(x.id)}>
-          <td><b>{x.full_name}</b>{x.notes && <> <span className="pill info">{t('cust.note')}</span></>}</td>
+          <td><b>{x.full_name}</b>{x.company_name && <span className="cap muted"> · {x.company_name}</span>}{x.tags?.map((g) => <span key={g}> <span className="pill mute">{g}</span></span>)}{x.notes && <> <span className="pill info">{t('cust.note')}</span></>}</td>
           <td className="num" dir="ltr" style={{ textAlign: 'start' }}>{display(x.phone)}</td>
           <td>{x.beneficiaries.filter((b) => b.relation !== 'self').map((b) => b.full_name).join('، ') || '—'}</td>
           <td>{x.whatsapp_opt_in ? <span className="pill good">{t('common.yes')}</span> : <span className="pill mute">{t('common.no')}</span>}</td>
@@ -93,6 +101,10 @@ export default function Customers() {
             <label className="field">{t('cust.lang')}<select className="input" value={cForm.preferred_language} onChange={(e) => setCForm({ ...cForm, preferred_language: e.target.value as 'ar' | 'en' })}>
               <option value="ar">العربية</option><option value="en">English</option></select></label>
           </div>
+          {crm && <><div className="two"><label className="field">{t('crm.rule.kind')}<select className="input" value={cForm.kind ?? 'person'} onChange={(e) => setCForm({ ...cForm, kind: e.target.value as 'person' | 'company' })}><option value="person">{t('crm.person')}</option><option value="company">{t('crm.company')}</option></select></label>
+            <label className="field">{t('ret.forGroup')}<select className="input" value={cForm.group ?? ''} onChange={(e) => setCForm({ ...cForm, group: Number(e.target.value) || null })}><option value="">—</option>{groups.data?.filter((g) => g.is_active || g.id === cForm.group).map((g) => <option key={g.id} value={g.id}>{nameOf(g, lang)}</option>)}</select></label></div>
+            {cForm.kind === 'company' && <div className="two"><label className="field">{t('crm.companyName')}<input className="input" value={cForm.company_name ?? ''} onChange={(e) => setCForm({ ...cForm, company_name: e.target.value })} /></label><label className="field">{t('crm.taxNumber')}<input className="input" dir="ltr" value={cForm.tax_number ?? ''} onChange={(e) => setCForm({ ...cForm, tax_number: e.target.value })} /></label></div>}
+            <label className="field">{t('crm.tags')}<input className="input" value={cForm.tags?.join('، ') ?? ''} onChange={(e) => setCForm({ ...cForm, tags: e.target.value ? e.target.value.split(/[,،]\s?/) : [] })} /></label></>}
           <label className="field">{t('cust.notes')}<textarea className="input" value={cForm.notes} onChange={(e) => setCForm({ ...cForm, notes: e.target.value })} /></label>
           <label className="chk"><span>{t('cust.whatsapp')}<small>{t('cust.whatsappHelp')}</small></span><input type="checkbox" className="sw" checked={cForm.whatsapp_opt_in} onChange={(e) => setCForm({ ...cForm, whatsapp_opt_in: e.target.checked })} /></label>
           <label className="chk"><span>{t('cust.marketing')}<small>{t('cust.marketingHelp')}</small></span><input type="checkbox" className="sw" checked={cForm.marketing_opt_in} onChange={(e) => setCForm({ ...cForm, marketing_opt_in: e.target.checked })} /></label>
@@ -106,7 +118,8 @@ export default function Customers() {
           <div className="row sb">
             <div className="row"><bdi className="num" dir="ltr">{display(c.phone)}</bdi>
               <a className="btn sm" href={`https://wa.me/${c.phone}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" />{t('cust.message')}</a></div>
-            {manage && <button className="btn sm" onClick={() => { cSave.reset(); setCForm({ ...c, add_self: false }) }}><Icon name="edit" />{t('common.edit')}</button>}
+            {manage && <button className="btn sm" onClick={() => { cSave.reset(); setCForm({ id: c.id, full_name: c.full_name, phone: c.phone, email: c.email, preferred_language: c.preferred_language, whatsapp_opt_in: c.whatsapp_opt_in, marketing_opt_in: c.marketing_opt_in, notes: c.notes, add_self: false,
+              ...(crm ? { group: c.group, kind: c.kind, company_name: c.company_name, tax_number: c.tax_number, tags: c.tags } : {}) }) }}><Icon name="edit" />{t('common.edit')}</button>}
           </div>
           {c.notes && <div className="notice"><Icon name="alert" />{c.notes}</div>}
           <div className="row sb"><h3>{t('cust.beneficiaries')}</h3>
@@ -127,6 +140,7 @@ export default function Customers() {
             {wallet.data.history.length > 0 && <div className="small muted">{wallet.data.history.slice(0, 5).map((h, i) =>
               <div key={i}><bdi>{h.points > 0 ? '+' : ''}{h.points}</bdi> · {t(`cust.pk.${h.kind}`)}{h.invoice && <> · <span className="code">{h.invoice}</span></>}</div>)}</div>}
           </>}
+          <CustomerFile key={c.id} customer={c} />
         </>}
       </Dialog>
 

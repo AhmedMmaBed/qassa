@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from apps.tenancy.api.base import TenantAPIView
-from apps.tenancy.models import Branch, LegalEntity
+from apps.tenancy.models import Branch, BusinessType, LegalEntity
 
 
 class LegalEntitySerializer(serializers.ModelSerializer):
@@ -44,6 +44,14 @@ class BranchWrite(serializers.ModelSerializer):
     def validate_legal_entity(self, value):
         if not LegalEntity.objects.filter(id=value.id).exists():
             raise serializers.ValidationError("unknown legal entity")
+        return value
+
+    def validate_business_type(self, value):
+        """A shop branch only where the company has retail (its plan or an add-on)."""
+        from apps.features.services.resolve import require
+        from apps.tenancy.context import get_tenant_id
+        if value == BusinessType.RETAIL and (self.instance is None or self.instance.business_type != value):
+            require(get_tenant_id(), "retail_pos")
         return value
 
 
@@ -91,10 +99,12 @@ class SubscriptionView(TenantAPIView):
     required_permissions = {}
 
     @extend_schema(responses=inline_serializer("SubscriptionOut", {
-        "plan": serializers.DictField(), "current_period_end": serializers.DateField(),
+        "plan": serializers.DictField(), "billing": serializers.DictField(), "current_period_end": serializers.DateField(),
         "hosts": serializers.ListField(child=serializers.CharField()), "usage": serializers.DictField(child=serializers.IntegerField())}))
     def get(self, request):
+        from apps.platform.api.console import billing_out
         from apps.platform.models import Subscription
+        from apps.platform.services.limits import plan_limit
         from apps.staff.models import StaffMember
         sub = Subscription.objects.select_related("plan").filter(tenant_id=request.tenant_id).first()
         if sub is None:
@@ -102,7 +112,8 @@ class SubscriptionView(TenantAPIView):
         p = sub.plan
         return Response({
             "plan": {"code": p.code, "name_ar": p.name_ar, "name_en": p.name_en, "monthly_price": str(p.monthly_price),
-                     "max_branches": p.max_branches, "max_staff": p.max_staff},
+                     "max_branches": plan_limit(sub, "branches"), "max_staff": p.max_staff},
+            "billing": billing_out(sub),
             "current_period_end": sub.current_period_end,
             "hosts": [d.host for d in sub.tenant.domains.filter(is_active=True).order_by("kind", "id")],
             "usage": {"branches": Branch.objects.filter(is_active=True).count(),

@@ -12,6 +12,8 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { printReceipt } from '../print'
 import { useTraining } from './Settings'
 import { methodLabel, usePayMethods } from '../payMethods'
+import { useFeatures } from '../features'
+import { RegisterPicker, useRegister, type Register } from '../register'
 import { MoveCash } from './Treasury'
 
 // Kuwaiti notes and coins (same list as the server)
@@ -25,7 +27,7 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
   return f >= 1000 ? t('cash.kd', { n: f / 1000 }) : f === 500 ? t('cash.halfKd') : f === 250 ? t('cash.quarterKd') : t('cash.fils', { n: f })
 }
 
-type Report = { drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
+type Report = { kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
   invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
   payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
   variance: string | null; variance_status: string
@@ -69,7 +71,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     <div className="rc cap">{t('shift.printedAt')} {dt(new Date().toISOString(), lang)}</div>
   </div>
   const body = r && <div id="receipt">
-    <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{t('shift.title')}</b>
+    <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{r.kind === 'X' ? t('till.xReport') : r.z_number ? t('till.zReport', { n: r.z_number }) : t('shift.title')}</b>{r.register && <div className="cap">{r.register}</div>}
       <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div>
       <div className="cap">{t('shift.openedBy')}: {r.opened_by}{r.closed_by && <> · {t('shift.closedBy')}: {r.closed_by}</>}</div></div>
     <hr />
@@ -87,6 +89,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     {row(t('cash.float'), formatKWD(r.opening_float, lang))}
     {r.opening_variance !== '0.000' && row(`${t('cash.ofFloat')} (${t(`cash.src.${r.float_source}`)})`, formatKWD(r.opening_variance, lang))}
     {Object.entries(r.drawer).filter(([, v]) => v !== '0.000').map(([k, v]) => <div key={k}>{row(t(`cash.moves.${k}`), formatKWD(v, lang))}</div>)}
+    {r.cash_movements?.map((m, i) => <div className="r cap" key={i}><span>{t(`till.move.${m.kind}`)}{m.note && ` · ${m.note}`}</span><span className="money">{m.kind === 'drop' ? '-' : ''}{formatKWD(m.amount, lang)}</span></div>)}
     {r.expected_cash && row(t('cash.expected'), formatKWD(r.expected_cash, lang))}
     {r.counted_cash && row(t('cash.counted'), formatKWD(r.counted_cash, lang))}
     {r.variance && r.variance !== '0.000' && row(t('cash.variance'), formatKWD(r.variance, lang), true)}
@@ -104,6 +107,18 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     </Dialog>
     <div id="printArea" hidden={!printing}>{view === 'staff' ? staffBody : body}</div>
   </>
+}
+
+/** The counters of a branch: each has its own drawer and its own shifts. */
+function Counters({ branch, rows, onClose }: { branch: number; rows: Register[]; onClose: () => void }) {
+  const { t } = useTranslation()
+  const [name, setName] = useState('')
+  const s = useSave<Register>([['registers']], () => setName(''))
+  return <Dialog open title={t('till.registers')} onClose={onClose} onSubmit={() => s.save({ path: '/pos/registers', body: { branch_id: branch, name } })} submitLabel={t('till.addRegister')} busy={s.busy || !name.trim()}>
+    <p className="small muted">{t('till.registersHelp')}</p>
+    <div className="list">{rows.map((r) => <div className="li" key={r.id}><b className="grow">{r.name}</b>{r.open && <span className="pill good">{t('cash.open')}</span>}
+      <button type="button" className="btn sm" disabled={s.busy} onClick={() => s.save({ path: `/pos/registers/${r.id}`, method: 'PATCH', body: { is_active: !r.is_active } })}>{r.is_active ? t('till.stop') : t('till.start')}</button></div>)}</div>
+    <label className="field">{t('till.registerName')}<input className="input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></label><ErrorText error={s.error} /></Dialog>
 }
 
 type Counts = Record<string, string>
@@ -180,13 +195,20 @@ export default function Cash() {
   const [moving, setMoving] = useState(false)
   const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)
-  const open = list.data?.find((s) => s.status === 'open')
+  const reg = useRegister()
+  const { has } = useFeatures(branch?.id)
+  const retail = has('retail_pos')
+  const open = list.data?.find((s) => s.status === 'open' && (!reg.id || s.register === reg.id))
+  const [counters, setCounters] = useState(false)
   const noCash = !!open && Number(open.expected_now ?? '1') === 0   // no float and no cash taken: nothing to count
   const vPill = (s: CashSession) => s.variance_status === 'pending' ? <span className="pill warn">{t('cash.pending')}</span>
     : s.variance_status === 'approved' ? <span className="pill info">{t('cash.approved')}</span> : s.status === 'closed' ? <span className="pill good">{t('cash.balanced')}</span> : <span className="pill good">{t('cash.open')}</span>
   return (
     <>
       <Head title={t('nav.cash')} sub={t('cash.sub')}>
+        <RegisterPicker />
+        {has('registers') && can('org.manage') && <button className="btn" onClick={() => setCounters(true)}><Icon name="settings" />{t('till.registers')}</button>}
+        {retail && open && can('cash.session.open') && <button className="btn" onClick={() => setReport(open.id)}><Icon name="printer" />{t('till.xReport')}</button>}
         {branch && <button className="btn" onClick={() => setMoving(true)}><Icon name="bank" />{t('trs.move')}</button>}
         {!open && can('cash.session.open') && <button className="btn primary" onClick={() => setOpening(true)}><Icon name="key" />{t('cash.openBtn')}</button>}
         {open && can('cash.session.open') && <button className="btn primary" onClick={() => { closeS.reset(); setClosing({ counts: {}, notes: '' }) }}><Icon name="shield" />{t('cash.closeBtn')}</button>}
@@ -202,7 +224,7 @@ export default function Cash() {
       <h2 style={{ margin: '18px 0 10px' }}>{t('cash.history')}</h2>
       <div className="tw"><table><thead><tr><th>{t('cash.openedAt')}</th><th>{t('cash.closedAt')}</th><th className="n">{t('cash.float')}</th><th className="n">{t('cash.expected')}</th><th className="n">{t('cash.counted')}</th><th className="n">{t('cash.variance')}</th><th>{t('org.status')}</th><th /></tr></thead>
         <tbody>{list.data?.map((s) => <tr key={s.id}>
-          <td className="num">{dt(s.opened_at, lang)}</td><td className="num">{dt(s.closed_at, lang)}</td>
+          <td className="num">{dt(s.opened_at, lang)}{s.register_name && <div className="cap muted">{s.register_name}</div>}</td><td className="num">{dt(s.closed_at, lang)}</td>
           <td className="n money">{formatKWD(s.opening_float, lang)}</td><td className="n money">{s.expected_cash ? formatKWD(s.expected_cash, lang) : '—'}</td>
           <td className="n money">{s.counted_cash ? formatKWD(s.counted_cash, lang) : '—'}</td>
           <td className="n money" style={{ color: s.variance && s.variance !== '0.000' ? 'var(--danger)' : undefined }}>{s.variance ? formatKWD(s.variance, lang) : '—'}</td>
@@ -239,6 +261,7 @@ export default function Cash() {
           <ErrorText error={closeS.error} />
         </>}
       </Dialog>
+      {counters && branch && <Counters branch={branch.id} rows={reg.all} onClose={() => setCounters(false)} />}
       {report && <ShiftReport id={report} onClose={() => setReport(null)} />}
     </>
   )

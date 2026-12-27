@@ -89,6 +89,7 @@ def _get(request, pk):
 
 
 class AppointmentsView(TenantAPIView):
+    required_feature = "appointments"
     required_permissions = {"GET": "booking.view", "POST": "booking.manage"}
 
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True), OpenApiParameter("date", str)],
@@ -113,6 +114,7 @@ class AppointmentsView(TenantAPIView):
 
 
 class AppointmentDetailView(TenantAPIView):
+    required_feature = "appointments"
     required_permissions = {"GET": "booking.view", "PATCH": "booking.manage"}
 
     @extend_schema(responses=AppointmentOut)
@@ -130,6 +132,7 @@ class AppointmentDetailView(TenantAPIView):
 
 
 class AppointmentStatusView(TenantAPIView):
+    required_feature = "appointments"
     required_permissions = {"POST": "booking.manage"}
 
     @extend_schema(request=StatusIn, responses=AppointmentOut)

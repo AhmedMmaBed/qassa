@@ -4,7 +4,7 @@ import { LogoMark, type Biz } from '../src/components/ui'
 import arJson from '../src/i18n/ar.json'
 import enJson from '../src/i18n/en.json'
 import { formatKWD } from '../src/money'
-import { BLOG, BLOG_LIVE, pathOf, SITE, SLUGS, type Lang, type Slug } from './config'
+import { BLOG, BLOG_LIVE, pathOf, SALONS, SHOPS, SITE, SLUGS, type Lang, type Slug } from './config'
 import { HOME, PAGES, UI, type Page, type Section } from './content'
 import { live } from './ssi'
 
@@ -64,7 +64,7 @@ function Mock({ title, big, rows, lang, label }: { title: string; big: string; r
   </div>
 }
 
-function Signup({ lang, t, biz, faq }: { lang: Lang; t: Tr; biz: Biz; faq: [string, string][] }) {
+function Signup({ lang, t, biz, faq }: { lang: Lang; t: Tr; biz: Page['biz']; faq: [string, string][] }) {
   const err = (code: string) => t(`errors.${code}`)
   return <section className="sec" id="signup"><div className="grid g2">
     <div>
@@ -85,8 +85,9 @@ function Signup({ lang, t, biz, faq }: { lang: Lang; t: Tr; biz: Biz; faq: [stri
           <label className="field">{t('auth.email')}<input className="input" name="email" type="email" dir="ltr" autoComplete="email" /></label>
         </div>
         <div className="two">
-          <label className="field">{t('site.type')}<select className="input" name="business_type" defaultValue={biz || 'kids'}>
-            {(['kids', 'men', 'women'] as const).map((b) => <option key={b} value={b}>{t(`biz.${b}`)}</option>)}</select></label>
+          <label className="field">{t('site.type')}<select className="input" name="business_type" defaultValue={biz} required><option value="">{t('site.pickType')}</option>
+            
+            {(['retail', 'kids', 'men', 'women'] as const).map((b) => <option key={b} value={b}>{t(`site.types.${b}`)}</option>)}</select></label>
           <label className="field">{t('org.branches')}<input className="input" name="branches" type="number" min={1} max={99} defaultValue={1} /></label>
         </div>
         <div className="two">
@@ -115,7 +116,7 @@ function Calc({ lang, t }: { lang: Lang; t: Tr }) {
   </div>
 }
 
-const FEATS = ['cart', 'calendar', 'award', 'store', 'whatsapp', 'chart']
+const FEATS = ['cart', 'box', 'calendar', 'award', 'percent', 'store', 'whatsapp', 'chart']
 const BIZ: [Slug, 'kids' | 'men' | 'women'][] = [['kids-salon-pos', 'kids'], ['barber-pos', 'men'], ['ladies-salon-pos', 'women']]
 const homeFaq = (lang: Lang, t: Tr): [string, string][] => [...HOME[lang].faq, ...[0, 1, 2, 3].map((i): [string, string] => [t(`site.q${i}`), t(`site.a${i}`)])]
 
@@ -134,10 +135,14 @@ function Home({ lang, t }: { lang: Lang; t: Tr }) {
     </section>
     <section className="sec" id="feat">
       <h2 className="t">{t('site.featTitle')}</h2><p className="st">{t('site.featSub')}</p>
-      <div className="feats">{FEATS.map((f, i) => <div className="feat" key={f}><div className="fi"><Icon name={f} /></div><h3>{t(`site.f${i}.t`)}</h3><div className="small muted">{t(`site.f${i}.d`)}</div></div>)}</div>
+      <div className="feats n4">{FEATS.map((f, i) => <div className="feat" key={f}><div className="fi"><Icon name={f} /></div><h3>{t(`site.f${i}.t`)}</h3><div className="small muted">{t(`site.f${i}.d`)}</div></div>)}</div>
     </section>
     <section className="sec" id="solutions">
       <h2 className="t">{t('site.bizTitle')}</h2><p className="st">{ui.solutionsSub}</p>
+      <h3 className="grp">{ui.shops}</h3>
+      <div className="bizcards n4">{SHOPS.map((s) => <a className="bizcard b-retail" key={s} href={pathOf(lang, s)}>
+        <h3>{PAGES[s][lang].name}</h3><div className="small">{PAGES[s][lang].teaser}</div><span className="small go">{ui.more}</span></a>)}</div>
+      <h3 className="grp">{ui.salons}</h3>
       <div className="bizcards">{BIZ.map(([s, b]) => <a className={`bizcard b-${b}`} key={s} href={pathOf(lang, s)}>
         <h3>{PAGES[s][lang].name}</h3><div className="small">{t(`site.biz.${b}`)}</div><span className="small go">{ui.more}</span></a>)}</div>
       <Related lang={lang} slugs={['salon-booking', 'salon-commissions']} />
@@ -175,7 +180,7 @@ function Landing({ lang, slug, page, t }: { lang: Lang; slug: Slug; page: Page; 
     </section>
     {page.sections.map((s) => <Block key={s.h} s={s} />)}
     <Signup lang={lang} t={t} biz={page.biz} faq={page.faq} />
-    <section className="sec lp"><h2 className="t start">{ui.related}</h2><Related lang={lang} slugs={SLUGS.filter((s) => s !== slug)} /></section>
+    <section className="sec lp"><h2 className="t start">{ui.related}</h2><Related lang={lang} slugs={((SHOPS as readonly Slug[]).includes(slug) ? SHOPS : SALONS).filter((s) => s !== slug)} /></section>
   </>
 }
 

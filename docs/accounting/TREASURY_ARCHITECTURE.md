@@ -7,7 +7,7 @@ Decisions 02 and 07 of the owner's brief. Code: `apps/accounting/services/treasu
 
 | Place | Account (role) | Kept by |
 |---|---|---|
-| Drawer | 1101 `CASH_DRAWER` | branch |
+| Drawer | 1101 `CASH_DRAWER` | branch, and register when the branch has several |
 | Safe | 1106 `CASH_SAFE` | branch; the main safe is the balance without a branch |
 | Petty cash | 1107 `PETTY_CASH` | branch |
 | On its way to the bank | 1108 `CASH_IN_TRANSIT` | company |
@@ -38,6 +38,12 @@ No event touches revenue, expenses (other than cash over/short) or a customer. O
 - Recording the bank slip needs `cash.variance.approve` or `accounting.journal.post`. A slip entered by anyone else is kept as the
   reference, and the deposit stays in transit until it is confirmed.
 - A member without `cash.variance.approve`, `accounting.view` or `accounting.journal.post` sees the drawer's moves and their own requests only.
+- **Several registers in a branch.** Each is a drawer of its own: its count, its opening difference, its moves and what waits for approval.
+  The ledger keeps one drawer account per branch, checked against all of them together (`drawer_in_books`). A move between two drawers of a
+  branch is allowed and leaves that account as it was. Without the approval permission it always waits, and so does a move of a drawer
+  whose open shift belongs to someone else, whatever the limit. With several drawers and none named the move is refused (`register_required`).
+- **Before the treasury** a shop's till recorded cash to and from the safe without an entry (`pos.CashMovement`). Those rows are kept and still
+  counted; new moves are transfers.
 - A shift cannot be closed while a move of its drawer waits.
 - **Cancelling** reverses the entries. Refused once the drawer was counted, or the money has left its destination: record a move back.
   Cancelling a posted move needs access to both places (a deposit in transit: the one it left), and above the limit also `org.manage`.

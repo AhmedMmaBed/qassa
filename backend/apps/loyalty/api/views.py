@@ -68,7 +68,8 @@ class CustomerWalletView(TenantAPIView):
 class SettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = LoyaltySettings
-        fields = ["enabled", "rewards_enabled", "points_per_kd", "point_value", "min_redeem", "tiers", "welcome_points", "birthday_points", "expiry_months"]
+        fields = ["enabled", "rewards_enabled", "points_per_kd", "point_value", "min_redeem", "tiers", "welcome_points", "birthday_points", "expiry_months", "earn_min_total", "referral_points"]
+        extra_kwargs = {"earn_min_total": {"min_value": 0}}
 
     def validate_tiers(self, v):
         if not isinstance(v, list) or len(v) > 6:
@@ -112,14 +113,32 @@ class LoyaltySettingsView(TenantAPIView):
 class CouponSerializer(serializers.ModelSerializer):
     class Meta:
         model = Coupon
-        fields = ["id", "code", "kind", "value", "min_total", "valid_from", "valid_to", "max_uses", "used_count", "is_active"]
+        fields = ["id", "code", "kind", "value", "min_total", "valid_from", "valid_to", "max_uses", "used_count", "is_active", "promotion", "customer", "per_customer"]
         read_only_fields = ["used_count"]
         validators = []
+
+    def get_fields(self):
+        from apps.loyalty.models import Promotion
+        from apps.tenancy.context import get_tenant_id
+        f = super().get_fields()
+        for name, model in (("promotion", Promotion), ("customer", Customer)):
+            f[name].queryset = model.objects.all() if get_tenant_id() else model.unscoped.none()
+        f["per_customer"].min_value = 1
+        return f
 
     def validate_code(self, v):
         return v.strip().upper()
 
     def validate(self, data):
+        from apps.features.services import resolve
+        from apps.tenancy.context import get_tenant_id
+        kind, promo = (data.get(k, getattr(self.instance, k, None)) for k in ("kind", "promotion"))
+        if any(data.get(k) for k in ("promotion", "customer", "per_customer")) or kind == "promo":
+            resolve.require(get_tenant_id(), "promotions")
+        if (kind == "promo") != (promo is not None):
+            raise serializers.ValidationError({"promotion": "a promotion coupon names its promotion; the others do not"})
+        if kind != "promo" and not (data.get("value", getattr(self.instance, "value", None)) or 0) > 0:
+            raise serializers.ValidationError({"value": "above zero"})
         if data.get("kind", getattr(self.instance, "kind", None)) == "percent" and data.get("value", 0) > 100:
             raise serializers.ValidationError({"value": "max 100"})
         if data.get("valid_to") and data.get("valid_from") and data["valid_to"] < data["valid_from"]:
@@ -127,18 +146,26 @@ class CouponSerializer(serializers.ModelSerializer):
         return data
 
 
+def _own_coupon(request, s):
+    """A coupon that opens an offer follows the offer: a member of some branches writes them for their own offers only."""
+    from apps.loyalty.api.promotions import _own_offer
+    for p in {s.validated_data.get("promotion"), s.instance.promotion if s.instance else None} - {None}:
+        _own_offer(request, p)
+
+
 class CouponsView(TenantAPIView):
     required_permissions = {"GET": "catalog.view", "POST": "marketing.manage"}
 
     @extend_schema(responses=CouponSerializer(many=True))
     def get(self, request):
-        return Response(CouponSerializer(Coupon.objects.order_by("-id"), many=True).data)
+        return Response(CouponSerializer(Coupon.objects.exclude(kind="promo").order_by("-id"), many=True).data)
 
     @extend_schema(request=CouponSerializer, responses={201: CouponSerializer})
     def post(self, request):
         from django.db import IntegrityError, transaction
         s = CouponSerializer(data=request.data)
         s.is_valid(raise_exception=True)
+        _own_coupon(request, s)
         try:
             with transaction.atomic():
                 c = s.save()
@@ -155,6 +182,7 @@ class CouponDetailView(TenantAPIView):
         c = get_object_or_404(Coupon.objects.all(), pk=pk)
         s = CouponSerializer(c, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
+        _own_coupon(request, s)
         return Response(CouponSerializer(s.save()).data)
 
 

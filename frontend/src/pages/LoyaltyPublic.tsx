@@ -4,10 +4,11 @@ import { api, ApiError } from '../api/client'
 import { here, link } from '../base'
 import { ErrorText, LangToggle } from '../components/ErrorText'
 import { Logo } from '../components/ui'
+import { setShopWords } from '../i18n/words'
 
 type Rules = { points_per_kd?: number | null; stamps_target?: number | null; reward_points?: number | null; reward?: string | null }
-type Info = { merchant: string; kind: string; name_ar: string; name_en: string; rules_public: Rules }
-type Card = { merchant: string; program: string; name_en: string; kind: string; rules_public: Rules; number: string; status: string; points_balance: number; stamps_balance: number
+type Info = { merchant: string; retail?: boolean; kind: string; name_ar: string; name_en: string; rules_public: Rules }
+type Card = { merchant: string; retail?: boolean; program: string; name_en: string; kind: string; rules_public: Rules; number: string; status: string; points_balance: number; stamps_balance: number
   recent: { type: string; points: number; stamps: number; at: string }[] }
 
 const Shell = ({ merchant, sub, children }: { merchant?: string; sub?: string; children: React.ReactNode }) => {
@@ -56,6 +57,7 @@ export function LoyaltyJoin() {
     run(async () => { const r = await api<{ token: string }>(`${path}/join`, { method: 'POST', body: f }); window.location.assign(link(`/loyalty/card/${r.token}`)) })
   }
   if (!info) return <Shell>{err ? <Problem error={err} /> : <p className="muted">{t('common.loading')}</p>}</Shell>
+  setShopWords(!!info.retail)
   const name = lang === 'en' && info.name_en ? info.name_en : info.name_ar
   return <Shell merchant={info.merchant} sub={name}>
     <h1>{t('loyPub.title')}</h1>
@@ -92,6 +94,7 @@ export function LoyaltyCard() {
     return () => document.removeEventListener('visibilitychange', seen)
   }, [token])
   if (!c) return <Shell>{err ? <Problem error={err} /> : <p className="muted">{t('common.loading')}</p>}</Shell>
+  setShopWords(!!c.retail)
   const target = c.rules_public.stamps_target ?? 0
   const need = c.kind === 'stamp' ? target : c.rules_public.reward_points ?? 0
   const bal = c.kind === 'stamp' ? c.stamps_balance : c.points_balance

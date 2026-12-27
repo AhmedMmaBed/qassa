@@ -3,7 +3,7 @@ import { esc, postPath } from './posts.mjs'
 
 const T = {
   ar: {
-    dir: 'rtl', brand: 'قصّة POS', tag: 'نظام الصالونات', team: 'فريق قصّة', blog: 'المدونة', title: 'مدونة قصّة', home: 'الرئيسية',
+    dir: 'rtl', brand: 'قصّة POS', tag: 'نظام المحلات والصالونات', team: 'فريق قصّة', blog: 'المدونة', title: 'مدونة قصّة', home: 'الرئيسية',
     sub: 'أفكار وأدلة عملية لأصحاب الصالونات في الكويت: الحجوزات والكاشير والموظفون والحسابات.',
     features: 'المميزات', prices: 'الأسعار', login: 'تسجيل الدخول', try: 'جرّب قصّة', other: 'English', all: 'كل المقالات', cats: 'التصنيفات',
     toc: 'محتويات المقال', related: 'مقالات مرتبطة', sources: 'المصادر', by: 'بقلم', published: 'نُشر في', updated: 'آخر تحديث', tags: 'الوسوم',
@@ -13,7 +13,7 @@ const T = {
     privacy: 'سياسة الخصوصية', nfTitle: 'الصفحة غير موجودة', nfSub: 'ربما تغيّر رابط المقال أو حُذف.', crumbs: 'مسار الصفحة', skip: 'انتقل إلى المحتوى', nav: 'القائمة الرئيسية',
   },
   en: {
-    dir: 'ltr', brand: 'Qassa POS', tag: 'Salon system', team: 'Qassa team', blog: 'Blog', title: 'Qassa blog', home: 'Home',
+    dir: 'ltr', brand: 'Qassa POS', tag: 'For shops and salons', team: 'Qassa team', blog: 'Blog', title: 'Qassa blog', home: 'Home',
     sub: 'Practical ideas and guides for salon owners in Kuwait: bookings, checkout, staff and accounts.',
     features: 'Features', prices: 'Pricing', login: 'Sign in', try: 'Try Qassa', other: 'العربية', all: 'All articles', cats: 'Categories',
     toc: 'In this article', related: 'Related articles', sources: 'Sources', by: 'By', published: 'Published', updated: 'Updated', tags: 'Tags',

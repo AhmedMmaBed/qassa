@@ -4,6 +4,7 @@
 # synthetic data. NEVER put production secrets or production data here. Deploy as a SEPARATE Coolify
 # resource/project (own domain, own DB/volumes), not alongside production.
 #
+# Coolify: base directory /deploy, compose file /docker-compose.staging.yml (so that ".." is the repository root).
 # Owner deploy (Coolify): new resource → Docker Compose → this file → set the env below (staging values
 # only) → attach a staging domain → deploy. See docs/security/PRODUCTION_DEPLOYMENT_RUNBOOK.md §staging.
 x-logging: &logging
@@ -30,10 +31,10 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
     read_only: true
-    tmpfs: ["/data"]
+    user: "999:999"              # the image's redis user: starting as root needs CHOWN, which is dropped here
+    tmpfs: ["/data:uid=999,gid=999"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    cap_add: [SETGID, SETUID]
     pids_limit: 256
     networks: [internal]
     mem_limit: 512m
@@ -42,7 +43,7 @@ services:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     volumes: [media_staging:/data/media]
     # seed synthetic tenants on staging (SEED_PASSWORD set), then run the server
-    command: sh -c "python manage.py migrate --noinput && python manage.py add_subdomains && if [ -n \"$$SEED_PASSWORD\" ]; then python manage.py seed_dev; fi && python manage.py e2e_users && exec gunicorn qassa.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --graceful-timeout 30 --access-logfile -"
+    command: sh -c "python manage.py migrate --noinput && python manage.py add_subdomains && if [ -n \"$$SEED_PASSWORD\" ]; then python manage.py seed_dev && python manage.py seed_shop; fi && python manage.py e2e_users && exec gunicorn qassa.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --graceful-timeout 30 --access-logfile -"
     environment: &env
       QASSA_ENV: staging
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?staging-only key, never the production key}
@@ -61,8 +62,8 @@ services:
       KLICKPAY_PRODUCTION_URL: ""                       # never call production KlickPay from staging
       QASSA_WHATSAPP_ADAPTER: ${QASSA_WHATSAPP_ADAPTER:-disabled}   # no real WhatsApp
       QASSA_OTP_ECHO: "1"                               # staging only: OTP returned in the response for tests
-      SEED_PASSWORD: ${SEED_PASSWORD:-Seed-Pass-2026!}  # synthetic seed data on staging only
-      E2E_PASSWORD: ${E2E_PASSWORD:-E2e-Pass-2026!}     # synthetic test accounts on staging only
+      SEED_PASSWORD: ${SEED_PASSWORD:?a new long password; the address is public}  # synthetic companies
+      E2E_PASSWORD: ${E2E_PASSWORD:?a new long password}     # synthetic test accounts
       COOLIFY_API_URL: ""
       COOLIFY_API_TOKEN: ""
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }

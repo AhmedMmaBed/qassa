@@ -59,7 +59,7 @@ export default function Services() {
   const { t, i18n } = useTranslation()
   const { can, membership } = useAuth()
   const toast = useToast()
-  const [biz, setBiz] = useState<Biz>(membership!.tenant_business_type)
+  const [biz, setBiz] = useState<Biz>(membership!.tenant_business_type === 'retail' ? 'kids' : membership!.tenant_business_type)
   const [q, setQ] = useState('')
   const cats = useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/catalog/categories') })
   const services = useQuery({ queryKey: ['services'], queryFn: () => api<Service[]>('/catalog/services') })

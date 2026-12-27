@@ -8,23 +8,27 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
+import { useRegister } from '../register'
 
 type Kind = 'drawer' | 'safe' | 'petty' | 'bank' | 'owner'
-type Place = { kind: Kind; branch: number | null; amount: string }
-type Transfer = { id: number; from_kind: Kind; from_branch: number | null; to_kind: Kind; to_branch: number | null; amount: string; moved_on: string
+type Place = { kind: Kind; branch: number | null; register?: number | null; name?: string; amount: string }
+type Transfer = { id: number; from_kind: Kind; from_branch: number | null; from_register: number | null; to_kind: Kind; to_branch: number | null; to_register: number | null; amount: string; moved_on: string
   status: 'pending' | 'in_transit' | 'done' | 'cancelled'; reference: string; note: string; confirmed_on: string | null; created_by_name: string
   approved_by_name: string; opening_session: number | null; cancel_reason: string }
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const REFRESH = [['treasury'], ['session']]
-// a place in a select: "kind" or "kind:branch"; a safe without a branch is the main safe
-const split = (v: string) => { const [kind, b] = v.split(':'); return { kind, branch: b ? Number(b) : null } }
+// a place in a select: "kind", "kind:branch" or "drawer:branch:register" (0: the branch's single drawer); a safe without a branch is the main safe
+const split = (v: string) => { const [kind, b, r] = v.split(':'); return { kind, branch: b ? Number(b) : null, register: r ? Number(r) : null } }
+const usePlaces = (entity?: number) => useQuery({ enabled: !!entity, queryKey: ['treasury', entity], queryFn: () => api<{ places: Place[]; transfers: Transfer[] }>(`/accounting/treasury?legal_entity_id=${entity}`) })
 
-function usePlaceName() {
+function usePlaceName(places?: Place[]) {
   const { t, i18n } = useTranslation()
   const { branches } = useBranch()
-  return (kind: Kind, branch: number | null) => {
+  return (kind: Kind, branch: number | null, register?: number | null) => {
     const b = branches.find((x) => x.id === branch)
+    const till = kind === 'drawer' && register ? places?.find((p) => p.register === register)?.name : ''
+    if (till) return b && branches.length > 1 ? `${till} — ${nameOf(b, i18n.language as 'ar' | 'en')}` : till
     return kind === 'safe' && !branch ? t('trs.mainSafe') : b && branches.length > 1 ? `${t(`trs.k.${kind}`)} — ${nameOf(b, i18n.language as 'ar' | 'en')}` : t(`trs.k.${kind}`)
   }
 }
@@ -34,16 +38,19 @@ export function MoveCash({ branch, from = 'drawer', onClose }: { branch: Branch;
   const { t } = useTranslation()
   const { branches } = useBranch()
   const toast = useToast()
-  const name = usePlaceName()
-  const [f, setF] = useState({ from: `${from}:${branch.id}`, to: `safe:${branch.id}`, amount: '', note: '', reference: '', slip: false, on: today() })
+  const known = usePlaces(branch.legal_entity).data?.places ?? []
+  const name = usePlaceName(known)
+  const reg = useRegister()
+  const [f, setF] = useState({ from: from === 'drawer' ? `drawer:${branch.id}:${reg.id ?? 0}` : `${from}:${branch.id}`, to: `safe:${branch.id}`, amount: '', note: '', reference: '', slip: false, on: today() })
   const s = useSave<Transfer>(REFRESH, (r) => { toast(t(`trs.st.${r.status}`)); onClose() })
   const mine = branches.filter((b) => b.legal_entity === branch.legal_entity)
-  const places = [...mine.flatMap((b) => ['drawer', 'safe', 'petty'].map((k) => `${k}:${b.id}`)), 'safe', 'bank', 'owner']
+  const tills = (b: number) => { const all = known.filter((p) => p.kind === 'drawer' && p.branch === b).map((p) => `drawer:${b}:${p.register ?? 0}`); return all.length ? all : [`drawer:${b}:0`] }
+  const places = [...new Set([f.from, ...mine.flatMap((b) => [...tills(b.id), `safe:${b.id}`, `petty:${b.id}`]), 'safe', 'bank', 'owner'])]
   const select = (side: 'from' | 'to') => <label className="field">{t(`trs.${side}`)}<select className="input" value={f[side]} onChange={(e) => setF({ ...f, [side]: e.target.value })}>
-    {places.map((p) => { const x = split(p); return <option key={p} value={p}>{name(x.kind as Kind, x.branch)}</option> })}</select></label>
+    {places.map((p) => { const x = split(p); return <option key={p} value={p}>{name(x.kind as Kind, x.branch, x.register)}</option> })}</select></label>
   const a = split(f.from), b = split(f.to), slip = f.to === 'bank' && f.slip
   return <Dialog open title={t('trs.move')} onClose={onClose} busy={s.busy}
-    onSubmit={() => s.save({ path: '/accounting/transfers', body: { legal_entity_id: branch.legal_entity, from_kind: a.kind, from_branch_id: a.branch, to_kind: b.kind, to_branch_id: b.branch,
+    onSubmit={() => s.save({ path: '/accounting/transfers', body: { legal_entity_id: branch.legal_entity, from_kind: a.kind, from_branch_id: a.branch, from_register: a.register, to_kind: b.kind, to_branch_id: b.branch, to_register: b.register,
       amount: f.amount, note: f.note, reference: slip || f.from === 'bank' ? f.reference : '', confirmed_on: slip ? f.on : null } })}>
     <div className="cap muted">{t('trs.help')}</div>
     <div className="two">{select('from')}{select('to')}</div>
@@ -66,9 +73,9 @@ export default function Treasury() {
   const { can } = useAuth()
   const { branch } = useBranch()
   const toast = useToast()
-  const name = usePlaceName()
   const entity = branch?.legal_entity
-  const q = useQuery({ enabled: !!entity, queryKey: ['treasury', entity], queryFn: () => api<{ places: Place[]; transfers: Transfer[] }>(`/accounting/treasury?legal_entity_id=${entity}`) })
+  const q = usePlaces(entity)
+  const name = usePlaceName(q.data?.places)
   const [moving, setMoving] = useState(false)
   const [ask, setAsk] = useState<{ x: Transfer; action: 'confirm' | 'cancel'; reference: string; on: string; reason: string } | null>(null)
   const act = useSave<Transfer>(REFRESH, () => { setAsk(null); toast(t('common.saved')) })
@@ -83,13 +90,13 @@ export default function Treasury() {
     </Head>
     <ErrorText error={q.error || (!ask && act.error)} />
     <div className="grid stats" style={{ marginBottom: 14 }}>
-      {q.data?.places.filter((p) => p.kind !== 'petty' || p.amount !== '0.000').map((p) => <Stat key={`${p.kind}:${p.branch}`} label={p.kind === 'bank' ? t('trs.bankBooks') : name(p.kind, p.branch)} value={formatKWD(p.amount, lang)} />)}
+      {q.data?.places.filter((p) => p.kind !== 'petty' || p.amount !== '0.000').map((p) => <Stat key={`${p.kind}:${p.branch}:${p.register}`} label={p.kind === 'bank' ? t('trs.bankBooks') : name(p.kind, p.branch, p.register)} value={formatKWD(p.amount, lang)} />)}
       {transit !== '0.000' && <Stat label={t('trs.transit')} value={formatKWD(transit, lang)} />}
     </div>
     <h2 style={{ margin: '18px 0 10px' }}>{t('trs.log')}</h2>
     <div className="tw"><table><thead><tr><th>{t('acc.date')}</th><th>{t('trs.from')}</th><th>{t('trs.to')}</th><th className="n">{t('inv.amount')}</th><th>{t('trs.by')}</th><th>{t('org.status')}</th><th /></tr></thead>
       <tbody>{rows.map((x) => <tr key={x.id}>
-        <td className="num">{x.moved_on}</td><td>{name(x.from_kind, x.from_branch)}</td><td>{name(x.to_kind, x.to_branch)}</td>
+        <td className="num">{x.moved_on}</td><td>{name(x.from_kind, x.from_branch, x.from_register)}</td><td>{name(x.to_kind, x.to_branch, x.to_register)}</td>
         <td className="n money">{formatKWD(x.amount, lang)}</td>
         <td>{x.created_by_name}{x.approved_by_name && <div className="cap muted">{t('trs.okBy')}: {x.approved_by_name}</div>}
           {(x.reference || x.note) && <div className="cap muted">{[x.reference, x.note].filter(Boolean).join(' · ')}</div>}
@@ -104,7 +111,7 @@ export default function Treasury() {
     <Dialog open={!!ask} title={ask ? t(ask.action === 'confirm' ? 'trs.confirm' : 'fin.cancelQ') : ''} onClose={() => setAsk(null)} busy={act.busy}
       onSubmit={() => act.save({ path: path(ask!.x, ask!.action), body: ask!.action === 'confirm' ? { confirmed_on: ask!.on, reference: ask!.reference } : { reason: ask!.reason } })}>
       {ask && <>
-        <div className="small"><b>{name(ask.x.from_kind, ask.x.from_branch)} {lang === 'ar' ? '←' : '→'} {name(ask.x.to_kind, ask.x.to_branch)} · {formatKWD(ask.x.amount, lang)}</b></div>
+        <div className="small"><b>{name(ask.x.from_kind, ask.x.from_branch, ask.x.from_register)} {lang === 'ar' ? '←' : '→'} {name(ask.x.to_kind, ask.x.to_branch, ask.x.to_register)} · {formatKWD(ask.x.amount, lang)}</b></div>
         {ask.action === 'confirm' ? <div className="two">
           <label className="field">{t('trs.slip')}<input className="input" dir="ltr" value={ask.reference} onChange={(e) => setAsk({ ...ask, reference: e.target.value })} required /></label>
           <label className="field">{t('trs.slipDate')}<input className="input" type="date" value={ask.on} onChange={(e) => setAsk({ ...ask, on: e.target.value })} required /></label></div>

@@ -52,7 +52,8 @@ class AppView(APIView):
         if auth.startswith("Customer "):
             data = otp.read_token(auth[9:].strip())
             if data and data.get("t") == tenant.id:
-                request.customer = Customer.objects.filter(id=data["c"], is_active=True).first()
+                c = Customer.objects.select_related("merged_into").filter(id=data["c"]).first()
+                request.customer = c.current if c and c.current.is_active else None
         if self.customer_required and request.customer is None:
             raise NotAuthenticated("Customer login required")
 

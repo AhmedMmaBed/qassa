@@ -67,9 +67,9 @@ class Command(BaseCommand):
             with tenant_context(t.id):
                 for code, (lat, lng) in spots.items():
                     Branch.objects.filter(code=code, latitude__isnull=True).update(latitude=lat, longitude=lng)
-                if Service.objects.exists():
-                    continue
                 btype = t.default_business_type
+                if Service.objects.exists() or btype not in menus:   # shops get no salon services
+                    continue
                 services = []
                 for i, (cat_ar, cat_en, items) in enumerate(menus[btype]):
                     cat = ServiceCategory.objects.create(name_ar=cat_ar, name_en=cat_en, business_type=btype, sort=i)

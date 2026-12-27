@@ -16,7 +16,7 @@ from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
 from apps.customers.models import Customer
-from apps.customers.services import otp
+from apps.customers.services import crm, otp
 from apps.customers.services.phone import normalize_phone
 from apps.loyalty.models import LoyaltyLedger, LoyaltyMembership, LoyaltyProgram
 from apps.loyalty.services import engine
@@ -179,7 +179,7 @@ def _resolve_customer(customer_id, phone, full_name):
     c = Customer.objects.filter(phone=ph).first()
     if c is None:
         c = Customer.objects.create(full_name=(full_name or "").strip() or ph, phone=ph)
-    return c
+    return c.current
 
 
 def _enroll(program, customer):
@@ -234,7 +234,7 @@ class PublicProgramView(PublicView):
     @extend_schema(responses=dict)
     def get(self, request, merchant_slug, program_slug):
         tenant, program = _resolve_public_program(request, merchant_slug, program_slug)
-        return Response({"merchant": tenant.name, "merchant_slug": tenant.slug, "program_slug": program.slug,
+        return Response({"merchant": tenant.name, "retail": tenant.default_business_type == "retail", "merchant_slug": tenant.slug, "program_slug": program.slug,
                          "kind": program.kind, "name_ar": program.name_ar, "name_en": program.name_en,
                          "branding": program.branding, "rules_public": _public_rules(program)})
 
@@ -301,13 +301,17 @@ class PublicJoinView(PublicView):
         with tenant_context(tenant.id):
             otp.check_code(v["phone"], v["code"])
             c = Customer.objects.filter(phone=v["phone"]).first()
+            c = c and c.current          # the phone of a duplicate opens the account it was joined to
             if c is not None and v.get("marketing_opt_in") and not c.marketing_opt_in:
                 c.marketing_opt_in = True
                 c.save(update_fields=["marketing_opt_in"])
+                crm.consent(c, "marketing", True, "customer")
             if c is None:
                 c = Customer.objects.create(full_name=v["full_name"].strip(), phone=v["phone"],
                                             email=v.get("email", ""), marketing_opt_in=bool(v.get("marketing_opt_in")))
-            m, _created = _enroll(program, c)
+                if c.marketing_opt_in:
+                    crm.consent(c, "marketing", True, "customer")
+            m, _created = _enroll(program, c.current)
             return Response({"token": m.token, "number": m.number, "program": program.name_ar,
                              "merchant": tenant.name}, status=status.HTTP_201_CREATED)
 
@@ -324,7 +328,7 @@ class PublicCardView(PublicView):
         with tenant_context(m.tenant_id):
             recent = [{"type": e.entry_type, "points": e.points_delta, "stamps": e.stamps_delta, "at": e.created_at}
                       for e in m.ledger.filter(entry_type__in=["earn", "redeem", "welcome_bonus", "birthday_bonus"]).order_by("-id")[:10]]
-        return Response({"merchant": m.tenant.name, "program": m.program.name_ar, "name_en": m.program.name_en,
+        return Response({"merchant": m.tenant.name, "retail": m.tenant.default_business_type == "retail", "program": m.program.name_ar, "name_en": m.program.name_en,
                          "rules_public": _public_rules(m.program), "kind": m.program.kind, "branding": m.program.branding,
                          "number": m.number, "status": m.status, "points_balance": m.points_balance,
                          "stamps_balance": m.stamps_balance, "tier": m.tier, "recent": recent})

@@ -18,7 +18,7 @@ def _inv_date(inv):
 
 
 def _base(line):
-    return money(line.unit_price * line.qty) if line.redeemed_package_id else line.line_total
+    return money(line.unit_price * line.qty) if line.redeemed_package_id else line.line_total - line.tax
 
 
 def accrue(inv, lines, user):

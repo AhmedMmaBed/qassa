@@ -237,7 +237,7 @@ def earn_for_invoice(invoice, *, user=None):
     the customer has no membership, so it can be called from checkout without ever blocking a sale.
 
     Returns the ledger entry, or None when nothing was awarded."""
-    from apps.loyalty.services.points import kept
+    from apps.loyalty.services.points import kept, may_earn
     if not rewards_enabled(invoice.tenant_id) or invoice.customer_id is None:
         return None
     try:
@@ -245,10 +245,10 @@ def earn_for_invoice(invoice, *, user=None):
             program = active_points_program(invoice.tenant_id)
             if program is None:
                 return None
-            m = membership_for(program, invoice.customer_id)
+            m = membership_for(program, invoice.customer.current.id)
             if m is None:
                 return None
-            points = points_for_amount(program, kept(invoice))
+            points = points_for_amount(program, kept(invoice) * may_earn(invoice))
             if points <= 0:
                 return None
             return earn(m, points=points, entry_type=LoyaltyLedger.Type.EARN, invoice=invoice,

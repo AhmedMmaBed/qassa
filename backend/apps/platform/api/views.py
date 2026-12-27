@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.core.services.infra import idempotent
 from apps.tenancy.api.base import IsPlatformStaff
 from apps.platform.models import Plan, TenantDomain
+from apps.platform.services import billing
 from apps.tenancy.models import Branch, BusinessType, Tenant
 from apps.platform.services.onboarding import BranchSpec, OnboardingSpec, onboard_tenant
 
@@ -14,7 +15,14 @@ class BranchIn(serializers.Serializer):
     name_ar = serializers.CharField(max_length=120)
     name_en = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     code = serializers.SlugField(max_length=20)
-    business_type = serializers.ChoiceField(choices=BusinessType.choices)
+    business_type = serializers.ChoiceField(choices=BusinessType.choices, required=False, default="kids")   # ignored when an activity is given
+    activity = serializers.SlugField(required=False, allow_blank=True, default="")
+
+
+class OwnMethodIn(serializers.Serializer):
+    name_ar = serializers.CharField(max_length=40)
+    name_en = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    needs_reference = serializers.BooleanField(default=False)
 
 
 class TenantIn(serializers.Serializer):
@@ -25,11 +33,22 @@ class TenantIn(serializers.Serializer):
     legal_name_ar = serializers.CharField(max_length=200)
     legal_name_en = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     commercial_registration = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
-    business_type = serializers.ChoiceField(choices=BusinessType.choices)
+    business_type = serializers.ChoiceField(choices=BusinessType.choices, required=False, default="kids")
+    activity = serializers.SlugField(required=False, allow_blank=True, default="")
+    features = serializers.ListField(child=serializers.SlugField(), required=False, allow_null=True, default=None)
+    payment_methods = OwnMethodIn(many=True, required=False, default=list)
+    base_currency = serializers.ChoiceField(choices=["KWD", "BHD", "OMR", "JOD"], default="KWD")   # the money engine works in 3 decimals
+    fiscal_year_start_month = serializers.IntegerField(min_value=1, max_value=12, default=1)
     branches = BranchIn(many=True, required=False, default=list)
     plan_code = serializers.SlugField(default="basic")
     subdomain = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
     custom_domain = serializers.CharField(max_length=253, required=False, allow_blank=True, default="")
+
+
+    def validate(self, v):
+        if v["business_type"] == BusinessType.RETAIL and not v["activity"]:
+            raise serializers.ValidationError({"activity": "required for retail"})
+        return v
 
 
 class TenantCreateView(APIView):
@@ -77,7 +96,7 @@ class OwnerInviteView(APIView):
 class PlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Plan
-        fields = ["id", "code", "name_ar", "name_en", "monthly_price", "max_branches", "max_staff", "custom_domain",
+        fields = ["id", "code", "business", "name_ar", "name_en", "monthly_price", "yearly_months", "branch_price", "register_price", "pda_price", "max_branches", "max_staff", "custom_domain",
                   "is_active", "sort", "highlight", "features_ar", "features_en"]
 
 
@@ -141,11 +160,9 @@ class TenantAdminView(APIView):
                 plan = Plan.objects.filter(code=v["plan_code"], is_active=True).first()
                 if plan is None:
                     raise DomainError(code="plan_unknown")
-                active = Branch.unscoped.filter(tenant_id=tenant.id, is_active=True).count()
-                if active > plan.max_branches:
-                    raise DomainError(code="plan_limit_branches", details={"limit": plan.max_branches, "plan": plan.code})
-                tenant.subscription.plan = plan
-                tenant.subscription.save(update_fields=["plan", "updated_at"])
+                if plan.id != tenant.subscription.plan_id:
+                    billing.change(tenant, user=request.user, reason=v["reason"], plan=plan)
+                    tenant.subscription.refresh_from_db()
             if "status" in v:
                 tenant.status = v["status"]
                 tenant.save(update_fields=["status"])
@@ -171,6 +188,16 @@ class PlansView(APIView):
     def get(self, request):
         return Response(PlanSerializer(Plan.objects.filter(is_active=True).order_by("sort"), many=True).data)
 
+    @extend_schema(request=PlanSerializer, responses={201: PlanSerializer})
+    def post(self, request):
+        """A new plan starts hidden: it is priced, given its features, and only then shown."""
+        from apps.audit.services.log import record as audit
+        s = PlanSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        plan = s.save(is_active=False, highlight=False)
+        audit("platform.plan.added", actor=request.user, obj=plan, data={"code": plan.code, "price": str(plan.monthly_price)})
+        return Response(PlanSerializer(plan).data, status=status.HTTP_201_CREATED)
+
 
 class PlanDetailView(APIView):
     permission_classes = [IsPlatformStaff]
@@ -184,7 +211,7 @@ class PlanDetailView(APIView):
         s = PlanSerializer(plan, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         if s.validated_data.get("highlight"):
-            Plan.objects.exclude(id=plan.id).update(highlight=False)   # one "most popular" plan
+            Plan.objects.filter(business=plan.business).exclude(id=plan.id).update(highlight=False)   # one "most popular" plan for each kind of business
         s.save()
         audit("platform.plan.changed", actor=request.user, obj=plan, data={k: str(v) for k, v in s.validated_data.items()})
         return Response(s.data)

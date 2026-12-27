@@ -20,10 +20,11 @@ server {
   listen 80;
   server_name ${PLATFORM_HOST};
   root /usr/share/nginx/html/admin;
+  sendfile off;   # with it on, a cached live piece over 4 KB breaks the page for a client that did not ask for gzip
   client_max_body_size 10m;
   error_page 404 /404.html;
   location = /404.html { internal; root /usr/share/nginx/html/site; ssi on; add_header Cache-Control "no-cache" always; }
-  location ~ ^/(api|admin|static)/ { include /etc/nginx/conf.d/proxy.inc; }
+  location ~ ^/(api|admin|static)/ { include /etc/nginx/proxy.inc; }
   # policy pages the app stores link to: plain files, no app needed
   location = /privacy { default_type text/html; alias /usr/share/nginx/html/admin/legal/privacy.html; add_header Cache-Control "no-cache"; }
   location = /delete-account { default_type text/html; alias /usr/share/nginx/html/admin/legal/delete-account.html; add_header Cache-Control "no-cache"; }
@@ -48,7 +49,7 @@ server {
 
   # back-office screens: the first part of every route in frontend/src/App.tsx (a test compares the two). Never indexed.
   # X-Qassa-Shell tells the service worker that this page may be saved as the offline app.
-  location ~ ^/(login|set-password|rate|pay|dashboard|home|company|pos|offline-receipts|bookings|invoices|installments|cash|treasury|org|services|staff|customers|inventory|marketing|loyalty|feedback|online-payments|commissions|users|support|reports|settings|whatsapp|subscription|accounting|platform)(/|$) {
+  location ~ ^/(login|set-password|rate|pay|dashboard|home|company|pos|offline-receipts|bookings|invoices|installments|cash|treasury|org|services|staff|customers|inventory|marketing|loyalty|feedback|online-payments|commissions|users|support|reports|settings|whatsapp|subscription|accounting|platform|display|quotations|products|devices|labels|stock|purchasing|supplier-accounts|imports|promotions|gift-cards|features|insights)(/|$) {
     add_header Cache-Control "no-cache"; add_header X-Robots-Tag "noindex"; add_header X-Qassa-Shell "1";
     try_files /index.html =404;
   }
@@ -65,7 +66,7 @@ server {
   location /_site/ {
     internal;
     rewrite ^/_site/(.+)$ /api/v1/public/site/$1 break;
-    include /etc/nginx/conf.d/proxy.inc;
+    include /etc/nginx/proxy.inc;
     proxy_method GET; proxy_pass_request_body off; proxy_set_header Content-Length ""; proxy_set_header Cookie ""; proxy_set_header Accept-Encoding "";
     proxy_cache site; proxy_cache_key $uri; proxy_cache_valid 200 1m; proxy_cache_lock on;
     proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
@@ -88,7 +89,7 @@ server {
   listen 80 default_server;
   root /usr/share/nginx/html/pwa;
   client_max_body_size 10m;
-  location /api/ { include /etc/nginx/conf.d/proxy.inc; }
+  location /api/ { include /etc/nginx/proxy.inc; }
   # policy pages the app stores link to: plain files, no app needed
   location = /privacy { default_type text/html; alias /usr/share/nginx/html/admin/legal/privacy.html; add_header Cache-Control "no-cache"; }
   location = /delete-account { default_type text/html; alias /usr/share/nginx/html/admin/legal/delete-account.html; add_header Cache-Control "no-cache"; }
@@ -98,7 +99,7 @@ server {
   location ^~ /dashboard { root /usr/share/nginx/html/admin; add_header Cache-Control "no-cache"; add_header X-Robots-Tag "noindex"; add_header X-Qassa-Shell "1"; try_files /index.html =404; }
 
   # install name/colour per company
-  location = /manifest.json { rewrite ^ /api/v1/public/manifest break; include /etc/nginx/conf.d/proxy.inc; }
+  location = /manifest.json { rewrite ^ /api/v1/public/manifest break; include /etc/nginx/proxy.inc; }
   # hashed/static bundle files can be cached; index.html and the service worker must stay fresh
   location ~* \.(js|ttf|png|json|wasm)$ { add_header Cache-Control "public, max-age=3600"; try_files $uri =404; }
   location / { add_header Cache-Control "no-cache"; try_files $uri /index.html; }

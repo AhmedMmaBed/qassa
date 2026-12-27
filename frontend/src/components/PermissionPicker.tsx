@@ -5,7 +5,7 @@ const GROUPS: [string, string[]][] = [
   ['g_sales', ['pos.sell', 'pos.invoices.view', 'pos.discount.line', 'pos.discount.override', 'pos.credit_sale', 'pos.return', 'cash.session.open', 'cash.variance.approve']],
   ['g_booking', ['booking.view', 'booking.manage', 'customers.view', 'customers.manage']],
   ['g_catalog', ['catalog.view', 'catalog.manage', 'catalog.price.change', 'staff.view', 'staff.manage']],
-  ['g_stock', ['inventory.view', 'inventory.purchase', 'inventory.adjust', 'marketing.manage']],
+  ['g_stock', ['inventory.view', 'inventory.purchase', 'inventory.order', 'inventory.order.approve', 'inventory.adjust', 'inventory.transfer', 'inventory.transfer.approve', 'inventory.count', 'inventory.count.approve', 'marketing.manage']],
   ['g_money', ['report.view.cost_profit', 'commission.view.all', 'commission.pay', 'data.export']],
   ['g_acc', ['accounting.view', 'accounting.journal.post', 'accounting.journal.reverse', 'accounting.period.close', 'accounting.setup', 'reporting.statements.approve', 'qayd.export', 'qayd.submission.record']],
 ]

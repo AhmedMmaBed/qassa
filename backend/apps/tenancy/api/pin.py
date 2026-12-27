@@ -116,6 +116,34 @@ class PinLoginIn(serializers.Serializer):
     pin = serializers.RegexField(r"^\d{4,6}$")
 
 
+def verify_pin(d, membership_id, pin, ip):
+    """(membership, None) when the PIN is right, else (None, the refusal). Every place that takes a PIN goes through here."""
+    if _device_failures(d.id) >= DEVICE_MAX_PER_HOUR:
+        return None, _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
+    if not any(x.id == membership_id for x in _eligible(d)):
+        return None, _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
+    from django.db import transaction
+    now = timezone.now()
+    with transaction.atomic():   # the row lock makes parallel guesses count one by one
+        m = Membership.objects.select_for_update().select_related("user").get(id=membership_id)
+        if m.pin_locked_until and m.pin_locked_until > now:
+            return None, _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
+        if not m.pin_hash or not check_password(pin, m.pin_hash):
+            m.pin_failures += 1
+            if m.pin_failures >= CLEAR_AFTER:            # too many: the member chooses a new PIN after a password sign-in
+                m.pin_hash, m.pin_failures, m.pin_locked_until = "", 0, None
+            elif m.pin_failures % MAX_FAILURES == 0:     # 5 → 5 min, 10 → 20 min
+                m.pin_locked_until = now + LOCK * (4 ** (m.pin_failures // MAX_FAILURES - 1))
+            m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])
+            _device_failures(d.id, add=True)
+            audit("auth.pin_failed", tenant_id=d.tenant_id, data={"membership": m.id, "device": d.id, "failures": m.pin_failures},
+                  ip=ip)
+            return None, _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
+        m.pin_failures, m.pin_locked_until = 0, None
+        m.save(update_fields=["pin_failures", "pin_locked_until"])
+    return m, None
+
+
 class PinLoginView(APIView):
     permission_classes = [AllowAny]
     throttle_scope = "login"
@@ -129,29 +157,9 @@ class PinLoginView(APIView):
             return _err("device_not_registered", status.HTTP_401_UNAUTHORIZED)
         s = PinLoginIn(data=request.data)
         s.is_valid(raise_exception=True)
-        if _device_failures(d.id) >= DEVICE_MAX_PER_HOUR:
-            return _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
-        if not any(x.id == s.validated_data["membership_id"] for x in _eligible(d)):
-            return _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
-        from django.db import transaction
-        now = timezone.now()
-        with transaction.atomic():   # the row lock makes parallel guesses count one by one
-            m = Membership.objects.select_for_update().select_related("user").get(id=s.validated_data["membership_id"])
-            if m.pin_locked_until and m.pin_locked_until > now:
-                return _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
-            if not m.pin_hash or not check_password(s.validated_data["pin"], m.pin_hash):
-                m.pin_failures += 1
-                if m.pin_failures >= CLEAR_AFTER:            # too many: the member chooses a new PIN after a password sign-in
-                    m.pin_hash, m.pin_failures, m.pin_locked_until = "", 0, None
-                elif m.pin_failures % MAX_FAILURES == 0:     # 5 → 5 min, 10 → 20 min
-                    m.pin_locked_until = now + LOCK * (4 ** (m.pin_failures // MAX_FAILURES - 1))
-                m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])
-                _device_failures(d.id, add=True)
-                audit("auth.pin_failed", tenant_id=d.tenant_id, data={"membership": m.id, "device": d.id, "failures": m.pin_failures},
-                      ip=request.META.get("REMOTE_ADDR"))
-                return _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
-            m.pin_failures, m.pin_locked_until = 0, None
-            m.save(update_fields=["pin_failures", "pin_locked_until"])
+        m, refused = verify_pin(d, s.validated_data["membership_id"], s.validated_data["pin"], request.META.get("REMOTE_ADDR"))
+        if refused:
+            return refused
         login(request, m.user, backend="django.contrib.auth.backends.ModelBackend")
         # this session may only be used in this salon, at this branch (see TenantAPIView / IsPlatformStaff)
         request.session["pin_scope"] = {"tenant": d.tenant_id, "branch": d.branch_id}

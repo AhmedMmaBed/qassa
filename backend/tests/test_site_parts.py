@@ -4,6 +4,8 @@ import json
 from rest_framework.test import APIClient
 
 from apps.platform.models import Plan, PlatformSettings
+from apps.platform.services import shop_plans
+from tests.conftest import ensure_catalogue
 
 URL = "/api/v1/public/site"
 
@@ -39,6 +41,21 @@ def test_prices_follow_the_plans(db):
     assert get("en/from") == "17.250 KWD"
     Plan.objects.filter(id=chains.id).update(is_active=False)
     assert "Chains" not in get("en/prices")
+
+
+def test_shop_plans_are_shown_beside_the_salons_own(db):
+    ensure_catalogue()
+    _plans()
+    alone = get("en/prices")
+    assert shop_plans.add(show=False) == ["shop-basic", "shop-pro", "shop-chains"]
+    assert get("en/prices") == alone and "For salons" not in alone         # hidden plans change nothing
+    Plan.objects.update(is_active=True)
+    en = get("en/prices")
+    shops, salons = en[en.index("For shops"):en.index("For salons")], en[en.index("For salons"):]
+    assert all(x in shops for x in ("Shop Basic", "29.000 KWD", "1 branch · 3 users · 1 till<", "3 branches · 10 users · 9 tills", "10 branches · Unlimited users · Unlimited tills"))
+    assert "Shop" not in salons and "One dashboard" in salons and "One dashboard" not in shops and "till" not in salons
+    assert "Everything in Shop Basic" not in shops[shops.index("<table>"):]
+    assert 'value="shop-pro"' in get("ar/plan-options") and len(json.loads("{" + get("en/offers").lstrip(",") + "}")["offers"]) == 5
 
 
 def test_no_plans_gives_empty_pieces(db):

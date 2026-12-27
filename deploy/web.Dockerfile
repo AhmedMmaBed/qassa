@@ -20,7 +20,7 @@ COPY --from=react /src/site-dist /usr/share/nginx/html/site
 COPY --from=react /src/dist-blog /usr/share/nginx/html/blog-site
 # Flutter PWA is prebuilt (deploy/build-pwa.sh): the host is ARM with a slow link.
 COPY deploy/pwa /usr/share/nginx/html/pwa
-COPY deploy/proxy.inc /etc/nginx/conf.d/proxy.inc
+COPY deploy/proxy.inc /etc/nginx/proxy.inc
 # nginx's entrypoint renders templates with envsubst (PLATFORM_HOST) into conf.d/default.conf
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 RUN rm -f /etc/nginx/conf.d/default.conf

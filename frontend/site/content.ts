@@ -1,11 +1,12 @@
 import type { Lang, Slug } from './config'
+import { clothing, electronics, grocery, retail } from './shops'
 
 /** Landing page copy. Every statement here must be something the product does today: the code that backs each one is
  *  listed in docs/website/SEO.md. Do not add ratings, customer counts or promises. */
 export type Card = { icon: string; t: string; d: string }
 export type Section = { h: string; p?: string; cards?: Card[]; steps?: string[]; table?: { head: string[]; rows: string[][]; note?: string } }
 export type Page = {
-  biz: 'kids' | 'men' | 'women' | ''   // colour theme, and the type preselected in the form
+  biz: 'kids' | 'men' | 'women' | 'retail' | ''   // colour theme, and the type preselected in the form
   title: string; description: string; name: string; teaser: string
   h1: string; sub: string
   mock: { title: string; big: string; rows: [string, string][] }
@@ -325,24 +326,25 @@ const commissions: Record<Lang, Page> = {
 }
 
 export const PAGES: Record<Slug, Record<Lang, Page>> = {
+  'retail-pos': retail, 'grocery-pos': grocery, 'clothing-store-pos': clothing, 'electronics-store-pos': electronics,
   'barber-pos': barber, 'ladies-salon-pos': ladies, 'kids-salon-pos': kids, 'salon-booking': booking, 'salon-commissions': commissions,
 }
 
 export const HOME: Record<Lang, { title: string; description: string; faq: [string, string][] }> = {
-  ar: { title: 'قصّة POS | نظام كاشير وحجوزات للصالونات في الكويت', description: 'نظام صالونات في الكويت يجمع الكاشير والحجوزات والطابور والولاء والمخزون والعمولات والحسابات، لصالونات الأطفال والرجال والنساء، بالعربية والإنجليزية.', faq: [
-    ['ما هو قصّة POS؟', 'قصّة POS نظام لإدارة الصالونات في الكويت. يجمع الكاشير والحجوزات والطابور والباقات والنقاط والمخزون والعمولات والحسابات، ويناسب صالونات الأطفال والرجال والنساء، بالعربية والإنجليزية.'],
+  ar: { title: 'قصّة POS | نظام كاشير للمحلات والصالونات في الكويت', description: 'نظام كاشير في الكويت للمحلات والصالونات: بيع بالباركود، ومخزون ومشتريات، وحجوزات وطابور، وولاء وعروض وعمولات وحسابات، بالعربية والإنجليزية.', faq: [
+    ['ما هو قصّة POS؟', 'قصّة POS نظام لإدارة المحلات والصالونات في الكويت. للمحلات كاشير بالباركود ومخزون ومشتريات وعروض، وللصالونات حجوزات وطابور وباقات وعمولات، ومعهما حسابات وتقارير، بالعربية والإنجليزية.'],
     ['كم سعر الاشتراك؟', 'تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا دون بطاقة. تختلف الباقات في عدد الفروع والموظفين والمميزات.']] },
-  en: { title: 'Qassa POS | Salon POS and Booking System in Kuwait', description: 'Salon software for Kuwait: POS, bookings, queue, loyalty, stock, commissions and accounting for kids’, men’s and women’s salons, in Arabic and English.', faq: [
-    ['What is Qassa POS?', 'Qassa POS is salon management software for Kuwait. It brings together the till, bookings, queue, packages, points, stock, commissions and accounting for kids’, men’s and women’s salons, in Arabic and English.'],
+  en: { title: 'Qassa POS | POS for Shops and Salons in Kuwait', description: 'POS for shops and salons in Kuwait: barcode checkout, stock and purchases, bookings and queue, loyalty, offers, commissions and accounting, in Arabic and English.', faq: [
+    ['What is Qassa POS?', 'Qassa POS is software for running shops and salons in Kuwait. Shops get a barcode till, stock, purchases and offers; salons get bookings, a queue, packages and commissions. Both get accounting and reports, in Arabic and English.'],
     ['How much does it cost?', 'Plans start from {from} a month, and the first {trial} days are free with no card. Plans differ in branches, staff and features.']] },
 }
 
 /** Strings the pages need that the app's own translation files don't have. */
 export const UI = {
-  ar: { other: 'English', otherShort: 'EN', solutions: 'حلول لكل صالون', solutionsSub: 'اقرأ ما يناسب نشاطك بالتفصيل', more: 'التفاصيل', home: 'الرئيسية', faq: 'أسئلة شائعة', blog: 'المدونة', example: 'مثال',
+  ar: { other: 'English', otherShort: 'EN', solutions: 'حلول لكل نشاط', shops: 'للمحلات', salons: 'للصالونات', solutionsSub: 'اقرأ ما يناسب نشاطك بالتفصيل', more: 'التفاصيل', home: 'الرئيسية', faq: 'أسئلة شائعة', blog: 'المدونة', example: 'مثال',
     privacy: 'سياسة الخصوصية', del: 'حذف الحساب', skip: 'انتقل إلى المحتوى', related: 'اقرأ أيضًا', from: 'تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا.', allPrices: 'قارن الباقات', pricesDown: 'تعذّر عرض الأسعار الآن. اترك بياناتك وسنرسلها لك.',
     nfTitle: 'الصفحة غير موجودة', nfSub: 'قد يكون الرابط قديمًا أو فيه خطأ.' },
-  en: { other: 'العربية', otherShort: 'ع', solutions: 'For your kind of salon', solutionsSub: 'Read the details that fit your business', more: 'Details', home: 'Home', faq: 'Common questions', blog: 'Blog', example: 'Example',
+  en: { other: 'العربية', otherShort: 'ع', solutions: 'For your kind of business', shops: 'For shops', salons: 'For salons', solutionsSub: 'Read the details that fit your business', more: 'Details', home: 'Home', faq: 'Common questions', blog: 'Blog', example: 'Example',
     privacy: 'Privacy policy', del: 'Delete account', skip: 'Skip to content', related: 'Read next', from: 'Plans start from {from} a month, and the first {trial} days are free.', allPrices: 'Compare plans', pricesDown: 'Prices can’t be shown right now. Leave your details and we’ll send them.',
     nfTitle: 'Page not found', nfSub: 'The link may be old or mistyped.' },
 }
