@@ -79,3 +79,12 @@ def client_for(user, tenant=None):
     if tenant is not None:
         c.credentials(HTTP_X_TENANT=str(tenant.id))
     return c
+
+
+def draft_rules():
+    """The platform's drafted rules, as the migrations put them in: a test that empties the tables may have run before."""
+    from importlib import import_module
+
+    from django.apps import apps
+    for name in ("0007_cash_rules_draft", "0009_goods_rules_draft"):
+        import_module(f"apps.features.migrations.{name}").draft(apps, None)

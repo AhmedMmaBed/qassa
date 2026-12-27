@@ -120,11 +120,12 @@ def cash_differences(branch):
     return [x for x in check_books(branch.legal_entity) if x["check"].startswith("CASH")]
 
 
-def move(c, branch, frm, to, amount, **kw):
+def move(c, branch, frm, to, amount, HTTP_X_REGISTER=None, **kw):
     """frm and to: a register's id, 0 for the branch's single drawer, or another place."""
     side = lambda s, x: {f"{s}_kind": "drawer" if isinstance(x, int) else x, f"{s}_branch_id": None if x in ("bank", "owner") and x != 0 else branch.id,   # noqa: E731
                          f"{s}_register": x if isinstance(x, int) else None}
-    return c.post(API + "accounting/transfers", {"legal_entity_id": branch.legal_entity_id, "amount": amount, **side("from", frm), **side("to", to), **kw})
+    return c.post(API + "accounting/transfers", {"legal_entity_id": branch.legal_entity_id, "amount": amount, **side("from", frm), **side("to", to), **kw},
+                  **({"HTTP_X_REGISTER": HTTP_X_REGISTER} if HTTP_X_REGISTER else {}))
 
 
 def test_cash_moves_and_z_number(shop):
@@ -275,12 +276,22 @@ def test_cashier_cannot_change_a_price_alone_but_a_manager_can_approve_by_pin(sh
     head = {"HTTP_X_DEVICE": f"{d.id}.{d.secret}"}
     boss = c.get(API + "pos/approvals", **head).json()
     assert [x["id"] for x in boss] == [member(t, owner).id]
-    assert code(c.post(API + "pos/approvals", {"membership_id": boss[0]["id"], "pin": "4821"})) == "device_not_registered"
-    assert code(c.post(API + "pos/approvals", {"membership_id": boss[0]["id"], "pin": "0000"}, **head)) == "invalid_credentials"
-    token = c.post(API + "pos/approvals", {"membership_id": boss[0]["id"], "pin": "4821"}, **head).json()["approval"]
+    ask = {"membership_id": boss[0]["id"], "pin": "4821", "cart": cart}
+    assert code(c.post(API + "pos/approvals", ask)) == "device_not_registered"
+    assert code(c.post(API + "pos/approvals", {**ask, "pin": "0000"}, **head)) == "invalid_credentials"
+    given = c.post(API + "pos/approvals", ask, **head).json()
+    token = given["approval"]
+    assert given["total"] == "1.500"
+    # for this cart only: another quantity, price, discount or customer, or a quotation, needs its own
+    line = cart["lines"][0]
+    other = Customer.objects.create(full_name="x", phone="55512345")
+    for changed in ({"lines": [{**line, "qty": "4"}]}, {"lines": [{**line, "override_price": "0.001"}]}, {"lines": [{**line, "discount": "1"}]},
+                    {"lines": [line, line]}, {"customer_id": other.id}, {"coupon_code": "ABC"}):
+        assert code(c.post(API + "pos/checkout", {**cart, **changed, "approval": token}, format="json")) == "approval_other_cart", changed
+    assert code(c.post(API + "pos/quotations", {**cart, "approval": token}, format="json")) == "approval_other_cart"
     # a sale that fails gives the approval back
-    short = {**cart, "approval": token, "lines": [{**cart["lines"][0], "qty": "99"}]}
-    assert code(c.post(API + "pos/checkout", short, format="json")) == "stock_insufficient"
+    unpaid = {**cart, "approval": token, "payments": [{"method": "knet", "amount": "1.5"}]}
+    assert code(c.post(API + "pos/checkout", unpaid, format="json")) == "payment_reference_required"
     r = c.post(API + "pos/checkout", {**cart, "approval": token}, format="json")
     assert r.status_code == 201, r.content
     inv = Invoice.objects.get(id=r.json()["id"])
@@ -288,15 +299,83 @@ def test_cashier_cannot_change_a_price_alone_but_a_manager_can_approve_by_pin(sh
     assert inv.lines.get().price_rule == {"rule": "override", "normal": "2.000"}
     assert code(c.post(API + "pos/checkout", {**cart, "approval": token}, format="json")) == "approval_expired"      # once only
     assert code(c.post(API + "pos/checkout", {**cart, "approval": "junk"}, format="json")) == "approval_expired"
-    assert AuditLog.objects.filter(action="pos.approved").count() == 1
+    said = AuditLog.objects.get(action="pos.approved").data
+    assert (said["total"], said["cashier"], said["prices"]) == ("1.500", u.id, [{"product": p.id, "price": "1.500"}])
+
+
+def test_an_approval_is_for_the_total_the_manager_saw(shop):
+    from apps.pos.services import approval
+    t, owner, branch = shop
+    p = product(owner, price="2.000", qty=9, branch=branch)
+    q = product(owner, "other", price="3.000", qty=9, branch=branch)
+    sales.open_session(branch, "0", owner)
+    u = cashier(t, branch)
+    u = getattr(u, "user", u)
+    c = client_for(u, t)
+    cart = body(branch, [{"product_id": p.id, "qty": "1", "override_price": "1.500"}, {"product_id": q.id, "qty": "1"}], "14.5")
+    from apps.pos.api.views import CheckoutIn
+    s = CheckoutIn(data=cart)
+    s.is_valid(raise_exception=True)
+
+    def note(kind):
+        return approval.issue(member(t, owner), branch_id=branch.id, cashier_id=u.id, cart=s.validated_data, kind=kind, total="4.500")
+    tok = note("sale")
+    type(q).objects.filter(id=q.id).update(sale_price="13.000")
+    assert code(c.post(API + "pos/checkout", {**cart, "expected_total": "14.500", "approval": tok}, format="json")) == "price_changed"
+    type(q).objects.filter(id=q.id).update(sale_price="3.000")
+    r = c.post(API + "pos/quotations", {**cart, "payments": [], "approval": note("quotation")}, format="json")
+    assert r.status_code == 201 and r.json()["total"] == "4.500", r.content
+    cart["payments"][0]["amount"] = "4.5"
+    assert c.post(API + "pos/checkout", {**cart, "approval": tok}, format="json").status_code == 201
+
+
+def test_a_cashier_moves_only_their_own_drawer_alone(shop):
+    from apps.tenancy.models import SalonSettings
+    t, owner, branch = shop
+    SalonSettings.objects.update_or_create(tenant=t, defaults={"transfer_limit": "20"})
+    a, b = (Register.objects.create(branch=branch, name=n).id for n in ("A", "B"))
+    u = cashier(t, branch)
+    u = getattr(u, "user", u)
+    c, boss = client_for(u, t), client_for(owner, t)
+    for who, reg in ((c, a), (boss, b)):
+        assert who.post(API + "pos/sessions", {"branch_id": branch.id, "opening_float": "0"}, HTTP_X_REGISTER=str(reg)).status_code == 201
+    assert move(boss, branch, "owner", a, "15").json()["status"] == "done" == move(boss, branch, "owner", b, "15").json()["status"]
+    held = lambda: (treasury.drawer_holds(branch.id, a), treasury.drawer_holds(branch.id, b))   # noqa: E731
+    for frm, to in ((a, b), (b, a), (b, "safe"), ("safe", b)):
+        if frm == "safe":
+            move(boss, branch, "owner", "safe", "5")
+        r = move(c, branch, frm, to, "5", HTTP_X_REGISTER=str(b))
+        assert r.status_code == 201 and r.json()["status"] == "pending", (frm, to, r.content)
+        assert held() == (D("15"), D("15"))
+        boss.post(API + f"accounting/transfers/{r.json()['id']}/cancel", {"reason": "test"})
+    assert move(c, branch, a, "safe", "5").json()["status"] == "done" and held() == (D("10"), D("15"))      # their own, within the limit
+    assert move(boss, branch, a, b, "5").json()["status"] == "done"                                      # who may approve is not held back
+
+
+def test_gift_card_numbers_cannot_be_guessed_by_paying(shop):
+    from django.core.cache import cache
+    t, owner, branch = shop
+    TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code="gift_cards"), defaults={"enabled": True})
+    p = product(owner, price="2.000", qty=5, branch=branch)
+    sales.open_session(branch, "0", owner)
+    cache.clear()
+    c = client_for(owner, t)
+
+    def pay(n):
+        return c.post(API + "pos/checkout", {**body(branch, [{"product_id": p.id}]), "payments": [{"method": "gift", "amount": "2", "reference": f"99990000{n:04d}"}]})
+    assert {code(pay(n)) for n in range(10)} == {"gift_card_unknown"}
+    assert {c.post(API + "gift-cards/check", {"code": f"88880000{n:04d}"}).status_code for n in range(5)} == {422}     # the same count
+    assert pay(99).status_code == 429
+    cache.clear()
 
 
 def test_approval_is_for_one_cashier_and_branch(shop):
     from apps.pos.services import approval
     t, owner, branch = shop
     m = member(t, owner)
-    tok = approval.issue(m, branch_id=branch.id, cashier_id=owner.id)
-    ok = dict(permission="pos.discount.override", tenant_id=t.id, branch_id=branch.id, cashier_id=owner.id)
+    cart = {"branch_id": branch.id, "lines": [{"product_id": 1, "qty": D("2.000"), "discount": "0"}]}
+    tok = approval.issue(m, branch_id=branch.id, cashier_id=owner.id, cart=cart, kind="sale", total="2.000")
+    ok = dict(cart={"branch_id": branch.id, "lines": [{"product_id": 1, "qty": "2", "discount": D("0.000")}]}, kind="sale", permission="pos.discount.override", tenant_id=t.id, branch_id=branch.id, cashier_id=owner.id)
     assert approval.read(tok, **ok)[0] == m
     for wrong in ({"cashier_id": owner.id + 1}, {"branch_id": branch.id + 1}, {"tenant_id": t.id + 1}, {"permission": "accounting.journal.post"}):
         with pytest.raises(DomainError):

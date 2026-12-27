@@ -111,8 +111,8 @@ export function PiecesDialog({ line, branch, need, onSave, onClose }: { line: { 
 }
 
 /** A manager types their PIN here; the cashier stays signed in. Works only on a registered till. */
-export function ApprovalDialog({ onApproved, onClose }: { onApproved: (token: string, by: string) => void; onClose: () => void }) {
-  const { t } = useTranslation()
+export function ApprovalDialog({ cart, kind, total, onApproved, onClose }: { cart: object; kind: 'sale' | 'quotation'; total?: string; onApproved: (token: string, by: string, total: string) => void; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { device } = useOffline()
   const headers: Record<string, string> = device ? { 'X-Device': `${device.id}.${device.secret}` } : {}
   const q = useQuery({ queryKey: ['approvers', device?.id], enabled: !!device, retry: false, queryFn: () => api<{ id: number; name: string }[]>('/pos/approvals', { headers }) })
@@ -123,7 +123,7 @@ export function ApprovalDialog({ onApproved, onClose }: { onApproved: (token: st
   const id = who ?? q.data?.[0]?.id
   const go = async () => {
     setBusy(true); setErr(null)
-    try { const r = await api<{ approval: string; by: string }>('/pos/approvals', { method: 'POST', headers, body: { membership_id: id, pin } }); onApproved(r.approval, r.by) }
+    try { const r = await api<{ approval: string; by: string; total: string }>('/pos/approvals', { method: 'POST', headers, body: { membership_id: id, pin, cart, kind } }); onApproved(r.approval, r.by, r.total) }
     catch (e) { setErr(e); setPin('') } finally { setBusy(false) }
   }
   const ready = !!device && !!q.data?.length
@@ -132,6 +132,7 @@ export function ApprovalDialog({ onApproved, onClose }: { onApproved: (token: st
     {q.data?.length === 0 && <div className="notice">{t('till.approvalNobody')}</div>}
     <ErrorText error={q.error} />
     {ready && <><p className="small muted">{t('till.approvalHelp')}</p>
+      {total && <div className="tot big"><span>{t('pos.total')}</span><span className="money">{formatKWD(total, i18n.language as 'ar' | 'en')}</span></div>}
       <label className="field">{t('till.manager')}<select className="input" value={id} onChange={(e) => setWho(Number(e.target.value))}>{q.data!.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
       <label className="field">{t('till.pin')}<input className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="off" autoFocus maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
       <ErrorText error={err} /></>}

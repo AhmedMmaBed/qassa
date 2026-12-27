@@ -18,6 +18,7 @@ from apps.loyalty.models import Coupon, LoyaltySettings, PointsEntry
 from apps.pos.models import Invoice
 from apps.pos.services import sales
 from apps.tenancy.models import Membership
+from tests.conftest import draft_rules
 from tests.test_features import code
 from tests.test_retail_products import API, shop  # noqa: F401
 from tests.test_retail_stock import client_for, stocked
@@ -47,6 +48,7 @@ def till(shop):  # noqa: F811
 
 
 def test_the_drafts_change_nothing(till):
+    draft_rules()
     *_, sell = till
     assert GoodsRule.objects.count() == 3 and not GoodsRule.objects.filter(is_active=True).exists()
     assert isinstance(sell(), Invoice)

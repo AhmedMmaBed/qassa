@@ -195,7 +195,7 @@ class QuotationsView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
-        with approval.approved(v["approval"], **pos.approval_scope(request, branch)) as approver:
+        with approval.approved(v["approval"], cart=v, kind="quotation", **pos.approval_scope(request, branch)) as (approver, _):
             q = quotations.create(pos.cart_of({**v, "quotation_id": None}, branch, approver), valid_days=v["valid_days"], customer_name=v["customer_name"],
                                   user=request.user, membership=request.membership)
         return Response(QuotationSerializer(_quotations().get(id=q.id)).data, status=status.HTTP_201_CREATED)
@@ -243,7 +243,9 @@ class ExchangeView(TenantAPIView):
             raise PermissionDenied("Missing permission: pos.sell")
         branch = branch_for(request, v["cart"]["branch_id"])
         cart = {**v["cart"], "customer_id": v["cart"].get("customer_id") or inv.customer_id}
-        with approval.approved(v["cart"]["approval"], **pos.approval_scope(request, branch)) as approver:
+        with approval.approved(v["cart"]["approval"], cart=v["cart"], kind="sale", **pos.approval_scope(request, branch)) as (approver, total):
+            if approver is not None:
+                cart["expected_total"] = total
             new = sales.exchange(inv, returns=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["returns"]], reason=v["reason"],
                                  data=pos.cart_of(cart, branch, approver), leftover=v["leftover"], user=request.user, membership=request.membership)
         return Response(pos.InvoiceOut(pos._invoices().get(id=new.id)).data, status=status.HTTP_201_CREATED)
@@ -253,6 +255,8 @@ class ExchangeView(TenantAPIView):
 class ApproveIn(serializers.Serializer):
     membership_id = serializers.IntegerField()
     pin = serializers.RegexField(r"^\d{4,6}$")
+    cart = pos.CheckoutIn()      # exactly what will be sold, or put in the quotation: the approval is good for nothing else
+    kind = serializers.ChoiceField(choices=["sale", "quotation"], default="sale")
 
 
 class ApprovalsView(TenantAPIView):
@@ -292,8 +296,15 @@ class ApprovalsView(TenantAPIView):
         m = Membership.objects.select_related("role", "user").get(id=m.id)
         if not m.has_perm("pos.discount.override"):
             raise DomainError(code="approval_not_allowed")
-        audit("pos.approved", tenant_id=d.tenant_id, actor=m.user, data={"cashier": request.user.id, "device": d.id}, ip=request.META.get("REMOTE_ADDR"))
-        return Response({"approval": approval.issue(m, branch_id=d.branch_id, cashier_id=request.user.id), "by": m.user.full_name, "seconds": approval.MAX_AGE})
+        cart, kind = s.validated_data["cart"], s.validated_data["kind"]
+        if cart["branch_id"] != d.branch_id:
+            raise DomainError(code="approval_other_cart")
+        priced = sales.quote(pos.cart_of(cart, d.branch, m), need_stock=kind == "sale")      # by the server: what the till shows is not taken on trust
+        audit("pos.approved", tenant_id=d.tenant_id, actor=m.user, data={
+            "cashier": request.user.id, "device": d.id, "kind": kind, "total": priced["total"], "discount": priced["discount_total"],
+            "prices": [{"product": x["product_id"], "price": str(x["override_price"])} for x in cart["lines"] if x.get("override_price") is not None]}, ip=request.META.get("REMOTE_ADDR"))
+        return Response({"approval": approval.issue(m, branch_id=d.branch_id, cashier_id=request.user.id, cart=cart, kind=kind, total=priced["total"]),
+                         "total": priced["total"], "by": m.user.full_name, "seconds": approval.MAX_AGE})
 
 
 # ---------- store credit, and what was taken out of a cart ----------

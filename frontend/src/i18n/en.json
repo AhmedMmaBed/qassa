@@ -692,7 +692,8 @@
     "transfer_reference_used": "This deposit slip is already recorded with the same amount and date",
     "transfer_self_approval": "Someone other than the person who asked must approve the move",
     "transfer_state": "This move has changed. Refresh the page",
-    "transfer_waiting": "A request to move cash of this drawer is waiting. Approve or cancel it before closing the shift"
+    "transfer_waiting": "A request to move cash of this drawer is waiting. Approve or cancel it before closing the shift",
+    "approval_other_cart": "The approval was for a different cart. Ask again"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -3668,7 +3669,8 @@
     "replaceHelp": "The whole balance moves to the new card and the old one is void.",
     "newNumber": "New card number (empty = a new code)",
     "showCode": "Show the code",
-    "refundHelp": "What was paid by gift card goes back to the card by itself."
+    "refundHelp": "What was paid by gift card goes back to the card by itself.",
+    "randomHint": "Use cards with random numbers: numbers in sequence are easy to guess."
   },
   "crm": {
     "view": {

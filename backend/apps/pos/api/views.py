@@ -332,8 +332,8 @@ class CheckoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
-        with approved(v["approval"], **approval_scope(request, branch)) as approver:
-            inv = sales.checkout(cart_of(v, branch, approver), user=request.user, membership=request.membership)
+        with approved(v["approval"], cart=v, kind="sale", **approval_scope(request, branch)) as (approver, total):
+            inv = sales.checkout(cart_of(v if approver is None else {**v, "expected_total": total}, branch, approver), user=request.user, membership=request.membership)
         return Response(InvoiceOut(_invoices().get(id=inv.id)).data, status=status.HTTP_201_CREATED)
 
 

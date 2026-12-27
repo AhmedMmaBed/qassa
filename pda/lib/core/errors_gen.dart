@@ -28,6 +28,7 @@ const serverErrors = <String, List<String>>{
   "appointment_unknown": ["الحجز غير موجود", "Booking not found"],
   "approval_expired": ["انتهت الموافقة أو استُخدمت — اطلبها مرة أخرى", "The approval has expired or was used. Ask again"],
   "approval_not_allowed": ["هذا الحساب لا يملك صلاحية الموافقة", "This account may not approve this"],
+  "approval_other_cart": ["الموافقة كانت لفاتورة مختلفة — اطلبها مرة أخرى", "The approval was for a different cart. Ask again"],
   "asset_in_service_before_purchase": ["يجب أن يكون تاريخ الجاهزية للاستخدام في تاريخ الشراء أو بعده.", "The ready-for-use date can’t be before the purchase date."],
   "asset_values_invalid": ["قيم الأصل غير صحيحة (التكلفة والقيمة المتبقية والعمر)", "Invalid asset values (cost, residual, life)"],
   "bad_action": ["إجراء غير معروف", "Unknown action"],

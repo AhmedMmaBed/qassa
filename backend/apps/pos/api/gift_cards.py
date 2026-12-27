@@ -36,7 +36,7 @@ class GiftCardCheckView(TenantAPIView):
     def post(self, request):
         s = GiftCardCheckIn(data=request.data)
         s.is_valid(raise_exception=True)
-        c = gift_cards.find(request.tenant_id, s.validated_data["code"])
+        c = gift_cards.find(request.tenant_id, s.validated_data["code"], request.user)
         return Response({k: v for k, v in card_out(c).items() if k in ("id", "last4", "balance", "status", "expires_on", "expired", "legal_entity")})
 
 

@@ -511,7 +511,7 @@ def test_gift_card_rules(shop):
     books_ok()
     other = Branch.objects.create(legal_entity=LegalEntity.objects.create(name_ar="ثانية", name_en="Other"), name_ar="بعيد", name_en="Far", code="F", business_type="retail")
     with pytest.raises(DomainError) as e:
-        gift_cards.take(gift_cards.read_code(new, owner), D("1"), other.legal_entity_id, t.id, other.id)
+        gift_cards.take(gift_cards.read_code(new, owner), D("1"), other.legal_entity_id, t.id, other.id, owner)
     assert e.value.code == "gift_card_other_company"
 
 
@@ -524,7 +524,7 @@ def test_gift_card_code_is_readable_for_a_day_and_entries_are_final(shop):
     with pytest.raises(DomainError) as e:
         gift_cards.read_code(card, owner)
     assert e.value.code == "gift_card_code_gone" and gift_cards.forget_codes() == 1
-    assert gift_cards.find(t.id, secret).id == card.id
+    assert gift_cards.find(t.id, secret, owner).id == card.id
     with pytest.raises(Exception), transaction.atomic():
         GiftCardEntry.objects.update(amount=D("999"))
 
