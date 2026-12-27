@@ -305,7 +305,7 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
                 raise DomainError(code=bad[0], details=bad[1])
         session = None
         if method == "cash":
-            session = open_session_for(br.id) or _raise("no_open_session")
+            session = open_session_for(br.id, lock=True) or _raise("no_open_session")
         pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=accounting_date(), method=method, cash_session=session,
                                              reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=pay.paid_on, user=user, kind="auto", branch_id=br.id,

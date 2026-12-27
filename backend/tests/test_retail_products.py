@@ -511,9 +511,9 @@ def test_import_a_supermarket(shop):
     r = c.get(API + f"imports/{pk}").json()
     if r["status"] == "checking":            # queued on commit, which a test never does
         from apps.imports.services import jobs
-        jobs.execute(pk, commit=False)
+        jobs.execute(pk, commit=False, user_id=owner.id)
         jobs.ImportJob.objects.filter(id=pk).update(status="running")
-        jobs.execute(pk, commit=True)
+        jobs.execute(pk, commit=True, user_id=owner.id)
         r = c.get(API + f"imports/{pk}").json()
     assert r["status"] == "done" and r["result"]["created"] == n and Product.objects.count() == n and Barcode.objects.count() == n
     took = time.monotonic() - start

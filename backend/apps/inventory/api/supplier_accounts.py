@@ -4,14 +4,13 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.core.errors import DomainError
-from apps.inventory.api.procurement import PERIOD, _period
+from apps.inventory.api.procurement import ACCOUNTS, PERIOD, _period
 from apps.inventory.models import Supplier
 from apps.inventory.services import supplier_accounts
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import Branch, LegalEntity
 
-# recording a purchase at the till is not enough to read a supplier's whole account
-SEE = {"GET": ("inventory.order", "inventory.order.approve", "report.view.cost_profit")}
+SEE = {"GET": ACCOUNTS}
 
 
 class SupplierAccountsView(TenantAPIView):

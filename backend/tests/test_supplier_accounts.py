@@ -2,7 +2,7 @@
 from decimal import Decimal as D
 
 from apps.inventory.models import Supplier
-from apps.inventory.services import payables, purchasing
+from apps.inventory.services import payables, purchasing, supplier_accounts
 from apps.tenancy.models import Branch, LegalEntity
 from tests.conftest import add_member
 from tests.test_retail_products import API, product, sell
@@ -36,7 +36,7 @@ def test_statement_balance_and_clearance(shop):  # noqa: F811
     purchasing.pay_bill(bill=g.bill, amount=D("11"), reference="TRX2", user=owner)
     a = account(c, s)
     k = a["clearance"]
-    assert k["clear"] and (k["bought"], k["returned"], k["paid"], k["balance"]) == ("20.000", "4.000", "16.000", "0.000") and a["closing"] == str(payables.owed(s))
+    assert k["clear"] and (k["bought"], k["returned"], k["paid"], k["balance"]) == ("20.000", "4.000", "16.000", "0.000") and a["closing"] == str(payables.owed(supplier_accounts.Papers(None, s)))
     assert [(x["qty"], x["returned"], x["value"]) for x in a["goods"]] == [("10", "2", "20.000")]
     assert account(c, s, to="2020-01-31", **{"from": "2020-01-01"})["clearance"]["clear"]        # the clearance does not depend on the period on screen
     late = account(c, s, to="2099-01-31", **{"from": "2099-01-01"})

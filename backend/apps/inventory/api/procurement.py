@@ -18,7 +18,7 @@ from apps.inventory.api.retail import _page
 from apps.inventory.api.stock import BatchIn, P, batch_rows, warehouse_for
 from apps.inventory.api.views import PieceIn, SupplierSerializer
 from apps.inventory.models import (GoodsReceipt, GoodsReceiptLine, LandedCost, PurchaseOrder, PurchaseRequest, Rfq, Supplier, SupplierBill, SupplierReturn)
-from apps.inventory.services import payables, procurement, purchasing
+from apps.inventory.services import payables, procurement, purchasing, supplier_accounts
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 QTY = dict(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
@@ -27,6 +27,9 @@ COST = dict(max_digits=18, decimal_places=6, min_value=0)
 FEATURE = "purchase_orders"
 # who sees what goods are bought for: those who order, approve or receive them, and those who see profit
 BUYERS = ("inventory.order", "inventory.order.approve", "inventory.purchase", "report.view.cost_profit")
+
+# a supplier's whole account: recording a purchase at the till is not enough
+ACCOUNTS = ("inventory.order", "inventory.order.approve", "report.view.cost_profit")
 
 
 def _text(**kw):
@@ -568,17 +571,18 @@ PERIOD = [P("from"), P("to")]
 
 class SupplierView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": BUYERS, "PATCH": "inventory.order"}
+    required_permissions = {"GET": ACCOUNTS, "PATCH": "inventory.order"}
 
-    def _out(self, s):
-        owed = payables.owed(s)
+    def _out(self, request, s):
+        p = supplier_accounts.Papers(request.membership.branch_ids(), s)
+        owed = payables.owed(p)
         return {**SupplierSerializer(s).data, "owed": str(owed), "over_limit": s.credit_limit is not None and owed > s.credit_limit,
-                "open_debit_notes": [{"id": d.id, "number": d.number, "open": str(o)} for d in SupplierReturn.objects.filter(receipt__supplier=s, before_bill=False)
+                "open_debit_notes": [{"id": d.id, "number": d.number, "open": str(o)} for d in p.returns
                                      if (o := payables.open_credit(d)) > 0]}
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
-        return Response(self._out(get_object_or_404(Supplier, pk=pk)))
+        return Response(self._out(request, get_object_or_404(Supplier, pk=pk)))
 
     @extend_schema(request=SupplierSerializer, responses=dict)
     def patch(self, request, pk):
@@ -588,16 +592,16 @@ class SupplierView(TenantAPIView):
         fields = sorted(s.validated_data)
         s.save()
         audit("inventory.supplier_changed", tenant_id=request.tenant_id, actor=request.user, obj=sup, data={"fields": fields})
-        return Response(self._out(sup))
+        return Response(self._out(request, sup))
 
 
 class StatementView(TenantAPIView):
     required_feature = FEATURE
-    required_permissions = {"GET": BUYERS}
+    required_permissions = {"GET": ACCOUNTS}
 
     @extend_schema(parameters=PERIOD, responses=dict)
     def get(self, request, pk):
-        return Response(payables.statement(get_object_or_404(Supplier, pk=pk), *_period(request)))
+        return Response(payables.statement(supplier_accounts.Papers(request.membership.branch_ids(), get_object_or_404(Supplier, pk=pk)), *_period(request)))
 
 
 class PerformanceView(TenantAPIView):

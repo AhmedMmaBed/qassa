@@ -207,7 +207,9 @@ def run_products(rows, ctx):
             if pu is None:
                 out["unit"] = ProductUnit(tenant_id=tenant_id, product=p, unit=unit, factor=factor, price=price)
             else:
-                pu.factor, pu.price, pu.is_active = factor, price, True
+                pu.factor, pu.is_active = factor, True
+                if price is not None:        # an empty cell leaves the price as it was
+                    pu.price = price
                 pu.save()
                 out["pu"] = pu
         for code, packed in d["codes"]:
@@ -327,7 +329,8 @@ def run_products(rows, ctx):
                 if not ctx.may("catalog.price.change"):
                     if any(k in products.PRICE_FIELDS and v != before[k] for k, v in vals.items()):
                         raise Bad("price_not_allowed", p.sku)
-                    if pack and pack[2] is not None and not ProductUnit.objects.filter(product=p, unit=pack[0], price=pack[2]).exists():
+                    if pack and products.reprices(ProductUnit.objects.filter(product=p, unit=pack[0]).first(),
+                                                  {"factor": pack[1], **({"price": pack[2]} if pack[2] is not None else {})}):
                         raise Bad("price_not_allowed", p.sku)
                 for k, v in vals.items():
                     setattr(p, k, v)

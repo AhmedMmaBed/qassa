@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.services.tabular import _norm, cell_text, read_table
+from apps.identity.models import User
 from apps.imports.models import ImportJob
 from apps.imports.services.kinds import KINDS, Ctx, Kind
 
@@ -72,8 +73,9 @@ def _set_mapping(job, mapping, options):
     job.options = options
 
 
-def start(job_id, *, commit: bool, mapping=None, options=None) -> ImportJob:
-    """Queue (or run at once) a check or the import itself. Importing twice is refused: the job is already done."""
+def start(job_id, *, user, commit: bool, mapping=None, options=None) -> ImportJob:
+    """Queue (or run at once) a check or the import itself, with the rights of `user`, whoever uploaded the file. Importing twice is
+    refused: the job is already done. What somebody else checked is checked again first: they may have matched the columns differently."""
     with transaction.atomic():
         job = ImportJob.objects.select_for_update().get(id=job_id)
         if job.status in (S.CHECKING, S.RUNNING):
@@ -81,22 +83,22 @@ def start(job_id, *, commit: bool, mapping=None, options=None) -> ImportJob:
         if job.status == S.DONE:
             raise DomainError(code="import_done")
         if commit:
-            if job.status != S.CHECKED:
+            if job.status != S.CHECKED or job.options.get("checked_by") != user.id:
                 raise DomainError(code="import_not_checked")
             if job.errors and (kind_of(job.kind).all_or_nothing or not (options or {}).get("skip_errors")):
                 raise DomainError(code="import_has_errors", details={"errors": len(job.errors)})
             if not job.options.get("allow_repeat") and ImportJob.objects.filter(kind=job.kind, checksum=job.checksum, status=S.DONE).exists():
                 raise DomainError(code="import_repeated")
         else:
-            _set_mapping(job, mapping, options or {})
+            _set_mapping(job, mapping, {**(options or {}), "checked_by": user.id})
             job.errors, job.result = [], {}
         job.status, job.progress = S.RUNNING if commit else S.CHECKING, 0
         job.save()
     if job.row_count <= INLINE_ROWS:
-        execute(job.id, commit=commit)
+        execute(job.id, commit=commit, user_id=user.id)
     else:
         from apps.imports.tasks import run_job
-        transaction.on_commit(lambda: run_job.delay(job.tenant_id, job.id, commit))
+        transaction.on_commit(lambda: run_job.delay(job.tenant_id, job.id, commit, user.id))
     return ImportJob.objects.get(id=job.id)
 
 
@@ -105,11 +107,12 @@ def _rows(job) -> list[dict]:
     return [{"_row": r[0], **{k: r[i + 1] if i + 1 < len(r) else "" for k, i in m.items()}} for r in job.rows]
 
 
-def execute(job_id, *, commit: bool):
+def execute(job_id, *, commit: bool, user_id):
     """All or nothing: a failure in the middle leaves no trace in the data, and the job can be run again."""
-    job = ImportJob.objects.select_related("created_by").get(id=job_id)
+    job = ImportJob.objects.get(id=job_id)
+    user = User.objects.get(id=user_id)
     kind, total = kind_of(job.kind), job.row_count
-    ctx = Ctx(user=job.created_by, options={**job.options, "job_id": job.id}, tick=lambda i: None)
+    ctx = Ctx(user=user, options={**job.options, "job_id": job.id}, tick=lambda i: None)
     if total > INLINE_ROWS:
         ctx.tick = _progress(job.id, max(total // 50, 1))
     try:
@@ -138,7 +141,7 @@ def _finish(job, status, ctx, error="", details=None):
                   **{k: v for k, v in ctx.extra.items() if k in ("new_categories", "new_brands", "value")}, **({"error": error, "details": details or {}} if error else {})}
     if status == S.DONE:
         job.rows, job.finished_at = [], timezone.now()      # what was imported lives in its own tables now
-        audit("import.done", tenant_id=job.tenant_id, actor=job.created_by, obj=job, data={"kind": job.kind, **job.result})
+        audit("import.done", tenant_id=job.tenant_id, actor=ctx.user, obj=job, data={"kind": job.kind, **job.result})
     job.save()
 
 

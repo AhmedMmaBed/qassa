@@ -125,7 +125,7 @@ def open_session(branch: Branch, opening_float, user, *, source: str = "", membe
 
 def open_session_for(branch_id, lock=False) -> CashSession | None:
     """The open drawer this request works with: the register's own, else the branch's. Two open drawers and no register
-    chosen is refused: money must never land in a drawer by guess."""
+    chosen is refused: money must never land in a drawer by guess. lock: wait for whoever is closing it, and see it closed."""
     qs = CashSession.objects.filter(branch_id=branch_id, status=CashSession.Status.OPEN).order_by(F("register_id").asc(nulls_first=True))
     if lock:
         qs = qs.select_for_update()

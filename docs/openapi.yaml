@@ -18600,6 +18600,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
       required:
       - value
     PriceListItemInMethodEnum:

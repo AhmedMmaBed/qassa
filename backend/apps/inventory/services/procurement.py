@@ -16,7 +16,7 @@ from apps.core.services.infra import next_number
 from apps.inventory.models import (Product, PurchaseOrder, PurchaseOrderLine, PurchaseRequest, PurchaseRequestLine, Rfq, RfqLine, Supplier, SupplierItem,
                                    SupplierQuote, SupplierQuoteLine)
 from apps.inventory.services import purchasing
-from apps.tenancy.models import Membership
+from apps.inventory.services.duties import second_person
 
 ZERO = Decimal("0")
 PO, PR = PurchaseOrder.Status, PurchaseRequest.Status
@@ -67,12 +67,7 @@ def _wanted(lines) -> dict:
 
 
 def _second_person(doc, user, writer_id):
-    """Whoever wrote a document does not approve it, unless nobody else in the company could."""
-    if writer_id != user.id:
-        return
-    for m in Membership.objects.select_related("role", "user").filter(tenant_id=doc.tenant_id, is_active=True, user__is_active=True).exclude(user=user):
-        if m.has_perm(APPROVE):
-            raise DomainError(code="needs_second_person")
+    second_person(doc.tenant_id, user, {writer_id}, APPROVE)
 
 
 def _log(doc, step, user, reason="", **data):
