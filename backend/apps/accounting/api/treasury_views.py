@@ -107,7 +107,7 @@ class TransfersView(TenantAPIView):
 class TransferActionView(TenantAPIView):
     required_permissions = {"POST": SEE}
 
-    @extend_schema(request=ActionIn, responses=TransferOut)
+    @extend_schema(operation_id="v1_accounting_transfer_action", request=ActionIn, responses=TransferOut)
     @idempotent
     def post(self, request, pk, action):
         t = get_object_or_404(visible(request, CashTransfer.objects.all()), pk=pk)

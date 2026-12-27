@@ -34,8 +34,6 @@ class SessionOut(serializers.ModelSerializer):
 class OpenIn(serializers.Serializer):
     branch_id = serializers.IntegerField()
     opening_float = serializers.DecimalField(**AMOUNT, min_value=0)
-
-
     # left out by tills from before this rule: their difference is not refused, it waits for a manager
     float_source = serializers.ChoiceField(choices=[*FLOAT_SOURCES, UNEXPLAINED], required=False, allow_blank=True, default=UNEXPLAINED)
     denominations = serializers.DictField(child=serializers.IntegerField(min_value=0), required=False, default=dict)
