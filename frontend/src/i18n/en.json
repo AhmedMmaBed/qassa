@@ -1965,6 +1965,16 @@
       "deposit": "Booking deposit"
     }
   },
+  "sheet": {
+    "print": "Print / PDF",
+    "cr": "Commercial registration",
+    "currency": "Amounts in Kuwaiti dinars",
+    "asOf": "As of {{d}}",
+    "between": "{{a}} to {{b}}",
+    "draft": "Draft from the recorded entries; to be reviewed by the accountant before use",
+    "version": "Frozen version {{n}}",
+    "printed": "Printed by {{by}} at {{at}}"
+  },
   "off": {
     "notReady": "No internet, and offline selling is not enabled on this device. Enable it from the till once you are online.",
     "mode": "Offline",
@@ -4337,6 +4347,8 @@
     "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled."
   },
   "mod": {
+    "open": "Open pages",
+    "close": "Close {{name}}",
     "all": "All sections",
     "find": "Type the name of any page, such as: stock",
     "none": "No page by that name",

@@ -149,7 +149,14 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 .mgrid button:hover{border-color:var(--brand-700);background:var(--brand-soft)}.mgrid b{line-height:1.4}.mgrid .cap{line-height:1.6}
 .mic{width:48px;height:48px;border-radius:14px;background:var(--brand-soft);color:var(--brand-700);display:grid;place-items:center;margin-bottom:4px}.mic .icon{width:25px;height:25px}
 .mfound{display:grid;gap:6px}.mfound button{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;text-align:start}.mfound button span{margin-inline-start:auto}
-body.tablet .mbar{display:none}
+/* the pages open side by side */
+.mtabs{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);scrollbar-width:none}
+.mtabs>span{display:flex;align-items:center;flex:none;border:1px solid var(--line);border-radius:var(--r-md);color:var(--ink-2)}
+.mtabs>span.on{background:var(--brand-soft);border-color:var(--brand-700);color:var(--brand-700)}
+.mtabs button{display:flex;align-items:center;gap:8px;border:0;background:none;color:inherit;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;min-height:38px;padding:0 12px}
+.mtabs .on button{font-weight:700}.mtabs .x{padding:0 10px}.mtabs .x .icon{width:14px;height:14px}
+@media print{.mtabs{display:none}}
+body.tablet .mbar,body.tablet .mtabs{display:none}
 @media (max-width:820px){
   .mbar{padding:8px 12px;gap:8px}.mbar .wide,.mbar .mbranch{display:none}.mbar .mname{margin-inline-end:auto}.mbranch2{display:block}.mbranch2:empty{display:none}
   .mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mgrid button{min-height:122px;padding:12px 8px}

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Coupon, type Customer, type LoyaltySettings, type PackagePlan, type Service } from '../api/client'
 import { useAuth } from '../auth'
@@ -31,7 +31,8 @@ export default function Marketing({ initial = 'packages' }: { initial?: Tab }) {
   const [plan, setPlan] = useState<(Partial<PackagePlan> & { service: number }) | null>(null)
   const [coupon, setCoupon] = useState<Partial<Coupon> | null>(null)
   const [cfg, setCfg] = useState<LoyaltySettings | null>(null)
-  useEffect(() => { if (settings.data) setCfg(settings.data) }, [settings.data])
+  const [seen, setSeen] = useState<typeof settings.data>()
+  if (settings.data && settings.data !== seen) { setSeen(settings.data); setCfg(settings.data) }      // not again when the page is only looked at again: it would undo what was typed
   const done = () => { toast(t('common.saved')); setPlan(null); setCoupon(null) }
   const pSave = useSave<PackagePlan>([['plans']], done)
   const cSave = useSave<Coupon>([['coupons']], done)

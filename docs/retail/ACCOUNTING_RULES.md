@@ -68,8 +68,8 @@ Off for everyone: it needs the `tax` feature **and** a registration of the legal
 2. Should opening stock go to opening balance equity or to owner's capital?
 3. Should expired goods, count differences, goods lost in transit and warranty replacements each have their own expense account?
 4. Is weighted average per place acceptable, or must cost be averaged over the whole company?
-5. Goods sent back leave at average cost and the difference to the price paid goes to cost of sales. Should it have its own account?
+5. Goods sent back: the difference between average cost and the price paid corrects the pieces that stay, and the share of what was sold goes to cost of sales. Is that split right?
 6. Should freight and customs on goods already sold go to cost of sales, or to an expense account?
-7. Is it right to move count differences out of cost of sales once their own account exists? It changes gross profit from that day on.
+7. Count differences stay part of the cost of sales, also when they have an account of their own. Is that right?
 8. Are the tax entries, per-line rounding and the treatment of gift cards right for the country concerned? How should packages sold before registration be treated when used?
 9. When may the balance of an expired gift card be taken to income, if at all?

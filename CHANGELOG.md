@@ -19,11 +19,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
 - Supplier accounts: every supplier's balance and statement (goods received, payments, returns), and a clearance to print and sign once nothing is left, or a balance confirmation until then.
 - Shops: the pages are gathered in eight sections with a search, and the side menu shows only the section you are in. KUW1's logo is at the top, and its falcon brings each page in with a short animation (none for those who ask their device for less motion). Salons keep their menu.
+- Shops: the pages a person opens stay open side by side under the top bar, up to ten. Each comes back with what was typed, filtered and scrolled. The till saves its own cart as before. A shop opens on its main branch, not the first by code.
 - Every supplier has a number, given or chosen (3003), and a new product's code is that number and a serial of the supplier's own (30030001). Codes already in use stay; salons keep P0001.
 - A page for each product with its history: sales and returns, purchases, adjustments, stocktakes and transfers, with the paper behind each and the balance after it.
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.
 - Offers, gift cards, store credit, credit limits; sales tax; retail reports and alerts; printers, scales, customer's screen; a handheld app.
 - After the accounting review: a supplier return no longer shows a profit that is not there, late freight never lands on newer goods, damaged goods can be written down, an expired gift card can be given a later day, a settlement cannot be dated before its sales.
+- The profit reports by product, category and branch call their figure "profit on sales", and show the cost of sales in the books beside it with the part no sale line explains. "Gross profit" is the income statement's only.
 - Restricted goods (tobacco, energy drinks): the age the cashier confirms, where they may be sold, no discounts or points; drafts switched off. Expired or blocked batches cannot be sold even when picked by hand.
 - Cash rules per activity and kind of place (no cash, whole sale, cash part), with a start date; drafts switched off until the platform turns them on. Salons keep their single limit.
 ### Added — KUW1 public website (docs/KUW1_MARKETING_ARCHITECTURE.md)
@@ -37,6 +39,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A shift opens with what the drawer held at the last count. A difference says where the money came from or went to, or waits for a manager. Older tills still open; their difference waits too.
 - Expenses can be paid from petty cash. The shift report shows every movement of the drawer.
 - `check_books` and the closing checklist now compare the drawer with the books: salons that opened with a float before this version will see it as a difference.
+### Added — printing the statements
+- Income statement, balance sheet, deferred revenue, frozen versions and trial balance print on A4 or save as PDF, with the company, the period and who printed them.
 ### Added — rewards programs, from the switch to the customer's card
 - The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
 - Customers join from their phone with a WhatsApp code and get a web card with their balance.

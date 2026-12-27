@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { RECEIPT_FIELDS, fillReceipt, type ReceiptValues } from '../receiptText'
 import { useTranslation } from 'react-i18next'
 import { api, getTenant, type Me } from '../api/client'
@@ -32,7 +32,8 @@ export default function Settings() {
   const toast = useToast()
   const q = useSalonSettings()
   const [f, setF] = useState<SalonSettings | null>(null)
-  useEffect(() => { if (q.data) setF(q.data) }, [q.data])
+  const [seen, setSeen] = useState<typeof q.data>()
+  if (q.data && q.data !== seen) { setSeen(q.data); setF(q.data) }      // not again when the page is only looked at again: it would undo what was typed
   const s = useSave<SalonSettings>([['salon-settings']], () => toast(t('common.saved')))
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
   const download = async (kind: 'customers' | 'invoices') => {
