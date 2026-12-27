@@ -5,7 +5,7 @@ from django.core.management import CommandError, call_command
 from apps.accounting.services.integrity import check_books
 from apps.features.models import CashRule, GoodsRule
 from apps.features.services import resolve
-from apps.inventory.models import StockLevel
+from apps.inventory.models import Product, StockLevel
 from apps.platform.models import Plan, Subscription
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import LegalEntity, Membership, Tenant
@@ -24,6 +24,7 @@ def test_seeds_once_with_goods_that_sell(settings):
     with tenant_context(t.id):
         can = resolve.resolve(t.id).usable
         assert {"retail_pos", "barcode", "warehouses", "gift_cards"} <= can and "pharmacy" not in can
+        assert Product.objects.get(name_en="Test apples by weight").type == "weighted"        # else the till shows no scale button
         assert StockLevel.objects.count() == 5 and check_books(LegalEntity.objects.get()) == [] and Membership.objects.filter(tenant=t).count() == 4
         owner = Membership.objects.get(tenant=t, role__key="owner").user
         r = client_for(owner, t).get("/api/v1/retail/scan", {"code": "2000000000015", "branch_id": StockLevel.objects.first().branch_id})
