@@ -11,7 +11,7 @@ from apps.accounting.services.posting import Line, post_entry
 from apps.core.dates import accounting_date
 from apps.pos.models import CashSession
 from apps.tenancy.context import tenant_context
-from apps.tenancy.models import SalonSettings
+from apps.tenancy.models import Membership, MembershipBranch, SalonSettings
 from tests.conftest import add_member, client_for
 from tests.test_phase3_operations import balance, checkout, salon  # noqa: F401
 from tests.test_phase4 import owner
@@ -343,3 +343,86 @@ def test_settings_default_to_no_limit(salon):  # noqa: F811
     s = salon
     with tenant_context(s["t"].id):
         assert SalonSettings.objects.get_or_create(tenant=s["t"])[0].transfer_limit is None
+
+
+# ---------- who may do what ----------
+def between(s, user, frm, frm_branch, to, to_branch, amount, **extra):
+    ids = {k: s["b"][k].id for k in ("HAW", "SAL")}
+    return who(s, user).post("/api/v1/accounting/transfers", {"legal_entity_id": s["entity"].id, "from_kind": frm, "from_branch_id": ids.get(frm_branch),
+                             "to_kind": to, "to_branch_id": ids.get(to_branch), "amount": amount, **extra}, format="json", HTTP_IDEMPOTENCY_KEY=f"t{next(KEYS)}")
+
+
+def test_only_the_branch_the_money_leaves_approves(salon):  # noqa: F811
+    s = salon
+    s["both"] = add_member(s["t"], "both@k.test", "cashier", branch=s["b"]["HAW"])
+    with tenant_context(s["t"].id):
+        MembershipBranch.objects.create(tenant=s["t"], membership=Membership.objects.get(user=s["both"]), branch=s["b"]["SAL"])
+    s["sal"] = add_member(s["t"], "sal@k.test", "branch_manager", branch=s["b"]["SAL"])
+    between(s, "owner", "owner", None, "safe", "SAL", "100")
+    t = between(s, "both", "safe", "SAL", "safe", "HAW", "40").json()
+    assert t["status"] == "pending" and code(act(s, t["id"], "approve", user="manager")) == "all_branches_required"
+    assert act(s, t["id"], "approve", user="sal").json()["status"] == "done"
+    for one in ("manager", "sal"):   # taking it back touches both places
+        assert code(act(s, t["id"], "cancel", user=one, reason="غلط")) == "all_branches_required"
+    assert act(s, t["id"], "cancel", reason="غلط").json()["status"] == "cancelled" and books(s) == []
+
+
+def test_a_cashier_cannot_say_the_bank_received_it(salon):  # noqa: F811
+    s = salon
+    owner(s).patch("/api/v1/salon-settings", {"transfer_limit": "8.000"}, format="json")
+    opened(s, "0")
+    sell(s), sell(s)
+    day = str(accounting_date())
+    t = move(s, "drawer", "bank", "8", user="cashier", confirmed_on=day, reference="S-1").json()
+    assert (t["status"], t["confirmed_on"], t["reference"], balance(s, "BANK")) == ("in_transit", None, "S-1", D("0"))
+    assert act(s, t["id"], "confirm", user="manager", confirmed_on=day, reference="S-1").json()["status"] == "done"
+    assert balance(s, "BANK") == D("8") and books(s) == []
+    # a branch manager drops a deposit that has not arrived
+    t = move(s, "drawer", "bank", "2", user="manager").json()
+    assert act(s, t["id"], "cancel", user="manager", reason="غلط").json()["status"] == "cancelled" and books(s) == []
+
+
+def test_a_request_approved_meanwhile_is_not_dropped_by_its_maker(salon, monkeypatch):  # noqa: F811
+    from apps.accounting.services import treasury
+    from apps.tenancy.context import set_context
+    s = salon
+    opened(s, "0"), move(s, "owner", "safe", "50")
+    t = move(s, "safe", "drawer", "50", user="cashier").json()
+    real = treasury.cancel
+
+    def late(tr, **kw):
+        monkeypatch.setattr(treasury, "cancel", real)
+        assert act(s, t["id"], "approve", user="manager").json()["status"] == "done"
+        set_context(s["t"].id)
+        return real(tr, **kw)
+    monkeypatch.setattr(treasury, "cancel", late)
+    assert act(s, t["id"], "cancel", user="cashier", reason="غلط").status_code == 403
+    assert now(s)["expected_now"] == "50.000" and balance(s, "CASH_SAFE") == D("0")
+
+
+def test_a_large_or_company_move_is_not_undone_by_one_branch_manager(salon):  # noqa: F811
+    s = salon
+    move(s, "owner", "main", "50")
+    company = move(s, "main", "safe", "20").json()
+    assert code(act(s, company["id"], "cancel", user="manager", reason="غلط")) == "all_branches_required"
+    large = move(s, "owner", "safe", "500").json()
+    owner(s).patch("/api/v1/salon-settings", {"transfer_limit": "8.000"}, format="json")
+    assert act(s, large["id"], "cancel", user="manager", reason="غلط").status_code == 403
+    assert balance(s, "CASH_SAFE") == D("550") and act(s, large["id"], "cancel", reason="غلط").status_code == 200
+
+
+def test_a_cashier_sees_the_drawers_moves_and_their_own_requests(salon):  # noqa: F811
+    s = salon
+    opened(s, "0")
+    sell(s)
+    move(s, "owner", "safe", "900"), move(s, "bank", "petty", "70")
+    mine = [move(s, "drawer", "safe", "1", user="cashier").json()["id"], move(s, "safe", "petty", "1", user="cashier").json()["id"]]
+    path, q = "/api/v1/accounting/treasury", {"legal_entity_id": s["entity"].id}
+    assert sorted(t["id"] for t in who(s, "cashier").get(path, q).json()["transfers"]) == mine
+    assert len(who(s, "manager").get(path, q).json()["transfers"]) == 4
+
+
+def test_an_unknown_branch_is_refused(salon):  # noqa: F811
+    s = salon
+    body = {"legal_entity_id": s["entity"].id, "from_kind": "owner", "to_kind": "safe", "to_branch_id": 0, "amount": "1"}
+    assert code(who(s, "owner").post("/api/v1/accounting/transfers", body, format="json", HTTP_IDEMPOTENCY_KEY="zero")) == "branch_unknown"
