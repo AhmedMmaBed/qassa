@@ -2909,7 +2909,8 @@
         "purchases": "Purchases",
         "adjustments": "Adjustments",
         "counts": "Stocktakes",
-        "transfers": "Transfers"
+        "transfers": "Transfers",
+        "costs": "Cost and prices"
       },
       "none": {
         "all": "Nothing has happened to this product",
@@ -2917,13 +2918,40 @@
         "purchases": "No purchases",
         "adjustments": "No adjustments",
         "counts": "This product has not been in an approved stocktake",
-        "transfers": "No transfers"
-      }
+        "transfers": "No transfers",
+        "costs": "No change of cost or price"
+      },
+      "price": "Price change",
+      "cost_landed": "Freight and customs",
+      "cost_bill": "Supplier bill difference",
+      "cost_return": "Effect of a supplier return",
+      "cost_writedown": "Write-down",
+      "became": "to",
+      "avgAfter": "Average cost after",
+      "worth": "Stock value",
+      "byPlace": "Average cost in each place"
     },
     "pickSupplier": "Choose the supplier",
     "noSupplier": "No supplier (a general code starting with P)",
     "codeWillBe": "Product code: the supplier's number, then a serial of their own, like",
-    "codeNext": ". The next number is taken when you save."
+    "codeNext": ". The next number is taken when you save.",
+    "unitSize": "Usual count",
+    "unitSizeHelp": "Usual count: how many pieces the unit holds, such as 12 for a carton. It is filled in when a product gets the unit and can be changed for each product. For cartons of 12 and of 24, add two units.",
+    "part": {
+      "basic": "Basics",
+      "units": "Units",
+      "prices": "Prices",
+      "stock": "Stock",
+      "more": "More",
+      "variants": "Variants"
+    },
+    "packsHelp": "Choose the unit and its count is filled in; its price follows the piece price. Type a price only when the packing has one of its own.",
+    "priceAuto": "Automatic",
+    "priceTyped": "Typed",
+    "autoWouldBe": "Automatic price:",
+    "useAuto": "Use it",
+    "avgCost": "Average cost",
+    "notCounted": "No stock is counted for this type."
   },
   "impc": {
     "title": "Import from Excel",

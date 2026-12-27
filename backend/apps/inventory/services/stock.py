@@ -38,6 +38,14 @@ def lock_levels(product_ids, *places) -> None:
          .values_list("id", flat=True))
 
 
+def average(levels) -> Decimal | None:
+    """What one piece costs over several places: what they are worth ÷ how many there are. With nothing left, the last cost known."""
+    here = [x for x in levels if x.qty > 0]
+    if len(here) > 1:
+        return (sum(x.value for x in here) / sum(x.qty for x in here)).quantize(COST_Q, ROUND_HALF_UP)
+    return here[0].avg_cost if here else max((x.avg_cost for x in levels), default=None)
+
+
 def _worth(lvl, value) -> None:
     lvl.value = value
     lvl.avg_cost = (value / lvl.qty).quantize(COST_Q, ROUND_HALF_UP)

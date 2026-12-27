@@ -27,7 +27,7 @@ from apps.features.services import resolve
 from apps.inventory.models import (Barcode, Brand, PriceChange, PriceList, PriceListItem, Product, ProductCategory, ProductUnit, ScaleFormat,
                                    StockLevel, Supplier, Unit, Warehouse)
 from apps.inventory.services.stock import find_serial
-from apps.inventory.services import barcodes, history, pricing
+from apps.inventory.services import barcodes, history, pricing, stock
 from apps.inventory.services import products as svc
 from apps.inventory.services.units import STANDARD, ensure_units
 from apps.tenancy.api.base import TenantAPIView, branch_for
@@ -105,8 +105,8 @@ class BrandSerializer(serializers.ModelSerializer):
 class UnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
-        fields = ["id", "code", "name_ar", "name_en", "decimals", "is_active"]
-        extra_kwargs = {"decimals": {"max_value": 3}}
+        fields = ["id", "code", "name_ar", "name_en", "decimals", "size", "is_active"]
+        extra_kwargs = {"decimals": {"max_value": 3}, "size": {"min_value": Decimal("0.001")}}
 
     def validate_decimals(self, v):
         if self.instance and v < self.instance.decimals and Product.objects.filter(base_unit=self.instance).exists():
@@ -310,7 +310,7 @@ def product_out(p: Product, *, branch_id=None, cost=False, full=False) -> dict:
                       "decimals": u.unit.decimals, "price": s(u.price), "for_sale": u.for_sale, "for_purchase": u.for_purchase} for u in p.units.all()],
            "variant_count": len(p.variants.all()) if p.type == "variable" else 0}
     if cost:
-        out |= {"purchase_price": s(p.purchase_price), "avg_cost": s(max((lv.avg_cost for lv in here), default=None))}
+        out |= {"purchase_price": s(p.purchase_price), "avg_cost": s(stock.average(here))}
     if full:
         out |= {"names": p.names, "tags": p.tags, "description_ar": p.description_ar, "description_en": p.description_en,
                 "origin_country": p.origin_country, "tax_category": p.tax_category, "default_supplier": p.default_supplier_id,
@@ -569,7 +569,8 @@ class PriceHistoryView(TenantAPIView):
 
 
 class ProductHistoryView(TenantAPIView):
-    """What happened to one product: sales, purchases, corrections, transfers and stocktakes, within the branches and places of the caller."""
+    """What happened to one product: sales, purchases, corrections, transfers, stocktakes and changes of cost and price, within the
+    branches and places of the caller. What it costs is for whoever may see costs, its price changes for whoever sets prices."""
     required_feature = "product_catalogue"
     required_permissions = {"GET": "inventory.view"}
 
@@ -593,8 +594,9 @@ class ProductHistoryView(TenantAPIView):
             return min(max(int(q[key]), 1), top) if q.get(key, "").isdigit() else default
         page, size = num("page", 1, 100_000), num("page_size", 50, 200)
         rows, count = h.page(group, (page - 1) * size, size, invoices=me.has_perm("pos.invoices.view"),
-                             purchases=any(me.has_perm(x) for x in SEE_PURCHASES), cost=_sees_cost(request))
-        return Response({"count": count, "page": page, "page_size": size, "totals": h.totals(), "results": rows})
+                             purchases=any(me.has_perm(x) for x in SEE_PURCHASES), cost=_sees_cost(request), prices=me.has_perm(PRICES))
+        return Response({"count": count, "page": page, "page_size": size, "totals": h.totals(), "results": rows,
+                         **({"costs": h.costs()} if _sees_cost(request) else {})})
 
 
 class BulkPriceIn(serializers.Serializer):

@@ -21,3 +21,9 @@ export function formatKWD(v: string | bigint, lang: 'ar' | 'en') {
   const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   return `${s.startsWith('-') ? '-' : ''}${grouped}.${d.padEnd(3, '0')} ${lang === 'ar' ? 'د.ك' : 'KWD'}`
 }
+
+/** price × count, to the fils (half up), for showing only: the server works out what is charged. '' while either is missing or half typed. */
+export function timesQty(price: string, qty: string): string {
+  if (!/^\d+(\.\d{0,3})?$/.test(price.trim()) || !/^\d+(\.\d{0,3})?$/.test(qty.trim())) return ''
+  return fromFils((toFils(price) * toFils(qty) + 500n) / 1000n)
+}

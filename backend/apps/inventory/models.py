@@ -42,10 +42,12 @@ class Unit(TenantScopedModel):
     name_ar = models.CharField(max_length=40)
     name_en = models.CharField(max_length=40, blank=True)
     decimals = models.PositiveSmallIntegerField(default=0)
+    size = models.DecimalField(**QTY, null=True, blank=True)     # how many pieces it usually holds: offered when a product gets this packing, never forced on it
     is_active = models.BooleanField(default=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_unit_tenant_id"),
+                       models.CheckConstraint(condition=Q(size__isnull=True) | Q(size__gt=0), name="unit_size_positive"),
                        models.UniqueConstraint(fields=["tenant", "code"], name="uniq_unit_code"),
                        models.CheckConstraint(condition=Q(decimals__lte=3), name="unit_decimals_max")]
 

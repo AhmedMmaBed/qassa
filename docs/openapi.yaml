@@ -7406,6 +7406,29 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/pos/offline/sales/{id}/approve-cash:
+    post:
+      operationId: v1_pos_offline_sale_approve_cash
+      description: A second person accepts that this late sale's cash was in, or missing
+        from, the drawer as it was counted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/pos/offline/sync:
     post:
       operationId: v1_pos_offline_sync_create
@@ -10118,8 +10141,9 @@ paths:
   /api/v1/retail/products/{id}/history:
     get:
       operationId: v1_retail_products_history_retrieve
-      description: 'What happened to one product: sales, purchases, corrections, transfers
-        and stocktakes, within the branches and places of the caller.'
+      description: |-
+        What happened to one product: sales, purchases, corrections, transfers, stocktakes and changes of cost and price, within the
+        branches and places of the caller. What it costs is for whoever may see costs, its price changes for whoever sets prices.
       parameters:
       - in: query
         name: branch_id
@@ -10137,6 +10161,7 @@ paths:
           enum:
           - adjustments
           - all
+          - costs
           - counts
           - purchases
           - sales
@@ -18114,6 +18139,11 @@ components:
           type: integer
           maximum: 3
           minimum: 0
+        size:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
         is_active:
           type: boolean
     PatchedWarehouse:
@@ -21351,6 +21381,11 @@ components:
           type: integer
           maximum: 3
           minimum: 0
+        size:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
         is_active:
           type: boolean
       required:
