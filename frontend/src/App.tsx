@@ -374,7 +374,7 @@ function TenantApp() {
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   return (
     <Frame biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups} modules={shop ? { modules, till, home } : undefined}>
-      {shop && loc.pathname === home && <ModuleHome modules={modules} />}
+      {shop && ['/home', '/company'].includes(loc.pathname) && <ModuleHome modules={modules} />}
       {blocked ? <Navigate to={home} replace /> : <Routes>
         <Route path="/pos" element={<TillRoute />} />
         <Route path="/quotations" element={<Quotations />} />
