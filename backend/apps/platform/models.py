@@ -167,9 +167,15 @@ class Lead(models.Model):
 
 
 class SupportAccess(models.Model):
-    """Time-limited, read-only access of a platform staff member to one tenant, with a written reason."""
+    """Time-limited access to one tenant, with a written reason: a platform staff member's is read-only (view); the platform
+    accountant's may also correct the books (books)."""
+    class Kind(models.TextChoices):
+        VIEW = "view", "Read-only"
+        BOOKS = "books", "Accounts"
+
     staff = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     tenant = models.ForeignKey("tenancy.Tenant", on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=5, choices=Kind.choices, default=Kind.VIEW)
     reason = models.CharField(max_length=300)
     started_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()

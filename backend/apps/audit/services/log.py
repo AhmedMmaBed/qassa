@@ -17,7 +17,10 @@ def _digest(prev_hash, tenant_id, actor_id, action, object_type, object_id, data
 def record(action, *, tenant_id=None, actor=None, obj=None, object_type="", object_id="", data=None,
            reason="", ip=None, acting_as_support=False):
     """Append an audit row. Serialised per tenant with an advisory lock so the chain stays linear."""
+    from apps.tenancy.context import get_membership
     data = data or {}
+    m = get_membership()     # whatever someone of the platform does inside a customer's company is marked as such, whoever writes the row
+    acting_as_support = acting_as_support or (m is not None and m.pk is None and m.role.key in ("support", "books"))
     if obj is not None:
         object_type = object_type or type(obj).__name__
         object_id = object_id or obj.pk

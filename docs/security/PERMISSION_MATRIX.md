@@ -5,6 +5,7 @@ Source of truth: `backend/apps/tenancy/permissions_catalog.py` and per-view `req
 ## Roles
 | Role | Key | Notes |
 |---|---|---|
+| Platform accountant | `User.is_platform_accountant` | one page of the console; time-boxed access to a company's books: reads everything, writes only `BOOKS_WRITES` (`apps/tenancy/api/base.py`) |
 | Platform staff | `User.is_platform_staff` | platform console; **read-only** time-boxed support into tenants |
 | Owner | `owner` | all permissions, never restricted |
 | Operations manager | `operations_manager` | all except sensitive accounting |
@@ -24,7 +25,7 @@ Source of truth: `backend/apps/tenancy/permissions_catalog.py` and per-view `req
 - Every tenant view declares `required_permissions` per HTTP method; `TenantAPIView.initial` denies with 403 if the membership lacks it. A coverage sweep showed the count of `TenantAPIView` subclasses equals the count of `required_permissions` declarations in each API module (1:1) — no tenant view silently lacks a permission gate (the one exception, `SetPinView`, performs its own checks for setting *your own* PIN).
 - **MFA required** for `owner`, `finance_manager`, `accountant` (`settings.QASSA["MFA_REQUIRED_ROLES"]`); such users cannot use a PIN.
 - **Branch scope** enforced by `branch_for()` (`PermissionDenied` for a branch outside membership).
-- **Writes blocked** for suspended/read-only tenants and for platform support access, before view code runs.
+- **Writes blocked** for suspended/read-only tenants and for platform support access, before view code runs. The platform accountant's access may write the accounts only.
 - **Role/permission editing** restricted to `users.manage`/owner; owner can never be restricted (`permissions_control` tests).
 
 ## Horizontal vs vertical authorization
@@ -33,6 +34,12 @@ Source of truth: `backend/apps/tenancy/permissions_catalog.py` and per-view `req
 
 ## Platform support impersonation
 - Explicitly granted, time-limited (1 hour), audited ("view as support"), **read-only** (writes refused), and attributable to the real admin via the audit actor. See `SECURITY_AUDIT_REPORT.md` §4.
+
+## Platform accountant (`apps/platform/api/books.py`)
+- Appointed by platform staff; cannot be a member of any company at the time; two-step sign-in is mandatory; staff cannot enter the books unless appointed.
+- One company at a time, 2 hours, written reason. Every audit row written during it is marked `acting_as_support` and shows the accountant as actor.
+- Writes need one of `accounting.journal.post`, `accounting.journal.reverse`, `accounting.period.close`, `accounting.setup`. Posted entries stay protected by the triggers: reversal or cancellation only.
+- Removing the appointment ends the access in use at once.
 
 ## Recommendations
 - Consider extending mandatory MFA to **any user who can issue refunds or manage payment credentials** (currently role-based; add permission-based MFA trigger).

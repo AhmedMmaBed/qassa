@@ -30,6 +30,7 @@ import { useRegister } from './register'
 import { OfflineProvider, useOffline } from './offline/OfflineProvider'
 import { OfflineBanner } from './offline/OfflineSetup'
 import JournalEntry from './pages/JournalEntry'
+import { PlatformBooks } from './pages/PlatformBooks'
 import Login from './pages/Login'
 import Org from './pages/Org'
 import { PlatformPlans, PlatformTenants } from './pages/Platform'
@@ -166,13 +167,14 @@ function TrainingBanner() {
 function SupportBanner() {
   const { t } = useTranslation()
   const { membership } = useAuth()
+  const books = membership!.role === 'books'
   const end = async () => {
-    await api(`/platform/tenants/${membership!.tenant_id}/support`, { method: 'DELETE' }).catch(() => undefined)
+    await api(`/platform/tenants/${membership!.tenant_id}/${books ? 'books' : 'support'}`, { method: 'DELETE' }).catch(() => undefined)
     sessionStorage.removeItem('qassa.tenant')
-    window.location.assign(link('/platform/tenants'))
+    window.location.assign(link(books ? '/platform/books' : '/platform/tenants'))
   }
   return <div className="notice bad" style={{ margin: '12px 16px 0' }}><Icon name="shield" />
-    <span className="grow">{t('pc.supportBanner', { name: membership!.tenant_name, until: new Date(membership!.expires_at!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' }) })}</span>
+    <span className="grow">{t(books ? 'pbk.banner' : 'pc.supportBanner', { name: membership!.tenant_name, until: new Date(membership!.expires_at!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' }) })}</span>
     <button className="btn sm" onClick={end}>{t('pc.endSupport')}</button></div>
 }
 
@@ -233,6 +235,7 @@ export default function App() {
         { path: '/platform/billing', label: t('pc.billing'), icon: 'receipt', show: true },
         { path: '/platform/payments', label: t('nav.onlinePay'), icon: 'link', show: true },
         { path: '/platform/support', label: t('pc.support'), icon: 'support', show: true },
+        { path: '/platform/books', label: t('pbk.title'), icon: 'book', show: true },
         { path: '/platform/leads', label: t('pc.leads'), icon: 'user-plus', show: true },
         { path: '/platform/plans', label: t('platform.plans'), icon: 'layers', show: true },
         { path: '/platform/features', label: t('feat.platformTitle'), icon: 'grid', show: true },
@@ -244,6 +247,7 @@ export default function App() {
           <Route path="/platform/billing" element={<PlatformBilling />} />
           <Route path="/platform/payments" element={<PlatformPayments />} />
           <Route path="/platform/support" element={<PlatformSupport />} />
+          <Route path="/platform/books" element={<PlatformBooks />} />
           <Route path="/platform/leads" element={<PlatformLeads />} />
           <Route path="/platform/plans" element={<PlatformPlans />} />
           <Route path="/platform/features" element={<PlatformFeatures />} />
@@ -252,6 +256,11 @@ export default function App() {
         </Routes>
       </Shell>
     )
+  }
+
+  if (me.is_platform_accountant && !membership?.support) {
+    return <Shell biz="" plat title={t('app.name')} sub={t('pbk.title')} groups={[[t('platform.group'), [{ path: '/platform/books', label: t('pbk.title'), icon: 'book', show: true }]]]}>
+      <Routes><Route path="/platform/books" element={<PlatformBooks />} /><Route path="*" element={<Navigate to="/platform/books" replace />} /></Routes></Shell>
   }
 
   if (!membership) return <TenantPicker />

@@ -39,6 +39,7 @@ from apps.notifications.api.views import (InvoiceWhatsAppView, MessagingSettings
 from apps.pos.api import views as pos
 from apps.customers.api import app as capp
 from apps.platform.api import console as con
+from apps.platform.api import books
 from apps.pos.api import manage
 from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
@@ -168,6 +169,10 @@ urlpatterns = [
     path(api + "public/leads", con.PublicLeadView.as_view()),
     path(api + "public/site", con.PublicSiteView.as_view()),
     path(api + "public/site/<str:lang>/<str:part>", PublicSitePartView.as_view()),
+    path(api + "platform/books", books.PlatformBooksView.as_view()),
+    path(api + "platform/books/accountants", books.AccountantsView.as_view()),
+    path(api + "platform/books/accountants/<int:pk>", books.AccountantView.as_view()),
+    path(api + "platform/tenants/<int:pk>/books", books.BooksAccessView.as_view()),
     path(api + "platform/settings", con.PlatformSettingsView.as_view()),
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
     # industries and features

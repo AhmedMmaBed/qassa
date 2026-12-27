@@ -45,7 +45,8 @@ def me_payload(user, request=None):
     from apps.features.services.resolve import anywhere
     return {
         "id": user.id, "email": user.email, "full_name": user.full_name, "language": user.preferred_language,
-        "is_platform_staff": user.is_platform_staff and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,
+        "is_platform_staff": user.is_platform_staff and not domain,
+        "is_platform_accountant": user.is_platform_accountant and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,
         "memberships": [{"tenant_id": m.tenant_id, "tenant_name": m.tenant.name, "tenant_status": m.tenant.status, "training": m.tenant.training,
                          "tenant_business_type": m.tenant.default_business_type, "features": sorted(anywhere(m.tenant_id)),
                          "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
@@ -63,8 +64,8 @@ def _support(user):
         m = support_membership(user, acc.tenant_id)
         if m:
             out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status, "training": acc.tenant.training,
-                        "tenant_business_type": acc.tenant.default_business_type, "features": sorted(anywhere(acc.tenant_id)), "role": "support",
-                        "role_name": {"ar": "دعم فني (قراءة فقط)", "en": "Support (read-only)"},
+                        "tenant_business_type": acc.tenant.default_business_type, "features": sorted(anywhere(acc.tenant_id)), "role": m.role.key,
+                        "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                         "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [], "places": [],
                         "support": True, "expires_at": acc.expires_at.isoformat()})
     return out
@@ -78,7 +79,7 @@ MembershipOut = inline_serializer("MembershipOut", {
     "support": serializers.BooleanField(), "expires_at": serializers.CharField(required=False)})
 MeOut = inline_serializer("MeOut", {
     "id": serializers.IntegerField(), "email": serializers.EmailField(), "full_name": serializers.CharField(),
-    "language": serializers.CharField(), "is_platform_staff": serializers.BooleanField(), "mfa_required": serializers.BooleanField(),
+    "language": serializers.CharField(), "is_platform_staff": serializers.BooleanField(), "is_platform_accountant": serializers.BooleanField(), "mfa_required": serializers.BooleanField(),
     "domain_tenant_id": serializers.IntegerField(allow_null=True), "memberships": MembershipOut})
 MfaStep = inline_serializer("MfaStep", {"mfa": serializers.ChoiceField(choices=["setup", "verify"]),
                                         "methods": serializers.ListField(child=serializers.CharField()),
@@ -355,7 +356,7 @@ class MfaPreferenceView(APIView):
         user = request.user
         if not user.check_password(s.validated_data["password"]):
             return Response({"error": {"code": "invalid_credentials", "message": "", "details": {}}}, status=status.HTTP_400_BAD_REQUEST)
-        if user.is_platform_staff and not s.validated_data["enabled"]:
+        if (user.is_platform_staff or user.is_platform_accountant) and not s.validated_data["enabled"]:
             return Response({"error": {"code": "mfa_mandatory", "message": "", "details": {}}}, status=status.HTTP_400_BAD_REQUEST)
         user.mfa_required = s.validated_data["enabled"]
         user.save(update_fields=["mfa_required"])
