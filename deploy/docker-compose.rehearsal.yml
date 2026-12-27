@@ -47,7 +47,9 @@ services:
     command:
       - |
         if timeout 4 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "this network can reach the internet: stopping" >&2; exit 1; fi
+        SECONDS=0
         pg_restore -d qassa --no-owner --exit-on-error "/backup/${DUMP:?}"
+        echo $$SECONDS > /out/restore_seconds
         psql -v ON_ERROR_STOP=1 -q <<'Q'
         create schema rehearsal;
         create table rehearsal.facts(stage text, k text, v text);
@@ -136,6 +138,7 @@ services:
     command:
       - |
         {
+        echo "== restore of the dump: $$(cat /out/restore_seconds) s, database $$(psql -Atc "select pg_size_pretty(pg_database_size('qassa'))")"
         echo "== upgrade: exit $$(cat /out/migrate_code), $$(cat /out/seconds) s, $$(grep -c ' OK$$' /out/migrate.txt) migrations"
         [ "$$(cat /out/migrate_code)" = 0 ] || tail -8 /out/migrate.txt
         echo "== totals: before | after the upgrade | after one sale | after going back"
