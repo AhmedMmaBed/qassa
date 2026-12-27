@@ -10,6 +10,7 @@ every branch.
 | A cash drawer still open, or its closing or opening difference not yet approved | Blocks |
 | A request to move cash still waiting for approval | Blocks |
 | A sale made offline that could not be posted | Blocks |
+| Cash of an offline sale that arrived after its drawer was counted, awaiting approval | Blocks |
 | An account that differs from its documents | Needs a written reason; the exact difference is shown, however small |
 | Depreciation missing for this month or an earlier one | Needs a reason |
 | Offline sales or online payments waiting for review | Needs a reason |

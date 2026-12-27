@@ -39,7 +39,7 @@ def checklist(period: FiscalPeriod, books=None) -> list[dict]:
     from apps.accounting.services.integrity import check_books
     from apps.accounting.services.posting import resolve_role
     from apps.payments.models import OnlinePayment
-    from apps.pos.models import CashSession, OfflineSale
+    from apps.pos.models import CashSession, LateCash, OfflineSale
     entity_id, end, out = period.legal_entity_id, period.end_date, []
 
     def add(level, code, count=None, **more):
@@ -53,6 +53,8 @@ def checklist(period: FiscalPeriod, books=None) -> list[dict]:
     add(BLOCK, "transfers_waiting", CashTransfer.objects.filter(legal_entity_id=entity_id, status="pending", moved_on__lte=end).count())
     offline = OfflineSale.objects.filter(device__branch__legal_entity_id=entity_id, created_at_client__lt=after)
     add(BLOCK, "offline_not_posted", offline.filter(status=OfflineSale.Status.CONFLICT).count())
+    add(BLOCK, "late_cash_waiting", LateCash.objects.filter(session__branch__legal_entity_id=entity_id, status="pending",
+                                                            sale__created_at_client__lt=after).count())
     for f in check_books(period.legal_entity) if books is None else books:
         if f["check"] in BROKEN or f["check"].endswith("_without_entry"):
             add(BLOCK, f["check"], len(f["documents"]), items=[str(x) for x in f["documents"]])

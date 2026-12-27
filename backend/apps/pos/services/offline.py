@@ -30,8 +30,8 @@ from apps.core.errors import DomainError
 from apps.core.money import allocate, money
 from apps.features.services import cash
 from apps.platform.services.limits import check_limit
-from apps.pos.models import OfflineSale, PosDevice
-from apps.pos.services import sales
+from apps.pos.models import LateCash, OfflineSale, PosDevice
+from apps.pos.services import late_cash, sales
 
 PROMO_ERRORS = {"coupon_invalid", "coupon_used_up", "coupon_min_total", "points_insufficient", "points_below_minimum",
                 "loyalty_disabled", "points_need_customer", "package_used_up", "package_expired", "package_unknown"}
@@ -239,8 +239,27 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
             status, error = OfflineSale.Status.CONFLICT, "offline_refused"
         sale = OfflineSale.objects.create(device=device, uuid=sale_uuid, seq=seq, created_at_client=at, payload=payload,
                                           signature=item["signature"], status=status, flags=flags, error=error, invoice=inv, cashier=user)
+        _settle_cash(sale, user)
     audit("pos.offline_sale", tenant_id=sale.tenant_id, actor=user, obj=sale,
-          data={"ref": ref, "status": status, "flags": flags, "error": error, "invoice": inv.number if inv else None})
+          data={"ref": ref, "status": sale.status, "flags": sale.flags, "error": error, "invoice": inv.number if inv else None})
+    return sale
+
+
+def _settle_cash(sale, user) -> None:
+    """Cash of a drawer already counted: matched with its overage, or left for a second person (services/late_cash.py)."""
+    late = late_cash.settle(sale, user)
+    if late and late.status == LateCash.Status.MATCHED:   # explained: nothing left to look at, unless something else differed
+        sale.flags = [f for f in sale.flags if f != late_cash.FLAG]
+        sale.status = OfflineSale.Status.REVIEW if sale.flags else OfflineSale.Status.SYNCED
+        sale.save(update_fields=["flags", "status"])
+
+
+def approve_cash(sale: OfflineSale, *, user) -> OfflineSale:
+    with transaction.atomic():
+        late_cash.approve(sale, user=user)
+        sale = OfflineSale.objects.select_for_update().get(id=sale.id)
+        if sale.status == OfflineSale.Status.REVIEW and set(sale.flags) == {late_cash.FLAG}:
+            sale = acknowledge(sale, user=user)
     return sale
 
 
@@ -256,13 +275,14 @@ def _retry_locked(sale, user, membership):
     try:
         with transaction.atomic():
             inv, flags = _post(sale.device, sale.payload, sale.created_at_client, f"OFF-{sale.device_id}-{sale.seq}", user, membership)
+            OfflineSale.objects.filter(id=sale.id).update(invoice=inv, flags=flags, error="",
+                                                          status=OfflineSale.Status.REVIEW if flags else OfflineSale.Status.SYNCED)
+            sale.refresh_from_db()
+            _settle_cash(sale, user)
     except (DomainError, IntegrityError) as e:
         OfflineSale.objects.filter(id=sale.id).update(error=(getattr(e, "code", None) or "offline_refused")[:60])
         sale.refresh_from_db()
         return sale
-    OfflineSale.objects.filter(id=sale.id).update(invoice=inv, flags=flags, error="",
-                                                  status=OfflineSale.Status.REVIEW if flags else OfflineSale.Status.SYNCED)
-    sale.refresh_from_db()
     audit("pos.offline_sale_retried", tenant_id=sale.tenant_id, actor=user, obj=sale, data={"status": sale.status})
     return sale
 
@@ -270,6 +290,8 @@ def _retry_locked(sale, user, membership):
 def acknowledge(sale: OfflineSale, *, user) -> OfflineSale:
     if sale.status != OfflineSale.Status.REVIEW:
         raise DomainError(code="offline_not_review")
+    if LateCash.objects.filter(sale=sale, status=LateCash.Status.PENDING).exists():
+        raise DomainError(code="late_cash_waiting")
     OfflineSale.objects.filter(id=sale.id).update(status=OfflineSale.Status.SYNCED, reviewed_by=user, reviewed_at=timezone.now())
     audit("pos.offline_sale_reviewed", tenant_id=sale.tenant_id, actor=user, obj=sale, data={"flags": sale.flags})
     sale.refresh_from_db()

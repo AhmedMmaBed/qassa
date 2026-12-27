@@ -223,6 +223,8 @@ const serverErrors = <String, List<String>>{
   "kyc_type_unknown": ["نوع مستند غير معروف.", "Unknown document type."],
   "landed_nothing_to_carry": ["لم يبقَ من هذه البضاعة ما تُضاف إليه التكلفة", "None of these goods are left to carry the cost"],
   "landed_one_company": ["اختر استلامات لنفس الشركة", "Choose receipts of the same company"],
+  "late_cash_not_waiting": ["لا يوجد نقد ينتظر الموافقة على هذه الفاتورة", "No cash of this receipt is waiting for approval"],
+  "late_cash_waiting": ["نقد هذه الفاتورة ينتظر موافقة على فرق الدرج أولًا", "Approve this receipt's cash against the drawer difference first"],
   "limit_unknown": ["حد غير معروف", "Unknown limit"],
   "link_invalid": ["الرابط غير صالح أو منتهٍ", "The link is invalid or expired"],
   "loyalty_adjust_empty": ["لا يوجد تعديل", "Nothing to adjust"],

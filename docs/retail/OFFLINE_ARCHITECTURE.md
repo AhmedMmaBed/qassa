@@ -37,7 +37,7 @@ The calculation is tested against the server: `backend/tests/test_retail_offline
 | Sales on account, store credit, gift cards | Need internet: their balance lives on the server |
 | Returns and exchanges | Need internet |
 | New customers | Added after the connection returns |
-| Closed shift | The till does not sell. If the drawer was closed before the receipt arrived it is marked `drawer_closed_before_sync` |
+| Closed shift | The till does not sell. If the drawer was closed before the receipt arrived its cash is matched with the shift's overage or waits for approval ([rules](../accounting/OFFLINE_RECONCILIATION.md)) |
 | Closed accounting period | The receipt stays as a conflict until someone with the permission deals with it. The period is not opened by itself |
 | Tax | From the rates in the snapshot, printed on the provisional receipt. The invoice's tax is the server's |
 | Training | A training receipt that arrives after real work began is not posted. It is marked `training_sale` |

@@ -20,7 +20,7 @@ from apps.core.services.infra import lock_number, next_number
 from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
 from apps.finance.services import tax as sales_tax
-from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, Payment, Register
+from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, LateCash, Payment, Register
 from apps.pos.services import gift_cards, ledger, quotations, receivables, store_credit
 from apps.staff.models import StaffMember
 from apps.tenancy.context import get_register
@@ -154,6 +154,13 @@ def session_at(branch_id, at, register_id=None) -> CashSession | None:
             .filter(Q(closed_at__isnull=True) | Q(closed_at__gt=at)).order_by("-opened_at").first())
 
 
+def _offline_drawer(branch_id, offline) -> CashSession | None:
+    """The drawer an offline cash sale went into, locked so that it is not closed meanwhile without counting this sale."""
+    from apps.pos.services.late_cash import last_closed_before
+    found = session_at(branch_id, offline.at, offline.register_id) or last_closed_before(branch_id, offline.at, offline.register_id)
+    return CashSession.objects.select_for_update(no_key=True).get(id=found.id) if found else None
+
+
 def drawer_movements(session: CashSession) -> dict:
     """What entered (+) and left (-) the drawer during the shift, by kind. Each movement is in one kind only."""
     from apps.accounting.services.finance import drawer_expenses
@@ -162,7 +169,9 @@ def drawer_movements(session: CashSession) -> dict:
     def total(qs):
         return money(qs.aggregate(s=Sum("amount"))["s"] or ZERO)
     cash = session.payments.filter(method="cash")
-    return {"received": total(cash.filter(direction="in")), "refunded": -total(cash.filter(direction="out")),
+    # an offline sale received after the count is not part of what was expected: the shift report shows it apart
+    late = LateCash.objects.filter(session=session).values("sale__invoice_id")
+    return {"received": total(cash.filter(direction="in").exclude(invoice_id__in=late)), "refunded": -total(cash.filter(direction="out")),
             "tips": -total(session.tip_payouts.filter(method="cash")), "suppliers": total(session.supplier_refunds) - total(session.supplier_payments),
             "expenses": -money(drawer_expenses(session)),
             "moved_in": total(session.transfers_in.filter(status__in=POSTED)) + total(session.movements.filter(kind="add")),
@@ -304,7 +313,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
             raise DomainError(code="payment_reference_required", details={"method": p.method})
         session = None
         if p.method == "cash":
-            session = session_at(session_needed_branch, offline.at, offline.register_id) if offline else open_session_for(session_needed_branch)
+            session = _offline_drawer(session_needed_branch, offline) if offline else open_session_for(session_needed_branch)
             if session is None:
                 raise DomainError(code="no_open_session", message="Open the cash drawer first")
             if offline and session.status != CashSession.Status.OPEN:
