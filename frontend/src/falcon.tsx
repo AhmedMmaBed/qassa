@@ -29,11 +29,11 @@ export const poseOf = (path: string, module?: string): Pose => OF_PAGE[path] ?? 
 export const ENTRANCE_MS = 1150
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Plays when `at` changes, not when the app opens. It is drawn together with the new page, so the page is never seen before it. */
-export function Entrance({ at, pose, icon, label }: { at: string; pose: Pose; icon: string; label: string }) {
+/** Plays when `at` changes, not when the app opens, nor on the way back to a page still open (`quiet`). It is drawn together with the new page, so the page is never seen before it. */
+export function Entrance({ at, quiet, pose, icon, label }: { at: string; quiet?: boolean; pose: Pose; icon: string; label: string }) {
   const [last, setLast] = useState(at)
   const [on, setOn] = useState(false)
-  if (at !== last) { setLast(at); setOn(!still()) }
+  if (at !== last) { setLast(at); setOn(!quiet && !still()) }
   useEffect(() => {
     if (!on) return
     const id = setTimeout(() => setOn(false), ENTRANCE_MS)

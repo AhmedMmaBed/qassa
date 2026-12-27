@@ -13,6 +13,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Products with variants, barcodes, units and price lists; import from Excel; a fast shop till with held sales, exchanges, quotations and offline selling.
 - Supplier accounts: every supplier's balance and statement (goods received, payments, returns), and a clearance to print and sign once nothing is left, or a balance confirmation until then.
 - Shops: the pages are gathered in eight sections with a search, and the side menu shows only the section you are in. KUW1's logo is at the top, and its falcon brings each page in with a short animation (none for those who ask their device for less motion). Salons keep their menu.
+- Shops: the pages a person opens stay open side by side under the top bar, up to ten. Each comes back with what was typed, filtered and scrolled. The till saves its own cart as before. A shop opens on its main branch, not the first by code.
 - Every supplier has a number, given or chosen (3003), and a new product's code is that number and a serial of the supplier's own (30030001). Codes already in use stay; salons keep P0001.
 - A page for each product with its history: sales and returns, purchases, adjustments, stocktakes and transfers, with the paper behind each and the balance after it.
 - Warehouses, transfers, stocktakes, batches, expiry, serial numbers and warranty; purchase orders, returns to suppliers and landed cost.

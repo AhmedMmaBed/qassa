@@ -59,7 +59,8 @@ import Products from './pages/Products'
 import ProductView from './pages/ProductView'
 import SupplierAccounts from './pages/SupplierAccounts'
 import { closest, gather, type Module, type NavItem, type Page } from './moduleList'
-import { ModuleHome, ModuleShell } from './modules'
+import { ModuleShell } from './modules'
+import type { Loc } from './tabs'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import Rate from './pages/Rate'
@@ -128,17 +129,18 @@ function Shell({ biz, plat, title, sub, groups, children }: {
 }
 
 /** A shop's modules, or the menu at the side for everyone else. */
-function Frame({ modules: m, ...rest }: Parameters<typeof Shell>[0] & { modules?: { modules: Module[]; till?: Page; home: string } }) {
-  return m ? <ShopFrame {...m} title={rest.title}>{rest.children}</ShopFrame> : <Shell {...rest} />
+type Shop = { modules: Module[]; till?: Page; home: string; blocked: React.ReactNode; pages: (at?: Loc) => React.ReactNode }
+function Frame({ modules: m, ...rest }: Parameters<typeof Shell>[0] & { modules?: Shop }) {
+  return m ? <ShopFrame {...m} title={rest.title} /> : <Shell {...rest} />
 }
 
-function ShopFrame({ title, children, ...m }: { modules: Module[]; till?: Page; home: string; title: string; children: React.ReactNode }) {
+function ShopFrame({ title, ...m }: Shop & { title: string }) {
   const { t, i18n } = useTranslation()
   const { me, membership, logout } = useAuth()
   useBizTheme('retail')
   const role = i18n.language === 'en' ? membership!.role_name.en : membership!.role_name.ar
-  return <ModuleShell {...m} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner />{!membership!.support && <OfflineBanner />}</>}
-    me={{ name: me!.full_name || me!.email, role, actions: <><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }}>{children}</ModuleShell>
+  return <ModuleShell {...m} key={membership!.tenant_id} tenant={membership!.tenant_id} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner />{!membership!.support && <OfflineBanner />}</>}
+    me={{ name: me!.full_name || me!.email, role, actions: <><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }} />
 }
 
 /** The till switches to offline selling by itself when the connection drops (D-013). */
@@ -252,7 +254,7 @@ export default function App() {
   }
 
   if (!membership) return <TenantPicker />
-  return <BranchProvider canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><TenantApp /></OfflineProvider></BranchProvider>
+  return <BranchProvider mainFirst={membership.tenant_business_type === 'retail'} canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><TenantApp /></OfflineProvider></BranchProvider>
 }
 
 function TenantApp() {
@@ -375,63 +377,64 @@ function TenantApp() {
   const listed = shop && closest(modules, loc.pathname).page?.path === loc.pathname      // may be on the other menu
   const blocked = (!listed && here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash) || (loc.pathname === '/bookings' && !has('appointments'))
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
+  const out = blocked ? <Navigate to={home} replace /> : null
+  const pages = (at?: Loc) => <Routes location={at}>
+    <Route path="/pos" element={<TillRoute />} />
+    <Route path="/quotations" element={<Quotations />} />
+    <Route path="/offline-receipts" element={<OfflineReceipts />} />
+    <Route path="/bookings" element={<Bookings />} />
+    <Route path="/invoices" element={<Invoices />} />
+    <Route path="/installments" element={<Installments />} />
+    <Route path="/cash" element={<Cash />} />
+    <Route path="/treasury" element={<Treasury />} />
+    <Route path="/org" element={<Org />} />
+    <Route path="/services" element={<Services />} />
+    <Route path="/staff" element={<Staff />} />
+    <Route path="/customers" element={<Customers />} />
+    <Route path="/inventory" element={<Inventory />} />
+    <Route path="/products" element={<Products />} />
+    <Route path="/products/:id" element={<ProductView />} />
+    <Route path="/devices" element={<Devices />} />
+    <Route path="/labels" element={<Labels />} />
+    <Route path="/stock" element={<Stock />} />
+    <Route path="/purchasing" element={<Purchasing />} />
+    <Route path="/supplier-accounts" element={<SupplierAccounts />} />
+    <Route path="/imports" element={<Imports />} />
+    <Route path="/marketing" element={<Marketing />} />
+    <Route path="/promotions" element={<Promotions />} />
+    <Route path="/gift-cards" element={<GiftCards />} />
+    <Route path="/loyalty" element={<Loyalty />} />
+    <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />
+    <Route path="/feedback" element={<Feedback />} />
+    <Route path="/online-payments" element={<OnlinePayments />} />
+    <Route path="/commissions" element={<Commissions />} />
+    <Route path="/users" element={<Users />} />
+    <Route path="/support" element={<Support />} />
+    <Route path="/home" element={<Home />} />
+    <Route path="/company" element={<CompanyHome />} />
+    <Route path="/reports" element={<Reports />} />
+    <Route path="/reports/retail" element={<RetailReports />} />
+    <Route path="/insights" element={<Insights />} />
+    <Route path="/settings" element={<Settings />} />
+    <Route path="/features" element={<OwnerFeatures />} />
+    <Route path="/whatsapp" element={<WhatsApp />} />
+    <Route path="/subscription" element={<Subscription />} />
+    <Route path="/accounting/journal" element={<JournalEntry />} />
+    <Route path="/accounting/payables" element={<Payables />} />
+    <Route path="/accounting/trial-balance" element={<TrialBalance />} />
+    <Route path="/accounting/retail" element={<RetailBooks />} />
+    <Route path="/accounting/tax" element={<Tax />} />
+    <Route path="/accounting/xbrl" element={<XbrlReport />} />
+    <Route path="/accounting/statements" element={<Statements />} />
+    <Route path="/accounting/expenses" element={<Expenses />} />
+    <Route path="/accounting/assets" element={<Assets />} />
+    <Route path="/accounting/settlements" element={<Settlements />} />
+    <Route path="/accounting/periods" element={<Periods />} />
+    <Route path="*" element={<Navigate to={shop && membership.role === 'cashier' && can('pos.sell') ? '/pos' : home} replace />} />
+  </Routes>
   return (
-    <Frame biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups} modules={shop ? { modules, till, home } : undefined}>
-      {shop && ['/home', '/company'].includes(loc.pathname) && <ModuleHome modules={modules} />}
-      {blocked ? <Navigate to={home} replace /> : <Routes>
-        <Route path="/pos" element={<TillRoute />} />
-        <Route path="/quotations" element={<Quotations />} />
-        <Route path="/offline-receipts" element={<OfflineReceipts />} />
-        <Route path="/bookings" element={<Bookings />} />
-        <Route path="/invoices" element={<Invoices />} />
-        <Route path="/installments" element={<Installments />} />
-        <Route path="/cash" element={<Cash />} />
-        <Route path="/treasury" element={<Treasury />} />
-        <Route path="/org" element={<Org />} />
-        <Route path="/services" element={<Services />} />
-        <Route path="/staff" element={<Staff />} />
-        <Route path="/customers" element={<Customers />} />
-        <Route path="/inventory" element={<Inventory />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/products/:id" element={<ProductView />} />
-        <Route path="/devices" element={<Devices />} />
-        <Route path="/labels" element={<Labels />} />
-        <Route path="/stock" element={<Stock />} />
-        <Route path="/purchasing" element={<Purchasing />} />
-        <Route path="/supplier-accounts" element={<SupplierAccounts />} />
-        <Route path="/imports" element={<Imports />} />
-        <Route path="/marketing" element={<Marketing />} />
-        <Route path="/promotions" element={<Promotions />} />
-        <Route path="/gift-cards" element={<GiftCards />} />
-        <Route path="/loyalty" element={<Loyalty />} />
-        <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />
-        <Route path="/feedback" element={<Feedback />} />
-        <Route path="/online-payments" element={<OnlinePayments />} />
-        <Route path="/commissions" element={<Commissions />} />
-        <Route path="/users" element={<Users />} />
-        <Route path="/support" element={<Support />} />
-        <Route path="/home" element={<Home />} />
-        <Route path="/company" element={<CompanyHome />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/reports/retail" element={<RetailReports />} />
-        <Route path="/insights" element={<Insights />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/features" element={<OwnerFeatures />} />
-        <Route path="/whatsapp" element={<WhatsApp />} />
-        <Route path="/subscription" element={<Subscription />} />
-        <Route path="/accounting/journal" element={<JournalEntry />} />
-        <Route path="/accounting/payables" element={<Payables />} />
-        <Route path="/accounting/trial-balance" element={<TrialBalance />} />
-        <Route path="/accounting/retail" element={<RetailBooks />} />
-        <Route path="/accounting/tax" element={<Tax />} />
-        <Route path="/accounting/xbrl" element={<XbrlReport />} />
-        <Route path="/accounting/statements" element={<Statements />} />
-        <Route path="/accounting/expenses" element={<Expenses />} />
-        <Route path="/accounting/assets" element={<Assets />} />
-        <Route path="/accounting/settlements" element={<Settlements />} />
-        <Route path="/accounting/periods" element={<Periods />} />
-        <Route path="*" element={<Navigate to={shop && membership.role === 'cashier' && can('pos.sell') ? '/pos' : home} replace />} />
-      </Routes>}
+    <Frame biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups} modules={shop ? { modules, till, home, blocked: out, pages } : undefined}>
+      {out ?? pages()}
     </Frame>
   )
 }
