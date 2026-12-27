@@ -696,7 +696,15 @@
     "transfer_state": "This move has changed. Refresh the page",
     "transfer_waiting": "A request to move cash of this drawer is waiting. Approve or cancel it before closing the shift",
     "approval_other_cart": "The approval was for a different cart. Ask again",
-    "price_value_missing": "Enter a value for every price or percentage"
+    "price_value_missing": "Enter a value for every price or percentage",
+    "card_needed": "This needs a manager's card",
+    "card_unknown": "The card is unknown or was replaced",
+    "card_stopped": "This card is stopped, or its owner may not approve",
+    "card_locked": "Too many wrong cards. Try in an hour, or ask the manager to sign in.",
+    "card_no_pin": "The card's owner has not chosen a PIN yet. They choose it from their account first.",
+    "card_pin_needed": "Enter the card owner's PIN",
+    "card_pin_wrong": "Wrong PIN",
+    "card_not_for_member": "No card can be made for this user"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -3042,7 +3050,15 @@
     "till_auto_printHelp": "After every invoice, as the printer is set up on the devices page. The drawer opens for cash only.",
     "needsHardware": "Needs the “Hardware” feature first.",
     "till_together": "Suggest what is bought with it",
-    "till_togetherHelp": "Shows the cashier up to 3 products customers often buy with the last one, from the last 6 months of invoices."
+    "till_togetherHelp": "Shows the cashier up to 3 products customers often buy with the last one, from the last 6 months of invoices.",
+    "till_card": "Manager's card",
+    "till_cardHelp": "Every manager has a barcode card ready to print, scanned at the till to allow a return or a discount. Each approval is recorded in their name.",
+    "till_card_void": "Remove items only with the card",
+    "till_card_voidHelp": "A cashier cannot remove an item, lower its quantity or clear the invoice without a manager's card.",
+    "till_card_close": "Close the shift only with the card",
+    "till_card_closeHelp": "The cashier counts the cash and the manager closes the shift with their card.",
+    "till_card_pin": "PIN with the card",
+    "till_card_pinHelp": "Returns and closing a shift ask for the manager's PIN too, so a photo of the card is not enough."
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -4399,5 +4415,32 @@
     "books": "Accounting",
     "reports": "Reports",
     "setup": "Settings"
+  },
+  "mcard": {
+    "title": "Manager's card",
+    "scan": "Scan the manager's card",
+    "for": {
+      "return": "A return needs a manager's approval.",
+      "void": "Removing or lowering an item needs a manager's approval.",
+      "close": "Closing the shift needs a manager's approval.",
+      "discount": "This price needs a manager's approval."
+    },
+    "cards": "Managers' cards",
+    "cardsHelp": "For everyone who may approve returns. Print the card and hand it to its owner.",
+    "allBranches": "All branches",
+    "print": "Print card",
+    "renew": "Replace lost card",
+    "renewHelp": "The old card of {{name}} stops at once and a new one is made to print.",
+    "stop": "Stop",
+    "start": "Start",
+    "stopped": "Stopped",
+    "none": "No manager may approve returns yet.",
+    "noPin": "No PIN chosen yet",
+    "twoStep": "Signs in with a second step, so no card is made.",
+    "keepSafe": "Whoever holds this card approves in its owner's name. Do not photograph it or leave it at the till.",
+    "no": "Card no. {{id}}-{{n}}",
+    "by": "Approved by",
+    "orPin": "Or with the PIN",
+    "useCard": "Approve with the card"
   }
 }

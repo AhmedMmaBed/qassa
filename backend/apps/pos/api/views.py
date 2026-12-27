@@ -15,6 +15,7 @@ from apps.core.money import qty_number, qty_text
 from apps.core.services.infra import again_after_deadlock, idempotent
 from apps.pos.models import CashSession, Invoice
 from apps.pos.services import sales
+from apps.pos.services import cards
 from apps.pos.services.approval import approved
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
@@ -81,12 +82,14 @@ class SessionCloseView(TenantAPIView):
     @extend_schema(request=CloseIn, responses=SessionOut)
     def post(self, request, pk):
         session = get_object_or_404(CashSession.objects.all(), pk=pk)
-        branch_for(request, session.branch_id)
+        branch = branch_for(request, session.branch_id)
         s = CloseIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        return Response(SessionOut(sales.close_session(session, v.get("counted_cash"), request.user, v["notes"],
-                                                       denominations=v["denominations"])).data)
+        with cards.approved(request, branch, "close", needed=cards.on("till_card_close"), obj=session) as boss:
+            done = sales.close_session(session, v.get("counted_cash"), request.user, v["notes"], denominations=v["denominations"],
+                                       approved_by=boss.user if boss else None)
+        return Response(SessionOut(done).data)
 
 
 class SessionReportView(TenantAPIView):
@@ -277,6 +280,10 @@ class CreditNoteOut(serializers.Serializer):
     reason = serializers.CharField()
     total = serializers.DecimalField(**AMOUNT)
     issued_at = serializers.DateTimeField()
+    approved_by_name = serializers.SerializerMethodField()
+
+    def get_approved_by_name(self, obj) -> str:
+        return (obj.approved_by.full_name or obj.approved_by.email.split("@")[0]) if obj.approved_by_id else ""
 
 
 class InvoiceOut(serializers.ModelSerializer):
@@ -313,7 +320,7 @@ class InvoiceOut(serializers.ModelSerializer):
 
 def _invoices():
     return Invoice.objects.select_related("customer", "beneficiary", "issued_by").prefetch_related(
-        "lines__credit_lines", "payments__custom_method", "credit_notes")
+        "lines__credit_lines", "payments__custom_method", "credit_notes__approved_by")
 
 
 def _invoice(request, pk):
@@ -416,7 +423,7 @@ class CreditNoteIn(serializers.Serializer):
 
 
 class InvoiceCreditNotesView(TenantAPIView):
-    required_permissions = {"POST": "pos.return"}
+    required_permissions = {"POST": ("pos.return", "pos.sell")}      # a cashier: with a manager's card
 
     @extend_schema(request=CreditNoteIn, responses={201: InvoiceOut})
     @idempotent
@@ -428,8 +435,9 @@ class InvoiceCreditNotesView(TenantAPIView):
         refund = sales.PaymentIn(**v["refund"]) if v.get("refund") else None
         if refund and refund.method == "cash" and not request.membership.has_perm("pos.sell"):
             raise PermissionDenied("Cash refunds need POS access")
-        sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
-                          refund=refund, user=request.user)
+        with cards.approved(request, inv.branch, "return", needed=True, obj=inv, data={"amount": str(sum(x["amount"] for x in v["lines"]))}) as boss:
+            sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
+                              refund=refund, user=request.user, approved_by=boss.user if boss else None)
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 

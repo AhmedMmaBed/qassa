@@ -145,6 +145,7 @@ export default function POS() {
     }).catch(() => undefined)                                           // no connection: it stays on the device for the next time
     return () => { live = false }
   }, [keep, branch, place, kept])   // eslint-disable-line react-hooks/exhaustive-deps -- read once for each place
+  useEffect(() => { if (salonSet && !keep && branch) dropCart(place) }, [salonSet, keep, branch, place])      // switched off: nothing stays on the device
   useEffect(() => {
     if (keep && kept === place) storeCart(place, { key, lines, customer: customer?.id ?? null, beneficiary, appointment: appointment?.id ?? null, coupon, points, tip, tipStaff, invStaff })
   }, [keep, kept, place, key, lines, customer, beneficiary, appointment, coupon, points, tip, tipStaff, invStaff])

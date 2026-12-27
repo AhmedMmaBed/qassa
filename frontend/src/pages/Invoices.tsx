@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError, type Invoice } from '../api/client'
 import { useAuth } from '../auth'
+import { useManagerCard } from '../till/ManagerCard'
 import { useBranch } from '../branch'
 import { useFeatures } from '../features'
 import { ErrorText } from '../components/ErrorText'
@@ -143,6 +144,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
+  const card = useManagerCard()
   const salonSet = useSalonSettings().data
   const knetRef = salonSet?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
@@ -161,9 +163,9 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
       ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay] } })
     : mode === 'return'
-      ? () => credit.save({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, body: {
+      ? () => card.ask('return', (headers) => credit.saveAsync({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, headers, body: {
         reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0', serials: pieces[Number(lid)] ?? [] })),
-        refund: safeFils(refund.amount) > 0n ? refund : toCard > 0n ? { method: 'gift', amount: fromFils(toCard), reference: '' } : null } })
+        refund: safeFils(refund.amount) > 0n ? refund : toCard > 0n ? { method: 'gift', amount: fromFils(toCard), reference: '' } : null } }).catch((e) => { if (Object.keys(headers).length) throw e }))
       : undefined
   return (
     <Dialog open wide title={inv.number} onClose={onClose} onSubmit={submit} busy={collect.busy || credit.busy}
@@ -186,13 +188,13 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       <div className="list">
         {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}
         {inv.note && <div className="li"><Icon name="file" /><div className="grow small">{inv.note}</div></div>}
-        {inv.credit_notes.map((c) => <div className="li" key={c.id}><Icon name="file" /><div className="grow small">{c.number} · {c.reason}</div><b className="money">-{formatKWD(c.total, lang)}</b></div>)}
+        {inv.credit_notes.map((c) => <div className="li" key={c.id}><Icon name="file" /><div className="grow small">{c.number} · {c.reason}{c.approved_by_name && <div className="cap muted">{t('mcard.by')}: {c.approved_by_name}</div>}</div><b className="money">-{formatKWD(c.total, lang)}</b></div>)}
       </div>
       {mode === 'view' && <div className="row">
         <button type="button" className="btn" onClick={() => setMode('receipt')}><Icon name="printer" />{t('inv.receipt')}</button>
         {has('gift_cards') && can('pos.sell') && inv.lines.some((l) => l.kind === 'giftcard') && <button type="button" className="btn" onClick={() => setMode('cards')}><Icon name="gift" />{t('gift.title')}</button>}
         {can('pos.sell') && inv.state.balance !== '0.000' && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setMode('collect') }}>{t('inv.collect')}</button>}
-        {can('pos.return') && <button type="button" className="btn danger" onClick={() => setMode('return')}><Icon name="undo" />{t('inv.return')}</button>}
+        {card.rule('return') !== 'no' && <button type="button" className="btn danger" onClick={() => setMode('return')}><Icon name="undo" />{t('inv.return')}</button>}
         {onExchange && inv.lines.some((l) => l.kind === 'product') && <button type="button" className="btn" onClick={() => onExchange(inv)}><Icon name="refresh" />{t('till.exchange')}</button>}
         {can('pos.return') && inv.state.balance.startsWith('-') && inv.payments.some((p) => p.method === 'online' && p.direction === 'in') && !onl &&
           <button type="button" className="btn" onClick={() => setOnl({ amount: inv.state.balance.slice(1), reason: '' })}><Icon name="undo" />{t('inv.onlineRefund')}</button>}
@@ -230,6 +232,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       </>}
       <ErrorText error={collect.error || credit.error} />
       {mode !== 'view' && <button type="button" className="btn ghost sm" onClick={() => setMode('view')}>{t('common.back')}</button>}
+      {card.dialog}
     </Dialog>
   )
 }

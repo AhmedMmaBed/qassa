@@ -18,7 +18,7 @@ from apps.customers.models import Customer
 from apps.platform.services.limits import check_limit
 from apps.pos.api import views as pos
 from apps.pos.models import CashSession, HeldSale, Quotation, Register
-from apps.pos.services import approval, quotations, sales, store_credit
+from apps.pos.services import approval, cards, quotations, sales, store_credit
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.models import Membership
 
@@ -134,12 +134,13 @@ class HeldSaleView(TenantAPIView):
     @extend_schema(operation_id="pos_held_action", request=None, responses=HeldSerializer)
     def post(self, request, pk, action):
         h = get_object_or_404(HeldSale.objects.select_related("created_by"), pk=pk)
-        branch_for(request, h.branch_id)
+        branch = branch_for(request, h.branch_id)
         to = {"resume": HeldSale.Status.RESUMED, "cancel": HeldSale.Status.CANCELLED}.get(action)
         if to is None:
             raise DomainError(code="bad_action")
-        if not HeldSale.objects.filter(id=h.id, status=HeldSale.Status.HELD).update(status=to, ended_by=request.user, ended_at=timezone.now()):
-            raise ConflictError(code="held_taken")
+        with cards.approved(request, branch, "void", needed=action == "cancel" and cards.on("till_card_void"), obj=h, data={"total": str(h.total)}):
+            if not HeldSale.objects.filter(id=h.id, status=HeldSale.Status.HELD).update(status=to, ended_by=request.user, ended_at=timezone.now()):
+                raise ConflictError(code="held_taken")
         if action == "cancel":
             audit("pos.held_cancelled", tenant_id=h.tenant_id, actor=request.user, obj=h, data={"label": h.label, "total": str(h.total)})
         return Response(HeldSerializer(h).data)
@@ -229,7 +230,7 @@ class ExchangeIn(serializers.Serializer):
 
 class ExchangeView(TenantAPIView):
     required_feature = "exchanges"
-    required_permissions = {"POST": "pos.return"}
+    required_permissions = {"POST": ("pos.return", "pos.sell")}      # a cashier: with a manager's card
 
     @extend_schema(request=ExchangeIn, responses={201: pos.InvoiceOut})
     @idempotent
@@ -246,15 +247,18 @@ class ExchangeView(TenantAPIView):
         with approval.approved(v["cart"]["approval"], cart=v["cart"], kind="sale", **pos.approval_scope(request, branch)) as (approver, total):
             if approver is not None:
                 cart["expected_total"] = total
-            new = sales.exchange(inv, returns=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["returns"]], reason=v["reason"],
-                                 data=pos.cart_of(cart, branch, approver), leftover=v["leftover"], user=request.user, membership=request.membership)
+            # `boss` allows the return, `approver` the new sale's prices
+            with cards.approved(request, inv.branch, "return", needed=True, obj=inv, data={"exchange": True, "amount": str(sum(x["amount"] for x in v["returns"]))}) as boss:
+                new = sales.exchange(inv, returns=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["returns"]], reason=v["reason"],
+                                     data=pos.cart_of(cart, branch, approver), leftover=v["leftover"], user=request.user, membership=request.membership,
+                                     approved_by=boss.user if boss else None)
         return Response(pos.InvoiceOut(pos._invoices().get(id=new.id)).data, status=status.HTTP_201_CREATED)
 
 
 # ---------- approval by PIN ----------
 class ApproveIn(serializers.Serializer):
-    membership_id = serializers.IntegerField()
-    pin = serializers.RegexField(r"^\d{4,6}$")
+    membership_id = serializers.IntegerField(required=False)          # both left out when the manager's card is in X-Manager-Card
+    pin = serializers.RegexField(r"^\d{4,6}$", required=False)
     cart = pos.CheckoutIn()      # exactly what will be sold, or put in the quotation: the approval is good for nothing else
     kind = serializers.ChoiceField(choices=["sale", "quotation"], default="sale")
 
@@ -287,23 +291,31 @@ class ApprovalsView(TenantAPIView):
     @extend_schema(request=ApproveIn, responses=dict)
     def post(self, request):
         from apps.tenancy.api import pin
-        d = self._device(request)
+        by_card = bool(request.headers.get("X-Manager-Card")) and cards.on()
+        d = None if by_card else self._device(request)               # a card is enough by itself: no registered till needed
         s = ApproveIn(data=request.data)
         s.is_valid(raise_exception=True)
-        m, refused = pin.verify_pin(d, s.validated_data["membership_id"], s.validated_data["pin"], request.META.get("REMOTE_ADDR"))
-        if refused:
-            return refused
-        m = Membership.objects.select_related("role", "user").get(id=m.id)
-        if not m.has_perm("pos.discount.override"):
-            raise DomainError(code="approval_not_allowed")
         cart, kind = s.validated_data["cart"], s.validated_data["kind"]
-        if cart["branch_id"] != d.branch_id:
+        if by_card:
+            branch = branch_for(request, cart["branch_id"])
+            m = cards.check(request, branch, "discount")
+        else:
+            if "membership_id" not in s.validated_data or "pin" not in s.validated_data:
+                raise serializers.ValidationError({"pin": ["required"]})
+            m, refused = pin.verify_pin(d, s.validated_data["membership_id"], s.validated_data["pin"], request.META.get("REMOTE_ADDR"))
+            if refused:
+                return refused
+            m = Membership.objects.select_related("role", "user").get(id=m.id)
+            if not m.has_perm("pos.discount.override"):
+                raise DomainError(code="approval_not_allowed")
+            branch = d.branch
+        if cart["branch_id"] != branch.id:
             raise DomainError(code="approval_other_cart")
-        priced = sales.quote(pos.cart_of(cart, d.branch, m), need_stock=kind == "sale")      # by the server: what the till shows is not taken on trust
-        audit("pos.approved", tenant_id=d.tenant_id, actor=m.user, data={
-            "cashier": request.user.id, "device": d.id, "kind": kind, "total": priced["total"], "discount": priced["discount_total"],
+        priced = sales.quote(pos.cart_of(cart, branch, m), need_stock=kind == "sale")      # by the server: what the till shows is not taken on trust
+        audit("pos.approved", tenant_id=request.tenant_id, actor=m.user, data={
+            "cashier": request.user.id, "device": d.id if d else None, "card": by_card, "kind": kind, "total": priced["total"], "discount": priced["discount_total"],
             "prices": [{"product": x["product_id"], "price": str(x["override_price"])} for x in cart["lines"] if x.get("override_price") is not None]}, ip=request.META.get("REMOTE_ADDR"))
-        return Response({"approval": approval.issue(m, branch_id=d.branch_id, cashier_id=request.user.id, cart=cart, kind=kind, total=priced["total"]),
+        return Response({"approval": approval.issue(m, branch_id=branch.id, cashier_id=request.user.id, cart=cart, kind=kind, total=priced["total"]),
                          "total": priced["total"], "by": m.user.full_name, "seconds": approval.MAX_AGE})
 
 
@@ -339,5 +351,7 @@ class CartVoidsView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
-        audit(f"pos.{v['kind']}_voided", tenant_id=request.tenant_id, actor=request.user, obj=branch, data={"items": v["items"], "total": str(v["total"])})
+        said = {"items": v["items"], "total": str(v["total"])}
+        with cards.approved(request, branch, "void", needed=cards.on("till_card_void"), obj=branch, data=said):
+            audit(f"pos.{v['kind']}_voided", tenant_id=request.tenant_id, actor=request.user, obj=branch, data=said)
         return Response(status=status.HTTP_204_NO_CONTENT)
