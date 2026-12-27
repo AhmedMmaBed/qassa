@@ -435,9 +435,35 @@ class InvoiceCreditNotesView(TenantAPIView):
         refund = sales.PaymentIn(**v["refund"]) if v.get("refund") else None
         if refund and refund.method == "cash" and not request.membership.has_perm("pos.sell"):
             raise PermissionDenied("Cash refunds need POS access")
-        with cards.approved(request, inv.branch, "return", needed=True, obj=inv, data={"amount": str(sum(x["amount"] for x in v["lines"]))}) as boss:
+        from contextlib import nullcontext
+        from apps.payments.services.refunds import one_at_a_time
+        with (cards.approved(request, inv.branch, "return", needed=True, obj=inv, data={"amount": str(sum(x["amount"] for x in v["lines"]))}) as boss,
+              one_at_a_time(inv) if refund else nullcontext()):
             sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
                               refund=refund, user=request.user, approved_by=boss.user if boss else None)
+        return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
+
+
+class GiveBackIn(serializers.Serializer):
+    method = serializers.ChoiceField(choices=["cash", "store", "gift"])
+    amount = serializers.DecimalField(**AMOUNT, min_value=0)
+
+
+class InvoiceRefundsView(TenantAPIView):
+    """Give back what an earlier return left owed to the customer."""
+    required_permissions = {"POST": "pos.return"}
+
+    @extend_schema(request=GiveBackIn, responses={201: InvoiceOut})
+    @idempotent
+    def post(self, request, pk):
+        from apps.payments.services.refunds import one_at_a_time
+        inv = _invoice(request, pk)
+        s = GiveBackIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        if s.validated_data["method"] == "cash" and not request.membership.has_perm("pos.sell"):
+            raise PermissionDenied("Cash refunds need POS access")
+        with one_at_a_time(inv):
+            sales.give_back(inv, user=request.user, **s.validated_data)
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 

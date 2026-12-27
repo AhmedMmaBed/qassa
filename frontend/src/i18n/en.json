@@ -1072,7 +1072,17 @@
     "onlineRefunded": "Refunded to the customer ✓",
     "onlineRefundPending": "The refund waits for the salon’s KlickPay wallet balance and runs by itself once funded.",
     "onlineRefundFailed": "Refund failed:",
-    "refundCashOnly": "The refund is paid to the customer in cash from the drawer."
+    "refundCashOnly": "The refund is paid to the customer in cash from the drawer.",
+    "giveBack": "Refund the customer",
+    "giveBackGo": "Record refund",
+    "giveBackHelp": "This is still owed to the customer from an earlier return. Record it here when you hand it over. Cash leaves the drawer that is open now.",
+    "owedToCustomer": "Owed to customer",
+    "chooseRefund": "Choose how",
+    "noRefund": "No refund now (stays owed)",
+    "noRefundOnline": "No refund now (goes back online)",
+    "noRefundHelp": "Nothing is handed over now. {{amount}} will show on the invoice as owed to the customer until you record it.",
+    "refundMissing": "Enter what the customer took, or choose “No refund now”.",
+    "nothingBack": "Nothing to give back: the return comes off what the customer still owes."
   },
   "cash": {
     "sub": "Open with a float and count the drawer at close to find shortages or overages",

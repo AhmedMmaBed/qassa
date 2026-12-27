@@ -15,9 +15,9 @@ import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useSalonSettings, useTraining } from './Settings'
 import { TaxLines } from '../accounting/TaxLines'
-import { formatKWD, fromFils, toFils } from '../money'
+import { formatKWD, fromFils, safeFils } from '../money'
+import { refundBody, refundDue, suggested, type Way } from '../refund'
 import { overCashLimit } from '../cashLimit'
-import { safeFils } from './POS'
 import { printReceipt } from '../print'
 import { PieceChoice } from '../till/dialogs'
 import { InvoiceInstallments } from '../installments'
@@ -128,15 +128,16 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const { can } = useAuth()
   const toast = useToast()
   const q = useQuery({ queryKey: ['invoice', id], queryFn: () => api<Invoice>(`/pos/invoices/${id}`) })
-  const [mode, setMode] = useState<'view' | 'collect' | 'return' | 'receipt' | 'cards'>('view')
+  const [mode, setMode] = useState<'view' | 'collect' | 'return' | 'giveback' | 'receipt' | 'cards'>('view')
   const [pay, setPay] = useState({ method: 'cash', amount: '', reference: '' })
   const [ret, setRet] = useState<Record<number, string>>({})
   const [restock, setRestock] = useState<Record<number, string>>({})
   const [pieces, setPieces] = useState<Record<number, string[]>>({})
   const [reason, setReason] = useState('')
-  const [refund, setRefund] = useState({ method: 'cash', amount: '', reference: '' })
+  const [refund, setRefund] = useState<{ way: Way; amount: string | null }>({ way: 'cash', amount: null })   // null: follow what is owed
+  const [missing, setMissing] = useState(false)
   const [key, setKey] = useState(() => crypto.randomUUID())
-  const done = () => { toast(t('common.saved')); setMode('view'); setKey(crypto.randomUUID()) }
+  const done = () => { toast(t('common.saved')); setMode('view'); setKey(crypto.randomUUID()); setRet({}); setRestock({}); setPieces({}); setReason('') }
   const collect = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
   const [onl, setOnl] = useState<{ amount: string; reason: string } | null>(null)
   const onlineRefund = useSave<{ refunds: { status: string; detail: string }[]; not_refunded: string }>([['invoice', id], ['invoices']], (r) => {
@@ -155,25 +156,29 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   if (mode === 'cards') return <InvoiceCards invoice={id} onClose={() => setMode('view')} />
   const noCash = overCashLimit(inv.total, salonSet?.cash_limit)
   const retTotal = Object.values(ret).reduce((a, v) => a + safeFils(v), 0n)
-  // What a gift card paid goes back to the card even when no refund was typed.
-  const onCard = inv.payments.filter((p) => p.method === 'gift').reduce((a, p) => a + (p.direction === 'in' ? 1n : -1n) * toFils(p.amount), 0n)
-  const owed = retTotal - toFils(inv.state.balance)
-  const toCard = safeFils(refund.amount) > 0n || onCard <= 0n || owed <= 0n ? 0n : owed < onCard ? owed : onCard
+  const due = refundDue(inv.state.balance, mode === 'return' ? retTotal : 0n, inv.payments)
+  const typed = refund.amount ?? suggested(refund.way, due)
+  const giving = refundBody(refund.way, typed, due)
+  const online = inv.payments.some((p) => p.method === 'online' && p.direction === 'in')
+  // paid by link: the way back is a real choice, so nothing is chosen for the employee
+  const start = (m: 'return' | 'giveback') => { setRefund({ way: online ? '' : 'cash', amount: null }); setMissing(false); credit.reset(); setMode(m) }
   const submit = mode === 'collect'
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
       ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay] } })
     : mode === 'return'
       ? () => card.ask('return', (headers) => credit.saveAsync({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, headers, body: {
         reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0', serials: pieces[Number(lid)] ?? [] })),
-        refund: safeFils(refund.amount) > 0n ? refund : toCard > 0n ? { method: 'gift', amount: fromFils(toCard), reference: '' } : null } }).catch((e) => { if (Object.keys(headers).length) throw e }))
+        refund: giving } }).catch((e) => { if (Object.keys(headers).length) throw e }))
+      : mode === 'giveback' ? () => { if (giving && giving !== 'missing') credit.save({ path: `/pos/invoices/${id}/refunds`, idempotencyKey: key, body: { method: giving.method, amount: giving.amount } }) }
       : undefined
+  const checked = submit && (() => { const stop = mode !== 'collect' && giving === 'missing'; setMissing(stop); if (!stop) submit() })
   return (
-    <Dialog open wide title={inv.number} onClose={onClose} onSubmit={submit} busy={collect.busy || credit.busy}
-      submitLabel={mode === 'collect' ? t('inv.collect') : t('inv.issueReturn')}>
+    <Dialog open wide title={inv.number} onClose={onClose} onSubmit={checked} busy={collect.busy || credit.busy}
+      submitLabel={mode === 'collect' ? t('inv.collect') : mode === 'giveback' ? t('inv.giveBackGo') : t('inv.issueReturn')}>
       <div className="row sb">
         <div className="small muted">{dt(inv.issued_at, lang)} · {inv.issued_by_name}{(inv.beneficiary_name || inv.customer_name) && ` · ${inv.beneficiary_name || inv.customer_name}`}</div>
         <div className="row">{inv.is_credit && <span className="pill warn">{t('inv.credit')}</span>}
-          {inv.state.balance === '0.000' ? <span className="pill good">{t('inv.paid')}</span> : <span className="pill bad">{t('inv.balance')}: {formatKWD(inv.state.balance, lang)}</span>}</div>
+          {inv.state.balance === '0.000' ? <span className="pill good">{t('inv.paid')}</span> : inv.state.balance.startsWith('-') ? <span className="pill warn">{t('inv.owedToCustomer')}: {formatKWD(inv.state.balance.slice(1), lang)}</span> : <span className="pill bad">{t('inv.balance')}: {formatKWD(inv.state.balance, lang)}</span>}</div>
       </div>
       <div className="tw"><table><thead><tr><th>{t('svc.service')}</th><th>{t('pos.qty')}</th><th className="n">{t('svc.price')}</th><th className="n">{t('pos.discount')}</th><th className="n">{t('pos.total')}</th>
         {mode === 'return' && <th className="n">{t('inv.returnAmount')}</th>}</tr></thead>
@@ -193,8 +198,9 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       {mode === 'view' && <div className="row">
         <button type="button" className="btn" onClick={() => setMode('receipt')}><Icon name="printer" />{t('inv.receipt')}</button>
         {has('gift_cards') && can('pos.sell') && inv.lines.some((l) => l.kind === 'giftcard') && <button type="button" className="btn" onClick={() => setMode('cards')}><Icon name="gift" />{t('gift.title')}</button>}
-        {can('pos.sell') && inv.state.balance !== '0.000' && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setMode('collect') }}>{t('inv.collect')}</button>}
-        {card.rule('return') !== 'no' && <button type="button" className="btn danger" onClick={() => setMode('return')}><Icon name="undo" />{t('inv.return')}</button>}
+        {can('pos.sell') && inv.state.balance !== '0.000' && !inv.state.balance.startsWith('-') && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setMode('collect') }}>{t('inv.collect')}</button>}
+        {card.rule('return') !== 'no' && <button type="button" className="btn danger" onClick={() => start('return')}><Icon name="undo" />{t('inv.return')}</button>}
+        {can('pos.return') && inv.state.balance.startsWith('-') && inv.credit_notes.length > 0 && <button type="button" className="btn" onClick={() => start('giveback')}><Icon name="wallet" />{t('inv.giveBack')}</button>}
         {onExchange && inv.lines.some((l) => l.kind === 'product') && <button type="button" className="btn" onClick={() => onExchange(inv)}><Icon name="refresh" />{t('till.exchange')}</button>}
         {can('pos.return') && inv.state.balance.startsWith('-') && inv.payments.some((p) => p.method === 'online' && p.direction === 'in') && !onl &&
           <button type="button" className="btn" onClick={() => setOnl({ amount: inv.state.balance.slice(1), reason: '' })}><Icon name="undo" />{t('inv.onlineRefund')}</button>}
@@ -221,15 +227,23 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       {mode === 'return' && <>
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
         <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
-        <div className="two">
-          <div className="field">{t('inv.refundMethod')}{(has('store_credit') && inv.customer) || inv.payments.some((p) => p.method === 'gift') ? <select className="input" value={refund.method} onChange={(e) => setRefund({ ...refund, method: e.target.value })}>
-            <option value="cash">{t('pos.m.cash')}</option>{has('store_credit') && inv.customer && <option value="store">{t('pos.m.store')}</option>}{inv.payments.some((p) => p.method === 'gift') && <option value="gift">{t('pos.m.gift')}</option>}</select>
-            : <><div className="input" style={{ background: 'var(--surface-2)' }}>{t('pos.m.cash')}</div><span className="cap muted">{t('inv.refundCashOnly')}</span></>}</div>
-          <label className="field">{t('inv.refundAmount')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></label>
-        </div>
-        {inv.payments.some((p) => p.method === 'gift') && <div className="notice info"><Icon name="info" /><span>{t('gift.refundHelp')} {toCard > 0n && <b className="money">{formatKWD(toCard, lang)}</b>}</span></div>}
-        <div className="small muted">{t('inv.returnHelp')}</div>
+        {retTotal > 0n && due.now <= 0n && <div className="notice info"><Icon name="info" /><span>{t('inv.nothingBack')}</span></div>}
       </>}
+      {mode === 'giveback' && <div className="small muted">{t('inv.giveBackHelp')}</div>}
+      {(mode === 'return' || mode === 'giveback') && due.byHand > 0n && <>
+        <div className="two">
+          <label className="field">{t('inv.refundMethod')}<select className="input" value={refund.way} onChange={(e) => { setMissing(false); setRefund({ way: e.target.value as Way, amount: null }) }}>
+            {refund.way === '' && <option value="">{t('inv.chooseRefund')}</option>}
+            <option value="cash">{t('pos.m.cash')}</option>{has('store_credit') && inv.customer && <option value="store">{t('pos.m.store')}</option>}
+            {due.cardMost > 0n && <option value="gift">{t('pos.m.gift')}</option>}{mode === 'return' && <option value="none">{t(online ? 'inv.noRefundOnline' : 'inv.noRefund')}</option>}</select></label>
+          {refund.way && refund.way !== 'none' && <label className="field">{t('inv.refundAmount')}<input className="input" dir="ltr" inputMode="decimal" value={typed} onChange={(e) => { setMissing(false); setRefund({ ...refund, amount: e.target.value }) }} /></label>}
+        </div>
+        {refund.way === 'cash' && <div className="cap muted">{t('inv.refundCashOnly')}</div>}
+        {refund.way === 'none' && <div className="notice warn"><Icon name="info" /><span>{t('inv.noRefundHelp', { amount: formatKWD(fromFils(due.byHand), lang) })}</span></div>}
+        {missing && <div className="notice bad" role="alert">{t('inv.refundMissing')}</div>}
+      </>}
+      {(mode === 'return' || mode === 'giveback') && due.toCard > 0n && <div className="notice info"><Icon name="info" /><span>{t('gift.refundHelp')} <b className="money">{formatKWD(fromFils(due.toCard), lang)}</b></span></div>}
+      {mode === 'return' && <div className="small muted">{t('inv.returnHelp')}</div>}
       <ErrorText error={collect.error || credit.error} />
       {mode !== 'view' && <button type="button" className="btn ghost sm" onClick={() => setMode('view')}>{t('common.back')}</button>}
       {card.dialog}

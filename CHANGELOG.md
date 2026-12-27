@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Fixed — refund of a return on the website
+- The refund is filled in by itself with what the customer is owed for the return. An empty amount is no longer accepted silently: the employee enters it or chooses "No refund now".
+- A refund that was not recorded can be recorded later from the invoice ("Refund the customer"), never above what is owed and never while the same money is on its way back online. Cash leaves the drawer open at that moment, so that the count matches.
+- An invoice that owes the customer says so, and no longer offers to collect.
 ### Fixed — offline cash sales that arrive after the drawer was counted (docs/accounting/OFFLINE_RECONCILIATION.md)
 - The same money is no longer in the drawer twice. A sale that certainly belongs to the shift uses up its overage by itself; any other waits on the offline receipts screen for a second person, and the month does not close until then.
 - The shift report shows the receipts that arrived after the count and what is left of the difference. The count and the shift are never changed.

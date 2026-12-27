@@ -222,6 +222,7 @@ urlpatterns = [
     path(api + "pos/invoices/<int:pk>", pos.InvoiceDetailView.as_view()),
     path(api + "pos/invoices/<int:pk>/payments", pos.InvoicePaymentsView.as_view()),
     path(api + "pos/invoices/<int:pk>/credit-notes", pos.InvoiceCreditNotesView.as_view()),
+    path(api + "pos/invoices/<int:pk>/refunds", pos.InvoiceRefundsView.as_view()),
     path(api + "pos/invoices/<int:pk>/installments", pos.InvoiceInstallmentsView.as_view()),
     path(api + "pos/installments", pos.InstallmentsView.as_view()),
     path(api + "pos/installments/<int:pk>/remind", pos.InstallmentRemindView.as_view()),
