@@ -8393,6 +8393,54 @@ paths:
               schema:
                 type: string
           description: ''
+  /api/v1/purchasing/accounts:
+    get:
+      operationId: supplier_accounts_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/accounts/{id}:
+    get:
+      operationId: supplier_accounts_one
+      parameters:
+      - in: query
+        name: entity_id
+        schema:
+          type: integer
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/purchasing/history:
     get:
       operationId: v1_purchasing_history_retrieve

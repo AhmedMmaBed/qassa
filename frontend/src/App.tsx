@@ -57,6 +57,7 @@ import Insights from './reporting/Insights'
 import RetailReports from './reporting/RetailReports'
 import Products from './pages/Products'
 import ProductView from './pages/ProductView'
+import SupplierAccounts from './pages/SupplierAccounts'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import Rate from './pages/Rate'
@@ -69,6 +70,7 @@ import Tax from './accounting/Tax'
 import XbrlReport from './pages/XbrlReport'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
 
+const ACCOUNT_PERMS = ['inventory.order', 'inventory.order.approve', 'report.view.cost_profit']
 /** Any of these opens at least one retail report; the server decides which. */
 const REPORT_PERMS = ['pos.invoices.view', 'inventory.view', 'accounting.view', 'report.view.cost_profit']
 
@@ -326,6 +328,7 @@ function TenantApp() {
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
       { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'report.view.cost_profit'].some((p) => can(p)) },
+      { path: '/supplier-accounts', label: t('sacc.title'), icon: 'wallet', show: has('product_catalogue') && ACCOUNT_PERMS.some(can) },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [
@@ -371,6 +374,7 @@ function TenantApp() {
         <Route path="/labels" element={<Labels />} />
         <Route path="/stock" element={<Stock />} />
         <Route path="/purchasing" element={<Purchasing />} />
+        <Route path="/supplier-accounts" element={<SupplierAccounts />} />
         <Route path="/imports" element={<Imports />} />
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/promotions" element={<Promotions />} />

@@ -117,6 +117,7 @@ const serverErrors = <String, List<String>>{
   "domain_taken": ["الدومين مستخدم لشركة أخرى", "Domain already in use"],
   "drawer_not_enough": ["المبلغ أكبر من الموجود في الدرج", "The amount is more than what is in the drawer"],
   "email_required": ["اكتب البريد الإلكتروني أولًا", "Enter your email first"],
+  "entity_unknown": ["الشركة غير موجودة", "Company not found"],
   "exchange_other_entity": ["الاستبدال يتم في فرع يتبع نفس الشركة", "Exchange in a branch of the same legal entity"],
   "expense_account_invalid": ["اختر حساب مصروفات", "Choose an expense account"],
   "expense_drawer_closed": ["الدرج اللي اتدفع منه المصروف اتعدّ واتقفل، فإلغاؤه هيزوّد نقدية مش موجودة. اطلب من المحاسب قيد تصحيح.", "The drawer this expense was paid from has been counted and closed, so cancelling it would add cash that is not there. Ask the accountant for a correcting entry."],

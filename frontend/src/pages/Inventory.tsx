@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { api, type Product, type Receipt, type Supplier } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
@@ -96,7 +97,7 @@ export default function Inventory() {
 
       {tab === 'suppliers' && <div className="tw"><table><thead><tr>{shop && <th>{t('inv2.supNo')}</th>}<th>{t('inv2.supplier')}</th><th>{t('org.phone')}</th>{shop && <th />}</tr></thead>
         <tbody>{suppliers.data?.map((s) => <tr key={s.id}>{shop && <td className="num"><bdi>{s.code}</bdi></td>}<td><b>{s.name}</b></td><td className="num">{s.phone || '—'}</td>
-          {shop && <td>{can('inventory.order') && <button className="btn sm" onClick={() => { sSave.reset(); setSup({ id: s.id, name: s.name, phone: s.phone, code: s.code }) }}>{t('common.edit')}</button>}</td>}</tr>)}
+          {shop && <td><div className="row" style={{ gap: 6 }}>{(can('inventory.order') || showCost) && <Link className="btn sm" to={`/supplier-accounts?id=${s.id}`}>{t('pur.statement')}</Link>}{can('inventory.order') && <button className="btn sm" onClick={() => { sSave.reset(); setSup({ id: s.id, name: s.name, phone: s.phone, code: s.code }) }}>{t('common.edit')}</button>}</div></td>}</tr>)}
           {suppliers.data?.length === 0 && <tr><td colSpan={shop ? 4 : 2} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
       {tab === 'moves' && <div className="tw"><table><thead><tr><th>{t('inv.time')}</th><th>{t('inv2.product')}</th><th>{t('inv2.moveKind')}</th><th className="n">{t('inv2.qty')}</th>{showCost && <th className="n">{t('inv2.value')}</th>}<th>{t('book.reason')}</th></tr></thead>

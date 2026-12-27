@@ -23,6 +23,7 @@ from apps.pos.api import gift_cards as gift
 from apps.customers.api import crm
 from apps.inventory.api import retail
 from apps.inventory.api import procurement as proc
+from apps.inventory.api import supplier_accounts as sacc
 from apps.inventory.api import handheld as hh
 from apps.inventory.api import stock as stk
 from apps.inventory.api import views as inv
@@ -328,6 +329,8 @@ urlpatterns = [
     path(api + "purchasing/returns/<int:pk>/apply", proc.ReturnApplyView.as_view()),
     path(api + "purchasing/returns/<int:pk>/refund", proc.ReturnRefundView.as_view()),
     path(api + "purchasing/landed-costs", proc.LandedCostsView.as_view()),
+    path(api + "purchasing/accounts", sacc.SupplierAccountsView.as_view()),
+    path(api + "purchasing/accounts/<int:pk>", sacc.SupplierAccountView.as_view()),
     path(api + "purchasing/suppliers/<int:pk>", proc.SupplierView.as_view()),
     path(api + "purchasing/suppliers/<int:pk>/statement", proc.StatementView.as_view()),
     path(api + "purchasing/performance", proc.PerformanceView.as_view()),
