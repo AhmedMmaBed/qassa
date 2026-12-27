@@ -24,13 +24,13 @@ EXTRAS = {"branches": ("extra_branches", "branch_price"), "registers": ("extra_r
 PDA_NOTE = "bought with the subscription"
 
 
-def extra(sub, kind: str) -> int:
+def bought(sub, kind: str) -> int:
     """How many of `kind` the company bought on top of its plan."""
     return getattr(sub, EXTRAS[kind][0]) if kind in EXTRAS else 0
 
 
 def extras(sub) -> dict:
-    return {k: extra(sub, k) for k in EXTRAS}
+    return {k: bought(sub, k) for k in EXTRAS}
 
 
 def _line(kind, qty, price, months, share=Decimal(1), days=None) -> dict:
@@ -47,7 +47,7 @@ def period_lines(sub, cycle: str | None = None) -> list[dict]:
     p = sub.plan
     months = p.yearly_months if (cycle or sub.cycle) == Subscription.Cycle.YEARLY and p.yearly_months else 1
     return [_line("plan", 1, p.monthly_price, months)] + [
-        _line(k, extra(sub, k), getattr(p, price), months) for k, (_, price) in EXTRAS.items() if extra(sub, k) and getattr(p, price) is not None]
+        _line(k, bought(sub, k), getattr(p, price), months) for k, (_, price) in EXTRAS.items() if bought(sub, k) and getattr(p, price) is not None]
 
 
 def monthly_value(sub) -> Decimal:
@@ -84,7 +84,7 @@ def added_lines(sub, plan, new: dict, today) -> tuple[list[dict], datetime.date 
         if more > 0:
             out.append(_line("plan", 1, more, months, share, left))
     for k, (_, price) in EXTRAS.items():
-        n = new[k] - max(extra(sub, k), sum(x["qty"] for x in billed if x["kind"] == k))
+        n = new[k] - max(bought(sub, k), sum(x["qty"] for x in billed if x["kind"] == k))
         if n > 0:
             out.append(_line(k, n, getattr(plan, price), months, share, left))
     return out, start
@@ -116,7 +116,7 @@ def change(tenant, *, user, reason: str, plan=None, cycle: str | None = None, ne
             way = Subscription.Cycle.MONTHLY
         lines, start = added_lines(sub, to, want, today)
         before = {"plan": sub.plan.code, "cycle": sub.cycle, **extras(sub)}
-        cut = {k for k in ("branches", "registers") if plan is not None or want[k] < extra(sub, k)}
+        cut = {k for k in ("branches", "registers") if plan is not None or want[k] < bought(sub, k)}
         sub.plan, sub.cycle = to, way
         for k, (field, _) in EXTRAS.items():
             setattr(sub, field, want[k])
