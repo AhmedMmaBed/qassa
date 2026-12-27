@@ -5991,6 +5991,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/TenantOut'
           description: ''
+  /api/v1/platform/tenants/{id}/billing:
+    get:
+      operationId: v1_platform_tenants_billing_retrieve
+      description: How a company pays and what it bought on top of its plan. PUT invoices
+        what is owed now; with `preview` it only says how much.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: v1_platform_tenants_billing_update
+      description: How a company pays and what it bought on top of its plan. PUT invoices
+        what is owed now; with `preview` it only says how much.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantBillingIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TenantBillingIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TenantBillingIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/platform/tenants/{id}/domains:
     get:
       operationId: v1_platform_tenants_domains_list
@@ -13587,6 +13643,14 @@ components:
       description: |-
         * `person` - Person
         * `company` - Company
+    CycleEnum:
+      enum:
+      - monthly
+      - yearly
+      type: string
+      description: |-
+        * `monthly` - Monthly
+        * `yearly` - Yearly
     DebitApplyIn:
       type: object
       properties:
@@ -14048,6 +14112,21 @@ components:
         * `bank` - Bank
         * `cash` - Cash
         * `accrued` - Accrued
+    ExtrasIn:
+      type: object
+      properties:
+        branches:
+          type: integer
+          maximum: 200
+          minimum: 0
+        registers:
+          type: integer
+          maximum: 500
+          minimum: 0
+        pda:
+          type: integer
+          maximum: 500
+          minimum: 0
     Feature:
       type: object
       properties:
@@ -16848,6 +16927,25 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        yearly_months:
+          type: integer
+          maximum: 12
+          minimum: 0
+        branch_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        register_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        pda_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
         max_branches:
           type: integer
           maximum: 32767
@@ -17870,6 +17968,25 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        yearly_months:
+          type: integer
+          maximum: 12
+          minimum: 0
+        branch_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        register_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        pda_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
         max_branches:
           type: integer
           maximum: 32767
@@ -19953,6 +20070,11 @@ components:
         period_end:
           type: string
           format: date
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/SubInvoiceOutKindEnum'
+          default: period
+        lines: {}
         amount:
           type: string
           format: decimal
@@ -19987,6 +20109,14 @@ components:
       - plan_name_en
       - tenant
       - tenant_name
+    SubInvoiceOutKindEnum:
+      enum:
+      - period
+      - added
+      type: string
+      description: |-
+        * `period` - Period
+        * `added` - Added
     SubInvoiceStatusEnum:
       enum:
       - issued
@@ -20003,6 +20133,9 @@ components:
         plan:
           type: object
           additionalProperties: {}
+        billing:
+          type: object
+          additionalProperties: {}
         current_period_end:
           type: string
           format: date
@@ -20015,6 +20148,7 @@ components:
           additionalProperties:
             type: integer
       required:
+      - billing
       - current_period_end
       - hosts
       - plan
@@ -20286,6 +20420,23 @@ components:
           maxLength: 20
       required:
       - template
+    TenantBillingIn:
+      type: object
+      properties:
+        plan_code:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        cycle:
+          $ref: '#/components/schemas/CycleEnum'
+        extras:
+          $ref: '#/components/schemas/ExtrasIn'
+        preview:
+          type: boolean
+          default: false
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
     TenantCreated:
       type: object
       properties:

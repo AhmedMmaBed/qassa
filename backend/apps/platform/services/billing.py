@@ -1,8 +1,10 @@
-"""Platform subscription billing (D-010): monthly invoice per company, manual payment recording.
+"""Platform subscription billing (D-010): one invoice per company and period (a month, or a year), one more when something is added
+before the period ends, manual payment recording.
 
 No money moves here and nothing is marked paid without a person recording a reference."""
 import calendar
 import datetime
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -10,6 +12,7 @@ from django.utils import timezone
 from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
+from apps.core.money import money
 from apps.platform.models import PlatformInvoice, Subscription
 from apps.tenancy.models import Tenant
 
@@ -17,10 +20,156 @@ GRACE_DAYS = 7
 BILLABLE = {Tenant.Status.TRIAL, Tenant.Status.ACTIVE, Tenant.Status.PAST_DUE}
 
 
+EXTRAS = {"branches": ("extra_branches", "branch_price"), "registers": ("extra_registers", "register_price"), "pda": ("extra_pda", "pda_price")}
+PDA_NOTE = "bought with the subscription"
+
+
+def extra(sub, kind: str) -> int:
+    """How many of `kind` the company bought on top of its plan."""
+    return getattr(sub, EXTRAS[kind][0]) if kind in EXTRAS else 0
+
+
+def extras(sub) -> dict:
+    return {k: extra(sub, k) for k in EXTRAS}
+
+
+def _line(kind, qty, price, months, share=Decimal(1), days=None) -> dict:
+    out = {"kind": kind, "qty": qty, "price": str(price), "months": months, "amount": str(money(price * qty * months * share))}
+    return out | ({"days": days} if days is not None else {})
+
+
+def _total(lines) -> Decimal:
+    return money(sum((Decimal(x["amount"]) for x in lines), Decimal(0)))
+
+
+def period_lines(sub, cycle: str | None = None) -> list[dict]:
+    """A whole period: the plan and what was bought on top. A year costs the plan's `yearly_months` months."""
+    p = sub.plan
+    months = p.yearly_months if (cycle or sub.cycle) == Subscription.Cycle.YEARLY and p.yearly_months else 1
+    return [_line("plan", 1, p.monthly_price, months)] + [
+        _line(k, extra(sub, k), getattr(p, price), months) for k, (_, price) in EXTRAS.items() if extra(sub, k) and getattr(p, price) is not None]
+
+
+def monthly_value(sub) -> Decimal:
+    """What the subscription brings in a month; a paid year is spread over its twelve months."""
+    total = _total(period_lines(sub))
+    return total / 12 if sub.cycle == Subscription.Cycle.YEARLY and sub.plan.yearly_months else total
+
+
+def _paid_period(sub):
+    """The invoice covering the period now running, with everything billed in that period. None in a trial."""
+    cover = PlatformInvoice.objects.filter(tenant_id=sub.tenant_id, kind=PlatformInvoice.Kind.PERIOD, period_end=sub.current_period_end).exclude(
+        status=PlatformInvoice.Status.VOID).first()
+    if cover is None:
+        return None, []
+    added = PlatformInvoice.objects.filter(tenant_id=sub.tenant_id, kind=PlatformInvoice.Kind.ADDED, period_end=cover.period_end).exclude(
+        status=PlatformInvoice.Status.VOID)
+    first = cover.lines or [_line("plan", 1, cover.amount, 1)]
+    return cover, first + [x for i in added for x in i.lines]
+
+
+def added_lines(sub, plan, new: dict, today) -> tuple[list[dict], datetime.date | None]:
+    """What is owed now for changes made before the period ends: the days left, of what this period has not been billed for already.
+    Nothing is given back for what is taken away. Another plan is charged at once only in a paid year; in a month it counts from the next invoice."""
+    cover, billed = _paid_period(sub)
+    if cover is None:
+        return [], None
+    start = max(today, cover.period_start)
+    left, whole = (cover.period_end - start).days + 1, (cover.period_end - cover.period_start).days + 1
+    if left <= 0:
+        return [], None
+    months, share, out = billed[0]["months"], Decimal(left) / Decimal(whole), []
+    if whole > 31 and plan.id != sub.plan_id:
+        more = plan.monthly_price - sum((Decimal(x["price"]) for x in billed if x["kind"] == "plan"), Decimal(0))
+        if more > 0:
+            out.append(_line("plan", 1, more, months, share, left))
+    for k, (_, price) in EXTRAS.items():
+        n = new[k] - max(extra(sub, k), sum(x["qty"] for x in billed if x["kind"] == k))
+        if n > 0:
+            out.append(_line(k, n, getattr(plan, price), months, share, left))
+    return out, start
+
+
+def _used(tenant_id) -> dict:
+    from apps.pos.models import Register
+    from apps.tenancy.models import Branch
+    return {k: m.unscoped.filter(tenant_id=tenant_id, is_active=True).count() for k, m in (("branches", Branch), ("registers", Register))}
+
+
+def change(tenant, *, user, reason: str, plan=None, cycle: str | None = None, new: dict | None = None, preview=False, today=None) -> dict:
+    """Changes the plan, how it is paid, or what is bought on top of it, and invoices what is owed now. `preview` only says how much."""
+    from apps.platform.services.limits import plan_limit
+    today = today or business_date()
+    with transaction.atomic():
+        sub = Subscription.objects.select_for_update(of=("self",)).select_related("plan").get(tenant=tenant)
+        to = plan or sub.plan
+        want = extras(sub) | {k: v for k, v in (new or {}).items() if v is not None}
+        for k, (_, price) in EXTRAS.items():
+            if want[k] and getattr(to, price) is None:
+                if plan is None or (new or {}).get(k):
+                    raise DomainError(code="addon_not_sold", details={"addon": k, "plan": to.code})
+                want[k] = 0                    # the new plan includes it or does not sell it
+        way = cycle or sub.cycle
+        if way == Subscription.Cycle.YEARLY and not to.yearly_months:
+            if cycle:
+                raise DomainError(code="yearly_not_sold", details={"plan": to.code})
+            way = Subscription.Cycle.MONTHLY
+        lines, start = added_lines(sub, to, want, today)
+        before = {"plan": sub.plan.code, "cycle": sub.cycle, **extras(sub)}
+        cut = {k for k in ("branches", "registers") if plan is not None or want[k] < extra(sub, k)}
+        sub.plan, sub.cycle = to, way
+        for k, (field, _) in EXTRAS.items():
+            setattr(sub, field, want[k])
+        used = _used(tenant.id) if cut else {}
+        for k in sorted(cut):
+            limit = plan_limit(sub, k)
+            if limit is not None and used[k] > limit:
+                raise DomainError(code=f"plan_limit_{k}", details={"limit": limit, "used": used[k], "plan": to.code})
+        out = {"now": {"amount": str(_total(lines)), "lines": lines}, "next": {"amount": str(_total(period_lines(sub))), "lines": period_lines(sub)}}
+        if preview:
+            return out
+        sub.save(update_fields=["plan", "cycle", *(f for f, _ in EXTRAS.values()), "updated_at"])
+        _pda(sub, user)
+        if lines and _total(lines) > 0:
+            n = PlatformInvoice.objects.filter(tenant=tenant, kind=PlatformInvoice.Kind.ADDED).count() + 1
+            inv = PlatformInvoice.objects.create(
+                tenant=tenant, kind=PlatformInvoice.Kind.ADDED, number=f"SUB-{start:%Y%m%d}-{tenant.id:05d}-{n}", plan=to, period_start=start,
+                period_end=sub.current_period_end, lines=lines, amount=_total(lines), due_on=today + datetime.timedelta(days=GRACE_DAYS))
+            out["invoice"] = inv.number
+        after = {"plan": to.code, "cycle": way, **want}
+        if after != before:
+            audit("platform.subscription_changed", tenant_id=tenant.id, actor=user, obj=sub, reason=reason,
+                  data={"before": before, "after": after, "invoice": out.get("invoice")})
+    return out
+
+
+def _pda(sub, user):
+    """Handhelds bought on top of a plan without them switch the handheld feature on, and off again when none is left."""
+    from apps.features.models import FeatureGrant, PlanFeature
+    from apps.features.services import manage
+    live = FeatureGrant.objects.filter(tenant_id=sub.tenant_id, feature__code="pda", ended_at__isnull=True).first()
+    if sub.extra_pda and not PlanFeature.objects.filter(plan=sub.plan, feature__code="pda").exists():
+        if live and live.expires_at is not None:      # a trial would end under a paying customer
+            manage.end_grant(sub.tenant, "pda", actor=user, reason=PDA_NOTE)
+            live = None
+        if live is None:
+            manage.grant(sub.tenant, "pda", source="addon", actor=user, note=PDA_NOTE)
+    elif live and live.note == PDA_NOTE:
+        manage.end_grant(sub.tenant, "pda", actor=user, reason="no handheld in the subscription")
+
+
 def add_month(d: datetime.date, anchor_day: int | None = None) -> datetime.date:
     """Next month on the anchor day (clamped to the month's length), so a 31st does not drift to the 28th forever."""
     y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
     return datetime.date(y, m, min(anchor_day or d.day, calendar.monthrange(y, m)[1]))
+
+
+def next_end(sub) -> datetime.date:
+    """Last day of the period after the current one: a month later, or twelve."""
+    d, anchor = sub.current_period_end, period_anchor(sub.current_period_end)
+    for _ in range(12 if sub.cycle == Subscription.Cycle.YEARLY and sub.plan.yearly_months else 1):
+        d = add_month(d, anchor_day=anchor)
+    return d
 
 
 def period_anchor(period_end: datetime.date) -> int:
@@ -40,12 +189,12 @@ def issue_due(today: datetime.date | None = None) -> list[PlatformInvoice]:
             sub = Subscription.objects.select_for_update().select_related("tenant", "plan").get(id=sub.id)
             while sub.current_period_end <= today:
                 start = sub.current_period_end + datetime.timedelta(days=1)
-                end = add_month(sub.current_period_end, anchor_day=period_anchor(sub.current_period_end))
+                end, lines = next_end(sub), period_lines(sub)
                 inv, created = PlatformInvoice.objects.get_or_create(
-                    tenant=sub.tenant, period_start=start,
+                    tenant=sub.tenant, period_start=start, kind=PlatformInvoice.Kind.PERIOD,
                     # number = tenant + period start: unique even when two periods start in the same month
                     defaults={"number": f"SUB-{start:%Y%m%d}-{sub.tenant_id:05d}", "plan": sub.plan, "period_end": end,
-                              "amount": sub.plan.monthly_price, "due_on": start + datetime.timedelta(days=GRACE_DAYS)})
+                              "lines": lines, "amount": _total(lines), "due_on": start + datetime.timedelta(days=GRACE_DAYS)})
                 sub.current_period_end = end
                 if created:
                     out.append(inv)

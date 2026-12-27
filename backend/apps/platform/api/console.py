@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
+from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
@@ -27,8 +28,8 @@ SUPPORT_MINUTES = 60
 
 
 def _mrr() -> Decimal:
-    return (Subscription.objects.filter(tenant__status__in=[Tenant.Status.ACTIVE, Tenant.Status.PAST_DUE])
-            .aggregate(s=Sum("plan__monthly_price"))["s"] or ZERO)
+    subs = Subscription.objects.select_related("plan").filter(tenant__status__in=[Tenant.Status.ACTIVE, Tenant.Status.PAST_DUE])
+    return money(sum((billing.monthly_value(s) for s in subs), ZERO))
 
 
 class DashboardView(APIView):
@@ -79,7 +80,7 @@ class SubInvoiceOut(serializers.ModelSerializer):
 
     class Meta:
         model = PlatformInvoice
-        fields = ["id", "number", "tenant", "tenant_name", "plan_name_ar", "plan_name_en", "period_start", "period_end", "amount",
+        fields = ["id", "number", "tenant", "tenant_name", "plan_name_ar", "plan_name_en", "period_start", "period_end", "kind", "lines", "amount",
                   "due_on", "status", "overdue", "paid_at", "paid_method", "paid_reference"]
 
     def get_overdue(self, obj) -> bool:
@@ -108,6 +109,53 @@ class PlatformInvoicesView(APIView):
         past_due = billing.mark_overdue()
         audit("platform.billing_run", actor=request.user, data={"issued": len(issued), "past_due": past_due})
         return Response({"issued": len(issued), "past_due": past_due})
+
+
+class ExtrasIn(serializers.Serializer):
+    branches = serializers.IntegerField(min_value=0, max_value=200, required=False)
+    registers = serializers.IntegerField(min_value=0, max_value=500, required=False)
+    pda = serializers.IntegerField(min_value=0, max_value=500, required=False)
+
+
+class TenantBillingIn(serializers.Serializer):
+    plan_code = serializers.SlugField(required=False)      # only to ask what another plan would cost; the plan is changed on the company itself
+    cycle = serializers.ChoiceField(choices=Subscription.Cycle.choices, required=False)
+    extras = ExtrasIn(required=False)
+    preview = serializers.BooleanField(default=False)
+    reason = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
+class TenantBillingView(APIView):
+    """How a company pays and what it bought on top of its plan. PUT invoices what is owed now; with `preview` it only says how much."""
+    permission_classes = [IsPlatformStaff]
+
+    @extend_schema(responses=dict)
+    def get(self, request, pk):
+        sub = get_object_or_404(Subscription.objects.select_related("plan"), tenant_id=pk)
+        return Response(billing_out(sub))
+
+    @extend_schema(request=TenantBillingIn, responses=dict)
+    def put(self, request, pk):
+        tenant = get_object_or_404(Tenant.objects.filter(subscription__isnull=False), pk=pk)
+        s = TenantBillingIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        plan = None
+        if v.get("plan_code"):
+            plan = Plan.objects.filter(code=v["plan_code"], is_active=True).first()
+            if plan is None or not v["preview"]:
+                raise DomainError(code="plan_unknown")
+        if not v["preview"] and not v["reason"].strip():
+            raise DomainError(code="reason_required")
+        out = billing.change(tenant, user=request.user, reason=v["reason"], plan=plan, cycle=v.get("cycle"), new=v.get("extras"), preview=v["preview"])
+        return Response(out | billing_out(Subscription.objects.select_related("plan").get(tenant=tenant)))
+
+
+def billing_out(sub) -> dict:
+    lines = billing.period_lines(sub)
+    return {"cycle": sub.cycle, "yearly_months": sub.plan.yearly_months, "current_period_end": sub.current_period_end, "extras": billing.extras(sub),
+            "prices": {k: None if getattr(sub.plan, f) is None else str(getattr(sub.plan, f)) for k, (_, f) in billing.EXTRAS.items()},
+            "next_invoice": {"amount": str(billing._total(lines)), "lines": lines}}
 
 
 class InvoiceActionIn(serializers.Serializer):

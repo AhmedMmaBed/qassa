@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.core.services.infra import idempotent
 from apps.tenancy.api.base import IsPlatformStaff
 from apps.platform.models import Plan, TenantDomain
+from apps.platform.services import billing
 from apps.tenancy.models import Branch, BusinessType, Tenant
 from apps.platform.services.onboarding import BranchSpec, OnboardingSpec, onboard_tenant
 
@@ -95,7 +96,7 @@ class OwnerInviteView(APIView):
 class PlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Plan
-        fields = ["id", "code", "business", "name_ar", "name_en", "monthly_price", "max_branches", "max_staff", "custom_domain",
+        fields = ["id", "code", "business", "name_ar", "name_en", "monthly_price", "yearly_months", "branch_price", "register_price", "pda_price", "max_branches", "max_staff", "custom_domain",
                   "is_active", "sort", "highlight", "features_ar", "features_en"]
 
 
@@ -159,11 +160,9 @@ class TenantAdminView(APIView):
                 plan = Plan.objects.filter(code=v["plan_code"], is_active=True).first()
                 if plan is None:
                     raise DomainError(code="plan_unknown")
-                active = Branch.unscoped.filter(tenant_id=tenant.id, is_active=True).count()
-                if active > plan.max_branches:
-                    raise DomainError(code="plan_limit_branches", details={"limit": plan.max_branches, "plan": plan.code})
-                tenant.subscription.plan = plan
-                tenant.subscription.save(update_fields=["plan", "updated_at"])
+                if plan.id != tenant.subscription.plan_id:
+                    billing.change(tenant, user=request.user, reason=v["reason"], plan=plan)
+                    tenant.subscription.refresh_from_db()
             if "status" in v:
                 tenant.status = v["status"]
                 tenant.save(update_fields=["status"])

@@ -9,6 +9,7 @@ import { formatKWD } from '../money'
 import { SupportAccessDialog } from './PlatformConsole'
 import { PlanFeaturesDialog, TenantFeaturesDialog } from './Features'
 import { OnboardWizard } from './Onboard'
+import { TenantBilling } from './TenantBilling'
 
 const STATUS_PILL: Record<string, string> = { trial: 'info', active: 'good', past_due: 'warn', read_only: 'warn', suspended: 'bad' }
 const usePlans = () => useQuery({ queryKey: ['plans'], queryFn: () => api<Plan[]>('/platform/plans') })
@@ -54,6 +55,8 @@ function ManageDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => v
       <div className="small muted">{t('platform.ownerPhoneHelp')}</div>
       <label className="field">{t('platform.reason')}<input className="input" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} required /></label>
       <ErrorText error={change.error} />
+      {plan?.code !== tenant.plan && !!plans.data?.find((p) => p.code === tenant.plan)?.yearly_months && <div className="notice"><Icon name="info" />{t('bill.yearlyUpgrade')}</div>}
+      {plan?.code === tenant.plan && <TenantBilling tenantId={tenant.id} reason={f.reason} />}
       <h3>{t('platform.ownerAccess')}</h3>
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn" disabled={invite.busy} onClick={() => invite.save({ path: `/platform/tenants/${tenant.id}/owner-invite` })}><Icon name="key" />{t('platform.ownerLink')}</button>
         <span className="small muted">{t('platform.ownerLinkHelp')}</span></div>
@@ -170,6 +173,11 @@ export function PlatformPlans() {
             <label className="field">{t('platform.maxBranches')}<input className="input" type="number" min={1} value={edit.max_branches} onChange={(e) => setEdit({ ...edit, max_branches: Number(e.target.value) })} /></label>
             <label className="field">{t('platform.maxStaff')}<input className="input" type="number" min={1} value={edit.max_staff} onChange={(e) => setEdit({ ...edit, max_staff: Number(e.target.value) })} /></label>
           </div>
+          {edit.business === 'shop' && <><div className="two">
+            <label className="field">{t('bill.yearlyMonths')}<input className="input" type="number" min={0} max={12} value={edit.yearly_months ?? 0} onChange={(e) => setEdit({ ...edit, yearly_months: Number(e.target.value) })} /></label>
+            {([['branch_price', 'branchPrice'], ['register_price', 'registerPrice'], ['pda_price', 'pdaPrice']] as const).map(([k, label]) => <label className="field" key={k}>{t(`bill.${label}`)} (KWD)
+              <input className="input" dir="ltr" inputMode="decimal" pattern="\d+(\.\d{1,3})?" value={edit[k] ?? ''} onChange={(e) => setEdit({ ...edit, [k]: e.target.value || null })} /></label>)}
+          </div><div className="cap muted">{t('bill.priceHelp')}</div></>}
           <label className="chk">{t('plan.customDomain')}<input type="checkbox" className="sw" checked={edit.custom_domain} onChange={(e) => setEdit({ ...edit, custom_domain: e.target.checked })} /></label>
           <label className="chk">{t('site.popular')}<input type="checkbox" className="sw" checked={!!edit.highlight} onChange={(e) => setEdit({ ...edit, highlight: e.target.checked })} /></label>
           <div className="two">

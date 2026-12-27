@@ -1,7 +1,7 @@
 """How much of its plan a company uses, for the owner and the platform. Counts only, no business content."""
 from apps.features.models import LIMITS
 from apps.platform.models import Subscription
-from apps.platform.services.limits import _configured
+from apps.platform.services.limits import plan_limit
 
 
 def _counts(tenant_id) -> dict:
@@ -18,7 +18,5 @@ def _counts(tenant_id) -> dict:
 
 def usage(tenant_id) -> dict:
     sub = Subscription.objects.select_related("plan").filter(tenant_id=tenant_id).first()
-    limits = {"branches": sub.plan.max_branches, "staff": sub.plan.max_staff} if sub else {}
-    if sub:
-        limits |= {k: _configured(tenant_id, sub.plan_id, k) for k in LIMITS}
+    limits = {k: plan_limit(sub, k) for k in ("branches", "staff", *LIMITS)} if sub else {}
     return {k: {"used": n, "limit": limits.get(k)} for k, n in _counts(tenant_id).items()}
