@@ -55,10 +55,16 @@ class ActionIn(serializers.Serializer):
     reason = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
 
 
+def sees_safes(m) -> bool:
+    return any(m.has_perm(p) for p in ("cash.variance.approve", "accounting.view", "accounting.journal.post"))
+
+
 def visible(request, qs):
-    """A member of some branches sees the moves that touch them."""
+    """A member of some branches sees the moves that touch them; a cashier, those of a drawer and their own requests."""
     allowed = request.membership.branch_ids()
-    return qs if allowed is None else qs.filter(Q(from_branch_id__in=allowed) | Q(to_branch_id__in=allowed))
+    if allowed is not None:
+        qs = qs.filter(Q(from_branch_id__in=allowed) | Q(to_branch_id__in=allowed))
+    return qs if sees_safes(request.membership) else qs.filter(Q(from_kind="drawer") | Q(to_kind="drawer") | Q(created_by=request.user))
 
 
 class TreasuryView(TenantAPIView):
@@ -73,7 +79,7 @@ class TreasuryView(TenantAPIView):
         branches = Branch.objects.filter(legal_entity=entity, is_active=True).order_by("id")
         if allowed is not None:
             branches = branches.filter(id__in=allowed)
-        safes = m.has_perm("cash.variance.approve") or m.has_perm("accounting.view")   # a cashier sees the drawer only
+        safes = sees_safes(m)   # a cashier sees the drawer only
         places = []
         for b in branches:
             places.append({"kind": "drawer", "branch": b.id, "amount": str(treasury.drawer_holds(b.id))})
@@ -97,7 +103,7 @@ class TransfersView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = dict(s.validated_data)
         entity = get_object_or_404(LegalEntity.objects.all(), pk=v.pop("legal_entity_id"))
-        sides = {side: branch_for(request, v.pop(f"{side}_id")) if v.get(f"{side}_id") else v.pop(f"{side}_id") for side in ("from_branch", "to_branch")}
+        sides = {side: branch_for(request, v.pop(f"{side}_id")) if v.get(f"{side}_id") is not None else v.pop(f"{side}_id") for side in ("from_branch", "to_branch")}
         if not any(sides.values()) and request.membership.branch_ids() is not None:
             raise DomainError(code="all_branches_required")
         t = treasury.transfer(entity=entity, user=request.user, membership=request.membership, **sides, **v)
@@ -116,14 +122,13 @@ class TransferActionView(TenantAPIView):
         v, can = s.validated_data, request.membership.has_perm
         if action == "approve" and can("cash.variance.approve"):
             t = treasury.approve(t, user=request.user, membership=request.membership)
-        elif action == "confirm" and (can("cash.variance.approve") or can("accounting.journal.post")):
+        elif action == "confirm" and treasury.may_confirm(request.membership):
             if "confirmed_on" not in v:
                 raise DomainError(code="transfer_date_invalid")
             t = treasury.confirm(t, confirmed_on=v["confirmed_on"], reference=v["reference"], user=request.user)
-        elif action == "cancel" and (can("cash.variance.approve") or can("accounting.journal.reverse")
-                                     or (t.status == "pending" and t.created_by_id == request.user.id)):
-            t = treasury.cancel(t, reason=v["reason"], user=request.user)
-        elif action in ("approve", "confirm", "cancel"):
+        elif action == "cancel":   # who may is decided on the locked row
+            t = treasury.cancel(t, reason=v["reason"], user=request.user, membership=request.membership)
+        elif action in ("approve", "confirm"):
             raise PermissionDenied("Not allowed")
         else:
             raise DomainError(code="bad_action")
