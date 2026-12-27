@@ -10,6 +10,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A shift opens with what the drawer held at the last count. A difference says where the money came from or went to, or waits for a manager. Older tills still open; their difference waits too.
 - Expenses can be paid from petty cash. The shift report shows every movement of the drawer.
 - `check_books` and the closing checklist now compare the drawer with the books: salons that opened with a float before this version will see it as a difference.
+### Added — printing the statements
+- Income statement, balance sheet, deferred revenue, frozen versions and trial balance print on A4 or save as PDF, with the company, the period and who printed them.
 ### Added — rewards programs, from the switch to the customer's card
 - The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
 - Customers join from their phone with a WhatsApp code and get a web card with their balance.
