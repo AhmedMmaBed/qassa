@@ -3058,7 +3058,7 @@
     "till_card_close": "Close the shift only with the card",
     "till_card_closeHelp": "The cashier counts the cash and the manager closes the shift with their card.",
     "till_card_pin": "PIN with the card",
-    "till_card_pinHelp": "Returns and closing a shift ask for the manager's PIN too, so a photo of the card is not enough."
+    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card."
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -4441,6 +4441,7 @@
     "no": "Card no. {{id}}-{{n}}",
     "by": "Approved by",
     "orPin": "Or with the PIN",
-    "useCard": "Approve with the card"
+    "useCard": "Approve with the card",
+    "locked": "You cannot manage this card"
   }
 }

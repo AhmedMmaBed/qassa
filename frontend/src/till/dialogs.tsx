@@ -1,11 +1,11 @@
 /** Windows of the retail till: held carts, earlier invoices, exchange, manager approval, variants and shortcuts. */
-import { cardDigits } from './cardRules'
+import { cardDigits, cardPin } from './cardRules'
 import { useManagerCard } from './ManagerCard'
 import { useSalonSettings } from '../pages/Settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Customer, type Invoice } from '../api/client'
+import { api, ApiError, type Customer, type Invoice } from '../api/client'
 import { useAuth } from '../auth'
 import { ErrorText } from '../components/ErrorText'
 import { Dialog, Icon, nameOf } from '../components/ui'
@@ -124,7 +124,9 @@ export function ApprovalDialog({ cart, kind, total, onApproved, onClose }: { car
   const q = useQuery({ queryKey: ['approvers', device?.id], enabled: !!device, retry: false, queryFn: () => api<{ id: number; name: string }[]>('/pos/approvals', { headers }) })
   const [who, setWho] = useState<number | null>(null)
   const [pin, setPin] = useState('')
-  const byCard = !!useSalonSettings().data?.till_card
+  const tillSet = useSalonSettings().data
+  const byCard = !!tillSet?.till_card, withPin = byCard && cardPin('discount', tillSet)
+  const pinRef = useRef<HTMLInputElement>(null)
   const [mcard, setMcard] = useState('')
   const cardRef = useRef<HTMLInputElement>(null)
   useEffect(() => { const h = window.setTimeout(() => cardRef.current?.focus(), 50); return () => window.clearTimeout(h) }, [byCard])      // after the window has taken the focus
@@ -133,22 +135,25 @@ export function ApprovalDialog({ cart, kind, total, onApproved, onClose }: { car
   const id = who ?? q.data?.[0]?.id
   const go = async () => {
     if (busy) return
+    if (mcard && withPin && pin.length < 4) { pinRef.current?.focus(); return }
     setBusy(true); setErr(null)
-    try { const r = await api<{ approval: string; by: string; total: string }>('/pos/approvals', mcard ? { method: 'POST', headers: { 'X-Manager-Card': mcard }, body: { cart, kind } } : { method: 'POST', headers, body: { membership_id: id, pin, cart, kind } }); onApproved(r.approval, r.by, r.total) }
-    catch (e) { setErr(e); setPin(''); setMcard(''); window.setTimeout(() => cardRef.current?.focus(), 50) } finally { setBusy(false) }
+    try { const r = await api<{ approval: string; by: string; total: string }>('/pos/approvals', mcard ? { method: 'POST', headers: { 'X-Manager-Card': mcard, ...(withPin ? { 'X-Manager-Pin': pin } : {}) }, body: { cart, kind } } : { method: 'POST', headers, body: { membership_id: id, pin, cart, kind } }); onApproved(r.approval, r.by, r.total) }
+    catch (e) { setErr(e); setPin(''); const again = !!mcard && e instanceof ApiError && ['card_pin_wrong', 'card_pin_needed'].includes(e.code); if (!again) setMcard(''); window.setTimeout(() => (again ? pinRef : cardRef).current?.focus(), 50) } finally { setBusy(false) }
   }
   const ready = !!device && !!q.data?.length
-  return <Dialog open title={t('till.approval')} onClose={onClose} onSubmit={ready || byCard ? go : undefined} submitLabel={t('till.approve')} busy={busy || (!mcard && pin.length < 4)}>
+  return <Dialog open title={t('till.approval')} onClose={onClose} onSubmit={ready || byCard ? go : undefined} submitLabel={t('till.approve')} busy={busy || ((!mcard || withPin) && pin.length < 4)}>
     {byCard && <><label className="field">{t('mcard.scan')}<input ref={cardRef} className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="off" name="manager-card" value={mcard}
       onChange={(e) => setMcard(cardDigits(e.target.value))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (mcard) void go() } }} /></label>
-      {!ready && total && <div className="tot big"><span>{t('pos.total')}</span><span className="money">{formatKWD(total, i18n.language as 'ar' | 'en')}</span></div>}{!ready && <ErrorText error={err} />}{ready && <div className="cap muted">{t('mcard.orPin')}</div>}</>}
+      {!ready && withPin && <label className="field">{t('till.pin')}<input ref={pinRef} className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="off" name="manager-pin" maxLength={6} value={pin}
+        onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (mcard) void go() } }} /></label>}
+      {!ready && total && <div className="tot big"><span>{t('pos.total')}</span><span className="money">{formatKWD(total, i18n.language as 'ar' | 'en')}</span></div>}{!ready && <ErrorText error={err} />}{ready && !mcard && <div className="cap muted">{t('mcard.orPin')}</div>}</>}
     {!byCard && !device && <div className="notice">{t('till.approvalDevice')}</div>}
     {!byCard && q.data?.length === 0 && <div className="notice">{t('till.approvalNobody')}</div>}
     <ErrorText error={q.error} />
     {ready && <><p className="small muted">{t('till.approvalHelp')}</p>
       {total && <div className="tot big"><span>{t('pos.total')}</span><span className="money">{formatKWD(total, i18n.language as 'ar' | 'en')}</span></div>}
-      <label className="field">{t('till.manager')}<select className="input" value={id} onChange={(e) => setWho(Number(e.target.value))}>{q.data!.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-      <label className="field">{t('till.pin')}<input className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="off" autoFocus={!byCard} maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+      {!mcard && <label className="field">{t('till.manager')}<select className="input" value={id} onChange={(e) => setWho(Number(e.target.value))}>{q.data!.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+      <label className="field">{t('till.pin')}<input ref={pinRef} className="input" dir="ltr" type="password" inputMode="numeric" autoComplete="off" autoFocus={!byCard} maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
       <ErrorText error={err} /></>}
   </Dialog>
 }

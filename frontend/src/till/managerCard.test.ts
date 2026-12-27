@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { bars } from '../hardware/barcode'
-import { cardDigits, cardRule, sellsLess } from './cardRules'
+import { cardDigits, cardPin, cardRule, sellsLess } from './cardRules'
 
 const cashier = () => false, boss = () => true
 it('changes nothing until the card is switched on', () => {
@@ -13,6 +13,11 @@ it('asks for the card where the shop wants it, never from whoever may do it alon
   expect(cardRule('void', { till_card: true, till_card_void: true }, cashier)).toBe('card')
   expect(cardRule('close', { till_card: true, till_card_close: true }, cashier)).toBe('card')
   expect(cardRule('close', { till_card: true, till_card_close: true }, boss)).toBe('free')
+})
+it('asks for the PIN wherever money moves, once it is switched on', () => {
+  const all = ['return', 'close', 'discount', 'void'] as const
+  expect(all.map((a) => cardPin(a, { till_card_pin: true }))).toEqual([true, true, true, false])
+  expect(all.map((a) => cardPin(a, {}))).toEqual([false, false, false, false])
 })
 it('a smaller unit is also less', () => {
   expect(sellsLess({ qty: 1000n, factor: 12000n }, { qty: 1000n, factor: 1000n })).toBe(true)

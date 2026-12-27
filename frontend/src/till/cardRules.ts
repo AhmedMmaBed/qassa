@@ -11,6 +11,9 @@ export function cardRule(a: CardAction, s: Switches | undefined, can: (p: string
   return s?.till_card ? 'card' : 'no'
 }
 
+/** Where money moves, the manager's PIN goes with the card when the shop asks for it (WITH_PIN on the server). */
+export const cardPin = (a: CardAction, s: { till_card_pin?: boolean } | undefined) => !!s?.till_card_pin && a !== 'void'
+
 /** Whether a changed line sells less than before: the same as taking goods out of the cart. Amounts in thousandths. */
 export const sellsLess = (was: { qty: bigint; factor: bigint }, now: { qty: bigint; factor: bigint }) => now.qty * now.factor < was.qty * was.factor
 

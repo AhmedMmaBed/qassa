@@ -18,7 +18,7 @@ from apps.tenancy.models import Membership, SalonSettings
 
 # what is allowed → the permission its owner must have
 NEEDS = {"return": "pos.return", "void": "pos.return", "close": "cash.variance.approve", "discount": "pos.discount.override"}
-WITH_PIN = ("return", "close")       # where money moves: the PIN as well, when the company asks for it
+WITH_PIN = ("return", "close", "discount")       # where money moves: the PIN as well, when the company asks for it
 MAX_WRONG, WINDOW = 10, 3600         # wrong cards for one cashier in an hour
 
 
@@ -31,6 +31,18 @@ def code_of(m: Membership) -> str:
 def may_have(m: Membership) -> bool:
     """Whoever may approve a return, and signs in without a second step: a card must not be a way round it."""
     return m.is_active and m.user.is_active and not m.user.mfa_required and m.has_perm("pos.return")
+
+
+def out_of_reach(actor: Membership, m: Membership) -> str:
+    """Why the actor may not take or stop this card, "" when they may: it approves in its owner's name, so the rules of editing a user apply."""
+    if actor.role.key == "owner":
+        return ""
+    if m.role.key == "owner":
+        return "owner_only"
+    theirs, mine = m.branch_ids(), actor.branch_ids()
+    if mine is not None and (theirs is None or theirs - mine):
+        return "branch_not_yours"
+    return "permission_not_yours" if any(m.has_perm(p) and not actor.has_perm(p) for p in NEEDS.values()) else ""
 
 
 def on(switch: str = "till_card") -> bool:

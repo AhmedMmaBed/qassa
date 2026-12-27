@@ -157,6 +157,30 @@ def test_who_prints_cards(till):
     assert code(owner.post(f"{API}manager-cards/{till.boss.id}/print")) == "card_not_for_member"
 
 
+def test_nobody_takes_a_card_that_reaches_further(till):
+    with tenant_context(till.t.id):
+        other = Branch.objects.create(tenant_id=till.t.id, legal_entity=till.branch.legal_entity, name_ar="آخر", name_en="Other", code="OTH")
+    owner_card = Membership.objects.get(user=till.owner, tenant=till.t)
+    far = Membership.objects.get(user=add_member(till.t, "far@shop.test", "branch_manager", other), tenant=till.t)
+    ops = Membership.objects.get(user=add_member(till.t, "ops@shop.test", "branch_manager", till.branch), tenant=till.t)
+    ops.extra_permissions = ["org.manage"]
+    ops.save()
+    c = client_for(ops.user, till.t)
+    before = {m.id: m.card_version for m in Membership.objects.filter(tenant=till.t)}
+    for act in ("print", "renew", "stop", "start"):
+        for m, why in ((owner_card, "owner_only"), (far, "branch_not_yours")):
+            r = c.post(f"{API}manager-cards/{m.id}/{act}")
+            assert r.status_code == 422 and code(r) == why
+    till.boss.all_branches = True
+    till.boss.save()
+    assert code(c.post(f"{API}manager-cards/{till.boss.id}/print")) == "branch_not_yours"
+    assert {m.id: m.card_version for m in Membership.objects.filter(tenant=till.t)} == before
+    locked = {r["id"]: r["locked"] for r in c.get(API + "manager-cards").json()}
+    assert locked == {owner_card.id: True, far.id: True, till.boss.id: True, ops.id: False}
+    owner = client_for(till.owner, till.t)
+    assert all(owner.post(f"{API}manager-cards/{m.id}/print").status_code == 200 for m in (owner_card, far, till.boss))
+
+
 def test_a_discount_with_the_card_needs_no_registered_till(till):
     with tenant_context(till.t.id):
         p = till.inv.lines.get().product_id
@@ -165,3 +189,9 @@ def test_a_discount_with_the_card_needs_no_registered_till(till):
     turn(till, till_card=True)
     r = till.c.post(API + "pos/approvals", body, format="json", HTTP_X_MANAGER_CARD=cards.code_of(till.boss))
     assert r.status_code == 200 and r.json()["total"] == "0.500", r.content
+    turn(till, till_card_pin=True)          # a photographed card must not sell for less
+    card = {"HTTP_X_MANAGER_CARD": cards.code_of(till.boss)}
+    Membership.objects.filter(id=till.boss.id).update(pin_hash=make_password("4711"))
+    assert code(till.c.post(API + "pos/approvals", body, format="json", **card)) == "card_pin_needed"
+    assert code(till.c.post(API + "pos/approvals", body, format="json", HTTP_X_MANAGER_PIN="0000", **card)) == "card_pin_wrong"
+    assert till.c.post(API + "pos/approvals", body, format="json", HTTP_X_MANAGER_PIN="4711", **card).status_code == 200
