@@ -10,6 +10,7 @@ const serverErrors = <String, List<String>>{
   "account_unknown": ["الحساب غير موجود", "Account not found"],
   "account_visit_open": ["عندك زيارة لم تنتهِ بعد. حاول بعد الدفع", "You have a visit in progress. Try again after paying"],
   "activity_unknown": ["نشاط غير معروف", "Unknown activity"],
+  "addon_not_sold": ["الإضافة دي مش متاحة مع الباقة المختارة", "This add-on is not sold with the chosen plan"],
   "adjust_cause_unknown": ["سبب التسوية غير معروف.", "Unknown adjustment cause."],
   "age_check_needed": ["لازم تتأكد من البطاقة المدنية: العمر {{age}} سنة أو أكثر", "Check the Civil ID first: {{age}} years or older"],
   "all_branches_required": ["القوائم على مستوى الشركة تتطلب صلاحية على جميع الفروع", "Company statements need access to all branches"],
@@ -464,4 +465,5 @@ const serverErrors = <String, List<String>>{
   "year_closed": ["هذه السنة مُقفلة. افتح السنة أولًا (يُعكس قيد الإقفال) ثم الفترة.", "This year is closed. Reopen the year first (its closing entry is reversed), then the period."],
   "year_not_closed": ["هذه السنة غير مُقفلة.", "This year is not closed."],
   "year_not_ended": ["السنة لسه ما خلصتش. إقفالها دلوقتي هيوقف البيع، فمتاح بعد آخر يوم فيها.", "This year has not ended yet. Closing it now would stop sales; it becomes available after its last day."],
+  "yearly_not_sold": ["الدفع السنوي مش متاح مع الباقة دي", "Yearly payment is not offered with this plan"],
 };

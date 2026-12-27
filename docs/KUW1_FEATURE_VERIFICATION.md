@@ -103,4 +103,4 @@ Paths are under `backend/apps/` unless they start with another folder.
 
 ## Never say until it exists
 
-E-commerce or online shop, delivery apps, kitchen screens, direct KNET terminal link, VAT, low-stock alerts, push notifications, annual billing, support hours or a response time, ISO/SOC/PCI, customer counts or reviews.
+E-commerce or online shop, delivery apps, kitchen screens, direct KNET terminal link, VAT, low-stock alerts, push notifications, annual billing for salons (shops have it: `platform`, PR 13), support hours or a response time, ISO/SOC/PCI, customer counts or reviews.

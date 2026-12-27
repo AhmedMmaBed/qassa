@@ -17,14 +17,21 @@ def check_limit(tenant_id: int, kind: str, current):
            .filter(tenant_id=tenant_id).first())
     if sub is None:
         raise DomainError(code="no_subscription", message="Tenant has no subscription plan")
-    limit = (sub.plan.max_branches if kind == "branches" else sub.plan.max_staff if kind == "staff"
-             else _configured(tenant_id, sub.plan_id, kind))
+    limit = plan_limit(sub, kind)
     if limit is None:   # no limit set for this kind
         return
     count = current() if callable(current) else current  # callable -> counted under the lock
     if count >= limit:
         raise DomainError(code=f"plan_limit_{kind}", message=f"Plan allows {limit} {kind}",
                           details={"limit": limit, "plan": sub.plan.code})
+
+
+def plan_limit(sub, kind: str) -> int | None:
+    """What the plan (or the company's own agreement) allows, and what was bought on top."""
+    from apps.platform.services.billing import extra
+    limit = (sub.plan.max_branches if kind == "branches" else sub.plan.max_staff if kind == "staff"
+             else _configured(sub.tenant_id, sub.plan_id, kind))
+    return None if limit is None else limit + extra(sub, kind)
 
 
 def _configured(tenant_id: int, plan_id: int, kind: str) -> int | None:

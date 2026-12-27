@@ -11,6 +11,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
+- Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.
 - The profit on the sales report says that sales between midnight and 4 am count in the previous day's shift but on the new date in the books.
 - Plans of their own for shops (Shop Basic, Pro, Chains), added with `manage.py shop_plans`; the console, set-up wizard, subscription screen and pricing page keep them apart from the salons' plans.
 - The public site speaks to shops too: a wider home page, four landing pages (all shops, groceries, clothes, electronics) in both languages, and "shop" in the trial form. In a shop's dashboard the texts say "shop" instead of "salon".
@@ -24,7 +25,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The public site and blog carry the commercial brand KUW1 (Kuwait One, كويت ون). "Qassa" stays the internal name: code, database, API, apps and customer accounts are unchanged.
 - 32 pages in Arabic and English: products, industries, features, pricing, integrations, hardware, demo, contact, about, security, help, questions and terms. Existing addresses keep working. What customers cannot use yet is labelled "Coming soon" or "Planned".
 - Requests from the site also keep the type of business, product, current system, preferred contact method, language and first page of the visit. The same form sent twice within 24 hours is saved once. If a sales WhatsApp number and the platform number are set up, sales gets a message without personal details.
-- Database: one additive migration, `platform.0011_lead_details`.
+- Database: one additive migration, `platform.0012_lead_details`.
 ### Added — rewards programs, from the switch to the customer's card
 - The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
 - Customers join from their phone with a WhatsApp code and get a web card with their balance.

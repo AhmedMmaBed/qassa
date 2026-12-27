@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, type BillLine } from '../api/client'
 import { useAuth } from '../auth'
+import { BillLines } from '../components/BillLines'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
@@ -18,7 +19,7 @@ type Dash = {
   tickets: { id: number; subject: string; tenant: string; priority: string; status: string }[]
 }
 export type SubInvoice = { id: number; number: string; tenant: number; tenant_name: string; plan_name_ar: string; plan_name_en: string; period_start: string; period_end: string
-  amount: string; due_on: string; status: 'issued' | 'paid' | 'void'; overdue: boolean; paid_at: string | null; paid_method: string; paid_reference: string }
+  kind: 'period' | 'added'; lines: BillLine[]; amount: string; due_on: string; status: 'issued' | 'paid' | 'void'; overdue: boolean; paid_at: string | null; paid_method: string; paid_reference: string }
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
@@ -103,7 +104,7 @@ export function PlatformBilling() {
       <div className="seg" style={{ marginBottom: 14 }}>{['', 'issued', 'overdue', 'paid', 'void'].map((x) => <button key={x} className={f === x ? 'on' : ''} onClick={() => setF(x)}>{x ? t(`pc.inv.${x}`) : t('pc.all')}</button>)}</div>
       <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('platform.company')}</th><th>{t('platform.plan')}</th><th>{t('pc.period')}</th><th className="n">{t('inv.amount')}</th><th>{t('pc.due')}</th><th>{t('org.status')}</th><th /></tr></thead>
         <tbody>{rows.map((i) => <tr key={i.id}>
-          <td className="num">{i.number}</td><td>{i.tenant_name}</td><td>{lang === 'en' ? i.plan_name_en : i.plan_name_ar}</td>
+          <td className="num">{i.number}</td><td>{i.tenant_name}</td><td>{lang === 'en' ? i.plan_name_en : i.plan_name_ar}{i.kind === 'added' && <div className="cap muted">{t('bill.added')}</div>}<BillLines lines={i.lines} short /></td>
           <td className="small"><bdi>{i.period_start}</bdi> → <bdi>{i.period_end}</bdi></td><td className="n money">{formatKWD(i.amount, lang)}</td>
           <td className="num">{i.due_on}</td>
           <td><span className={`pill ${invPill(i)}`}>{t(`pc.inv.${invState(i)}`)}</span>{i.paid_reference && <div className="cap muted">{t(`pc.m.${i.paid_method}`)} · {i.paid_reference}</div>}</td>

@@ -97,7 +97,7 @@ export const COMPANY: Record<string, SitePage> = {
       { k: 'text', h: b('أكثر من حدود الباقات؟', 'Bigger than the plans?'), paras: [
         b('إن كان لديك فروع كثيرة أو متطلبات خاصة، فاكتب ذلك في الطلب. نتفق على السعر كتابة قبل أن تبدأ، ولن تفاجئك فاتورة.', 'If you have many branches or special requirements, say so in the request. We agree the price in writing before you start, so no invoice surprises you.')] }],
     faq: [
-      [b('هل توجد باقة سنوية؟', 'Is there an annual plan?'), b('حاليًا الاشتراك شهري فقط.', 'At the moment plans are monthly only.')],
+      [b('هل توجد باقة سنوية؟', 'Is there an annual plan?'), b('الاشتراك شهري في الأصل. باقات المحلات يمكن دفعها عن سنة كاملة، فاسألنا عن السعر. باقات الصالونات شهرية فقط.', 'Plans are monthly. Shop plans can also be paid for a full year; ask us for the price. Salon plans are monthly only.')],
       [b('ماذا يحدث بعد التجربة؟', 'What happens after the trial?'), b('نتصل بك قبل نهايتها. إن قررت الاستمرار نصدر أول فاتورة، وإن لم ترغب لا تدفع شيئًا.', 'We call you before it ends. If you continue we issue the first invoice, and if not you pay nothing.')],
       [b('هل أستطيع تغيير الباقة؟', 'Can I change plan?'), b('نعم. اطلب ذلك من فريقنا، ويُطبَّق السعر الجديد على الفاتورة التالية.', 'Yes. Ask our team, and the new price applies from the next invoice.')]],
   },

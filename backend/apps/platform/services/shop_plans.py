@@ -37,7 +37,7 @@ def add(*, show: bool) -> list[str]:
     for i, (code, ar, en, price, branches, people, tills, popular, features, lines_ar, lines_en) in enumerate(PLANS, start=11):
         plan, new = Plan.objects.get_or_create(code=code, defaults=dict(
             business=Plan.Business.SHOP, name_ar=ar, name_en=en, monthly_price=price, max_branches=branches, max_staff=people, sort=i, highlight=popular,
-            is_active=show, features_ar=lines_ar, features_en=lines_en))
+            yearly_months=10, branch_price="8.000", register_price=None if tills is None else "4.000", pda_price=None if "pda" in features else "5.000", is_active=show, features_ar=lines_ar, features_en=lines_en))
         if new:
             manage.set_plan(plan, codes=features, limits={"users": None if people >= 99 else people, "registers": tills}, actor=None)
             added.append(code)

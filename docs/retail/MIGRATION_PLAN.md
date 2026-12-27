@@ -60,4 +60,10 @@ and it shows login codes on screen, which is one more reason never to load real 
 ## Shop plans
 `python manage.py shop_plans` adds the three shop plans (`apps/platform/services/shop_plans.py`): 15, 29 and 69 KWD a month, approved by the owner on
 27 December 2026. They are on the test copy only until the merge and the deploy are approved. No migration adds them, because a visible plan is a public price. Without `--show` they stay hidden. The command never changes a plan that exists,
-so prices and lines are edited in the console. Extra branches, extra tills and yearly payment are not billed by the system; a different limit is set per company.
+so prices and lines are edited in the console. 
+On top of a shop plan a company can buy extra branches (8), tills (4) and handhelds (5 KWD a month each) and pay for a year at the price of ten months.
+All four numbers are on the plan and edited in the console; salon plans have none, so their invoices are as before. Rules (`apps/platform/services/billing.py`):
+- Something added before the period ends is invoiced at once for the days left; nothing is given back for what is taken away. A trial pays nothing until its first invoice.
+- Yearly payment starts with the next invoice and covers the add-ons too. In a paid year a dearer plan is invoiced at once for the days left; in a month, from the next invoice.
+- Extra branches and tills raise the company's limit. Handhelds switch the feature on, but devices are not registered, so their number is not enforced.
+- Shop Chains has unlimited tills and includes handhelds, so neither is sold with it.

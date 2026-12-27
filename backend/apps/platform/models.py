@@ -1,5 +1,10 @@
 """Platform subscription plans. Billing collection waits for the payment provider (deferred, see DECISIONS)."""
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+
+
+def _price(**kw):
+    return models.DecimalField(max_digits=18, decimal_places=3, validators=[MinValueValidator(0)], **kw)
 
 
 class Plan(models.Model):
@@ -12,6 +17,11 @@ class Plan(models.Model):
     name_ar = models.CharField(max_length=60)
     name_en = models.CharField(max_length=60)
     monthly_price = models.DecimalField(max_digits=18, decimal_places=3)
+    yearly_months = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(12)])   # months a year costs; 0 = monthly only
+    # price a month of one more than the plan has; empty = not sold with this plan
+    branch_price = _price(null=True, blank=True)
+    register_price = _price(null=True, blank=True)
+    pda_price = _price(null=True, blank=True)
     max_branches = models.PositiveSmallIntegerField()
     max_staff = models.PositiveSmallIntegerField()
     custom_domain = models.BooleanField(default=False)  # may serve its PWA on its own domain
@@ -26,10 +36,19 @@ class Plan(models.Model):
 
 
 class Subscription(models.Model):
+    class Cycle(models.TextChoices):
+        MONTHLY = "monthly"
+        YEARLY = "yearly"
+
     tenant = models.OneToOneField("tenancy.Tenant", on_delete=models.CASCADE, related_name="subscription")
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT)
     started_on = models.DateField()
     current_period_end = models.DateField()
+    cycle = models.CharField(max_length=7, choices=Cycle.choices, default=Cycle.MONTHLY)   # of the next invoice
+    # bought on top of the plan, at the plan's price for each. Changed only by services/billing.py
+    extra_branches = models.PositiveSmallIntegerField(default=0)
+    extra_registers = models.PositiveSmallIntegerField(default=0)
+    extra_pda = models.PositiveSmallIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
 
@@ -50,8 +69,12 @@ class TenantDomain(models.Model):
 
 
 class PlatformInvoice(models.Model):
-    """Subscription invoice from the platform to a salon company. One per tenant and period; paid manually
-    (bank / KNET outside the system) until an online payment provider is chosen (D-010)."""
+    """Subscription invoice from the platform to a company. One per tenant and period, and one for each thing added before the
+    period ends; paid manually (bank / KNET outside the system) until an online payment provider is chosen (D-010)."""
+    class Kind(models.TextChoices):
+        PERIOD = "period"
+        ADDED = "added"
+
     class Status(models.TextChoices):
         ISSUED = "issued"
         PAID = "paid"
@@ -62,6 +85,8 @@ class PlatformInvoice(models.Model):
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT)
     period_start = models.DateField()
     period_end = models.DateField()
+    kind = models.CharField(max_length=6, choices=Kind.choices, default=Kind.PERIOD)
+    lines = models.JSONField(default=list, blank=True)     # what the amount is made of (services/billing.py); empty on older invoices
     amount = models.DecimalField(max_digits=18, decimal_places=3)
     due_on = models.DateField()
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.ISSUED)
@@ -72,7 +97,7 @@ class PlatformInvoice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["tenant", "period_start"], name="uniq_platform_invoice_period"),
+        constraints = [models.UniqueConstraint(fields=["tenant", "period_start"], condition=models.Q(kind="period"), name="uniq_platform_invoice_period"),
                        models.CheckConstraint(condition=models.Q(amount__gte=0), name="platform_invoice_amount_gte_0")]
         ordering = ["-period_start", "-id"]
 

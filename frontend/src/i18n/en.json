@@ -675,7 +675,9 @@
     "already_cancelled": "Already cancelled.",
     "expense_drawer_closed": "The drawer this expense was paid from has been counted and closed, so cancelling it would add cash that is not there. Ask the accountant for a correcting entry.",
     "loyalty_points_twice": "The regular loyalty points are on. Turn them off first, so one invoice does not earn points twice.",
-    "loyalty_one_points_program": "Another points program is running. Pause it first."
+    "loyalty_one_points_program": "Another points program is running. Pause it first.",
+    "addon_not_sold": "This add-on is not sold with the chosen plan",
+    "yearly_not_sold": "Yearly payment is not offered with this plan"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -4105,5 +4107,40 @@
     "keep": "Bookmark this page to come back to your card.",
     "gone": "This page is not available now. Ask the salon about its rewards program.",
     "noWa": "We cannot send the code right now. Ask the salon to add you."
+  },
+  "bill": {
+    "title": "Payment and add-ons",
+    "cycle": "Payment",
+    "monthly": "Monthly",
+    "yearly": "Yearly ({{n}} months instead of 12)",
+    "cycleNote": "A new way of paying starts with the next invoice.",
+    "branches": "Extra branches",
+    "registers": "Extra tills",
+    "pda": "PDA devices",
+    "each": "{{v}} a month each",
+    "included": "Included in the plan, or not sold with it",
+    "now": "Due now",
+    "nothingNow": "Nothing is due now",
+    "nowNote": "For the {{n}} days left in this period",
+    "next": "Next invoice",
+    "save": "Save payment and add-ons",
+    "cutNote": "Taking add-ons away lowers the next invoice. Nothing is given back for the current period.",
+    "pdaNote": "The number is for the invoice only: the system does not stop one more device.",
+    "line": {
+      "plan": "Plan",
+      "branches": "Extra branches",
+      "registers": "Extra tills",
+      "pda": "PDA devices"
+    },
+    "months": "× {{n}} months",
+    "days": "{{n}} days",
+    "yearlyMonths": "Months a year costs (0 = monthly only)",
+    "branchPrice": "Extra branch a month",
+    "registerPrice": "Extra till a month",
+    "pdaPrice": "PDA device a month",
+    "priceHelp": "Leave empty when it is not sold with the plan",
+    "added": "Added during the period",
+    "yearlyUpgrade": "For a company that paid for a year, a dearer plan is invoiced at once for the days left.",
+    "unsaved": "Not saved yet. Give the reason above and press this button; the Save button below does not save it."
   }
 }
