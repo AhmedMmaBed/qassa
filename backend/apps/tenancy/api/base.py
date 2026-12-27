@@ -11,6 +11,8 @@ from apps.tenancy.context import set_context, set_register
 from apps.tenancy.models import Membership
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# all the platform accountant may write in a customer's company: entries, documents of the accounts, periods and accounting setup
+BOOKS_WRITES = frozenset({"accounting.journal.post", "accounting.journal.reverse", "accounting.period.close", "accounting.setup"})
 
 
 class TenantAPIView(APIView):
@@ -36,7 +38,9 @@ class TenantAPIView(APIView):
             support = membership is not None
         if membership is None:
             raise PermissionDenied("No access to this tenant")
-        if support and request.method in WRITE_METHODS:
+        perm = self.required_permissions.get(request.method)
+        any_of = (perm,) if isinstance(perm, str) else perm
+        if support and request.method in WRITE_METHODS and not (membership.role.key == "books" and BOOKS_WRITES.intersection(any_of or ())):
             raise PermissionDenied("Support access is read-only")
         tenant = membership.tenant
         if tenant.status == tenant.Status.SUSPENDED:
@@ -46,8 +50,6 @@ class TenantAPIView(APIView):
         if pin:   # signed in with a PIN at a till: that branch only, whatever the member's wider access; before the permission check,
             # because a manager's PIN session has fewer permissions
             membership.pin_branch_id = pin["branch"]
-        perm = self.required_permissions.get(request.method)
-        any_of = (perm,) if isinstance(perm, str) else perm
         if any_of and not any(membership.has_perm(p) for p in any_of):
             raise PermissionDenied(f"Missing permission: {' or '.join(any_of)}")
         request.tenant_id = tenant.id
@@ -64,16 +66,19 @@ class TenantAPIView(APIView):
 
 
 def support_membership(user, tenant_id):
-    """An unsaved, read-only membership (every *view* permission, all branches) for platform staff with an
-    active support access to this tenant. Writes are refused before any view code runs."""
+    """An unsaved membership (every *view* permission, all branches) for someone of the platform with an active access to this
+    tenant. Writes are refused before any view code runs, except those of the accounts for the platform accountant."""
     from apps.platform.api.console import active_support
     from apps.tenancy.models import Role
     from apps.tenancy.permissions_catalog import ALL
     acc = active_support(user, tenant_id).first()
     if acc is None:
         return None
-    role = Role(tenant_id=tenant_id, key="support", name_ar="دعم فني (قراءة فقط)", name_en="Support (read-only)",
-                permissions=sorted(p for p in ALL if ".view" in p))
+    views = {p for p in ALL if ".view" in p}
+    if acc.kind == acc.Kind.BOOKS:
+        role = Role(tenant_id=tenant_id, key="books", name_ar="محاسب المنصة", name_en="Platform accountant", permissions=sorted(views | BOOKS_WRITES))
+    else:
+        role = Role(tenant_id=tenant_id, key="support", name_ar="دعم فني (قراءة فقط)", name_en="Support (read-only)", permissions=sorted(views))
     return Membership(user=user, tenant=acc.tenant, role=role, all_branches=True, is_active=True)
 
 
@@ -88,6 +93,13 @@ def pin_scope(request):
 class IsPlatformStaff(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and request.user.is_platform_staff and not pin_scope(request))
+
+
+class IsPlatformBooks(permissions.BasePermission):
+    """Platform staff, who appoint the platform accountants, and the accountants themselves."""
+    def has_permission(self, request, view):
+        u = request.user
+        return bool(u and u.is_authenticated and (u.is_platform_staff or u.is_platform_accountant) and not pin_scope(request))
 
 
 def branch_for(request, branch_id):

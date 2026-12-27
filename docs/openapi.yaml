@@ -5203,6 +5203,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/Activity'
           description: ''
+  /api/v1/platform/books:
+    get:
+      operationId: v1_platform_books_retrieve
+      description: Platform staff see the accountants and every access; an accountant
+        sees the companies and their own accesses.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/platform/books/accountants:
+    post:
+      operationId: v1_platform_books_accountants_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountantIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountantIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountantIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/platform/books/accountants/{id}:
+    post:
+      operationId: v1_platform_books_accountant_send_link
+      description: Sends the link to set or reset the password again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_platform_books_accountants_destroy
+      description: Takes the right away and ends any access in use.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/platform/cash-rules:
     get:
       operationId: v1_platform_cash_rules_list
@@ -6183,6 +6265,56 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/platform/tenants/{id}/books:
+    post:
+      operationId: v1_platform_tenants_books_create
+      description: The accountant opens one company's books, or leaves them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupportIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_platform_tenants_books_destroy
+      description: The accountant opens one company's books, or leaves them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/platform/tenants/{id}/domains:
     get:
       operationId: v1_platform_tenants_domains_list
@@ -12505,6 +12637,22 @@ components:
         * `equity` - Equity
         * `revenue` - Revenue
         * `expense` - Expense
+    AccountantIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          default: ''
+          maxLength: 20
+      required:
+      - email
+      - full_name
     ActionEnum:
       enum:
       - pay
@@ -15973,6 +16121,8 @@ components:
           type: string
         is_platform_staff:
           type: boolean
+        is_platform_accountant:
+          type: boolean
         mfa_required:
           type: boolean
         domain_tenant_id:
@@ -15983,6 +16133,7 @@ components:
       - email
       - full_name
       - id
+      - is_platform_accountant
       - is_platform_staff
       - language
       - memberships

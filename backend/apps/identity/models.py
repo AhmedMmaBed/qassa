@@ -26,6 +26,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)  # Django admin access only
     is_platform_staff = models.BooleanField(default=False)
+    # the platform company's own accountant: may open a customer's books, nothing else of the platform console
+    is_platform_accountant = models.BooleanField(default=False)
     mfa_required = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
 
