@@ -12,7 +12,7 @@ import { useOrg } from './Org'
 
 type Acc = { id: number; code: string; name_ar: string; name_en: string; type: string; is_postable: boolean; is_control: boolean }
 type Expense = { id: number; branch: number | null; expense_date: string; account_code: string; account_name_ar: string; account_name_en: string
-  description: string; amount: string; paid_from: 'bank' | 'cash' | 'accrued'; reference: string; paid_on: string | null; paid_reference: string; cancelled: boolean }
+  description: string; amount: string; paid_from: 'bank' | 'cash' | 'petty' | 'accrued'; reference: string; paid_on: string | null; paid_reference: string; cancelled: boolean }
 type Asset = { id: number; name: string; acquired_on: string; cost: string; residual_value: string; life_months: number; monthly: string; accumulated: string; book_value: string; cancelled: boolean }
 type Row = { account_id: number; code: string; name_ar: string; name_en: string; amount: string }
 type Income = { from: string; to: string; revenue: Row[]; total_revenue: string; expenses: Row[]; total_expenses: string; gross_profit: string; net_profit: string }
@@ -118,7 +118,7 @@ export function Expenses() {
       </div>
       <CancelDoc kind="expenses" doc={cancel} onClose={() => setCancel(null)} />
       <Dialog open={!!form} title={t('fin.addExpense')} onClose={() => setForm(null)} busy={s.busy}
-        onSubmit={() => s.save({ path: `/accounting/expenses${q}`, idempotencyKey: key, body: { ...form, account_id: Number(form!.account_id), branch_id: form!.branch || form!.paid_from === 'cash' ? branch?.id : null } })}>
+        onSubmit={() => s.save({ path: `/accounting/expenses${q}`, idempotencyKey: key, body: { ...form, account_id: Number(form!.account_id), branch_id: form!.branch || ['cash', 'petty'].includes(form!.paid_from) ? branch?.id : null } })}>
         {form && <>
           <div className="two">
             <label className="field">{t('acc.date')}<input className="input" type="date" value={form.expense_date} onChange={(ev) => setForm({ ...form, expense_date: ev.target.value })} required /></label>
@@ -129,10 +129,10 @@ export function Expenses() {
           <label className="field">{t('fin.description')}<input className="input" value={form.description} onChange={(ev) => setForm({ ...form, description: ev.target.value })} required /></label>
           <div className="two">
             <label className="field">{t('fin.paidFrom')}<select className="input" value={form.paid_from} onChange={(ev) => setForm({ ...form, paid_from: ev.target.value })}>
-              {['bank', 'cash', 'accrued'].map((x) => <option key={x} value={x}>{t(`fin.pf.${x}`)}</option>)}</select></label>
+              {['bank', 'cash', 'petty', 'accrued'].map((x) => <option key={x} value={x}>{t(`fin.pf.${x}`)}</option>)}</select></label>
             <label className="field">{t('fin.reference')}<input className="input" dir="ltr" value={form.reference} onChange={(ev) => setForm({ ...form, reference: ev.target.value })} /></label>
           </div>
-          {form.paid_from === 'cash' ? <div className="cap muted">{t('fin.cashBranch', { b: branch ? nameOf(branch, lang) : '' })}</div> :
+          {['cash', 'petty'].includes(form.paid_from) ? <div className="cap muted">{t('fin.cashBranch', { b: branch ? nameOf(branch, lang) : '' })}</div> :
             <label className="chk">{t('fin.forBranch', { b: branch ? nameOf(branch, lang) : '' })}<input type="checkbox" className="sw" checked={form.branch} onChange={(ev) => setForm({ ...form, branch: ev.target.checked })} /></label>}
           <ErrorText error={s.error} />
         </>}

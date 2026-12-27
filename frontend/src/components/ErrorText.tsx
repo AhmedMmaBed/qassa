@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 
 /** Maps stable API error codes to translated messages (never shows raw server text to staff). */
-const AMOUNT_FIELDS = ['amount', 'gross', 'fees', 'refunds', 'cost', 'residual_value', 'opening_float']
+const AMOUNT_FIELDS = ['amount', 'gross', 'fees', 'refunds', 'cost', 'residual_value', 'opening_float', 'transfer_limit']
 
 export function ErrorText({ error }: { error: unknown }) {
   const { t, i18n } = useTranslation()

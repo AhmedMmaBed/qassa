@@ -62,10 +62,10 @@ Rows marked ✅ are corrected; the others are not changed. "Policy" needs the ow
 | O-01 | High | Online refund: a 5xx answer without a body is recorded as failed (`payments/services/klickpay.py::refund`), so it can be sent again. A timeout leaves it "requested" with no reference to match the webhook. Found by reading, not run | A customer could be refunded twice. No production gateway URL is set yet | Treat an unknown answer as unknown and ask the gateway before retrying. Needs KlickPay's status call. **Before going live with online refunds** | 502 after a refund was taken → no second refund |
 | O-02 | High | ✅ Corrected. A fiscal year could be closed before it ends (G08) | Every sale was refused afterwards | `finance.close_year` refuses until the last day has passed | `test_a_year_cannot_be_closed_before…` |
 | O-03 | High | ✅ Corrected. An invoice's automatic entry could be reversed from the journal screen (E10) | Receivables and sales disagreed with the invoice | `posting.reverse_entry` refuses every entry made by a document. Expenses, assets and settlements have their own cancellation | `test_entries_made_by_documents…`, `test_cancel…` |
-| O-04 | High | Drawer cash cannot be recorded as banked (P08) | False shortage of the amount banked | Policy: a "cash to bank" document | Drawer and ledger both fall by the amount |
+| O-04 | High | ✅ Corrected. Drawer cash cannot be recorded as banked (P08) | False shortage of the amount banked | `services/treasury.py` (`TREASURY_ARCHITECTURE.md`) | `test_drawer_cash_banked_during_the_shift…` |
 | O-05 | Medium | Offline cash sale arriving after its drawer closed with an approved overage (P06) | Cash counted twice | Policy: offset the overage | Cash account equals the cash counted |
 | O-06 | Medium | Asset bought on credit cannot be paid and is not in the payables report (E05) | Debt stays open for ever | Policy: supplier bill for assets | Payable goes to zero on payment |
-| O-07 | Medium | Opening float has no entry, and a lower float needs no explanation (P03, P04) | Cash account differs from the drawer by the float | Policy (A) | Cash account equals the drawer |
+| O-07 | Medium | ✅ Corrected for new shifts. Opening float has no entry, and a lower float needs no explanation (P03, P04) | Cash account differs from the drawer by the float | The opening is compared with the last count; a difference is a recorded move or waits for a manager. Floats from before stay visible in `check_books` | `test_the_opening_cash…`, `test_a_lower_opening…` |
 | O-08 | Medium | ✅ Corrected. Month closed without depreciation and without a warning (G03) | Profit overstated by the month's depreciation | Closing checklist; a written reason is needed (`FINANCIAL_CLOSING.md`) | `test_missing_depreciation_needs_a_reason…` |
 | O-09 | Medium | A package visit cannot be returned (R08); used packages cannot be cancelled or partly refunded | Handled outside the system | Policy (A): decision 01 asks for it, its rules were cut off | Pending the rules |
 | O-10 | Medium | Expired packages stay a liability. This is the decided treatment until the accountant approves another | Shown on its own line in the deferred revenue report | Accountant (A) | `test_deferred_revenue_moves…` |
@@ -80,7 +80,8 @@ Rows marked ✅ are corrected; the others are not changed. "Policy" needs the ow
 read-only transaction. It ends with exit code 1 if anything differs. On the synthetic scenario data it reported only the open findings
 O-03, O-12 and O-13 (as they were then), and no document without an entry. **It has not been run on real companies**; that is the owner's decision.
 
-Since the second stage it also checks booking deposits. It does not check the drawer cash (O-04, O-05, O-07) or the bank.
+Since the second stage it also checks booking deposits. With the treasury it also checks the drawers and cash in transit;
+a company that opened shifts with a float before then shows that float as a difference. It does not check the bank.
 
 ## 5. Notes for Qassa Retail
 

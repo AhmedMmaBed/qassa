@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — safe, bank deposits and the cashier's float (docs/accounting/TREASURY_ARCHITECTURE.md)
+- Cash is moved between the drawer, the safe, petty cash, the bank and the owner. What leaves an open drawer lowers what is expected in it, so banking the day's cash is no longer a shortage. A deposit waits "on its way to the bank" until its slip is recorded.
+- A cashier's move waits for a manager; a limit in the settings frees small ones and holds large ones for a second person.
+- A shift opens with what the drawer held at the last count. A difference says where the money came from or went to, or waits for a manager. Older tills still open; their difference waits too.
+- Expenses can be paid from petty cash. The shift report shows every movement of the drawer.
+- `check_books` and the closing checklist now compare the drawer with the books: salons that opened with a float before this version will see it as a difference.
 ### Added — rewards programs, from the switch to the customer's card
 - The owner turns rewards on or off, edits, pauses and publishes stamp cards and points programs, and shares a join link or QR code.
 - Customers join from their phone with a WhatsApp code and get a web card with their balance.

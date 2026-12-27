@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.db.models import CharField, Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import Cast
 
-from apps.accounting.models import AccountRoleMapping, Expense, FixedAsset, JournalEntry, JournalLine
+from apps.accounting.models import AccountRoleMapping, CashTransfer, Expense, FixedAsset, JournalEntry, JournalLine
 from apps.accounting.services.deferred import deposits_owed, packages_owed
 from apps.accounting.services.finance import cancelled
 from apps.core.dates import accounting_date
@@ -30,6 +30,9 @@ def _documents(entity):
         ("payment", Payment.objects.filter(invoice__legal_entity=entity, direction="in"), "pos.payment", "payment.received"),
         ("refund", Payment.objects.filter(invoice__legal_entity=entity, direction="out"), "pos.payment", "refund.paid"),
         ("cash_variance", CashSession.objects.filter(branch__legal_entity=entity, variance_status="approved"), "pos.cash_session", "cash.variance"),
+        ("cash_opening", CashSession.objects.filter(branch__legal_entity=entity, opening_status="approved", float_source="unexplained"),
+         "pos.cash_session", "cash.opening_variance"),
+        ("cash_transfer", CashTransfer.objects.filter(legal_entity=entity, status__in=("in_transit", "done")), "cash_transfer", "moved"),
         ("goods_receipt", GoodsReceipt.objects.filter(branch__legal_entity=entity, total__gt=0), "inventory.grn", "goods.received"),
         ("supplier_payment", SupplierPayment.objects.filter(bill__receipt__branch__legal_entity=entity), "inventory.supplier_payment", "supplier.paid"),
         ("expense", Expense.objects.filter(legal_entity=entity), "expense", "recorded"),
@@ -56,6 +59,9 @@ def _control_accounts(entity, single_entity):
     yield "GRNI", -_sum(GoodsReceipt.objects.filter(branch__legal_entity=entity, bill__isnull=True), "total")
     yield "CONTRACT_LIABILITY_PACKAGES", -sum((p["owed"] for p in packages_owed(entity, accounting_date())), ZERO)
     yield "CUSTOMER_DEPOSITS", -sum((d["owed"] for d in deposits_owed(entity, accounting_date())), ZERO)
+    from apps.accounting.services.treasury import drawer_in_books
+    yield "CASH_DRAWER", sum((drawer_in_books(b) for b in entity.branches.values_list("id", flat=True)), ZERO)
+    yield "CASH_IN_TRANSIT", _sum(CashTransfer.objects.filter(legal_entity=entity, status="in_transit"))
     if single_entity:   # kept per employee, not per legal entity
         yield "TIPS_PAYABLE", -(_sum(Invoice.objects.filter(tip_staff__isnull=False), "tip") - _sum(TipPayout.objects.all()))
         yield "COMMISSIONS_PAYABLE", -_sum(CommissionEntry.objects.all())

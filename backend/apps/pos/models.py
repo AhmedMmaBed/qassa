@@ -1,7 +1,7 @@
 """Point of sale. Money is numeric(18,3). An issued invoice is never edited: corrections are credit notes.
 Prices are copied onto the line at issue time, so later price changes never touch it."""
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import F, Q, Value
 
 from apps.tenancy.scoping import TenantScopedModel
 
@@ -33,6 +33,12 @@ class CashSession(TenantScopedModel):
     variance_status = models.CharField(max_length=8, choices=Variance.choices, default=Variance.NONE)
     variance_approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     notes = models.TextField(blank=True)
+    # opening cash against what the drawer held (last count, and what moved since). db_default: the version before this one still inserts
+    opening_variance = models.DecimalField(**MONEY, default=0, db_default=0)   # opening_float - what it held
+    opening_status = models.CharField(max_length=8, choices=Variance.choices, default=Variance.NONE, db_default=Variance.NONE)
+    float_source = models.CharField(max_length=12, blank=True, default="", db_default="")   # where the difference came from or went to
+    opening_approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    opening_denominations = models.JSONField(default=dict, blank=True, db_default=Value({}, models.JSONField()))
 
     class Meta(TenantScopedModel.Meta):
         constraints = [

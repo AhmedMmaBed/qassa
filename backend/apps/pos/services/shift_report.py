@@ -39,7 +39,12 @@ def shift_report(session: CashSession) -> dict:
              .annotate(invoices=Count("invoice", distinct=True), services=Sum("qty"), sales=Sum("line_total"))
              .order_by("-sales"))
     detail = _staff_detail(session)
+    from apps.pos.services.sales import drawer_movements
     return {
+        # expected cash = opening float + these; and how the float compares with what the drawer held before
+        "drawer": {k: _s(v) for k, v in drawer_movements(session).items()},
+        "opening_held": _s(session.opening_float - session.opening_variance), "opening_variance": _s(session.opening_variance),
+        "opening_status": session.opening_status, "float_source": session.float_source,
         "staff_detail": detail,
         "session_id": session.id, "branch": session.branch.name_ar, "branch_en": session.branch.name_en or session.branch.name_ar,
         "status": session.status, "opened_at": session.opened_at.isoformat(),

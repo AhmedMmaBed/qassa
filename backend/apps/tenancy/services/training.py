@@ -12,7 +12,7 @@ from apps.tenancy.models import Tenant
 
 ERASED = [
     "pos_installment", "pos_installmentplan", "pos_offlinesale", "pos_payment", "pos_creditnoteline", "pos_creditnote",
-    "pos_invoiceline", "pos_invoice", "pos_cashsession",
+    "pos_invoiceline", "pos_invoice", "accounting_cashtransfer", "pos_cashsession",
     "payments_onlinerefund", "payments_onlinepayment", "payments_gatewayevent",
     "booking_appointmentitem", "booking_appointment",
     "inventory_supplierpayment", "inventory_supplierbill", "inventory_goodsreceiptline", "inventory_goodsreceipt",
