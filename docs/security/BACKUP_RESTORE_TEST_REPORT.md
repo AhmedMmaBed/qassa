@@ -34,7 +34,24 @@ scheduling are owner infrastructure steps (see §Owner).
 - **RPO ≤ 24 h** with daily automated logical backups; tighten to ≤ 1 h with WAL archiving / PITR if required.
 - **RTO ≤ 4 h** for a full restore + smoke test; the mechanical restore itself is minutes for a DB of this scale.
 
+## New backup, 28 December 2026 (made-up data, development container, not the server)
+`deploy/backup/` run as its own compose file against a database with Qassa's full schema and the seeded companies, and an imitation of the storage (moto):
+
+| Tried | Result |
+|---|---|
+| Copy, encrypt, upload, restore, compare | 99 tables with triggers, constraints, indexes, functions and sequences the same; 15 s in all |
+| `check_books` on the restored copy | ran, 3 companies agree. The seed has no sales, so this shows that it runs, not that it finds a fault |
+| One value changed, a constraint or a trigger removed in a restored copy | each noticed |
+| Container that runs `check_books` | cannot reach the internet or the live database |
+| Writing to the live database with the backup's connection | refused |
+| `deploy/tests/run_backup.sh` (in CI) | restore with the owner's key alone; another key opens nothing; a stored copy cannot be deleted; a missing file, an unreadable folder, a full disk, refusing storage, a wrong password and a shrunken copy each raise the alarm |
+
+The first run raised a false alarm: PostgreSQL prints a restored constraint with its casts in another place. The comparison now leaves casts and brackets out.
+
+**Not tried yet:** the real storage and its lock, the outside watcher, real data, the live server, and a full recovery on a new server.
+
 ## Owner actions (not executable here)
+The steps are now in `BACKUP_AND_DISASTER_RECOVERY.md`, "Installing". The older list:
 - Encrypt dumps at rest (e.g. `gpg`/age) with a key held outside the app host; restrict access.
 - Store offsite (object storage in another region); set retention (e.g. 7 daily, 4 weekly, 12 monthly).
 - Schedule via Coolify/cron; **alert on backup failure** and on dumps smaller than a sane floor
