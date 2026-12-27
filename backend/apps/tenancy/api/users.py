@@ -118,7 +118,8 @@ class UsersView(TenantAPIView):
                     discount=v["discount_limit_percent"], places=v["places"])
         phone = normalize_phone(v["phone"]) if v["phone"].strip() else ""
         with transaction.atomic():
-            user = User.objects.filter(email=v["email"].lower()).first()
+            user = User.objects.select_for_update().filter(email=v["email"].lower()).first()
+            accounts.refuse_platform(user)
             if user is None:
                 if v["password"]:
                     from django.contrib.auth.password_validation import validate_password
@@ -224,6 +225,7 @@ class UserResendView(TenantAPIView):
     def post(self, request, pk):
         """Re-send the invitation (only for users who never set a password)."""
         m = get_object_or_404(Membership.objects.select_related("user"), pk=pk, tenant_id=request.tenant_id)
+        accounts.refuse_platform(m.user)
         if m.user.has_usable_password():
             raise DomainError(code="already_active")
         return Response({"delivery": accounts.deliver(m.user, "invite", tenant_whatsapp=True)})

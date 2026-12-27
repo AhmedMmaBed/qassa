@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Account } from '../api/client'
+import { EntryList } from '../accounting/EntryList'
+import { useAuth } from '../auth'
 import { ErrorText } from '../components/ErrorText'
 import { formatKWD, fromFils, toFils } from '../money'
 import { useOrg } from './Org'
@@ -14,6 +16,7 @@ export default function JournalEntry() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const qc = useQueryClient()
+  const { membership } = useAuth()
   const org = useOrg()
   const entity = org.data?.legal_entities[0]
   const accounts = useQuery({ enabled: !!entity, queryKey: ['accounts', entity?.id],
@@ -64,6 +67,7 @@ export default function JournalEntry() {
       <ErrorText error={post.error} />
       {done && <div className="alert good">{t('acc.posted', { number: done })}</div>}
       <div><button className="btn brand" disabled={!entity || !valid || totD === 0n || diff !== 0n || post.isPending} onClick={() => post.mutate()}>{t('acc.post')}</button></div>
+      {membership?.role === 'books' && entity && <EntryList entity={entity.id} />}
     </div>
   )
 }
