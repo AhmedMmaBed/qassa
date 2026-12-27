@@ -2,7 +2,9 @@
 # Temporary application, "raw compose" on, no domain. Delete it afterwards. It never connects to the live database:
 #   1. a pg_dump of the live database is put in BACKUP_DIR of its volume, by a one-off task in the live db container;
 #   2. this stack mounts that folder only, read-only, and restores the file into a database kept in memory;
-#   3. OLD_IMAGE checks the books, NEW_IMAGE upgrades and checks again, and `report` prints counts and differences.
+#   3. OLD_IMAGE checks the books, the version of this branch is built, upgrades and checks again;
+#   4. a cash sale is made with the new version, the upgrade is undone, and a sale is made with OLD_IMAGE again;
+#   5. `report` prints counts, totals and differences. Never names, phone numbers or single documents.
 # The network has no way out, and the first step stops if it finds one. No live secret is needed here.
 x-app: &app
   pull_policy: never
@@ -63,26 +65,73 @@ services:
           insert into rehearsal.facts select s, 'journal', coalesce(sum(debit),0)||' '||coalesce(sum(credit),0) from accounting_journalline;
           insert into rehearsal.facts select s, 'invoices', coalesce(sum(total),0)::text from pos_invoice;
           insert into rehearsal.facts select s, 'payments '||direction, sum(amount)::text from pos_payment group by direction;
+          insert into rehearsal.facts select s, 'total stock value', coalesce(sum(value),0)::text from inventory_stocklevel;
+          insert into rehearsal.facts select s, 'total open drawers', count(*)::text from pos_cashsession where status='open';
+          insert into rehearsal.facts select s, 'total owed by customers', coalesce(sum(l.debit-l.credit),0)::text from accounting_journalline l
+            where l.account_id in (select account_id from accounting_accountrolemapping where role='AR_CUSTOMERS');
           insert into rehearsal.facts select s, 'trigger '||tgname||' '||tgrelid::regclass, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal;
         end $$f$$;
         select rehearsal.take('before');
         Q
+  tools:                    # builds the new version, and hands its scripts to the old one
+    <<: *app
+    image: &new qassa-rehearsal-new
+    pull_policy: build
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    depends_on: { restore: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "cp /scripts/rehearsal_*.py /out/"
   old_books:
     <<: *app
     image: ${OLD_IMAGE:?}
-    depends_on: { restore: { condition: service_completed_successfully } }
+    environment: { <<: *env, VERSIONS: save, VERSIONS_FILE: /out/versions.json }
+    depends_on: { tools: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
-    command: sh -c "python manage.py check_books > /out/books_before.txt 2>&1 || true"
+    command: sh -c "python manage.py shell -v0 < /out/rehearsal_versions.py && (python manage.py check_books > /out/books_before.txt 2>&1 || true)"
   upgrade:
     <<: *app
-    image: ${NEW_IMAGE:?}
+    image: *new
     depends_on: { old_books: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
     command: sh -c "s=$$(date +%s); python manage.py migrate --noinput > /out/migrate.txt 2>&1; echo $$? > /out/migrate_code; echo $$(( $$(date +%s) - s )) > /out/seconds; python manage.py check_books > /out/books_after.txt 2>&1 || true"
-  report:
+  facts_after:
     <<: *pg
     environment: *env
     depends_on: { upgrade: { condition: service_completed_successfully } }
+    entrypoint: ["psql", "-q", "-o", "/dev/null", "-c", "select rehearsal.take('after')"]
+  sale_new:
+    <<: *app
+    image: *new
+    depends_on: { facts_after: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "python manage.py shell -v0 < /scripts/rehearsal_sale.py 2>&1 | tail -3 > /out/sale_new.txt"
+  facts_sold:
+    <<: *pg
+    environment: *env
+    depends_on: { sale_new: { condition: service_completed_successfully } }
+    entrypoint: ["psql", "-q", "-o", "/dev/null", "-c", "select rehearsal.take('sold')"]
+  go_back:
+    <<: *app
+    image: *new
+    environment: { <<: *env, VERSIONS: back, VERSIONS_FILE: /out/versions.json }
+    depends_on: { facts_sold: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "s=$$(date +%s); python manage.py shell -v0 < /scripts/rehearsal_versions.py 2>&1 | tail -4 > /out/back.txt; echo $$(( $$(date +%s) - s )) s >> /out/back.txt"
+  facts_back:
+    <<: *pg
+    environment: *env
+    depends_on: { go_back: { condition: service_completed_successfully } }
+    entrypoint: ["psql", "-q", "-o", "/dev/null", "-c", "select rehearsal.take('back')"]
+  sale_old:
+    <<: *app
+    image: ${OLD_IMAGE:?}
+    depends_on: { facts_back: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "python manage.py shell -v0 < /out/rehearsal_sale.py 2>&1 | tail -3 > /out/sale_old.txt; python manage.py check_books > /out/books_back.txt 2>&1 || true"
+  report:
+    <<: *pg
+    environment: *env
+    depends_on: { sale_old: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
     entrypoint: ["bash", "-c"]
     command:
@@ -90,10 +139,16 @@ services:
         {
         echo "== upgrade: exit $$(cat /out/migrate_code), $$(cat /out/seconds) s, $$(grep -c ' OK$$' /out/migrate.txt) migrations"
         [ "$$(cat /out/migrate_code)" = 0 ] || tail -8 /out/migrate.txt
-        psql -q -c "select rehearsal.take('after')" >/dev/null
+        echo "== totals: before | after the upgrade | after one sale | after going back"
+        psql -Atc "select k||': '||string_agg(coalesce(v,'-'), ' | ' order by array_position(array['before','after','sold','back'], stage)) from rehearsal.facts where k ~ '^(journal|invoices|payments|total)' group by k order by k"
         echo "== compared: $$(psql -Atc "select count(*) filter (where k like 'rows %')||' tables, '||count(*) filter (where k like 'trigger %')||' triggers, '||max(v) filter (where k='rows pos_invoice')||' invoices' from rehearsal.facts where stage='before'")"
         echo "== different after the upgrade (nothing listed = the same):"
         psql -Atc "select b.k||': '||left(b.v,60)||' -> '||coalesce(left(a.v,60),'gone') from rehearsal.facts b left join rehearsal.facts a on a.stage='after' and a.k=b.k where b.stage='before' and a.v is distinct from b.v order by 1"
+        echo "== one sale with the new version"; cat /out/sale_new.txt
+        echo "== going back to the old version"; cat /out/back.txt
+        echo "== different after going back (nothing listed = the same as after the sale):"
+        psql -Atc "select b.k||': '||left(b.v,60)||' -> '||coalesce(left(a.v,60),'gone') from rehearsal.facts b left join rehearsal.facts a on a.stage='back' and a.k=b.k where b.stage='sold' and a.v is distinct from b.v and exists (select 1 from rehearsal.facts o where o.stage='before' and o.k=b.k) order by 1"
+        echo "== one sale with the old version again"; cat /out/sale_old.txt; diff /out/books_before.txt /out/books_back.txt && echo "books: same as before"
         echo "== books before | after"; diff /out/books_before.txt /out/books_after.txt && echo same; tail -12 /out/books_after.txt
         echo "== end"
         } 2>&1
