@@ -76,8 +76,7 @@ services:
   tools:                    # builds the new version, and hands its scripts to the old one
     <<: *app
     image: &new qassa-rehearsal-new
-    pull_policy: build
-    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }     # Coolify builds before it starts anything; from a shell: docker compose build first
     depends_on: { restore: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
     command: sh -c "cp /scripts/rehearsal_*.py /out/"
