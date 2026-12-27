@@ -11,7 +11,8 @@ paging, Excel, CSV and print follow from it. Nothing is stored: every figure is 
 | Average basket | net sales with returns added back ÷ number of invoices |
 | Items per transaction | pieces sold ÷ number of invoices |
 | Cost of goods sold | cost recorded on the invoice line when it was sold, less the cost of goods put back on the shelf. The ledger also holds what no sale line shows: bill price differences, late freight, supplier returns and count differences. Without those the two agree to the fils |
-| Gross profit, margin | net sales − cost; ÷ net sales |
+| Profit on sales, sales margin | by product, category or branch: net sales − cost recorded on the invoice lines; ÷ net sales. The report also shows the cost of sales in the books and the difference, which no sale line explains |
+| Gross profit | the income statement's: revenue − cost of sales in the books (net profit report) |
 | Net profit | revenue − cost − commissions − expenses, from the ledger, by branch |
 | Stock value | quantity × average cost now |
 | Stock turnover | cost of what was sold ÷ average of the opening and closing value; the yearly figure multiplies it by 365 ÷ days |

@@ -386,3 +386,29 @@ def test_trend_cost_and_missing(shop):  # noqa: F811
     assert insights.missing(ctx()).rows == [] and insights.season(ctx()).rows == []
     body = client_for(owner, t).get(API + "insights").json()
     assert [i["code"] for i in body["items"]][0] in ("cost_up", "reorder")
+
+
+def test_profit_on_sales_is_tied_to_the_cost_of_sales_in_the_books(shop):  # noqa: F811
+    t, owner, branch = shop
+    p, s = product(owner, price="5.000"), Supplier.objects.create(name="Gulf")
+    g = purchasing.receive_goods(branch=branch, supplier_id=s.id, lines=[purchasing.ReceiptLineIn(product_id=p.id, qty=D(10), unit_cost=D(1))], user=owner)
+    sell(t, owner, branch, [{"product_id": p.id, "qty": D(5)}])
+    purchasing.record_bill(receipt=g, supplier_ref="B", amount="14", user=owner, accept_difference=True, note="dearer")       # 2 of the 4 belong to what was sold
+    purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="count", user=owner)                               # 1.400
+    x = run("profit_by_product")
+    f = {c.key: v for c, v in x.facts}
+    assert (x.totals["cost"], x.totals["profit"], f["books_cost"], f["other_cost"]) == (D("5.000"), D("20.000"), D("8.400"), D("3.400"))
+    gross = D(profit_summary(business_date(), accounting_date())["profit"]["gross"])
+    assert x.totals["profit"] - f["other_cost"] == gross == D("16.600")
+    assert not {"مجمل الربح", "Gross profit"} & {n for c in x.cols for n in (c.ar, c.en)}
+    assert "books_cost" not in {c.key for c, _ in run("profit_by_product", ctx(product_id=p.id)).facts}
+
+
+def test_price_changes_compare_receipts_of_the_same_branches(shop):  # noqa: F811
+    from apps.tenancy.models import Branch
+    t, owner, branch = shop
+    b2 = Branch.objects.create(legal_entity=branch.legal_entity, name_ar="الثاني", code="B2", business_type="retail")
+    p, s = product(owner), Supplier.objects.create(name="Gulf")
+    for b, cost in ((b2, "0.900"), (branch, "0.500")):
+        purchasing.receive_goods(branch=b, supplier_id=s.id, lines=[purchasing.ReceiptLineIn(product_id=p.id, qty=D(1), unit_cost=D(cost))], user=owner)
+    assert len(run("purchase_prices").rows) == 1 and run("purchase_prices", ctx(branch_ids=[branch.id])).rows == []

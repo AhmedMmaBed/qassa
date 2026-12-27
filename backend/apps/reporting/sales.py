@@ -26,8 +26,9 @@ TAX = Col("tax", "money", "الضريبة", "Tax")
 NET = Col("net", "money", "صافي المبيعات", "Net sales")
 SHARE = Col("share", "percent", "من الإجمالي", "Share")
 GOODS_COST = Col("cost", "money", "تكلفة البضاعة", "Goods cost", cost=True)
-PROFIT = Col("profit", "money", "مجمل الربح", "Gross profit", cost=True)
-MARGIN = Col("margin", "percent", "هامش الربح", "Margin", cost=True)
+# not "gross profit": that is the income statement's, which also holds costs no invoice line shows
+PROFIT = Col("profit", "money", "ربح البيع", "Profit on sales", cost=True)
+MARGIN = Col("margin", "percent", "هامش البيع", "Sales margin", cost=True)
 BEFORE = Col("net_before", "money", "الفترة المقارنة", "Compared period")
 CHANGE = Col("change", "percent", "التغيّر", "Change")
 FIGURES = [INVOICES, QTY, GROSS, DISCOUNT, RETURNS, TAX, NET]
@@ -313,8 +314,10 @@ def returns(ctx, compare=""):
 
 
 # ---------- profit on goods ----------
-GOODS_NOTE = ("ربح البضاعة من الفواتير: صافي البيع بدون ضريبة ناقص متوسط تكلفة القطعة وقت بيعها. المصروفات والعمولات وفروق الجرد في تقرير صافي الربح.",
-              "Profit on goods from the invoices: net sales without tax less each piece's average cost when sold. Expenses, commissions and count differences are in the net profit report.")
+GOODS_NOTE = ("ربح البضاعة من الفواتير: صافي البيع بدون ضريبة ناقص متوسط تكلفة القطعة وقت بيعها. وليس مجمل الربح: فروق الجرد وفواتير الموردين والشحن المتأخر ومستهلكات الخدمات تكلفة لا تظهر على سطر بيع. مجموعها في «تكلفة أخرى في الدفاتر»، ومجمل الربح في تقرير صافي الربح.",
+              "Profit on goods from the invoices: net sales without tax less each piece's average cost when sold. Not the gross profit: count differences, supplier bill differences, late freight and supplies used in services are costs no sale line shows. “Other cost in the books” is their sum; gross profit is in the net profit report.")
+IN_BOOKS = Col("books_cost", "money", "تكلفة المبيعات في الدفاتر", "Cost of sales in the books", cost=True)
+OTHER_COST = Col("other_cost", "money", "تكلفة أخرى في الدفاتر", "Other cost in the books", cost=True)
 
 
 def _profit(code, ar, en, dim, label, names, filters=PERIOD):
@@ -324,6 +327,10 @@ def _profit(code, ar, en, dim, label, names, filters=PERIOD):
         t.cols = [c for c in t.cols if c not in (GROSS, DISCOUNT, TAX, SHARE)]
         t.rows.sort(key=lambda r: -r["profit"])
         t.facts = [f for f in t.facts if f[0] in (BEFORE, CHANGE)]
+        if not ctx.any_goods:       # the ledger does not know products
+            from apps.accounting.services.finance import profit_summary
+            books = Decimal(profit_summary(ctx.d_from, ctx.d_to, ctx.branch_ids)["profit"]["cogs"])
+            t.facts += [(IN_BOOKS, books), (OTHER_COST, books - t.totals["cost"])]
         return t
     return fn
 

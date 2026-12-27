@@ -320,3 +320,25 @@ def test_a_debt_is_not_collected_into_a_drawer_being_closed(shop, monkeypatch): 
     out = race(t, lambda: sales.close_session(s, "0", owner), second, sales, "next_number", monkeypatch)
     assert out["first"] == "ok" and said == ["no_open_session"], out
     assert inv.payments.count() == 0
+
+
+def test_debtors_of_ones_own_branches(shop):  # noqa: F811
+    t, owner, branch = shop
+    b2, p = second_branch(), stocked(owner, branch, 10, price="10.000")
+    grn(owner, b2, p, 5)
+    who = Customer.objects.create(full_name="x", phone="96555512345")
+    for b, n in ((branch, 1), (b2, 2)):
+        sales.open_session(b, "0", owner)
+        sales.checkout(sales.CheckoutIn(branch=b, customer_id=who.id, lines=[sales.LineIn(product_id=p.id, qty=n)], payments=[]), user=owner, membership=Membership.objects.get(user=owner))
+    m = add_member(t, "c@shop.test", "cashier", branch)
+    Membership.objects.filter(user=m).update(role=Role.objects.create(tenant=t, key="credit", name_ar="m", name_en="m", permissions=["customers.view", "customers.credit"]))
+    seen = lambda u: [r["owed"] for r in client_for(u, t).get(API + "customers/debtors").json()]   # noqa: E731
+    assert (seen(m), seen(owner)) == (["10.000"], ["30.000"])
+
+
+def test_the_database_keeps_supplier_cash_inside_the_company(shop):  # noqa: F811
+    from django.db import connection
+    with connection.cursor() as c:
+        c.execute("SELECT conrelid::regclass::text, pg_get_constraintdef(oid) FROM pg_constraint WHERE conname LIKE 'fk_inventory_supplier%cash_session%'")
+        found = dict(c.fetchall())
+    assert set(found) == {"inventory_supplierpayment", "inventory_supplierrefund"} and all("(tenant_id, cash_session_id)" in v for v in found.values())
