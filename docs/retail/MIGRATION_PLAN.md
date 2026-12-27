@@ -57,6 +57,8 @@ Done again on 27 December 2026 from the live version `4e9d427` to main `4284456`
 and 39 triggers compared, no difference except the role permissions. A salon sale was made with the new version, the upgrade was undone in 183 seconds without
 losing it, and another sale was made with the old version. Both balanced. The drawer difference that `check_books` shows for salons that opened with a float
 before the treasury version was there before the upgrade and did not change. The copy was deleted. Going back this way is only for before any shop feature is used.
+Repeated on 28 December 2026 with main `01ad77d`: 61 migrations in 93 seconds, the same comparison and the same result, 56 migrations undone in 183 seconds.
+Restoring the dump took 2 seconds.
 
 The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. `seed_shop` adds a grocery with goods, stock and every retail feature,
 and one shop on each smaller shop plan. Its passwords have no defaults any more,
