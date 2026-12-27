@@ -56,6 +56,7 @@ export default function Settings() {
         <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('set.staffModeHelp')}</div>
         {(['line', 'invoice'] as const).map((m) => <label className="chk" key={m}><span>{t(`set.staffMode_${m}`)}</span>
           <input type="radio" name="staffmode" disabled={!manage} checked={f.staff_assignment === m} onChange={() => setF({ ...f, staff_assignment: m })} /></label>)}
+        <label className="field" style={{ maxWidth: 320 }}>{t('set.moveLimit')}<input className="input" dir="ltr" inputMode="decimal" disabled={!manage} value={f.transfer_limit ?? ''} onChange={(e) => setF({ ...f, transfer_limit: e.target.value.trim() || null })} /><small className="muted">{t('set.moveLimitHelp')}</small></label>
         {save}
       </div>}
       {tab === 'gen' && <div className="grid g2">
@@ -68,7 +69,6 @@ export default function Settings() {
         <label className="chk"><span>{t('set.showStaff')}</span><input type="checkbox" className="sw" disabled={!manage} checked={f.show_staff_on_receipt} onChange={(e) => setF({ ...f, show_staff_on_receipt: e.target.checked })} /></label>
         <label className="field" style={{ maxWidth: 260 }}>{t('set.countryCode')}<input className="input" dir="ltr" inputMode="numeric" disabled={!manage} value={'+' + (f.phone_country_code ?? '965')} onChange={(e) => setF({ ...f, phone_country_code: e.target.value.replace(/\D/g, '').slice(0, 4) })} /><small className="muted">{t('set.countryCodeHelp')}</small></label>
         <label className="chk"><span>{t('set.knetRef')}<small>{t('set.knetRefHelp')}</small></span><input type="checkbox" className="sw" disabled={!manage} checked={f.knet_reference !== false} onChange={(e) => setF({ ...f, knet_reference: e.target.checked })} /></label>
-        <label className="field" style={{ maxWidth: 320 }}>{t('set.moveLimit')}<input className="input" dir="ltr" inputMode="decimal" disabled={!manage} value={f.transfer_limit ?? ''} onChange={(e) => setF({ ...f, transfer_limit: e.target.value.trim() || null })} /><small className="muted">{t('set.moveLimitHelp')}</small></label>
         {save}
       </div>}
       {tab === 'tax' && f && <div className="card" style={{ maxWidth: 620 }}>
