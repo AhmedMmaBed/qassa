@@ -53,6 +53,11 @@ Without a shell on the server, `deploy/docker-compose.rehearsal.yml` does the sa
 of the live database, from main `68f388a` to this branch: 48 migrations, 90 seconds, 95 tables and 32 triggers compared. Rows, content, ledger,
 invoice and payment totals were the same, except the permissions the migrations add to roles; every company's books agreed. The copy was deleted.
 
+Done again on 27 December 2026 from the live version `4e9d427` to main `4284456`, now with a sale and the way back: 59 migrations in 92 seconds, 96 tables
+and 39 triggers compared, no difference except the role permissions. A salon sale was made with the new version, the upgrade was undone in 183 seconds without
+losing it, and another sale was made with the old version. Both balanced. The drawer difference that `check_books` shows for salons that opened with a float
+before the treasury version was there before the upgrade and did not change. The copy was deleted. Going back this way is only for before any shop feature is used.
+
 The public test address runs `deploy/docker-compose.staging.yml` with made-up companies only. `seed_shop` adds a grocery with goods, stock and every retail feature,
 and one shop on each smaller shop plan. Its passwords have no defaults any more,
 and it shows login codes on screen, which is one more reason never to load real customers there.
