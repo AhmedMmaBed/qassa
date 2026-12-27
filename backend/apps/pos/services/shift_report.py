@@ -39,12 +39,16 @@ def shift_report(session: CashSession) -> dict:
              .annotate(invoices=Count("invoice", distinct=True), services=Sum("qty"), sales=Sum("line_total"))
              .order_by("-sales"))
     detail = _staff_detail(session)
+    from apps.pos.services.sales import drawer_movements
     return {
+        # expected cash = opening float + these; and how the float compares with what the drawer held before
+        "drawer": {k: _s(v) for k, v in drawer_movements(session).items()},
+        "opening_held": _s(session.opening_float - session.opening_variance), "opening_variance": _s(session.opening_variance),
+        "opening_status": session.opening_status, "float_source": session.float_source,
         "staff_detail": detail,
         "kind": "X" if session.status == CashSession.Status.OPEN else "Z", "z_number": session.z_number,
         "register": session.register.name if session.register_id else "",
-        "cash_movements": [{"kind": m.kind, "amount": _s(m.amount), "note": m.note, "by": m.user.full_name or m.user.email, "at": m.created_at.isoformat()}
-                           for m in session.movements.select_related("user")],
+        "cash_movements": _moves(session),
         "session_id": session.id, "branch": session.branch.name_ar, "branch_en": session.branch.name_en or session.branch.name_ar,
         "status": session.status, "opened_at": session.opened_at.isoformat(),
         "closed_at": session.closed_at.isoformat() if session.closed_at else None,
@@ -64,6 +68,15 @@ def shift_report(session: CashSession) -> dict:
         "staff": [{"staff_id": r["staff_id"], "name_ar": r["staff__full_name_ar"], "name_en": r["staff__full_name_en"] or r["staff__full_name_ar"],
                    "invoices": r["invoices"], "services": qty_number(r["services"]), "sales": _s(r["sales"])} for r in staff],
     }
+
+
+def _moves(session) -> list[dict]:
+    """Each move of cash between this drawer and another place; `movements` were recorded before the treasury."""
+    from apps.accounting.services.treasury import POSTED
+    rows = [(m.created_at, m.kind, m.amount, m.note, m.user) for m in session.movements.select_related("user")]
+    for kind, moves in (("add", session.transfers_in), ("drop", session.transfers_out)):
+        rows += [(t.posted_at, kind, t.amount, t.note, t.created_by) for t in moves.filter(status__in=POSTED).select_related("created_by")]
+    return [{"kind": k, "amount": _s(a), "note": n, "by": u.full_name or u.email, "at": at.isoformat()} for at, k, a, n, u in sorted(rows, key=lambda r: r[0])]
 
 
 def _staff_detail(session: CashSession) -> list[dict]:

@@ -13,7 +13,7 @@ import { usePayMethods, type PayMethod } from '../payMethods'
 
 type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
-export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string; cash_limit?: string }
+export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string; cash_limit?: string; transfer_limit?: string | null }
 export const useSalonSettings = () => useQuery({ queryKey: ['salon-settings', getTenant()], queryFn: () => api<SalonSettings>('/salon-settings'), staleTime: 300000 })
 
 /** Whether the salon is still practising. The settings are re-read while it is, so every screen notices going live. */
@@ -56,6 +56,7 @@ export default function Settings() {
         <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('set.staffModeHelp')}</div>
         {(['line', 'invoice'] as const).map((m) => <label className="chk" key={m}><span>{t(`set.staffMode_${m}`)}</span>
           <input type="radio" name="staffmode" disabled={!manage} checked={f.staff_assignment === m} onChange={() => setF({ ...f, staff_assignment: m })} /></label>)}
+        <label className="field" style={{ maxWidth: 320 }}>{t('set.moveLimit')}<input className="input" dir="ltr" inputMode="decimal" disabled={!manage} value={f.transfer_limit ?? ''} onChange={(e) => setF({ ...f, transfer_limit: e.target.value.trim() || null })} /><small className="muted">{t('set.moveLimitHelp')}</small></label>
         {save}
       </div>}
       {tab === 'gen' && <div className="grid g2">

@@ -8,7 +8,7 @@ import datetime
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from apps.accounting.models import Expense, FiscalPeriod, FixedAsset, JournalEntry
+from apps.accounting.models import CashTransfer, Expense, FiscalPeriod, FixedAsset, JournalEntry
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 
@@ -49,7 +49,8 @@ def checklist(period: FiscalPeriod, books=None) -> list[dict]:
     after = _midnight_after(end)
     add(BLOCK, "draft_entries", JournalEntry.objects.filter(period=period, status=JournalEntry.Status.DRAFT).count())
     add(BLOCK, "open_drawers", CashSession.objects.filter(branch__legal_entity_id=entity_id, opened_at__lt=after + datetime.timedelta(hours=4))
-        .filter(Q(status="open") | Q(variance_status="pending")).count())
+        .filter(Q(status="open") | Q(variance_status="pending") | Q(opening_status="pending")).count())
+    add(BLOCK, "transfers_waiting", CashTransfer.objects.filter(legal_entity_id=entity_id, status="pending", moved_on__lte=end).count())
     offline = OfflineSale.objects.filter(device__branch__legal_entity_id=entity_id, created_at_client__lt=after)
     add(BLOCK, "offline_not_posted", offline.filter(status=OfflineSale.Status.CONFLICT).count())
     for f in check_books(period.legal_entity) if books is None else books:
@@ -66,7 +67,7 @@ def checklist(period: FiscalPeriod, books=None) -> list[dict]:
     add(REASON, "offline_not_reviewed", offline.filter(status=OfflineSale.Status.REVIEW, reviewed_at__isnull=True).count())
     add(REASON, "online_payments_to_review", OnlinePayment.objects.filter(status=OnlinePayment.Status.NEEDS_REVIEW, created_at__lt=after)
         .filter(Q(invoice__legal_entity_id=entity_id) | Q(appointment__branch__legal_entity_id=entity_id)).count())
-    for role in ("KNET_CLEARING", "GATEWAY_CLEARING"):
+    for role in ("KNET_CLEARING", "GATEWAY_CLEARING", "CASH_IN_TRANSIT"):
         balance = balance_of(entity_id, resolve_role(entity_id, role), end)
         if balance:
             add(INFO, "not_settled", role=role, amount=str(balance))

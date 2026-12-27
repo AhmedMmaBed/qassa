@@ -156,7 +156,8 @@
     },
     "feedback": "Ratings",
     "onlinePay": "Online payments",
-    "installments": "Instalments"
+    "installments": "Instalments",
+    "treasury": "Safe and transfers"
   },
   "org": {
     "entities": "Legal entities",
@@ -681,7 +682,17 @@
     "supplier_code_invalid": "A supplier number is 2 to 6 digits and does not start with zero",
     "supplier_code_exists": "Another supplier has this number",
     "supplier_code_used": "This number cannot change: the supplier's products carry it",
-    "entity_unknown": "Company not found"
+    "entity_unknown": "Company not found",
+    "float_mismatch": "The opening cash differs from what the drawer held at the last count. Say where the difference came from or went to",
+    "transfer_date_invalid": "That date does not fit: drawer cash is moved today, never in the future, and is confirmed on or after the day it moved",
+    "transfer_drawer_counted": "The drawer has been counted since, so this cannot be taken back. Record a move the other way instead",
+    "transfer_entities": "The two places belong to different companies; cash cannot be moved between them here",
+    "transfer_not_enough": "There is less than that in the place it is taken from",
+    "transfer_places_invalid": "Choose two different places, at least one of them a drawer, a safe or petty cash",
+    "transfer_reference_used": "This deposit slip is already recorded with the same amount and date",
+    "transfer_self_approval": "Someone other than the person who asked must approve the move",
+    "transfer_state": "This move has changed. Refresh the page",
+    "transfer_waiting": "A request to move cash of this drawer is waiting. Approve or cancel it before closing the shift"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1077,7 +1088,34 @@
     "halfKd": "Half dinar",
     "quarterKd": "Quarter dinar",
     "fils": "{{n}} fils",
-    "noCashToCount": "No cash went into the drawer this shift (no float, no cash sales), so there is nothing to count. Press Save to close."
+    "noCashToCount": "No cash went into the drawer this shift (no float, no cash sales), so there is nothing to count. Press Save to close.",
+    "heldNow": "In the drawer since the last count",
+    "ofFloat": "Of which, opening difference",
+    "openDiff": "Opening difference",
+    "moreThanHeld": "{{v}} more than the last count. Where did it come from?",
+    "lessThanHeld": "{{v}} less than the last count. Where did it go?",
+    "src": {
+      "safe": "Branch safe",
+      "main_safe": "Main safe",
+      "petty": "Petty cash",
+      "bank": "Bank",
+      "owner": "Owner",
+      "unexplained": "Not known"
+    },
+    "waitsManager": "Without the approval permission, the shift opens and the difference waits for a manager.",
+    "openPending": "Opening difference to approve",
+    "approveOpen": "Approve opening difference",
+    "approveOpenHelp": "Check where the money went or came from, then approve. \"Not known\" is recorded as cash short or over.",
+    "countIt": "Count by notes and coins",
+    "moves": {
+      "received": "Cash received",
+      "refunded": "Cash refunds",
+      "tips": "Tips paid out",
+      "suppliers": "Paid to suppliers",
+      "expenses": "Expenses",
+      "moved_in": "Moved in",
+      "moved_out": "Moved out"
+    }
   },
   "wa": {
     "sub": "Your company's WhatsApp number for login codes and customer messages",
@@ -1716,7 +1754,8 @@
       "bank": "Bank",
       "cash": "Branch cash",
       "accrued": "Accrued (pay later)",
-      "payable": "On credit (supplier)"
+      "payable": "On credit (supplier)",
+      "petty": "Petty cash"
     },
     "paidOn": "paid {{d}}",
     "reference": "Reference",
@@ -1852,7 +1891,8 @@
       "online_payments_to_review": "Online payments to review: {{n}}",
       "not_settled": "Money not yet received by the bank",
       "expenses_unpaid": "Accrued expenses not paid: {{n}}",
-      "earlier_periods_open": "Earlier months still open: {{n}}"
+      "earlier_periods_open": "Earlier months still open: {{n}}",
+      "transfers_waiting": "Cash moves waiting for approval: {{n}}"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -1865,7 +1905,9 @@
       "TIPS_PAYABLE": "Tips payable",
       "COMMISSIONS_PAYABLE": "Commissions payable",
       "KNET_CLEARING": "KNET",
-      "GATEWAY_CLEARING": "Payment gateway"
+      "GATEWAY_CLEARING": "Payment gateway",
+      "CASH_DRAWER": "Cash drawer",
+      "CASH_IN_TRANSIT": "Cash on its way to the bank"
     },
     "def": {
       "help": "Money customers have paid for services they have not received yet. It is owed, not profit, until the session is given.",
@@ -2115,7 +2157,9 @@
       "needsRef": "Ask for the transaction number at checkout",
       "needsRefHelp": "The cashier types the number from that method's device or app.",
       "acct": "Accounting: the amounts go to “Other payment methods clearing” until the provider pays the bank."
-    }
+    },
+    "moveLimit": "Cash moved without approval, up to (KWD)",
+    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does."
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",
@@ -2936,9 +2980,6 @@
     "registerName": "Register name",
     "stop": "Turn off",
     "start": "Turn on",
-    "moveCash": "Move cash",
-    "moveHelp": "Moving notes between the drawer and the safe changes neither sales nor the accounts. Money spent from the drawer is recorded in Expenses.",
-    "moveNote": "Note",
     "move": {
       "drop": "Drawer to safe",
       "add": "Safe to drawer"
@@ -4229,5 +4270,39 @@
       "signature": "Signature",
       "stamp": "Stamp"
     }
+  },
+  "trs": {
+    "sub": "What each drawer and safe holds, and cash moved between them and the bank",
+    "move": "Move cash",
+    "from": "From",
+    "to": "To",
+    "mainSafe": "Main safe",
+    "k": {
+      "drawer": "Drawer",
+      "safe": "Safe",
+      "petty": "Petty cash",
+      "bank": "Bank",
+      "owner": "Owner"
+    },
+    "st": {
+      "pending": "Waiting for approval",
+      "in_transit": "On its way to the bank",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "transit": "On its way to the bank",
+    "bankBooks": "Bank (by the books)",
+    "haveSlip": "I have the bank slip now",
+    "slip": "Bank slip number",
+    "slipDate": "Slip date",
+    "note": "Note",
+    "by": "Recorded by",
+    "okBy": "Approved by",
+    "approve": "Approve",
+    "confirm": "Bank received it",
+    "opening": "Shift opening",
+    "log": "Moves",
+    "help": "Moving cash is neither a sale nor an expense. What leaves the drawer lowers what is expected in it, so the cashier is not short.",
+    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled."
   }
 }

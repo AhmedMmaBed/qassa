@@ -17,7 +17,7 @@ from apps.core.throttling import AtomicScopedRateThrottle
 from apps.customers.models import Customer
 from apps.platform.services.limits import check_limit
 from apps.pos.api import views as pos
-from apps.pos.models import CashMovement, CashSession, HeldSale, Quotation, Register
+from apps.pos.models import CashSession, HeldSale, Quotation, Register
 from apps.pos.services import approval, quotations, sales, store_credit
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.models import Membership
@@ -88,28 +88,6 @@ class RegisterView(TenantAPIView):
         except IntegrityError:
             raise DomainError(code="name_exists")
         return Response(s.data)
-
-
-# ---------- cash between drawer and safe ----------
-class CashMoveIn(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=CashMovement.Kind.choices)
-    amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
-    note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
-
-
-class CashMovesView(TenantAPIView):
-    required_feature = "retail_pos"
-    required_permissions = {"POST": "cash.session.open"}
-
-    @extend_schema(request=CashMoveIn, responses={201: pos.SessionOut})
-    @idempotent
-    def post(self, request, pk):
-        session = get_object_or_404(CashSession.objects.all(), pk=pk)
-        branch_for(request, session.branch_id)
-        s = CashMoveIn(data=request.data)
-        s.is_valid(raise_exception=True)
-        sales.move_cash(session, user=request.user, **s.validated_data)
-        return Response(pos.SessionOut(session).data, status=status.HTTP_201_CREATED)
 
 
 # ---------- held carts ----------

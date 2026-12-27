@@ -1369,6 +1369,91 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/transfers:
+    post:
+      operationId: v1_accounting_transfers_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashTransferIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CashTransferIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CashTransferIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOut'
+          description: ''
+  /api/v1/accounting/transfers/{id}/{action}:
+    post:
+      operationId: v1_accounting_transfer_action
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ActionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ActionIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferOut'
+          description: ''
+  /api/v1/accounting/treasury:
+    get:
+      operationId: v1_accounting_treasury_retrieve
+      description: What each drawer, safe and petty cash holds, cash on its way to
+        the bank, and the latest moves.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/trial-balance:
     get:
       operationId: v1_accounting_trial_balance_retrieve
@@ -6598,6 +6683,29 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/pos/drawer:
+    get:
+      operationId: v1_pos_drawer_retrieve
+      description: 'What must be in the branch''s drawer now, open or closed: the
+        cash the next shift starts from.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/pos/hardware:
     get:
       operationId: v1_pos_hardware_list
@@ -7647,9 +7755,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionOut'
           description: ''
-  /api/v1/pos/sessions/{id}/cash:
+  /api/v1/pos/sessions/{id}/approve-opening:
     post:
-      operationId: v1_pos_sessions_cash_create
+      operationId: v1_pos_sessions_approve_opening_create
       parameters:
       - in: path
         name: id
@@ -7662,18 +7770,17 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CashMoveIn'
+              $ref: '#/components/schemas/OpeningIn'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/CashMoveIn'
+              $ref: '#/components/schemas/OpeningIn'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CashMoveIn'
-        required: true
+              $ref: '#/components/schemas/OpeningIn'
       security:
       - cookieAuth: []
       responses:
-        '201':
+        '200':
           content:
             application/json:
               schema:
@@ -12274,6 +12381,20 @@ components:
       description: |-
         * `pay` - pay
         * `void` - void
+    ActionIn:
+      type: object
+      properties:
+        confirmed_on:
+          type: string
+          format: date
+        reference:
+          type: string
+          default: ''
+          maxLength: 80
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
     Activity:
       type: object
       properties:
@@ -13135,30 +13256,30 @@ components:
       description: |-
         * `line` - line
         * `cart` - cart
-    CashMoveIn:
-      type: object
-      properties:
-        kind:
-          $ref: '#/components/schemas/CashMoveInKindEnum'
-        amount:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
-        note:
-          type: string
-          default: ''
-          maxLength: 200
-      required:
-      - amount
-      - kind
-    CashMoveInKindEnum:
+    CashDifferenceStatusEnum:
       enum:
-      - drop
-      - add
+      - none
+      - pending
+      - approved
       type: string
       description: |-
-        * `drop` - Drop
-        * `add` - Add
+        * `none` - None
+        * `pending` - Pending
+        * `approved` - Approved
+    CashPlaceEnum:
+      enum:
+      - drawer
+      - safe
+      - petty
+      - bank
+      - owner
+      type: string
+      description: |-
+        * `drawer` - Drawer
+        * `safe` - Safe
+        * `petty` - Petty
+        * `bank` - Bank
+        * `owner` - Owner
     CashRule:
       type: object
       properties:
@@ -13222,6 +13343,54 @@ components:
       description: |-
         * `open` - Open
         * `closed` - Closed
+    CashTransferIn:
+      type: object
+      properties:
+        legal_entity_id:
+          type: integer
+        from_kind:
+          $ref: '#/components/schemas/CashPlaceEnum'
+        from_branch_id:
+          type: integer
+          nullable: true
+        to_kind:
+          $ref: '#/components/schemas/CashPlaceEnum'
+        to_branch_id:
+          type: integer
+          nullable: true
+        from_register:
+          type: integer
+          minimum: 0
+          nullable: true
+        to_register:
+          type: integer
+          minimum: 0
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        moved_on:
+          type: string
+          format: date
+          nullable: true
+        confirmed_on:
+          type: string
+          format: date
+          nullable: true
+        reference:
+          type: string
+          default: ''
+          maxLength: 80
+        note:
+          type: string
+          default: ''
+          maxLength: 200
+      required:
+      - amount
+      - from_kind
+      - legal_entity_id
+      - to_kind
     Category:
       type: object
       properties:
@@ -14244,11 +14413,13 @@ components:
       - bank
       - cash
       - accrued
+      - petty
       type: string
       description: |-
         * `bank` - Bank
         * `cash` - Cash
         * `accrued` - Accrued
+        * `petty` - Petty
     ExtrasIn:
       type: object
       properties:
@@ -14330,6 +14501,22 @@ components:
           maxLength: 80
       required:
       - date_to
+    FloatSourceEnum:
+      enum:
+      - safe
+      - main_safe
+      - petty
+      - bank
+      - owner
+      - unexplained
+      type: string
+      description: |-
+        * `safe` - safe
+        * `main_safe` - main_safe
+        * `petty` - petty
+        * `bank` - bank
+        * `owner` - owner
+        * `unexplained` - unexplained
     ForgotIn:
       type: object
       properties:
@@ -16001,9 +16188,27 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        float_source:
+          default: unexplained
+          oneOf:
+          - $ref: '#/components/schemas/FloatSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        denominations:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
       required:
       - branch_id
       - opening_float
+    OpeningIn:
+      type: object
+      properties:
+        source:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/FloatSourceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     OrderArrivedIn:
       type: object
       properties:
@@ -17601,6 +17806,11 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        transfer_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
         phone_country_code:
           type: string
           pattern: ^[1-9]\d{0,3}$
@@ -19611,6 +19821,11 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        transfer_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
         phone_country_code:
           type: string
           pattern: ^[1-9]\d{0,3}$
@@ -19869,7 +20084,7 @@ components:
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
         variance_status:
-          $ref: '#/components/schemas/VarianceStatusEnum'
+          $ref: '#/components/schemas/CashDifferenceStatusEnum'
         variance_approved_by:
           type: integer
           nullable: true
@@ -19879,6 +20094,16 @@ components:
           type: string
           nullable: true
           readOnly: true
+        opening_variance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        opening_status:
+          $ref: '#/components/schemas/CashDifferenceStatusEnum'
+        float_source:
+          type: string
+          maxLength: 12
+        opening_denominations: {}
       required:
       - branch
       - expected_now
@@ -20884,6 +21109,95 @@ components:
       required:
       - product_id
       - qty
+    TransferOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        from_kind:
+          $ref: '#/components/schemas/CashPlaceEnum'
+        from_branch:
+          type: integer
+          nullable: true
+        from_register:
+          type: integer
+          nullable: true
+        to_kind:
+          $ref: '#/components/schemas/CashPlaceEnum'
+        to_branch:
+          type: integer
+          nullable: true
+        to_register:
+          type: integer
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        currency:
+          type: string
+          maxLength: 3
+        moved_on:
+          type: string
+          format: date
+        business_date:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/TransferOutStatusEnum'
+        reference:
+          type: string
+          maxLength: 80
+        note:
+          type: string
+          maxLength: 200
+        confirmed_on:
+          type: string
+          format: date
+          nullable: true
+        created_by:
+          type: integer
+        created_by_name:
+          type: string
+          readOnly: true
+        approved_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        opening_session:
+          type: integer
+          nullable: true
+        cancel_reason:
+          type: string
+          maxLength: 300
+      required:
+      - amount
+      - approved_by_name
+      - business_date
+      - created_at
+      - created_by
+      - created_by_name
+      - from_kind
+      - id
+      - moved_on
+      - status
+      - to_kind
+    TransferOutStatusEnum:
+      enum:
+      - pending
+      - in_transit
+      - done
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `in_transit` - Transit
+        * `done` - Done
+        * `cancelled` - Cancelled
     TransferStepIn:
       type: object
       properties:
@@ -21032,16 +21346,6 @@ components:
       required:
       - factor
       - unit
-    VarianceStatusEnum:
-      enum:
-      - none
-      - pending
-      - approved
-      type: string
-      description: |-
-        * `none` - None
-        * `pending` - Pending
-        * `approved` - Approved
     VariantsIn:
       type: object
       properties:

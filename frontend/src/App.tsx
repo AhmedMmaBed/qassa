@@ -68,6 +68,7 @@ import Feedback from './pages/Feedback'
 import RetailBooks from './accounting/RetailBooks'
 import Tax from './accounting/Tax'
 import XbrlReport from './pages/XbrlReport'
+import Treasury from './pages/Treasury'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
 
 const ACCOUNT_PERMS = ['inventory.order', 'inventory.order.approve', 'report.view.cost_profit']
@@ -259,6 +260,7 @@ function TenantApp() {
   const acc = (all: boolean): NavItem[] => [
     { path: '/accounting/statements', label: t('nav.statements'), icon: 'chart', show: can('accounting.view') && all },
     { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
+    { path: '/treasury', label: t('nav.treasury'), icon: 'wallet', show: canCash || can('accounting.view') },
     { path: '/accounting/assets', label: t('nav.assets'), icon: 'box', show: can('accounting.view') },
     { path: '/accounting/settlements', label: t('nav.settlements'), icon: 'bank', show: can('accounting.view') && wholeCompany },
     { path: '/accounting/journal', label: t('nav.journal'), icon: 'book', show: can('accounting.journal.post') && wholeCompany },
@@ -335,6 +337,7 @@ function TenantApp() {
       { path: '/staff', label: t('nav.staff'), icon: 'user', show: can('staff.view') },
       { path: '/accounting/expenses', label: t('nav.expenses'), icon: 'wallet', show: can('accounting.view') },
       { path: '/cash', label: t('nav.cashShort'), icon: 'bank', show: canCash },
+      { path: '/treasury', label: t('nav.treasury'), icon: 'wallet', show: canCash || can('accounting.view') },
       { path: '/reports', label: t('nav.reports'), icon: 'chart', show: can('pos.invoices.view') },
       { path: '/reports/retail', label: t('rrep.title'), icon: 'chart', show: has('retail_reports') && REPORT_PERMS.some(can) },
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
@@ -342,7 +345,7 @@ function TenantApp() {
     ]],
     // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
     ...(canCo ? [[t('nav.g.system'), system.filter((x) => x.path === '/devices')] as [string, NavItem[]]] : [
-      [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses')],
+      [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses' && x.path !== '/treasury')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],
     ] as [string, NavItem[]][]),
@@ -363,6 +366,7 @@ function TenantApp() {
         <Route path="/invoices" element={<Invoices />} />
         <Route path="/installments" element={<Installments />} />
         <Route path="/cash" element={<Cash />} />
+        <Route path="/treasury" element={<Treasury />} />
         <Route path="/org" element={<Org />} />
         <Route path="/services" element={<Services />} />
         <Route path="/staff" element={<Staff />} />

@@ -119,7 +119,7 @@ def test_statements_year_close_and_frozen_version(s, clock):
                                                                 "note": "للمحاسب"}, format="json").json()
     clock(Y + 1, 1, 5, 12, 0)
     c = client_for(User.objects.get(memberships__tenant=s["t"], memberships__role__key="owner"), s["t"])   # the old login has expired by then
-    closed = c.post(f"/api/v1/accounting/years/{fy.id}/close").json()
+    closed = c.post(f"/api/v1/accounting/years/{fy.id}/close", {"reason": "بيع مسجل بقيد من غير وردية"}, format="json").json()
     assert closed["entry"].startswith("JE-")
     assert c.post(f"/api/v1/accounting/years/{fy.id}/close").json()["error"]["code"] == "year_already_closed"
     # after closing: profit moved to retained earnings, the year's income statement is unchanged
@@ -163,7 +163,7 @@ def test_closed_year_refuses_late_entries_until_reopened_and_closed_again(s, clo
     c = client_for(User.objects.get(memberships__tenant=s["t"], memberships__role__key="owner"), s["t"])   # the old login has expired by then
     pv = c.get(f"/api/v1/accounting/years/{fy.id}/close").json()
     assert pv["outcome"] == "loss" and pv["result"] == "-40.000" and not pv["closed"]
-    assert c.post(f"/api/v1/accounting/years/{fy.id}/close").status_code == 201
+    assert c.post(f"/api/v1/accounting/years/{fy.id}/close", {"reason": "بيع مسجل بقيد من غير وردية"}, format="json").status_code == 201
     with tenant_context(s["t"].id):
         assert not FiscalPeriod.objects.filter(fiscal_year=fy, status="open").exists()          # every period closed with it
         with pytest.raises(Exception) as late:
@@ -176,7 +176,7 @@ def test_closed_year_refuses_late_entries_until_reopened_and_closed_again(s, clo
     with tenant_context(s["t"].id):
         post_entry(legal_entity_id=e.id, entry_date=date(Y, 12, 31), lines=[Line(acc(s, "RENT"), debit="5"), Line(acc(s, "BANK"), credit="5")], memo="late")
     assert c.get(f"/api/v1/accounting/years/{fy.id}/close").json()["result"] == "-45.000"            # fresh balances
-    assert c.post(f"/api/v1/accounting/years/{fy.id}/close").status_code == 201
+    assert c.post(f"/api/v1/accounting/years/{fy.id}/close", {"reason": "بيع مسجل بقيد من غير وردية"}, format="json").status_code == 201
     bs = c.get(f"/api/v1/accounting/balance-sheet{q}&as_of={fy.end_date}").json()
     assert bs["unclosed_profit"] == "0.000" and bs["balanced"]
     assert {r["code"]: r["amount"] for r in bs["equity"]}[acc(s, "RETAINED_EARNINGS").code] == "-45.000"
