@@ -34,7 +34,10 @@ No event touches revenue, expenses (other than cash over/short) or a customer. O
 - A move cannot exceed what its place holds. Moves of one company are taken one after the other, so the same cash is not moved twice.
 - **Approval.** Permission `cash.variance.approve`; the main safe and the bank also need access to every branch. Without a limit
   (Settings → `transfer_limit` empty): a cashier's move waits, a manager's does not. With a limit: up to it a cashier moves cash alone,
-  above it everyone needs a second person. Nobody approves their own.
+  above it everyone needs a second person. Nobody approves their own. The approver must have access to the branch the money leaves.
+- Recording the bank slip needs `cash.variance.approve` or `accounting.journal.post`. A slip entered by anyone else is kept as the
+  reference, and the deposit stays in transit until it is confirmed.
+- A member without `cash.variance.approve`, `accounting.view` or `accounting.journal.post` sees the drawer's moves and their own requests only.
 - **Several registers in a branch.** Each is a drawer of its own: its count, its opening difference, its moves and what waits for approval.
   The ledger keeps one drawer account per branch, checked against all of them together (`drawer_in_books`). A move between two drawers of a
   branch is allowed and leaves that account as it was. With several drawers and none named the move is refused (`register_required`).
@@ -42,6 +45,7 @@ No event touches revenue, expenses (other than cash over/short) or a customer. O
   counted; new moves are transfers.
 - A shift cannot be closed while a move of its drawer waits.
 - **Cancelling** reverses the entries. Refused once the drawer was counted, or the money has left its destination: record a move back.
+  Cancelling a posted move needs access to both places (a deposit in transit: the one it left), and above the limit also `org.manage`.
 - The same slip number, amount and date is refused twice for a company.
 - Moves of a drawer are dated today. Cash is not moved between two legal entities here.
 - The database keeps amount, places, dates and people as recorded, and a status never goes back (`accounting/0012`).

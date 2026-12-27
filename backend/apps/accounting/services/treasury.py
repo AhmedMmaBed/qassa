@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.db.models import OuterRef, Q, Subquery, Sum
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
 from apps.accounting.models import CashTransfer, Expense, JournalEntry, JournalLine
 from apps.accounting.services.finance import _take_back, cancelled
@@ -127,15 +128,44 @@ def _company_level(kind, branch_id) -> bool:
     return kind == "bank" or (kind == "safe" and branch_id is None)
 
 
+def _reaches(membership, kind, branch_id) -> bool:
+    """The place is within the member's branches; the main safe and the bank need all of them."""
+    allowed = membership.branch_ids()
+    return allowed is None or (branch_id in allowed if branch_id is not None else not _company_level(kind, branch_id))
+
+
 def may_approve(membership, from_kind, from_branch_id) -> bool:
-    if membership is None or not membership.has_perm("cash.variance.approve"):
-        return False
-    return not _company_level(from_kind, from_branch_id) or membership.branch_ids() is None
+    return membership is not None and membership.has_perm("cash.variance.approve") and _reaches(membership, from_kind, from_branch_id)
+
+
+def may_confirm(membership) -> bool:
+    return membership.has_perm("cash.variance.approve") or membership.has_perm("accounting.journal.post")
+
+
+def _limit():
+    settings = SalonSettings.objects.first()
+    return settings.transfer_limit if settings else None
+
+
+def _check_may_cancel(t, user, membership):
+    """Called on the locked row: a request may have been approved a moment ago. Taking back a posted move takes the money
+    out of where it went, so it needs both places, and above the limit someone who may change the limit."""
+    manages = membership.has_perm("cash.variance.approve") or membership.has_perm("accounting.journal.reverse")
+    if not manages and not (t.status == CashTransfer.Status.PENDING and t.created_by_id == user.id):
+        raise PermissionDenied("Not allowed")
+    if t.status == CashTransfer.Status.PENDING:
+        return
+    # a deposit on its way has not reached the bank: only the place it left
+    places = [(t.from_kind, t.from_branch_id)] + ([(t.to_kind, t.to_branch_id)] if t.status == CashTransfer.Status.DONE else [])
+    if not all(_reaches(membership, k, b) for k, b in places):
+        raise DomainError(code="all_branches_required")
+    limit = _limit()
+    if limit is not None and t.amount > limit and not membership.has_perm("org.manage"):
+        raise PermissionDenied("Above the approval limit")
 
 
 def _needs_second_person(membership, amount, from_kind, from_branch_id) -> bool:
-    settings = SalonSettings.objects.first()
-    limit = settings.transfer_limit if settings else None
+    limit = _limit()
     if may_approve(membership, from_kind, from_branch_id):
         return limit is not None and amount > limit
     return _company_level(from_kind, from_branch_id) or limit is None or amount > limit
@@ -219,7 +249,8 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
                      note=note.strip(), created_by=user, status=CashTransfer.Status.PENDING)
     if to_kind == "bank" and confirmed_on:
         _check_confirmation(t, confirmed_on, reference)
-        t.confirmed_on, t.confirmed_by = confirmed_on, user
+        if may_confirm(membership):   # anyone else's deposit stays in transit, with its slip number, until it is confirmed
+            t.confirmed_on, t.confirmed_by = confirmed_on, user
     with transaction.atomic():
         lock_entity(entity.id)
         _require_cash(entity.id, from_kind, t.from_branch_id, amount, from_till)
@@ -268,12 +299,13 @@ def confirm(t: CashTransfer, *, confirmed_on: date, reference: str, user) -> Cas
     return t
 
 
-def cancel(t: CashTransfer, *, reason: str, user) -> CashTransfer:
+def cancel(t: CashTransfer, *, reason: str, user, membership) -> CashTransfer:
     """Take back a move: a request is dropped, a posted one is reversed. Not once a count has taken it into account."""
     if len(reason.strip()) < 3:
         raise DomainError(code="reason_required")
     with transaction.atomic():
         t = _locked(t, CashTransfer.Status.PENDING, *POSTED)
+        _check_may_cancel(t, user, membership)
         if t.status != CashTransfer.Status.PENDING:
             if t.opening_session_id:
                 raise DomainError(code="transfer_drawer_counted")
