@@ -336,7 +336,8 @@ function TenantApp() {
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
-    ...(canCo ? [] : [
+    // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
+    ...(canCo ? [[t('nav.g.system'), system.filter((x) => x.path === '/devices')] as [string, NavItem[]]] : [
       [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],
