@@ -174,6 +174,7 @@ def _csv(rows, header_at, english):
 def _xlsx(rows, header_at, english):
     from openpyxl import Workbook
     from openpyxl.cell import WriteOnlyCell
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
     wb = Workbook(write_only=True)
     ws = wb.create_sheet("Qassa")
@@ -184,7 +185,7 @@ def _xlsx(rows, header_at, english):
     for n, x in enumerate(rows, start=1):
         out = []
         for v in x:
-            c = WriteOnlyCell(ws, value=v)
+            c = WriteOnlyCell(ws, value=ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v)
             if isinstance(v, str):
                 c.data_type = "s"       # a name that starts with = is a name, not a formula
             if n in (1, header_at):

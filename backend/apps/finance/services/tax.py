@@ -224,6 +224,7 @@ def cancel_filing(filing, *, reason, user) -> None:
     if not reason.strip():
         raise DomainError(code="reason_required")
     with transaction.atomic():
+        TaxSetup.objects.select_for_update().filter(legal_entity_id=filing.legal_entity_id).first()       # as file_return does: one at a time
         f = TaxFiling.objects.select_for_update().get(id=filing.id)
         last = filings(f.legal_entity).first()
         if last is None or last.id != f.id or TaxPayment.objects.filter(filing=f).exists():

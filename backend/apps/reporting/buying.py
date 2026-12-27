@@ -51,7 +51,7 @@ def purchases(ctx, compare=""):
 
 def price_steps(ctx: Ctx) -> list[dict]:
     """Each receipt of the period whose unit cost differs from the receipt of the same product before it, whoever supplied it."""
-    earlier = (GoodsReceiptLine.objects.filter(product=OuterRef("product"), unit_cost__gt=0).filter(Q(receipt__received_on__lt=OuterRef("receipt__received_on")) | Q(receipt__received_on=OuterRef("receipt__received_on"), id__lt=OuterRef("id")))
+    earlier = (GoodsReceiptLine.objects.filter(ctx.branch("receipt__branch"), product=OuterRef("product"), unit_cost__gt=0).filter(Q(receipt__received_on__lt=OuterRef("receipt__received_on")) | Q(receipt__received_on=OuterRef("receipt__received_on"), id__lt=OuterRef("id")))
                .order_by("-receipt__received_on", "-id"))
     q = (received(ctx).filter(unit_cost__gt=0).annotate(was=Subquery(earlier.values("unit_cost")[:1]), was_from=Subquery(earlier.values("receipt__supplier__name")[:1]), was_on=Subquery(earlier.values("receipt__received_on")[:1]))
          .exclude(was=None).exclude(was=F("unit_cost")).select_related("product", "receipt__supplier").order_by("-receipt__received_on", "-id"))

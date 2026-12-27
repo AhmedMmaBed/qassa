@@ -13,11 +13,12 @@ from apps.core.services import tabular
 from apps.customers.models import Customer, CustomerGroup
 from apps.features.models import Feature, TenantFeature
 from apps.imports.models import ImportJob
-from apps.inventory.models import PriceList, PriceListItem, ProductUnit, SupplierReturn, Unit
-from apps.inventory.services import counts, payables, purchasing
+from apps.inventory.models import PriceList, PriceListItem, ProductUnit, Serial, Supplier, SupplierReturn, Unit, Warehouse
+from apps.inventory.services import counts, payables, procurement, purchasing
+from apps.loyalty.models import EarnRule, Promotion
 from apps.pos.models import CashSession
 from apps.pos.services import sales
-from apps.tenancy.models import Membership
+from apps.tenancy.models import Membership, Role
 from tests.conftest import add_member
 from tests.test_features import code
 from tests.test_retail_hardening import race
@@ -207,3 +208,96 @@ def test_cash_never_lands_in_a_drawer_being_closed(shop, monkeypatch, what):  # 
     assert out["first"] == "ok" and said == ["no_open_session"], out
     s = CashSession.objects.get(id=s.id)
     assert s.expected_cash == sales.expected_cash(s) == 0
+
+
+def test_an_order_is_not_approved_by_whoever_rewrote_it(shop):  # noqa: F811
+    t, owner, branch = shop
+    p, s = product(owner), Supplier.objects.create(name="Farm")
+    clerk, boss = (add_member(t, f"{r}@shop.test", r, branch) for r in ("inventory_officer", "branch_manager"))
+    lines = [{"product_id": p.id, "qty": D(1), "unit_cost": D("1")}]
+    o = procurement.order(branch=branch, supplier_id=s.id, lines=lines, user=clerk)
+    procurement.edit(o, user=boss, supplier_id=s.id, lines=[{**lines[0], "unit_cost": D("90")}])
+    procurement.submit(o, user=clerk)
+    with pytest.raises(DomainError) as e:
+        procurement.approve(o, user=boss)
+    assert e.value.code == "needs_second_person" and procurement.approve(o, user=owner).status == "approved"
+
+
+def test_a_branch_reads_its_own_invoices_of_a_customer(shop):  # noqa: F811
+    t, owner, branch = shop
+    b2, p = second_branch(), stocked(owner, branch, 10, price="10.000")
+    grn(owner, b2, p, 5)
+    who = Customer.objects.create(full_name="x", phone="96555512345")
+    sales.open_session(branch, "0", owner)
+    sales.open_session(b2, "0", owner)
+    inv = {b.id: sales.checkout(sales.CheckoutIn(branch=b, customer_id=who.id, lines=[sales.LineIn(product_id=p.id, qty=n)], payments=[]), user=owner,
+                                membership=Membership.objects.get(user=owner)) for b, n in ((branch, 1), (b2, 2))}
+    k, o = client_for(add_member(t, "k@shop.test", "cashier", branch), t), client_for(owner, t)
+    url = API + f"customers/{who.id}/"
+    mine, all_ = k.get(url + "account").json(), o.get(url + "account").json()
+    assert (mine["owed"], [i["number"] for i in mine["invoices"]]) == ("30.000", [inv[branch.id].number]) and len(all_["invoices"]) == 2
+    mine, all_ = k.get(url + "statement").json(), o.get(url + "statement").json()
+    assert (mine["closing"], len(mine["rows"])) == ("10.000", 1) and (all_["closing"], len(all_["rows"])) == ("30.000", 2)
+
+
+def test_a_merge_does_not_hand_out_credit(shop):  # noqa: F811
+    t, owner, branch = shop
+    a, b = (Customer.objects.create(full_name=n, phone=f"9655551234{i}", credit_limit=lim) for i, (n, lim) in enumerate((("a", None), ("b", D("500")))))
+    role = Role.objects.create(tenant=t, key="merger", name_ar="m", name_en="m", permissions=["customers.view", "customers.manage", "customers.merge"])
+    m = add_member(t, "m@shop.test", "cashier", branch)
+    Membership.objects.filter(user=m).update(role=role)
+    url, body = API + f"customers/{a.id}/merge", {"other_id": b.id, "reason": "same"}
+    assert client_for(m, t).post(url, body).status_code == 403
+    assert client_for(owner, t).post(url, body).status_code == 201
+
+
+def test_loyalty_of_a_branch_member_stays_in_their_branch(shop):  # noqa: F811
+    t, owner, branch = shop
+    for f in ("promotions", "coupons", "loyalty"):
+        TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code=f), defaults={"enabled": True})
+    m = add_member(t, "b@shop.test", "branch_manager", branch)
+    Membership.objects.filter(user=m).update(role=Role.objects.create(tenant=t, key="offers", name_ar="m", name_en="m", permissions=["catalog.view", "customers.view", "marketing.manage"]))
+    b2, p = second_branch(), product(owner)
+    here, there = (Promotion.objects.create(name_ar="x", kind="percent", value=D(5), branches=[b.id]) for b in (branch, b2))
+    c, o = client_for(m, t), client_for(owner, t)
+    make = lambda code_, promo: c.post(API + "loyalty/coupons", {"code": code_, "kind": "promo", "value": "0", "valid_from": "2020-01-01", "valid_to": "2099-01-01", "promotion": promo.id})   # noqa: E731
+    assert code(make("THERE", there)) == "promotion_own_branches"
+    r = make("HERE", here)
+    assert r.status_code == 201, r.json()
+    assert code(c.patch(API + f"loyalty/coupons/{r.json()['id']}", {"promotion": there.id})) == "promotion_own_branches"
+    assert o.post(API + "loyalty/earn-rules", [{"product": p.id, "multiplier": "2"}]).status_code == 200
+    assert code(c.post(API + "loyalty/earn-rules", [])) == "promotion_own_branches" and EarnRule.objects.count() == 1
+
+
+def test_a_sheet_with_costs_is_for_who_may_see_them(shop):  # noqa: F811
+    t, owner, branch = shop
+    o, c = client_for(owner, t), client_for(add_member(t, "k@shop.test", "inventory_officer", branch), t)
+    f = lambda: sheet([["sku", "name", "cost"], ["A1", "Milk", "secret-7"]])   # noqa: E731
+    pk = o.post(API + "imports", {"kind": "products", "file": f()}, format="multipart").json()["id"]
+    o.post(API + f"imports/{pk}/check", {})
+    seen, own = c.get(API + f"imports/{pk}"), o.get(API + f"imports/{pk}").json()
+    assert "secret-7" not in seen.content.decode() and "secret-7" in json.dumps(own["sample"]) and own["errors"][0]["value"]
+    assert "secret-7" not in c.get(API + "imports").content.decode() and c.get(API + f"imports/{pk}/errors").status_code == 403
+    assert o.get(API + f"imports/{pk}/errors").status_code == 200
+    mine = c.post(API + "imports", {"kind": "products", "file": f()}, format="multipart").json()
+    assert mine["sample"][0][2] == "secret-7"
+
+
+def test_a_piece_in_a_place_one_may_not_enter(shop):  # noqa: F811
+    t, owner, branch = shop
+    TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code="serials"), defaults={"enabled": True})
+    wh = Warehouse.objects.create(branch=branch, name="Store")
+    grn(owner, branch, product(owner, track_serial=True), 1, serials=["S1"], warehouse=wh)
+    k = add_member(t, "k@shop.test", "inventory_officer", branch)
+    url = API + f"stock/serials/{Serial.objects.get().id}"
+    c = client_for(k, t)
+    assert c.get(url).status_code == 200
+    m = Membership.objects.get(user=k)
+    m.places = [0]
+    m.save()
+    assert c.get(url).status_code == 404
+
+
+def test_a_strange_character_in_a_name_does_not_stop_the_sheet():
+    from apps.reporting.api import _xlsx
+    assert _xlsx([["a\x0bb", 1], ["=1", None]], 1, False)[0][:2] == b"PK"

@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import ConflictError, DomainError
@@ -264,8 +265,8 @@ def submit(o, *, user) -> PurchaseOrder:
 def approve(o, *, user) -> PurchaseOrder:
     with transaction.atomic():
         o = _lock(PurchaseOrder, o, "purchase_wrong_status", PO.SUBMITTED)
-        for writer in {o.created_by_id, o.submitted_by_id}:
-            _second_person(o, user, writer)
+        edited = AuditLog.objects.filter(tenant_id=o.tenant_id, object_type="PurchaseOrder", object_id=str(o.id), action="inventory.order_edited").values_list("actor_id", flat=True)
+        second_person(o.tenant_id, user, {o.created_by_id, o.submitted_by_id, *edited}, APPROVE)
         o.status, o.approved_by, o.approved_at = PO.APPROVED, user, timezone.now()
         o.save()
         _log(o, "order_approved", user, total=str(o.total))

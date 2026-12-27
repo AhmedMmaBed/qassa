@@ -266,6 +266,8 @@ class EarnRulesView(TenantAPIView):
 
     @extend_schema(request=EarnRuleSerializer(many=True), responses=EarnRuleSerializer(many=True))
     def post(self, request):
+        if request.membership.branch_ids() is not None:      # the list counts in every branch
+            raise DomainError(code="promotion_own_branches")
         s = EarnRuleSerializer(data=request.data, many=True, max_length=500)
         s.is_valid(raise_exception=True)
         keys = [tuple(getattr(r.get(k), "id", None) for k in ("product", "category", "brand")) for r in s.validated_data]
