@@ -43,7 +43,7 @@ def test_every_kind_of_event_with_its_paper_and_the_balance(shop):  # noqa: F811
     h = history(c, a)
     rows = h["results"]
     assert [(r["type"], r["qty"], r["after"]) for r in rows] == [
-        ("count", "-1", "5"), ("count", "0", "6"), ("damage", "-2", "6"), ("return", "0", "8"), ("return", "1", "8"), ("sale", "-3", "7"), ("receipt", "10", "10")]
+        ("count", "-1", "5"), ("count", "0", "6"), ("damage", "-2", "6"), ("return", "0", "8"), ("return", "1", "8"), ("sale", "-3", "7"), ("receipt", "10", "10"), ("price", "0", "0")]
     assert rows[0]["document"] == short.number and rows[1]["document"] == same.number and (rows[0]["counted"], rows[0]["expected"], rows[0]["amount"]) == ("5", "6", "-2.000")
     assert rows[2]["reason"] == "dropped" and rows[4]["document"] == cn.number and rows[4]["amount"] == "-5.000" and rows[3]["amount"] == "-5.000"
     assert rows[5]["document"] == inv.number and rows[5]["invoice_id"] == inv.id and rows[5]["amount"] == "15.000"
@@ -57,7 +57,7 @@ def test_every_kind_of_event_with_its_paper_and_the_balance(shop):  # noqa: F811
     assert kinds("counts") == ["count", "count"] and kinds("transfers") == []
     # page by page gives the same rows and balances
     pages = [history(c, a, page=n, page_size=2)["results"] for n in (1, 2, 3, 4)]
-    assert sum(pages, []) == rows and h["count"] == 7
+    assert sum(pages, []) == rows and h["count"] == 8
     assert history(c, a, to="2020-01-01")["count"] == 0
     assert code(c.get(API + f"retail/products/{a.id}/history", {"from": "x"})) == "bad_dates"
 
@@ -94,7 +94,7 @@ def test_transfers_supplier_returns_and_variants(shop):  # noqa: F811
     red = product(owner, name="Red", parent=model)
     grn(owner, branch, red, 3)
     got = history(c, model)["results"]
-    assert [(r["name_ar"], r["qty"]) for r in got] == [("Red", "3")]
+    assert [(r["name_ar"], r["qty"]) for r in got if r["type"] != "price"] == [("Red", "3")]
 
 
 def test_goods_without_stock_are_told_from_the_invoices(shop):  # noqa: F811
@@ -104,7 +104,7 @@ def test_goods_without_stock_are_told_from_the_invoices(shop):  # noqa: F811
     inv = sell(t, owner, branch, [{"product_id": box.id, "qty": "2"}])
     c = client_for(owner, t)
     h = history(c, box)
-    assert [(r["type"], r["qty"], r["amount"], r["after"]) for r in h["results"]] == [("sale", "-2", "6.000", None)] and h["totals"]["sold"] == "2"
+    assert [(r["type"], r["qty"], r["amount"], r["after"]) for r in h["results"]] == [("sale", "-2", "6.000", None), ("price", "0", None, None)] and h["totals"]["sold"] == "2"
     row = history(c, part)["results"][0]
     assert (row["type"], row["qty"], row["document"], row["amount"]) == ("sale", "-4", inv.number, None)      # the bundle has the price
 
@@ -127,3 +127,48 @@ def test_who_sees_what(shop):  # noqa: F811
     Membership.objects.filter(user__email="clerk@shop.test").update(places=[store.id])
     assert history(clerk, p)["count"] == 0
     assert Invoice.objects.count() == 1
+
+
+def test_the_average_cost_after_each_event_and_in_each_place(shop):  # noqa: F811
+    t, owner, branch = shop
+    c, p, store = client_for(owner, t), product(owner, price="5.000"), Warehouse.objects.create(branch=branch, name="Store")
+    g = grn(owner, branch, p, 10, "1.000")
+    grn(owner, branch, p, 10, "2.000")
+    sell(t, owner, branch, [{"product_id": p.id, "qty": "5"}])
+    purchasing.record_bill(receipt=g, supplier_ref="B", amount="12", user=owner, accept_difference=True, note="dearer")    # 5 of its 10 were sold: 1.000 stays
+    count(owner, branch, p, 14)
+    grn(owner, branch, p, 6, "3.000", warehouse=store)
+    assert c.patch(API + f"retail/products/{p.id}", {"sale_price": "6.000"}, format="json").status_code == 200
+    h = history(c, p)
+    rows = h["results"]
+    assert [r["type"] for r in rows][:5] == ["price", "receipt", "count", "cost_bill", "sale"]
+    assert (rows[0]["old"], rows[0]["new"], rows[0]["field"], rows[0]["branch_id"]) == ("5.000", "6.000", "sale_price", None)
+    shelf, kept = StockLevel.objects.get(product=p, warehouse=None), StockLevel.objects.get(product=p, warehouse=store)
+    assert D(h["costs"]["average"]) == ((shelf.value + kept.value) / 20).quantize(D("0.000001")) == D(rows[1]["avg_after"]) == D(rows[0]["avg_after"])
+    assert [(x["place"], x["qty"], D(x["average"])) for x in h["costs"]["places"]] == [("", "14", shelf.avg_cost), ("Store", "6", D(3))]
+    assert [r["avg_after"] and round(D(r["avg_after"]), 3) for r in rows[3:]] == [D("1.567"), D("1.500"), D("1.500"), D("1.000"), None]      # the last: its first price, before any stock
+    assert D(c.get(API + f"retail/products/{p.id}").json()["avg_cost"]) == D(h["costs"]["average"])
+    # the same answers a row at a time, and the changes of cost and price on their own
+    assert [history(c, p, page_size=1, page=i + 1)["results"][0]["avg_after"] for i in range(len(rows))] == [r["avg_after"] for r in rows]
+    assert [r["type"] for r in history(c, p, group="costs")["results"]][:2] == ["price", "cost_bill"]
+    # neither costs nor price changes for whoever may not see them
+    till = history(client_for(add_member(t, "till@shop.test", "cashier", branch), t), p)
+    assert "costs" not in till and {r["avg_after"] for r in till["results"]} == {None} and not {"price", "cost_bill"} & {r["type"] for r in till["results"]}
+    assert history(client_for(add_member(t, "till2@shop.test", "cashier", branch), t), p, group="costs")["count"] == 0
+
+
+def test_a_unit_offers_its_usual_size(shop):  # noqa: F811
+    t, owner, branch = shop
+    c = client_for(owner, t)
+    c.post(API + "retail/units/standard")
+    dozen = next(u for u in c.get(API + "retail/units").json() if u["code"] == "dozen")
+    assert D(dozen["size"]) == 12
+    r = c.post(API + "retail/units", {"code": "ct24", "name_ar": "كرتونة 24", "size": "24"}, format="json")
+    assert r.status_code == 201 and D(r.json()["size"]) == 24
+    assert c.patch(API + f"retail/units/{r.json()['id']}", {"size": "0"}, format="json").status_code == 400
+    # a product keeps its own count when the unit's changes, and an empty price goes on following the piece's
+    p = product(owner, price="1.000")
+    c.patch(API + f"retail/products/{p.id}", {"units": [{"unit": r.json()["id"], "factor": "12", "price": None}]}, format="json")
+    assert c.patch(API + f"retail/units/{r.json()['id']}", {"size": None}, format="json").status_code == 200
+    u, = c.get(API + f"retail/products/{p.id}").json()["units"]
+    assert (u["factor"], u["price"]) == ("12", None)

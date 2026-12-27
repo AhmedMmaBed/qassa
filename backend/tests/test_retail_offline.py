@@ -201,7 +201,7 @@ def test_tax_is_inside_an_offline_sale(shop, device):
                  default={"code": "VAT", "name_ar": "ضريبة", "name_en": "VAT", "kind": "standard", "percent": D("10")})
     p = product(owner, "Pen", "1.100", qty=5, branch=branch)
     assert bundle(shop)["retail"]["tax"] == {"number": "TRN-1", "default": "VAT", "rates": {"VAT": "10.00"}}
-    got = send(shop, device, [{"product_id": p.id, "qty": "1", "unit_price": "1.100"}], "1.100")
+    got = send(shop, device, [{"product_id": p.id, "qty": "1", "unit_price": "1.100"}], "1.100", minutes=0)      # rung now: ten minutes ago is yesterday just after midnight, before the tax starts
     assert Invoice.objects.get(id=got["invoice_id"]).tax_total == D("0.100")
 
 

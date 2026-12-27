@@ -11,7 +11,7 @@ A feature that is off answers 403 `feature_disabled` whatever the screens show.
 | Customer groups | `/retail/customer-groups` | `customers.view` | `customers.manage` |
 | Products | `/retail/products`, `…/variants`, `…/barcodes`, `…/image` | `inventory.view` | `inventory.adjust`; prices also `catalog.price.change` |
 | Scan and price check | `/retail/scan`, `/retail/prices/check` | see contract | — |
-| Product history | `/retail/products/<id>/history` (`group`, `branch_id`, `from`, `to`) | `inventory.view`; sales papers and prices also `pos.invoices.view` | — |
+| Product history | `/retail/products/<id>/history` (`group`, `branch_id`, `from`, `to`) | `inventory.view`; sales papers and prices also `pos.invoices.view`; `costs`, `avg_after` and value changes only for whoever orders goods or sees profit; price changes also `catalog.price.change` | — |
 | Prices | `/retail/price-lists`, `/retail/prices/bulk` | `inventory.view` | `catalog.price.change` |
 | Import | `/imports`, `…/check`, `…/commit`, `…/errors` | `inventory.adjust` and the kind's own permission | same |
 
