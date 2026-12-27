@@ -1,8 +1,9 @@
 import type { Release } from '../brand'
 import type { L } from '../config'
 
-export type Shot = 'salon-pos' | 'salon-bookings' | 'salon-company' | 'salon-inventory' | 'salon-reports' | 'salon-trial' | 'salon-loyalty' | 'salon-cash' | 'salon-commissions'
-  | 'retail-pos' | 'retail-products' | 'retail-stock' | 'retail-rreports' | 'mobile-company' | 'mobile-reports'
+export type Shot = 'salon-pos' | 'salon-bookings' | 'salon-commissions'
+  | 'retail-pos' | 'retail-products' | 'retail-stock' | 'retail-rreports' | 'retail-transfers' | 'retail-expiry' | 'retail-purchasing' | 'retail-promotions' | 'retail-gifts' | 'retail-insights' | 'retail-company' | 'retail-reports' | 'retail-statements' | 'retail-trial' | 'retail-cash' | 'retail-loyalty' | 'retail-serials' | 'retail-warranty' | 'retail-variants'
+  | 'mobile-company' | 'mobile-reports'
 /** `needs`: labelled "Coming soon" until that release is on (brand.ts). */
 export type Item = { t: L; d: L; needs?: Release }
 type Base = { h: L; p?: L; tone?: 'soft' | 'dark'; id?: string }

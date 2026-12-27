@@ -4,7 +4,7 @@ import type { SitePage } from './types'
 /** Every statement must match docs/KUW1_FEATURE_VERIFICATION.md. Something not released yet carries `needs` or `soon`. */
 export const PRODUCTS: Record<string, SitePage> = {
   'products/pos': {
-    name: b('KUW1 POS', 'KUW1 POS'), teaser: b('بيع وتحصيل وإيصالات وورديات', 'Sell, take payment, print and close the shift'), parent: 'products', product: 'pos', shot: 'salon-pos',
+    name: b('KUW1 POS', 'KUW1 POS'), teaser: b('بيع وتحصيل وإيصالات وورديات', 'Sell, take payment, print and close the shift'), parent: 'products', product: 'pos', shot: 'retail-pos',
     title: b('نظام نقاط البيع والكاشير في الكويت | KUW1 POS', 'POS System in Kuwait | KUW1 POS'),
     desc: b('نظام نقاط بيع في الكويت: نقدي وكي نت وآجل في الفاتورة الواحدة، مرتجعات منظمة، إقفال وردية بالفئات، وبيع مستمر عند انقطاع الإنترنت.', 'A point of sale for Kuwait: cash, KNET and credit on one invoice, controlled returns, shift closing by denomination, and sales that continue offline.'),
     h1: b('كاشير سريع وقت الزحمة، ودقيق وقت الإقفال', 'Fast at the counter, exact at closing time'),
@@ -22,7 +22,7 @@ export const PRODUCTS: Record<string, SitePage> = {
         [b('البيع', 'Sell'), b('كل عملية نقد تُحسب على هذه الوردية: بيع، ومرتجع، ومصروف من الصندوق.', 'Every cash movement counts against this shift: sales, returns and money taken out.')],
         [b('العدّ بالفئات', 'Count by denomination'), b('يكتب الموظف عدد كل فئة من الأوراق والعملات، ويحسب النظام المجموع والفرق.', 'The cashier enters how many of each note and coin; the system works out the total and the difference.')],
         [b('اعتماد شخص آخر', 'A second person approves'), b('لا يعتمد الموظف فرق صندوقه بنفسه. يراجعه شخص ثانٍ بصلاحية الاعتماد.', 'Nobody signs off their own difference. A second person with that permission reviews it.')]] },
-      { k: 'shot', shot: 'salon-cash', h: b('الفرق يظهر في يومه', 'A difference shows up the same day'), p: b('ترى الورديات المفتوحة والمقفلة لكل فرع، والمتوقع مقابل المعدود، ومن أقفل ومن اعتمد.', 'See open and closed shifts per branch, expected against counted, who closed and who approved.') },
+      { k: 'shot', shot: 'retail-cash', h: b('الفرق يظهر في يومه', 'A difference shows up the same day'), p: b('ترى الورديات المفتوحة والمقفلة لكل فرع، والمتوقع مقابل المعدود، ومن أقفل ومن اعتمد.', 'See open and closed shifts per branch, expected against counted, who closed and who approved.') },
       { k: 'text', tone: 'soft', h: b('وعندما ينقطع الإنترنت', 'And when the internet drops'), paras: [
         b('الجهاز الذي تفعّل له البيع دون إنترنت يكمل البيع نقدًا أو كي نت ويطبع الإيصال. يُحفظ كل إيصال على الجهاز ثم يُرسل عند عودة الشبكة، مرة واحدة دون تكرار.', 'A device you enable for offline selling keeps taking cash and KNET sales and printing receipts. Each receipt is kept on the device and sent once, never twice, when the connection returns.'),
         b('البيع الآجل والتحويل البنكي يحتاجان إلى الاتصال، لأنهما يعتمدان على رصيد العميل ومراجعة التحويل.', 'Credit sales and bank transfers need a connection, because they depend on the customer’s balance and on checking the transfer.')] },
@@ -34,7 +34,7 @@ export const PRODUCTS: Record<string, SitePage> = {
     cta: { h: b('شاهد وردية كاملة أمامك', 'Watch a full shift from open to close'), p: b('نفتح وردية ونبيع ونُرجع ونقفل الصندوق معك في العرض.', 'In the demo we open a shift, sell, return and close the drawer with you.') },
   },
   'products/inventory': {
-    name: b('KUW1 Inventory', 'KUW1 Inventory'), teaser: b('كميات وتكلفة وموردون ومشتريات', 'Quantities, cost, suppliers and purchases'), parent: 'products', product: 'inventory', shot: 'salon-inventory',
+    name: b('KUW1 Inventory', 'KUW1 Inventory'), teaser: b('كميات وتكلفة وموردون ومشتريات', 'Quantities, cost, suppliers and purchases'), parent: 'products', product: 'inventory', shot: 'retail-stock',
     title: b('برنامج إدارة المخزون والمشتريات في الكويت | KUW1', 'Inventory Management Software Kuwait | KUW1'),
     desc: b('برنامج إدارة مخزون لكل فرع: كميات محدّثة مع كل بيع، ومتوسط تكلفة، وموردون وفواتير شراء ودفعات، وسجل لكل حركة باسم صاحبها.', 'Stock management per branch: quantities that move with every sale, average cost, suppliers, purchase bills and payments, and a named log of every movement.'),
     h1: b('اعرف ما على الرف، وكم كلّفك', 'Know what is on the shelf, and what it cost you'),
@@ -55,6 +55,9 @@ export const PRODUCTS: Record<string, SitePage> = {
         { t: b('الجرد', 'Stocktaking'), d: b('عدّ كلي أو جزئي، ثم مراجعة الفروق قبل اعتمادها.', 'Full or partial counts, with differences reviewed before they are applied.'), needs: 'retail' },
         { t: b('أوامر الشراء', 'Purchase orders'), d: b('طلب ثم استلام جزئي أو كامل، مع توزيع تكاليف الشحن على الأصناف.', 'Order, then receive in part or in full, with freight costs spread over the items.'), needs: 'retail' },
         { t: b('الصلاحية والأرقام التسلسلية', 'Expiry dates and serial numbers'), d: b('دفعات بتاريخ انتهاء، وتتبع IMEI والضمان للأجهزة.', 'Batches with expiry dates, and IMEI and warranty tracking for devices.'), needs: 'retail' }] },
+      { k: 'shot', tone: 'soft', shot: 'retail-transfers', h: b('البضاعة في الطريق لها حالة', 'Goods on the move have a status'), p: b('طلب، ثم موافقة، ثم إرسال، ثم استلام. تعرف أين كل تحويل ومن ينتظر ماذا.', 'Requested, approved, sent, received. You know where each transfer is and who is waiting for what.') },
+      { k: 'shot', flip: true, shot: 'retail-expiry', h: b('الصلاحية أمامك قبل أن تصبح خسارة', 'See expiry before it becomes a loss'), p: b('كل تشغيلة بتاريخها وكميتها وموردها، وما اقترب انتهاؤه في أعلى القائمة.', 'Every batch with its date, quantity and supplier, the soonest to expire at the top.') },
+      { k: 'shot', shot: 'retail-purchasing', h: b('أوامر الشراء من الطلب إلى الاستلام', 'Purchase orders, from request to delivery'), p: b('ما ينتظر اعتمادك، وما اعتُمد، وما وصل جزء منه، وما لم تصل فاتورته بعد.', 'What is waiting for your approval, what is approved, what arrived in part and which invoice is still missing.') },
       { k: 'links', tone: 'soft', h: b('يعمل مع', 'Works with'), to: ['products/pos', 'products/accounting', 'products/stock'] }],
     faq: [
       [b('كيف تُحسب تكلفة المخزون؟', 'How is stock cost calculated?'), b('بمتوسط التكلفة المرجّح لكل فرع، ويُعاد حسابه مع كل استلام.', 'By weighted average cost per branch, worked out again at each delivery.')],
@@ -63,7 +66,7 @@ export const PRODUCTS: Record<string, SitePage> = {
     cta: { h: b('أحضر قائمة أصنافك إلى العرض', 'Bring your item list to the demo'), p: b('نريك كيف تدخل أصنافك ومورّدوك، وما الذي يظهر بعد أول فاتورة شراء.', 'We show you how your items and suppliers go in, and what you see after the first purchase.') },
   },
   'products/accounting': {
-    name: b('KUW1 Accounting', 'KUW1 Accounting'), teaser: b('قيود تلقائية وقوائم مالية ومصروفات', 'Automatic entries, statements and expenses'), parent: 'products', product: 'accounting', shot: 'salon-trial',
+    name: b('KUW1 Accounting', 'KUW1 Accounting'), teaser: b('قيود تلقائية وقوائم مالية ومصروفات', 'Automatic entries, statements and expenses'), parent: 'products', product: 'accounting', shot: 'retail-trial',
     title: b('برنامج محاسبة ومخزون ونقاط بيع في الكويت | KUW1', 'Accounting and POS Software in Kuwait | KUW1'),
     desc: b('محاسبة بالقيد المزدوج مرتبطة بالكاشير: قيود تلقائية لكل فاتورة ومرتجع وشراء، وميزان مراجعة وقائمة دخل ومركز مالي، ومتابعة للموردين.', 'Double-entry accounting tied to the till: automatic entries for every sale, return and purchase, trial balance, income statement, balance sheet and payables.'),
     h1: b('الحسابات تُكتب وأنت تبيع', 'The books write themselves while you sell'),
@@ -83,6 +86,7 @@ export const PRODUCTS: Record<string, SitePage> = {
         { t: b('تسوية الكي نت', 'KNET settlement'), d: b('طابق ما باعه الكاشير مع ما وصل حسابك في البنك، وسجّل رسوم الخدمة.', 'Match what the till sold with what reached your bank account, and record the fees.') },
         { t: b('المستحق لك وعليك', 'Owed to you and by you'), d: b('أرصدة العملاء الآجلة، وأعمار ديون الموردين.', 'Customer credit balances, and how old each supplier debt is.') },
         { t: b('إقفال الفترات', 'Closing periods'), d: b('بعد إقفال الشهر لا يدخل عليه قيد جديد، وللسنة إقفالها.', 'Once a month is closed nothing new can be posted to it, and the year has its own close.') }] },
+      { k: 'shot', tone: 'soft', shot: 'retail-statements', h: b('قائمة الدخل من القيود نفسها', 'An income statement from the entries themselves'), p: b('الإيراد والتكلفة ومجمل الربح وصافيه لأي فترة، ومعها الميزانية. الأرقام تحتاج مراجعة محاسبك قبل الاعتماد عليها.', 'Revenue, cost, gross and net profit for any period, with the balance sheet beside it. Your accountant should review the figures before you rely on them.') },
       { k: 'text', h: b('حدود نذكرها بوضوح', 'Limits we state plainly'), paras: [
         b('يُعدّ النظام مسودة بيانات مالية بصيغة XBRL لوزارة التجارة والصناعة، لكنها مسودة يجب أن يراجعها مدقق حساباتك قبل التقديم.', 'The system prepares a draft XBRL financial filing for the Ministry of Commerce and Industry, but it is a draft: your auditor must review it before you submit.'),
         b('برنامجنا لا يحل محل المحاسب. هو يوفر عليه الإدخال ويترك له الحكم.', 'The software does not replace your accountant. It removes the typing and leaves the judgement to them.')] },
@@ -94,7 +98,7 @@ export const PRODUCTS: Record<string, SitePage> = {
     cta: { h: b('ادعُ محاسبك إلى العرض', 'Invite your accountant to the demo'), p: b('نعرض القيود والقوائم على بيانات تجريبية ونجيب عن أسئلته مباشرة.', 'We go through the entries and statements on sample data and answer their questions directly.') },
   },
   'products/loyalty': {
-    name: b('KUW1 Loyalty', 'KUW1 Loyalty'), teaser: b('ملفات عملاء ونقاط وباقات وكوبونات', 'Customer files, points, packages and coupons'), parent: 'products', product: 'loyalty', shot: 'salon-loyalty',
+    name: b('KUW1 Loyalty', 'KUW1 Loyalty'), teaser: b('ملفات عملاء ونقاط وباقات وكوبونات', 'Customer files, points, packages and coupons'), parent: 'products', product: 'loyalty', shot: 'retail-loyalty',
     title: b('برنامج ولاء ونقاط للعملاء في الكويت | KUW1 Loyalty', 'Customer Loyalty Software Kuwait | KUW1 Loyalty'),
     desc: b('برنامج ولاء مرتبط بالكاشير: نقاط تُكسب وتُستبدل عند الدفع، ومستويات، وباقات مدفوعة مقدمًا، وكوبونات، ورسائل لمن وافق على استقبالها.', 'Loyalty built into the till: points earned and redeemed at payment, tiers, prepaid packages, coupons, and messages only to customers who agreed.'),
     h1: b('اجعل الزيارة الثانية أسهل من الأولى', 'Make the second visit easier than the first'),
@@ -109,6 +113,8 @@ export const PRODUCTS: Record<string, SitePage> = {
         [b('رقم الهاتف', 'Phone number'), b('يبحث الكاشير عن العميل فيظهر رصيده وما يساويه بالدينار.', 'The cashier looks the customer up and sees the balance and what it is worth in dinars.')],
         [b('خصم في الفاتورة', 'A discount on the invoice'), b('تُستبدل النقاط قبل الدفع، ويُسجَّل الاستبدال باسم الموظف.', 'Points come off before payment, and the redemption is recorded under the staff member’s name.')],
         [b('نقاط جديدة', 'New points'), b('يكسب العميل نقاطًا على ما دفعه، وتُعكس إن أُرجعت الفاتورة.', 'The customer earns points on what they paid, and they are reversed if the invoice is returned.')]] },
+      { k: 'shot', tone: 'soft', shot: 'retail-promotions', h: b('عروض تعمل وحدها في الكاشير', 'Offers the till applies by itself'), p: b('اشترِ اثنين والثالث مجانًا، أو خصم على قسم، أو خصم عند مبلغ معيّن. وأمام كل عرض عدد مرات استخدامه وما كلّفك.', 'Buy two and get the third free, a discount on a category, or money off above an amount. Each offer shows how often it was used and what it cost you.') },
+      { k: 'shot', flip: true, shot: 'retail-gifts', h: b('كروت الهدايا برصيد واضح', 'Gift cards with a clear balance'), p: b('كل كرت بقيمته ورصيده وحالته، ومجموع ما لم يُصرف بعد.', 'Each card with its value, balance and status, and the total not spent yet.') },
       { k: 'rows', h: b('التواصل مع العملاء باحترام', 'Contacting customers with respect'), items: [
         { t: b('موافقة أولًا', 'Consent first'), d: b('الرسائل التسويقية لمن وافق عليها فقط، والموافقة محفوظة في ملف العميل.', 'Marketing messages go only to customers who agreed, and the consent is kept in their file.') },
         { t: b('رسائل في وقتها', 'Messages at the right time'), d: b('تذكير بالموعد، وإيصال، ورسالة لمن طال غيابه، من رقم واتساب نشاطك.', 'An appointment reminder, a receipt, a note after a long absence, sent from your business WhatsApp number.') },
@@ -122,7 +128,7 @@ export const PRODUCTS: Record<string, SitePage> = {
     cta: { h: b('صمّم برنامجك معنا', 'Design your programme with us'), p: b('أخبرنا بمتوسط فاتورتك وكم مرة يعود العميل، ونجرّب القواعد أمامك.', 'Tell us your average invoice and how often customers return, and we try the rules out with you.') },
   },
   'products/analytics': {
-    name: b('KUW1 Analytics', 'KUW1 Analytics'), teaser: b('مبيعات وأفرع وموظفون وأوقات ذروة', 'Sales, branches, staff and peak hours'), parent: 'products', product: 'analytics', shot: 'salon-reports',
+    name: b('KUW1 Analytics', 'KUW1 Analytics'), teaser: b('مبيعات وأفرع وموظفون وأوقات ذروة', 'Sales, branches, staff and peak hours'), parent: 'products', product: 'analytics', shot: 'retail-reports',
     title: b('نظام إدارة المبيعات والتقارير في الكويت | KUW1', 'Sales Analytics and Reports Kuwait | KUW1 Analytics'),
     desc: b('تقارير مبيعات من الفواتير نفسها: مقارنة الفروع والموظفين لأي فترة، وأوقات الذروة، والأكثر مبيعًا، وطرق الدفع، مع تصدير إلى إكسل.', 'Sales reports straight from your invoices: compare branches, staff and periods, find peak hours and best sellers, split by payment method, and export to CSV.'),
     h1: b('قرارك التالي موجود في فواتير هذا الأسبوع', 'Your next decision is in this week’s invoices'),
@@ -134,7 +140,8 @@ export const PRODUCTS: Record<string, SitePage> = {
         [b('ما الذي يشتريه الناس فعلًا؟', 'What do people really buy?'), b('الأكثر مبيعًا من الخدمات والمنتجات، بالعدد وبالقيمة.', 'Best-selling services and products, by count and by value.')],
         [b('كم وصلني نقدًا وكم كي نت؟', 'How much came in cash, how much by KNET?'), b('المبيعات حسب طريقة الدفع.', 'Sales by payment method.')],
         [b('من صنع هذه المبيعات؟', 'Who made those sales?'), b('مبيعات كل موظف، ومعها عمولته.', 'Sales per staff member, with their commission.')]] },
-      { k: 'shot', tone: 'soft', shot: 'salon-company', h: b('الشركة كلها في شاشة', 'The whole company on one screen'), p: b('مبيعات اليوم والشهر لكل الفروع معًا، ثم تفاصيل كل فرع. الأرقام من الفواتير نفسها، فلا يوجد إدخال ثانٍ يختلف عنها.', 'Today’s and this month’s sales for every branch together, then each one in detail. The figures come from the invoices themselves, so there is no second entry to disagree with them.') },
+      { k: 'shot', tone: 'soft', shot: 'retail-company', h: b('الشركة كلها في شاشة', 'The whole company on one screen'), p: b('مبيعات اليوم والشهر لكل الفروع معًا، ثم تفاصيل كل فرع. الأرقام من الفواتير نفسها، فلا يوجد إدخال ثانٍ يختلف عنها.', 'Today’s and this month’s sales for every branch together, then each one in detail. The figures come from the invoices themselves, so there is no second entry to disagree with them.') },
+      { k: 'shot', flip: true, shot: 'retail-insights', h: b('تنبيهات بما يستحق انتباهك', 'Alerts on what deserves your attention'), p: b('بضاعة قد تنتهي قبل بيعها، وأخرى راكدة، وأصناف تُشترى معًا. محسوبة من سجلاتك أنت، ولا تُرسل إلى أي جهة.', 'Goods that may expire unsold, slow movers, and items bought together. Worked out from your own records and sent nowhere.') },
       { k: 'rows', h: b('أرقام يمكن الوثوق بها', 'Figures you can rely on'), items: [
         { t: b('المرتجع محسوب', 'Returns are counted'), d: b('الصافي بعد المرتجعات والخصومات، لا إجمالي مضلل.', 'Net of returns and discounts, not a flattering gross.') },
         { t: b('كل شخص يرى ما يخصه', 'Everyone sees their share'), d: b('مدير الفرع يرى فرعه، والمالك يرى الجميع.', 'A branch manager sees their branch; the owner sees them all.') },

@@ -237,7 +237,7 @@ function Home({ lang }: P) {
       <div className="tabs" data-tabs><div className="tablist" role="tablist" aria-label={H.tabs.h[lang]}>{H.tabs.items.map((x, i) => <button type="button" key={x.to} role="tab" id={`t${i}`} aria-controls={`p${i}`} aria-selected={i === 0} tabIndex={i ? -1 : 0}>{x.t[lang]}</button>)}</div>
         {H.tabs.items.map((x, i) => <div key={x.to} className="tabpanel" role="tabpanel" id={`p${i}`} aria-labelledby={`t${i}`}><div><h3>{card(x.to).name[lang]}</h3><p>{x.d[lang]}</p><a className="more" href={pathOf(lang, x.to)}>{UI.learn[lang]} {card(x.to).name[lang]}</a></div><Figure shot={x.shot} lang={lang} sizes="(min-width: 1100px) 860px, 94vw" /></div>)}</div></Sec>
     <Sec tone="soft"><Head h={H.benefits.h} lang={lang} /><Items items={H.benefits.items} lang={lang} cls="facts n6" /></Sec>
-    <Sec><Body x={{ k: 'shot', h: H.branches.h, p: H.branches.p, points: H.branches.points, shot: 'salon-reports', link: [b('إدارة الفروع في KUW1', 'Branch management in KUW1'), 'solutions/multi-branch'] }} lang={lang} /></Sec>
+    <Sec><Body x={{ k: 'shot', h: H.branches.h, p: H.branches.p, points: H.branches.points, shot: 'retail-company', link: [b('إدارة الفروع في KUW1', 'Branch management in KUW1'), 'solutions/multi-branch'] }} lang={lang} /></Sec>
     <Sec tone="soft"><div className="split"><div><Head h={H.hardware.h} p={H.hardware.p} lang={lang} /><a className="more" href={pathOf(lang, 'hardware')}>{b('تفاصيل الأجهزة', 'Hardware details')[lang]}</a></div><Items items={H.hardware.items} lang={lang} cls="rows tight" /></div></Sec>
     <Sec cls="owner"><div className="media mob"><div><Head h={H.owner.h} p={H.owner.p} lang={lang} /><a className="more" href={pathOf(lang, 'products/business')}>{UI.learn[lang]} KUW1 Business</a></div><div className="phones"><div className="frame"><Img shot="mobile-company" lang={lang} /></div><div className="frame"><Img shot="mobile-reports" lang={lang} /></div></div></div></Sec>
     <Sec tone="soft"><div className="split"><div><Head h={H.security.h} lang={lang} /><a className="more" href={pathOf(lang, 'security')}>{b('كل ضوابط الأمان، وما ينقصنا', 'All controls, and what is missing')[lang]}</a></div><Items items={H.security.items} lang={lang} cls="rows" /></div></Sec>
@@ -268,12 +268,14 @@ function OldBlock({ s }: { s: Section }) {
     {s.cards && <dl className={`facts n${s.cards.length}`}>{s.cards.map((c) => <div key={c.t}><dt>{c.t}</dt><dd>{c.d}</dd></div>)}</dl>}</>
 }
 const SALON_INDUSTRY: Record<string, string> = { retail: 'retail', men: 'salon_men', women: 'salon_women', kids: 'salon_kids' }
+const SHOP_SHOTS: Partial<Record<Slug, Shot>> = { 'clothing-store-pos': 'retail-variants', 'electronics-store-pos': 'retail-warranty' }
 function Salon({ slug, page, lang }: { slug: Slug; page: Page } & P) {
   const faq = page.faq.map(([q, a]): [L, L] => [{ ar: q, en: q }, { ar: a, en: a }]), href = demoPath(lang, { industry: SALON_INDUSTRY[page.biz] })
   return <>
     <section className="hero dark stage" style={light(STAGE[slug])}><div className="wrap"><Crumbs path={slug} name={page.name} parent="solutions" lang={lang} />
       <div className="duo"><div className="lead"><h1>{page.h1}</h1><p>{page.sub}</p><div className="cta"><a className="btn primary lg" href={href} data-track="click_book_demo">{UI.bookFree[lang]}</a><a className="btn line lg" href={pathOf(lang, 'pricing')}>{UI.seePrices[lang]}</a></div><p className="fine">{say(UI.from[lang])}</p></div><Scene path={slug} lang={lang}><Mock {...page.mock} lang={lang} /></Scene></div></div></section>
     {page.sections.map((s, i) => <Sec key={s.h} tone={i % 2 ? 'soft' : undefined}><OldBlock s={s} /></Sec>)}
+    {SHOP_SHOTS[slug] && <Sec tone={page.sections.length % 2 ? 'soft' : undefined}><Figure shot={SHOP_SHOTS[slug]!} lang={lang} sizes="(min-width: 1100px) 1040px, 94vw" /></Sec>}
     {slug === 'salon-booking' && <Sec tone="soft" id="calc"><div className="head"><h2>{calcText(lang).title}</h2><p>{calcText(lang).sub}</p></div><Calc lang={lang} /></Sec>}
     <Sec cls="qa"><div className="split"><Head h={UI.faq} lang={lang} /><Faq items={faq} lang={lang} /></div></Sec>
     <Sec tone="soft"><div className="split"><Head h={UI.related} lang={lang} /><Links to={page.biz === 'retail' ? ['solutions/retail', ...SHOPS.filter((s) => s !== slug), 'solutions/supermarkets', 'products/pos', 'products/inventory'] : ['solutions/salons', ...SALON_SLUGS.filter((s) => s !== slug)]} lang={lang} /></div></Sec>

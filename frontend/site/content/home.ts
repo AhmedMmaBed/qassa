@@ -19,11 +19,11 @@ export const HOME = {
     note: b('مثال للتوضيح. لم يُدخل أحد أي رقم مرة ثانية.', 'An illustration. Nobody entered any figure twice.'),
   },
   tabs: { h: b('شاهد الشاشات نفسها', 'See the screens themselves'), items: [
-    { t: b('نقاط البيع', 'Point of Sale'), shot: 'salon-pos', to: 'products/pos', d: b('بيع بلمسات قليلة، ودفع مقسّم، ومرتجع مرتبط بفاتورته، وإيصال بالعربية والإنجليزية.', 'Sell in a few taps, split the payment, return against the original invoice and print in Arabic and English.') },
-    { t: b('المخزون', 'Inventory'), shot: 'salon-inventory', to: 'products/inventory', d: b('كمية كل صنف وتكلفته في كل فرع، وسجل بكل حركة.', 'What each branch holds and what it cost, with a log of every movement.') },
-    { t: b('المحاسبة', 'Accounting'), shot: 'salon-trial', to: 'products/accounting', d: b('ميزان مراجعة يتكوّن من العمليات نفسها، لا من ملف آخر الشهر.', 'A trial balance built from the transactions themselves, not a month-end file.') },
-    { t: b('الولاء', 'Loyalty'), shot: 'salon-loyalty', to: 'products/loyalty', d: b('نقاط ومستويات وباقات يراها الكاشير برقم هاتف العميل.', 'Points, tiers and packages the cashier sees from a phone number.') },
-    { t: b('تحليلات الأعمال', 'Business Analytics'), shot: 'salon-reports', to: 'products/analytics', d: b('الأكثر مبيعًا، وساعات الذروة، وأداء كل موظف، لأي فترة تختارها.', 'Best sellers, peak hours and each person’s results, for any dates you pick.') }] as { t: L; d: L; shot: Shot; to: string }[] },
+    { t: b('نقاط البيع', 'Point of Sale'), shot: 'retail-pos', to: 'products/pos', d: b('بيع بلمسات قليلة، ودفع مقسّم، ومرتجع مرتبط بفاتورته، وإيصال بالعربية والإنجليزية.', 'Sell in a few taps, split the payment, return against the original invoice and print in Arabic and English.') },
+    { t: b('المخزون', 'Inventory'), shot: 'retail-stock', to: 'products/inventory', d: b('كمية كل صنف وتكلفته في كل فرع، وسجل بكل حركة.', 'What each branch holds and what it cost, with a log of every movement.') },
+    { t: b('المحاسبة', 'Accounting'), shot: 'retail-trial', to: 'products/accounting', d: b('ميزان مراجعة يتكوّن من العمليات نفسها، لا من ملف آخر الشهر.', 'A trial balance built from the transactions themselves, not a month-end file.') },
+    { t: b('الولاء', 'Loyalty'), shot: 'retail-loyalty', to: 'products/loyalty', d: b('نقاط ومستويات وباقات يراها الكاشير برقم هاتف العميل.', 'Points, tiers and packages the cashier sees from a phone number.') },
+    { t: b('تحليلات الأعمال', 'Business Analytics'), shot: 'retail-reports', to: 'products/analytics', d: b('الأكثر مبيعًا، وساعات الذروة، وأداء كل موظف، لأي فترة تختارها.', 'Best sellers, peak hours and each person’s results, for any dates you pick.') }] as { t: L; d: L; shot: Shot; to: string }[] },
   benefits: { h: b('ما الذي يتغير في يومك', 'What changes in your day'), items: [
     { t: b('عمل يدوي أقل', 'Less manual work'), d: b('الفاتورة تُكتب مرة واحدة، والعمولة والقيد والمخزون يتبعونها.', 'The invoice is entered once. Commission, entries and stock follow it.') },
     { t: b('إدارة من مكان واحد', 'One place to manage'), d: b('الأسعار والعروض والموظفون لكل الفروع من شاشة واحدة.', 'Prices, offers and staff for every branch from one screen.') },

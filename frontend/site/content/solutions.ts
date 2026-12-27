@@ -16,12 +16,13 @@ export const SOLUTIONS: Record<string, SitePage> = {
         [b('جهاز رجع للصيانة، ولا أحد يعرف متى بيع.', 'A device comes back for repair, and nobody knows when it was sold.'), b('ابحث بالرقم التسلسلي أو IMEI فتظهر الفاتورة ومدة الضمان.', 'Search by serial number or IMEI to find the invoice and the warranty period.')],
         [b('العميل يريد الاستبدال لا الاسترداد.', 'The customer wants an exchange, not a refund.'), b('استبدال في عملية واحدة، يدفع أو يسترد الفرق فقط.', 'An exchange in one step, paying or receiving only the difference.')],
         [b('تخفيضات نهاية الموسم على نصف الأصناف.', 'End-of-season prices on half the items.'), b('عروض بتاريخ بداية ونهاية تُطبَّق وحدها عند المسح.', 'Promotions with start and end dates that apply by themselves at the scan.')]] },
-      { k: 'shot', tone: 'soft', shot: 'retail-products', h: b('كتالوج يفهم المقاسات', 'A catalogue that understands sizes'), p: b('منتج واحد بكل مقاساته وألوانه، ولكل منها باركود وسعر ورصيد.', 'One product with all its sizes and colours, each with its own barcode, price and balance.') },
+      { k: 'shot', tone: 'soft', shot: 'retail-variants', h: b('كتالوج يفهم المقاسات', 'A catalogue that understands sizes'), p: b('منتج واحد بكل مقاساته وألوانه، ولكل منها باركود وسعر ورصيد.', 'One product with all its sizes and colours, each with its own barcode, price and balance.') },
       { k: 'steps', h: b('رحلة قطعة واحدة', 'The journey of one piece'), items: [
         [b('تصل من المورد', 'It arrives'), b('تُستلم على أمر الشراء ويُطبع ملصق الباركود.', 'Received against its purchase order, with a barcode label printed.')],
         [b('توزَّع على الفروع', 'It moves'), b('تحويل من المستودع يؤكده الفرع عند الاستلام.', 'Transferred from the warehouse and confirmed by the branch on arrival.')],
         [b('تُباع', 'It sells'), b('مسحة، دفع، إيصال. والرصيد ينقص في لحظته.', 'A scan, a payment, a receipt. The balance drops at once.')],
         [b('تدخل التقرير', 'It is counted'), b('هامش الصنف، وسرعة بيعه، وهل يستحق إعادة الطلب.', 'Its margin, how fast it sells and whether to order it again.')]] },
+      { k: 'shot', tone: 'soft', flip: true, shot: 'retail-serials', h: b('كل جهاز برقمه وضمانه', 'Every device with its number and warranty'), p: b('امسح الرقم التسلسلي عند البيع، وتعرف لاحقًا متى بيع وإلى متى يسري ضمانه.', 'Scan the serial number at the sale, and later see when it was sold and how long its warranty runs.') },
       { k: 'grid', h: b('أسباب ليعود الزبون', 'Reasons to come back'), items: [
         { t: b('عروض تعمل وحدها', 'Offers that apply themselves'), d: b('اشترِ اثنين والثالث مجانًا، أو ثلاث قطع بسعر واحد، أو خصم في ساعات محددة.', 'Buy two and get the third free, any three for one price, or a discount at certain hours.') },
         { t: b('كروت هدايا', 'Gift cards'), d: b('تُباع من الكاشير وتُستخدم على أكثر من مرة، ويظهر الرصيد المتبقي.', 'Sold at the till, spent over several visits, with the remaining balance shown.') },
@@ -36,7 +37,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
     cta: { h: b('جرّبه على بضاعتك', 'Try it on your own goods'), p: b('أرسل لنا عيّنة من قائمة أصنافك، ونعرض عليك النظام وهي داخله.', 'Send us a sample of your item list, and we will show you the system with it inside.') },
   },
   'solutions/supermarkets': {
-    name: b('البقالات والسوبرماركت', 'Groceries and supermarkets'), teaser: b('بقالات وأسواق مركزية وجمعيات', 'Mini markets, supermarkets and co-ops'), parent: 'solutions', industry: 'supermarket', shot: 'retail-stock', soon: 'retail', soonText: retailNow,
+    name: b('البقالات والسوبرماركت', 'Groceries and supermarkets'), teaser: b('بقالات وأسواق مركزية وجمعيات', 'Mini markets, supermarkets and co-ops'), parent: 'solutions', industry: 'supermarket', shot: 'retail-products', soon: 'retail', soonText: retailNow,
     title: b('نظام كاشير سوبر ماركت وبقالة في الكويت | KUW1', 'Supermarket POS Kuwait | KUW1'),
     desc: b('نظام كاشير سوبر ماركت وبقالة في الكويت: مسح سريع، وأصناف بالوزن، وتواريخ صلاحية بالدفعة ومنع بيع المنتهي، وكرتون وحبة، وأوامر شراء للموردين.', 'Supermarket and grocery POS for Kuwait: fast scanning, items by weight, expiry dates by batch with expired goods blocked, carton and piece units, and purchase orders.'),
     h1: b('طابور أقصر، وصلاحية تحت السيطرة', 'Shorter queues, expiry dates under control'),
@@ -53,6 +54,8 @@ export const SOLUTIONS: Record<string, SitePage> = {
         [b('تُباع بالترتيب', 'Sold in order'), b('يخصم البيع من التشغيلة الأقرب انتهاءً.', 'Sales come off the batch that expires first.')],
         [b('تُنبّهك', 'Flagged'), b('ما قارب على الانتهاء في قائمة، لتخفّضه أو ترجعه.', 'What is close to expiring is listed, to discount or send back.')],
         [b('تتوقف', 'Blocked'), b('التشغيلة المنتهية يرفضها الكاشير.', 'The till refuses an expired batch.')]] },
+      { k: 'shot', flip: true, shot: 'retail-expiry', h: b('الصلاحية أمامك قبل أن تصبح خسارة', 'See expiry before it becomes a loss'), p: b('كل تشغيلة بتاريخها وكميتها وموردها، وما اقترب انتهاؤه في أعلى القائمة.', 'Every batch with its date, quantity and supplier, the soonest to expire at the top.') },
+      { k: 'shot', tone: 'soft', shot: 'retail-promotions', h: b('عروض تعمل وحدها في الكاشير', 'Offers the till applies by itself'), p: b('اشترِ اثنين والثالث مجانًا، أو خصم على قسم، أو خصم عند مبلغ معيّن. وأمام كل عرض عدد مرات استخدامه وما كلّفك.', 'Buy two and get the third free, a discount on a category, or money off above an amount. Each offer shows how often it was used and what it cost you.') },
       { k: 'steps', tone: 'soft', h: b('يوم التوريد', 'Delivery day'), items: [
         [b('أمر الشراء', 'Purchase order'), b('جاهز من النواقص، ويرسل إلى المورد.', 'Prepared from what is running low and sent to the supplier.')],
         [b('الاستلام', 'Receiving'), b('الكمية والتاريخ والسعر، صنفًا صنفًا.', 'Quantity, date and price, item by item.')],
@@ -88,7 +91,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
     cta: { h: b('احكِ لنا كيف يعمل مطعمك', 'Tell us how your place works'), p: b('نقرأ كل رد، ونتواصل معك إذا بدأنا البناء.', 'We read every reply and will be in touch if we start building.') },
   },
   'solutions/multi-branch': {
-    name: b('الشركات متعددة الفروع', 'Multi-branch businesses'), teaser: b('إدارة مركزية وصلاحيات لكل فرع', 'Central management, permissions per branch'), parent: 'solutions', industry: 'multi_branch', shot: 'salon-company',
+    name: b('الشركات متعددة الفروع', 'Multi-branch businesses'), teaser: b('إدارة مركزية وصلاحيات لكل فرع', 'Central management, permissions per branch'), parent: 'solutions', industry: 'multi_branch', shot: 'retail-company',
     title: b('برنامج إدارة الفروع في الكويت | KUW1', 'Multi-Branch Management Software Kuwait | KUW1'),
     desc: b('برنامج إدارة فروع متاح اليوم للصالونات: أسعار وعروض مركزية، ومخزون وصندوق لكل فرع، ومقارنة يومية بين الفروع، وصلاحيات حسب الفرع.', 'Branch management available today for salons: central prices and offers, a drawer and stock per branch, daily branch comparison and permissions by branch.'),
     h1: b('الفرع الخامس بوضوح الفرع الأول', 'Run the fifth branch as clearly as the first'),
@@ -105,6 +108,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
         [b('لاحظ المختلف', 'Notice what is off'), b('فرع لم يفتح صندوقه، أو مبيعاته أقل من المعتاد.', 'A branch that has not opened its drawer, or is selling less than usual.')],
         [b('ادخل إلى الفرع', 'Step into the branch'), b('من القائمة نفسها تنتقل إلى شاشاته بصفتك المالك.', 'Use the same menu to move into its screens as the owner.')],
         [b('اتخذ الإجراء', 'Act'), b('اعتمد فرقًا، أو عدّل سعرًا، أو انقل موظفًا.', 'Approve a difference, change a price or move a staff member.')]] },
+      { k: 'shot', tone: 'soft', shot: 'retail-transfers', h: b('البضاعة في الطريق لها حالة', 'Goods on the move have a status'), p: b('طلب، ثم موافقة، ثم إرسال، ثم استلام. تعرف أين كل تحويل ومن ينتظر ماذا.', 'Requested, approved, sent, received. You know where each transfer is and who is waiting for what.') },
       { k: 'rows', h: b('للسلاسل الأكبر', 'For larger chains'), items: [
         { t: b('مستودع مركزي وتحويلات', 'Central warehouse and transfers'), d: b('توزيع البضاعة على الفروع مع تأكيد الاستلام.', 'Distribute goods to branches with confirmed delivery.'), needs: 'retail' },
         { t: b('أسعار حسب قائمة الفرع', 'Price lists by branch'), d: b('قائمة أسعار لفرع أو لفئة عملاء أو لفترة محددة.', 'A price list for one branch, one customer group or a set period.'), needs: 'retail' },
@@ -117,7 +121,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
     cta: { h: b('اعرض علينا خريطة فروعك', 'Show us your branches'), p: b('نبني معك هيكل الفروع والصلاحيات في العرض، على بيانات تجريبية.', 'In the demo we set up your branches and permissions with you, on sample data.') },
   },
   'solutions/wholesale': {
-    name: b('الجملة والتوزيع', 'Wholesale and distribution'), teaser: b('تجار جملة وموزعون وموردون', 'Wholesalers, distributors and suppliers'), parent: 'solutions', industry: 'wholesale', shot: 'retail-rreports', soon: 'retail', soonText: retailNow,
+    name: b('الجملة والتوزيع', 'Wholesale and distribution'), teaser: b('تجار جملة وموزعون وموردون', 'Wholesalers, distributors and suppliers'), parent: 'solutions', industry: 'wholesale', shot: 'retail-purchasing', soon: 'retail', soonText: retailNow,
     title: b('برنامج إدارة الجملة والتوزيع في الكويت | KUW1', 'Wholesale and Distribution Software Kuwait | KUW1'),
     desc: b('برنامج لتجار الجملة والموزعين في الكويت: قوائم أسعار لكل فئة عملاء، وحد ائتمان، وعروض أسعار تتحول إلى فواتير، ومستودعات وتكلفة وصول.', 'Software for wholesalers and distributors in Kuwait: customer price lists, credit limits, quotations that become invoices, warehouses and landed cost.'),
     h1: b('لكل عميل سعره، ولكل عميل حدّه', 'Every customer has a price, and a limit'),
@@ -133,6 +137,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
         { t: b('مستودعات', 'Warehouses'), d: b('رصيد كل موقع، وتحويلات بينها، ومعرفة المحجوز والمتاح.', 'A balance per location, transfers between them, and what is reserved against what is free.') },
         { t: b('تكلفة الوصول', 'Landed cost'), d: b('الشحن والجمارك توزَّع على الأصناف، فيظهر الربح الحقيقي.', 'Freight and customs spread over the items, so the profit is real.') },
         { t: b('مرتجع المورد', 'Returns to suppliers'), d: b('أرجع التالف أو الزائد، فينقص المخزون وحساب المورد معًا.', 'Send back damaged or extra goods, and both the stock and the supplier’s balance go down.') }] },
+      { k: 'shot', shot: 'retail-rreports', h: b('تقارير البيع والمخزون والمشتريات', 'Reports on sales, stock and purchasing'), p: b('اختر الفترة والفرع والقسم، وقارن بفترة سابقة، وصدّر إلى إكسل.', 'Choose the period, branch and category, compare with an earlier period, and export to Excel.') },
       { k: 'pairs', h: b('أسئلة صاحب التوزيع', 'A distributor’s questions'), heads: [b('السؤال', 'The question'), b('الجواب في النظام', 'The answer in the system')], items: [
         [b('من تأخر في السداد؟', 'Who is late?'), b('أرصدة العملاء مرتبة حسب عمر الدين.', 'Customer balances by how old the debt is.')],
         [b('أي صنف يربح وأيها يشغل المستودع؟', 'Which items earn, and which just take up space?'), b('هامش كل صنف وسرعة دورانه.', 'Margin per item and how fast it moves.')],
@@ -157,6 +162,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
         [b('العمولات تُحسب بالآلة الحاسبة آخر الشهر', 'Commissions on a calculator at month end'), b('عمولة كل موظف محسوبة مع كل فاتورة', 'Each person’s commission worked out with every invoice')],
         [b('باقات العملاء على بطاقات ورقية', 'Packages on paper cards'), b('الجلسات المتبقية في ملف العميل', 'Remaining sessions in the customer’s file')],
         [b('لا أحد يعرف لماذا نقص الصندوق', 'Nobody knows why the drawer is short'), b('عدّ بالفئات وفرق يعتمده شخص آخر', 'A count by denomination, and a difference someone else approves')]] },
+      { k: 'shot', tone: 'soft', shot: 'salon-pos', h: b('كاشير يعرف الخدمة ومن قدّمها', 'A till that knows the service and who gave it'), p: b('الخدمات أمام الكاشير، ولكل خدمة موظفها، والفاتورة تُحسب له عمولته.', 'Services in front of the cashier, each with its staff member, and the invoice works out their commission.') },
       { k: 'shot', shot: 'salon-commissions', flip: true, h: b('لكل موظف حسابه', 'Everyone’s account in the open'), p: b('المستحق والمدفوع والمتبقي لكل موظف، والبقشيش في رصيد منفصل.', 'Earned, paid and still owed for each person, with tips kept in a balance of their own.'), link: [b('كيف تُحسب العمولات', 'How commissions work'), 'salon-commissions'] },
       { k: 'links', tone: 'soft', h: b('اقرأ أيضًا', 'Read next'), to: ['salon-booking', 'salon-commissions', 'products/loyalty'] }],
     faq: [
