@@ -2,6 +2,18 @@ from celery import shared_task
 
 
 @shared_task
+def scan_alerts():
+    from apps.notifications.alerts import scan
+    return scan()
+
+
+@shared_task
+def daily_alerts():
+    from apps.notifications.alerts import daily
+    return daily()
+
+
+@shared_task
 def queue_reminders():
     from apps.notifications.auto import queue_reminders as run
     return run()

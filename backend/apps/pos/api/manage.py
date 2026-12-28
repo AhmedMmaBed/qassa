@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 
@@ -11,10 +12,11 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.features.services import resolve
 from apps.inventory.api.stock import my_places
-from apps.inventory.models import BatchLevel, Product, PurchaseOrder, PurchaseRequest, StockCount, StockLevel, StockTransfer, Warehouse
+from apps.inventory.models import BatchLevel, PurchaseOrder, PurchaseRequest, StockCount, StockTransfer
 from apps.pos.api.report_views import _scope
 from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine
 from apps.pos.services import reports, sales
+from apps.pos.services.stock_levels import low_stock
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import Branch
 
@@ -22,8 +24,8 @@ ZERO = Decimal("0.000")
 _s = reports._s
 
 
-def net_by_branch(day: date, branch_ids) -> dict[int, dict]:
-    """Net sales and invoices of one business day per branch, the way the sales report counts them (a gift card sold is not a sale)."""
+def net_by_branch(d_from: date, d_to: date, branch_ids) -> dict[int, dict]:
+    """Net sales and invoices of these business days per branch, the way the sales report counts them (a gift card sold is not a sale)."""
     out = {}
 
     def add(rows, sign):
@@ -32,48 +34,50 @@ def net_by_branch(day: date, branch_ids) -> dict[int, dict]:
 
     def mine(qs, field):
         return qs if branch_ids is None else qs.filter(**{f"{field}__in": branch_ids})
-    inv = mine(Invoice.objects.filter(business_date=day), "branch_id")
+    inv = mine(Invoice.objects.filter(business_date__range=(d_from, d_to)), "branch_id")
     for b, total, n in inv.values_list("branch_id").annotate(t=Sum("total"), n=Count("id")):
         out[b] = {"net": total or ZERO, "invoices": n}
-    add(mine(CreditNote.objects.filter(business_date=day), "invoice__branch_id").values_list("invoice__branch_id").annotate(t=Sum("total")), -1)
-    add(mine(InvoiceLine.objects.filter(kind="giftcard", invoice__business_date=day), "invoice__branch_id").values_list("invoice__branch_id").annotate(t=Sum("line_total")), -1)
-    add(mine(CreditNoteLine.objects.filter(invoice_line__kind="giftcard", credit_note__business_date=day), "invoice_line__invoice__branch_id")
+    add(mine(CreditNote.objects.filter(business_date__range=(d_from, d_to)), "invoice__branch_id").values_list("invoice__branch_id").annotate(t=Sum("total")), -1)
+    add(mine(InvoiceLine.objects.filter(kind="giftcard", invoice__business_date__range=(d_from, d_to)), "invoice__branch_id").values_list("invoice__branch_id").annotate(t=Sum("line_total")), -1)
+    add(mine(CreditNoteLine.objects.filter(invoice_line__kind="giftcard", credit_note__business_date__range=(d_from, d_to)), "invoice_line__invoice__branch_id")
         .values_list("invoice_line__invoice__branch_id").annotate(t=Sum("amount")), 1)
     return out
 
 
 def stock_alerts(request, branch_ids, usable) -> dict:
-    today, here = business_date(), Q() if branch_ids is None else Q(branch__in=branch_ids)
-    out = {}
+    today, out = business_date(), {}
     if "batches" in usable:
         at = Q() if branch_ids is None else Q(level__branch__in=branch_ids)
         left = BatchLevel.objects.filter(at, my_places(request, "level__warehouse"), qty__gt=0)
         out["expired"] = left.filter(batch__expires_on__lt=today).values("batch").distinct().count()
         out["near"] = left.filter(batch__expires_on__gte=today, batch__expires_on__lte=today + timedelta(days=30)).values("batch").distinct().count()
-    have = dict(StockLevel.objects.filter(here, Q(warehouse=None) | Q(warehouse__kind__in=Warehouse.GOOD)).values_list("product_id").annotate(s=Sum("qty")))
-    wanted = Product.objects.filter(is_active=True, reorder_level__isnull=False).exclude(type__in=Product.NOT_STOCKED).values_list("id", "reorder_level")
-    low = [have.get(pid, ZERO) for pid, lvl in wanted if have.get(pid, ZERO) <= lvl]
-    return {**out, "low": len(low), "out": sum(1 for q in low if q <= 0)}
+    return {**out, **low_stock(branch_ids)}
 
 
 class SummaryView(TenantAPIView):
-    """One business day: sales against the day before and the same weekday, per branch, how it was paid, open drawers, stock that needs
+    """One business day, or `days` of them ending with it: sales against the day before and the same weekday (a longer period: against the
+    one of the same length before it), per branch, how it was paid, open drawers, stock that needs
     attention, customers and debts."""
     required_feature = "management_app"
     required_permissions = {"GET": "pos.invoices.view"}
 
-    @extend_schema(parameters=[OpenApiParameter("date", str), OpenApiParameter("branch_id", int)], responses=dict)
+    @extend_schema(parameters=[OpenApiParameter("date", str), OpenApiParameter("days", int), OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
         try:
             day = date.fromisoformat(request.query_params.get("date") or business_date().isoformat())
         except ValueError:
             raise DomainError(code="bad_dates")
+        n = request.query_params.get("days", "1")
+        if not (n.isascii() and n.isdigit() and len(n) < 4 and 1 <= int(n) <= 92):
+            raise DomainError(code="bad_dates")
+        n = int(n)
+        first = day - timedelta(days=n - 1)
         scope, me, usable = _scope(request), request.membership, resolve.anywhere(request.tenant_id)
-        days = {"today": day, "before": day - timedelta(days=1), "week_ago": day - timedelta(days=7)}
-        nets = {k: net_by_branch(d, scope) for k, d in days.items()}
-        full = reports.sales(d_from=day, d_to=day, branch_ids=scope, show_cost=me.has_perm("report.view.cost_profit"))
+        shift = {"today": 0, "before": n, **({"week_ago": 7} if n == 1 else {})}
+        nets = {k: net_by_branch(first - timedelta(days=s), day - timedelta(days=s), scope) for k, s in shift.items()}
+        full = reports.sales(d_from=first, d_to=day, branch_ids=scope, show_cost=me.has_perm("report.view.cost_profit"))
         branches = Branch.objects.filter(is_active=True, **({} if scope is None else {"id__in": scope})).order_by("id")
-        out = {"date": day, "sales": full["stats"], "methods": full["methods"], "items": full["items"][:5], "hours": full["hours"],
+        out = {"date": day, "from": first, "days": n, "as_of": timezone.now(), "sales": full["stats"], "methods": full["methods"], "items": full["items"][:5], "hours": full["hours"],
                "compare": {k: _s(sum((r["net"] for r in v.values()), ZERO)) for k, v in nets.items()},
                "branches": [{"id": b.id, "name_ar": b.name_ar, "name_en": b.name_en, "invoices": nets["today"].get(b.id, {}).get("invoices", 0),
                              **{k: _s(v.get(b.id, {}).get("net")) for k, v in nets.items()}} for b in branches]}
@@ -87,8 +91,8 @@ class SummaryView(TenantAPIView):
             out["stock"] = stock_alerts(request, scope, usable)
         if me.has_perm("customers.view"):
             from apps.customers.models import Customer
-            bought = Invoice.objects.filter(business_date=day, customer__isnull=False, **({} if scope is None else {"branch_id__in": scope}))
-            out["customers"] = {"bought": bought.values("customer").distinct().count(), "new": Customer.objects.filter(created_at__date=day).count(),
+            bought = Invoice.objects.filter(business_date__range=(first, day), customer__isnull=False, **({} if scope is None else {"branch_id__in": scope}))
+            out["customers"] = {"bought": bought.values("customer").distinct().count(), "new": Customer.objects.filter(created_at__date__range=(first, day)).count(),
                                 "total": Customer.objects.count()}
         if me.has_perm("report.view.cost_profit") and "purchasing" in usable:
             from apps.inventory.services import purchasing

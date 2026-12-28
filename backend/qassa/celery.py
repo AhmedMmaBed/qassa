@@ -11,6 +11,8 @@ from celery.schedules import crontab  # noqa: E402
 app.conf.beat_schedule = {
     "deliver-outbox": {"task": "apps.core.tasks.deliver_outbox", "schedule": 5.0},
     "booking-reminders": {"task": "apps.notifications.tasks.queue_reminders", "schedule": 900.0},
+    "alerts": {"task": "apps.notifications.tasks.scan_alerts", "schedule": 120.0},
+    "daily-alerts": {"task": "apps.notifications.tasks.daily_alerts", "schedule": crontab(hour=5, minute=20)},  # 08:20 Kuwait
     "winback": {"task": "apps.notifications.tasks.queue_winback", "schedule": crontab(hour=7, minute=40)},  # 10:40 Kuwait
     "installments": {"task": "apps.notifications.tasks.queue_installments", "schedule": crontab(hour=7, minute=25)},  # 10:25 Kuwait
     "rebook": {"task": "apps.notifications.tasks.queue_rebook", "schedule": crontab(hour=7, minute=10)},  # 10:10 Kuwait
