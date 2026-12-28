@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Qassa POS API
+  title: KUW1 API
   version: 0.1.0
   description: Multi-tenant salon POS & accounting API. Tenant-scoped endpoints require
     the X-Tenant header.
