@@ -53,7 +53,7 @@ export default function Devices() {
     act(d, async () => {
       if (d.kind === 'scale') { const w = await withDevice(d, 'test', () => weigh(d)); return t('hw.weightIs', { n: kilos(w.grams) }) }
       if (d.kind === 'label') return printLabels(d, [{ copies: 1, label: { name: 'منتج للتجربة · Test', price: '1.250 KWD', code: '6281007030014' } }], true)
-      return printRows(d, [{ k: 'c', t: 'Qassa', b: true }, { k: 'c', t: `${nameOf(branch, lang)} · ${d.name}` }, { k: 'hr' }, { k: 'r', l: 'حليب طازج 1 لتر', r: '0.500' }, { k: 'r', l: 'Fresh milk 1 L', r: '0.500' }, { k: 'hr' }, { k: 'r', l: t('pos.total'), r: '1.000', b: true }, { k: 'c', t: new Date().toLocaleString('en-GB'), s: true }], { test: true })
+      return printRows(d, [{ k: 'c', t: 'KUW1', b: true }, { k: 'c', t: `${nameOf(branch, lang)} · ${d.name}` }, { k: 'hr' }, { k: 'r', l: 'حليب طازج 1 لتر', r: '0.500' }, { k: 'r', l: 'Fresh milk 1 L', r: '0.500' }, { k: 'hr' }, { k: 'r', l: t('pos.total'), r: '1.000', b: true }, { k: 'c', t: new Date().toLocaleString('en-GB'), s: true }], { test: true })
     })
   }
   const regName = (id: number | null) => (id ? reg.all.find((r) => r.id === id)?.name ?? '—' : t('hw.wholeBranch'))

@@ -185,7 +185,7 @@ SPECTACULAR_SETTINGS = {
                             "SalePaymentInMethodEnum": [(m, m) for m in ("cash", "knet", "transfer", "custom", "store", "gift")],
                             "CustomerKindEnum": "apps.customers.models.Customer.Kind",
                             "LandedCostMethodEnum": "apps.inventory.models.LandedCost.Method", "LandedCostKindEnum": "apps.inventory.models.LandedCost.Kind"},
-    "TITLE": "Qassa POS API",
+    "TITLE": "KUW1 API",
     "VERSION": "0.1.0",
     "DESCRIPTION": "Multi-tenant salon POS & accounting API. Tenant-scoped endpoints require the X-Tenant header.",
 }
@@ -242,7 +242,7 @@ EMAIL_PORT = int(env("QASSA_SMTP_PORT", "587"))
 EMAIL_HOST_USER = env("QASSA_SMTP_USER", "")
 EMAIL_HOST_PASSWORD = env("QASSA_SMTP_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("QASSA_SMTP_TLS", True)
-DEFAULT_FROM_EMAIL = env("QASSA_MAIL_FROM", "Qassa POS <no-reply@qassa.app>")
+DEFAULT_FROM_EMAIL = env("QASSA_MAIL_FROM", "KUW1 <no-reply@qassa.app>")
 EMAIL_BACKEND = ("django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
                  else "django.core.mail.backends.locmem.EmailBackend")
 QASSA["EMAIL_CONFIGURED"] = bool(EMAIL_HOST)

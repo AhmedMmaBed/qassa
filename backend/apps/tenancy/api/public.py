@@ -67,7 +67,7 @@ class PublicManifestView(PublicView):
     @extend_schema(exclude=True)
     def get(self, request):
         if not request.domain_tenant_id:
-            name, color = "قصّة", BRAND["kids"]
+            name, color = "KUW1", BRAND["kids"]
         else:
             t = resolve(request)
             name, color = t.name, BRAND.get(t.default_business_type, BRAND["kids"])
