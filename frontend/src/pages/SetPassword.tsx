@@ -52,7 +52,7 @@ function JoinCompany({ token }: { token: string }) {
             : <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="notice info">{t('pw.joinWhy')}</div>
               {account && field('current', t('pw.current'), { type: 'password', autoComplete: 'current-password', required: true })}
-              {field('password', t('pw.new'), { type: 'password', autoComplete: 'new-password', minLength: 10, required: true })}
+              {field('password', t('pw.resetTitle'), { type: 'password', autoComplete: 'new-password', minLength: 10, required: true })}
               {field('again', t('pw.repeat'), { type: 'password', autoComplete: 'new-password', required: true })}
               {field('phone', t('pw.phone'), { inputMode: 'tel', placeholder: '5xxxxxxx' })}
               <small className="muted">{t('pw.phoneHelp')}</small>
