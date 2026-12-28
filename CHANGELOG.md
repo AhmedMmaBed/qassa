@@ -8,6 +8,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
 - Signing in, choosing a password and choosing a company have the same look for everyone; a salon's own colours come back once it is open.
 - The customer's screen beside the shops' till has it too, with the falcon to greet and to thank.
+- The platform's console has the look too: KUW1's logo on a night menu, blue instead of green, and a menu that can be read in dark mode.
 ### Changed — the name is KUW1
 - The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
 

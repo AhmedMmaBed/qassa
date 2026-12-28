@@ -97,10 +97,11 @@ function Shell({ biz, plat, title, sub, groups, children }: {
   const { company, branch, setCompany } = useBranch()
   const ownerInBranch = !!membership?.all_branches && !membership.support && !company && !!branch
   const role = membership ? (i18n.language === 'en' ? membership.role_name.en : membership.role_name.ar) : t('platform.staff')
+  const brand = plat ? <div className="plogo"><Kuw1Logo /><span>{sub}</span></div> : <Logo biz={biz} title={title} sub={sub} />   // KUW1's own console
   return (
     <div className="app">
       <aside className={`nav${plat ? ' plat' : ''}${open ? ' open' : ''}`}>
-        <Logo biz={biz} title={title} sub={sub} />
+        {brand}
         {!plat && <BranchSelect />}
         {groups.map(([g, items]) => {
           const vis = items.filter((x) => x.show)
@@ -118,7 +119,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
         </div>
       </aside>
       <div>
-        <div className="topbar"><Logo biz={biz} title={title} sub={sub} />
+        <div className={`topbar${plat ? ' plat' : ''}`}>{brand}
           <button className="btn sm" onClick={() => setOpen(!open)} aria-label={t('common.menu')}><Icon name="menu" /></button></div>
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
@@ -229,7 +230,7 @@ export default function App() {
 
   if (me.is_platform_staff && !membership?.support) {
     return (
-      <Shell biz="" plat title={t('app.name')} sub={t('platform.sub')} groups={[[t('platform.group'), [
+      <Shell biz="retail" plat title={t('app.name')} sub={t('platform.sub')} groups={[[t('platform.group'), [
         { path: '/platform/home', label: t('pc.home'), icon: 'home', show: true },
         { path: '/platform/tenants', label: t('platform.tenants'), icon: 'store', show: true },
         { path: '/platform/billing', label: t('pc.billing'), icon: 'receipt', show: true },
@@ -259,7 +260,7 @@ export default function App() {
   }
 
   if (me.is_platform_accountant && !membership?.support) {
-    return <Shell biz="" plat title={t('app.name')} sub={t('pbk.title')} groups={[[t('platform.group'), [{ path: '/platform/books', label: t('pbk.title'), icon: 'book', show: true }]]]}>
+    return <Shell biz="retail" plat title={t('app.name')} sub={t('pbk.title')} groups={[[t('platform.group'), [{ path: '/platform/books', label: t('pbk.title'), icon: 'book', show: true }]]]}>
       <Routes><Route path="/platform/books" element={<PlatformBooks />} /><Route path="*" element={<Navigate to="/platform/books" replace />} /></Routes></Shell>
   }
 
