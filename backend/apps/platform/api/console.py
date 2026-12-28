@@ -20,8 +20,9 @@ from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
+from apps.platform.services.leads import save_lead
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
-from apps.tenancy.models import Branch, Tenant
+from apps.tenancy.models import Branch, Membership, Tenant
 
 ZERO = Decimal("0.000")
 SUPPORT_MINUTES = 60
@@ -261,7 +262,7 @@ def _notify_owner(ticket, body):
     owner = User.objects.filter(memberships__tenant=ticket.tenant, memberships__role__key="owner").exclude(phone="").first()
     if owner and whatsapp.platform_available():
         try:
-            whatsapp.send_platform_text(owner.phone, f"قصّة POS — ردّ على التذكرة #{ticket.id} ({ticket.subject}):\n\n{body[:900]}")
+            whatsapp.send_platform_text(owner.phone, f"KUW1 — ردّ على التذكرة #{ticket.id} ({ticket.subject}):\n\n{body[:900]}")
         except Exception:  # noqa: BLE001 — the reply is saved either way; delivery failure is not hidden from the ticket
             pass
 
@@ -310,13 +311,16 @@ class MyInvoicesView(TenantAPIView):
 
 
 # ---------- leads (public 'contact us') ----------
+LEAD_SOURCE = ("source_page", "source_referrer", "source_campaign", "source_landing")
+
+
 class LeadIn(serializers.ModelSerializer):
     website = serializers.CharField(required=False, allow_blank=True, write_only=True)  # honeypot: humans leave it empty
 
     class Meta:
         model = Lead
         fields = ["salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city", "message", "website",
-                  "source_page", "source_referrer", "source_campaign"]
+                  "industry", "product", "current_system", "contact_method", "language", *LEAD_SOURCE]
 
 
 class PublicLeadView(APIView):
@@ -329,17 +333,23 @@ class PublicLeadView(APIView):
     def post(self, request):
         from apps.customers.services.phone import normalize_phone as normalize
         data = {k: request.data.get(k) for k in request.data}
-        for f in ("source_page", "source_referrer", "source_campaign"):   # extra details never cost us a request
+        for f in (*LEAD_SOURCE, "current_system"):   # extra details never cost us a request
             data[f] = str(data.get(f) or "").replace("\0", "")[:Lead._meta.get_field(f).max_length]
+        for f, known in (("industry", Lead.INDUSTRIES), ("product", Lead.PRODUCTS), ("contact_method", Lead.ContactMethod.values), ("language", ("ar", "en"))):
+            data[f] = data.get(f) if data.get(f) in known else ""
         s = LeadIn(data=data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         if v.pop("website", ""):
             return Response({"ok": True}, status=status.HTTP_201_CREATED)   # silently drop bots
         v["phone"] = normalize(v["phone"])
+        if v["industry"].startswith("salon_"):
+            v["business_type"] = v["industry"].removeprefix("salon_")
+        if v["industry"] in ("retail", "supermarket", "wholesale"):
+            v["business_type"] = "retail"
         if v.get("business_type") not in ("kids", "men", "women", "retail"):
             v["business_type"] = "kids"
-        Lead.objects.create(ip=request.META.get("REMOTE_ADDR"), **v)
+        save_lead(v, request.META.get("REMOTE_ADDR"))
         return Response({"ok": True}, status=status.HTTP_201_CREATED)
 
 
@@ -347,7 +357,7 @@ class LeadOut(serializers.ModelSerializer):
     class Meta:
         model = Lead
         fields = ["id", "salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city",
-                  "message", "source_page", "source_referrer", "source_campaign", "status", "notes", "created_at"]
+                  "message", "industry", "product", "current_system", "contact_method", "language", *LEAD_SOURCE, "status", "notes", "created_at"]
         read_only_fields = [f for f in fields if f not in ("status", "notes")]
 
 
@@ -394,11 +404,7 @@ class SupportAccessView(APIView):
         tenant = get_object_or_404(Tenant.objects.all(), pk=pk)
         s = SupportIn(data=request.data)
         s.is_valid(raise_exception=True)
-        SupportAccess.objects.filter(staff=request.user, ended_at__isnull=True).update(ended_at=timezone.now())
-        acc = SupportAccess.objects.create(staff=request.user, tenant=tenant, reason=s.validated_data["reason"],
-                                           expires_at=timezone.now() + datetime.timedelta(minutes=SUPPORT_MINUTES))
-        audit("platform.support_access_started", tenant_id=tenant.id, actor=request.user, obj=tenant,
-              reason=acc.reason, acting_as_support=True, data={"expires_at": acc.expires_at.isoformat()})
+        acc = start_access(request.user, tenant, s.validated_data["reason"], SupportAccess.Kind.VIEW, SUPPORT_MINUTES)
         return Response({"tenant_id": tenant.id, "expires_at": acc.expires_at}, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses={204: None})
@@ -409,10 +415,30 @@ class SupportAccessView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def start_access(user, tenant, reason: str, kind: str, minutes: int) -> SupportAccess:
+    """One company at a time: a new access ends the one before."""
+    with transaction.atomic():
+        SupportAccess.objects.filter(staff=user, ended_at__isnull=True).update(ended_at=timezone.now())
+        acc = SupportAccess.objects.create(staff=user, tenant=tenant, reason=reason, kind=kind,
+                                           expires_at=timezone.now() + datetime.timedelta(minutes=minutes))
+        audit("platform.support_access_started" if kind == SupportAccess.Kind.VIEW else "platform.books_access_started", tenant_id=tenant.id,
+              actor=user, obj=tenant, reason=reason, acting_as_support=True, data={"expires_at": acc.expires_at.isoformat()})
+    return acc
+
+
+def may_enter_books(user) -> bool:
+    """Appointing and entering are two people's work, and someone of a customer's company never enters another's."""
+    return (user.is_platform_accountant and not user.is_platform_staff and not user.is_superuser
+            and not Membership.objects.filter(user=user, is_active=True).exists())
+
+
 def active_support(user, tenant_id=None):
-    if not (user and user.is_authenticated and user.is_platform_staff):
+    if not (user and user.is_authenticated):
         return SupportAccess.objects.none()
-    qs = SupportAccess.objects.select_related("tenant").filter(staff=user, ended_at__isnull=True, expires_at__gt=timezone.now())
+    kinds = [k for k, may in ((SupportAccess.Kind.VIEW, user.is_platform_staff), (SupportAccess.Kind.BOOKS, may_enter_books(user))) if may]
+    if not kinds:
+        return SupportAccess.objects.none()
+    qs = SupportAccess.objects.select_related("tenant").filter(staff=user, kind__in=kinds, ended_at__isnull=True, expires_at__gt=timezone.now())
     return qs.filter(tenant_id=tenant_id) if tenant_id else qs
 
 

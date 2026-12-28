@@ -15,7 +15,7 @@ from apps.finance.models import MethodSettlement, TaxFiling, TaxRate, TaxSetup
 from apps.finance.services import chart, reconcile, reports, settlements, tax
 from apps.inventory.models import StockLevel, Supplier
 from apps.inventory.services import payables, purchasing
-from apps.pos.models import Invoice, PaymentMethod
+from apps.pos.models import Invoice, Payment, PaymentMethod
 from apps.pos.services import sales
 from apps.tenancy.models import LegalEntity, Membership
 from tests.conftest import add_member
@@ -362,6 +362,29 @@ def test_settling_an_own_payment_method(shop):  # noqa: F811
     assert r.status_code == 201, r.content
     assert MethodSettlement.objects.count() == 2
     books(e)
+
+
+def test_a_method_is_settled_from_its_own_sales_by_date(shop):  # noqa: F811
+    t, owner, branch = shop
+    e, p = branch.legal_entity, product(owner, price="10.000", qty=5, branch=branch)
+    a, b = PaymentMethod.objects.create(name_ar="A"), PaymentMethod.objects.create(name_ar="B")
+    mem, today = Membership.objects.get(user=owner, tenant=t), accounting_date()
+    old = today - timedelta(days=10)
+    sales.open_session(branch, "0", owner)
+    for x in (a, b):
+        sales.checkout(sales.CheckoutIn(branch=branch, lines=[sales.LineIn(product_id=p.id, qty=D(1))], payments=[sales.PaymentIn("custom", D(10), reference="r", method_id=x.id)]),
+                       user=owner, membership=mem)
+    first = Payment.objects.get(custom_method=a)
+    with connection.cursor() as cur:                        # as if A had been taken ten days ago
+        cur.execute("SET session_replication_role = replica")
+        cur.execute("UPDATE accounting_journalentry SET entry_date = %s WHERE source_type = 'pos.payment' AND source_id = %s", [old, str(first.id)])
+        cur.execute("SET session_replication_role = origin")
+    with pytest.raises(DomainError) as x:                   # the shared account holds 10 on that day, but none of it is B's
+        settlements.settle(e, method_id=b.id, settled_on=old, gross="10", fees=0, reference="S1", user=owner)
+    assert x.value.code == "settlement_exceeds_clearing" and x.value.details == {"open": "0.000"}
+    settlements.settle(e, method_id=a.id, settled_on=old, gross="10", fees=0, reference="S1", user=owner)
+    settlements.settle(e, method_id=b.id, settled_on=today, gross="10", fees=0, reference="S1", user=owner)
+    assert balance("OTHER_PAYMENTS_CLEARING") == 0
 
 
 # ---------- reports ----------

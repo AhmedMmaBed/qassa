@@ -10,9 +10,9 @@ Coolify's environment/secret manager.
 > (none in this release — migrations `0008`–`0010` are additive).
 
 ## 0. Pre-deployment backup (do this first, every time)
-1. **Database:** take a logical dump from the running db container (or Coolify's backup feature):
-   `pg_dump -U qassa qassa > qassa-pre-deploy-$(date +%F).sql` — store it off the host, encrypted.
-2. **Media volume:** snapshot/copy the `media` volume (KYC documents) — e.g. `tar czf media-pre-deploy.tgz` of its mount.
+1. Once the backup application is installed (`BACKUP_AND_DISASTER_RECOVERY.md`): run `qassa-backup predeploy` in its container. It must end without
+   `FAILED`. It covers the database and the files, encrypted and off the server.
+2. Until then: `pg_dump -U qassa -d qassa -Fc` in the db container and a `tar` of the `media` volume, stored off the host, encrypted.
 3. Record the **currently deployed commit** (Coolify shows it; or `GET /api/v1/version`) so rollback has a target.
 4. Confirm the backup restores into a throwaway database before proceeding (see `BACKUP_AND_DISASTER_RECOVERY.md`).
 

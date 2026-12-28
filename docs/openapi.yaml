@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Qassa POS API
+  title: KUW1 API
   version: 0.1.0
   description: Multi-tenant salon POS & accounting API. Tenant-scoped endpoints require
     the X-Tenant header.
@@ -5203,6 +5203,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/Activity'
           description: ''
+  /api/v1/platform/books:
+    get:
+      operationId: v1_platform_books_retrieve
+      description: Platform staff see the accountants and every access; an accountant
+        sees the companies and their own accesses.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/platform/books/accountants:
+    post:
+      operationId: v1_platform_books_accountants_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountantIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountantIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountantIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/platform/books/accountants/{id}:
+    post:
+      operationId: v1_platform_books_accountant_send_link
+      description: Sends the link to set or reset the password again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_platform_books_accountants_destroy
+      description: Takes the right away and ends any access in use.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/platform/cash-rules:
     get:
       operationId: v1_platform_cash_rules_list
@@ -6183,6 +6265,56 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/platform/tenants/{id}/books:
+    post:
+      operationId: v1_platform_tenants_books_create
+      description: The accountant opens one company's books, or leaves them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupportIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_platform_tenants_books_destroy
+      description: The accountant opens one company's books, or leaves them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/platform/tenants/{id}/domains:
     get:
       operationId: v1_platform_tenants_domains_list
@@ -7315,6 +7447,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvoiceOut'
           description: ''
+  /api/v1/pos/invoices/{id}/refunds:
+    post:
+      operationId: v1_pos_invoices_refunds_create
+      description: Give back what an earlier return left owed to the customer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiveBackIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GiveBackIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GiveBackIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
   /api/v1/pos/invoices/{id}/whatsapp:
     post:
       operationId: v1_pos_invoices_whatsapp_create
@@ -7864,6 +8029,35 @@ paths:
       description: 'The shift report printed at close (and reprintable later): totals,
         payments, returns, drawer count, per staff.'
       parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/pos/together/{id}:
+    get:
+      operationId: pos_together
+      description: 'What the till suggests with a product: often bought with it here,
+        sellable now, never restricted goods. Worked out at most once an hour for
+        each product.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        required: true
       - in: path
         name: id
         schema:
@@ -10671,6 +10865,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/SalonSettings'
           description: ''
+  /api/v1/sections/{code}/summary:
+    get:
+      operationId: section_summary
+      description: 'The summary of one section of a shop: only the figures and lists
+        whose own page this member may open.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff:
     get:
       operationId: v1_staff_list
@@ -12416,6 +12637,22 @@ components:
         * `equity` - Equity
         * `revenue` - Revenue
         * `expense` - Expense
+    AccountantIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          default: ''
+          maxLength: 20
+      required:
+      - email
+      - full_name
     ActionEnum:
       enum:
       - pay
@@ -13707,6 +13944,16 @@ components:
       required:
       - component
       - qty
+    ContactMethodEnum:
+      enum:
+      - phone
+      - whatsapp
+      - email
+      type: string
+      description: |-
+        * `phone` - Phone
+        * `whatsapp` - Whatsapp
+        * `email` - Email
     CountEntriesIn:
       type: object
       properties:
@@ -14649,6 +14896,28 @@ components:
           maxLength: 300
       required:
       - amount
+    GiveBackIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/GiveBackInMethodEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+      required:
+      - amount
+      - method
+    GiveBackInMethodEnum:
+      enum:
+      - cash
+      - store
+      - gift
+      type: string
+      description: |-
+        * `cash` - cash
+        * `store` - store
+        * `gift` - gift
     GoLiveIn:
       type: object
       properties:
@@ -15539,6 +15808,22 @@ components:
         website:
           type: string
           writeOnly: true
+        industry:
+          type: string
+          maxLength: 20
+        product:
+          type: string
+          maxLength: 20
+        current_system:
+          type: string
+          maxLength: 80
+        contact_method:
+          oneOf:
+          - $ref: '#/components/schemas/ContactMethodEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        language:
+          type: string
+          maxLength: 2
         source_page:
           type: string
           maxLength: 200
@@ -15548,6 +15833,9 @@ components:
         source_campaign:
           type: string
           maxLength: 160
+        source_landing:
+          type: string
+          maxLength: 200
       required:
       - contact_name
       - phone
@@ -15586,6 +15874,22 @@ components:
         message:
           type: string
           readOnly: true
+        industry:
+          type: string
+          readOnly: true
+        product:
+          type: string
+          readOnly: true
+        current_system:
+          type: string
+          readOnly: true
+        contact_method:
+          allOf:
+          - $ref: '#/components/schemas/ContactMethodEnum'
+          readOnly: true
+        language:
+          type: string
+          readOnly: true
         source_page:
           type: string
           readOnly: true
@@ -15593,6 +15897,9 @@ components:
           type: string
           readOnly: true
         source_campaign:
+          type: string
+          readOnly: true
+        source_landing:
           type: string
           readOnly: true
         status:
@@ -15607,15 +15914,21 @@ components:
       - branches
       - business_type
       - city
+      - contact_method
       - contact_name
       - created_at
+      - current_system
       - email
       - id
+      - industry
+      - language
       - message
       - phone
       - plan_code
+      - product
       - salon_name
       - source_campaign
+      - source_landing
       - source_page
       - source_referrer
     LeadStatusEnum:
@@ -15624,12 +15937,14 @@ components:
       - contacted
       - converted
       - rejected
+      - suspect
       type: string
       description: |-
         * `new` - New
         * `contacted` - Contacted
         * `converted` - Converted
         * `rejected` - Rejected
+        * `suspect` - Suspect
     LeftoverEnum:
       enum:
       - cash
@@ -15862,6 +16177,8 @@ components:
           type: string
         is_platform_staff:
           type: boolean
+        is_platform_accountant:
+          type: boolean
         mfa_required:
           type: boolean
         domain_tenant_id:
@@ -15872,6 +16189,7 @@ components:
       - email
       - full_name
       - id
+      - is_platform_accountant
       - is_platform_staff
       - language
       - memberships
@@ -17124,6 +17442,22 @@ components:
         message:
           type: string
           readOnly: true
+        industry:
+          type: string
+          readOnly: true
+        product:
+          type: string
+          readOnly: true
+        current_system:
+          type: string
+          readOnly: true
+        contact_method:
+          allOf:
+          - $ref: '#/components/schemas/ContactMethodEnum'
+          readOnly: true
+        language:
+          type: string
+          readOnly: true
         source_page:
           type: string
           readOnly: true
@@ -17131,6 +17465,9 @@ components:
           type: string
           readOnly: true
         source_campaign:
+          type: string
+          readOnly: true
+        source_landing:
           type: string
           readOnly: true
         status:
@@ -17863,6 +18200,14 @@ components:
         staff_assignment:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
+          type: boolean
+        till_keep_cart:
+          type: boolean
+        till_quick_cash:
+          type: boolean
+        till_auto_print:
+          type: boolean
+        till_together:
           type: boolean
         transfer_limit:
           type: string
@@ -19884,6 +20229,14 @@ components:
         staff_assignment:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
+          type: boolean
+        till_keep_cart:
+          type: boolean
+        till_quick_cash:
+          type: boolean
+        till_auto_print:
+          type: boolean
+        till_together:
           type: boolean
         transfer_limit:
           type: string

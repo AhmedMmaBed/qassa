@@ -21,12 +21,22 @@ def link_for(user, purpose: str) -> str:
     return f"{settings.QASSA['PUBLIC_ADMIN_URL'].rstrip('/')}/set-password?uid={uid}&token={token}&p={purpose}"
 
 
+def of_platform(user) -> bool:
+    return user.is_platform_staff or user.is_platform_accountant or user.is_superuser
+
+
+def refuse_platform(user) -> None:
+    """The accounts of the platform's own people never belong to a customer's company, nor get a link from one."""
+    if user is not None and of_platform(user):
+        raise DomainError(code="email_not_available")
+
+
 def deliver(user, purpose: str, *, tenant_whatsapp: bool = False) -> dict:
     """Send an invitation / reset link. Returns how it went out; includes the link only when nothing could send it."""
     link = link_for(user, purpose)
     ar = user.preferred_language == "ar"
-    subject = ("دعوة لقصّة POS" if purpose == "invite" else "تغيير كلمة المرور — قصّة POS") if ar else \
-        ("Your Qassa POS invitation" if purpose == "invite" else "Reset your Qassa POS password")
+    subject = ("دعوة إلى KUW1" if purpose == "invite" else "تغيير كلمة المرور — KUW1") if ar else \
+        ("Your KUW1 invitation" if purpose == "invite" else "Reset your KUW1 password")
     body = (f"اضغط الرابط لتعيين كلمة المرور (صالح مرة واحدة):\n{link}" if ar
             else f"Open this link to set your password (single use):\n{link}")
     if settings.QASSA["EMAIL_CONFIGURED"]:

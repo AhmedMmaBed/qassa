@@ -8,7 +8,7 @@ Base commit `62df97b`. Multi-tenant SaaS POS + accounting for Kuwaiti salons. Th
 2. **Anonymous/customer → company subdomain (`<slug>.kuw1.com`)**: PWA/dashboard; tenant resolved from host by `HostMiddleware`.
 3. **Authenticated staff → tenant API**: gated by `TenantAPIView` (session + `X-Tenant` membership + per-method permission).
 4. **POS tablet/device → offline sync**: device HMAC secret; receipts signed offline, posted on reconnect.
-5. **Platform staff → platform console**: `IsPlatformStaff`; time-boxed read-only "support" into a tenant.
+5. **Platform staff → platform console**: `IsPlatformStaff`; time-boxed read-only "support" into a tenant. The platform accountant's time-boxed access may also write the accounts, nothing else.
 6. **Backend → external**: KlickPay (payments), Evolution (WhatsApp), Coolify (domains), SMTP.
 7. **Backend → PostgreSQL/Redis**: tenant-scoped ORM + composite FKs; cache keys.
 

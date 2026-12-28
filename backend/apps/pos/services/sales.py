@@ -967,8 +967,7 @@ def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: st
     with transaction.atomic():
         _lock_exchange(inv, returns, data)
         cn = credit_note(inv, lines=returns, reason=reason, refund=None, user=user, approved_by=approved_by)
-        state = invoice_state(inv)
-        owed = max(money(state["paid"] - (inv.total + inv.tip - state["credited"])), ZERO)
+        owed = max(owed_to_customer(inv), ZERO)
         new_total = money(quote(data)["total"])
         used = min(owed, new_total)
         rest = money(owed - used)

@@ -33,7 +33,7 @@
     }
   },
   "app": {
-    "name": "Qassa POS",
+    "name": "KUW1",
     "tagline": "For shops and salons"
   },
   "common": {
@@ -295,10 +295,10 @@
     "payment_empty": "Enter an amount",
     "account_role_unmapped": "The chart of accounts is incomplete — contact your accountant",
     "category_name_exists": "A category with this name already exists",
-    "whatsapp_unavailable": "WhatsApp unavailable — connect the salon number or contact the Qassa team",
+    "whatsapp_unavailable": "WhatsApp unavailable — connect the salon number or contact the KUW1 team",
     "whatsapp_gateway_error": "The WhatsApp gateway did not respond — try again",
     "mfa_no_phone": "No WhatsApp number on your account — contact the administrator",
-    "whatsapp_gateway_key": "The WhatsApp gateway key is not the global key — contact the Qassa team (AUTHENTICATION_API_KEY needed)",
+    "whatsapp_gateway_key": "The WhatsApp gateway key is not the global key — contact the KUW1 team (AUTHENTICATION_API_KEY needed)",
     "xbrl_tag_invalid": "This line is not in the account's statement",
     "all_branches_required": "Company statements need access to all branches",
     "email_required": "Enter your email first",
@@ -704,7 +704,9 @@
     "card_no_pin": "The card's owner has not chosen a PIN yet. They choose it from their account first.",
     "card_pin_needed": "Enter the card owner's PIN",
     "card_pin_wrong": "Wrong PIN",
-    "card_not_for_member": "No card can be made for this user"
+    "card_not_for_member": "No card can be made for this user",
+    "accountant_email_used": "This email is already in use. Use a new email made for the accountant.",
+    "email_not_available": "This email cannot be used here. Use another one."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -832,13 +834,13 @@
     "unlimited": "Unlimited",
     "appLinks": "Customer app links",
     "appLinksHelp": "Customers open the link and add it to their home screen — it shows your company's name",
-    "changeVia": "To change plan, contact the Qassa team",
+    "changeVia": "To change plan, contact the KUW1 team",
     "yours": "Your plan",
     "month": "month",
     "branches": "{{n}} branches",
     "staff": "{{n}} staff",
     "customDomain": "Your own domain",
-    "subdomain": "Subdomain on Qassa"
+    "subdomain": "Subdomain on KUW1"
   },
   "platform": {
     "staff": "Platform team",
@@ -907,7 +909,7 @@
       "email": "The set-password link was emailed to {{to}}.",
       "whatsapp": "The set-password link was sent on WhatsApp to {{to}}."
     },
-    "inviteManual": "No email or WhatsApp is set up for the owner ({{email}}). Send them this link yourself:",
+    "inviteManual": "No email or WhatsApp is set up to send the link to {{email}}. Send them this link yourself:",
     "copy": "Copy",
     "copied": "Copied",
     "inviteOnce": "The link works once and stops as soon as the password is set.",
@@ -1159,7 +1161,7 @@
       "open": "Connected",
       "close": "Disconnected"
     },
-    "noGateway": "The platform's WhatsApp gateway is not configured yet — contact the Qassa team",
+    "noGateway": "The platform's WhatsApp gateway is not configured yet — contact the KUW1 team",
     "scanTitle": "Scan from the salon's phone",
     "step1": "Open WhatsApp on the salon's phone",
     "step2": "Settings → Linked devices → Link a device",
@@ -1585,7 +1587,7 @@
       "": "—"
     },
     "send": "Send",
-    "platformTeam": "Qassa team",
+    "platformTeam": "KUW1 team",
     "reply": "Reply",
     "autoPending": "Automatic: waiting for the salon",
     "autoOpen": "Automatic: open",
@@ -1625,7 +1627,8 @@
       "new": "New",
       "contacted": "Contacted",
       "converted": "Converted",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "suspect": "Suspected spam"
     },
     "convertHint": "Once agreed, create the company from Tenants → Onboard, then mark it Converted.",
     "viewAs": "View as support",
@@ -1633,7 +1636,7 @@
     "supportRules": "Read-only view for one hour; nothing can be changed. The reason and time are recorded in the audit log.",
     "supportBanner": "Support mode — {{name}} — read-only until {{until}}",
     "endSupport": "End",
-    "mySupportSub": "Contact the Qassa team about any issue or request",
+    "mySupportSub": "Contact the KUW1 team about any issue or request",
     "newTicket": "New ticket",
     "ticketSent": "Ticket sent to the support team",
     "messages": "messages",
@@ -1660,7 +1663,7 @@
     "subEn": "Description (English)",
     "emptyDefault": "Leave empty for the default text",
     "remind": "Remind",
-    "remindText": "Hi {{name}} 👋 Qassa subscription invoice {{n}} of {{v}} is due on {{d}}. If you've paid, please send us the reference. Thanks!",
+    "remindText": "Hi {{name}} 👋 KUW1 subscription invoice {{n}} of {{v}} is due on {{d}}. If you've paid, please send us the reference. Thanks!",
     "previewSite": "Preview pricing page",
     "gateways": "Payment gateways",
     "gatewaysNote": "No payment gateway is connected yet, so salon payments are collected by hand (transfer or KNET outside the system) and recorded on subscription invoices. These switches turn on once a provider is chosen and connected.",
@@ -1672,7 +1675,66 @@
       "applepay": "Apple Pay / Google Pay"
     },
     "officerWa": "KlickPay accounts officer WhatsApp",
-    "officerHelp": "Receives the salons’ document links from the Online payments screen."
+    "officerHelp": "Receives the salons’ document links from the Online payments screen.",
+    "product": "Product",
+    "currentSystem": "Current system",
+    "contactBy": "Contact by",
+    "language": "Language",
+    "landing": "First page of the visit",
+    "cm": {
+      "phone": "Phone call",
+      "whatsapp": "WhatsApp",
+      "email": "Email"
+    },
+    "lang": {
+      "ar": "Arabic",
+      "en": "English"
+    },
+    "ind": {
+      "salon_men": "Men’s salon",
+      "salon_women": "Women’s salon",
+      "salon_kids": "Kids’ salon",
+      "retail": "Retail",
+      "supermarket": "Grocery or supermarket",
+      "restaurant": "Restaurant or café",
+      "wholesale": "Wholesale or distribution",
+      "other": "Other"
+    }
+  },
+  "pbk": {
+    "title": "Finance department",
+    "sub": "Your company's accountants, and their access to customers' books for review and correction",
+    "add": "Add accountant",
+    "addHelp": "They get a link to set a password, and two-step sign-in is required for them. This page is all they see of the console.",
+    "accountants": "Accountants",
+    "noAccountants": "No accountant added yet",
+    "waiting": "No password set yet",
+    "sendLink": "Send sign-in link",
+    "remove": "Remove access",
+    "removeAsk": "{{name}} will no longer be able to open any company's books, and any access open now ends.",
+    "enter": "Enter as accountant",
+    "noCompanies": "No companies",
+    "log": "Accesses to companies' books",
+    "noLog": "Nobody has entered yet",
+    "who": "Accountant",
+    "from": "From",
+    "to": "To",
+    "now": "Open now",
+    "full_name": "Name",
+    "email": "Email",
+    "phone": "Phone (optional)",
+    "rules": "You will review the company's data and change its accounts only, for {{minutes}} minutes. Everything you do is recorded under your name in the company's audit log. Posted entries are not deleted; they are corrected by a reversal or by cancelling the document.",
+    "banner": "Platform accountant — {{name}} — you can change the accounts until {{until}}",
+    "entries": "Latest entries",
+    "number": "Number",
+    "accounts": "Accounts",
+    "amount": "Amount",
+    "reversed": "Reversed",
+    "reversal": "Reversal",
+    "byDocument": "Corrected on its document",
+    "reverse": "Reverse entry",
+    "reverseHelp": "A reversing entry dated today cancels the effect of this one; both stay in the record.",
+    "noEntries": "No entries"
   },
   "site": {
     "tag": "For shops and salons",
@@ -1739,7 +1801,7 @@
     "contactTitle": "Talk to us and we'll set you up",
     "contactSub": "Leave your details; our team will call you the same day, set up your account and move your data.",
     "waUs": "WhatsApp us",
-    "waText": "Hello, I'd like to know more about Qassa POS",
+    "waText": "Hello, I'd like to know more about KUW1",
     "wa": "WhatsApp",
     "q0": "Can I move my data from another system?",
     "a0": "Yes. Send us an Excel file of customers and products or services and we import it.",
@@ -4453,5 +4515,23 @@
     "orPin": "Or with the PIN",
     "useCard": "Approve with the card",
     "locked": "You cannot manage this card"
+  },
+  "sec": {
+    "summary": "Section summary",
+    "sub": "The main figures now. Press one to open its page.",
+    "open": "Open page",
+    "fill": "Complete",
+    "allBranches": "All branches",
+    "none": "Nothing here",
+    "clear": "Nothing is missing",
+    "nothing": "There are no figures for you here. Open the pages from the menu.",
+    "alerts": "Worth a look",
+    "often": "Most used reports",
+    "todo": {
+      "registration": "The commercial registration number is missing",
+      "address": "The company's address is missing",
+      "branch_phone": "Branches without a phone number: {{n}}",
+      "printer": "Branches without a receipt printer added: {{n}}"
+    }
   }
 }

@@ -14,7 +14,7 @@ import './styles/design.css'
 import './styles/app.css'
 import './styles/tablet.css'
 
-console.info(`Qassa ${__APP_VERSION__} (${__APP_CHANNEL__})`)
+console.info(`KUW1 ${__APP_VERSION__} (${__APP_CHANNEL__})`)
 
 acceptArabicDigits(document)
 

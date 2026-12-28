@@ -4,9 +4,32 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — the name is KUW1
+- The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
+
+### Changed — requests from the site
+- The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.
+- A request that our own form could not have sent is kept as "suspected spam" and messages nobody. After ten requests in an hour one message says that there are more.
+
+### Added — the falcon site
+- Every page opens on the lit stage with its own falcon and closes with one; product and industry pages are lists of falcons; icons and sharing pictures use the new wordmark.
+- A home page after the owner's design: a scroll tour in four chapters with the falcon, and one falcon for each trade. No animation library; without JavaScript or with reduced motion the chapters are plain sections.
+- The site speaks of shops as available: publish it only once the retail version is live.
+- The site and five new blog articles, in Arabic and English, cover the safe and bank deposits, a manager's approval at the till, supplier statements and clearance, a product's history and stamp cards. The blog now speaks to shops as well as salons.
+- The POS page shows a till, its drawer and a safe as a short film in steps: take the payment, then move the cash to the safe, with the expected cash changing beside it. It loads only when the visitor comes near it; without JavaScript or with reduced motion it is pictures. Source: `design/cash-drawer`.
+
+### Fixed — goods sent back or charged late after a write-down or a move (shops)
+- Goods sent back to the supplier after they were written down give back their own part of that loss; the pieces left keep their value. Goods of a later receipt are not concerned.
+- When the goods that shared an average cost with a returned receipt have been moved to another place or branch, their value is corrected there instead of showing a profit.
+- When written-down goods share a shelf with newer ones, sending the old ones back leaves the newer ones at their full cost.
+- A return from a place that never held the product says that there is not enough stock, instead of a general error.
+- A late cost of one or two fils over several places is split exactly.
+- Freight or a dearer invoice on written-down goods is a loss at once, and a cheaper invoice lowers the loss: written-down goods never become worth more.
+- An own payment method can only be settled up to its own payments on that date, not those of other methods sharing the account.
 ### Fixed — refund of a return on the website
 - The refund is filled in by itself with what the customer is owed for the return. An empty amount is no longer accepted silently: the employee enters it or chooses "No refund now".
 - A refund that was not recorded can be recorded later from the invoice ("Refund the customer"), never above what is owed and never while the same money is on its way back online. Cash leaves the drawer open at that moment, so that the count matches.
+- An exchange gives back only what is still owed: money of the same invoice already on its way back online is left out.
 - An invoice that owes the customer says so, and no longer offers to collect.
 ### Fixed — offline cash sales that arrive after the drawer was counted (docs/accounting/OFFLINE_RECONCILIATION.md)
 - The same money is no longer in the drawer twice. A sale that certainly belongs to the shift uses up its overage by itself; any other waits on the offline receipts screen for a second person, and the month does not close until then.
@@ -38,6 +61,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The profit reports by product, category and branch call their figure "profit on sales", and show the cost of sales in the books beside it with the part no sale line explains. "Gross profit" is the income statement's only.
 - Restricted goods (tobacco, energy drinks): the age the cashier confirms, where they may be sold, no discounts or points; drafts switched off. Expired or blocked batches cannot be sold even when picked by hand.
 - Cash rules per activity and kind of place (no cash, whole sale, cash part), with a start date; drafts switched off until the platform turns them on. Salons keep their single limit.
+### Added — KUW1 public website (docs/KUW1_MARKETING_ARCHITECTURE.md)
+- The public site and blog carry the commercial brand KUW1 (Kuwait One, كويت ون). "Qassa" stays the internal name: code, database, API, apps and customer accounts are unchanged.
+- 32 pages in Arabic and English: products, industries, features, pricing, integrations, hardware, demo, contact, about, security, help, questions and terms. Existing addresses keep working. What customers cannot use yet is labelled "Coming soon" or "Planned".
+- Requests from the site also keep the type of business, product, current system, preferred contact method, language and first page of the visit. The same form sent twice within 24 hours is saved once. If a sales WhatsApp number and the platform number are set up, sales gets a message without personal details.
+- Database: one additive migration, `platform.0012_lead_details`.
 ### Added — safe, bank deposits and the cashier's float (docs/accounting/TREASURY_ARCHITECTURE.md)
 - Cash is moved between the drawer, the safe, petty cash, the bank and the owner. What leaves an open drawer lowers what is expected in it, so banking the day's cash is no longer a shortage. A deposit waits "on its way to the bank" until its slip is recorded.
 - A cashier's move waits for a manager; a limit in the settings frees small ones and holds large ones for a second person.
@@ -171,6 +199,7 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 
 ## [0.1.0] — 2026-10-25 — Phase 1: foundation
 ### Added
+- Shops: each section opens on a summary of its own: a few figures and short lists, each leading to its page. The server sends only what the member's permissions and branches allow. Salons are unchanged.
 - Django 5.2 LTS backend: identity (Argon2, sessions, CSRF, login rate limit), TOTP MFA for sensitive roles.
 - Multi-tenancy: tenant / legal entity / branch / membership; server-side tenant context; composite same-tenant foreign keys in PostgreSQL; per-branch business type (kids / men / women).
 - Roles and permissions (25 permissions, 9 role templates) enforced on the server; branch scope.
@@ -179,6 +208,7 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 - Accounting core: salon chart of accounts (47), fiscal years/periods, balanced posting, duplicate-event protection, immutable posted entries (DB triggers), reversals, period close/reopen, trial balance by branch.
 - OpenAPI 3 spec; React 19 web shell (login + MFA, company & branches, manual journal entry, trial balance) with Arabic RTL / English LTR translation keys.
 - `seed_dev` synthetic data (refuses to run in production).
+- Platform finance department: the platform company's accountants open a customer's books for two hours with a written reason, review them and correct them (entries, reversals, cancelled documents, periods). Everything is in the customer's audit log. Posted entries are still never deleted.
 ### Decisions
 - See `docs/DECISIONS.md` (D-001 store publishing, D-002 unofficial WhatsApp, D-003 WhatsApp OTP).
 - D-004: work on `main`; release/debug version scheme; `/api/v1/version`; version shown in web console.

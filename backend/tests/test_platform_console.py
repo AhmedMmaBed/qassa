@@ -174,3 +174,94 @@ def test_renewal_follows_the_period_end_whatever_the_trial_length(company_a):
         (datetime.date(2026, 12, 16), datetime.date(2027, 1, 15)),
         (datetime.date(2027, 1, 16), datetime.date(2027, 2, 15))]
     assert billing.period_anchor(datetime.date(2027, 2, 28)) == 31 and billing.add_month(datetime.date(2027, 2, 28), 31) == datetime.date(2027, 3, 31)
+
+
+def test_lead_keeps_what_was_asked_for(db):
+    from rest_framework.test import APIClient
+    c, staff = APIClient(), client_for(_staff())
+    body = {"salon_name": "بقالة النور", "contact_name": "سالم", "phone": "+966501234567", "email": "s@k.test", "industry": "supermarket", "branches": 3, "product": "inventory",
+            "current_system": "دفتر", "contact_method": "email", "language": "ar", "source_page": "/ar/demo", "source_landing": "/ar/solutions/supermarkets"}
+    assert c.post("/api/v1/public/leads", body, format="json").status_code == 201
+    lead = staff.get("/api/v1/platform/leads").json()[0]
+    assert lead["phone"] == "966501234567" and {k: lead[k] for k in body if k != "phone"} == {k: v for k, v in body.items() if k != "phone"}
+    # a salon keeps its type for onboarding; a code we do not know never costs the request
+    assert c.post("/api/v1/public/leads", {**body, "industry": "salon_men", "product": "<x>", "contact_method": 5, "language": "fr"}, format="json").status_code == 201
+    lead = staff.get("/api/v1/platform/leads").json()[0]
+    assert (lead["business_type"], lead["industry"], lead["product"], lead["contact_method"], lead["language"]) == ("men", "salon_men", "", "", "")
+
+
+def test_same_request_twice_is_saved_once(db):
+    from rest_framework.test import APIClient
+    c = APIClient()
+    body = {"salon_name": "نجوم", "contact_name": "أم سالم", "phone": "55512345", "industry": "retail"}
+    for phone in ("55512345", "+965 5551 2345"):
+        assert c.post("/api/v1/public/leads", {**body, "phone": phone}, format="json").status_code == 201
+    assert Lead.objects.count() == 1
+    assert c.post("/api/v1/public/leads", {**body, "message": "عندي سؤال"}, format="json").status_code == 201
+    assert Lead.objects.count() == 2
+
+
+def test_sales_team_gets_the_request_itself(db, monkeypatch):
+    from rest_framework.test import APIClient
+
+    from apps.core.models import OutboxEvent
+    from apps.core.services.infra import process_outbox
+    from apps.platform.models import PlatformSettings
+    sent = []
+    monkeypatch.setattr("apps.notifications.whatsapp.send_platform_text", lambda to, text, *, kind: sent.append((to, text)))
+    monkeypatch.setattr("apps.notifications.whatsapp.platform_available", lambda: True)
+    c, body = APIClient(), {"salon_name": "نجوم", "contact_name": "أم سالم", "phone": "55512345", "language": "ar"}
+    c.post("/api/v1/public/leads", body, format="json")
+    assert not OutboxEvent.objects.filter(topic="platform.lead").exists()   # no sales number set: nothing to send
+    s = PlatformSettings.get()
+    s.sales_whatsapp = "+965 9999 0000"
+    s.save()
+    for _ in range(2):
+        c.post("/api/v1/public/leads", {**body, "branches": 2, "industry": "retail", "plan_code": "pro", "contact_method": "whatsapp",
+                                        "message": "عندي سؤال\nالجوال: +1 " + "ب" * 900}, format="json")
+    event = OutboxEvent.objects.get(topic="platform.lead")
+    assert event.payload == {"lead": Lead.objects.first().id, "more": False}               # nothing about the person waits in the queue
+    process_outbox()
+    assert [to for to, _ in sent] == ["96599990000"]
+    lines = sent[0][1].split("\n")
+    assert lines[0].endswith(str(Lead.objects.first().id))
+    assert {"الاسم: أم سالم", "النشاط: نجوم", "الجوال: +96555512345", "نوع النشاط: تجزئة", "عدد الفروع: 2", "طريقة التواصل: واتساب", "لغة الطلب: العربية"} <= set(lines)
+    assert not any(x.startswith(("البريد", "المدينة", "المنتج", "النظام الحالي")) for x in lines)      # left empty: no line
+    assert sum(x.startswith("الجوال") for x in lines) == 1 and lines[-1].startswith("ملاحظات: عندي سؤال الجوال") and len(lines[-1]) < 520
+
+    c.post("/api/v1/public/leads", {**body, "branches": 3}, format="json")
+    Lead.objects.first().delete()
+    process_outbox()
+    assert len(sent) == 1                                                   # deleted before it was sent
+
+
+def test_requests_from_programs_are_kept_and_message_nobody(db, monkeypatch):
+    from django.core.cache import cache
+    from rest_framework.test import APIClient
+
+    from apps.core.models import OutboxEvent
+    from apps.core.services.infra import process_outbox
+    from apps.platform.models import PlatformSettings
+    from apps.platform.services import leads
+    sent = []
+    monkeypatch.setattr("apps.notifications.whatsapp.send_platform_text", lambda to, text, *, kind: sent.append(text))
+    monkeypatch.setattr("apps.notifications.whatsapp.platform_available", lambda: True)
+    monkeypatch.setattr(leads, "ALERTS_AN_HOUR", 2)
+    s = PlatformSettings.get()
+    s.sales_whatsapp = "96599990000"
+    s.save()
+
+    def post(**k):
+        cache.clear()                                                       # the hourly limit for one address has its own test
+        r = APIClient().post("/api/v1/public/leads", {"salon_name": "نجوم", "contact_name": "سالم", "phone": "55512345", "language": "ar", **k}, format="json")
+        assert r.status_code == 201 and r.json() == {"ok": True}, r.content   # a program is not told that it was noticed
+        return Lead.objects.first().status
+    for odd in ({"language": ""}, {"plan_code": "غير متأكد بعد"}, {"phone": "50000000"}):
+        assert post(**odd) == "suspect", odd
+    assert not OutboxEvent.objects.filter(topic="platform.lead").exists()
+    assert client_for(_staff()).get("/api/v1/platform/dashboard").json()["new_leads"] == 0
+    for n in range(1, 6):
+        assert post(plan_code="pro", branches=n) == "new"
+    process_outbox()
+    assert [("طلبات كثيرة" in x) for x in sent] == [False, False, True]     # two requests, one notice, then silence
+    assert Lead.objects.count() == 8

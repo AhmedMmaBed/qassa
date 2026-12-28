@@ -7,10 +7,10 @@ category: operations
 tags: ["salon POS Kuwait", "barbershop POS", "salon software", "KNET"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: pos-checkout-en.webp
-image_alt: "Qassa checkout screen for a barbershop with services priced in Kuwaiti dinar, using sample data"
-cta: "Try Qassa with your own services and prices"
+image_alt: "KUW1 checkout screen for a barbershop with services priced in Kuwaiti dinar, using sample data"
+cta: "Try KUW1 with your own services and prices"
 draft: false
 sources:
   - title: "Ministry of Commerce and Industry – Ministerial Decision 32 of 2026 on cash transactions in certain activities (Arabic)"
@@ -87,22 +87,22 @@ Do not decide from a demo alone. Open a trial account and do this:
 
 If your cashier can finish without help, the system fits your team.
 
-## How Qassa fits this list
+## How KUW1 fits this list
 
-Qassa is built for [kids'](/en/kids-salon-pos), [men's](/en/barber-pos) and [women's](/en/ladies-salon-pos) salons in Kuwait. It covers checkout, bookings and walk-ins, commissions, packages and points, stock and suppliers, accounts and multiple branches. It runs on a tablet or laptop, a thermal printer is optional, and selling can continue offline once you enable it on that device.
+KUW1 is built for [kids'](/en/kids-salon-pos), [men's](/en/barber-pos) and [women's](/en/ladies-salon-pos) salons in Kuwait. It covers checkout, bookings and walk-ins, commissions, packages and points, stock and suppliers, accounts and multiple branches. It runs on a tablet or laptop, a thermal printer is optional, and selling can continue offline once you enable it on that device.
 
-Two things to be clear about. Your KNET terminal stays separate, and the cashier records its approval number on the invoice. Features also differ by plan, so check the [pricing page](/en#price).
+Two things to be clear about. Your KNET terminal stays separate, and the cashier records its approval number on the invoice. Features also differ by plan, so check the [pricing page](/en/pricing).
 
 ## FAQ
 
 ### How much does a salon POS cost in Kuwait?
-It depends on branches, staff and features. Compare a full year including hardware and setup. Qassa's current prices are on the [pricing page](/en#price).
+It depends on branches, staff and features. Compare a full year including hardware and setup. KUW1's current prices are on the [pricing page](/en/pricing).
 
 ### Do I need one with only two chairs?
 Not always. If you work alone and know your daily takings, a spreadsheet may do. You need more once staff earn commission, several people handle cash, or bookings start to clash.
 
 ### Can I move customers from my old system?
-Ask your current provider for an Excel file of customers and services. The Qassa team can load data from Excel during setup.
+Ask your current provider for an Excel file of customers and services. The KUW1 team can load data from Excel during setup.
 
 ### Does it work on an iPad?
-Qassa runs in the browser on tablets and laptops. Test it with your own device and printer before relying on it.
+KUW1 runs in the browser on tablets and laptops. Test it with your own device and printer before relying on it.

@@ -55,6 +55,13 @@ jobs:
       - run: docker build -f deploy/web.Dockerfile --build-arg BLOG_DRAFTS=1 -t qassa-web:ci .
       - run: deploy/tests/run_routes.sh qassa-web:ci
 
+  backup:   # a made-up database backed up, damaged and restored: the alarm must ring when it should
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t qassa-backup:ci deploy/backup
+      - run: deploy/tests/run_backup.sh qassa-backup:ci
+
   mobile:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }

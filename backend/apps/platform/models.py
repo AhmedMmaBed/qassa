@@ -143,6 +143,15 @@ class Lead(models.Model):
         CONTACTED = "contacted"
         CONVERTED = "converted"
         REJECTED = "rejected"
+        SUSPECT = "suspect"       # looks sent by a program: kept for a person to look at, and nobody is messaged
+
+    class ContactMethod(models.TextChoices):
+        PHONE = "phone"
+        WHATSAPP = "whatsapp"
+        EMAIL = "email"
+
+    INDUSTRIES = ("salon_men", "salon_women", "salon_kids", "retail", "supermarket", "restaurant", "wholesale", "other")
+    PRODUCTS = ("pos", "inventory", "accounting", "loyalty", "analytics", "business", "stock")
 
     salon_name = models.CharField(max_length=120)
     contact_name = models.CharField(max_length=120)
@@ -153,10 +162,16 @@ class Lead(models.Model):
     plan_code = models.CharField(max_length=30, blank=True)
     city = models.CharField(max_length=60, blank=True)
     message = models.TextField(max_length=2000, blank=True)
+    industry = models.CharField(max_length=20, blank=True)          # one of INDUSTRIES; "" on requests older than KUW1
+    product = models.CharField(max_length=20, blank=True)           # one of PRODUCTS; "" = the whole platform
+    current_system = models.CharField(max_length=80, blank=True)
+    contact_method = models.CharField(max_length=10, choices=ContactMethod.choices, blank=True)
+    language = models.CharField(max_length=2, blank=True)           # of the page they wrote from: call them in it
     # where the request came from; listed in the privacy policy (frontend/public/legal/privacy.html)
     source_page = models.CharField(max_length=200, blank=True)       # page of the form, or the blog article before it
     source_referrer = models.CharField(max_length=100, blank=True)   # name of the site the visitor came from
     source_campaign = models.CharField(max_length=160, blank=True)   # utm_source / utm_medium / utm_campaign
+    source_landing = models.CharField(max_length=200, blank=True)    # first page of the visit
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
     notes = models.TextField(blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
@@ -167,9 +182,15 @@ class Lead(models.Model):
 
 
 class SupportAccess(models.Model):
-    """Time-limited, read-only access of a platform staff member to one tenant, with a written reason."""
+    """Time-limited access to one tenant, with a written reason: a platform staff member's is read-only (view); the platform
+    accountant's may also correct the books (books)."""
+    class Kind(models.TextChoices):
+        VIEW = "view", "Read-only"
+        BOOKS = "books", "Accounts"
+
     staff = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     tenant = models.ForeignKey("tenancy.Tenant", on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=5, choices=Kind.choices, default=Kind.VIEW)
     reason = models.CharField(max_length=300)
     started_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
