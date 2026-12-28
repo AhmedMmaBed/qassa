@@ -1,11 +1,12 @@
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
+from apps.core.money import money
 from apps.core.services.infra import idempotent
 from apps.platform.services.limits import check_limit
 from apps.staff.models import StaffBranch, StaffMember, StaffSkill
@@ -95,27 +96,33 @@ class StaffDetailView(TenantAPIView):
 
 # ---------- commissions ----------
 class CommissionsView(TenantAPIView):
-    """Commission balance per staff member and recent entries."""
+    """Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
+    beginning (all branches together), and recent entries."""
     required_permissions = {"GET": "commission.view.all"}
 
-    @extend_schema(responses=dict)
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
         from apps.staff.models import CommissionEntry
         from apps.staff.services import commissions
+        from apps.tenancy.api.base import branch_for
+        asked = request.query_params.get("branch_id")
+        people = list(_my_staff(request, _staff_qs()))
+        month = commissions.month_earned([s.id for s in people], [branch_for(request, asked).id] if asked else request.membership.branch_ids())
         rows = []
-        for s in _my_staff(request, _staff_qs()):
+        for s in people:
             entries = CommissionEntry.objects.filter(staff=s).order_by("-id")
             rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent),
-                         "balance": str(commissions.balance(s)),
-                         "recent": [{"kind": e.kind, "amount": str(e.amount), "base": str(e.base), "reference": e.reference,
+                         "balance": str(commissions.balance(s)), "month": str(money(month[s.id])),
+                         "recent": [{"kind": e.kind, "amount": str(e.amount), "base": str(e.base), "reference": e.reference, "method": e.method,
                                      "created_at": e.created_at} for e in entries[:10]]})
         return Response(rows)
 
 
 class PayoutIn(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
-    reference = serializers.CharField(max_length=60)
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     branch_id = serializers.IntegerField()
+    method = serializers.ChoiceField(choices=["cash", "bank", "payroll"], required=False, default="bank")
 
 
 class CommissionPayoutView(TenantAPIView):
@@ -131,7 +138,7 @@ class CommissionPayoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         branch = branch_for(request, s.validated_data["branch_id"])
         commissions.pay_out(staff=staff, amount=s.validated_data["amount"], reference=s.validated_data["reference"],
-                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user)
+                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, method=s.validated_data["method"])
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
