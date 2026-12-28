@@ -23,7 +23,7 @@ export type SubInvoice = { id: number; number: string; tenant: number; tenant_na
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
-  city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected'; notes: string; created_at: string }
+  city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected' | 'suspect'; notes: string; created_at: string }
 
 export const TST: Record<string, string> = { active: 'good', trial: 'info', past_due: 'warn', read_only: 'warn', suspended: 'bad' }
 const TK: Record<string, string> = { open: 'warn', pending: 'info', closed: 'good' }
@@ -213,7 +213,7 @@ export function PlatformLeads() {
           <td><span className="pill info">{t(l.industry ? `pc.ind.${l.industry}` : `biz.${l.business_type}`)}</span></td><td><bdi>{l.branches}</bdi></td><td>{l.plan_code || '—'}</td>
           <td><LeadSource lead={l} /></td>
           <td className="small">{fmtDate(l.created_at, i18n.language)}</td>
-          <td><span className={`pill ${l.status === 'new' ? 'warn' : l.status === 'converted' ? 'good' : l.status === 'rejected' ? 'mute' : 'info'}`}>{t(`pc.ls.${l.status}`)}</span></td>
+          <td><span className={`pill ${l.status === 'new' ? 'warn' : l.status === 'converted' ? 'good' : l.status === 'rejected' || l.status === 'suspect' ? 'mute' : 'info'}`}>{t(`pc.ls.${l.status}`)}</span></td>
           <td><div className="row" style={{ flexWrap: 'nowrap' }}>
             <a className="btn sm" href={`https://wa.me/${l.phone}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" /></a>
             <button className="btn sm" onClick={() => { s.reset(); setEdit({ ...l }) }}>{t('platform.manage')}</button></div></td></tr>)}
@@ -224,7 +224,7 @@ export function PlatformLeads() {
           {edit.message && <div className="notice">{edit.message}</div>}
           <LeadDetails lead={edit} />
           <label className="field">{t('org.status')}<select className="input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Lead['status'] })}>
-            {['new', 'contacted', 'converted', 'rejected'].map((x) => <option key={x} value={x}>{t(`pc.ls.${x}`)}</option>)}</select></label>
+            {['new', 'contacted', 'converted', 'rejected', 'suspect'].map((x) => <option key={x} value={x}>{t(`pc.ls.${x}`)}</option>)}</select></label>
           <label className="field">{t('cust.notes')}<textarea className="input" rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
           <div className="cap muted">{t('pc.convertHint')}</div>
           <button type="button" className="btn sm ghost danger" style={{ justifySelf: 'start', alignSelf: 'start' }} onClick={() => { del.reset(); setGone(edit); setEdit(null) }}>{t('pc.deleteLead')}</button>
