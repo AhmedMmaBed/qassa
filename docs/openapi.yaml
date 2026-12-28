@@ -2659,7 +2659,14 @@ paths:
   /api/v1/commissions:
     get:
       operationId: v1_commissions_retrieve
-      description: Commission balance per staff member and recent entries.
+      description: |-
+        Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
+        beginning (all branches together), and recent entries.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -16674,6 +16681,16 @@ components:
       - receipt_default_ar
       - receipt_default_en
       - receipt_fields
+    Method3ebEnum:
+      enum:
+      - cash
+      - bank
+      - payroll
+      type: string
+      description: |-
+        * `cash` - cash
+        * `bank` - bank
+        * `payroll` - payroll
     MethodSettleIn:
       type: object
       properties:
@@ -18956,13 +18973,17 @@ components:
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
+          default: ''
           maxLength: 60
         branch_id:
           type: integer
+        method:
+          allOf:
+          - $ref: '#/components/schemas/Method3ebEnum'
+          default: bank
       required:
       - amount
       - branch_id
-      - reference
     PeriodActionIn:
       type: object
       properties:
@@ -21844,7 +21865,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         method:
-          $ref: '#/components/schemas/TipPayoutInMethodEnum'
+          $ref: '#/components/schemas/Method3ebEnum'
         reference:
           type: string
           default: ''
@@ -21853,16 +21874,6 @@ components:
       - amount
       - branch_id
       - method
-    TipPayoutInMethodEnum:
-      enum:
-      - cash
-      - bank
-      - payroll
-      type: string
-      description: |-
-        * `cash` - cash
-        * `bank` - bank
-        * `payroll` - payroll
     ToneEnum:
       enum:
       - friendly
