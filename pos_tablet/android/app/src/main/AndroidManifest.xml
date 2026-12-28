@@ -12,7 +12,7 @@
     <supports-screens android:smallScreens="${phones}" android:normalScreens="${phones}" android:largeScreens="true" android:xlargeScreens="true"/>
 
     <application
-        android:label="Qassa POS"
+        android:label="KUW1 POS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,7 +1,7 @@
 /// UI strings by key. A test fails if Arabic and English diverge.
 const strings = <String, Map<String, String>>{
   'ar': {
-    'app_name': 'قصّة',
+    'app_name': 'KUW1',
     'language': 'English',
     'version': 'الإصدار',
     'biz_kids': 'صالون أطفال',
@@ -120,7 +120,7 @@ const strings = <String, Map<String, String>>{
     'err_register_needs_beneficiary': 'أضف طفلاً أو فعّل «أنا أيضاً سأحصل على خدمات»',
   },
   'en': {
-    'app_name': 'Qassa',
+    'app_name': 'KUW1',
     'language': 'العربية',
     'version': 'Version',
     'biz_kids': 'Kids salon',

@@ -1,4 +1,4 @@
-// Qassa POS for tablets: a native till (Flutter) for the salon — sell, shifts, invoices — that prints receipts and
+// KUW1 POS for tablets: a native till (Flutter) for the salon — sell, shifts, invoices — that prints receipts and
 // shift reports straight to the receipt printer over Bluetooth, the network or USB.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +29,7 @@ class PosApp extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
         valueListenable: lang,
         builder: (_, l, __) => MaterialApp(
-          title: 'Qassa POS',
+          title: 'KUW1 POS',
           debugShowCheckedModeBanner: false,
           locale: Locale(l),
           supportedLocales: const [Locale('ar'), Locale('en')],
@@ -133,7 +133,7 @@ class _SalonSetupState extends State<SalonSetup> {
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Image.asset('assets/logo.png', height: 96),
                 const SizedBox(height: 12),
-                const Text('Qassa POS', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
+                const Text('KUW1 POS', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 Text(tr('enterSalon'), textAlign: TextAlign.center),
                 const SizedBox(height: 20),

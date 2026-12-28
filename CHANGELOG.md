@@ -17,6 +17,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ### Changed — the name is KUW1
 - The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
+- The apps are named KUW1 (customers), KUW1 POS (tablet, 1.8.7) and KUW1 Retail (handheld) under their icon and inside. Package ids and signing are unchanged, so an update installs over the old app and keeps its data.
 
 ### Changed — requests from the site
 - The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.
