@@ -13,7 +13,7 @@ from apps.features.services import manage
 from apps.identity.models import User
 from apps.social.models import SocialAccount
 from apps.social.services import client
-from tests.conftest import add_member, client_for
+from tests.conftest import add_member, client_for, make_company
 
 pytestmark = pytest.mark.django_db
 URL = "/api/v1/social"
@@ -174,9 +174,10 @@ def test_write(a, service):
     assert service.calls[-1][1] == {"op": "ai.write", "business": "My Kids", "idea": "خصم", "language": "ar", "tone": "friendly"}
 
 
-def test_training_never_publishes(a, company_a, service):
-    company_a[0].training = True
-    company_a[0].save(update_fields=["training"])
-    r = a.post(f"{URL}/posts", {"text": "x", "account_ids": ["a1"]}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
-    assert code(r) == "training_no_social" == code(a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json"))
-    assert not service.calls and a.get(URL).status_code == 200
+def test_training_never_publishes(db, service):
+    c = owner(make_company("New Shop", "owner@new.test", training=True), "owner@new.test")
+    assert c.post(f"{URL}/start").status_code == 200
+    service.calls.clear()
+    r = c.post(f"{URL}/posts", {"text": "x", "account_ids": ["a1"]}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+    assert code(r) == "training_no_social" == code(c.post(f"{URL}/accounts", {"platform": "instagram"}, format="json"))
+    assert not service.calls and c.get(URL).status_code == 200
