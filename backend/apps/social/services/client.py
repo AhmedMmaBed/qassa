@@ -1,12 +1,15 @@
 """Calls to the marketing service (contract: its partner API, version 1).
 
 The till must never wait for it: one call at a time over the whole server, short time limits, and no transaction open meanwhile."""
+import http.client
 import json
 import logging
-import urllib.error
-import urllib.request
+import socket
+import threading
+import time
 import uuid
 from contextlib import contextmanager
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.cache import cache
@@ -20,6 +23,9 @@ from apps.tenancy.services.training import in_training
 
 log = logging.getLogger("qassa.social")
 SLOT, SLOT_SECONDS = "social:slot", 55
+CONNECT_SECONDS, ANSWER_BYTES = 5, 2 * 1024 * 1024
+# practice never touches the real accounts
+NOT_IN_TRAINING = ("accounts.connect", "accounts.disconnect", "media.upload", "posts.create", "posts.delete")
 # the service's refusals the person can do something about, and what they are called here
 REFUSALS = {"accounts_limit": "social_accounts_limit", "posts_limit": "social_posts_limit", "ai_limit": "social_ai_limit", "media_rules": "social_media_rules",
             "post_rejected": "social_post_rejected", "account_unknown": "social_account_unknown", "post_unknown": "social_post_unknown", "media_unknown": "social_media_unknown",
@@ -39,7 +45,9 @@ class Unconfirmed(DomainError):
 
 
 def configured() -> bool:
-    return bool(settings.QASSA["SOCIAL_API_URL"] and settings.QASSA["SOCIAL_PARTNER_KEY"])
+    url = urlsplit(settings.QASSA["SOCIAL_API_URL"])
+    safe = url.scheme == "https" or (url.scheme == "http" and settings.ENVIRONMENT in {"development", "test"})     # the key never travels in the open
+    return bool(safe and url.hostname and settings.QASSA["SOCIAL_PARTNER_KEY"])
 
 
 @contextmanager
@@ -56,32 +64,59 @@ def slot():
 
 
 def _http(key: str, body: dict, timeout: int) -> tuple[int, dict]:
-    req = urllib.request.Request(settings.QASSA["SOCIAL_API_URL"], method="POST", data=json.dumps(body).encode(),
-                                 headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT, "Authorization": f"Bearer {key}"})
+    """One request, over within `timeout` seconds in total. A redirect is not followed: the key goes to this address only."""
+    url, ends = urlsplit(settings.QASSA["SOCIAL_API_URL"]), time.monotonic() + timeout
+    conn = (http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection)(url.hostname or "", url.port, timeout=CONNECT_SECONDS)
+    watch = None
     try:
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- fixed address from the server's settings
-        with urllib.request.urlopen(req, timeout=timeout) as res:  # nosec B310 -- fixed address from the server's settings
-            return res.status, json.loads(res.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        try:
-            return e.code, json.loads(e.read() or b"{}")
-        except (ValueError, OSError):
-            return e.code, {}
-    except (urllib.error.URLError, OSError, ValueError) as e:
+        conn.connect()
+        sock = conn.sock
+        sock.settimeout(timeout)
+        # the socket's own limit starts again with every byte; this one does not
+        watch = threading.Timer(max(ends - time.monotonic(), 0.1), _cut, [sock])
+        watch.daemon = True
+        watch.start()
+        conn.request("POST", f"{url.path or '/'}{'?' + url.query if url.query else ''}", body=json.dumps(body).encode(),
+                     headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT, "Authorization": f"Bearer {key}", "Connection": "close"})
+        res = conn.getresponse()
+        raw = res.read(ANSWER_BYTES + 1)
+        if time.monotonic() >= ends:
+            raise TimeoutError
+        if len(raw) > ANSWER_BYTES:
+            raise ValueError("answer too large")
+    except (OSError, http.client.HTTPException, ValueError) as e:
         log.warning("marketing service: no answer to %s: %s", body.get("op"), type(e).__name__)
         return 0, {}
+    finally:
+        if watch:
+            watch.cancel()
+        conn.close()
+    try:
+        return res.status, json.loads(raw or b"{}")
+    except ValueError:
+        return res.status, {}
 
 
-def _call(key: str, op: str, timeout: int, **fields) -> dict:
+def _cut(sock):
+    try:
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)     # under TLS too: the waiting read ends at once
+    except OSError:
+        pass
+
+
+def _call(key: str, op: str, timeout: int, need: str = "", **fields) -> dict:
+    """`need`: what a usable answer holds. A post without its id is a post we are not sure of."""
     status, res = _http(key, {"op": op, **fields}, timeout)
-    if status == 200 and isinstance(res, dict) and res.get("ok") and isinstance(res.get("data"), dict):
-        return res["data"]
+    data = res.get("data") if isinstance(res, dict) and status == 200 and res.get("ok") else None
+    if isinstance(data, dict) and (not need or data.get(need) is not None) and (op != "posts.create" or (isinstance(data.get("post"), dict) and data["post"].get("id"))):
+        return data
     err = res.get("error") if isinstance(res, dict) else None
     code = str(err.get("code") or "") if isinstance(err, dict) else ""
-    if op == "posts.create" and (code == "unconfirmed" or status in (0, 200) or (status >= 500 and code not in ("not_configured", "not_ready", "maintenance"))):
+    if op == "posts.create" and (code == "unconfirmed" or status < 400 or (status >= 500 and code not in ("not_configured", "not_ready", "maintenance"))):
         raise Unconfirmed()
     if code in REFUSALS:
-        raise DomainError(code=REFUSALS[code], message=str(err.get("message") or "")[:300], details={"note": str(err.get("message") or "")[:300]})
+        note = str(err.get("message") or "")[:300]
+        raise DomainError(code=REFUSALS[code], message=note, details={"note": note})
     log.warning("marketing service refused %s: %s %s", op, status, code[:40])
     raise SocialUnavailable()
 
@@ -90,15 +125,15 @@ def account() -> SocialAccount | None:
     return SocialAccount.objects.first()
 
 
-def company(op: str, timeout: int = 12, **fields) -> dict:
+def company(op: str, timeout: int = 12, need: str = "", **fields) -> dict:
     """A call with this company's own key. Call inside slot()."""
     acc = account()
-    if op in ("accounts.connect", "posts.create") and acc and in_training(acc.tenant_id):     # practice never reaches the public
+    if op in NOT_IN_TRAINING and acc and in_training(acc.tenant_id):
         raise DomainError(code="training_no_social")
     key = decrypt(acc.key_enc) if acc else ""
     if not configured() or not key:
         raise DomainError(code="social_not_started")
-    return _call(key, op, timeout, **fields)
+    return _call(key, op, timeout, need, **fields)
 
 
 def start(tenant: Tenant, user) -> SocialAccount:
@@ -107,9 +142,8 @@ def start(tenant: Tenant, user) -> SocialAccount:
         raise SocialUnavailable(code="social_not_configured")
     q = settings.QASSA
     with slot():
-        data = _call(q["SOCIAL_PARTNER_KEY"], "company.create", 30, ref=f"t{tenant.id}", name=tenant.name[:100], timezone=settings.TIME_ZONE,
+        data = _call(q["SOCIAL_PARTNER_KEY"], "company.create", 30, "company_key", ref=f"t{tenant.id}", name=tenant.name[:100], timezone=settings.TIME_ZONE,
                      max_accounts=q["SOCIAL_MAX_ACCOUNTS"], max_posts=q["SOCIAL_MAX_POSTS"], max_ai=q["SOCIAL_MAX_AI"])
-    key = str(data.get("company_key") or "")
-    if not key:
-        raise SocialUnavailable()
-    return SocialAccount.objects.update_or_create(tenant_id=tenant.id, defaults={"key_enc": encrypt(key)}, create_defaults={"key_enc": encrypt(key), "started_by": user})[0]
+        # still inside the slot: of two starts at once, the last key issued is the one kept
+        key = encrypt(str(data["company_key"]))
+        return SocialAccount.objects.update_or_create(tenant_id=tenant.id, defaults={"key_enc": key}, create_defaults={"key_enc": key, "started_by": user})[0]

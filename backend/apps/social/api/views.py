@@ -9,7 +9,9 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
 from apps.audit.services.log import record as audit
+from apps.catalog.services.images import to_jpeg
 from apps.core.errors import DomainError
+from apps.core.throttling import AtomicScopedRateThrottle
 from apps.social.services import client
 from apps.tenancy.api.base import TenantAPIView
 
@@ -17,9 +19,25 @@ IMAGE_BYTES = 8 * 1024 * 1024
 LINKS = ("id", "platform", "name", "username", "needs_reconnect")
 
 
+class PerCompany(AtomicScopedRateThrottle):
+    def get_ident(self, request):
+        return f"company-{request.tenant_id}"
+
+
 class SocialAPIView(TenantAPIView):
     required_feature = "social_marketing"
+    throttle_classes = []
+    throttle_scope = "social"
     required_permissions = {m: "marketing.manage" for m in ("GET", "POST", "DELETE")}
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        # counted per company, once we know the person belongs to it: all companies share the service's one place
+        if request.method == "GET":
+            self.throttle_scope = "social_read"
+        limit = PerCompany()
+        if not limit.allow_request(request, self):
+            self.throttled(request, limit.wait())
 
 
 class SocialView(SocialAPIView):
@@ -31,8 +49,8 @@ class SocialView(SocialAPIView):
         if not ready or client.account() is None:
             return Response({"state": "new" if ready else "unavailable"})
         with client.slot():
-            s = client.company("status")
-            accounts, posts = client.company("accounts.list")["accounts"], client.company("posts.list")["posts"]
+            s = client.company("status", need="limits")
+            accounts, posts = client.company("accounts.list", need="accounts")["accounts"], client.company("posts.list", need="posts")["posts"]
         return Response({"state": "on", "limits": s["limits"], "used": s["used"], "platforms": s["platforms"],
                          "accounts": [{k: a.get(k) for k in LINKS} for a in accounts], "posts": posts})
 
@@ -85,12 +103,14 @@ class WriteIn(serializers.Serializer):
 
 
 class SocialWriteView(SocialAPIView):
+    throttle_scope = "social_ai"         # the slowest call
+
     @extend_schema(request=WriteIn, responses=dict)
     def post(self, request):
         s = WriteIn(data=request.data)
         s.is_valid(raise_exception=True)
         with client.slot():
-            return Response({"text": client.company("ai.write", 45, business=request.membership.tenant.name[:500], **s.validated_data)["text"]})
+            return Response({"text": client.company("ai.write", 45, "text", business=request.membership.tenant.name[:500], **s.validated_data)["text"]})
 
 
 class SocialMediaView(SocialAPIView):
@@ -101,8 +121,9 @@ class SocialMediaView(SocialAPIView):
         f = request.FILES.get("file")
         if f is None or not 0 < f.size <= IMAGE_BYTES:
             raise DomainError(code="social_bad_image")
+        picture = to_jpeg(f, side=2048, quality=88)
         with client.slot():
-            d = client.company("media.upload", 45, data=base64.b64encode(f.read()).decode())
+            d = client.company("media.upload", 45, "url", data=base64.b64encode(picture).decode())
         return Response({"id": d["id"], "url": d["url"]}, status=201)
 
 

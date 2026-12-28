@@ -2,10 +2,15 @@
 service can hold only one server worker."""
 import base64
 import io
+import socket
+import threading
+import time
+from types import SimpleNamespace
 
 import pytest
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from apps.audit.models import AuditLog
 from apps.core.secrets import decrypt
@@ -54,6 +59,11 @@ def owner(company, email, on=True):
     if on:
         manage.grant(t, "social_marketing", source="addon", actor=user)
     return client_for(user, t)
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    cache.clear()
 
 
 @pytest.fixture
@@ -133,7 +143,7 @@ def test_publish_now_and_later(a, service):
     assert a.delete(f"{URL}/posts/p1").status_code == 204
 
 
-@pytest.mark.parametrize("answer", [(0, {}), (200, {}), (500, {}), (502, {}), (409, {"ok": False, "error": {"code": "unconfirmed"}})])
+@pytest.mark.parametrize("answer", [(0, {}), (200, {}), (302, {}), (200, {"ok": True, "data": {}}), (200, {"ok": True, "data": {"post": {}}}), (500, {}), (502, {}), (409, {"ok": False, "error": {"code": "unconfirmed"}})])
 def test_a_lost_answer_is_said_and_keeps_the_same_key(a, service, answer):
     service.answers["posts.create"] = answer
     r = a.post(f"{URL}/posts", {"text": "x", "account_ids": ["a1"]}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
@@ -160,12 +170,27 @@ def test_only_one_call_at_a_time(a, service):
     assert cache.get(client.SLOT) == "someone"
 
 
+def picture(mode="RGB", color="red", **save):
+    out = io.BytesIO()
+    Image.new(mode, (3000, 1000), color).save(out, **save)
+    return out.getvalue()
+
+
 def test_pictures(a, service, monkeypatch):
     up = lambda b: a.post(f"{URL}/media", {"file": SimpleUploadedFile("a.png", b, "image/png")}, format="multipart")   # noqa: E731
-    assert up(b"png").json() == {"id": 7, "url": "https://m.example/7.png"}
-    assert base64.b64decode(service.calls[-1][1]["data"]) == b"png"
+    exif = Image.Exif()
+    exif[0x010F] = "SecretPhone"                       # the phone's maker; the place travels in the same block
+    original = picture(format="JPEG", exif=exif)
+    assert b"SecretPhone" in original
+    assert up(original).json() == {"id": 7, "url": "https://m.example/7.png"}
+    sent = base64.b64decode(service.calls[-1][1]["data"])
+    assert b"SecretPhone" not in sent and Image.open(io.BytesIO(sent)).size == (2048, 683)
+    up(picture("RGBA", (0, 0, 0, 0), format="PNG"))
+    assert Image.open(io.BytesIO(base64.b64decode(service.calls[-1][1]["data"]))).getpixel((5, 5)) == (255, 255, 255)
+    n = len(service.calls)
+    assert code(up(b"not a picture")) == "image_invalid" and len(service.calls) == n
     monkeypatch.setattr("apps.social.api.views.IMAGE_BYTES", 2)
-    assert code(up(b"png")) == "social_bad_image"
+    assert code(up(b"big")) == "social_bad_image"
     assert code(a.post(f"{URL}/media", {"x": io.BytesIO(b"1")}, format="multipart")) == "social_bad_image"
 
 
@@ -178,6 +203,80 @@ def test_training_never_publishes(db, service):
     c = owner(make_company("New Shop", "owner@new.test", training=True), "owner@new.test")
     assert c.post(f"{URL}/start").status_code == 200
     service.calls.clear()
-    r = c.post(f"{URL}/posts", {"text": "x", "account_ids": ["a1"]}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
-    assert code(r) == "training_no_social" == code(c.post(f"{URL}/accounts", {"platform": "instagram"}, format="json"))
+    for r in (c.post(f"{URL}/posts", {"text": "x", "account_ids": ["a1"]}, format="json", HTTP_IDEMPOTENCY_KEY="k1"), c.post(f"{URL}/accounts", {"platform": "instagram"}, format="json"),
+              c.delete(f"{URL}/accounts/a1"), c.delete(f"{URL}/posts/p1"),
+              c.post(f"{URL}/media", {"file": SimpleUploadedFile("a.png", picture(format="PNG"), "image/png")}, format="multipart")):
+        assert code(r) == "training_no_social"
     assert not service.calls and c.get(URL).status_code == 200
+
+
+def test_one_company_cannot_keep_the_service_from_the_others(a, company_b, service):
+    write = lambda c: c.post(f"{URL}/write", {"idea": "x"}, format="json").status_code   # noqa: E731
+    assert [write(a) for _ in range(6)].count(429) >= 2
+    b = owner(company_b, "owner@gentle.test")
+    assert b.post(f"{URL}/start").status_code == 200 and write(b) == 200
+
+
+# ---------- the real connection, against a small server ----------
+@pytest.fixture
+def server(settings):
+    """Answers every connection with `answer`, a list of pieces sent `pause` seconds apart, and keeps what it received."""
+    srv = socket.create_server(("127.0.0.1", 0))
+    s = SimpleNamespace(got=[], answer=[], pause=0, url=f"http://127.0.0.1:{srv.getsockname()[1]}/index.php?p=api")
+
+    def one(c):
+        with c:
+            s.got.append(c.recv(65536))
+            try:
+                for piece in s.answer:
+                    c.sendall(piece)
+                    time.sleep(s.pause)
+            except OSError:
+                pass
+
+    def serve():
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=one, args=(c,), daemon=True).start()
+    threading.Thread(target=serve, daemon=True).start()
+    settings.QASSA = {**settings.QASSA, "SOCIAL_API_URL": s.url, "SOCIAL_PARTNER_KEY": "partner-key"}
+    yield s
+    srv.close()
+
+
+def test_connection(server):
+    server.answer = [b'HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n{"ok":true}']
+    assert client._http("k1", {"op": "x"}, 5) == (200, {"ok": True})
+    assert server.got[0].startswith(b"POST /index.php?p=api HTTP/1.1") and b"Authorization: Bearer k1" in server.got[0]
+
+
+def test_a_redirect_is_never_followed(server):
+    server.answer = [f"HTTP/1.1 302 Found\r\nLocation: {server.url}&second=1\r\nContent-Length: 0\r\n\r\n".encode()]
+    assert client._http("k1", {"op": "x"}, 5) == (302, {})
+    assert len(server.got) == 1
+    with pytest.raises(client.Unconfirmed):
+        client._call("k1", "posts.create", 5)
+
+
+@pytest.mark.parametrize("head", [b"", b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n"])
+def test_a_slow_answer_ends_in_time(server, head):
+    server.answer, server.pause = [head or b"H", *[b"x"] * 50], 0.1       # a byte now and then would keep an ordinary time limit waiting
+    began = time.monotonic()
+    assert client._http("k1", {"op": "x"}, 1) == (0, {})
+    assert time.monotonic() - began < 2
+
+
+def test_a_huge_answer_is_refused(server, monkeypatch):
+    monkeypatch.setattr(client, "ANSWER_BYTES", 10)
+    server.answer = [b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n" + b'{"ok":true}']
+    assert client._http("k1", {"op": "x"}, 5) == (0, {})
+
+
+@pytest.mark.parametrize("url,env,ready", [("https://x.example/a", "production", True), ("http://x.example/a", "production", False), ("http://x.example/a", "staging", False), ("ftp://x.example", "test", False), ("", "test", False)])
+def test_the_key_only_travels_over_https(settings, url, env, ready):
+    settings.ENVIRONMENT = env
+    settings.QASSA = {**settings.QASSA, "SOCIAL_API_URL": url, "SOCIAL_PARTNER_KEY": "k"}
+    assert client.configured() is ready
