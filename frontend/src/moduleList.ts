@@ -7,7 +7,7 @@ export const MODULES: [id: string, icon: string, paths: string[]][] = [
   ['sales', 'receipt', ['/invoices', '/cash', '/treasury', '/bookings', '/quotations', '/installments', '/offline-receipts']],
   ['stock', 'box', ['/products', '/inventory', '/stock', '/labels', '/services', '/imports']],
   ['buying', 'truck', ['/purchasing', '/supplier-accounts', '/accounting/payables']],
-  ['customers', 'users', ['/customers', '/promotions', '/marketing', '/gift-cards', '/loyalty', '/loyalty/programs', '/feedback']],
+  ['customers', 'users', ['/customers', '/promotions', '/marketing', '/social', '/gift-cards', '/loyalty', '/loyalty/programs', '/feedback']],
   ['staff', 'user', ['/staff', '/commissions', '/users']],
   ['books', 'wallet', ['/accounting/expenses', '/accounting/statements', '/accounting/journal', '/accounting/trial-balance', '/accounting/assets', '/accounting/settlements', '/accounting/periods', '/accounting/retail', '/accounting/tax', '/accounting/xbrl']],
   ['reports', 'chart', ['/reports', '/reports/retail', '/insights']],

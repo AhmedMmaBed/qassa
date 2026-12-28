@@ -4,6 +4,14 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — social media marketing (off until the platform grants it to a company)
+- A company connects its social accounts, writes a post with the help of AI, adds pictures, and publishes it now or at a set time, from one page. The work is done by an outside service (`SOCIAL_API_URL`, `SOCIAL_PARTNER_KEY`); while either is empty the page says it is not available.
+- The owner starts it and agrees first. The service receives the company's name and what is written or uploaded there; nothing about customers, invoices or staff.
+- Each company has its own encrypted key and monthly limits. A post whose confirmation was lost is never published again by itself.
+- A newly connected account works only after the browser that approved it returns to the same session and company.
+- When the subscription stops or the feature is removed, posts still scheduled are cancelled within minutes.
+- One call to the service at a time, with short time limits, so a slow service cannot hold up the tills.
+
 ### Changed — the name is KUW1
 - The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
 

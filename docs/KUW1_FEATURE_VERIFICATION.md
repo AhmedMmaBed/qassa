@@ -105,6 +105,12 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Backups | **Not verified** | — | The page makes no promise; customers are told to ask |
 | Certificates, outside penetration test | None | — | The page says there are none |
 
+## Social media marketing
+
+| Feature | Status | Source | Marketing | Limits |
+|---|---|---|---|---|
+| Connect accounts, write posts with AI, publish and schedule | Built, not live | `social/`, `frontend/src/pages/Social.tsx` | Do not mention yet | Needs the outside service. Not tried with real accounts. Pictures only, no video. No ads, messages or reviews |
+
 ## Never say until it exists
 
 E-commerce or online shop, delivery apps, kitchen screens, direct KNET terminal link, VAT, low-stock alerts, push notifications, annual billing for salons (shops have it: `platform`, PR 13), support hours or a response time, ISO/SOC/PCI, customer counts or reviews.
