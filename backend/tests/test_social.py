@@ -37,7 +37,7 @@ class Service:
         op = body["op"]
         if op in self.answers:
             return self.answers[op]
-        ok = {"company.create": {"company_key": f"key-{body.get('ref')}"}, "status": {"limits": LIMITS, "used": {"posts": 1, "ai": 2}, "platforms": ["instagram"]},
+        ok = {"company.create": {"company_key": f"key-{body.get('ref')}"}, "company.set": {"ref": body.get("ref")}, "status": {"limits": LIMITS, "used": {"posts": 1, "ai": 2}, "platforms": ["instagram"]},
               "accounts.list": {"accounts": [{"id": "a1", "platform": "instagram", "name": "Shop", "username": "shop", "needs_reconnect": False, "extra": "x"}]},
               "posts.list": {"posts": []}, "accounts.connect": {"url": "https://connect.example/x"}, "ai.write": {"text": "نص"}, "media.upload": {"id": 7, "url": "https://m.example/7.png"},
               "posts.create": {"post": {"id": "p1", "status": "published"}}}
@@ -126,7 +126,7 @@ def test_who_may_do_what(a, company_a):
 
 def test_connect_and_disconnect(a, company_a, service):
     assert a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json").json() == {"url": "https://connect.example/x"}
-    assert service.calls[-1][1]["return_url"].endswith("/social")
+    assert "/social?once=" in service.calls[-1][1]["return_url"]
     assert a.delete(f"{URL}/accounts/a1").status_code == 204 and service.calls[-1][1] == {"op": "accounts.disconnect", "account_id": "a1"}
     service.answers["accounts.connect"] = (200, {"ok": True, "data": {"url": "javascript:alert(1)"}})
     assert code(a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json")) == "social_unavailable"
@@ -285,28 +285,69 @@ def test_the_key_only_travels_over_https(settings, url, env, ready):
 
 
 # ---------- a new account is confirmed by the browser that approved it ----------
-def test_a_new_account_is_confirmed_in_the_session_that_asked(a, company_a, service):
+def asks(c, service, platform="instagram"):
+    """Asks to connect and gives the one-time value that only comes back with the browser."""
+    r = c.post(f"{URL}/accounts", {"platform": platform}, format="json")
+    once = service.calls[-1][1]["return_url"].split("once=")[1]
+    assert once not in r.content.decode() and len(once) == 32
+    return once
+
+
+def confirm(c, once, account="a2"):
+    return c.post(f"{URL}/accounts/confirm", {"account_id": account, "once": once}, format="json")
+
+
+@pytest.fixture
+def ready(service):
     service.answers["accounts.confirm"] = (200, {"ok": True, "data": {"account": {"id": "a2", "platform": "instagram", "name": "S", "username": "s", "needs_reconnect": False}}})
-    confirm = lambda c, n="a2": c.post(f"{URL}/accounts/confirm", {"account_id": n}, format="json")   # noqa: E731
-    assert code(confirm(a)) == "social_connect_again" and not service.calls            # nobody asked here
-    a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json")
-    other = client_for(User.objects.get(email="owner@mykids.test"), company_a[0])      # same person, another session
-    assert code(confirm(other)) == "social_connect_again"
-    assert confirm(a, "a/../b").status_code == 400
-    assert confirm(a).json()["id"] == "a2" and service.calls[-1][1] == {"op": "accounts.confirm", "account_id": "a2"}
-    assert code(confirm(a)) == "social_connect_again"                                  # once
+
+
+def test_a_new_account_is_confirmed_in_the_session_that_asked(a, company_a, service, ready):
+    assert code(confirm(a, "x")) == "social_connect_again" and not service.calls         # nobody asked here
+    once = asks(a, service)
+    n = len(service.calls)
+    other = client_for(User.objects.get(email="owner@mykids.test"), company_a[0])          # same person, another session
     cashier = client_for(add_member(company_a[0], "cash@mykids.test", "cashier", company_a[2]["HAW"]), company_a[0])
-    assert confirm(cashier).status_code == 403
+    assert code(confirm(other, once)) == "social_connect_again" and confirm(cashier, once).status_code == 403
+    assert code(confirm(a, "wrong")) == code(confirm(a, "غلط")) == "social_connect_again"
+    assert confirm(a, once, "a/../b").status_code == 400 and len(service.calls) == n
+    assert confirm(a, once).json()["id"] == "a2" and service.calls[-1][1] == {"op": "accounts.confirm", "account_id": "a2", "platform": "instagram"}
+    assert code(confirm(a, once)) == "social_connect_again"                                # once
 
 
-def test_the_asking_company_must_be_the_confirming_one(a, company_b, service):
+def test_only_the_last_link_counts_and_only_for_a_while(a, service, ready, monkeypatch):
+    first, second = asks(a, service), asks(a, service, "facebook")
+    assert code(confirm(a, first)) == "social_connect_again"
+    now = time.time()
+    monkeypatch.setattr("apps.social.api.views.time.time", lambda: now + 3 * 3600 + 5)
+    assert code(confirm(a, second)) == "social_connect_again"
+
+
+def test_an_unknown_account_or_a_failure_can_be_tried_again(a, service, ready):
+    once, good = asks(a, service), service.answers["accounts.confirm"]
+    service.answers["accounts.confirm"] = (404, {"ok": False, "error": {"code": "account_unknown"}})
+    assert code(confirm(a, once, "someone-elses")) == "social_account_unknown"
+    service.answers["accounts.confirm"] = (0, {})
+    assert code(confirm(a, once)) == "social_unavailable"
+    service.answers["accounts.confirm"] = good
+    assert confirm(a, once).status_code == 200
+
+
+def test_the_asking_company_must_be_the_confirming_one(a, company_b, service, ready):
     user = User.objects.get(email="owner@mykids.test")
     with tenant_context(company_b[0].id):
         Membership.objects.create(user=user, tenant=company_b[0], role=Role.objects.get(key="owner"), all_branches=True)
     manage.grant(company_b[0], "social_marketing", source="addon", actor=user)
-    a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json")
+    once = asks(a, service)
     a.credentials(HTTP_X_TENANT=str(company_b[0].id))
-    assert code(a.post(f"{URL}/accounts/confirm", {"account_id": "a2"}, format="json")) == "social_connect_again"
+    assert code(confirm(a, once)) == "social_connect_again"
+
+
+def test_starting_again_does_not_undo_a_stop(a, company_a, service):
+    service.answers["company.create"] = (200, {"ok": True, "data": {"company_key": "k2", "active": False}})
+    assert a.post(f"{URL}/start").status_code == 200
+    assert code(a.get(URL)) == "social_stopped"
+    assert client.sync_access()["resumed"] == 1 and a.get(URL).status_code == 200
 
 
 # ---------- subscription stopped ----------

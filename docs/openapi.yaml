@@ -10957,7 +10957,7 @@ paths:
       operationId: v1_social_accounts_confirm_create
       description: |-
         A link to connect an account may be opened by someone else, whose account would land here. So the new account works only after
-        the browser that approved it comes back with its number, in the same session and company that asked.
+        the browser that approved it comes back with its number and our one-time value, in the same session and company that asked.
       tags:
       - v1
       requestBody:
@@ -14147,8 +14147,12 @@ components:
           type: string
           maxLength: 64
           pattern: ^[A-Za-z0-9_-]+$
+        once:
+          type: string
+          maxLength: 64
       required:
       - account_id
+      - once
     ConnectIn:
       type: object
       properties:

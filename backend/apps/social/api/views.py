@@ -1,5 +1,6 @@
 """Social media marketing: connect the shop's accounts, write a post, publish or schedule it."""
 import base64
+import secrets
 import time
 from datetime import UTC
 
@@ -80,36 +81,38 @@ class SocialAccountsView(SocialAPIView):
         s.is_valid(raise_exception=True)
         # back to the address this person is signed in on: a company's own address, or the platform's
         root = f"https://{request.get_host()}/dashboard" if getattr(request, "domain_tenant_id", None) else settings.QASSA["PUBLIC_ADMIN_URL"].rstrip("/")
-        back = f"{root}/social"
+        once = secrets.token_urlsafe(24)        # kept in the session on the server; the browser first sees it when it comes back
+        back = f"{root}/social?once={once}"
         with client.slot():
             url = str(client.company("accounts.connect", 25, platform=s.validated_data["platform"], return_url=back).get("url") or "")
         if not url.startswith("https://"):
             raise client.SocialUnavailable()
-        request.session[ASKED] = [request.tenant_id, int(time.time())]
+        request.session[ASKED] = [request.tenant_id, int(time.time()), s.validated_data["platform"], once]
         audit("social.connect", tenant_id=request.tenant_id, actor=request.user, object_type="SocialAccount", data=dict(s.validated_data))
         return Response({"url": url})
 
 
 class ConfirmIn(serializers.Serializer):
     account_id = serializers.RegexField(r"^[A-Za-z0-9_-]+$", max_length=64)
+    once = serializers.CharField(max_length=64)
 
 
 class SocialConfirmView(SocialAPIView):
     """A link to connect an account may be opened by someone else, whose account would land here. So the new account works only after
-    the browser that approved it comes back with its number, in the same session and company that asked."""
+    the browser that approved it comes back with its number and our one-time value, in the same session and company that asked."""
     required_permissions = {"POST": "org.manage"}
 
     @extend_schema(request=ConfirmIn, responses=dict)
     def post(self, request):
         s = ConfirmIn(data=request.data)
         s.is_valid(raise_exception=True)
-        tenant_id, at = request.session.get(ASKED) or (0, 0)
-        if tenant_id != request.tenant_id or time.time() - at > ASKED_SECONDS:
+        tenant_id, at, platform, once = request.session.get(ASKED) or (0, 0, "", "")
+        if tenant_id != request.tenant_id or time.time() - at > ASKED_SECONDS or not secrets.compare_digest(once.encode(), s.validated_data["once"].encode()):
             raise DomainError(code="social_connect_again")
         with client.slot():
-            acc = client.company("accounts.confirm", 45, "account", **s.validated_data)["account"]
+            acc = client.company("accounts.confirm", 45, "account", account_id=s.validated_data["account_id"], platform=platform)["account"]
         request.session.pop(ASKED, None)
-        audit("social.connected", tenant_id=request.tenant_id, actor=request.user, object_type="SocialAccount", object_id=s.validated_data["account_id"], data={"platform": acc.get("platform")})
+        audit("social.connected", tenant_id=request.tenant_id, actor=request.user, object_type="SocialAccount", object_id=s.validated_data["account_id"], data={"platform": platform})
         return Response({k: acc.get(k) for k in LINKS})
 
 

@@ -172,6 +172,7 @@ def start(tenant: Tenant, user) -> SocialAccount:
     with slot():
         data = _call(q["SOCIAL_PARTNER_KEY"], "company.create", 30, "company_key", ref=f"t{tenant.id}", name=tenant.name[:100], timezone=settings.TIME_ZONE,
                      max_accounts=q["SOCIAL_MAX_ACCOUNTS"], max_posts=q["SOCIAL_MAX_POSTS"], max_ai=q["SOCIAL_MAX_AI"])
-        # still inside the slot: of two starts at once, the last key issued is the one kept
+        # still inside the slot: of two starts at once, the last key issued is the one kept.
+        # Opening again never switches a stopped company on: sync_access does.
         key = encrypt(str(data["company_key"]))
-        return SocialAccount.objects.update_or_create(tenant_id=tenant.id, defaults={"key_enc": key, "stopped_at": None}, create_defaults={"key_enc": key, "started_by": user})[0]
+        return SocialAccount.objects.update_or_create(tenant_id=tenant.id, defaults={"key_enc": key, "stopped_at": None if data.get("active", True) else timezone.now()}, create_defaults={"key_enc": key, "started_by": user})[0]

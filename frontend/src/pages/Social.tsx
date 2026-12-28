@@ -26,7 +26,7 @@ export default function Social() {
   const owner = can('org.manage')
   // Back from the platform: only this browser was given the new account's number, and the account works once it is confirmed here.
   const [params, setParams] = useSearchParams()
-  const [fresh] = useState(() => params.get('accountId'))
+  const [fresh] = useState(() => (params.get('accountId') ? { account_id: params.get('accountId'), once: params.get('once') ?? '' } : null))
   const [refused] = useState(() => !!params.get('error'))
   const confirm = useSave<Account>([], () => toast(t('soc.connected')))
   const asked = useRef(false)
@@ -35,7 +35,7 @@ export default function Social() {
   useEffect(() => {
     if (asked.current || !(fresh || refused)) return
     asked.current = true
-    if (fresh) sendConfirm({ path: '/social/accounts/confirm', body: { account_id: fresh } }, { onSettled: () => setSettled(true) })
+    if (fresh) sendConfirm({ path: '/social/accounts/confirm', body: fresh }, { onSettled: () => setSettled(true) })
     else toast(t('soc.notConnected'))
     setParams({}, { replace: true })
   }, [fresh, refused, sendConfirm, setParams, toast, t])
@@ -92,7 +92,7 @@ export default function Social() {
         </div>)}
         {!x.accounts.length && <p className="muted">{t('soc.noAccounts')}</p>}
         {owner && <><div className="row" style={{ marginTop: 12, flexWrap: 'wrap', gap: 8 }}>{x.platforms.map((p) => <button key={p} className="btn sm" disabled={connect.busy} onClick={() => connect.save({ path: '/social/accounts', body: { platform: p } })}><Icon name="plus" />{pf(p)}</button>)}</div>
-          <ErrorText error={connect.error} />{!!confirm.error && <><ErrorText error={confirm.error} />{fresh && <button className="btn sm" disabled={confirming} onClick={() => sendConfirm({ path: '/social/accounts/confirm', body: { account_id: fresh } }, { onSettled: () => q.refetch() })}>{t('soc.again')}</button>}</>}</>}
+          <ErrorText error={connect.error} />{!!confirm.error && <><ErrorText error={confirm.error} />{fresh && <button className="btn sm" disabled={confirming} onClick={() => sendConfirm({ path: '/social/accounts/confirm', body: fresh }, { onSettled: () => q.refetch() })}>{t('soc.again')}</button>}</>}</>}
       </div>
 
       {free.length > 0 && <div className="card" style={GAP}>
