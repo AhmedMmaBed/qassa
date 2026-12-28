@@ -49,6 +49,15 @@ class StaffOtp(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class Join(models.Model):
+    """A company asked an account that already existed to join. The membership stays inactive until that person accepts
+    from the link; `key` is in the link, so a new one ends the links sent before."""
+    membership = models.OneToOneField("tenancy.Membership", on_delete=models.CASCADE, related_name="join")
+    phone = models.CharField(max_length=20, blank=True)   # as the inviting company typed it, never the account's own
+    key = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class TrustedDevice(models.Model):
     """"Remember this device": skips the second factor on this browser until it expires or is revoked.
     The browser holds a random token in an HttpOnly cookie; only its SHA-256 is stored."""

@@ -4,6 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — inviting someone who already has an account
+- They join after accepting from the link themselves, with a new password, instead of being added at once. The Users page shows who has not accepted yet, and can send the link again or stop it. The same holds for the owner of a new company. People already added stay as they are.
 ### Fixed — invitations that WhatsApp does not deliver
 - The Users page says the invitation was handed to WhatsApp, not that it arrived, and can show the link to send by hand. Only for someone with no password yet who belongs to this company alone; each showing is in the audit log.
 ### Changed — shops: the dashboard wears KUW1's look

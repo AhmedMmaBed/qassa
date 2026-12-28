@@ -8,16 +8,16 @@ from rest_framework.response import Response
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.identity.models import User
-from apps.identity.services import accounts
+from apps.identity.services import accounts, joining
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import Branch, Membership, MembershipBranch, Role
 
 
 def member_out(m: Membership) -> dict:
-    return {"id": m.id, "user_id": m.user_id, "email": m.user.email, "full_name": m.user.full_name, "phone": m.user.phone,
+    return {"id": m.id, "user_id": m.user_id, "email": m.user.email, "full_name": m.user.full_name, "phone": m.join.phone if hasattr(m, "join") else m.user.phone,
             "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en}, "all_branches": m.all_branches,
             "branch_ids": sorted(m.branch_ids() or []), "discount_limit_percent": str(m.discount_limit_percent), "places": sorted(m.places or []),
-            "is_active": m.is_active, "has_password": m.user.has_usable_password(),
+            "is_active": m.is_active, "has_password": m.user.has_usable_password(), "waiting": hasattr(m, "join"),
             "permissions": sorted(m.permissions()), "extra_permissions": sorted(m.extra_permissions or []),
             "denied_permissions": sorted(m.denied_permissions or [])}
 
@@ -102,7 +102,7 @@ class UsersView(TenantAPIView):
 
     @extend_schema(responses=dict)
     def get(self, request):
-        qs = Membership.objects.filter(tenant_id=request.tenant_id).select_related("user", "role").order_by("user__full_name")
+        qs = Membership.objects.filter(tenant_id=request.tenant_id).select_related("user", "role", "join").order_by("user__full_name")
         return Response([member_out(m) for m in qs])
 
     @extend_schema(request=InviteIn, responses={201: dict})
@@ -120,6 +120,7 @@ class UsersView(TenantAPIView):
         with transaction.atomic():
             user = User.objects.select_for_update().filter(email=v["email"].lower()).first()
             accounts.refuse_platform(user)
+            existed = user is not None
             if user is None:
                 if v["password"]:
                     from django.contrib.auth.password_validation import validate_password
@@ -139,12 +140,14 @@ class UsersView(TenantAPIView):
                                           discount_limit_percent=v["discount_limit_percent"])
             _set_scope(m, v["all_branches"], v["branch_ids"])
             _set_places(m, v["places"])
+            if existed:   # somebody else made this account: its own person must accept first
+                joining.ask(m, phone)
             audit("users.invited", tenant_id=request.tenant_id, actor=request.user, obj=m, data={"email": user.email, "role": role.key,
-                                                                                         "password_set_by_manager": set_now})
+                                                                                         "password_set_by_manager": set_now, "waiting": existed})
         if set_now:
             sent = {"channel": "password_set"}   # the manager hands the password over; nothing is sent
-        elif user.has_usable_password():
-            sent = {"channel": "existing_account"}
+        elif existed:
+            sent = joining.deliver(m)
         else:
             sent = accounts.deliver(user, "invite", tenant_whatsapp=True)
         return Response({**member_out(m), "delivery": sent}, status=status.HTTP_201_CREATED)
@@ -204,7 +207,11 @@ class UserDetailView(TenantAPIView):
                 m.extra_permissions, m.denied_permissions = sorted(want - base), sorted(base - want)
             if "discount_limit_percent" in v:
                 m.discount_limit_percent = v["discount_limit_percent"]
-            if "is_active" in v:
+            if "is_active" in v and hasattr(m, "join"):
+                if v["is_active"]:
+                    raise DomainError(code="member_waiting")   # only the person can accept
+                joining.withdraw(m)
+            elif "is_active" in v:
                 if v["is_active"] and not m.is_active:
                     _check_users_limit(request.tenant_id)
                 m.is_active = v["is_active"]
@@ -223,9 +230,11 @@ class UserResendView(TenantAPIView):
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):
-        """Re-send the invitation (only for users who never set a password)."""
+        """Re-send the invitation (only for users who never set a password, or who have not accepted yet)."""
         m = get_object_or_404(Membership.objects.select_related("user"), pk=pk, tenant_id=request.tenant_id)
         accounts.refuse_platform(m.user)
+        if hasattr(m, "join"):
+            return Response({"delivery": joining.deliver(m)})
         if m.user.has_usable_password():
             raise DomainError(code="already_active")
         return Response({"delivery": accounts.deliver(m.user, "invite", tenant_whatsapp=True)})
@@ -241,11 +250,12 @@ class UserInviteLinkView(TenantAPIView):
         m = get_object_or_404(Membership.objects.select_related("user", "role"), pk=pk, tenant_id=request.tenant_id)
         user, actor = m.user, request.membership
         accounts.refuse_platform(user)
-        if user.has_usable_password():
+        asked = getattr(m, "join", None)   # its link opens nothing without the account itself, so it may be shown
+        if user.has_usable_password() and not asked:
             raise DomainError(code="already_active")
-        if not (m.is_active and user.is_active):
+        if not ((m.is_active or asked) and user.is_active):
             raise DomainError(code="invite_link_not_available")
-        if user.memberships.exclude(tenant_id=request.tenant_id).exists():   # the link would open another company too
+        if not asked and user.memberships.exclude(tenant_id=request.tenant_id).exists():   # the link would open another company too
             raise DomainError(code="invite_link_not_available")
         if m.role.key == "owner" and actor.role.key != "owner":
             raise DomainError(code="owner_only")
@@ -254,9 +264,9 @@ class UserInviteLinkView(TenantAPIView):
             if mine is not None and (theirs is None or theirs - mine):
                 raise DomainError(code="branch_not_yours")
             check_grantable(actor, m.permissions())
-        link, text = accounts.message(user, "invite")
+        link, text = joining.message(asked, "manual") if asked else accounts.message(user, "invite")
         audit("users.invite_link", tenant_id=request.tenant_id, actor=request.user, obj=m, data={"email": user.email})
-        return Response({"delivery": {"channel": "link", "link": link, "text": text, "phone": user.phone}})
+        return Response({"delivery": {"channel": "link", "link": link, "text": text, "phone": asked.phone if asked else user.phone, "joining": bool(asked)}})
 
 
 def _raise(code):
