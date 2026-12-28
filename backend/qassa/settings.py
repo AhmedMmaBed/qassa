@@ -57,7 +57,7 @@ INSTALLED_APPS = [
     "apps.pos",
     "apps.platform",
     "apps.payments",
-    "apps.features", "apps.imports", "apps.finance",
+    "apps.features", "apps.imports", "apps.finance", "apps.social",
 ]
 
 MIDDLEWARE = [
@@ -160,7 +160,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
                                 "send": env("THROTTLE_SEND", "60/hour"),
-                                "gift_check": "30/min", "display": env("THROTTLE_DISPLAY", "600/min")},
+                                "gift_check": "30/min", "social": env("THROTTLE_SOCIAL", "12/min"), "social_ai": "4/min", "social_read": "20/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }
 
 SPECTACULAR_SETTINGS = {
@@ -185,7 +185,7 @@ SPECTACULAR_SETTINGS = {
                             "SalePaymentInMethodEnum": [(m, m) for m in ("cash", "knet", "transfer", "custom", "store", "gift")],
                             "CustomerKindEnum": "apps.customers.models.Customer.Kind",
                             "LandedCostMethodEnum": "apps.inventory.models.LandedCost.Method", "LandedCostKindEnum": "apps.inventory.models.LandedCost.Kind"},
-    "TITLE": "Qassa POS API",
+    "TITLE": "KUW1 API",
     "VERSION": "0.1.0",
     "DESCRIPTION": "Multi-tenant salon POS & accounting API. Tenant-scoped endpoints require the X-Tenant header.",
 }
@@ -242,7 +242,7 @@ EMAIL_PORT = int(env("QASSA_SMTP_PORT", "587"))
 EMAIL_HOST_USER = env("QASSA_SMTP_USER", "")
 EMAIL_HOST_PASSWORD = env("QASSA_SMTP_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("QASSA_SMTP_TLS", True)
-DEFAULT_FROM_EMAIL = env("QASSA_MAIL_FROM", "Qassa POS <no-reply@qassa.app>")
+DEFAULT_FROM_EMAIL = env("QASSA_MAIL_FROM", "KUW1 <no-reply@qassa.app>")
 EMAIL_BACKEND = ("django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
                  else "django.core.mail.backends.locmem.EmailBackend")
 QASSA["EMAIL_CONFIGURED"] = bool(EMAIL_HOST)
@@ -254,6 +254,12 @@ QASSA["COOLIFY_WEB_SERVICE"] = env("COOLIFY_WEB_SERVICE", "web")
 # D-017 KlickPay. Production URL is not published by KlickPay yet: keep staging until they confirm in writing.
 QASSA["KLICKPAY_URLS"] = {"staging": env("KLICKPAY_STAGING_URL", "https://api.staging.klick-pay.com/v3"),
                           "production": env("KLICKPAY_PRODUCTION_URL", "")}
+# Social media marketing: an outside service. Without both values the feature says it is not available. Limits are per company and month.
+QASSA["SOCIAL_API_URL"] = env("SOCIAL_API_URL", "")
+QASSA["SOCIAL_PARTNER_KEY"] = env("SOCIAL_PARTNER_KEY", "")
+QASSA["SOCIAL_MAX_ACCOUNTS"] = int(env("SOCIAL_MAX_ACCOUNTS", "3"))
+QASSA["SOCIAL_MAX_POSTS"] = int(env("SOCIAL_MAX_POSTS", "60"))
+QASSA["SOCIAL_MAX_AI"] = int(env("SOCIAL_MAX_AI", "100"))
 QASSA["PUBLIC_ADMIN_URL"] = env("QASSA_PUBLIC_ADMIN_URL", "http://localhost:5173")
 QASSA["SALES_WHATSAPP"] = env("QASSA_SALES_WHATSAPP", "")
 QASSA["SALES_EMAIL"] = env("QASSA_SALES_EMAIL", "")

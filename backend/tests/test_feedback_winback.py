@@ -54,7 +54,10 @@ def test_rating_link_sent_later_rated_once_and_listed(s):
     msg = next(m[2] for m in s["gw"].sent if "قيّمنا" in m[2])
     token = msg.rsplit("/rate/", 1)[1].strip()
     anon = APIClient()
-    assert anon.get(f"/api/v1/public/feedback/{token}").json()["rating"] is None
+    first = anon.get(f"/api/v1/public/feedback/{token}").json()
+    assert first["rating"] is None and first["retail"] is False
+    type(s["t"]).objects.filter(pk=s["t"].pk).update(default_business_type="retail")     # a shop's page has another look
+    assert anon.get(f"/api/v1/public/feedback/{token}").json()["retail"] is True
     r = anon.post(f"/api/v1/public/feedback/{token}", {"rating": 5, "comment": "ممتاز"}, format="json")
     assert r.status_code == 200 and r.json()["review_url"] == "https://g.page/r/test/review"
     again = anon.post(f"/api/v1/public/feedback/{token}", {"rating": 1}, format="json")

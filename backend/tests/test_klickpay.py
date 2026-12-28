@@ -152,7 +152,10 @@ def test_pay_link_then_signed_webhook_records_the_receipt(salon, kp):
         assert op.status == "paid" and op.method == "KNET" and Payment.objects.filter(method="online").count() == 1
     assert balance(s, "GATEWAY_CLEARING") == D("15.000") and balance(s, "AR_CUSTOMERS") == 0
     assert m.get(f"/api/v1/pos/invoices/{inv['id']}").json()["state"]["balance"] == "0.000"
-    assert APIClient().get(f"/api/v1/public/pay/{op.reference}").json()["status"] == "paid"
+    shown = APIClient().get(f"/api/v1/public/pay/{op.reference}").json()
+    assert shown["status"] == "paid" and shown["retail"] is False
+    type(s["t"]).objects.filter(pk=s["t"].pk).update(default_business_type="retail")     # a shop's page has another look
+    assert APIClient().get(f"/api/v1/public/pay/{op.reference}").json()["retail"] is True
     rep = p.get("/api/v1/platform/payments/report").json()
     row = next(x for x in rep["rows"] if x["tenant_id"] == s["t"].id)
     assert row["paid_count"] == 1 and row["paid_amount"] == "15.000" and row["commission"] == "0.400"   # 2% + 0.100

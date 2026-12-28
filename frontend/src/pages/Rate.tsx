@@ -2,10 +2,11 @@ import { here } from '../base'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
-import { ErrorText, LangToggle } from '../components/ErrorText'
-import { Logo } from '../components/ui'
+import { ErrorText } from '../components/ErrorText'
+import { PublicCard } from '../components/PublicCard'
+import { setShopWords } from '../i18n/words'
 
-type Info = { salon: string; branch_ar: string; branch_en: string; rating: number | null; review_url: string }
+type Info = { salon: string; retail?: boolean; branch_ar: string; branch_en: string; rating: number | null; review_url: string }
 
 /** Public page behind the WhatsApp rating link (/rate/<token>): five stars and an optional comment, once. */
 export default function Rate() {
@@ -22,10 +23,10 @@ export default function Rate() {
     try { setInfo(await api<Info>(`/public/feedback/${encodeURIComponent(token)}`, { method: 'POST', body: { rating: stars, comment } })) }
     catch (x) { setErr(x) } finally { setBusy(false) }
   }
+  setShopWords(!!info?.retail)
   const branch = info && (i18n.language === 'en' && info.branch_en ? info.branch_en : info.branch_ar)
   return (
-    <div className="login"><div className="card">
-      <div className="row sb"><Logo biz="kids" title={info?.salon || t('app.name')} sub={branch || ''} /><LangToggle className="btn sm" /></div>
+    <PublicCard retail={info?.retail} name={info?.salon} sub={branch || ''} pose={info?.review_url ? 'success' : 'support'}>
       {info && info.rating !== null ? <>
         <h1>{t('rate.thanks')}</h1>
         <div className="small muted">{info.review_url ? t('rate.happy') : t('rate.sorry')}</div>
@@ -40,6 +41,6 @@ export default function Rate() {
         <button className="btn primary lg" disabled={!stars || busy} onClick={send}>{t('rate.send')}</button>
       </>}
       <ErrorText error={err} />
-    </div></div>
+    </PublicCard>
   )
 }

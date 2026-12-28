@@ -9,6 +9,7 @@ import { useFeatures } from './features'
 import { BranchProvider, useBranch } from './branch'
 import { LangToggle } from './components/ErrorText'
 import { Icon, Logo, useBizTheme, type Biz } from './components/ui'
+import { Kuw1Logo } from './falcon'
 import Bookings from './pages/Bookings'
 import Cash from './pages/Cash'
 import Customers from './pages/Customers'
@@ -52,6 +53,7 @@ import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
+import Social from './pages/Social'
 import Commissions from './pages/Commissions'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
@@ -96,10 +98,11 @@ function Shell({ biz, plat, title, sub, groups, children }: {
   const { company, branch, setCompany } = useBranch()
   const ownerInBranch = !!membership?.all_branches && !membership.support && !company && !!branch
   const role = membership ? (i18n.language === 'en' ? membership.role_name.en : membership.role_name.ar) : t('platform.staff')
+  const brand = plat ? <div className="plogo"><Kuw1Logo /><span>{sub}</span></div> : <Logo biz={biz} title={title} sub={sub} />   // KUW1's own console
   return (
     <div className="app">
       <aside className={`nav${plat ? ' plat' : ''}${open ? ' open' : ''}`}>
-        <Logo biz={biz} title={title} sub={sub} />
+        {brand}
         {!plat && <BranchSelect />}
         {groups.map(([g, items]) => {
           const vis = items.filter((x) => x.show)
@@ -117,7 +120,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
         </div>
       </aside>
       <div>
-        <div className="topbar"><Logo biz={biz} title={title} sub={sub} />
+        <div className={`topbar${plat ? ' plat' : ''}`}>{brand}
           <button className="btn sm" onClick={() => setOpen(!open)} aria-label={t('common.menu')}><Icon name="menu" /></button></div>
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
@@ -201,10 +204,9 @@ function BranchSelect() {
 function TenantPicker() {
   const { t, i18n } = useTranslation()
   const { me, chooseTenant, logout } = useAuth()
-  useBizTheme('')
+  useBizTheme('retail')
   return (
-    <div className="login"><div className="card">
-      <Logo biz="kids" title={t('app.name')} sub={t('app.tagline')} />
+    <div className="login stage"><Kuw1Logo /><div className="card">
       <h1>{t('tenant.choose')}</h1>
       {me!.memberships.length === 0 && <p className="muted">{t('tenant.none')}</p>}
       <div className="list">{me!.memberships.map((m) => <button key={m.tenant_id} className="btn" style={{ justifyContent: 'space-between' }} onClick={() => chooseTenant(m.tenant_id)}>
@@ -229,7 +231,7 @@ export default function App() {
 
   if (me.is_platform_staff && !membership?.support) {
     return (
-      <Shell biz="" plat title={t('app.name')} sub={t('platform.sub')} groups={[[t('platform.group'), [
+      <Shell biz="retail" plat title={t('app.name')} sub={t('platform.sub')} groups={[[t('platform.group'), [
         { path: '/platform/home', label: t('pc.home'), icon: 'home', show: true },
         { path: '/platform/tenants', label: t('platform.tenants'), icon: 'store', show: true },
         { path: '/platform/billing', label: t('pc.billing'), icon: 'receipt', show: true },
@@ -259,7 +261,7 @@ export default function App() {
   }
 
   if (me.is_platform_accountant && !membership?.support) {
-    return <Shell biz="" plat title={t('app.name')} sub={t('pbk.title')} groups={[[t('platform.group'), [{ path: '/platform/books', label: t('pbk.title'), icon: 'book', show: true }]]]}>
+    return <Shell biz="retail" plat title={t('app.name')} sub={t('pbk.title')} groups={[[t('platform.group'), [{ path: '/platform/books', label: t('pbk.title'), icon: 'book', show: true }]]]}>
       <Routes><Route path="/platform/books" element={<PlatformBooks />} /><Route path="*" element={<Navigate to="/platform/books" replace />} /></Routes></Shell>
   }
 
@@ -321,6 +323,7 @@ function TenantApp() {
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
       { path: '/marketing', label: t('nav.offers'), icon: 'tag', show: can('catalog.view') },
       { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/social', label: t('soc.title'), icon: 'sparkle', show: has('social_marketing') && can('marketing.manage') },
       { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
@@ -346,6 +349,7 @@ function TenantApp() {
     [t('nav.g.customers'), [
       { path: '/customers', label: t('nav.customers'), icon: 'users', show: can('customers.view') },
       { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/social', label: t('soc.title'), icon: 'sparkle', show: has('social_marketing') && can('marketing.manage') },
       { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
@@ -413,6 +417,7 @@ function TenantApp() {
     <Route path="/supplier-accounts" element={<SupplierAccounts />} />
     <Route path="/imports" element={<Imports />} />
     <Route path="/marketing" element={<Marketing />} />
+    {has('social_marketing') && <Route path="/social" element={<Social />} />}
     <Route path="/promotions" element={<Promotions />} />
     <Route path="/gift-cards" element={<GiftCards />} />
     <Route path="/loyalty" element={<Loyalty />} />

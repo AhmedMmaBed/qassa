@@ -178,7 +178,7 @@ def _xlsx(rows, header_at, english):
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet("Qassa")
+    ws = wb.create_sheet("KUW1")
     ws.sheet_view.rightToLeft = not english
     ws.freeze_panes = f"A{header_at + 1}"
     for i in range(1, 27):

@@ -2,8 +2,7 @@
  *  it, a touch sends it away, screen readers skip it, and it stays out for those who ask their device for less motion.
  *  The pictures are the website's own (frontend/site/assets/falcon). */
 import { useEffect, useState } from 'react'
-import dark from './assets/kuw1-dark.svg'
-import logo from './assets/kuw1.svg'
+import logo from './assets/kuw1-dark.svg'   // the bar it sits on is always dark
 import face from './assets/falcon/face.webp'
 import grocery from './assets/falcon/grocery.webp'
 import loyalty from './assets/falcon/loyalty.webp'
@@ -51,5 +50,7 @@ export function Entrance({ at, quiet, pose, icon, label }: { at: string; quiet?:
 }
 
 export function Kuw1Logo() {
-  return <picture className="kuw1"><source srcSet={dark} media="(prefers-color-scheme: dark)" /><img src={logo} alt="KUW1" width={83} height={26} /></picture>
+  return <span className="kuw1"><img src={logo} alt="KUW1" width={83} height={26} /></span>
 }
+/** On the first page of a shop and beside the sign-in form. */
+export const Falcon = ({ pose = 'face' }: { pose?: Pose }) => <img className="falcon" src={POSES[pose]} alt="" draggable={false} />
