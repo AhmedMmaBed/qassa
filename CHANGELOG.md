@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — privacy and account deletion pages
+- Both pages say KUW1 instead of Qassa, in Arabic and English, to match the app names. The line that called KUW1 a trading name of Qassa is gone. What the pages promise is unchanged.
+
 ### Changed — pricing page
 - The highlighted plan is marked "Recommended" instead of "Most popular".
 
