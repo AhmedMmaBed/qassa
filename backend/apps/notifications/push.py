@@ -43,7 +43,7 @@ def queue(alerts) -> None:
 
 def _post(url: str, body: bytes, headers: dict) -> dict:
     req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT, **headers}, method="POST")  # noqa: S310 — fixed https addresses
-    with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+    with urllib.request.urlopen(req, timeout=10) as r:  # nosec B310 -- only Google's two fixed https addresses, below
         return json.loads(r.read() or b"{}")
 
 

@@ -30,7 +30,12 @@ def minimum(app: str) -> str:
 @transaction.atomic
 def register(request, data: dict) -> AppDevice:
     """Said by the app after each sign-in and start. A push token belongs to one device: a phone that changed hands stops getting the
-    last person's notifications the moment the next one signs in."""
+    last person's notifications the moment the next one signs in, and whatever session it had before, anyone's, ends: otherwise that
+    session would live on without being in anybody's list."""
+    current = request.session.session_key or ""
+    before = list(AppDevice.objects.select_for_update().filter(app=data["app"], install_id=data["install_id"]).exclude(session_key=current))
+    sign_out([d for d in before if d.user_id != request.user.id])
+    Session.objects.filter(session_key__in=[d.session_key for d in before if d.session_key and d.user_id == request.user.id]).delete()
     token = data.get("push_token")
     if token:
         AppDevice.objects.filter(push_token=token).exclude(user=request.user, app=data["app"], install_id=data["install_id"]).update(push_token="")
@@ -38,10 +43,8 @@ def register(request, data: dict) -> AppDevice:
     trusted = TrustedDevice.objects.filter(user=request.user, token_hash=f2._hash(raw), revoked_at__isnull=True).first() if raw else None
     dev, _ = AppDevice.objects.update_or_create(
         user=request.user, app=data["app"], install_id=data["install_id"],
-        defaults={"platform": data["platform"], "name": data["name"], "app_version": data["app_version"], "session_key": request.session.session_key or "",
+        defaults={"platform": data["platform"], "name": data["name"], "app_version": data["app_version"], "session_key": current,
                   "trusted": trusted, "last_seen_at": timezone.now(), **({} if token is None else {"push_token": token})})
-    # the same phone, another person: whoever had it before is signed out here, so nothing more is sent to it for them
-    AppDevice.objects.filter(app=dev.app, install_id=dev.install_id).exclude(id=dev.id).update(session_key="", push_token="")
     return dev
 
 

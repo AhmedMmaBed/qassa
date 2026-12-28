@@ -312,6 +312,7 @@ const _t = <String, List<String>>{
   'n_day.summary': ['ملخص اليوم السابق جاهز', 'The day’s summary is ready'],
   // devices, look, version
   'devices': ['الأجهزة المسجَّلة بحسابك', 'Devices signed in to your account'],
+  'devicesNote': ['هنا أجهزة التطبيق فقط. لإنهاء الدخول من المتصفحات أيضاً غيّر كلمة المرور.', 'Only devices with the app are here. To sign browsers out too, change your password.'],
   'thisDevice': ['هذا الجهاز', 'This device'],
   'signedOutTag': ['خرج', 'Signed out'],
   'lastSeen': ['آخر استخدام {d}', 'Last used {d}'],

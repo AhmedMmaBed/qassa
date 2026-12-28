@@ -40,6 +40,7 @@ class DevicesScreen extends StatelessWidget {
                                     await reload();
                                   })),
                           ]))),
+                Padding(padding: const EdgeInsets.all(8), child: Text(tr('devicesNote'), style: TextStyle(color: muted, fontSize: 13))),
                 if (rows.where((d) => d['signed_in'] == true && d['current'] != true).length > 1)
                   Act(label: tr('signOutOthers'), icon: Icons.logout, outlined: true, danger: true, run: () async {
                     if (!await ask(context, tr('signOutAsk'), yes: tr('signOutOthers'), danger: true)) return;

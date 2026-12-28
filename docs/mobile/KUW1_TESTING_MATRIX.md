@@ -5,7 +5,7 @@
 | Automated | 44 tests | 6 tests | whole suite, PostgreSQL | baseline only | baseline only |
 | Arabic and English, light and dark, 320 and 800 wide, text at 130 % | Yes, automated | contrast, direction, less motion | — | No | No |
 | In a browser against a local server with made-up data | Owner and stock keeper, Arabic, light and dark | — | Yes | No | No |
-| Android emulator | The job "Build PDA trial app" starts it; its result is in the pull request | — | — | No | No |
+| Android emulator | Starts without errors (28 December 2026, Android 11); nothing beyond the first screen was tried | — | — | No | No |
 | Android phone, tablet, handheld | **Not done** | — | — | **Not done** | **Not done** |
 | iPhone, iPad | **Not done**; no iOS build was run | — | — | **Not done** | **Not done** |
 | Printer, scanner, drawer | **Not done** | — | — | **Not done** | — |

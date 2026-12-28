@@ -301,6 +301,28 @@ def test_a_phone_that_changed_hands(person, company_a):
     assert AppDevice.objects.get(user=person).push_token == "" and AppDevice.objects.get(user=second).push_token == "tok-1"
 
 
+def test_no_session_outlives_its_place_in_the_list(person, company_a):
+    from apps.identity.services import second_factor as f2
+    phone = body()
+    first = signed_in(person)
+    td = TrustedDevice.objects.create(user=person, token_hash=f2._hash("secret"), expires_at=timezone.now() + timedelta(days=9))
+    first.cookies[f2.COOKIE] = f"{person.id}:secret"
+    first.post(API + "auth/app-devices", phone, format="json")
+    first.post(API + "auth/app-devices", phone, format="json")           # said again at every start: the session stays
+    assert first.get(API + "auth/me").status_code == 200
+    again = signed_in(person)                                            # the same person signs in anew on the same phone
+    again.post(API + "auth/app-devices", phone, format="json")
+    assert first.get(API + "auth/me").status_code in (401, 403) and again.get(API + "auth/me").status_code == 200
+    td.refresh_from_db()
+    assert td.revoked_at is None                                         # their own remembered phone stays remembered
+    AppDevice.objects.filter(user=person).update(trusted=td)
+    next_one = signed_in(add_member(company_a[0], "q@mykids.test", "cashier"))
+    next_one.post(API + "auth/app-devices", phone, format="json")        # then someone else does
+    assert again.get(API + "auth/me").status_code in (401, 403) and next_one.get(API + "auth/me").status_code == 200
+    td.refresh_from_db()
+    assert td.revoked_at
+
+
 def test_signing_out_and_a_new_password_end_it(person):
     a, b = signed_in(person), signed_in(person)
     for c, tok in ((a, "t1"), (b, "t2")):
