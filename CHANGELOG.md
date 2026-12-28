@@ -4,6 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Fixed — invitations that WhatsApp does not deliver
+- The Users page says the invitation was handed to WhatsApp, not that it arrived, and can show the link to send by hand. Only for someone with no password yet who belongs to this company alone; each showing is in the audit log.
 ### Changed — shops: the dashboard wears KUW1's look
 - The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
 - Signing in, choosing a password and choosing a company have the same look for everyone; a salon's own colours come back once it is open.
