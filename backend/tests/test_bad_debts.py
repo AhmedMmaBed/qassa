@@ -144,6 +144,16 @@ def test_goods_that_come_back(debt):
     books(inv.legal_entity)
 
 
+def test_part_recovered_then_goods_come_back(debt):
+    t, owner, branch, who, inv = debt
+    bad_debts.write_off(inv, amount="15", reason="gone", user=owner)
+    sales.collect(inv, [sales.PaymentIn("cash", D(5))], user=owner, recover=True)
+    refused("refund_more_than_owed", lambda: sales.give_back(inv, method="cash", amount=D(5), user=owner))      # money goes back only for goods that came back
+    sales.credit_note(inv, lines=[(inv.lines.get().id, D(12))], reason="back", refund=None, user=owner)
+    assert (sales.owed_to_customer(inv), lost(inv.legal_entity), balance("AR_CUSTOMERS")) == (D(2), 0, D(-2))      # paid 15, kept 13
+    books(inv.legal_entity)
+
+
 def test_a_small_return_only_lowers_the_write_off(debt):
     t, owner, branch, who, inv = debt
     bad_debts.write_off(inv, amount="15", reason="gone", user=owner)
