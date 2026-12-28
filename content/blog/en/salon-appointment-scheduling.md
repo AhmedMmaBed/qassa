@@ -1,5 +1,5 @@
 ---
-title: "Salon Appointment Scheduling: 7 Steps to Stop Double Bookings"
+title: "Salon Appointment Scheduling: 7 Steps to End Double Booking"
 description: "Organise salon appointments and walk-ins with realistic service times, a daily capacity formula and a simple weekly review."
 slug: salon-appointment-scheduling
 lang: en

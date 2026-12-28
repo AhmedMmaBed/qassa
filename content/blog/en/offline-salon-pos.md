@@ -1,5 +1,5 @@
 ---
-title: "Offline Salon POS: What Keeps Working When the Internet Drops?"
+title: "Offline Salon POS: What Keeps Working Without Internet?"
 description: "What an offline salon POS can and cannot do, a six-step test to run before you buy, and a paper backup plan for outages."
 slug: offline-salon-pos
 lang: en
