@@ -200,7 +200,7 @@ def count_denominations(counts: dict) -> tuple[Decimal, dict]:
     return money(total), clean
 
 
-def close_session(session: CashSession, counted, user, notes="", denominations=None) -> CashSession:
+def close_session(session: CashSession, counted, user, notes="", denominations=None, approved_by=None) -> CashSession:
     from apps.accounting.services.treasury import refuse_if_waiting
     with transaction.atomic():
         s = CashSession.objects.select_for_update().get(id=session.id)
@@ -218,6 +218,7 @@ def close_session(session: CashSession, counted, user, notes="", denominations=N
         s.variance = money(s.counted_cash - s.expected_cash)
         s.status, s.closed_by, s.closed_at, s.notes = CashSession.Status.CLOSED, user, timezone.now(), notes
         s.variance_status = CashSession.Variance.NONE if s.variance == 0 else CashSession.Variance.PENDING
+        s.close_approved_by = approved_by
         s.z_number = next_number(s.tenant_id, f"z:{s.branch_id}:{s.register_id or 0}")
         s.save()
         audit("cash.session.closed", tenant_id=s.tenant_id, actor=user, obj=s,
@@ -810,7 +811,7 @@ def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None) ->
     return created
 
 
-def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: PaymentIn | None, user) -> CreditNote:
+def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: PaymentIn | None, user, approved_by=None) -> CreditNote:
     """Return part or all of an invoice. lines: (invoice_line_id, amount[, restock_qty[, serials]]).
     Products may go back to stock at their original cost; commissions and earned points are reversed in proportion;
     a sold package can be returned only while unused."""
@@ -849,7 +850,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         today = business_date()
         seq = next_number(inv.tenant_id, f"credit_note:{inv.legal_entity_id}:{today.year}")
         cn = CreditNote.objects.create(invoice=inv, number=f"CN-{today.year}-{seq:06d}", reason=reason.strip(),
-                                       total=money(total), business_date=today, issued_by=user, cash_session=_shift_of(inv.branch_id))
+                                       total=money(total), business_date=today, issued_by=user, approved_by=approved_by, cash_session=_shift_of(inv.branch_id))
         cn_lines, came_back = [], ZERO
         stock.lock_levels(_goods_of(ln for ln, _, restock, _ in planned if restock), (inv.branch_id, None))
         for ln, amount, restock, serials in planned:
@@ -955,7 +956,7 @@ def _shift_of(branch_id):
         return None
 
 
-def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: str, leftover: str, user, membership) -> Invoice:
+def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: str, leftover: str, user, membership, approved_by=None) -> Invoice:
     """Goods back and other goods out, all or nothing. What was paid for the returned goods pays for the new ones; what is
     left goes back in cash or to the customer's store credit. A return and an invoice are both issued.
     What a gift card paid for goes back to the card and pays from it again, so the new invoice knows it: it can never turn into cash."""
@@ -965,7 +966,7 @@ def exchange(inv: Invoice, *, returns: list[tuple], data: CheckoutIn, reason: st
         raise DomainError(code="no_open_session")
     with transaction.atomic():
         _lock_exchange(inv, returns, data)
-        cn = credit_note(inv, lines=returns, reason=reason, refund=None, user=user)
+        cn = credit_note(inv, lines=returns, reason=reason, refund=None, user=user, approved_by=approved_by)
         owed = max(owed_to_customer(inv), ZERO)
         new_total = money(quote(data)["total"])
         used = min(owed, new_total)

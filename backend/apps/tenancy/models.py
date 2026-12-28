@@ -117,6 +117,9 @@ class Membership(models.Model):
     pin_hash = models.CharField(max_length=128, blank=True)
     pin_failures = models.PositiveSmallIntegerField(default=0)
     pin_locked_until = models.DateTimeField(null=True, blank=True)
+    # the manager's card (pos/services/cards.py): its number comes from the version, so a new version ends the old card
+    card_version = models.PositiveIntegerField(default=1, db_default=1)
+    card_stopped = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         constraints = [
@@ -179,6 +182,10 @@ class SalonSettings(TenantScopedModel):
     till_quick_cash = models.BooleanField(default=False)      # buttons for the exact amount and the notes that cover it
     till_auto_print = models.BooleanField(default=False)      # salons: print and open the drawer as the printer's settings say
     till_together = models.BooleanField(default=False)        # shops: suggest what is often bought with the last product
+    till_card = models.BooleanField(default=False, db_default=False)         # a manager allows a return or a discount with their card
+    till_card_pin = models.BooleanField(default=False, db_default=False)     # and their PIN, where money moves
+    till_card_void = models.BooleanField(default=False, db_default=False)    # shops: no item leaves the cart without the card
+    till_card_close = models.BooleanField(default=False, db_default=False)   # no shift is closed without it
     # cash moved between drawer, safe and bank: above it a second person approves, up to it a cashier may do it alone.
     # Empty: a cashier always needs approval, a manager never does (accounting/services/treasury.py)
     transfer_limit = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)

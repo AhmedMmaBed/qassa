@@ -51,6 +51,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Salons: the receipt prints and the drawer opens by themselves, as the printer's settings say.
 - Both tills: buttons for the exact amount and the notes that cover it.
 - Shops: up to three products often bought with the last one added, in stock and never restricted goods.
+- Manager's card: every manager has a barcode card ready to print. Scanned at a cashier's till it allows a return, an exchange or a discount; by switch also removing items from the cart and closing the shift, with the manager's PIN where money moves. Each approval is recorded with the manager, the cashier and the amount. A lost card is stopped or replaced at once.
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.
