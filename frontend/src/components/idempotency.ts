@@ -1,4 +1,4 @@
-export type Req = { path: string; method?: string; body?: unknown; idempotencyKey?: string }
+export type Req = { path: string; method?: string; body?: unknown; idempotencyKey?: string; headers?: Record<string, string> }
 /** A submission whose answer never arrived; `closed` once its dialog was opened again. */
 export type Unanswered = { sig: string; key: string; closed: boolean }
 

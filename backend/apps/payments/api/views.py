@@ -248,7 +248,7 @@ class PublicPayResultView(APIView):
                 enqueue("klickpay.confirm", {"online_payment_id": op.id}, tenant_id=op.tenant_id,
                         dedupe_key=f"op:{op.id}:check:{int(time.time()) // 20}")
             return Response({"status": op.status, "amount": str(op.amount), "invoice": op.invoice.number if op.invoice_id else "",
-                             "purpose": op.purpose, "salon": op.tenant.name})
+                             "purpose": op.purpose, "salon": op.tenant.name, "retail": op.tenant.default_business_type == "retail"})
 
 
 def _not_found():

@@ -110,6 +110,8 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 .labprev .lp{font-weight:700;font-size:var(--p)}
 .labprev .lc{font-size:var(--c);letter-spacing:.06em}
 @media print{body.labels>*:not(.labsheet){display:none!important}body.labels .labsheet{display:block}body.labels .labprev{border:0;border-radius:0;break-after:page;break-inside:avoid}body.labels .labprev:last-child{break-after:auto}}
+/* the receipt rule in design.css hides everything else on paper */
+@media print{body.labels .labsheet,body.labels .labsheet *{visibility:visible}}
 .rrep{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
 .rrep>section{min-width:0}
 .rlist{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding:10px}

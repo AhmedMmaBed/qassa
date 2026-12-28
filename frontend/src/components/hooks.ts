@@ -14,7 +14,7 @@ export function useSave<T>(invalidate: (string | number)[][], onDone?: (r: T) =>
     mutationFn: async (req: Req) => {
       const key = nextKey(req, unanswered.current)
       try {
-        const r = await api<T>(req.path, { method: req.method ?? 'POST', body: req.body, idempotencyKey: key })
+        const r = await api<T>(req.path, { method: req.method ?? 'POST', body: req.body, idempotencyKey: key, headers: req.headers })
         unanswered.current = null
         return r
       } catch (e) {
@@ -28,5 +28,5 @@ export function useSave<T>(invalidate: (string | number)[][], onDone?: (r: T) =>
     onSuccess: (r) => { refresh(); onDone?.(r) },
   })
   const reset = () => { setError(null); if (unanswered.current) unanswered.current.closed = true }
-  return { save: m.mutate, busy: m.isPending, error, reset }
+  return { save: m.mutate, saveAsync: m.mutateAsync, busy: m.isPending, error, reset }
 }
