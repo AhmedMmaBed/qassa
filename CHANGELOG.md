@@ -10,7 +10,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The day also over 7 or 30 days, against the same length before it, with the time of the figures. A screen for open shifts.
 - Notifications inside the app: decisions that wait, own tasks, low stock, the day's summary. Written by a task, never inside a sale. Push is built on the server and stays off until `QASSA_FCM_SERVICE_ACCOUNT` is set; the app's part of it is not built yet.
 - A person sees the phones signed in to their account and can sign them out. A new password signs out the others. `QASSA_APP_MIN_VERSIONS` can stop old versions; it is empty.
-- The customers' app is named KUW1 Customer. Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
+- Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
 
 ### Changed — shops: the dashboard wears KUW1's look
 - The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
@@ -31,7 +31,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ### Changed — the name is KUW1
 - The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
-- The apps are named KUW1 (customers), KUW1 POS (tablet, 1.8.7) and KUW1 Retail (handheld) under their icon and inside. Package ids and signing are unchanged, so an update installs over the old app and keeps its data.
+- The apps are named KUW1 (the work app, now on handhelds), KUW1 POS (tablet, 1.8.7) and KUW1 Booking (customers) under their icon and inside. Package ids and signing are unchanged, so an update installs over the old app and keeps its data.
 
 ### Changed — requests from the site
 - The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.

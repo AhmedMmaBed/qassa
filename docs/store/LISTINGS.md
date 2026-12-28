@@ -8,13 +8,13 @@
 - الموقع: `https://kuw1.com`، والخصوصية: `https://kuw1.com/privacy`
 
 ### العربي
-**الاسم:** KUW1 - حجز صالونات
+**الاسم:** KUW1 Booking - حجز صالونات
 **العنوان الفرعي (Apple):** احجز موعدك في ثوانٍ
 **الوصف القصير (Google):** احجز موعدك أو موعد طفلك في صالونك المفضل، واختر الفرع والموظف والوقت.
 **الكلمات المفتاحية (Apple):** صالون,حجز,موعد,حلاقة,أطفال,قص شعر,تسريحة,الكويت,حلاق,تجميل
 **الوصف:**
 ```
-KUW1 يربطك بصالونك مباشرة. اكتب كود الصالون أو رابطه مرة واحدة، وابدأ الحجز.
+KUW1 Booking يربطك بصالونك مباشرة. اكتب كود الصالون أو رابطه مرة واحدة، وابدأ الحجز.
 
 • احجز الخدمة والفرع والموظف والوقت المناسب
 • أضف أطفالك واحجز لكل واحد باسمه
@@ -28,13 +28,13 @@ KUW1 يربطك بصالونك مباشرة. اكتب كود الصالون أو
 ```
 
 ### English
-**Name:** KUW1 - Salon Booking
+**Name:** KUW1 Booking - Salons
 **Subtitle (Apple):** Book your salon visit
 **Short description (Google):** Book a visit for you or your child at your salon: branch, stylist and time.
 **Keywords (Apple):** salon,booking,appointment,haircut,barber,kids,kuwait,hair,beauty,stylist
 **Description:**
 ```
-KUW1 connects you to your salon. Enter the salon's code or link once and start booking.
+KUW1 Booking connects you to your salon. Enter the salon's code or link once and start booking.
 
 • Choose the service, branch, stylist and time
 • Add your children and book for each by name
