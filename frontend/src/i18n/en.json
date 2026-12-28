@@ -727,7 +727,11 @@
     "social_off": "The social media service is switched off for your company.",
     "social_ai_failed": "Writing failed. Try again.",
     "social_stopped": "The social media service has stopped because your subscription stopped. Scheduled posts were cancelled.",
-    "social_connect_again": "The time to connect ran out, or it began in another session. Connect the account again."
+    "social_connect_again": "The time to connect ran out, or it began in another session. Connect the account again.",
+    "bad_debt_more_than_owed": "More than is owed on the invoice ({{balance}})",
+    "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
+    "bad_debt_cancelled": "This write-off was already cancelled",
+    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1105,7 +1109,18 @@
     "noRefundOnline": "No refund now (goes back online)",
     "noRefundHelp": "Nothing is handed over now. {{amount}} will show on the invoice as owed to the customer until you record it.",
     "refundMissing": "Enter what the customer took, or choose “No refund now”.",
-    "nothingBack": "Nothing to give back: the return comes off what the customer still owes."
+    "nothingBack": "Nothing to give back: the return comes off what the customer still owes.",
+    "writeOff": "Write off debt",
+    "writtenOff": "Written off",
+    "writeOffDoc": "Debt written off",
+    "writeOffCancelled": "Write-off cancelled",
+    "stillWrittenOff": "Still written off",
+    "writeOffCancel": "Cancel write-off",
+    "writeOffAmount": "Amount that will not be paid",
+    "writeOffHelp": "The amount leaves the customer's account and becomes an expense dated today. The invoice itself does not change, and if the customer pays later you can collect it here.",
+    "writeOffCancelHelp": "The customer will owe {{amount}} again.",
+    "collectWrittenOff": "Collect written-off debt",
+    "collectWrittenOffHelp": "The customer is paying a debt that was written off. The amount is taken off the bad debts expense."
   },
   "cash": {
     "sub": "Open with a float and count the drawer at close to find shortages or overages",
@@ -2446,7 +2461,8 @@
     "inventory_count": "Count stock",
     "inventory_count_approve": "Approve counts and correct stock",
     "inventory_order": "Write purchase requests and orders",
-    "inventory_order_approve": "Approve purchase requests and orders"
+    "inventory_order_approve": "Approve purchase requests and orders",
+    "customers_writeoff": "Write off customers' debts"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -3876,7 +3892,11 @@
       "invoice": "Invoice",
       "credit_note": "Return",
       "payment": "Payment on",
-      "refund": "Refund on"
+      "refund": "Refund on",
+      "bad_debt": "Debt written off",
+      "bad_debt_recovered": "Written-off debt collected",
+      "bad_debt_returned": "Goods returned on a written-off debt",
+      "bad_debt_cancelled": "Write-off cancelled"
     },
     "visits": "Invoices",
     "last": "Last {{d}}",
@@ -3926,7 +3946,8 @@
     "tags": "Tags (separated by commas)",
     "companyName": "Company name",
     "taxNumber": "Tax number",
-    "forCustomer": "For one customer (instead of a group)"
+    "forCustomer": "For one customer (instead of a group)",
+    "writtenOff": "Written off for this customer:"
   },
   "acr": {
     "title": "Retail accounting",
@@ -4053,6 +4074,7 @@
     "event": "Event",
     "change": "Change",
     "fallback": {
+      "BAD_DEBTS": "Goes to other expenses",
       "EXPIRY_LOSSES": "Goes to inventory losses",
       "COUNT_DIFFERENCES": "Goes to cost of goods sold",
       "TRANSIT_LOSSES": "Goes to inventory losses",

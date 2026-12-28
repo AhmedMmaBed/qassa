@@ -21,7 +21,7 @@ from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
 from apps.finance.services import tax as sales_tax
 from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, LateCash, Payment, Register
-from apps.pos.services import gift_cards, ledger, quotations, receivables, store_credit
+from apps.pos.services import bad_debts, gift_cards, ledger, quotations, receivables, store_credit
 from apps.staff.models import StaffMember
 from apps.tenancy.context import get_register
 from apps.tenancy.models import Branch
@@ -245,9 +245,15 @@ def approve_variance(session: CashSession, user, membership) -> CashSession:
 def invoice_state(inv: Invoice) -> dict:
     agg = {d: inv.payments.filter(direction=d).aggregate(s=Sum("amount"))["s"] or ZERO for d in ("in", "out")}
     credited = inv.credit_notes.aggregate(s=Sum("total"))["s"] or ZERO
-    paid = money(agg["in"] - agg["out"])
-    return {"paid": paid, "credited": money(credited), "balance": money(inv.total + inv.tip - credited - paid),
-            "refundable": paid}
+    paid, lost = money(agg["in"] - agg["out"]), bad_debts.written_off(inv)
+    return {"paid": paid, "credited": money(credited), "balance": money(inv.total + inv.tip - credited - paid - lost),
+            "refundable": paid, "written_off": lost}
+
+
+def fully_paid(inv: Invoice) -> bool:
+    """Nothing is owed because it was paid, not because it was written off."""
+    state = invoice_state(inv)
+    return state["balance"] == 0 and state["written_off"] == 0
 
 
 def _knet_reference_required() -> bool:
@@ -791,8 +797,8 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
     return inv
 
 
-def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None) -> list[Payment]:
-    """branch_id: where the money is taken, when it is not the invoice's own branch."""
+def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None, recover=False) -> list[Payment]:
+    """branch_id: where the money is taken, when it is not the invoice's own branch. recover: it may also pay what was written off."""
     from apps.loyalty.services import points as pts
     with transaction.atomic():
         inv = Invoice.objects.select_for_update().get(id=inv.id)
@@ -800,10 +806,11 @@ def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None) ->
         paying = money(sum((money(p.amount) for p in payments), ZERO))
         if paying <= 0:
             raise DomainError(code="payment_empty")
-        if paying > state["balance"]:
+        if paying > state["balance"] + (state["written_off"] if recover else ZERO):
             raise DomainError(code="overpayment", details={"balance": str(state["balance"])})
         created = _take_payments(inv, payments, user, branch_id or inv.branch_id)
-        if inv.customer_id and invoice_state(inv)["balance"] == 0:
+        bad_debts.recovered(inv, created, state["balance"], user=user)
+        if inv.customer_id and fully_paid(inv):
             pts.earn(inv.customer.current, inv)  # credit invoices earn points once fully paid
             from apps.loyalty.services import engine as rewards
             rewards.earn_for_invoice(inv, user=user)
@@ -870,6 +877,9 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             if ln.kind == "giftcard":
                 gift_cards.give_back(ln, user)
         ledger.post_credit_note(cn, inv, cn_lines, user, came_back)
+        state = invoice_state(inv)
+        if state["balance"] < 0 and state["written_off"] > 0:      # the return first undoes what the customer never paid; only the rest is theirs
+            bad_debts.put_back(inv, min(-state["balance"], state["written_off"]), "returned", user=user, credit_note=cn)
         commissions.reverse(cn, cn_lines, user)
         credited = inv.credit_notes.aggregate(s=Sum("total"))["s"] or ZERO
         promotions.reverse_for_return(inv, cn, credited, offers)

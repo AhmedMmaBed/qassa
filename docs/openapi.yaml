@@ -4876,6 +4876,51 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/manager-cards:
+    get:
+      operationId: v1_manager_cards_list
+      description: Every manager has a card, ready to print. The number itself is
+        not in the list.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagerCard'
+          description: ''
+  /api/v1/manager-cards/{id}/{action}:
+    post:
+      operationId: manager_card_action
+      description: '`print` gives the number, `renew` ends the old card and gives
+        a new number, `stop` and `start`.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerCard'
+          description: ''
   /api/v1/org:
     get:
       operationId: v1_org_retrieve
@@ -6656,6 +6701,40 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/pos/bad-debts/{id}/cancel:
+    post:
+      operationId: v1_pos_bad_debts_cancel_create
+      description: 'Open even when the feature is off now: a mistake can always be
+        put right.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
   /api/v1/pos/checkout:
     post:
       operationId: v1_pos_checkout_create
@@ -7179,6 +7258,38 @@ paths:
       - cookieAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
+  /api/v1/pos/invoices/{id}/bad-debts:
+    post:
+      operationId: v1_pos_invoices_bad_debts_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
           content:
             application/json:
               schema:
@@ -13146,8 +13257,6 @@ components:
           default: sale
       required:
       - cart
-      - membership_id
-      - pin
     ApproveInKindEnum:
       enum:
       - sale
@@ -13255,6 +13364,68 @@ components:
       - branch_id
       - product_id
       - serials
+    BadDebtCancelIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
+    BadDebtIn:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - amount
+      - reason
+    BadDebtOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: string
+          maxLength: 24
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        left:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          maxLength: 300
+        business_date:
+          type: string
+          format: date
+        cancelled:
+          type: boolean
+          readOnly: true
+        can_cancel:
+          type: boolean
+          readOnly: true
+        by:
+          type: string
+          readOnly: true
+      required:
+      - amount
+      - business_date
+      - by
+      - can_cancel
+      - cancelled
+      - id
+      - left
+      - number
+      - reason
     BarcodeAddIn:
       type: object
       properties:
@@ -14112,6 +14283,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SalePaymentIn'
+        recover:
+          type: boolean
+          default: false
       required:
       - payments
     CommandEnum:
@@ -14367,7 +14541,11 @@ components:
         issued_at:
           type: string
           format: date-time
+        approved_by_name:
+          type: string
+          readOnly: true
       required:
+      - approved_by_name
       - id
       - issued_at
       - number
@@ -15804,6 +15982,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CreditNoteOut'
+        bad_debts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BadDebtOut'
         state:
           type: object
           additionalProperties: {}
@@ -15816,6 +15998,7 @@ components:
           format: date-time
           nullable: true
       required:
+      - bad_debts
       - beneficiary_name
       - branch
       - business_date
@@ -16317,6 +16500,49 @@ components:
       required:
       - email
       - password
+    ManagerCard:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role_ar:
+          type: string
+        role_en:
+          type: string
+        branches_ar:
+          type: array
+          items:
+            type: string
+        branches_en:
+          type: array
+          items:
+            type: string
+        version:
+          type: integer
+        stopped:
+          type: boolean
+        has_pin:
+          type: boolean
+        two_step:
+          type: boolean
+        locked:
+          type: boolean
+        code:
+          type: string
+      required:
+      - branches_ar
+      - branches_en
+      - has_pin
+      - id
+      - locked
+      - name
+      - role_ar
+      - role_en
+      - stopped
+      - two_step
+      - version
     ManualAdjustIn:
       type: object
       properties:
@@ -18427,6 +18653,14 @@ components:
           type: boolean
         till_together:
           type: boolean
+        till_card:
+          type: boolean
+        till_card_pin:
+          type: boolean
+        till_card_void:
+          type: boolean
+        till_card_close:
+          type: boolean
         transfer_limit:
           type: string
           format: decimal
@@ -20481,6 +20715,14 @@ components:
         till_auto_print:
           type: boolean
         till_together:
+          type: boolean
+        till_card:
+          type: boolean
+        till_card_pin:
+          type: boolean
+        till_card_void:
+          type: boolean
+        till_card_close:
           type: boolean
         transfer_limit:
           type: string

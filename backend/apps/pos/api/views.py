@@ -13,7 +13,7 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import qty_number, qty_text
 from apps.core.services.infra import again_after_deadlock, idempotent
-from apps.pos.models import CashSession, Invoice
+from apps.pos.models import BadDebt, CashSession, Invoice
 from apps.pos.services import sales
 from apps.pos.services import cards
 from apps.pos.services.approval import approved
@@ -286,10 +286,34 @@ class CreditNoteOut(serializers.Serializer):
         return (obj.approved_by.full_name or obj.approved_by.email.split("@")[0]) if obj.approved_by_id else ""
 
 
+class BadDebtOut(serializers.ModelSerializer):
+    left = serializers.SerializerMethodField()
+    cancelled = serializers.SerializerMethodField()
+    can_cancel = serializers.SerializerMethodField()
+    by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BadDebt
+        fields = ["id", "number", "amount", "left", "reason", "business_date", "cancelled", "can_cancel", "by"]
+
+    def get_left(self, obj) -> str:
+        return str(obj.amount - sum(b.amount for b in obj.backs.all()))
+
+    def get_cancelled(self, obj) -> bool:
+        return any(b.kind == "cancelled" for b in obj.backs.all())
+
+    def get_can_cancel(self, obj) -> bool:
+        return not obj.backs.all()
+
+    def get_by(self, obj) -> str:
+        return obj.created_by.full_name or obj.created_by.email
+
+
 class InvoiceOut(serializers.ModelSerializer):
     lines = InvoiceLineOut(many=True)
     payments = PaymentOut(many=True)
     credit_notes = CreditNoteOut(many=True)
+    bad_debts = BadDebtOut(many=True)
     customer_name = serializers.SerializerMethodField()
     customer_phone = serializers.SerializerMethodField()
     beneficiary_name = serializers.SerializerMethodField()
@@ -300,7 +324,7 @@ class InvoiceOut(serializers.ModelSerializer):
         model = Invoice
         fields = ["id", "number", "branch", "customer", "customer_name", "customer_phone", "beneficiary", "beneficiary_name",
                   "appointment", "subtotal", "discount_total", "total", "tax_total", "tax_number", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
-                  "issued_by_name", "lines", "payments", "credit_notes", "state", "offline_ref", "offline_at"]
+                  "issued_by_name", "lines", "payments", "credit_notes", "bad_debts", "state", "offline_ref", "offline_at"]
 
     def get_customer_name(self, obj) -> str:
         return obj.customer.full_name if obj.customer_id else ""
@@ -320,7 +344,7 @@ class InvoiceOut(serializers.ModelSerializer):
 
 def _invoices():
     return Invoice.objects.select_related("customer", "beneficiary", "issued_by").prefetch_related(
-        "lines__credit_lines", "payments__custom_method", "credit_notes__approved_by")
+        "lines__credit_lines", "payments__custom_method", "credit_notes__approved_by", "bad_debts__backs", "bad_debts__created_by")
 
 
 def _invoice(request, pk):
@@ -394,6 +418,7 @@ class InvoiceDetailView(TenantAPIView):
 
 class CollectIn(serializers.Serializer):
     payments = SalePaymentIn(many=True)
+    recover = serializers.BooleanField(default=False)      # the money may also pay a part that was written off
 
 
 class InvoicePaymentsView(TenantAPIView):
@@ -405,7 +430,7 @@ class InvoicePaymentsView(TenantAPIView):
         inv = _invoice(request, pk)
         s = CollectIn(data=request.data)
         s.is_valid(raise_exception=True)
-        sales.collect(inv, [sales.PaymentIn(**x) for x in s.validated_data["payments"]], user=request.user)
+        sales.collect(inv, [sales.PaymentIn(**x) for x in s.validated_data["payments"]], user=request.user, recover=s.validated_data["recover"])
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 

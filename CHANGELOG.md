@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — writing off debts (off until the platform grants it to a company)
+- What a customer will not pay of an invoice, all or part, can be written off with a reason. It leaves what the customer owes and becomes an expense dated that day; the sale, its cost, its tax and the stock do not change.
+- Money that comes in later is collected from the same invoice and taken off that expense, also after the year was closed. Goods that come back first undo the written-off part. A mistake is cancelled with a reason while nothing came back.
+- The customer's statement, the till, the ages of debts and the books check know about it, and a new report lists write-offs and what came back.
+- New permission for owners, operations managers and finance managers. Cashiers do not have it.
+
 ### Changed — shops: the dashboard wears KUW1's look
 - The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
 - Signing in, choosing a password and choosing a company have the same look for everyone; a salon's own colours come back once it is open.

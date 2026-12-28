@@ -13,6 +13,7 @@ PERMISSIONS = {
     "customers.view": "View customers and beneficiaries",
     "customers.manage": "Create and edit customers and beneficiaries",
     "customers.credit": "Set customers' credit limits and payment terms",
+    "customers.writeoff": "Write off customers' debts and cancel a write-off",
     "customers.merge": "Join duplicate customers",
     # operations (phase 3)
     "booking.view": "View appointments and the queue",
@@ -98,7 +99,7 @@ ROLE_TEMPLATES = {
         "org.view", "catalog.view", "pos.invoices.view", "accounting.view", "accounting.journal.post", "report.view.cost_profit",
         "commission.view.all", "qayd.export", "qayd.submission.record", "data.export"}},
     "finance_manager": {"name_ar": "المدير المالي", "name_en": "Finance manager", "permissions": {
-        "customers.credit", "customers.view", "pos.giftcards.manage", "org.view", "pos.invoices.view", "inventory.view", "inventory.purchase", "inventory.order", "inventory.order.approve", "commission.pay",
+        "customers.credit", "customers.writeoff", "customers.view", "pos.giftcards.manage", "org.view", "pos.invoices.view", "inventory.view", "inventory.purchase", "inventory.order", "inventory.order.approve", "commission.pay",
         "accounting.view", "accounting.journal.post", "accounting.journal.reverse",
         "accounting.period.close", "accounting.setup", "reporting.statements.approve", "report.view.cost_profit",
         "commission.view.all", "cash.variance.approve", "qayd.export", "qayd.submission.record", "data.export",
