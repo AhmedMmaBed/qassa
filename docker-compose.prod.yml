@@ -39,6 +39,8 @@ services:
       QASSA_PUBLIC_ADMIN_URL: ${QASSA_PUBLIC_ADMIN_URL:?}        # invitation / reset / rating links
       QASSA_MEDIA_ROOT: /data/media                               # KYC documents (volume "media")
       KLICKPAY_STAGING_URL: ${KLICKPAY_STAGING_URL:-https://api.staging.klick-pay.com/v3}
+      SOCIAL_API_URL: ${SOCIAL_API_URL:-}                         # social media marketing: off while either is empty
+      SOCIAL_PARTNER_KEY: ${SOCIAL_PARTNER_KEY:-}
       KLICKPAY_PRODUCTION_URL: ${KLICKPAY_PRODUCTION_URL:-}       # set only once KlickPay confirms it in writing
       COOLIFY_API_URL: ${COOLIFY_API_URL:-}      # D-016 (optional): new company domains are added to this app in Coolify
       COOLIFY_API_TOKEN: ${COOLIFY_API_TOKEN:-}

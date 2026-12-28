@@ -57,7 +57,7 @@ INSTALLED_APPS = [
     "apps.pos",
     "apps.platform",
     "apps.payments",
-    "apps.features", "apps.imports", "apps.finance",
+    "apps.features", "apps.imports", "apps.finance", "apps.social",
 ]
 
 MIDDLEWARE = [
@@ -254,6 +254,12 @@ QASSA["COOLIFY_WEB_SERVICE"] = env("COOLIFY_WEB_SERVICE", "web")
 # D-017 KlickPay. Production URL is not published by KlickPay yet: keep staging until they confirm in writing.
 QASSA["KLICKPAY_URLS"] = {"staging": env("KLICKPAY_STAGING_URL", "https://api.staging.klick-pay.com/v3"),
                           "production": env("KLICKPAY_PRODUCTION_URL", "")}
+# Social media marketing: an outside service. Without both values the feature says it is not available. Limits are per company and month.
+QASSA["SOCIAL_API_URL"] = env("SOCIAL_API_URL", "")
+QASSA["SOCIAL_PARTNER_KEY"] = env("SOCIAL_PARTNER_KEY", "")
+QASSA["SOCIAL_MAX_ACCOUNTS"] = int(env("SOCIAL_MAX_ACCOUNTS", "3"))
+QASSA["SOCIAL_MAX_POSTS"] = int(env("SOCIAL_MAX_POSTS", "60"))
+QASSA["SOCIAL_MAX_AI"] = int(env("SOCIAL_MAX_AI", "100"))
 QASSA["PUBLIC_ADMIN_URL"] = env("QASSA_PUBLIC_ADMIN_URL", "http://localhost:5173")
 QASSA["SALES_WHATSAPP"] = env("QASSA_SALES_WHATSAPP", "")
 QASSA["SALES_EMAIL"] = env("QASSA_SALES_EMAIL", "")
