@@ -1638,7 +1638,8 @@
       "new": "New",
       "contacted": "Contacted",
       "converted": "Converted",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "suspect": "Suspected spam"
     },
     "convertHint": "Once agreed, create the company from Tenants → Onboard, then mark it Converted.",
     "viewAs": "View as support",
