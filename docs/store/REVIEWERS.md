@@ -17,9 +17,9 @@
 
 ## النص اللي يتحط في خانة المراجعة
 
-### KUW1 (booking app)
+### KUW1 Booking (booking app)
 ```
-KUW1 is a booking app for customers of hair salons in Kuwait.
+KUW1 Booking is a booking app for customers of hair salons in Kuwait.
 1. On the first screen enter the salon code: <DEMO SALON CODE>
 2. Mobile number: <REVIEW PHONE>. Tap send.
 3. Code: <REVIEW CODE>. This number always takes this code; no WhatsApp message is sent.

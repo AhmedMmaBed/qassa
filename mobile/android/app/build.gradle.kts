@@ -31,7 +31,7 @@ android {
 
     defaultConfig {
         applicationId = salonProps.getProperty("appId") ?: "app.qassa.qassa_app"
-        manifestPlaceholders["appName"] = salonProps.getProperty("appName") ?: "KUW1"
+        manifestPlaceholders["appName"] = salonProps.getProperty("appName") ?: "KUW1 Booking"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

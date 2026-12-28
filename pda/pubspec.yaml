@@ -1,5 +1,5 @@
 name: qassa_retail
-description: "KUW1 Retail: stock work on handhelds and phones, and the manager's day."
+description: "KUW1: stock work on handhelds and phones, and the manager's day."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 version: 1.0.0+1
