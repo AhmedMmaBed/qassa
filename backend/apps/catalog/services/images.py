@@ -22,14 +22,16 @@ def to_jpeg(f, side=SIDE, quality=82) -> bytes:
         w, h = img.size
         if w * h > MAX_PIXELS:
             raise DomainError(code="image_invalid")
-        img = ImageOps.exif_transpose(img)  # also strips orientation EXIF
+        ImageOps.exif_transpose(img, in_place=True)  # also strips orientation EXIF
+        if img.mode not in ("RGB", "RGBA", "L", "LA"):      # palettes and the like do not shrink well as they are
+            img = img.convert("RGBA" if img.has_transparency_data else "RGB")
+        img.thumbnail((side, side))         # before the copies below: a large picture needs its memory once
         if img.has_transparency_data:       # see-through parts become white, not black
             img = img.convert("RGBA")
             img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
         img = img.convert("RGB")
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise DomainError(code="image_invalid")
-    img.thumbnail((side, side))
     out = io.BytesIO()
     img.save(out, "JPEG", quality=quality, optimize=True)
     return out.getvalue()
