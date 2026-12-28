@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — pricing page
+- The highlighted plan is marked "Recommended" instead of "Most popular".
+
 ### Changed — the name is KUW1
 - The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
 

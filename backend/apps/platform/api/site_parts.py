@@ -16,11 +16,11 @@ UNLIMITED = 99   # same rule as the plans screen: 99 or more is shown as "unlimi
 CURRENCY = {"ar": "د.ك", "en": "KWD"}
 TEXT = {
     "ar": {"month": "شهر", "branch": "فرع", "branches": "فروع", "no_branch_limit": "فروع بلا حدود", "user": "مستخدم", "users": "مستخدم",
-           "no_user_limit": "مستخدمون بلا حدود", "pick": "اطلب تجربة {n} يومًا", "feature": "الميزة", "popular": "الأكثر طلبًا",
+           "no_user_limit": "مستخدمون بلا حدود", "pick": "اطلب تجربة {n} يومًا", "feature": "الميزة", "popular": "ننصح بها",
            "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أرغب في معرفة المزيد عن نظام KUW1 لإدارة أعمالي.", "yes": "متوفر", "no": "غير متوفر", "compare": "مقارنة الباقات", "year": "أو {price} للسنة كاملة، بسعر {n} أشهر",
            "till": "كاشير", "tills": "كاشيرات", "no_till_limit": "كاشيرات بلا حدود", "shop": "للمحلات", "salon": "للصالونات"},
     "en": {"month": "month", "branch": "branch", "branches": "branches", "no_branch_limit": "Unlimited branches", "user": "user", "users": "users",
-           "no_user_limit": "Unlimited users", "pick": "Request a {n}-day trial", "feature": "Feature", "popular": "Most popular",
+           "no_user_limit": "Unlimited users", "pick": "Request a {n}-day trial", "feature": "Feature", "popular": "Recommended",
            "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I would like to learn more about KUW1 for my business.", "yes": "Included", "no": "Not included", "compare": "Plan comparison", "year": "or {price} for a full year, the price of {n} months",
            "till": "till", "tills": "tills", "no_till_limit": "Unlimited tills", "shop": "For shops", "salon": "For salons"},
 }
