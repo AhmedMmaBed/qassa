@@ -69,6 +69,7 @@ urlpatterns = [
     path(api + "social", soc.SocialView.as_view()),
     path(api + "social/start", soc.SocialStartView.as_view()),
     path(api + "social/accounts", soc.SocialAccountsView.as_view()),
+    path(api + "social/accounts/confirm", soc.SocialConfirmView.as_view()),
     path(api + "social/accounts/<slug:ref>", soc.SocialAccountView.as_view()),
     path(api + "social/write", soc.SocialWriteView.as_view()),
     path(api + "social/media", soc.SocialMediaView.as_view()),

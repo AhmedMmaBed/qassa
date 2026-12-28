@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { api, upload } from '../api/client'
 import { useAuth } from '../auth'
 import { ErrorText } from '../components/ErrorText'
@@ -23,8 +24,23 @@ export default function Social() {
   const { can } = useAuth()
   const toast = useToast()
   const owner = can('org.manage')
+  // Back from the platform: only this browser was given the new account's number, and the account works once it is confirmed here.
+  const [params, setParams] = useSearchParams()
+  const [fresh] = useState(() => params.get('accountId'))
+  const [refused] = useState(() => !!params.get('error'))
+  const confirm = useSave<Account>([], () => toast(t('soc.connected')))
+  const asked = useRef(false)
+  const [settled, setSettled] = useState(!fresh)
+  const { save: sendConfirm, busy: confirming } = confirm
+  useEffect(() => {
+    if (asked.current || !(fresh || refused)) return
+    asked.current = true
+    if (fresh) sendConfirm({ path: '/social/accounts/confirm', body: { account_id: fresh } }, { onSettled: () => setSettled(true) })
+    else toast(t('soc.notConnected'))
+    setParams({}, { replace: true })
+  }, [fresh, refused, sendConfirm, setParams, toast, t])
   // The service serves one person at a time, so a busy answer is asked again shortly.
-  const q = useQuery({ queryKey: ['social'], queryFn: () => api<Info>('/social'), retry: 3, retryDelay: 1500, refetchOnWindowFocus: false })
+  const q = useQuery({ queryKey: ['social'], queryFn: () => api<Info>('/social'), enabled: settled && !confirming, retry: 3, retryDelay: 1500, refetchOnWindowFocus: false })
   const [d, setD] = useState<Draft>(EMPTY)
   const set = (x: Partial<Draft>) => setD((o) => ({ ...o, ...x }))
   const [agree, setAgree] = useState(false)
@@ -76,7 +92,7 @@ export default function Social() {
         </div>)}
         {!x.accounts.length && <p className="muted">{t('soc.noAccounts')}</p>}
         {owner && <><div className="row" style={{ marginTop: 12, flexWrap: 'wrap', gap: 8 }}>{x.platforms.map((p) => <button key={p} className="btn sm" disabled={connect.busy} onClick={() => connect.save({ path: '/social/accounts', body: { platform: p } })}><Icon name="plus" />{pf(p)}</button>)}</div>
-          <ErrorText error={connect.error} /></>}
+          <ErrorText error={connect.error} />{!!confirm.error && <><ErrorText error={confirm.error} />{fresh && <button className="btn sm" disabled={confirming} onClick={() => sendConfirm({ path: '/social/accounts/confirm', body: { account_id: fresh } }, { onSettled: () => q.refetch() })}>{t('soc.again')}</button>}</>}</>}
       </div>
 
       {free.length > 0 && <div className="card" style={GAP}>
@@ -102,6 +118,7 @@ export default function Social() {
           <label className="field">{t('soc.when')}<select className="input" value={d.when} onChange={(e) => set({ when: e.target.value as Draft['when'] })}><option value="now">{t('soc.now')}</option><option value="later">{t('soc.later')}</option></select></label>
           {d.when === 'later' && <label className="field">{t('soc.at')}<input className="input" type="datetime-local" value={d.at} onChange={(e) => set({ at: e.target.value })} /></label>}
         </div>
+        {d.when === 'later' && <span className="small muted">{t('soc.stops')}</span>}
         <button className="btn primary" style={{ justifySelf: 'start' }} disabled={!ready} onClick={() => { send.reset(); setSure(true) }}>{t(d.when === 'now' ? 'soc.publish' : 'soc.schedule')}</button>
       </div>}
 

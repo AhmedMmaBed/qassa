@@ -10952,6 +10952,36 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/social/accounts/confirm:
+    post:
+      operationId: v1_social_accounts_confirm_create
+      description: |-
+        A link to connect an account may be opened by someone else, whose account would land here. So the new account works only after
+        the browser that approved it comes back with its number, in the same session and company that asked.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/social/media:
     post:
       operationId: v1_social_media_create
@@ -14110,6 +14140,15 @@ components:
       required:
       - component
       - qty
+    ConfirmIn:
+      type: object
+      properties:
+        account_id:
+          type: string
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+      required:
+      - account_id
     ConnectIn:
       type: object
       properties:

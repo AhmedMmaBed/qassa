@@ -8,6 +8,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A company connects its social accounts, writes a post with the help of AI, adds pictures, and publishes it now or at a set time, from one page. The work is done by an outside service (`SOCIAL_API_URL`, `SOCIAL_PARTNER_KEY`); while either is empty the page says it is not available.
 - The owner starts it and agrees first. The service receives the company's name and what is written or uploaded there; nothing about customers, invoices or staff.
 - Each company has its own encrypted key and monthly limits. A post whose confirmation was lost is never published again by itself.
+- A newly connected account works only after the browser that approved it returns to the same session and company.
+- When the subscription stops or the feature is removed, posts still scheduled are cancelled within minutes.
 - One call to the service at a time, with short time limits, so a slow service cannot hold up the tills.
 ### Changed — requests from the site
 - The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.

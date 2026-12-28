@@ -18,6 +18,8 @@ from apps.features.services import manage
 from apps.identity.models import User
 from apps.social.models import SocialAccount
 from apps.social.services import client
+from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Membership, Role
 from tests.conftest import add_member, client_for, make_company
 
 pytestmark = pytest.mark.django_db
@@ -280,3 +282,59 @@ def test_the_key_only_travels_over_https(settings, url, env, ready):
     settings.ENVIRONMENT = env
     settings.QASSA = {**settings.QASSA, "SOCIAL_API_URL": url, "SOCIAL_PARTNER_KEY": "k"}
     assert client.configured() is ready
+
+
+# ---------- a new account is confirmed by the browser that approved it ----------
+def test_a_new_account_is_confirmed_in_the_session_that_asked(a, company_a, service):
+    service.answers["accounts.confirm"] = (200, {"ok": True, "data": {"account": {"id": "a2", "platform": "instagram", "name": "S", "username": "s", "needs_reconnect": False}}})
+    confirm = lambda c, n="a2": c.post(f"{URL}/accounts/confirm", {"account_id": n}, format="json")   # noqa: E731
+    assert code(confirm(a)) == "social_connect_again" and not service.calls            # nobody asked here
+    a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json")
+    other = client_for(User.objects.get(email="owner@mykids.test"), company_a[0])      # same person, another session
+    assert code(confirm(other)) == "social_connect_again"
+    assert confirm(a, "a/../b").status_code == 400
+    assert confirm(a).json()["id"] == "a2" and service.calls[-1][1] == {"op": "accounts.confirm", "account_id": "a2"}
+    assert code(confirm(a)) == "social_connect_again"                                  # once
+    cashier = client_for(add_member(company_a[0], "cash@mykids.test", "cashier", company_a[2]["HAW"]), company_a[0])
+    assert confirm(cashier).status_code == 403
+
+
+def test_the_asking_company_must_be_the_confirming_one(a, company_b, service):
+    user = User.objects.get(email="owner@mykids.test")
+    with tenant_context(company_b[0].id):
+        Membership.objects.create(user=user, tenant=company_b[0], role=Role.objects.get(key="owner"), all_branches=True)
+    manage.grant(company_b[0], "social_marketing", source="addon", actor=user)
+    a.post(f"{URL}/accounts", {"platform": "instagram"}, format="json")
+    a.credentials(HTTP_X_TENANT=str(company_b[0].id))
+    assert code(a.post(f"{URL}/accounts/confirm", {"account_id": "a2"}, format="json")) == "social_connect_again"
+
+
+# ---------- subscription stopped ----------
+def test_stopping_cancels_and_coming_back_resumes(a, company_a, service):
+    t = company_a[0]
+    assert client.sync_access() == {"stopped": 0, "resumed": 0} and not service.calls
+    service.answers["company.set"] = (200, {"ok": True, "data": {"ref": f"t{t.id}", "cancelled_posts": 2}})
+    t.status = "past_due"
+    t.save(update_fields=["status"])
+    assert client.sync_access()["stopped"] == 0                                        # the grace period keeps everything
+    t.status = "read_only"
+    t.save(update_fields=["status"])
+    assert client.sync_access()["stopped"] == 1 and client.sync_access()["stopped"] == 0
+    assert service.calls == [("partner-key", {"op": "company.set", "ref": f"t{t.id}", "active": False})]
+    assert code(a.get(URL)) == "social_stopped" and len(service.calls) == 1
+    assert AuditLog.objects.get(tenant_id=t.id, action="social.stopped").data["cancelled_posts"] == 2
+    t.status = "active"
+    t.save(update_fields=["status"])
+    assert client.sync_access()["resumed"] == 1 and service.calls[-1][1]["active"] is True and a.get(URL).status_code == 200
+
+
+def test_stopping_is_tried_again_and_one_failure_does_not_hold_the_others(a, company_a, company_b, service):
+    b = owner(company_b, "owner@gentle.test")
+    b.post(f"{URL}/start")
+    for t in (company_a[0], company_b[0]):
+        manage.end_grant(t, "social_marketing", actor=User.objects.get(email="owner@mykids.test"), reason="ended")
+    service.calls.clear()
+    service.answers["company.set"] = (502, {"ok": False, "error": {"code": "provider_error"}})
+    assert client.sync_access()["stopped"] == 0 and len(service.calls) == 2
+    service.answers["company.set"] = (200, {"ok": True, "data": {"ref": "x"}})
+    assert client.sync_access()["stopped"] == 2

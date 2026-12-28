@@ -717,7 +717,9 @@
     "social_bad_time": "Choose a time in the future, within a year.",
     "social_bad_image": "Upload a JPG, PNG or WebP picture up to 8 MB.",
     "social_off": "The social media service is switched off for your company.",
-    "social_ai_failed": "Writing failed. Try again."
+    "social_ai_failed": "Writing failed. Try again.",
+    "social_stopped": "The social media service has stopped because your subscription stopped. Scheduled posts were cancelled.",
+    "social_connect_again": "The time to connect ran out, or it began in another session. Connect the account again."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -4571,6 +4573,9 @@
       "snapchat": "Snapchat",
       "threads": "Threads",
       "linkedin": "LinkedIn"
-    }
+    },
+    "stops": "If your subscription stops, scheduled posts are cancelled and do not come back by themselves when you renew.",
+    "connected": "Account connected",
+    "notConnected": "The account was not connected. Try again."
   }
 }
