@@ -6,6 +6,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ## [Unreleased]
 ### Fixed — invitations that WhatsApp does not deliver
 - The Users page says the invitation was handed to WhatsApp, not that it arrived, and can show the link to send by hand. Only for someone with no password yet who belongs to this company alone; each showing is in the audit log.
+### Added — Meta Pixel on the public site
+- The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.
 ### Changed — staff commissions
 - The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
 - A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.

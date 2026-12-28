@@ -4,6 +4,7 @@ import arJson from '../src/i18n/ar.json'
 import enJson from '../src/i18n/en.json'
 import { formatKWD } from '../src/money'
 import { ANALYTICS, BRAND, type Release } from './brand'
+import pixel from './meta-pixel.html?raw'
 import { BLOG, BLOG_LIVE, b, pathOf, SHOPS, SALONS as SALON_SLUGS, SITE, SLUGS, type L, type Lang, type Slug } from './config'
 import { HOME } from './content/home'
 import { COMPANY, HOME_FAQ } from './content/pages'
@@ -328,10 +329,12 @@ function doc(a: Assets, o: { lang: Lang; title: string; head: ReactNode; ld?: st
     <link rel="icon" href={file(BRAND.FAVICON).url} type="image/svg+xml" /><link rel="icon" href={file('brand/icon-48.png').url} sizes="48x48" type="image/png" /><link rel="apple-touch-icon" href={file('brand/apple-touch-icon.png').url} />
     {o.lang === 'ar' ? <>{font('noto-arabic-700')}{font('noto-arabic-400')}</> : font('manrope')}
   </>)
-  return `<!doctype html>\n<html lang="${o.lang}" dir="${o.lang === 'ar' ? 'rtl' : 'ltr'}"><head>${head}<style>${a.css}</style><script>document.documentElement.className='js'</script>${o.ld ? `<script type="application/ld+json">${o.ld}</script>` : ''}</head>`
-    + `<body><svg xmlns="http://www.w3.org/2000/svg" style="display:none">${symbols}</svg>${body}<script>${a.js}</script></body></html>\n`
+  return `<!doctype html>\n<html lang="${o.lang}" dir="${o.lang === 'ar' ? 'rtl' : 'ltr'}"><head>${head}<style>${a.css}</style><script>document.documentElement.className='js'</script>${o.ld ? `<script type="application/ld+json">${o.ld}</script>` : ''}${PIXEL[0]}</head>`
+    + `<body>${PIXEL[1]}<svg xmlns="http://www.w3.org/2000/svg" style="display:none">${symbols}</svg>${body}<script>${a.js}</script></body></html>\n`
 }
 
+/** The owner's Meta Pixel: the script in the head, its picture for no-JavaScript at the top of the body. The blog reads the same file. */
+const PIXEL = [pixel.slice(0, pixel.indexOf('<noscript>')), pixel.slice(pixel.indexOf('<noscript>'))]
 const viewOf = (path: string) => (path === 'pricing' ? 'view_pricing' : path.startsWith('products') ? 'view_product' : path.startsWith('solutions') || isSalon(path) ? 'view_solution' : undefined)
 
 export function page(a: Assets, lang: Lang, path: string): string {

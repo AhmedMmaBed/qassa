@@ -27,6 +27,7 @@ const T = {
   },
 }
 const LOGO = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../site/assets/brand/logo.svg'), 'utf8').replace(/<\?xml[^>]*>\s*/, '').replace('<svg', '<svg aria-hidden="true"')
+const PIXEL = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../site/meta-pixel.html'), 'utf8')
 const other = (lang) => (lang === 'ar' ? 'en' : 'ar')
 const day = (d, lang) => `<time datetime="${d}">${new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>`
 const stamp = (d) => `${d}T00:00:00+03:00`
@@ -71,9 +72,9 @@ ${extraHead}<meta name="theme-color" content="#09090B">
 <link rel="stylesheet" href="${assets.css}">
 <script src="${assets.js}" defer></script>
 ${noindex ? '' : ld.map(json).join('\n')}
-</head>
+${PIXEL.slice(0, PIXEL.indexOf('<noscript>'))}</head>
 <body data-wa-text="${esc(waText ?? t.waText(title))}">
-<a class="skip" href="#main">${t.skip}</a>
+${PIXEL.slice(PIXEL.indexOf('<noscript>'))}<a class="skip" href="#main">${t.skip}</a>
 <header class="top"><div class="wrap">
 <a class="logo" href="${homePath(lang)}" aria-label="${t.brand}: ${t.home}">${LOGO}</a>
 <nav aria-label="${t.nav}">
