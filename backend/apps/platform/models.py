@@ -143,6 +143,7 @@ class Lead(models.Model):
         CONTACTED = "contacted"
         CONVERTED = "converted"
         REJECTED = "rejected"
+        SUSPECT = "suspect"       # looks sent by a program: kept for a person to look at, and nobody is messaged
 
     class ContactMethod(models.TextChoices):
         PHONE = "phone"

@@ -13944,6 +13944,16 @@ components:
       required:
       - component
       - qty
+    ContactMethodEnum:
+      enum:
+      - phone
+      - whatsapp
+      - email
+      type: string
+      description: |-
+        * `phone` - Phone
+        * `whatsapp` - Whatsapp
+        * `email` - Email
     CountEntriesIn:
       type: object
       properties:
@@ -15798,6 +15808,22 @@ components:
         website:
           type: string
           writeOnly: true
+        industry:
+          type: string
+          maxLength: 20
+        product:
+          type: string
+          maxLength: 20
+        current_system:
+          type: string
+          maxLength: 80
+        contact_method:
+          oneOf:
+          - $ref: '#/components/schemas/ContactMethodEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        language:
+          type: string
+          maxLength: 2
         source_page:
           type: string
           maxLength: 200
@@ -15807,6 +15833,9 @@ components:
         source_campaign:
           type: string
           maxLength: 160
+        source_landing:
+          type: string
+          maxLength: 200
       required:
       - contact_name
       - phone
@@ -15845,6 +15874,22 @@ components:
         message:
           type: string
           readOnly: true
+        industry:
+          type: string
+          readOnly: true
+        product:
+          type: string
+          readOnly: true
+        current_system:
+          type: string
+          readOnly: true
+        contact_method:
+          allOf:
+          - $ref: '#/components/schemas/ContactMethodEnum'
+          readOnly: true
+        language:
+          type: string
+          readOnly: true
         source_page:
           type: string
           readOnly: true
@@ -15852,6 +15897,9 @@ components:
           type: string
           readOnly: true
         source_campaign:
+          type: string
+          readOnly: true
+        source_landing:
           type: string
           readOnly: true
         status:
@@ -15866,15 +15914,21 @@ components:
       - branches
       - business_type
       - city
+      - contact_method
       - contact_name
       - created_at
+      - current_system
       - email
       - id
+      - industry
+      - language
       - message
       - phone
       - plan_code
+      - product
       - salon_name
       - source_campaign
+      - source_landing
       - source_page
       - source_referrer
     LeadStatusEnum:
@@ -15883,12 +15937,14 @@ components:
       - contacted
       - converted
       - rejected
+      - suspect
       type: string
       description: |-
         * `new` - New
         * `contacted` - Contacted
         * `converted` - Converted
         * `rejected` - Rejected
+        * `suspect` - Suspect
     LeftoverEnum:
       enum:
       - cash
@@ -17386,6 +17442,22 @@ components:
         message:
           type: string
           readOnly: true
+        industry:
+          type: string
+          readOnly: true
+        product:
+          type: string
+          readOnly: true
+        current_system:
+          type: string
+          readOnly: true
+        contact_method:
+          allOf:
+          - $ref: '#/components/schemas/ContactMethodEnum'
+          readOnly: true
+        language:
+          type: string
+          readOnly: true
         source_page:
           type: string
           readOnly: true
@@ -17393,6 +17465,9 @@ components:
           type: string
           readOnly: true
         source_campaign:
+          type: string
+          readOnly: true
+        source_landing:
           type: string
           readOnly: true
         status:
