@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { here } from '../base'
-import { ErrorText, LangToggle } from '../components/ErrorText'
-import { Logo } from '../components/ui'
+import { ErrorText } from '../components/ErrorText'
+import { PublicCard } from '../components/PublicCard'
+import { setShopWords } from '../i18n/words'
 import { formatKWD } from '../money'
 
-type Info = { status: string; amount: string; invoice: string; salon: string }
+type Info = { status: string; amount: string; invoice: string; salon: string; retail?: boolean }
 
 /** Where KlickPay sends the customer back (/pay/<ref>). The state comes from our server, which checks with KlickPay. */
 export default function Pay() {
@@ -23,17 +24,17 @@ export default function Pay() {
     let timer = window.setTimeout(load, 0)
     return () => window.clearTimeout(timer)
   }, [ref])
+  setShopWords(!!info?.retail)
   const ok = info?.status === 'paid'
   const bad = info && ['declined', 'failed', 'voided'].includes(info.status)
   return (
-    <div className="login"><div className="card">
-      <div className="row sb"><Logo biz="kids" title={info?.salon || t('app.name')} sub={info ? `${t('fb.invoice')} ${info.invoice}` : ''} /><LangToggle className="btn sm" /></div>
+    <PublicCard retail={info?.retail} name={info?.salon} sub={info ? `${t('fb.invoice')} ${info.invoice}` : ''} pose={ok ? 'success' : bad ? 'warning' : 'till'}>
       {info && <>
         <h1>{ok ? t('payp.ok') : bad ? t('payp.bad') : info.status === 'review' ? t('payp.review') : t('payp.wait')}</h1>
         <div className="small muted">{formatKWD(info.amount, i18n.language as 'ar' | 'en')}</div>
         <div className="small muted">{ok ? t('payp.okHelp') : bad ? t('payp.badHelp') : info.status === 'review' ? t('payp.reviewHelp') : t('payp.waitHelp')}</div>
       </>}
       <ErrorText error={err} />
-    </div></div>
+    </PublicCard>
   )
 }

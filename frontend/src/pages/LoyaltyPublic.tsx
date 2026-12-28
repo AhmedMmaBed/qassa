@@ -2,19 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../api/client'
 import { here, link } from '../base'
-import { ErrorText, LangToggle } from '../components/ErrorText'
-import { Logo } from '../components/ui'
+import { ErrorText } from '../components/ErrorText'
+import { PublicCard } from '../components/PublicCard'
+import { Icon } from '../components/ui'
 import { setShopWords } from '../i18n/words'
 
 type Rules = { points_per_kd?: number | null; stamps_target?: number | null; reward_points?: number | null; reward?: string | null }
 type Info = { merchant: string; retail?: boolean; kind: string; name_ar: string; name_en: string; rules_public: Rules }
 type Card = { merchant: string; retail?: boolean; program: string; name_en: string; kind: string; rules_public: Rules; number: string; status: string; points_balance: number; stamps_balance: number
   recent: { type: string; points: number; stamps: number; at: string }[] }
-
-const Shell = ({ merchant, sub, children }: { merchant?: string; sub?: string; children: React.ReactNode }) => {
-  const { t } = useTranslation()
-  return <div className="login"><div className="card"><div className="row sb"><Logo biz="kids" title={merchant || t('app.name')} sub={sub || ''} /><LangToggle className="btn sm" /></div>{children}</div></div>
-}
 
 /** What a visitor reads when the page cannot go on: they cannot fix the salon's WhatsApp, and a missing page is a stopped program. */
 function Problem({ error }: { error: unknown }) {
@@ -56,10 +52,10 @@ export function LoyaltyJoin() {
     if (!sent) { askCode(); return }
     run(async () => { const r = await api<{ token: string }>(`${path}/join`, { method: 'POST', body: f }); window.location.assign(link(`/loyalty/card/${r.token}`)) })
   }
-  if (!info) return <Shell>{err ? <Problem error={err} /> : <p className="muted">{t('common.loading')}</p>}</Shell>
+  if (!info) return <PublicCard>{err ? <Problem error={err} /> : <p className="muted">{t('common.loading')}</p>}</PublicCard>
   setShopWords(!!info.retail)
   const name = lang === 'en' && info.name_en ? info.name_en : info.name_ar
-  return <Shell merchant={info.merchant} sub={name}>
+  return <PublicCard retail={info.retail} name={info.merchant} sub={name} pose="loyalty">
     <h1>{t('loyPub.title')}</h1>
     <Terms kind={info.kind} r={info.rules_public} />
     <form onSubmit={submit}>
@@ -77,7 +73,7 @@ export function LoyaltyJoin() {
       {sent && <div className="row sb" style={{ marginTop: 10 }}><button type="button" className="btn ghost sm" disabled={busy} onClick={() => { setSent(''); setErr(null) }}>{t('loyPub.otherPhone')}</button>
         <button type="button" className="btn ghost sm" disabled={busy} onClick={askCode}>{t('loyPub.resend')}</button></div>}
     </form>
-  </Shell>
+  </PublicCard>
 }
 
 /** /loyalty/card/<token>: the customer's card. Balances only, no name or phone. */
@@ -93,16 +89,16 @@ export function LoyaltyCard() {
     document.addEventListener('visibilitychange', seen)
     return () => document.removeEventListener('visibilitychange', seen)
   }, [token])
-  if (!c) return <Shell>{err ? <Problem error={err} /> : <p className="muted">{t('common.loading')}</p>}</Shell>
+  if (!c) return <PublicCard>{err ? <Problem error={err} /> : <p className="muted">{t('common.loading')}</p>}</PublicCard>
   setShopWords(!!c.retail)
   const target = c.rules_public.stamps_target ?? 0
   const need = c.kind === 'stamp' ? target : c.rules_public.reward_points ?? 0
   const bal = c.kind === 'stamp' ? c.stamps_balance : c.points_balance
-  return <Shell merchant={c.merchant} sub={i18n.language === 'en' && c.name_en ? c.name_en : c.program}>
+  return <PublicCard retail={c.retail} name={c.merchant} pose={need > 0 && bal >= need ? 'success' : 'loyalty'} sub={i18n.language === 'en' && c.name_en ? c.name_en : c.program}>
     <div style={{ textAlign: 'center' }}><div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1.2 }}><bdi>{bal}{c.kind === 'stamp' && target > 0 && ` / ${target}`}</bdi></div>
       <div className="small muted">{t(c.kind === 'stamp' ? 'loy2.stamps' : 'loy2.points')}</div></div>
     {c.kind === 'stamp' && target > 0 && <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'center', gap: 6 }} aria-hidden="true">
-      {Array.from({ length: target }, (_, i) => <span key={i} style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', border: '2px dashed var(--line)', ...(i < bal ? { background: 'var(--brand)', borderStyle: 'solid', borderColor: 'var(--brand)' } : {}) }}>{i < bal ? '✂️' : ''}</span>)}</div>}
+      {Array.from({ length: target }, (_, i) => <span key={i} style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', color: '#fff', border: '2px dashed var(--line)', ...(i < bal ? { background: 'var(--brand)', borderStyle: 'solid', borderColor: 'var(--brand)' } : {}) }}>{i < bal ? (c.retail ? <Icon name="check" /> : '✂️') : ''}</span>)}</div>}
     {need > 0 && bal >= need && <div className="notice"><b>{t('loyPub.ready')}</b></div>}
     <Terms kind={c.kind} r={c.rules_public} />
     <p className="small muted" style={{ textAlign: 'center' }}>{t('loyPub.showCard')}<br /><bdi style={{ fontFamily: 'monospace', fontSize: 16 }}>{c.number}</bdi></p>
@@ -110,5 +106,5 @@ export function LoyaltyCard() {
       <span className="grow small">{t(`loy2.mv.${e.type}`, { defaultValue: '' })} <span className="cap muted">{new Date(e.at).toLocaleDateString(i18n.language === 'en' ? 'en-GB' : 'ar-KW', { day: 'numeric', month: 'long', timeZone: 'Asia/Kuwait' })}</span></span>
       <b><bdi>{v > 0 ? '+' : ''}{v}</bdi></b></div> })}</div>}
     <p className="cap muted" style={{ textAlign: 'center' }}>{t('loyPub.keep')}</p>
-  </Shell>
+  </PublicCard>
 }

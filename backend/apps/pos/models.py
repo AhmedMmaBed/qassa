@@ -56,6 +56,7 @@ class CashSession(TenantScopedModel):
     opening_status = models.CharField(max_length=8, choices=Variance.choices, default=Variance.NONE, db_default=Variance.NONE)
     float_source = models.CharField(max_length=12, blank=True, default="", db_default="")   # where the difference came from or went to
     opening_approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    close_approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # the manager whose card closed it
     opening_denominations = models.JSONField(default=dict, blank=True, db_default=Value({}, models.JSONField()))
 
     class Meta(TenantScopedModel.Meta):
@@ -184,6 +185,7 @@ class CreditNote(TenantScopedModel):
     business_date = models.DateField()
     issued_at = models.DateTimeField(auto_now_add=True)
     issued_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # the manager whose card allowed it
     cash_session = models.ForeignKey(CashSession, on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # the shift it was made in
 
     class Meta(TenantScopedModel.Meta):

@@ -20,7 +20,7 @@ export function LogoMark({ biz }: { biz: Biz }) {
   }[biz]
   if (biz === 'retail') return (   // a shopping bag instead of the scissors
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--brand)" />
-      <g fill="none" stroke="#081510" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 25h28l3 25H15z" /><path d="M24 31v-8a8 8 0 0 1 16 0v8" /></g></svg>
+      <g fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 25h28l3 25H15z" /><path d="M24 31v-8a8 8 0 0 1 16 0v8" /></g></svg>
   )
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="var(--brand)" />{acc}
