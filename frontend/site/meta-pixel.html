@@ -1,4 +1,4 @@
-<!-- Meta Pixel Code -->
+<!--# if expr="$cookie_sessionid" --><!--# else --><!-- Meta Pixel Code -->
 <script>
 !function(f,b,e,v,n,t,s)
 {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -8,10 +8,11 @@ n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
+fbq('set', 'autoConfig', false, '4151526701815399');
 fbq('init', '4151526701815399');
 fbq('track', 'PageView');
-</script>
-<noscript><img width="1" height="1" style="display:none" alt=""
+</script><!--# endif -->
+<!--# if expr="$cookie_sessionid" --><!--# else --><noscript><img width="1" height="1" style="display:none" alt=""
 src="https://www.facebook.com/tr?id=4151526701815399&amp;ev=PageView&amp;noscript=1"
 /></noscript>
-<!-- End Meta Pixel Code -->
+<!-- End Meta Pixel Code --><!--# endif -->

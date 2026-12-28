@@ -333,8 +333,9 @@ function doc(a: Assets, o: { lang: Lang; title: string; head: ReactNode; ld?: st
     + `<body>${PIXEL[1]}<svg xmlns="http://www.w3.org/2000/svg" style="display:none">${symbols}</svg>${body}<script>${a.js}</script></body></html>\n`
 }
 
-/** The owner's Meta Pixel: the script in the head, its picture for no-JavaScript at the top of the body. The blog reads the same file. */
-const PIXEL = [pixel.slice(0, pixel.indexOf('<noscript>')), pixel.slice(pixel.indexOf('<noscript>'))]
+/** The owner's Meta Pixel: the script in the head, its picture for no-JavaScript at the top of the body.
+ *  nginx leaves both out for someone signed in: the dashboard is on this address too. Only the page view is sent. The blog reads the same file. */
+const PIXEL = [pixel.slice(0, pixel.lastIndexOf('<!--# if')), pixel.slice(pixel.lastIndexOf('<!--# if'))]
 const viewOf = (path: string) => (path === 'pricing' ? 'view_pricing' : path.startsWith('products') ? 'view_product' : path.startsWith('solutions') || isSalon(path) ? 'view_solution' : undefined)
 
 export function page(a: Assets, lang: Lang, path: string): string {
