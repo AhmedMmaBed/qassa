@@ -11,8 +11,8 @@ MAX_PIXELS = 40_000_000  # ~40 MP: refuse decompression-bomb images (tiny file, 
 SIDE = 900
 
 
-def save_jpeg(obj, f, name=None):
-    """Check, resize and attach the picture to obj.image; the caller saves the row."""
+def to_jpeg(f, side=SIDE, quality=82) -> bytes:
+    """Check and resize a picture and write it afresh, so nothing hidden in the file (place, phone model) goes along."""
     if f.size > MAX_IN:
         raise DomainError(code="image_too_big")
     from PIL import Image, ImageOps, UnidentifiedImageError
@@ -22,15 +22,27 @@ def save_jpeg(obj, f, name=None):
         w, h = img.size
         if w * h > MAX_PIXELS:
             raise DomainError(code="image_invalid")
-        img = ImageOps.exif_transpose(img).convert("RGB")  # exif_transpose also strips orientation EXIF
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        ImageOps.exif_transpose(img, in_place=True)  # also strips orientation EXIF
+        if img.mode not in ("RGB", "RGBA", "L", "LA"):      # palettes and the like do not shrink well as they are
+            img = img.convert("RGBA" if img.has_transparency_data else "RGB")
+        img.thumbnail((side, side))         # before the copies below: a large picture needs its memory once
+        if img.has_transparency_data:       # see-through parts become white, not black
+            img = img.convert("RGBA")
+            img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
+        img = img.convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise DomainError(code="image_invalid")
-    img.thumbnail((SIDE, SIDE))
     out = io.BytesIO()
-    img.save(out, "JPEG", quality=82, optimize=True)
+    img.save(out, "JPEG", quality=quality, optimize=True)
+    return out.getvalue()
+
+
+def save_jpeg(obj, f, name=None):
+    """Check, resize and attach the picture to obj.image; the caller saves the row."""
+    data = to_jpeg(f)
     if obj.image:
         obj.image.delete(save=False)
-    obj.image.save(name or f"{obj.tenant_id}-{obj.id}-{uuid.uuid4().hex[:8]}.jpg", ContentFile(out.getvalue()), save=False)
+    obj.image.save(name or f"{obj.tenant_id}-{obj.id}-{uuid.uuid4().hex[:8]}.jpg", ContentFile(data), save=False)
 
 
 def store(service, f):

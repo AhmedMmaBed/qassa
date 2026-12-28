@@ -53,6 +53,7 @@ import Loyalty from './pages/Loyalty'
 import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
+import Social from './pages/Social'
 import Commissions from './pages/Commissions'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
@@ -322,6 +323,7 @@ function TenantApp() {
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
       { path: '/marketing', label: t('nav.offers'), icon: 'tag', show: can('catalog.view') },
       { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/social', label: t('soc.title'), icon: 'sparkle', show: has('social_marketing') && can('marketing.manage') },
       { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
@@ -347,6 +349,7 @@ function TenantApp() {
     [t('nav.g.customers'), [
       { path: '/customers', label: t('nav.customers'), icon: 'users', show: can('customers.view') },
       { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/social', label: t('soc.title'), icon: 'sparkle', show: has('social_marketing') && can('marketing.manage') },
       { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
       { path: '/loyalty', label: t('nav.loyalty'), icon: 'award', show: can('customers.view') },
       { path: '/loyalty/programs', label: t('loy2.title'), icon: 'gift', show: can('loyalty.view') },
@@ -414,6 +417,7 @@ function TenantApp() {
     <Route path="/supplier-accounts" element={<SupplierAccounts />} />
     <Route path="/imports" element={<Imports />} />
     <Route path="/marketing" element={<Marketing />} />
+    {has('social_marketing') && <Route path="/social" element={<Social />} />}
     <Route path="/promotions" element={<Promotions />} />
     <Route path="/gift-cards" element={<GiftCards />} />
     <Route path="/loyalty" element={<Loyalty />} />

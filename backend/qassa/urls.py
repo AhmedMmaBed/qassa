@@ -47,6 +47,7 @@ from apps.reporting import api as rrep
 from apps.customers.api import views as cust
 from apps.staff.api import views as stf
 from apps.features.api import views as feat
+from apps.social.api import views as soc
 
 api = "api/v1/"
 
@@ -64,6 +65,16 @@ urlpatterns = [
     *([path("admin/", admin.site.urls)] if settings.DEBUG or settings.ENVIRONMENT in {"development", "test"} else []),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularRedocView.as_view(url_name="schema")),
+    # social media marketing
+    path(api + "social", soc.SocialView.as_view()),
+    path(api + "social/start", soc.SocialStartView.as_view()),
+    path(api + "social/accounts", soc.SocialAccountsView.as_view()),
+    path(api + "social/accounts/confirm", soc.SocialConfirmView.as_view()),
+    path(api + "social/accounts/<slug:ref>", soc.SocialAccountView.as_view()),
+    path(api + "social/write", soc.SocialWriteView.as_view()),
+    path(api + "social/media", soc.SocialMediaView.as_view()),
+    path(api + "social/posts", soc.SocialPostsView.as_view()),
+    path(api + "social/posts/<slug:ref>", soc.SocialPostView.as_view()),
     # identity
     path(api + "auth/csrf", auth.CsrfView.as_view()),
     path(api + "auth/login", auth.LoginView.as_view()),
