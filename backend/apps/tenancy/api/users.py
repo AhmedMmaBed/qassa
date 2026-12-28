@@ -231,6 +231,34 @@ class UserResendView(TenantAPIView):
         return Response({"delivery": accounts.deliver(m.user, "invite", tenant_whatsapp=True)})
 
 
+class UserInviteLinkView(TenantAPIView):
+    """The invitation link itself, to hand over in person: the gateway accepting a WhatsApp message does not mean it arrived.
+    Only for someone who has no password yet and belongs to this company alone, and only by who could give them that access."""
+    required_permissions = {"POST": "users.manage"}
+
+    @extend_schema(request=None, responses=dict)
+    def post(self, request, pk):
+        m = get_object_or_404(Membership.objects.select_related("user", "role"), pk=pk, tenant_id=request.tenant_id)
+        user, actor = m.user, request.membership
+        accounts.refuse_platform(user)
+        if user.has_usable_password():
+            raise DomainError(code="already_active")
+        if not (m.is_active and user.is_active):
+            raise DomainError(code="invite_link_not_available")
+        if user.memberships.exclude(tenant_id=request.tenant_id).exists():   # the link would open another company too
+            raise DomainError(code="invite_link_not_available")
+        if m.role.key == "owner" and actor.role.key != "owner":
+            raise DomainError(code="owner_only")
+        if actor.role.key != "owner":
+            theirs, mine = m.branch_ids(), actor.branch_ids()
+            if mine is not None and (theirs is None or theirs - mine):
+                raise DomainError(code="branch_not_yours")
+            check_grantable(actor, m.permissions())
+        link, text = accounts.message(user, "invite")
+        audit("users.invite_link", tenant_id=request.tenant_id, actor=request.user, obj=m, data={"email": user.email})
+        return Response({"delivery": {"channel": "link", "link": link, "text": text, "phone": user.phone}})
+
+
 def _raise(code):
     raise DomainError(code=code)
 
