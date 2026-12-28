@@ -63,6 +63,10 @@ good "trial restore with check_books beside it, which can only read" qassa-backu
 wait $!; grep -q '1 companies agree' "$T/out"
 [ "$(cat "$T/net")" = looked ] && echo "ok   the copy is not reachable from the live network" || { echo "FAIL network: $(cat "$T/net")"; docker logs $ID-k; exit 1; }
 X=()
+docker rm -fv $ID-k >/dev/null
+docker run -d --name $ID-k --network none -v $ID-t:/trial $IMG bash -c 'while :; do [ -f /trial/books.ask ] && { rm /trial/books.ask; mkfifo /trial/books.answer; }; sleep 1; done' >/dev/null
+X=(-e BACKUP_BOOKS=1); bad "an answer that is not a file does not hang the backup" "check_books could not run" timeout 60 qassa-backup trial
+docker rm -fv $ID-k >/dev/null; X=()
 good "copy before a deployment" qassa-backup predeploy
 good "stored copies cannot be deleted" qassa-backup check-lock
 

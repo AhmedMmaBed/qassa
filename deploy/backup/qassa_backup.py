@@ -11,7 +11,7 @@
 Nothing unencrypted is written to disk except the throw-away database of a trial restore, deleted at the end.
 The live database is only read. Messages hold sizes, counts of tables and results, never names or data.
 """
-import base64, datetime as dt, fcntl, hashlib, json, os, re, secrets, shutil, signal, subprocess, sys, tarfile, tempfile, time, urllib.request
+import base64, datetime as dt, fcntl, hashlib, json, os, re, secrets, shutil, signal, stat, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 
 E = os.environ.get
@@ -228,8 +228,9 @@ def trial(files, secret, expected, late_before):
     t0, bad = time.time(), []
     d = Path(tempfile.mkdtemp(prefix="trial-", dir=WORK)); d.chmod(0o700)
     base = {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}      # these processes get no address, password or key
-    admin = base | {"PGHOST": str(SHARED), "PGUSER": "trial_admin", "PGDATABASE": "postgres", "PGPASSWORD": secrets.token_urlsafe(32)}
-    env = base | {"PGHOST": str(SHARED), "PGUSER": "trial", "PGDATABASE": "trial", "PGPASSWORD": secrets.token_urlsafe(32)}
+    # two sockets: ours in a folder nobody else sees, and one for check_books
+    admin = base | {"PGHOST": str(d), "PGUSER": "trial_admin", "PGDATABASE": "postgres", "PGPASSWORD": secrets.token_urlsafe(32)}
+    env = base | {"PGHOST": str(d), "PGUSER": "trial", "PGDATABASE": "trial", "PGPASSWORD": secrets.token_urlsafe(32)}
     run = lambda *a, env=env, **k: subprocess.run(a, env=env, check=True, capture_output=True, text=True, **k)
     try:
         (d / "pw").write_text(admin["PGPASSWORD"])
@@ -239,7 +240,7 @@ def trial(files, secret, expected, late_before):
         # check_books: no password, but it can only read; everyone else needs a password that exists only during this run
         (d / "db/pg_hba.conf").write_text("local trial books trust\nlocal all books reject\nlocal all all scram-sha-256\n")
         run("pg_ctl", "-D", str(d / "db"), "-w", "-l", str(d / "log"), "-o",
-            f"-k {SHARED} -c listen_addresses='' -c fsync=off -c shared_buffers=128MB -c max_wal_size=512MB", "start", env=admin)
+            f"-k {d},{SHARED} -c listen_addresses='' -c fsync=off -c shared_buffers=128MB -c max_wal_size=512MB", "start", env=admin)
         run("psql", "-XAtq", "-v", "ON_ERROR_STOP=1", env=admin, input=f"""
             create role trial login password '{env["PGPASSWORD"]}';
             create role books login nosuperuser nocreatedb nocreaterole connection limit 5;
@@ -311,8 +312,8 @@ def books():
             return ["check_books did not answer"]
     finally:
         ask.unlink(missing_ok=True)
-    with open(os.open(answer, os.O_RDONLY | os.O_NOFOLLOW), errors="replace") as f:       # written by another container: a plain file, and not all of it
-        text = f.read(200_000)
+    with open(os.open(answer, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:       # from another container: a plain file only
+        text = f.read(200_000).decode(errors="replace") if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else ""
     answer.unlink()
     agree, differ = len(re.findall(r": agrees$", text, re.M)), len(re.findall(r": \d+ differences$", text, re.M))
     if not agree + differ:
