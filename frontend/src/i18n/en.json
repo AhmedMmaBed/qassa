@@ -33,7 +33,7 @@
     }
   },
   "app": {
-    "name": "Qassa POS",
+    "name": "KUW1",
     "tagline": "For shops and salons"
   },
   "common": {
@@ -295,10 +295,10 @@
     "payment_empty": "Enter an amount",
     "account_role_unmapped": "The chart of accounts is incomplete — contact your accountant",
     "category_name_exists": "A category with this name already exists",
-    "whatsapp_unavailable": "WhatsApp unavailable — connect the salon number or contact the Qassa team",
+    "whatsapp_unavailable": "WhatsApp unavailable — connect the salon number or contact the KUW1 team",
     "whatsapp_gateway_error": "The WhatsApp gateway did not respond — try again",
     "mfa_no_phone": "No WhatsApp number on your account — contact the administrator",
-    "whatsapp_gateway_key": "The WhatsApp gateway key is not the global key — contact the Qassa team (AUTHENTICATION_API_KEY needed)",
+    "whatsapp_gateway_key": "The WhatsApp gateway key is not the global key — contact the KUW1 team (AUTHENTICATION_API_KEY needed)",
     "xbrl_tag_invalid": "This line is not in the account's statement",
     "all_branches_required": "Company statements need access to all branches",
     "email_required": "Enter your email first",
@@ -826,13 +826,13 @@
     "unlimited": "Unlimited",
     "appLinks": "Customer app links",
     "appLinksHelp": "Customers open the link and add it to their home screen — it shows your company's name",
-    "changeVia": "To change plan, contact the Qassa team",
+    "changeVia": "To change plan, contact the KUW1 team",
     "yours": "Your plan",
     "month": "month",
     "branches": "{{n}} branches",
     "staff": "{{n}} staff",
     "customDomain": "Your own domain",
-    "subdomain": "Subdomain on Qassa"
+    "subdomain": "Subdomain on KUW1"
   },
   "platform": {
     "staff": "Platform team",
@@ -1153,7 +1153,7 @@
       "open": "Connected",
       "close": "Disconnected"
     },
-    "noGateway": "The platform's WhatsApp gateway is not configured yet — contact the Qassa team",
+    "noGateway": "The platform's WhatsApp gateway is not configured yet — contact the KUW1 team",
     "scanTitle": "Scan from the salon's phone",
     "step1": "Open WhatsApp on the salon's phone",
     "step2": "Settings → Linked devices → Link a device",
@@ -1579,7 +1579,7 @@
       "": "—"
     },
     "send": "Send",
-    "platformTeam": "Qassa team",
+    "platformTeam": "KUW1 team",
     "reply": "Reply",
     "autoPending": "Automatic: waiting for the salon",
     "autoOpen": "Automatic: open",
@@ -1628,7 +1628,7 @@
     "supportRules": "Read-only view for one hour; nothing can be changed. The reason and time are recorded in the audit log.",
     "supportBanner": "Support mode — {{name}} — read-only until {{until}}",
     "endSupport": "End",
-    "mySupportSub": "Contact the Qassa team about any issue or request",
+    "mySupportSub": "Contact the KUW1 team about any issue or request",
     "newTicket": "New ticket",
     "ticketSent": "Ticket sent to the support team",
     "messages": "messages",
@@ -1655,7 +1655,7 @@
     "subEn": "Description (English)",
     "emptyDefault": "Leave empty for the default text",
     "remind": "Remind",
-    "remindText": "Hi {{name}} 👋 Qassa subscription invoice {{n}} of {{v}} is due on {{d}}. If you've paid, please send us the reference. Thanks!",
+    "remindText": "Hi {{name}} 👋 KUW1 subscription invoice {{n}} of {{v}} is due on {{d}}. If you've paid, please send us the reference. Thanks!",
     "previewSite": "Preview pricing page",
     "gateways": "Payment gateways",
     "gatewaysNote": "No payment gateway is connected yet, so salon payments are collected by hand (transfer or KNET outside the system) and recorded on subscription invoices. These switches turn on once a provider is chosen and connected.",
@@ -1793,7 +1793,7 @@
     "contactTitle": "Talk to us and we'll set you up",
     "contactSub": "Leave your details; our team will call you the same day, set up your account and move your data.",
     "waUs": "WhatsApp us",
-    "waText": "Hello, I'd like to know more about Qassa POS",
+    "waText": "Hello, I'd like to know more about KUW1",
     "wa": "WhatsApp",
     "q0": "Can I move my data from another system?",
     "a0": "Yes. Send us an Excel file of customers and products or services and we import it.",

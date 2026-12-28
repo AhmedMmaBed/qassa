@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — the name is KUW1
+- The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
+
 ### Changed — requests from the site
 - The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.
 - A request that our own form could not have sent is kept as "suspected spam" and messages nobody. After ten requests in an hour one message says that there are more.
