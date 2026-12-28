@@ -19,7 +19,8 @@ NAME = "عميل محذوف"
 def owes(customer: Customer) -> bool:
     from apps.pos.models import Invoice
     from apps.pos.services.sales import invoice_state
-    return any(invoice_state(i)["balance"] > 0 for i in Invoice.objects.filter(customer_id__in=customer.all_ids, is_credit=True))
+    states = (invoice_state(i) for i in Invoice.objects.filter(customer_id__in=customer.all_ids, is_credit=True))
+    return any(s["balance"] > 0 or s["written_off"] > 0 for s in states)      # a debt written off is still theirs, and can still be collected
 
 
 def erase(customer: Customer) -> None:

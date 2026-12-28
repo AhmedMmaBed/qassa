@@ -765,7 +765,7 @@ class InstallmentRemindView(TenantAPIView):
         from apps.pos.services.installments import schedule
         plan = get_object_or_404(_plans(), pk=pk)
         branch_for(request, plan.invoice.branch_id)
-        row = next((r for r in schedule(plan) if r.status != "paid"), None)
+        row = next((r for r in schedule(plan) if r.left > 0), None)
         if row is None:
             raise DomainError(code="installments_all_paid")
         if not plan.customer.whatsapp_opt_in:

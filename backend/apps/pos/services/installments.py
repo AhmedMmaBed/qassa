@@ -88,42 +88,53 @@ class Row:
     due_date: date
     amount: Decimal
     paid: Decimal
-    status: str   # paid · partial · due (today or later) · late
+    status: str   # paid · partial · due (today or later) · late · written_off
+    written_off: Decimal = Decimal("0.000")
 
     @property
     def left(self) -> Decimal:
-        return money(self.amount - self.paid)
+        return money(self.amount - self.paid - self.written_off)
 
 
 def schedule(plan: InstallmentPlan, today: date | None = None) -> list[Row]:
-    """What each part has received: what the invoice still owes is taken off the last parts first."""
+    """What each part has received: what the invoice still owes is taken off the last parts first, and what was
+    written off since the plan began off the very last. Only money and goods count as paid."""
+    from apps.pos.models import BadDebt
+    from apps.pos.services.bad_debts import left
     from apps.pos.services.sales import invoice_state
     today = today or business_date()
     items = list(plan.items.all())
     owed = max(invoice_state(plan.invoice)["balance"], Decimal("0"))
-    covered = max(sum((x.amount for x in items), Decimal("0")) - owed, Decimal("0"))   # paid since the plan began
+    lost = sum((left(d) for d in BadDebt.objects.filter(invoice_id=plan.invoice_id, created_at__gte=plan.created_at)), Decimal("0"))
+    covered = max(sum((x.amount for x in items), Decimal("0")) - owed - lost, Decimal("0"))   # paid since the plan began
     out = []
     for x in items:
         p = min(x.amount, covered)
         covered -= p
+        still = min(money(x.amount - p), owed)
+        owed -= still
+        gone = money(x.amount - p - still)
         if p >= x.amount:
             st = "paid"
+        elif still <= 0:
+            st = "written_off"
         elif x.due_date < today:
             st = "late"
         else:
             st = "partial" if p > 0 else "due"
-        out.append(Row(x.id, x.seq, x.due_date, x.amount, money(p), st))
+        out.append(Row(x.id, x.seq, x.due_date, x.amount, money(p), st, gone))
     return out
 
 
 def plan_out(plan: InstallmentPlan, today=None) -> dict:
     rows = schedule(plan, today)
-    nxt = next((r for r in rows if r.status != "paid"), None)
+    nxt = next((r for r in rows if r.left > 0), None)
     return {"id": plan.id, "invoice_id": plan.invoice_id, "invoice_number": plan.invoice.number, "customer_id": plan.customer_id,
             "customer_name": plan.customer.full_name, "customer_phone": plan.customer.phone, "note": plan.note,
             "created_at": plan.created_at.isoformat(), "count": len(rows),
             "left": str(money(sum((r.left for r in rows), Decimal("0")))),
+            "written_off": str(money(sum((r.written_off for r in rows), Decimal("0")))),
             "late": str(money(sum((r.left for r in rows if r.status == "late"), Decimal("0")))),
             "next": {"seq": nxt.seq, "due_date": nxt.due_date.isoformat(), "left": str(nxt.left), "status": nxt.status} if nxt else None,
             "items": [{"id": r.id, "seq": r.seq, "due_date": r.due_date.isoformat(), "amount": str(r.amount), "paid": str(r.paid),
-                       "left": str(r.left), "status": r.status} for r in rows]}
+                       "left": str(r.left), "written_off": str(r.written_off), "status": r.status} for r in rows]}

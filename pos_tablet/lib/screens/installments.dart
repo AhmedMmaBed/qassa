@@ -18,7 +18,7 @@ DateTime addMonths(DateTime d, int n) {
 }
 String dateText(String iso) { final p = iso.split('-'); return p.length == 3 ? '${p[2]}/${p[1]}/${p[0]}' : iso; }
 
-Color statusColor(String s) => switch (s) { 'paid' => const Color(0xFFDDF6E8), 'late' => const Color(0xFFFDE2E1), 'partial' => const Color(0xFFFFF2D6), _ => const Color(0xFFEDEFF3) };
+Color statusColor(String s) => switch (s) { 'paid' => const Color(0xFFDDF6E8), 'late' => const Color(0xFFFDE2E1), 'partial' || 'written_off' => const Color(0xFFFFF2D6), _ => const Color(0xFFEDEFF3) };
 Widget statusChip(String s) => Chip(label: Text(tr('inst_$s')), backgroundColor: statusColor(s), visualDensity: VisualDensity.compact);
 
 /// The list: late, open or all plans of this branch.
@@ -102,7 +102,7 @@ class _InstallmentsListState extends State<InstallmentsList> {
                       return Card(child: ListTile(
                         onTap: () => _openInvoice(r),
                         title: Text('${r['customer_name']} · ${r['invoice_number']}'),
-                        subtitle: Text(next == null ? tr('inst_paid')
+                        subtitle: Text(next == null ? tr('${r['written_off'] ?? '0.000'}' == '0.000' ? 'inst_paid' : 'inst_written_off')
                             : '${tr('instNext')}: ${dateText('${next['due_date']}')} (${next['seq']}/${r['count']}) · ${kwd(next['left'])}'),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                           Text(kwd(r['left']), textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w800)),

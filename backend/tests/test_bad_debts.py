@@ -237,6 +237,42 @@ def test_installments_and_statement_and_report(debt):
     assert [(x["number"], x["lost"], x["back"]) for x in r.rows] == [(doc.number, D(15), 0), (doc.number, 0, D(5))]
 
 
+def test_a_written_off_plan_is_not_shown_as_paid(debt):
+    t, owner, branch, who, inv = debt
+    plan = installments.create_plan(inv, user=owner, parts=3, first_due=business_date())
+
+    def rows():
+        return [(x["paid"], x["left"], x["written_off"], x["status"]) for x in installments.plan_out(plan)["items"]]
+    sales.collect(inv, [sales.PaymentIn("cash", D(3))], user=owner)
+    bad_debts.write_off(inv, amount="8", reason="agreed", user=owner)       # 3 paid, 4 owed, 8 lost
+    assert rows() == [("3.000", "2.000", "0.000", "partial"), ("0.000", "2.000", "3.000", "due"), ("0.000", "0.000", "5.000", "written_off")]
+    bad_debts.write_off(inv, amount="4", reason="gone", user=owner)
+    out = installments.plan_out(plan)
+    assert (out["next"], out["left"], out["written_off"]) == (None, "0.000", "12.000") and [r[3] for r in rows()] == ["written_off"] * 3
+    sales.collect(inv, [sales.PaymentIn("cash", D(2))], user=owner, recover=True)
+    assert rows()[0] == ("5.000", "0.000", "0.000", "paid")
+
+
+def test_a_plan_made_after_a_write_off_counts_its_own_money(debt):
+    t, owner, branch, who, inv = debt
+    bad_debts.write_off(inv, amount="6", reason="agreed", user=owner)
+    plan = installments.create_plan(inv, user=owner, parts=3, first_due=business_date())
+    sales.collect(inv, [sales.PaymentIn("cash", D(3))], user=owner)
+    out = installments.plan_out(plan)
+    assert (out["left"], out["written_off"]) == ("6.000", "0.000") and [x["status"] for x in out["items"]] == ["paid", "due", "due"]
+
+
+def test_the_account_stays_while_a_debt_is_written_off(debt):
+    from apps.customers.services import erase
+    t, owner, branch, who, inv = debt
+    bad_debts.write_off(inv, amount="15", reason="gone", user=owner)
+    refused("account_has_debt", lambda: erase.erase(who))
+    sales.collect(inv, [sales.PaymentIn("cash", D(15))], user=owner, recover=True)
+    erase.erase(who)
+    who.refresh_from_db()
+    assert not who.is_active
+
+
 def test_api_permission_feature_and_company(debt):
     t, owner, branch, who, inv = debt
     path, body = f"{API}pos/invoices/{inv.id}/bad-debts", {"amount": "15.000", "reason": "gone"}

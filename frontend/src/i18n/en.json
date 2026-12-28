@@ -2664,7 +2664,8 @@
       "paid": "Paid",
       "partial": "Part paid",
       "due": "Upcoming",
-      "late": "Late"
+      "late": "Late",
+      "written_off": "Written off"
     }
   },
   "loy2": {
