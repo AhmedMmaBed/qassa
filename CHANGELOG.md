@@ -4,6 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — Meta Pixel on the public site
+- The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.
 ### Changed — staff commissions
 - The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
 - A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.
