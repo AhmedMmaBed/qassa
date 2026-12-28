@@ -18,7 +18,7 @@
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>CFBundleDisplayName</key>
-	<string>KUW1</string>
+	<string>KUW1 Customer</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,7 +26,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>KUW1</string>
+	<string>KUW1 Customer</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

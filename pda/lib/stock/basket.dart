@@ -178,7 +178,7 @@ class _LineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = line, over = l.max != null && l.qty > l.max!, on = basket.active == l;
     return Card(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: over ? red : on ? green : const Color(0xFFDDE5E0), width: on || over ? 2 : 1)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: over ? red : on ? accent : tones.line, width: on || over ? 2 : 1)),
         child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -186,9 +186,9 @@ class _LineCard extends StatelessWidget {
                 Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(nameOf(l.product), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Ltr('${l.product['sku'] ?? ''}', style: const TextStyle(color: muted, fontSize: 12)),
-                  if (l.info.isNotEmpty) Text(l.info, style: const TextStyle(color: muted, fontSize: 13)),
-                  if (over) Text(tr('overOrdered'), style: const TextStyle(color: red, fontSize: 13)),
+                  Ltr('${l.product['sku'] ?? ''}', style: TextStyle(color: muted, fontSize: 12)),
+                  if (l.info.isNotEmpty) Text(l.info, style: TextStyle(color: muted, fontSize: 13)),
+                  if (over) Text(tr('overOrdered'), style: TextStyle(color: red, fontSize: 13)),
                 ])),
                 if (l.pieces || basket.asksBatches(l))
                   Text(qtyText(l.qty), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))
@@ -198,7 +198,7 @@ class _LineCard extends StatelessWidget {
               ]),
               if (cost) Padding(padding: const EdgeInsets.only(top: 8), child: TextFormField(initialValue: l.cost, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('unitCost')), onChanged: (v) { l.cost = latin(v).trim(); basket.changed(); })),
               if (l.pieces) ...[
-                if (l.serials.isEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('scanSerial'), style: const TextStyle(color: amber))),
+                if (l.serials.isEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('scanSerial'), style: TextStyle(color: amber))),
                 Wrap(spacing: 6, children: [for (final s in l.serials) InputChip(label: Ltr(s), onDeleted: () => basket.dropSerial(l, s))]),
               ],
               if (basket.asksBatches(l)) ...[
@@ -218,7 +218,7 @@ class _LineCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         QtyField(value: b.qty, width: 72, onChanged: (q) => basket.setBatch(l, b, qty: q)),
                       ])),
-                if (!basket.ready(l)) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('batchMissing'), style: const TextStyle(color: amber))),
+                if (!basket.ready(l)) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('batchMissing'), style: TextStyle(color: amber))),
                 Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: () => basket.moreBatches(l), icon: const Icon(Icons.add, size: 18), label: Text(tr('addBatch')))),
               ],
             ])));

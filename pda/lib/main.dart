@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:kuw1_ui/kuw1_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/api.dart';
@@ -8,13 +9,16 @@ import 'core/l10n.dart';
 import 'core/scan.dart';
 import 'manage/approvals.dart';
 import 'manage/day.dart';
+import 'manage/notices.dart';
 import 'settings.dart';
 import 'stock/work.dart';
 import 'ui/kit.dart';
+import 'ui/look.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadLang();
+  await loadLook();
   await ScanHub.it.start();
   runApp(const RetailApp());
 }
@@ -25,9 +29,12 @@ class RetailApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
       valueListenable: lang,
-      builder: (_, code, _) => MaterialApp(
-          title: 'KUW1 Retail', theme: theme(), locale: Locale(code), debugShowCheckedModeBanner: false,
-          supportedLocales: const [Locale('ar'), Locale('en')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: home ?? const Start()));
+      builder: (_, code, _) => ValueListenableBuilder(
+          valueListenable: look,
+          builder: (_, mode, _) => MaterialApp(
+          title: 'KUW1', theme: kuw1Theme(Brightness.light), darkTheme: kuw1Theme(Brightness.dark), themeMode: mode, locale: Locale(code), debugShowCheckedModeBanner: false,
+          builder: (_, child) => Kuw1Look(child: child!),
+          supportedLocales: const [Locale('ar'), Locale('en')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: home ?? const StartOverlay(falcon: Falcon.success, child: Start()))));
 }
 
 enum Step { loading, address, login, company, home }
@@ -90,7 +97,7 @@ class _StartState extends State<Start> {
 
   @override
   Widget build(BuildContext context) => switch (step) {
-        Step.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        Step.loading => const Scaffold(body: SafeArea(child: Skeleton(hero: true))),
         Step.address => AddressScreen(done: (h) async {
             await (await SharedPreferences.getInstance()).setString('host', h);
             _to(Step.loading);
@@ -109,8 +116,9 @@ class _StartState extends State<Start> {
 }
 
 class Entry extends StatelessWidget {
-  const Entry({super.key, required this.title, required this.children});
+  const Entry({super.key, required this.title, required this.children, this.falcon});
   final String title;
+  final Falcon? falcon;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -121,7 +129,7 @@ class Entry extends StatelessWidget {
                   child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Image.asset('assets/logo.png', height: 72),
+                        Center(child: falcon == null ? Mark(size: 84, color: accent) : FalconImage(falcon!, height: 150)),
                         const SizedBox(height: 18),
                         Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 18),
@@ -208,7 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ])),
       const SizedBox(height: 14),
       Act(label: tr('login'), run: _login),
-      Padding(padding: const EdgeInsets.only(top: 10), child: Ltr(Uri.parse(widget.app.api.origin).host, style: const TextStyle(color: muted))),
+      Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: Ltr(Uri.parse(widget.app.api.origin).host, style: TextStyle(color: muted)))),
       TextButton(onPressed: widget.address, child: Text(tr('changeAddress'))),
     ]);
   }
@@ -237,6 +245,19 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   String tab = '';
 
+  String _ws(String code) => known('ws_$code') ? tr('ws_$code') : code;
+
+  /// The list of what waits on this device may be in another workspace.
+  void _toHistory() {
+    final a = widget.app;
+    if (!a.items.contains('stock_history')) {
+      final w = a.workspaces.where((w) => (w['items'] as List).contains('stock_history')).firstOrNull;
+      if (w == null) return;
+      a.chooseWorkspace('${w['code']}');
+    }
+    setState(() => tab = 'history');
+  }
+
   Future<void> _where() async {
     final a = widget.app;
     await showModalBottomSheet<void>(
@@ -251,6 +272,10 @@ class _HomeState extends State<Home> {
                         onChanged: (v) => a.choosePlace(v == 0 ? null : v),
                         child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
                           if (a.memberships.length > 1) ListTile(leading: const Icon(Icons.apartment), title: Text('${a.membership?['tenant_name'] ?? ''}'), trailing: const Icon(Icons.chevron_right), onTap: () { Navigator.pop(c); widget.company(); }),
+                          if (a.workspaces.length > 1) ...[
+                            Title2(tr('workspace')),
+                            Wrap(spacing: 8, children: [for (final w in a.workspaces) ChoiceChip(label: Text(_ws('${w['code']}')), selected: w['code'] == a.workspace, onSelected: (_) { setState(() => tab = ''); a.chooseWorkspace('${w['code']}'); })]),
+                          ],
                           Title2(tr('branch')),
                           Wrap(spacing: 8, children: [
                             for (final b in a.branches)
@@ -278,11 +303,20 @@ class _HomeState extends State<Home> {
       builder: (context, _) {
         final a = widget.app;
         if (a.membership == null) return const Scaffold(); // on the way out
+        if (a.outdated) return Entry(title: 'KUW1', falcon: Falcon.warning, children: [Text(tr('oldVersion'), textAlign: TextAlign.center)]);
+        // the server's list, in its order; an item this version does not know is left out
         final tabs = <(String, IconData, Widget)>[
-          if (a.branch != null && a.stockWork) ('work', Icons.inventory_2_outlined, WorkScreen(app: a)),
-          if (a.branch != null && a.management) ('manage', Icons.insights, DayScreen(app: a, approvals: () => setState(() => tab = 'approvals'))),
-          if (a.branch != null && a.approver) ('approvals', Icons.rule, ApprovalsScreen(app: a)),
-          if (a.branch != null && a.stockWork) ('history', Icons.history, HistoryScreen(app: a)),
+          if (a.branch != null)
+            for (final item in a.items)
+              ...switch (item) {
+                'day' => [('manage', Icons.insights, DayScreen(app: a, approvals: () => setState(() => tab = 'approvals')))],
+                'approvals' => [('approvals', Icons.rule, ApprovalsScreen(app: a))],
+                'shifts' => [('shiftsTab', Icons.point_of_sale, ShiftsScreen(app: a))],
+                'suppliers_owed' => [('suppliers_owed', Icons.local_shipping_outlined, SuppliersOwedList(app: a))],
+                'stock_work' => [('work', Icons.inventory_2_outlined, WorkScreen(app: a))],
+                'stock_history' => [('history', Icons.history, HistoryScreen(app: a))],
+                _ => <(String, IconData, Widget)>[],
+              },
           ('settings', Icons.settings_outlined, SettingsScreen(app: a, signedOut: widget.signedOut)),
         ];
         if (tabs.length == 1) {
@@ -295,19 +329,27 @@ class _HomeState extends State<Home> {
           ]);
         }
         final i = tabs.indexWhere((t) => t.$1 == tab).clamp(0, tabs.length - 1);
+        final stock = tabs[i].$1 == 'work' || tabs[i].$1 == 'history' || !tabs.any((t) => t.$1 == 'manage' || t.$1 == 'approvals');
         return Scaffold(
             appBar: AppBar(
+                toolbarHeight: a.workspaces.length > 1 ? 66 : null,
                 title: InkWell(
-                    onTap: tabs[i].$1 == 'manage' || tabs[i].$1 == 'approvals' ? null : _where,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(child: Text(tabs[i].$1 == 'manage' || tabs[i].$1 == 'approvals' ? '${a.membership?['tenant_name'] ?? ''}' : a.stockWork && a.warehouses.isNotEmpty ? '${nameOf(a.branch)} · ${a.placeName}' : nameOf(a.branch), overflow: TextOverflow.ellipsis)),
-                      if (tabs[i].$1 != 'manage' && tabs[i].$1 != 'approvals') const Icon(Icons.arrow_drop_down),
-                    ]))),
+                    onTap: _where,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(child: Text(!stock ? '${a.membership?['tenant_name'] ?? ''}' : a.stockWork && a.warehouses.isNotEmpty ? '${nameOf(a.branch)} · ${a.placeName}' : nameOf(a.branch), overflow: TextOverflow.ellipsis)),
+                        const Icon(Icons.arrow_drop_down),
+                      ]),
+                      if (a.workspaces.length > 1) Text(_ws(a.workspace), style: const TextStyle(fontSize: 12, color: Brand.sky, fontWeight: FontWeight.w600)),
+                    ])),
+                actions: [
+                  if (a.alertsOn) IconButton(tooltip: tr('notices'), onPressed: () => go(context, NoticesScreen(app: a)), icon: Badge(isLabelVisible: a.unread > 0, label: Text(a.unread > 99 ? '99+' : '${a.unread}'), child: const Icon(Icons.notifications_none))),
+                ]),
             body: Column(children: [
-              if (a.training) _Bar(tr('training'), amber),
-              if (a.offline) _Bar(tr('offlineBanner'), red),
-              if (a.stockWork && a.outbox.failed > 0) _Bar(tr('failedN', {'n': a.outbox.failed}), red, () => setState(() => tab = 'history')),
-              if (a.stockWork && a.outbox.waiting > 0) _Bar(tr('waitingN', {'n': a.outbox.waiting}), amber, () => setState(() => tab = 'history')),
+              if (a.training) Strip(tr('training'), color: Fill.warn),
+              if (a.offline) Strip(tr('offlineBanner'), color: Fill.bad),
+              if (a.stockWork && a.outbox.failed > 0) Strip(tr('failedN', {'n': a.outbox.failed}), color: Fill.bad, onTap: _toHistory),
+              if (a.stockWork && a.outbox.waiting > 0) Strip(tr('waitingN', {'n': a.outbox.waiting}), color: Fill.warn, onTap: _toHistory),
               Expanded(child: KeyedSubtree(key: ValueKey('${tabs[i].$1}${a.api.tenantId}'), child: tabs[i].$3)),
             ]),
             bottomNavigationBar: NavigationBar(
@@ -316,13 +358,4 @@ class _HomeState extends State<Home> {
                   for (final (key, icon, _) in tabs) NavigationDestination(icon: key == 'history' ? Badge(isLabelVisible: a.outbox.failed + a.outbox.waiting > 0, label: Text('${a.outbox.failed + a.outbox.waiting}'), child: Icon(icon)) : Icon(icon), label: tr(key)),
                 ]));
       });
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar(this.text, this.color, [this.onTap]);
-  final String text;
-  final Color color;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => Material(color: color, child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), child: Row(children: [Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600))), if (onTap != null) const Icon(Icons.chevron_right, color: Colors.white, size: 18)]))));
 }

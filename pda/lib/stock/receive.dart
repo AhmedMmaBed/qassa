@@ -88,7 +88,7 @@ class _OrderFormState extends State<_OrderForm> {
       children: () => [
         Text('${widget.order['supplier']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
         PlaceLine(app: widget.app),
-        if (_held) Text(tr('holdsDoc'), style: const TextStyle(color: red)),
+        if (_held) Text(tr('holdsDoc'), style: TextStyle(color: red)),
         const SizedBox(height: 8),
         BasketView(app: widget.app, basket: basket),
         OutlinedButton(onPressed: _all, child: Text(tr('allArrived'))),
@@ -103,7 +103,7 @@ class PlaceLine extends StatelessWidget {
   final App app;
   final String text;
   @override
-  Widget build(BuildContext context) => Text(tr(text, {'p': '${nameOf(app.branch)} · ${app.placeName}'}), style: const TextStyle(color: muted));
+  Widget build(BuildContext context) => Text(tr(text, {'p': '${nameOf(app.branch)} · ${app.placeName}'}), style: TextStyle(color: muted));
 }
 
 class FreeReceipt extends StatefulWidget {
