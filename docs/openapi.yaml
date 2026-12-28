@@ -12653,6 +12653,30 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/users/{id}/invite-link:
+    post:
+      operationId: v1_users_invite_link_create
+      description: |-
+        The invitation link itself, to hand over in person: the gateway accepting a WhatsApp message does not mean it arrived.
+        Only for someone who has no password yet and belongs to this company alone, and only by who could give them that access.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/users/{id}/resend:
     post:
       operationId: v1_users_resend_create

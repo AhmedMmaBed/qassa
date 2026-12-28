@@ -117,3 +117,39 @@ def test_two_step_is_the_users_choice_but_not_for_platform_staff(company_a):
     staff = User.objects.create_user("ops9@q.test", "Ops-Pass-2026!!", is_platform_staff=True, mfa_required=True)
     assert client_for(staff).post("/api/v1/auth/mfa/preference", {"enabled": False, "password": "Ops-Pass-2026!!"},
                                   format="json").json()["error"]["code"] == "mfa_mandatory"
+
+
+def test_the_invite_link_can_be_handed_over_when_whatsapp_does_not_deliver(company_a, company_b, settings):
+    """The gateway accepting the message is not the message arriving: who invited can take the link, and nobody else."""
+    from apps.audit.models import AuditLog
+    from apps.tenancy.models import Membership
+    settings.QASSA = {**settings.QASSA, "EMAIL_CONFIGURED": True}
+    t, _, b = company_a
+    boss = client_for(owner(t), t)
+
+    def invite(email, **more):
+        return boss.post("/api/v1/users", {"email": email, "full_name": "x", "role": "cashier", "branch_ids": [b["HAW"].id], **more}, format="json").json()
+    m = invite("late@k.test")
+    assert "link" not in m["delivery"]
+    r = boss.post(f"/api/v1/users/{m['id']}/invite-link").json()["delivery"]
+    assert r["channel"] == "link" and r["link"] in r["text"]
+    log = AuditLog.objects.filter(action="users.invite_link").get()
+    assert "set-password" not in str(log.data)
+    ops = client_for(add_member(t, "ops@k.test", "operations_manager"), t)
+    second = invite("owner2@k.test", role="owner", all_branches=True, branch_ids=[])
+    assert ops.post(f"/api/v1/users/{second['id']}/invite-link").json()["error"]["code"] == "owner_only"
+    cashier = client_for(add_member(t, "c1@k.test", "cashier", branch=b["HAW"]), t)
+    assert cashier.post(f"/api/v1/users/{m['id']}/invite-link").status_code == 403
+    t2 = company_b[0]
+    assert client_for(owner(t2), t2).post(f"/api/v1/users/{m['id']}/invite-link").status_code == 404
+    # the same person invited by two companies: neither may take a link that opens the other
+    other = client_for(owner(t2), t2).post("/api/v1/users", {"email": "late@k.test", "full_name": "x", "role": "cashier", "all_branches": True}, format="json")
+    assert other.status_code == 201, other.content
+    assert boss.post(f"/api/v1/users/{m['id']}/invite-link").json()["error"]["code"] == "invite_link_not_available"
+    stopped = invite("gone@k.test")
+    Membership.objects.filter(id=stopped["id"]).update(is_active=False)
+    assert boss.post(f"/api/v1/users/{stopped['id']}/invite-link").json()["error"]["code"] == "invite_link_not_available"
+    uid, token = params(boss.post(f"/api/v1/users/{invite('ok@k.test')['id']}/invite-link").json()["delivery"]["link"])
+    assert APIClient().post("/api/v1/auth/password/set", {"uid": uid, "token": token, "password": "Sara-Kids-2026!"}, format="json").status_code == 204
+    done = Membership.objects.get(user__email="ok@k.test")
+    assert boss.post(f"/api/v1/users/{done.id}/invite-link").json()["error"]["code"] == "already_active"

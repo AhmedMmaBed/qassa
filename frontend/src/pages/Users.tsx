@@ -12,7 +12,7 @@ import { useWarehouses } from '../stock/common'
 import { useOrg } from './Org'
 
 type Form = { id?: number; email: string; full_name: string; phone: string; role: string; all_branches: boolean; branch_ids: number[]; discount_limit_percent: string; places: number[]; is_active: boolean; how?: 'link' | 'password'; password?: string; permissions?: string[] }
-type Delivery = { channel: 'email' | 'whatsapp' | 'manual' | 'existing_account' | 'password_set'; to?: string; link?: string; text?: string; phone?: string }
+type Delivery = { member?: number; channel: 'email' | 'whatsapp' | 'manual' | 'link' | 'existing_account' | 'password_set'; to?: string; link?: string; text?: string; phone?: string }
 
 export default function Users() {
   const { t, i18n } = useTranslation()
@@ -25,9 +25,11 @@ export default function Users() {
   const [delivery, setDelivery] = useState<Delivery | null>(null)
   const { save, busy, error, reset } = useSave<Member & { delivery?: Delivery }>([['users']], (r) => {
     setForm(null)
-    if (r.delivery) setDelivery(r.delivery); else toast(t('common.saved'))
+    if (r.delivery) setDelivery({ ...r.delivery, member: r.id }); else toast(t('common.saved'))
   })
-  const resend = useSave<{ delivery: Delivery }>([['users']], (r) => setDelivery(r.delivery))
+  const [asked, setAsked] = useState<number>()
+  const resend = useSave<{ delivery: Delivery }>([['users']], (r) => setDelivery({ ...r.delivery, member: asked }))
+  const link = useSave<{ delivery: Delivery }>([], (r) => setDelivery(r.delivery))
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => api<RolesData>('/roles') })
   const [tab, setTab] = useState<'users' | 'roles'>('users')
   const roleOf = (key: string) => roles.data?.roles.find((r) => r.key === key)
@@ -53,7 +55,7 @@ export default function Users() {
           <td className="small">{m.all_branches ? t('svc.allBranches') : m.branch_ids.map(branchName).join('، ')}</td>
           <td>{!m.is_active ? <span className="pill mute">{t('common.inactive')}</span> : m.has_password ? <span className="pill good">{t('common.active')}</span> : <span className="pill warn">{t('usr.invited')}</span>}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>
-            {!m.has_password && <button className="btn sm" disabled={resend.busy} onClick={() => resend.save({ path: `/users/${m.id}/resend` })}>{t('usr.resend')}</button>}
+            {!m.has_password && <button className="btn sm" disabled={resend.busy} onClick={() => { setAsked(m.id); link.reset(); resend.save({ path: `/users/${m.id}/resend` }) }}>{t('usr.resend')}</button>}
             {m.user_id !== me?.id && <button className="btn sm" onClick={() => { reset(); setForm({ ...m }) }}>{t('common.edit')}</button>}</td></tr>)}</tbody></table></div>}
 
       <Dialog open={!!form} title={form?.id ? t('common.edit') : t('usr.invite')} onClose={() => setForm(null)} onSubmit={submit} busy={busy}>
@@ -95,10 +97,15 @@ export default function Users() {
         {delivery && <>
           {delivery.channel === 'email' && <div className="notice good">{t('usr.byEmail')}</div>}
           {delivery.channel === 'whatsapp' && <div className="notice good">{t('usr.byWhatsapp', { to: delivery.to })}</div>}
+          {(delivery.channel === 'whatsapp' || delivery.channel === 'email') && delivery.member && <>
+            <div className="small muted">{t('usr.notArrived')}</div>
+            <div className="row"><button className="btn" disabled={link.busy} onClick={() => link.save({ path: `/users/${delivery.member}/invite-link` })}><Icon name="copy" />{t('usr.showLink')}</button></div>
+            <ErrorText error={link.error} />
+          </>}
           {delivery.channel === 'existing_account' && <div className="notice info">{t('usr.existing')}</div>}
           {delivery.channel === 'password_set' && <div className="notice good">{t('usr.passwordSet')}</div>}
-          {delivery.channel === 'manual' && <>
-            <div className="notice">{t('usr.manual')}</div>
+          {(delivery.channel === 'manual' || delivery.channel === 'link') && <>
+            <div className="notice">{t(delivery.channel === 'link' ? 'usr.linkOnce' : 'usr.manual')}</div>
             <code className="code" style={{ wordBreak: 'break-all', letterSpacing: 0 }}>{delivery.link}</code>
             <div className="row" style={{ gap: 8 }}>
               <a className="btn primary" style={{ background: '#25D366', borderColor: '#25D366' }} target="_blank" rel="noreferrer"

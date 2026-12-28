@@ -40,7 +40,7 @@ void main() {
     testWidgets('screens at $name', (tester) async {
       HttpOverrides.global = null;
       SharedPreferences.setMockInitialValues({});
-      PackageInfo.setMockInitialValues(appName: 'Qassa POS', packageName: 'x', version: env['SHOTS_VERSION'] ?? '1.0.0', buildNumber: '1', buildSignature: '');
+      PackageInfo.setMockInitialValues(appName: 'KUW1 POS', packageName: 'x', version: env['SHOTS_VERSION'] ?? '1.0.0', buildNumber: '1', buildSignature: '');
       l10n.lang.value = env['SHOTS_LANG'] ?? 'ar';
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
