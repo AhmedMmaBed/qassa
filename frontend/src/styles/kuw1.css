@@ -1,0 +1,62 @@
+/* KUW1's look for shops: the website's colours (frontend/site/site.css) on the app's own tokens. Everything hangs on
+   data-biz="retail", which only a shop's pages and KUW1's own set, so salons keep the colours they chose. Green, amber and red still mean good, look and bad. */
+:root[data-biz="retail"]{--bg:#F3F7FC;--surface-2:#EDF3FB;--ink:#0C2040;--ink-2:#22395C;--muted:#51657E;--line:#DAE4F1;--line-strong:#C3D2E5;
+  --brand:#1364E8;--brand-700:#0F55C7;--brand-900:#0A2E6E;--brand-soft:#E6EFFE;--sun:#FFD760;
+  --night:#071426;--accent:#6AA6FF;--shadow-sm:0 8px 22px rgba(12,32,64,.05);--shadow-md:0 18px 46px rgba(12,32,64,.12)}
+@media (prefers-color-scheme:dark){:root[data-biz="retail"]:not([data-theme="light"]){--bg:#081527;--surface:#0F2039;--surface-2:#162B4A;--ink:#EEF4FC;--ink-2:#D3DFEF;--muted:#9DB0C9;--line:#20385A;--line-strong:#2F4C75;--brand-700:#8CBBFF;--danger:#F58A95;--brand-soft:#17335F;--shadow-sm:none;--shadow-md:0 18px 46px rgba(0,0,0,.45)}}
+:root[data-biz="retail"][data-theme="dark"]{--bg:#081527;--surface:#0F2039;--surface-2:#162B4A;--ink:#EEF4FC;--ink-2:#D3DFEF;--muted:#9DB0C9;--line:#20385A;--line-strong:#2F4C75;--brand-700:#8CBBFF;--danger:#F58A95;--brand-soft:#17335F;--shadow-sm:none;--shadow-md:0 18px 46px rgba(0,0,0,.45)}
+
+/* one colour for what to press; its words are white in both modes */
+[data-biz="retail"] :is(.btn.primary,.btn.brand){background:var(--brand);border-color:var(--brand);color:#fff}
+[data-biz="retail"] :is(.btn.primary,.btn.brand):hover:not(:disabled){background:#0F55C7;border-color:#0F55C7}
+[data-biz="retail"] body.tablet .tsum .go{color:#fff}
+
+/* the bar over every page is the website's night; the till is the light in it */
+.mods .mbar{background:var(--night);border-color:var(--night);color:#F5F9FF}
+.mods .mbar>.btn,.mods .mbar .mbranch .input{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#F5F9FF}
+.mods .mbar>.btn:hover{background:rgba(255,255,255,.16)}
+.mods .mbar .mbranch option{background:#fff;color:#0C2040}
+.mods .mbar>.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--night)}
+.mods .mbar>.btn.primary:hover{background:#fff;border-color:#fff}
+.mods .mbar .mme>summary .av{background:rgba(255,255,255,.14);color:#fff}
+.mods .mbar :focus-visible{box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--accent)}
+.mods .mpop{color:var(--ink)}.mods .mpop :focus-visible{box-shadow:var(--focus)}
+
+/* the first page: the falcon on its lit stage, with the search */
+.mhero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,620px) 1fr;column-gap:24px;align-items:end;border-radius:var(--r-lg);padding:0 36px;background:radial-gradient(circle at var(--lit) 62%,#1B5FC4 0,#0C2F6B 24%,var(--night) 56%);color:#F5F9FF;--lit:14%}
+[dir="ltr"] .mhero{--lit:86%}
+.mhero .say{display:grid;gap:4px;padding:34px 0 14px}
+.mhero h2{font-size:26px;letter-spacing:-.02em}.mhero p{margin:0;color:#C3D4E8}
+.mhero .find{position:relative;margin-bottom:34px}.mhero .find .icon{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:#51657E;pointer-events:none}
+.mhero .input{min-height:50px;padding-inline-start:44px;background:#fff;color:#0C2040;border-color:#fff}.mhero .input::placeholder{color:#51657E;opacity:1}
+.mhero .input:focus-visible{box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--accent)}
+.mhero img{grid-column:2;grid-row:1/3;justify-self:end;display:block;height:196px;width:auto;margin-top:14px;margin-bottom:-10px}
+@media (max-width:820px){.mhero{grid-template-columns:minmax(0,1fr) auto;padding:0 16px;column-gap:8px;--lit:12%}[dir="ltr"] .mhero{--lit:88%}.mhero .say{padding:18px 0}.mhero h2{font-size:19px}.mhero img{grid-row:1;height:112px}.mhero .find{grid-column:1/-1;margin:0 0 16px}}
+@media print{.mhero{display:none}}
+
+/* the platform's console: the menu at the side is the website's night */
+.nav.plat,.topbar.plat{background:var(--night);border-color:var(--night);color:#F5F9FF}
+.nav.plat button{color:#C9D7EA}.nav.plat button.on{background:rgba(106,166,255,.18);color:#fff}.nav.plat button.on .icon{color:var(--accent)}
+.nav.plat .grp,.nav.plat .me .muted,.plogo span{color:#9DB0C9}
+.plogo{padding:0 8px 14px;display:grid;gap:4px;justify-items:start;font-size:12px}.plogo .kuw1 img{height:26px}
+.topbar.plat .plogo{padding:0}
+.topbar.plat .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#F5F9FF}
+.nav.plat :focus-visible,.topbar.plat :focus-visible{box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--accent)}
+
+/* signing in: the same stage beside the form */
+.auth .side{color:#F5F9FF;padding-bottom:28px;background:radial-gradient(circle at 50% 78%,#1B5FC4 0,#0C2F6B 30%,var(--night) 66%)}
+.auth .side::after{content:none}
+.auth .side .kuw1 img{height:36px}.auth .side h2{margin:32px 0 16px}.auth .side li .icon{color:var(--accent)}
+.auth .side .falcon{align-self:center;height:clamp(150px,100vh - 470px,420px);width:auto;margin:20px 0 14px}.auth .side .cap{color:#B4C6DD}
+.login.stage{align-content:center;gap:20px;background:radial-gradient(circle at 50% 40%,#1B5FC4 0,#0C2F6B 34%,var(--night) 72%)}.login.stage>.kuw1 img{height:34px}
+.login.pub{gap:0}.login.pub>.falcon{height:min(26vh,190px);width:auto;margin-bottom:-12px}.login.pub .card{position:relative}.login.pub a:not(.btn){color:var(--brand-700)}   /* what a shop's customer opens from a link */
+@media (max-width:820px){.auth{grid-template-rows:auto 1fr}.auth .side{flex-direction:row;align-items:flex-end;padding:0 20px;--x:14%;background:radial-gradient(circle at var(--x) 70%,#1B5FC4 0,#0C2F6B 26%,var(--night) 60%)}[dir="ltr"] .auth .side{--x:86%}.auth .side>div:first-child{align-self:center}.auth .side .cap{display:none}.auth .side .falcon{height:116px;margin:14px 0 0}.auth .form{place-items:start center}}
+
+/* the customer's screen beside the till: the stage to greet and to thank, the bill on the page's own colours with the total on night */
+.cdisp header{background:var(--night);color:#F5F9FF;border-color:rgba(255,255,255,.1)}.cdisp header span{color:#B4C6DD}
+.cdisp header .btn{color:#F5F9FF;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.cdisp .hello{color:#F5F9FF;background:radial-gradient(circle at 50% 36%,#1B5FC4 0,#0C2F6B 32%,var(--night) 70%)}.cdisp .hello p{color:#D5E2F4}.cdisp .hello .money{color:#fff}
+.cdisp.cart{gap:0}.cdisp main>*{margin:0}.cdisp .hello .falcon{height:min(40vh,440px);width:auto}
+@media (orientation:landscape){.cdisp .hello{display:grid;grid-template-columns:auto auto;place-content:center;align-items:center;column-gap:5vw;text-align:start}.cdisp .hello>*{grid-column:2}.cdisp .hello .falcon{grid-column:1;grid-row:1/span 3;height:min(62vh,480px)}.cdisp .hello .falcon:nth-last-child(3){grid-row:1/span 2}.cdisp .hello .falcon:nth-last-child(3)+h1{align-self:end}.cdisp .hello .falcon:nth-last-child(3)~p{align-self:start}}
+.cdisp aside{background:linear-gradient(180deg,var(--night),#0C2F6B);color:#F5F9FF;border-color:rgba(255,255,255,.1)}
+.cdisp .o{color:#D5E2F4}.cdisp .o .icon{color:var(--accent)}.cdisp .t{border-color:rgba(255,255,255,.3)}.cdisp .t b{color:#fff;white-space:nowrap}@media (orientation:landscape) and (min-width:761px){.cdisp .t b{font-size:clamp(30px,4.1vw,68px)}}

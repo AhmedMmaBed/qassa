@@ -34,7 +34,7 @@ def _get(token):
 def _payload(fb):
     from apps.notifications.auto import settings_for
     happy = fb.rating is not None and fb.rating >= 4
-    return {"salon": fb.tenant.name, "branch_ar": fb.branch.name_ar, "branch_en": fb.branch.name_en, "rating": fb.rating,
+    return {"salon": fb.tenant.name, "retail": fb.tenant.default_business_type == "retail", "branch_ar": fb.branch.name_ar, "branch_en": fb.branch.name_en, "rating": fb.rating,
             "review_url": settings_for(fb.tenant_id).google_review_url if happy else ""}
 
 

@@ -5,18 +5,21 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { KeepBranch, useBranch } from './branch'
 import { Icon } from './components/ui'
-import { Entrance, Kuw1Logo, poseOf } from './falcon'
+import { Entrance, Falcon, Kuw1Logo, poseOf } from './falcon'
 import { closest, type Module, type Page } from './moduleList'
 import { Section } from './reporting/Section'
 import { close, load, save, visit, type Loc, type Tab } from './tabs'
 
-function ModuleHome({ modules, open, enter }: { modules: Module[]; open: (p: Page) => void; enter: (m: Module) => void }) {
+function ModuleHome({ title, modules, open, enter }: { title: string; modules: Module[]; open: (p: Page) => void; enter: (m: Module) => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const f = q.trim().toLowerCase()
   const found = f ? modules.flatMap((m) => m.pages.filter((p) => p.label.toLowerCase().includes(f) || t(`mod.${m.id}`).toLowerCase().includes(f)).map((p) => ({ m, p }))) : []
   return <section className="mhome" aria-label={t('mod.all')}>
-    <input className="input" type="search" placeholder={t('mod.find')} aria-label={t('mod.find')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) open(found[0].p) }} />
+    <div className="mhero">
+      <div className="say"><h2>{t('mod.hello')}</h2><p>{title}</p></div><Falcon />
+      <div className="find"><Icon name="search" /><input className="input" type="search" placeholder={t('mod.find')} aria-label={t('mod.find')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) open(found[0].p) }} /></div>
+    </div>
     {f ? <div className="mfound">{found.map(({ m, p }) => <button key={p.path} onClick={() => open(p)}><Icon name={p.icon} /><b>{p.label}</b><span className="small muted">{t(`mod.${m.id}`)}</span></button>)}{!found.length && <p className="muted">{t('mod.none')}</p>}</div>
       : <div className="mgrid">{modules.map((m) => <button key={m.id} onClick={() => enter(m)}><span className="mic"><Icon name={m.icon} /></span><b>{t(`mod.${m.id}`)}</b>
         <span className="cap muted">{m.pages.slice(0, 2).map((p) => p.label).join(t('mod.comma'))}</span></button>)}</div>}
@@ -72,7 +75,7 @@ export function ModuleShell({ modules, till, title, home, branch, me, banners, t
   const shownTabs = tabs.list.flatMap((x) => { const p = all.find((y) => y.path === x.path); return p ? [{ x, p }] : [] })
   const main = <main>
     {blocked}
-    {!blocked && !cur && <>{(loc.pathname === '/home' || loc.pathname === '/company') && <ModuleHome modules={modules} open={open} enter={(m) => nav(`/section/${m.id}`)} />}
+    {!blocked && !cur && <>{(loc.pathname === '/home' || loc.pathname === '/company') && <ModuleHome title={title} modules={modules} open={open} enter={(m) => nav(`/section/${m.id}`)} />}
       {summary ? <Section key={summary.id} module={summary} pages={all} open={open} /> : pages()}</>}
     {/* the till is not kept: it saves its own cart, and it must not listen to the barcode reader from behind */}
     {tabs.list.filter((x) => x.visits > 0 && (x.path !== '/pos' || cur === '/pos')).map((x) => <Activity key={`${x.path} ${x.gen}`} mode={x.path === cur ? 'visible' : 'hidden'}>

@@ -5,11 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { api, type LoginResult, type Me } from '../api/client'
 import { useAuth } from '../auth'
 import { ErrorText, LangToggle } from '../components/ErrorText'
-import { Icon, Logo } from '../components/ui'
+import { Icon, useBizTheme } from '../components/ui'
+import { Falcon, Kuw1Logo } from '../falcon'
 
 export default function Login() {
   const { t } = useTranslation()
   const { setMe } = useAuth()
+  useBizTheme('retail')      // KUW1's own colours; a salon's page puts its own back after signing in
   const [step, setStep] = useState<'password' | 'setup' | 'verify'>('password')
   const [email, setEmail] = useState('')
   const [forgotSent, setForgotSent] = useState(false)
@@ -61,7 +63,7 @@ export default function Login() {
     <div className="auth">
       <div className="side">
         <div>
-          <Logo biz="kids" title={t('app.name')} sub={t('app.tagline')} />
+          <Kuw1Logo />
           <h2>{t('auth.hero')}</h2>
           <ul>
             <li><Icon name="cart" />{t('auth.f1')}</li>
@@ -70,7 +72,8 @@ export default function Login() {
             <li><Icon name="chart" />{t('auth.f4')}</li>
           </ul>
         </div>
-        <div className="cap" style={{ color: 'rgba(255,255,255,.55)', position: 'relative' }}>© 2026 {t('app.name')}</div>
+        <Falcon pose="till" />
+        <div className="cap">© 2026 {t('app.name')}</div>
       </div>
       <div className="form">
         {step === 'password' ? (

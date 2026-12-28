@@ -3,11 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { ErrorText, LangToggle } from '../components/ErrorText'
-import { Logo } from '../components/ui'
+import { useBizTheme } from '../components/ui'
+import { Kuw1Logo } from '../falcon'
 
 /** Invitation acceptance / password reset, opened from the link (uid + token). */
 export default function SetPassword() {
   const { t } = useTranslation()
+  useBizTheme('retail')
   const p = new URLSearchParams(window.location.search)
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
@@ -22,8 +24,8 @@ export default function SetPassword() {
     catch (x) { setErr(x) } finally { setBusy(false) }
   }
   return (
-    <div className="login"><div className="card">
-      <div className="row sb"><Logo biz="kids" title={t('app.name')} sub={t('app.tagline')} /><LangToggle className="btn sm" /></div>
+    <div className="login stage"><Kuw1Logo /><div className="card">
+      <div style={{ alignSelf: 'flex-end' }}><LangToggle className="btn sm" /></div>
       {done ? <>
         <h1>{t('pw.doneTitle')}</h1><div className="small muted">{t('pw.doneSub')}</div>
         <a className="btn primary lg" href={link('/login')}>{t('auth.submit')}</a>

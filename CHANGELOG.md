@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — shops: the dashboard wears KUW1's look
+- The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
+- Signing in, choosing a password and choosing a company have the same look for everyone; a salon's own colours come back once it is open.
+- The customer's screen beside the shops' till has it too, with the falcon to greet and to thank.
+- The platform's console has the look too: KUW1's logo on a night menu, blue instead of green, and a menu that can be read in dark mode.
+- A shop's customers see it when they pay, rate or open their reward card, with "shop" in the texts and no scissors on the stamps. A salon's customers see what they saw.
 ### Changed — pricing page
 - The highlighted plan is marked "Recommended" instead of "Most popular".
 
