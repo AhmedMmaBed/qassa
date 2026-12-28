@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — requests from the site
+- The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.
+- A request that our own form could not have sent is kept as "suspected spam" and messages nobody. After ten requests in an hour one message says that there are more.
+
 ### Added — the falcon site
 - Every page opens on the lit stage with its own falcon and closes with one; product and industry pages are lists of falcons; icons and sharing pictures use the new wordmark.
 - A home page after the owner's design: a scroll tour in four chapters with the falcon, and one falcon for each trade. No animation library; without JavaScript or with reduced motion the chapters are plain sections.
