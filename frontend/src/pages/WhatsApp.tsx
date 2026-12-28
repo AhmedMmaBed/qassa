@@ -70,9 +70,9 @@ function ReceiptWording({ d, save, busy }: { d: Auto; save: (p: Partial<Auto>) =
   const [text, setText] = useState<Record<string, string>>({ ar: d.receipt_template_ar || d.receipt_default_ar, en: d.receipt_template_en || d.receipt_default_en })
   const cur = text[lang]
   const sample: Record<string, string> = lang === 'ar'
-    ? { salon: 'صالون قصّة', branch: 'حولي', customer: 'نورة', number: 'INV-2026-000123', date: '2026-12-15 18:30', total: '17.500', paid: 'كي-نت',
+    ? { salon: 'صالون KUW1', branch: 'حولي', customer: 'نورة', number: 'INV-2026-000123', date: '2026-12-15 18:30', total: '17.500', paid: 'كي-نت',
         services: '• قص شعر (سارة) — 7.500\n• صبغة (ريم) — 10.000', points: 'رصيد نقاطك: 40' }
-    : { salon: 'Qassa Salon', branch: 'Hawally', customer: 'Noura', number: 'INV-2026-000123', date: '2026-12-15 18:30', total: '17.500', paid: 'KNET',
+    : { salon: 'KUW1 Salon', branch: 'Hawally', customer: 'Noura', number: 'INV-2026-000123', date: '2026-12-15 18:30', total: '17.500', paid: 'KNET',
         services: '• Haircut (Sara) — 7.500\n• Colour (Reem) — 10.000', points: 'Your points: 40' }
   const preview = cur.replace(/\{(\w+)\}/g, (m, k: string) => sample[k] ?? m)
   const insert = (f: string) => setText({ ...text, [lang]: `${cur}{${f}}` })

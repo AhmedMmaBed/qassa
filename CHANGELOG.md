@@ -6,6 +6,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ## [Unreleased]
 ### Changed — shops: the dashboard wears KUW1's look
 - The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
+### Changed — the name is KUW1
+- The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
+
 ### Changed — requests from the site
 - The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.
 - A request that our own form could not have sent is kept as "suspected spam" and messages nobody. After ten requests in an hour one message says that there are more.
