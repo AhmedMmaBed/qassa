@@ -49,6 +49,9 @@ class CommissionEntry(TenantScopedModel):
     rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     amount = models.DecimalField(max_digits=18, decimal_places=3)  # + accrual, − reversal/payout
     reference = models.CharField(max_length=60, blank=True)
+    # a payout only: where the money came from (blank on payouts recorded before this was asked: the bank)
+    method = models.CharField(max_length=8, blank=True, default="", db_default="")
+    cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="commission_payouts")
     created_at = models.DateTimeField(auto_now_add=True)
 
 

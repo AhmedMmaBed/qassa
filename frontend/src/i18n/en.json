@@ -783,7 +783,9 @@
     "rate": "Commission",
     "monthCount": "Services this month",
     "monthSales": "Month sales",
-    "due": "Commission due"
+    "monthCom": "Commission this month",
+    "due": "Commission not paid out",
+    "dueHelp": "This month: what the employee earned this month. Not paid out: everything earned since the beginning in all branches, less payouts recorded on the Commissions page."
   },
   "cust": {
     "sub": "Guardians and customers, and who receives the service (children or the customer)",
@@ -1162,6 +1164,7 @@
       "received": "Cash received",
       "refunded": "Cash refunds",
       "tips": "Tips paid out",
+      "commissions": "Commissions paid out",
       "suppliers": "Paid to suppliers",
       "expenses": "Expenses",
       "moved_in": "Moved in",
@@ -1403,10 +1406,10 @@
     "sub": "Staff commissions accrued and paid",
     "rule": "Commission is a % of net service value and reverses on returns.",
     "rate": "Rate",
-    "balance": "Balance",
+    "balance": "Not paid out",
     "pay": "Pay out",
     "on": "on {{v}}",
-    "payHelp": "Paid by bank transfer; a journal entry is proposed.",
+    "payHelp": "This month {{month}}; not paid out in all {{balance}}. Record the amount you actually handed over.",
     "k": {
       "accrual": "Accrual",
       "reversal": "Reversal",

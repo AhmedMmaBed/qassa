@@ -2659,7 +2659,14 @@ paths:
   /api/v1/commissions:
     get:
       operationId: v1_commissions_retrieve
-      description: Commission balance per staff member and recent entries.
+      description: |-
+        Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
+        beginning (all branches together), and recent entries.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -4875,6 +4882,51 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/manager-cards:
+    get:
+      operationId: v1_manager_cards_list
+      description: Every manager has a card, ready to print. The number itself is
+        not in the list.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagerCard'
+          description: ''
+  /api/v1/manager-cards/{id}/{action}:
+    post:
+      operationId: manager_card_action
+      description: '`print` gives the number, `renew` ends the old card and gives
+        a new number, `stop` and `start`.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerCard'
           description: ''
   /api/v1/org:
     get:
@@ -13146,8 +13198,6 @@ components:
           default: sale
       required:
       - cart
-      - membership_id
-      - pin
     ApproveInKindEnum:
       enum:
       - sale
@@ -14367,7 +14417,11 @@ components:
         issued_at:
           type: string
           format: date-time
+        approved_by_name:
+          type: string
+          readOnly: true
       required:
+      - approved_by_name
       - id
       - issued_at
       - number
@@ -16317,6 +16371,49 @@ components:
       required:
       - email
       - password
+    ManagerCard:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role_ar:
+          type: string
+        role_en:
+          type: string
+        branches_ar:
+          type: array
+          items:
+            type: string
+        branches_en:
+          type: array
+          items:
+            type: string
+        version:
+          type: integer
+        stopped:
+          type: boolean
+        has_pin:
+          type: boolean
+        two_step:
+          type: boolean
+        locked:
+          type: boolean
+        code:
+          type: string
+      required:
+      - branches_ar
+      - branches_en
+      - has_pin
+      - id
+      - locked
+      - name
+      - role_ar
+      - role_en
+      - stopped
+      - two_step
+      - version
     ManualAdjustIn:
       type: object
       properties:
@@ -16560,6 +16657,16 @@ components:
       - receipt_default_ar
       - receipt_default_en
       - receipt_fields
+    Method3ebEnum:
+      enum:
+      - cash
+      - bank
+      - payroll
+      type: string
+      description: |-
+        * `cash` - cash
+        * `bank` - bank
+        * `payroll` - payroll
     MethodSettleIn:
       type: object
       properties:
@@ -18427,6 +18534,14 @@ components:
           type: boolean
         till_together:
           type: boolean
+        till_card:
+          type: boolean
+        till_card_pin:
+          type: boolean
+        till_card_void:
+          type: boolean
+        till_card_close:
+          type: boolean
         transfer_limit:
           type: string
           format: decimal
@@ -18834,13 +18949,17 @@ components:
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
+          default: ''
           maxLength: 60
         branch_id:
           type: integer
+        method:
+          allOf:
+          - $ref: '#/components/schemas/Method3ebEnum'
+          default: bank
       required:
       - amount
       - branch_id
-      - reference
     PeriodActionIn:
       type: object
       properties:
@@ -20482,6 +20601,14 @@ components:
           type: boolean
         till_together:
           type: boolean
+        till_card:
+          type: boolean
+        till_card_pin:
+          type: boolean
+        till_card_void:
+          type: boolean
+        till_card_close:
+          type: boolean
         transfer_limit:
           type: string
           format: decimal
@@ -21714,7 +21841,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         method:
-          $ref: '#/components/schemas/TipPayoutInMethodEnum'
+          $ref: '#/components/schemas/Method3ebEnum'
         reference:
           type: string
           default: ''
@@ -21723,16 +21850,6 @@ components:
       - amount
       - branch_id
       - method
-    TipPayoutInMethodEnum:
-      enum:
-      - cash
-      - bank
-      - payroll
-      type: string
-      description: |-
-        * `cash` - cash
-        * `bank` - bank
-        * `payroll` - payroll
     ToneEnum:
       enum:
       - friendly
