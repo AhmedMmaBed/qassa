@@ -10892,6 +10892,202 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/social:
+    get:
+      operationId: v1_social_retrieve
+      description: Everything the page shows, in one call to keep the service's single
+        place short.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/social/accounts:
+    post:
+      operationId: v1_social_accounts_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConnectIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConnectIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/social/accounts/{ref}:
+    delete:
+      operationId: v1_social_accounts_destroy
+      parameters:
+      - in: path
+        name: ref
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/social/accounts/confirm:
+    post:
+      operationId: v1_social_accounts_confirm_create
+      description: |-
+        A link to connect an account may be opened by someone else, whose account would land here. So the new account works only after
+        the browser that approved it comes back with its number and our one-time value, in the same session and company that asked.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/social/media:
+    post:
+      operationId: v1_social_media_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/social/posts:
+    post:
+      operationId: v1_social_posts_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PostIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PostIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/social/posts/{ref}:
+    delete:
+      operationId: v1_social_posts_destroy
+      parameters:
+      - in: path
+        name: ref
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/social/start:
+    post:
+      operationId: v1_social_start_create
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/social/write:
+    post:
+      operationId: v1_social_write_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WriteIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WriteIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff:
     get:
       operationId: v1_staff_list
@@ -13944,6 +14140,28 @@ components:
       required:
       - component
       - qty
+    ConfirmIn:
+      type: object
+      properties:
+        account_id:
+          type: string
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+        once:
+          type: string
+          maxLength: 64
+      required:
+      - account_id
+      - once
+    ConnectIn:
+      type: object
+      properties:
+        platform:
+          type: string
+          maxLength: 30
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - platform
     ContactMethodEnum:
       enum:
       - phone
@@ -14356,7 +14574,7 @@ components:
         auto:
           type: boolean
         language:
-          $ref: '#/components/schemas/LanguageEnum'
+          $ref: '#/components/schemas/DeviceSettingsInLanguageEnum'
         dpi:
           $ref: '#/components/schemas/DpiEnum'
         width_mm:
@@ -14380,6 +14598,14 @@ components:
         printer:
           type: string
           maxLength: 60
+    DeviceSettingsInLanguageEnum:
+      enum:
+      - zpl
+      - tspl
+      type: string
+      description: |-
+        * `zpl` - zpl
+        * `tspl` - tspl
     Display:
       type: object
       properties:
@@ -15762,14 +15988,6 @@ components:
       description: |-
         * `ar` - ar
         * `en` - en
-    LanguageEnum:
-      enum:
-      - zpl
-      - tspl
-      type: string
-      description: |-
-        * `zpl` - zpl
-        * `tspl` - tspl
     LeadIn:
       type: object
       properties:
@@ -18852,6 +19070,32 @@ components:
         * `fashion` - Fashion
         * `electronics` - Electronics
         * `wholesale` - Wholesale
+    PostIn:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 5000
+        account_ids:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+          maxItems: 20
+          minItems: 1
+        media_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 10
+        at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - account_ids
+      - text
     PostingRoleIn:
       type: object
       properties:
@@ -21489,6 +21733,16 @@ components:
         * `cash` - cash
         * `bank` - bank
         * `payroll` - payroll
+    ToneEnum:
+      enum:
+      - friendly
+      - formal
+      - short
+      type: string
+      description: |-
+        * `friendly` - friendly
+        * `formal` - formal
+        * `short` - short
     TransferIn:
       type: object
       properties:
@@ -21887,6 +22141,22 @@ components:
       - product_id
       - reason
       - unit_value
+    WriteIn:
+      type: object
+      properties:
+        idea:
+          type: string
+          maxLength: 1000
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LangEnum'
+          default: ar
+        tone:
+          allOf:
+          - $ref: '#/components/schemas/ToneEnum'
+          default: friendly
+      required:
+      - idea
     XbrlMappingIn:
       type: object
       properties:

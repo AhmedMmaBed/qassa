@@ -46,6 +46,7 @@ FEATURES = [
     ("promotions", "العروض المتقدمة", "Advanced promotions", "marketing", ["product_catalogue"], ""),
     ("gift_cards", "كروت الهدايا", "Gift cards", "marketing", [], ""),
     ("store_credit", "رصيد العميل", "Store credit", "marketing", [], ""),
+    ("social_marketing", "التسويق على السوشيال ميديا", "Social media marketing", "marketing", [], ""),
     ("hardware", "الطابعات والأجهزة", "Hardware", "devices", [], ""),
     ("pda", "أجهزة PDA", "PDA access", "devices", ["barcode"], ""),
     ("management_app", "تطبيق الإدارة", "Management app", "devices", [], ""),
