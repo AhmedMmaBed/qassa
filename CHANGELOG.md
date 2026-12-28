@@ -6,6 +6,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ## [Unreleased]
 ### Changed — inviting someone who already has an account
 - They join after accepting from the link themselves, with a new password, instead of being added at once. The Users page shows who has not accepted yet, and can send the link again or stop it. The same holds for the owner of a new company. People already added stay as they are.
+### Changed — staff commissions
+- The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
+- A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.
+- Working inside one branch, the staff page lists that branch's people and what they did there.
 ### Fixed — invitations that WhatsApp does not deliver
 - The Users page says the invitation was handed to WhatsApp, not that it arrived, and can show the link to send by hand. Only for someone with no password yet who belongs to this company alone; each showing is in the audit log.
 ### Changed — shops: the dashboard wears KUW1's look
