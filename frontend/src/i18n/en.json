@@ -1666,7 +1666,31 @@
       "applepay": "Apple Pay / Google Pay"
     },
     "officerWa": "KlickPay accounts officer WhatsApp",
-    "officerHelp": "Receives the salons’ document links from the Online payments screen."
+    "officerHelp": "Receives the salons’ document links from the Online payments screen.",
+    "product": "Product",
+    "currentSystem": "Current system",
+    "contactBy": "Contact by",
+    "language": "Language",
+    "landing": "First page of the visit",
+    "cm": {
+      "phone": "Phone call",
+      "whatsapp": "WhatsApp",
+      "email": "Email"
+    },
+    "lang": {
+      "ar": "Arabic",
+      "en": "English"
+    },
+    "ind": {
+      "salon_men": "Men’s salon",
+      "salon_women": "Women’s salon",
+      "salon_kids": "Kids’ salon",
+      "retail": "Retail",
+      "supermarket": "Grocery or supermarket",
+      "restaurant": "Restaurant or café",
+      "wholesale": "Wholesale or distribution",
+      "other": "Other"
+    }
   },
   "pbk": {
     "title": "Finance department",

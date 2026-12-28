@@ -7,9 +7,9 @@ category: operations
 tags: ["offline POS", "salon POS", "internet outage", "POS Kuwait"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: offline-till-en.webp
-image_alt: "Qassa till during an internet outage, selling from the copy saved on the device, using sample data"
+image_alt: "KUW1 till during an internet outage, selling from the copy saved on the device, using sample data"
 cta: "Try selling offline for yourself"
 draft: false
 sources: []
@@ -29,7 +29,7 @@ The third suits most salons that also want to follow the business from outside.
 
 ## What keeps working, and what stops
 
-This table describes Qassa. Use it as a list of questions for any other system.
+This table describes KUW1. Use it as a list of questions for any other system.
 
 | Task | Offline |
 |---|---|
@@ -53,7 +53,7 @@ Ask any vendor these five questions:
 4. How would I know an invoice went missing?
 5. How many days can a device stay offline?
 
-In Qassa, invoices are sent automatically and each is recorded once, at the real time of sale. Every device numbers its receipts in sequence, so a missing number is shown to the manager. If a coupon expired or was used on another device, the amount the customer paid is kept and the invoice goes to review. Invoices older than 7 days are not accepted, so reconnect the same day where you can.
+In KUW1, invoices are sent automatically and each is recorded once, at the real time of sale. Every device numbers its receipts in sequence, so a missing number is shown to the manager. If a coupon expired or was used on another device, the amount the customer paid is kept and the invoice goes to review. Invoices older than 7 days are not accepted, so reconnect the same day where you can.
 
 ## A six-step test
 
@@ -87,7 +87,7 @@ Add a printed price list, a power bank and the support number. Enter the sales o
 
 ## FAQ
 
-### Does Qassa always need the internet?
+### Does KUW1 always need the internet?
 It does for reports, bookings and full operation. In an outage, selling continues on a device where you enabled the feature, as long as the shift is open.
 
 ### Can the customer get a receipt offline?

@@ -23,7 +23,7 @@ export type SubInvoice = { id: number; number: string; tenant: number; tenant_na
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
-  city: string; message: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected'; notes: string; created_at: string }
+  city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected'; notes: string; created_at: string }
 
 export const TST: Record<string, string> = { active: 'good', trial: 'info', past_due: 'warn', read_only: 'warn', suspended: 'bad' }
 const TK: Record<string, string> = { open: 'warn', pending: 'info', closed: 'good' }
@@ -185,6 +185,15 @@ function LeadSource({ lead }: { lead: Lead }) {
     <div className="cap muted"><bdi dir="ltr">{lead.source_page}</bdi></div></>
 }
 
+/** What they asked for, when they said it. */
+function LeadDetails({ lead: l }: { lead: Lead }) {
+  const { t } = useTranslation()
+  const rows = [['product', l.product && `KUW1 ${l.product[0].toUpperCase()}${l.product.slice(1)}`], ['currentSystem', l.current_system], ['contactBy', l.contact_method && t(`pc.cm.${l.contact_method}`)],
+    ['language', l.language && t(`pc.lang.${l.language}`)], ['landing', l.source_landing]].filter((r) => r[1])
+  if (!rows.length) return null
+  return <div className="cap">{rows.map(([k, v]) => <div key={k}><span className="muted">{t(`pc.${k}`)}:</span> <bdi>{v}</bdi></div>)}</div>
+}
+
 export function PlatformLeads() {
   const { t, i18n } = useTranslation()
   const toast = useToast()
@@ -201,7 +210,7 @@ export function PlatformLeads() {
         <tbody>{q.data?.map((l) => <tr key={l.id}>
           <td><b>{l.salon_name}</b>{l.city && <div className="cap muted">{l.city}</div>}</td>
           <td>{l.contact_name}<div className="cap muted" dir="ltr" style={{ textAlign: 'start' }}>+{l.phone}{l.email && ` · ${l.email}`}</div></td>
-          <td><span className="pill info">{t(`biz.${l.business_type}`)}</span></td><td><bdi>{l.branches}</bdi></td><td>{l.plan_code || '—'}</td>
+          <td><span className="pill info">{t(l.industry ? `pc.ind.${l.industry}` : `biz.${l.business_type}`)}</span></td><td><bdi>{l.branches}</bdi></td><td>{l.plan_code || '—'}</td>
           <td><LeadSource lead={l} /></td>
           <td className="small">{fmtDate(l.created_at, i18n.language)}</td>
           <td><span className={`pill ${l.status === 'new' ? 'warn' : l.status === 'converted' ? 'good' : l.status === 'rejected' ? 'mute' : 'info'}`}>{t(`pc.ls.${l.status}`)}</span></td>
@@ -213,6 +222,7 @@ export function PlatformLeads() {
         onSubmit={() => s.save({ path: `/platform/leads/${edit!.id}`, method: 'PATCH', body: { status: edit!.status, notes: edit!.notes } })}>
         {edit && <>
           {edit.message && <div className="notice">{edit.message}</div>}
+          <LeadDetails lead={edit} />
           <label className="field">{t('org.status')}<select className="input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Lead['status'] })}>
             {['new', 'contacted', 'converted', 'rejected'].map((x) => <option key={x} value={x}>{t(`pc.ls.${x}`)}</option>)}</select></label>
           <label className="field">{t('cust.notes')}<textarea className="input" rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>

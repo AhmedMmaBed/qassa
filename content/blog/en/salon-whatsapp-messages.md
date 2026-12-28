@@ -7,9 +7,9 @@ category: growth
 tags: ["salon WhatsApp messages", "appointment reminder", "booking confirmation", "salon marketing"]
 date: 2026-12-26
 updated: 2026-12-26
-author: "Qassa team"
+author: "KUW1 team"
 image: auto-messages-en.webp
-image_alt: "Qassa automatic message settings for confirmations, reminders and receipt wording, using sample data"
+image_alt: "KUW1 automatic message settings for confirmations, reminders and receipt wording, using sample data"
 cta: "Send confirmations and reminders from your salon's number"
 draft: false
 sources:
@@ -106,9 +106,9 @@ Record both answers in the customer's file. Do not buy number lists, and do not 
 - The same reminder three times.
 - Replies nobody answers.
 
-## How Qassa helps
+## How KUW1 helps
 
-Qassa can automatically send booking confirmations and changes, reminders, invoice summaries and review requests from the salon's number. "We miss you" and "next visit" messages go only to customers who accepted marketing. You choose what is switched on and write your own invoice message.
+KUW1 can automatically send booking confirmations and changes, reminders, invoice summaries and review requests from the salon's number. "We miss you" and "next visit" messages go only to customers who accepted marketing. You choose what is switched on and write your own invoice message.
 
 One thing you should know: the number is connected as a linked device, which is not WhatsApp's official business API, and WhatsApp may restrict a number. We recommend a dedicated salon number and messaging only people who agreed. A manual WhatsApp button is always available too.
 

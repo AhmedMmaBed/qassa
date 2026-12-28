@@ -6,7 +6,7 @@ import { build, CONTENT } from './build.mjs'
 import { imageSize } from './posts.mjs'
 
 let dir, content, out
-const base = { title: 'Fewer no-shows', description: 'How a salon can cut missed appointments with reminders and small deposits.', slug: 'no-shows', lang: 'en', category: 'bookings', tags: ['bookings'], date: '2026-12-01', updated: '2026-12-10', author: 'Qassa team', image: 'cover.png', image_alt: 'A calendar', cta: 'Try it', draft: false, sources: [{ title: 'Source', url: 'https://example.com/a?b=1&c=2' }] }
+const base = { title: 'Fewer no-shows', description: 'How a salon can cut missed appointments with reminders and small deposits.', slug: 'no-shows', lang: 'en', category: 'bookings', tags: ['bookings'], date: '2026-12-01', updated: '2026-12-10', author: 'KUW1 team', image: 'cover.png', image_alt: 'A calendar', cta: 'Try it', draft: false, sources: [{ title: 'Source', url: 'https://example.com/a?b=1&c=2' }] }
 const TEXT = 'Intro.\n\n## First & best\n\nText [out](https://example.com).\n\n### Detail\n\n## Second\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n'
 function post(over = {}, body = TEXT, drop = []) {
   const m = { ...base, ...over }
@@ -48,7 +48,7 @@ describe('article page', () => {
     run()
     const en = read('blog/en/no-shows/index.html'); const ar = read('blog/no-shows/index.html')
     expect(ar).toContain('<html lang="ar" dir="rtl">'); expect(en).toContain('<html lang="en" dir="ltr">')
-    expect(ar).toContain('<title>غياب أقل &quot;للعملاء&quot; | مدونة قصّة</title>')
+    expect(ar).toContain('<title>غياب أقل &quot;للعملاء&quot; | مدونة KUW1</title>')
     expect(en).toContain('<link rel="canonical" href="https://kuw1.com/blog/en/no-shows">')
     for (const html of [ar, en]) {
       expect(html).toContain('hreflang="ar" href="https://kuw1.com/blog/no-shows"')
@@ -63,7 +63,7 @@ describe('article page', () => {
     expect(crumbs).toMatchObject({ '@type': 'BreadcrumbList' }); expect(crumbs.itemListElement).toHaveLength(4)
     expect(en).toContain('<a href="#first-best">First &amp; best</a>'); expect(en).toContain('<h2 id="first-best">First &amp; best</h2>')
     expect(en).toContain('href="/en?from=blog%2Fen%2Fno-shows#signup"'); expect(ar).toContain('href="/?from=blog%2Fno-shows#signup"')
-    expect(en).toContain('href="/en#price"'); expect(en).not.toMatch(/href="\/(#|")/)
+    expect(en).toContain('href="/en/pricing"'); expect(en).not.toMatch(/href="\/(#|")/)
     expect(existsSync(join(out, 'blog/images/no-shows/cover.png'))).toBe(true)
   })
   it('claims no other language when there is none', () => {

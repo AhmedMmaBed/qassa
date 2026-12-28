@@ -7,13 +7,13 @@ category: operations
 tags: [POS, salon setup, moving data]
 date: 2026-12-23
 updated: 2026-12-23
-author: Qassa team
+author: KUW1 team
 image: cover.png
 image_alt: Drawing of a salon checkout screen with an invoice and an appointment list
-cta: Get your salon ready with Qassa
+cta: Get your salon ready with KUW1
 draft: true
 sources:
-  - title: Qassa home page
+  - title: KUW1 home page
     url: https://kuw1.com/
 ---
 

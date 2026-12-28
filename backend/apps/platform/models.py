@@ -144,6 +144,14 @@ class Lead(models.Model):
         CONVERTED = "converted"
         REJECTED = "rejected"
 
+    class ContactMethod(models.TextChoices):
+        PHONE = "phone"
+        WHATSAPP = "whatsapp"
+        EMAIL = "email"
+
+    INDUSTRIES = ("salon_men", "salon_women", "salon_kids", "retail", "supermarket", "restaurant", "wholesale", "other")
+    PRODUCTS = ("pos", "inventory", "accounting", "loyalty", "analytics", "business", "stock")
+
     salon_name = models.CharField(max_length=120)
     contact_name = models.CharField(max_length=120)
     phone = models.CharField(max_length=20)
@@ -153,10 +161,16 @@ class Lead(models.Model):
     plan_code = models.CharField(max_length=30, blank=True)
     city = models.CharField(max_length=60, blank=True)
     message = models.TextField(max_length=2000, blank=True)
+    industry = models.CharField(max_length=20, blank=True)          # one of INDUSTRIES; "" on requests older than KUW1
+    product = models.CharField(max_length=20, blank=True)           # one of PRODUCTS; "" = the whole platform
+    current_system = models.CharField(max_length=80, blank=True)
+    contact_method = models.CharField(max_length=10, choices=ContactMethod.choices, blank=True)
+    language = models.CharField(max_length=2, blank=True)           # of the page they wrote from: call them in it
     # where the request came from; listed in the privacy policy (frontend/public/legal/privacy.html)
     source_page = models.CharField(max_length=200, blank=True)       # page of the form, or the blog article before it
     source_referrer = models.CharField(max_length=100, blank=True)   # name of the site the visitor came from
     source_campaign = models.CharField(max_length=160, blank=True)   # utm_source / utm_medium / utm_campaign
+    source_landing = models.CharField(max_length=200, blank=True)    # first page of the visit
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
     notes = models.TextField(blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
