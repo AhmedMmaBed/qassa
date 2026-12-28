@@ -16681,16 +16681,6 @@ components:
       - receipt_default_ar
       - receipt_default_en
       - receipt_fields
-    Method3ebEnum:
-      enum:
-      - cash
-      - bank
-      - payroll
-      type: string
-      description: |-
-        * `cash` - cash
-        * `bank` - bank
-        * `payroll` - payroll
     MethodSettleIn:
       type: object
       properties:
@@ -18979,7 +18969,7 @@ components:
           type: integer
         method:
           allOf:
-          - $ref: '#/components/schemas/Method3ebEnum'
+          - $ref: '#/components/schemas/StaffPayoutMethodEnum'
           default: bank
       required:
       - amount
@@ -21154,6 +21144,16 @@ components:
       description: |-
         * `line` - line
         * `invoice` - invoice
+    StaffPayoutMethodEnum:
+      enum:
+      - cash
+      - bank
+      - payroll
+      type: string
+      description: |-
+        * `cash` - cash
+        * `bank` - bank
+        * `payroll` - payroll
     StatusIn:
       type: object
       properties:
@@ -21865,7 +21865,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         method:
-          $ref: '#/components/schemas/Method3ebEnum'
+          $ref: '#/components/schemas/StaffPayoutMethodEnum'
         reference:
           type: string
           default: ''
