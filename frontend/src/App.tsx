@@ -9,6 +9,7 @@ import { useFeatures } from './features'
 import { BranchProvider, useBranch } from './branch'
 import { LangToggle } from './components/ErrorText'
 import { Icon, Logo, useBizTheme, type Biz } from './components/ui'
+import { Kuw1Logo } from './falcon'
 import Bookings from './pages/Bookings'
 import Cash from './pages/Cash'
 import Customers from './pages/Customers'
@@ -201,10 +202,9 @@ function BranchSelect() {
 function TenantPicker() {
   const { t, i18n } = useTranslation()
   const { me, chooseTenant, logout } = useAuth()
-  useBizTheme('')
+  useBizTheme('retail')
   return (
-    <div className="login"><div className="card">
-      <Logo biz="kids" title={t('app.name')} sub={t('app.tagline')} />
+    <div className="login stage"><Kuw1Logo /><div className="card">
       <h1>{t('tenant.choose')}</h1>
       {me!.memberships.length === 0 && <p className="muted">{t('tenant.none')}</p>}
       <div className="list">{me!.memberships.map((m) => <button key={m.tenant_id} className="btn" style={{ justifyContent: 'space-between' }} onClick={() => chooseTenant(m.tenant_id)}>

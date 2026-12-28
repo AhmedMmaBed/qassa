@@ -52,5 +52,5 @@ export function Entrance({ at, quiet, pose, icon, label }: { at: string; quiet?:
 export function Kuw1Logo() {
   return <span className="kuw1"><img src={logo} alt="KUW1" width={83} height={26} /></span>
 }
-/** On the first page of a shop. */
-export const Falcon = () => <img src={face} alt="" draggable={false} />
+/** On the first page of a shop and beside the sign-in form. */
+export const Falcon = ({ pose = 'face' }: { pose?: Pose }) => <img className="falcon" src={POSES[pose]} alt="" draggable={false} />
