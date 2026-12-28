@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — shops: the dashboard wears KUW1's look
+- The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
+- Signing in, choosing a password and choosing a company have the same look for everyone; a salon's own colours come back once it is open.
+- The customer's screen beside the shops' till has it too, with the falcon to greet and to thank.
+- The platform's console has the look too: KUW1's logo on a night menu, blue instead of green, and a menu that can be read in dark mode.
+- A shop's customers see it when they pay, rate or open their reward card, with "shop" in the texts and no scissors on the stamps. A salon's customers see what they saw.
 ### Changed — pricing page
 - The highlighted plan is marked "Recommended" instead of "Most popular".
 
@@ -52,6 +58,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Salons: the receipt prints and the drawer opens by themselves, as the printer's settings say.
 - Both tills: buttons for the exact amount and the notes that cover it.
 - Shops: up to three products often bought with the last one added, in stock and never restricted goods.
+- Manager's card: every manager has a barcode card ready to print. Scanned at a cashier's till it allows a return, an exchange or a discount; by switch also removing items from the cart and closing the shift, with the manager's PIN where money moves. Each approval is recorded with the manager, the cashier and the amount. A lost card is stopped or replaced at once.
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.

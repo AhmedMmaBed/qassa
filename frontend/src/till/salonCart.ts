@@ -1,5 +1,5 @@
 /** The salon till's cart kept on the device, so that a reload or a closed page does not lose the invoice being prepared.
- *  Numbers only: the customer and the booking are asked for again, no name or phone stays on a shared computer. */
+ *  Numbers and the coupon's code only: the customer and the booking are asked for again, no name or phone stays on a shared computer. */
 export type KeptLine = { key: string; kind: 'service' | 'product' | 'package'; id: number; staff_id: number | null; qty: number; discount: string; redeem_package_id: number | null; unit_price?: string }
 /** `key` is the idempotency key: if the sale went through and only its answer was lost, paying again gives the same invoice. */
 export type KeptCart = { at: number; key: string; lines: KeptLine[]; customer: number | null; beneficiary: number | null; appointment: number | null; coupon: string; points: string; tip: string; tipStaff: number | null; invStaff: number | null }
