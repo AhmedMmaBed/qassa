@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — pricing page
+- The highlighted plan is marked "Recommended" instead of "Most popular".
+
 ### Added — social media marketing (off until the platform grants it to a company)
 - A company connects its social accounts, writes a post with the help of AI, adds pictures, and publishes it now or at a set time, from one page. The work is done by an outside service (`SOCIAL_API_URL`, `SOCIAL_PARTNER_KEY`); while either is empty the page says it is not available.
 - The owner starts it and agrees first. The service receives the company's name and what is written or uploaded there; nothing about customers, invoices or staff.
