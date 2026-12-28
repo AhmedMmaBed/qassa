@@ -72,9 +72,9 @@ ${extraHead}<meta name="theme-color" content="#09090B">
 <link rel="stylesheet" href="${assets.css}">
 <script src="${assets.js}" defer></script>
 ${noindex ? '' : ld.map(json).join('\n')}
-${PIXEL.slice(0, PIXEL.indexOf('<noscript>'))}</head>
+${PIXEL.slice(0, PIXEL.lastIndexOf('<!--# if'))}</head>
 <body data-wa-text="${esc(waText ?? t.waText(title))}">
-${PIXEL.slice(PIXEL.indexOf('<noscript>'))}<a class="skip" href="#main">${t.skip}</a>
+${PIXEL.slice(PIXEL.lastIndexOf('<!--# if'))}<a class="skip" href="#main">${t.skip}</a>
 <header class="top"><div class="wrap">
 <a class="logo" href="${homePath(lang)}" aria-label="${t.brand}: ${t.home}">${LOGO}</a>
 <nav aria-label="${t.nav}">
