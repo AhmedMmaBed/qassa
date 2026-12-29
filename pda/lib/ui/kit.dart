@@ -1,14 +1,13 @@
 // The small set of parts every screen is made of. Targets are large: many are used with gloves, one-handed.
 import 'package:flutter/material.dart';
 import 'package:kuw1_ui/kuw1_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/api.dart';
 import '../core/catalog.dart';
 import '../core/l10n.dart';
 import '../core/outbox.dart';
 import '../core/qty.dart';
-import '../core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import '../core/app.dart';
 
 /// Light or dark, as the whole app shows it now (see Kuw1Look in look.dart). Kept in one place so that the many small texts need no context.
@@ -322,33 +321,10 @@ class _QtyFieldState extends State<QtyField> {
       ));
 }
 
-class CameraScreen extends StatefulWidget {
+class CameraScreen extends StatelessWidget {
   const CameraScreen({super.key});
   @override
-  State<CameraScreen> createState() => _CameraScreenState();
-}
-
-class _CameraScreenState extends State<CameraScreen> {
-  final cam = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
-  bool done = false;
-  @override
-  void dispose() {
-    cam.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(tr('camera')), actions: [IconButton(icon: const Icon(Icons.flashlight_on), tooltip: tr('torch'), onPressed: cam.toggleTorch)]),
-      body: MobileScanner(
-          controller: cam,
-          errorBuilder: (_, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('cameraFailed'), textAlign: TextAlign.center))),
-          onDetect: (c) {
-            final code = c.barcodes.map((b) => cleanCode(b.rawValue)).nonNulls.firstOrNull;
-            if (code == null || done) return;
-            done = true;
-            Navigator.pop(context, code);
-          }));
+  Widget build(BuildContext context) => CameraScan(title: tr('camera'), torch: tr('torch'), failed: tr('cameraFailed'));
 }
 
 /// Finds a product by scan or by name; answers from the device when there is no signal.

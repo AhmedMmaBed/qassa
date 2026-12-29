@@ -7,7 +7,7 @@ import 'package:http/testing.dart';
 import 'package:qassa_retail/core/api.dart';
 import 'package:qassa_retail/core/app.dart';
 import 'package:qassa_retail/core/l10n.dart';
-import 'package:qassa_retail/core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import 'package:qassa_retail/core/vault.dart';
 import 'package:qassa_retail/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';

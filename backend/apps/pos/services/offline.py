@@ -10,14 +10,18 @@ signature made with the device's secret. When the connection returns the receipt
   valid when the receipt arrived (e.g. used meanwhile on another device), the same amount is kept as a discount
   and the receipt goes to REVIEW for a manager — it is never silently changed or dropped;
 * what cannot be posted (stock missing, closed period…) stays in CONFLICT and can be retried after fixing;
+* a sale first sent with internet whose answer never came back carries that request's Idempotency-Key as `attempt`: if the
+  request did make an invoice, the receipt is joined to it instead of being posted again;
 * a missing sequence number means a receipt was lost or deleted from that browser — shown to managers.
 """
 import hashlib
 import hmac
 import json
 import logging
+import re
 import secrets
 import uuid as uuidlib
+from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -196,6 +200,60 @@ def _post(device, sale_payload, at, ref, user, membership):
     return inv, ctx.flags
 
 
+class AttemptRunning(Exception):
+    """The first request of this sale is still being worked on: the receipt stays on the device and is sent again."""
+
+
+ATTEMPT_STUCK = timedelta(minutes=10)      # a request that has not finished by then was cut off with its server
+
+
+def _first_attempt(device: PosDevice, payload: dict, *, checked=False):
+    """What became of the online request this receipt repeats: its invoice, or None when it made none. From here on that key
+    is taken, so a copy of the request still on its way cannot sell the same goods again. `checked`: a manager has looked and
+    asks for the receipt to be posted although the request's end is not known."""
+    from apps.core.models import IdempotencyRecord as Rec
+    from apps.pos.models import Invoice
+    key = payload.get("attempt")
+    if not key:
+        return None
+    rec, new = Rec.objects.get_or_create(tenant_id=device.tenant_id, key=key, defaults={
+        "method": "POST", "path": "offline", "request_hash": "offline", "state": Rec.State.DONE, "status_code": 409, "response_body": {}})
+    if new or rec.path == "offline":
+        return None
+    if rec.state == Rec.State.IN_PROGRESS:
+        if rec.created_at > timezone.now() - ATTEMPT_STUCK:
+            raise AttemptRunning
+        if checked:
+            Rec.objects.filter(id=rec.id).update(path="offline", request_hash="offline", state=Rec.State.DONE, status_code=409, response_body={})
+            return None
+        # cut off half way: nobody can tell from here whether it sold, so a manager looks before it is posted
+        raise DomainError(code="attempt_unknown")
+    inv = Invoice.objects.filter(id=(rec.response_body or {}).get("id"), branch_id=device.branch_id).first() if rec.path.endswith("/pos/checkout") else None
+    if inv is None or OfflineSale.objects.filter(invoice=inv).exists():
+        raise DomainError(code="attempt_unknown")
+    return inv
+
+
+def _joined(inv, payload) -> list[str]:
+    """How the receipt differs from the invoice it is joined to. Nothing is posted for the difference, so a manager looks at it."""
+    from apps.inventory.models import ProductUnit
+    factors = dict(ProductUnit.objects.filter(id__in=[x["unit_id"] for x in payload["lines"] if x.get("unit_id")]).values_list("id", "factor"))
+    sold, said, paid, claimed = Counter(), Counter(), Counter(), Counter()
+    for x in inv.lines.all():
+        sold[(x.service_id, x.product_id, x.package_plan_id, x.redeemed_package_id, x.unit_factor if x.product_id else 1)] += x.qty
+    for x in payload["lines"]:
+        factor = factors.get(x["unit_id"], 0) if x.get("unit_id") else 1
+        said[(x.get("service_id"), x.get("product_id"), x.get("package_plan_id"), x.get("redeem_package_id"), factor)] += Decimal(str(x.get("qty", 1)))
+    for x in inv.payments.filter(direction="in"):
+        paid[(x.method, x.custom_method_id)] += x.amount
+    for x in payload["payments"]:
+        claimed[(x["method"], x.get("method_id"))] += money(x["amount"])
+    same_total = inv.total == money(payload["total"])
+    flags = [] if same_total else [f"first_total_differs:{inv.total}"]
+    return flags + [f for f, same in (("first_goods_differ", sold == said), ("first_payment_differs", paid == claimed if same_total else set(paid) == set(claimed)),
+                                      ("first_customer_differs", inv.customer_id == payload.get("customer_id"))) if not same]
+
+
 def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
     """Store and post one offline receipt. Idempotent on uuid."""
     payload = item["payload"]
@@ -209,6 +267,8 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
     now = timezone.now()
     if at > now + timedelta(minutes=5) or at < now - MAX_AGE:
         raise DomainError(code="offline_time_invalid")
+    if payload.get("attempt") and not (isinstance(payload["attempt"], str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", payload["attempt"])):
+        raise DomainError(code="offline_payload_invalid")      # refused before anything of it is stored
     ref = f"OFF-{device.id}-{seq}"
     # One transaction, device row locked: concurrent syncs of the same receipt wait, then find it posted.
     # If anything below fails, the invoice is rolled back with it — never an invoice without its receipt row.
@@ -219,7 +279,7 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
             return existing
         if OfflineSale.objects.filter(device=device, seq=seq).exists():
             raise DomainError(code="offline_seq_reused")
-        status, flags, error, inv = OfflineSale.Status.SYNCED, [], "", None
+        status, flags, error, inv, first = OfflineSale.Status.SYNCED, [], "", None, None
         from apps.tenancy.models import Tenant
         live_at = Tenant.objects.values_list("live_at", flat=True).get(id=device.tenant_id)
         try:
@@ -228,8 +288,12 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
                 # in case the tablet's clock was behind and the sale was real
                 flags = ["training_sale"]
             else:
-                with transaction.atomic():
-                    inv, flags = _post(device, payload, at, ref, user, membership)
+                first = _first_attempt(device, payload)
+                if first is not None:
+                    inv, flags = first, _joined(first, payload)
+                else:
+                    with transaction.atomic():
+                        inv, flags = _post(device, payload, at, ref, user, membership)
             if flags:
                 status = OfflineSale.Status.REVIEW
         except DomainError as e:
@@ -239,7 +303,8 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
             status, error = OfflineSale.Status.CONFLICT, "offline_refused"
         sale = OfflineSale.objects.create(device=device, uuid=sale_uuid, seq=seq, created_at_client=at, payload=payload,
                                           signature=item["signature"], status=status, flags=flags, error=error, invoice=inv, cashier=user)
-        _settle_cash(sale, user)
+        if first is None:      # joined to a sale made with internet: its cash was in the drawer's count like any other
+            _settle_cash(sale, user)
     audit("pos.offline_sale", tenant_id=sale.tenant_id, actor=user, obj=sale,
           data={"ref": ref, "status": sale.status, "flags": sale.flags, "error": error, "invoice": inv.number if inv else None})
     return sale
@@ -274,11 +339,16 @@ def retry(sale: OfflineSale, *, user, membership) -> OfflineSale:
 def _retry_locked(sale, user, membership):
     try:
         with transaction.atomic():
-            inv, flags = _post(sale.device, sale.payload, sale.created_at_client, f"OFF-{sale.device_id}-{sale.seq}", user, membership)
+            first = _first_attempt(sale.device, sale.payload, checked=True)
+            inv, flags = (first, _joined(first, sale.payload)) if first is not None else _post(
+                sale.device, sale.payload, sale.created_at_client, f"OFF-{sale.device_id}-{sale.seq}", user, membership)
             OfflineSale.objects.filter(id=sale.id).update(invoice=inv, flags=flags, error="",
                                                           status=OfflineSale.Status.REVIEW if flags else OfflineSale.Status.SYNCED)
             sale.refresh_from_db()
-            _settle_cash(sale, user)
+            if first is None:
+                _settle_cash(sale, user)
+    except AttemptRunning:
+        raise DomainError(code="idempotency_in_progress")
     except (DomainError, IntegrityError) as e:
         OfflineSale.objects.filter(id=sale.id).update(error=(getattr(e, "code", None) or "offline_refused")[:60])
         sale.refresh_from_db()

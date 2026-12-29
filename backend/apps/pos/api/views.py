@@ -582,6 +582,8 @@ class OfflineSyncView(TenantAPIView):
             try:
                 sale = again_after_deadlock(lambda: offline.receive(device, item, user=request.user, membership=request.membership))
                 results.append(_sale_out(sale))
+            except offline.AttemptRunning:
+                continue      # no answer about this one: the device keeps it and sends it again
             except DomainError as e:
                 results.append({"uuid": uid, "rejected": e.code})
             except (KeyError, ValueError, TypeError, AttributeError, ArithmeticError):   # malformed receipt: refuse it, keep going

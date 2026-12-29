@@ -13,9 +13,11 @@ The brand's rules are in [KUW1_BRAND_GUIDELINES.md](../KUW1_BRAND_GUIDELINES.md)
 | `CalmPages` | A page moves in for 0.18 s from the reading side |
 | `Skeleton`, `Notice`, `Strip` | Loading, nothing or an error, a line above every screen |
 
+The till uses the light look only: its salon screens still have fixed colours. No falcon appears in it.
+
 No motion when the device asks for less. No falcon or start motion in selling, paying, scanning, printing or counting.
 
-**Icons:** KUW1 has white bars on blue. The till will have them on navy and the customer app blue bars on white, each with its own redesign (Phases 3 and 5). `scripts/app_icons.mjs` draws all sizes.
+**Icons:** KUW1 has white bars on blue. The till has them on navy. The customer app gets blue bars on white with its own redesign (Phase 5). `scripts/app_icons.mjs` draws all sizes.
 
 **Branded builds** keep the salon's name, icon and colours, and get no falcon.
 

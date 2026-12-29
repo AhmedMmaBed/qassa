@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/api.dart';
 import 'core/app.dart';
 import 'core/l10n.dart';
-import 'core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import 'manage/approvals.dart';
 import 'manage/bookings.dart';
 import 'manage/customers.dart';

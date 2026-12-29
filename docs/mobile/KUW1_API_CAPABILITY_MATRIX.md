@@ -28,7 +28,7 @@ Roles: **O** owner, **M** manager, **C** cashier, **A** accountant, **S** stock 
 | Push notifications | All | — | — | No | Sender (Phase 1) | **Off**: needs a Firebase project and a part in the app | 1, later |
 | Subscription and invoices from KUW1 | O | Yes | Yes | No | Yes | Deployed | Web only |
 | Online shop, delivery, pharmacy | — | — | — | No | No | **Not built** | — |
-| Selling | C | Yes | Yes | Till, salons | Yes | Deployed | 3, shops |
+| Selling | C | Yes | Yes | Till, salons and shops | Yes | Deployed | 3 |
 
 WhatsApp messages and the customers' sign-in code need the company's own connected number.
 
@@ -47,6 +47,11 @@ WhatsApp messages and the customers' sign-in code need the company's own connect
 | `GET`/`PUT /staff/{id}/login` | Tying a person of the staff to a login of the company; needs `users.manage` |
 
 Everything else in Phase 2 uses the addresses the dashboard uses. Nothing was removed or renamed.
+
+## Changed in Phase 3
+No address was added. `POST /pos/offline/sync` accepts one more field in a receipt, `attempt`: the key of the online request that got no answer. If that request made an invoice, the receipt joins it and no second one is posted. When the server cannot tell yet, the receipt stays a conflict (`attempt_unknown`) for a person. Receipts without the field work as before.
+
+The shop till uses what the web till uses: `/retail/scan`, `/retail/products`, `/pos/quote`, `/pos/checkout`, `/pos/held`, `/pos/voids`, `/pos/invoices/{id}/credit-notes`, `/pos/approvals`, `/pos/registers`, `/pos/offline/*`.
 
 ## Phase 4
 No address was added or changed. `GET /workspaces` may offer five more screens: `treasury`, `expenses`, `buying`, `settlements`, `statements`. An app from before ignores them.

@@ -26,9 +26,11 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
     private val usbAction = "com.qassa.qassa_pos.USB_PERMISSION"
+    private var scans: ScanEngine? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        scans = ScanEngine(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qassa/escpos").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -71,6 +73,11 @@ class MainActivity : FlutterActivity() {
                 result.error("bluetooth_permission", e.message, null)
             }
         }
+    }
+
+    override fun onDestroy() {
+        scans?.stop()
+        super.onDestroy()
     }
 
     /** Paired Bluetooth devices (printers report various device classes, so all paired devices are offered). */

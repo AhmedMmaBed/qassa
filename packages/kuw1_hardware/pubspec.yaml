@@ -1,0 +1,18 @@
+name: kuw1_hardware
+description: "Barcodes for KUW1's apps: typing scanners, the scan engine built into a handheld, and the camera."
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mobile_scanner: ^7.5.1
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
