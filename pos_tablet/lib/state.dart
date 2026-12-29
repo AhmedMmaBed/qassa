@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'l10n.dart' as l10n;
 import 'offline.dart';
+import 'retail/snapshot.dart';
 export 'offline.dart' show J;
 
 
@@ -36,7 +37,26 @@ class AppState extends ChangeNotifier {
   bool loading = false;
   bool offline = false; // last call could not reach the server: sales are kept on the tablet
   int pending = 0; // receipts waiting to be sent
+  int failed = 0; // receipts the server would not take
+  DateTime? lastSync; // the server last answered about the receipts
+  String? syncError; // why the last sending stopped, when it was not the connection
+  int? deviceBranch; // the branch this tablet is registered for
+
+  // ---------- what this branch is ----------
+  Set<String> features = {};
+  String posMode = 'salon';
+  List<J> cashRules = [];
+  List<J> registers = [];
+  int? register;
+  bool has(String f) => features.contains(f);
+
+  /// The shop's till instead of the salon's: the same rule as the web dashboard. While it is not known, the salon's.
+  bool get isShop => has('retail_pos') && posMode != 'salon';
+
+  /// Several drawers, and this device has not been told which is its own.
+  bool get mustPickRegister => registers.isNotEmpty && register == null;
   late final store = OfflineStore(api.host);
+  late final snapshots = Snapshots(api.host);
 
   /// GET with a copy kept on the tablet, used when there is no internet.
   Future<dynamic> cget(String path) async {
@@ -57,19 +77,44 @@ class AppState extends ChangeNotifier {
   Future<void> loadDevice() async {
     final d = await store.device();
     api.device = d == null ? null : '${d['id']}.${d['secret']}';
+    deviceBranch = d?['branch_id'] as int?;
+    await _count();
+  }
+
+  Future<void> _count() async {
     pending = (await store.queue()).length;
+    failed = await store.failedCount();
   }
 
   /// Sends waiting receipts when the connection is back.
   Future<void> syncNow() async {
     try {
-      await store.sync(api);
+      if (pending == 0) {
+        if (offline) await api.get('/auth/me'); // nothing to send: only ask whether the server is there again
+      } else {
+        await store.sync(api);
+        lastSync = DateTime.now();
+      }
       offline = false;
+      syncError = null;
     } on ApiError catch (e) {
-      if (e.status == 0) offline = true;
-    } catch (_) {}
-    pending = (await store.queue()).length;
+      if (e.status == 0) {
+        offline = true;
+      } else {
+        syncError = e.code;
+      }
+    } catch (_) {
+      syncError = 'unknown';
+    }
+    await _count();
     notifyListeners();
+  }
+
+  /// Sends again what the server refused before.
+  Future<void> retryFailed() async {
+    await store.retryFailed();
+    await _count();
+    await syncNow();
   }
 
   /// Staff who can sign in with a PIN at this tablet.
@@ -82,6 +127,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setPin(String pin) async => api.post('/auth/pin', {'pin': pin});
+
+  /// Something outside this class changed what it holds.
+  void notify() => notifyListeners();
 
   String get lang => l10n.lang.value;
   bool can(String p) => ((membership?['permissions'] as List?) ?? []).contains(p);
@@ -146,6 +194,11 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
     await api.clear();
     (await SharedPreferences.getInstance()).remove('me:${api.host}');
+    await snapshots.clear(); // customers and prices; receipts not sent yet stay
+    api.register = null;
+    register = null;
+    registers = [];
+    features = {};
     me = null;
     membership = null;
     branch = null;
@@ -219,14 +272,19 @@ class AppState extends ChangeNotifier {
     loading = true;
     notifyListeners();
     await _loadBranches();
-    final res = await Future.wait([
-      cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'),
-      cget('/salon-settings'),
-    ]);
-    categories = asList(res[0]);
-    services = asList(res[1]);
-    staff = asList(res[2]);
-    salonSettings = asJ(res[3]);
+    await _loadKind();
+    if (isShop) {
+      salonSettings = asJ(await cget('/salon-settings'));
+    } else {
+      final res = await Future.wait([
+        cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'),
+        cget('/salon-settings'),
+      ]);
+      categories = asList(res[0]);
+      services = asList(res[1]);
+      staff = asList(res[2]);
+      salonSettings = asJ(res[3]);
+    }
     try { payMethods = asList(await cget('/pos/payment-methods')); } catch (_) {}
     await refreshBranch();
     loading = false;
@@ -243,6 +301,35 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// What the branch sells and how: its features, the kind of till, its cash rules and its drawers.
+  Future<void> _loadKind() async {
+    final id = branch?['id'];
+    if (id == null) return;
+    try {
+      final f = asJ(await cget('/features?branch_id=$id'));
+      if (branch?['id'] != id) return;
+      features = {...((f['features'] as List?) ?? []).map((x) => '$x')};
+      posMode = '${f['pos_mode'] ?? 'salon'}';
+      cashRules = asList(f['cash_rules']);
+    } catch (_) {/* what was known stays */}
+    if (!has('registers') || !can('pos.sell')) {
+      registers = [];
+      api.register = register = null;
+      return;
+    }
+    try {
+      registers = asList(await cget('/pos/registers?branch_id=$id')).where((r) => r['is_active'] == true).toList();
+    } catch (_) {}
+    final saved = (await SharedPreferences.getInstance()).getInt('register:${api.host}:$id');
+    api.register = register = registers.any((r) => r['id'] == saved) ? saved : null;
+  }
+
+  Future<void> pickRegister(int id) async {
+    (await SharedPreferences.getInstance()).setInt('register:${api.host}:${branch!['id']}', id);
+    api.register = register = id;
+    await refreshShift();
+  }
+
   DateTime _catalogAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Re-reads services, staff and products, so someone added on the dashboard shows at this till without signing in
@@ -251,6 +338,14 @@ class AppState extends ChangeNotifier {
     if (branch?['id'] == null || DateTime.now().difference(_catalogAt) < minAge) return true;
     _catalogAt = DateTime.now();
     final id = branch!['id'];
+    final was = isShop;
+    await _loadKind();
+    if (isShop) {
+      if (!offline) await snapshots.refresh(api, id as int, deviceBranch);
+      notifyListeners();
+      return !offline;
+    }
+    if (was) await refreshSettings();
     try {
       final res = await Future.wait([
         cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'), cget('/inventory/products?branch_id=$id'),
@@ -269,6 +364,8 @@ class AppState extends ChangeNotifier {
   Future<void> setBranch(J b) async {
     branch = b;
     (await SharedPreferences.getInstance()).setInt('branch:${api.host}', b['id'] as int);
+    await _loadKind();
+    if (!isShop && services.isEmpty) await refreshCatalog(); // from a shop to a salon branch of the same company
     await refreshBranch();
     notifyListeners();
   }
@@ -277,6 +374,12 @@ class AppState extends ChangeNotifier {
   Future<void> refreshBranch() async {
     if (branch == null || branch!['id'] == null) return;
     final id = branch!['id'];
+    if (isShop) {
+      products = [];
+      await refreshShift();
+      if (!offline) await snapshots.refresh(api, id as int, deviceBranch, force: true);
+      return;
+    }
     try {
       products = asList(await cget('/inventory/products?branch_id=$id'));
     } catch (_) {
@@ -289,7 +392,7 @@ class AppState extends ChangeNotifier {
     if (branch == null) return;
     try {
       final all = asList(await cget('/pos/sessions?branch_id=${branch!['id']}'));
-      shift = all.where((s) => s['status'] == 'open').firstOrNull;
+      shift = mustPickRegister ? null : all.where((s) => s['status'] == 'open' && (register == null || s['register'] == register)).firstOrNull;
     } catch (_) {
       shift = null;
     }

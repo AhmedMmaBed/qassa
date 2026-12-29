@@ -20,6 +20,7 @@ dependencies:
   kuw1_ui:
     path: ../packages/kuw1_ui
   package_info_plus: ^10.2.2
+  path_provider: ^2.1.7
   permission_handler: ^13.1.1
   print_bluetooth_thermal: ^1.2.5
   shared_preferences: ^2.5.6

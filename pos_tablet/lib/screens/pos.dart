@@ -166,7 +166,7 @@ class _PosScreenState extends State<PosScreen> {
   /// Keep the sale on the tablet; it is sent when the connection returns.
   Future<J> _saveOffline(J body) async {
     final q = _localQuote();
-    final p = await a.store.add(body, q['total'] as String);
+    final p = await a.store.add(body, q['total'] as String, attempt: saleKey); // the server may have sold it already
     await a.loadDevice();
     String? staffName(int? id, String f) => id == null ? null : '${a.staff.where((x) => x['id'] == id).firstOrNull?[f] ?? ''}';
     return {
