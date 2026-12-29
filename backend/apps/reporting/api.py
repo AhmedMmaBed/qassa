@@ -221,7 +221,7 @@ class InsightsView(TenantAPIView):
             cols = [c for c in f.cols if ctx.cost or not c.cost]
             report = x.report if x.report and may_open(request, REPORTS[x.report]) and "retail_reports" in usable_for(request) else ""
             shown = f.rows if only else f.rows[:insights.LIMIT]
-            out.append({"code": x.code, "level": f.level, "ar": x.ar, "en": x.en, "why_ar": x.why_ar, "why_en": x.why_en, "report": report, "columns": [column(c) for c in cols],
+            out.append({"code": x.code, "level": f.level, "nature": x.nature, "ar": x.ar, "en": x.en, "why_ar": x.why_ar, "why_en": x.why_en, "report": report, "columns": [column(c) for c in cols],
                         "rows": [line(cols, r) for r in shown[:500]], "count": len(f.rows) + f.more})
         order = [insights.URGENT, insights.LOOK, insights.INFO]
         found = {"as_of": timezone.now().isoformat(), "items": sorted(out, key=lambda x: order.index(x["level"]))}
