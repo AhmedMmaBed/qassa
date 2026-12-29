@@ -8,8 +8,13 @@ import 'core/app.dart';
 import 'core/l10n.dart';
 import 'core/scan.dart';
 import 'manage/approvals.dart';
+import 'manage/bookings.dart';
+import 'manage/customers.dart';
 import 'manage/day.dart';
+import 'manage/invoices.dart';
 import 'manage/notices.dart';
+import 'manage/reports.dart';
+import 'manage/team.dart';
 import 'settings.dart';
 import 'stock/work.dart';
 import 'ui/kit.dart';
@@ -312,6 +317,13 @@ class _HomeState extends State<Home> {
                 'day' => [('manage', Icons.insights, DayScreen(app: a, approvals: () => setState(() => tab = 'approvals')))],
                 'approvals' => [('approvals', Icons.rule, ApprovalsScreen(app: a))],
                 'shifts' => [('shiftsTab', Icons.point_of_sale, ShiftsScreen(app: a))],
+                'reports' => [('reports', Icons.bar_chart, ReportsScreen(app: a))],
+                'invoices' => [('invoices', Icons.receipt_long_outlined, InvoicesScreen(app: a))],
+                'appointments' => [('appointments', Icons.event_outlined, AppointmentsScreen(app: a))],
+                'customers' => [('customers', Icons.people_outline, CustomerList(app: a))],
+                'team' => [('team', Icons.badge_outlined, TeamScreen(app: a))],
+                'ratings' => [('ratings', Icons.star_outline, RatingsScreen(app: a))],
+                'my_work' => [('my_work', Icons.today, MyWorkScreen(app: a))],
                 'suppliers_owed' => [('suppliers_owed', Icons.local_shipping_outlined, SuppliersOwedList(app: a))],
                 'stock_work' => [('work', Icons.inventory_2_outlined, WorkScreen(app: a))],
                 'stock_history' => [('history', Icons.history, HistoryScreen(app: a))],
@@ -328,9 +340,17 @@ class _HomeState extends State<Home> {
             TextButton(onPressed: () async { await a.logout(); widget.signedOut(); }, child: Text(tr('logout'))),
           ]);
         }
+        // five fit at the bottom; with more, the fifth opens the rest
+        final bar = tabs.length > 5 ? 4 : tabs.length, rest = tabs.length > 5;
         final i = tabs.indexWhere((t) => t.$1 == tab).clamp(0, tabs.length - 1);
+        final listing = rest && tab == 'more';
         final stock = tabs[i].$1 == 'work' || tabs[i].$1 == 'history' || !tabs.any((t) => t.$1 == 'manage' || t.$1 == 'approvals');
-        return Scaffold(
+        return PopScope(
+            canPop: !listing && i < bar, // back from a screen of "More" to the list, and from the list to the first tab
+            onPopInvokedWithResult: (done, _) {
+              if (!done) setState(() => tab = listing ? '' : 'more');
+            },
+            child: Scaffold(
             appBar: AppBar(
                 toolbarHeight: a.workspaces.length > 1 ? 66 : null,
                 title: InkWell(
@@ -350,12 +370,18 @@ class _HomeState extends State<Home> {
               if (a.offline) Strip(tr('offlineBanner'), color: Fill.bad),
               if (a.stockWork && a.outbox.failed > 0) Strip(tr('failedN', {'n': a.outbox.failed}), color: Fill.bad, onTap: _toHistory),
               if (a.stockWork && a.outbox.waiting > 0) Strip(tr('waitingN', {'n': a.outbox.waiting}), color: Fill.warn, onTap: _toHistory),
-              Expanded(child: KeyedSubtree(key: ValueKey('${tabs[i].$1}${a.api.tenantId}'), child: tabs[i].$3)),
+              if (rest && !listing && i >= bar)
+                ListTile(dense: true, leading: BackButton(onPressed: () => setState(() => tab = 'more')), title: Text(tr(tabs[i].$1), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)), onTap: () => setState(() => tab = 'more')),
+              Expanded(
+                  child: listing
+                      ? ListView(padding: const EdgeInsets.all(12), children: [for (final (key, icon, _) in tabs.skip(bar)) Card(child: ListTile(leading: Icon(icon, color: accent), title: Text(tr(key)), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => tab = key)))])
+                      : KeyedSubtree(key: ValueKey('${tabs[i].$1}${a.api.tenantId}'), child: tabs[i].$3)),
             ]),
             bottomNavigationBar: NavigationBar(
-                selectedIndex: i, onDestinationSelected: (n) => setState(() => tab = tabs[n].$1),
+                selectedIndex: listing || i >= bar ? bar : i, onDestinationSelected: (n) => setState(() => tab = n == bar ? 'more' : tabs[n].$1),
                 destinations: [
-                  for (final (key, icon, _) in tabs) NavigationDestination(icon: key == 'history' ? Badge(isLabelVisible: a.outbox.failed + a.outbox.waiting > 0, label: Text('${a.outbox.failed + a.outbox.waiting}'), child: Icon(icon)) : Icon(icon), label: tr(key)),
-                ]));
+                  for (final (key, icon, _) in tabs.take(bar)) NavigationDestination(icon: key == 'history' ? Badge(isLabelVisible: a.outbox.failed + a.outbox.waiting > 0, label: Text('${a.outbox.failed + a.outbox.waiting}'), child: Icon(icon)) : Icon(icon), label: tr(key)),
+                  if (rest) NavigationDestination(icon: const Icon(Icons.menu), label: tr('moreTab')),
+                ])));
       });
 }

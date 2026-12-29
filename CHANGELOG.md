@@ -10,6 +10,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The day also over 7 or 30 days, against the same length before it, with the time of the figures. A screen for open shifts.
 - Notifications inside the app: decisions that wait, own tasks, low stock, the day's summary. Written by a task, never inside a sale. Push is built on the server and stays off until `QASSA_FCM_SERVICE_ACCOUNT` is set; the app's part of it is not built yet.
 - A person sees the phones signed in to their account and can sign them out. A new password signs out the others. `QASSA_APP_MIN_VERSIONS` can stop old versions; it is empty.
+- The day-to-day work: appointments and the queue (new, walk-in, move, next step), customers with their family, points and debts, invoices to read, sales and shop reports as cards or a table, staff with hours, time off and commission, and ratings. Reception and employees have a workspace of their own.
+- An employee whose name is tied to a login (staff page in the app) sees their own hours and visits, and their commission when the owner gives `commission.view.own`. Nobody has it by default except the owner and the operations manager.
+- Working inside one branch, a person's schedule and time off open only for that branch's staff.
 - Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
 
 ### Changed — staff commissions
