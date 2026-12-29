@@ -1936,6 +1936,65 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/app/me/profile:
+    get:
+      operationId: v1_app_me_profile_retrieve
+      description: 'The phone is not changed here: it is how they sign in, and a new
+        one would need its own code.'
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_app_me_profile_create
+      description: 'The phone is not changed here: it is how they sign in, and a new
+        one would need its own code.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/notices:
+    get:
+      operationId: v1_app_notices_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/app/otp/request:
     post:
       operationId: v1_app_otp_request_create
@@ -1980,6 +2039,29 @@ paths:
             schema:
               $ref: '#/components/schemas/VerifyIn'
         required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/programs/{id}/join:
+    post:
+      operationId: v1_app_programs_join_create
+      description: The signed-in customer takes a card in a published programme. Asking
+        twice gives the same card.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
       security:
       - {}
       responses:
@@ -2040,6 +2122,78 @@ paths:
         name: staff_id
         schema:
           type: integer
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/visits:
+    get:
+      operationId: v1_app_visits_retrieve
+      description: What the customer bought, newest first. Amounts are the invoice's
+        own.
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+        description: Invoices older than this id
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/visits/{id}/rate:
+    post:
+      operationId: v1_app_visits_rate_create
+      description: One rating for a visit, the same record the WhatsApp link fills.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitRateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VisitRateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VisitRateIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/wallet:
+    get:
+      operationId: v1_app_wallet_retrieve
       tags:
       - v1
       security:
@@ -20059,6 +20213,24 @@ components:
       description: |-
         * `retail` - Retail
         * `supply` - Supply
+    ProfileIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        preferred_language:
+          $ref: '#/components/schemas/LangEnum'
+        whatsapp_opt_in:
+          type: boolean
+        marketing_opt_in:
+          type: boolean
     Program:
       type: object
       properties:
@@ -22798,6 +22970,19 @@ components:
       required:
       - code
       - phone
+    VisitRateIn:
+      type: object
+      properties:
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        comment:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - rating
     WantIn:
       type: object
       properties:

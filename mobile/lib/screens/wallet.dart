@@ -90,7 +90,7 @@ class _WalletTabState extends State<WalletTab> {
           if (joinable.isNotEmpty) Head(t('joinable')),
           for (final p in joinable) SCard(leading: Dot(p['kind'] == 'stamp' ? Icons.approval_outlined : Icons.star_outline_rounded), child: Row(children: [
             Expanded(child: _Two(nameIn(c.lang, p), promise(c, p))),
-            FilledButton(key: Key('join_${p['program_id']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)),
+            FilledButton(key: Key('join_${p['program_id']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: Theme.of(context).textTheme.titleSmall),
                 onPressed: joining != null ? null : () => join(p['program_id'] as int, reload), child: Text(t('join'))),
           ])),
           if (me != null && me.packages.isNotEmpty) ...[Head(t('packages')), for (final p in me.packages) SCard(leading: const Dot(Icons.layers_outlined), child: _Two(nameIn(c.lang, p),

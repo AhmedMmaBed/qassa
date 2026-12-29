@@ -248,7 +248,7 @@ class ServiceCard extends StatelessWidget {
             Text('⏱ ${s.minutes} ${c.t('min')}', style: Look.of(context).cap),
             Text(s.openPrice || s.price.isEmpty ? c.t('price_at_salon') : kwd(s.price, c.lang), style: TextStyle(fontWeight: FontWeight.w700, color: Look.of(context).link)),
           ])),
-          FilledButton(onPressed: onBook, style: FilledButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
+          FilledButton(onPressed: onBook, style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: Theme.of(context).textTheme.titleSmall),
               child: Text(c.t('book'))),
         ]),
       );
@@ -303,9 +303,9 @@ class BookingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(children: [
         PhHead(biz: c.biz, name: c.catalog!.salonName, title: c.t(c.bookable ? 'my_bookings' : 'visits')),
-        if (c.bookable) Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 0), child: Wrap(spacing: 8, runSpacing: 8, children: [
+        if (c.bookable) Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 0), child: SizedBox(width: double.infinity, child: Wrap(spacing: 8, runSpacing: 8, children: [
           DChip(label: c.t('bookings'), on: !past, onTap: () => onPast(false)), DChip(key: const Key('past'), label: c.t('visits'), on: past, onTap: () => onPast(true)),
-        ])),
+        ]))),
         Expanded(child: past ? VisitsList(c: c, again: again) : BookingsList(c: c, again: again)),
       ]);
 }

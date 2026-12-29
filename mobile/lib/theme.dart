@@ -90,7 +90,7 @@ ThemeData themeFor(Look l, Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: l.primary, foregroundColor: l.onPrimary,
         minimumSize: const Size.fromHeight(52), textStyle: s(17, FontWeight.w600), shape: corner)),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: l.ink, side: BorderSide(color: l.lineStrong),
-        textStyle: s(13, FontWeight.w600), padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 34), shape: corner)),
+        textStyle: s(13, FontWeight.w600), padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 44), shape: corner)),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: l.ink, textStyle: s(14, FontWeight.w600))),
   );
 }

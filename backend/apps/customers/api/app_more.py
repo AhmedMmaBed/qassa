@@ -177,16 +177,16 @@ class VisitsView(AppView):
             for i in page]})
 
 
-class RateIn(serializers.Serializer):
+class VisitRateIn(serializers.Serializer):
     rating = serializers.IntegerField(min_value=1, max_value=5)
     comment = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
 
 class RateVisitView(AppView):
     """One rating for a visit, the same record the WhatsApp link fills."""
-    @extend_schema(request=RateIn, responses=dict)
+    @extend_schema(request=VisitRateIn, responses=dict)
     def post(self, request, pk):
-        s = RateIn(data=request.data)
+        s = VisitRateIn(data=request.data)
         s.is_valid(raise_exception=True)
         c = request.customer
         inv = get_object_or_404(_visits(c), pk=pk)
