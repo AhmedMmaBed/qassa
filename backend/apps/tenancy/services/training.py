@@ -28,7 +28,7 @@ ERASED = [
     "staff_commissionentry", "staff_tippayout",
     "finance_taxpayment", "finance_taxfiling", "finance_methodsettlement", "accounting_clearingsettlement", "accounting_reportversion", "accounting_expense", "accounting_fixedasset",
     "accounting_journalline", "accounting_journalentry",
-    "notifications_feedback", "notifications_whatsappmessage",
+    "notifications_feedback", "notifications_whatsappmessage", "notifications_alertread", "notifications_alert",
     "customers_otpchallenge", "customers_beneficiary", "customers_customeraddress", "customers_consentevent", "customers_customer",
     "core_numbersequence", "core_outboxevent",
 ]
@@ -42,7 +42,7 @@ KEPT = [
     "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register", "pos_posdisplay", "pos_hardwaredevice", "pos_deviceevent",
     "loyalty_promotion", "loyalty_promotionitem", "loyalty_earnrule", "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
     "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping", "finance_taxsetup", "finance_taxrate",
-    "notifications_messagingsettings", "notifications_whatsappchannel", "social_socialaccount",
+    "notifications_messagingsettings", "notifications_alertpreference", "notifications_whatsappchannel", "social_socialaccount",
     "payments_gatewayaccount", "payments_kycaccesslink", "payments_kycdocument",
     "platform_platforminvoice", "platform_subscription", "platform_supportaccess", "platform_supportticket", "platform_tenantdomain",
     "features_tenantprofile", "features_tenantfeature", "features_featuregrant", "features_tenantlimit",

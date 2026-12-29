@@ -33,6 +33,8 @@ from apps.loyalty.api import rewards as rew
 from apps.loyalty.api import promotions as promo
 from apps.core.api_import import ImportView
 from apps.payments.api import views as pay
+from apps.identity.api import app_devices
+from apps.notifications.api import alerts
 from apps.notifications.api.feedback import FeedbackListView, PublicFeedbackView
 from apps.notifications.api.views import (InvoiceWhatsAppView, MessagingSettingsView, WhatsAppActionView, WhatsAppReadyView,
                                           WhatsAppView)
@@ -45,6 +47,7 @@ from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
 from apps.reporting import api as rrep
 from apps.customers.api import views as cust
+from apps.staff.api import mine as stf_me
 from apps.staff.api import views as stf
 from apps.features.api import views as feat
 from apps.social.api import views as soc
@@ -82,8 +85,12 @@ urlpatterns = [
     path(api + "auth/mfa/verify", auth.MfaVerifyView.as_view()),
     path(api + "auth/mfa/whatsapp", auth.MfaWhatsAppView.as_view()),
     path(api + "auth/devices", auth.TrustedDevicesView.as_view()),
+    path(api + "auth/app-devices", app_devices.AppDevicesView.as_view()),
+    path(api + "auth/app-devices/<int:pk>", app_devices.AppDeviceView.as_view()),
     path(api + "auth/mfa/preference", auth.MfaPreferenceView.as_view()),
     path(api + "auth/password/set", auth.SetPasswordView.as_view()),
+    path(api + "auth/join/info", auth.JoinInfoView.as_view()),
+    path(api + "auth/join", auth.JoinView.as_view()),
     path(api + "auth/password/forgot", auth.ForgotPasswordView.as_view()),
     path(api + "auth/password/change", auth.ChangePasswordView.as_view()),
     path(api + "auth/logout", auth.LogoutView.as_view()),
@@ -188,6 +195,7 @@ urlpatterns = [
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
     # industries and features
     path(api + "features", feat.FeaturesView.as_view()),
+    path(api + "workspaces", feat.WorkspacesView.as_view()),
     path(api + "features/settings", feat.FeatureSettingsView.as_view()),
     path(api + "org/branches/<int:pk>/features", feat.BranchFeaturesView.as_view()),
     path(api + "platform/industries", feat.IndustriesView.as_view()),
@@ -390,6 +398,10 @@ urlpatterns = [
     path(api + "stock/tasks/<int:pk>/<str:action>", hh.TaskStepView.as_view()),
     path(api + "stock/my-moves", hh.MyMovesView.as_view()),
     path(api + "manage/summary", manage.SummaryView.as_view()),
+    path(api + "alerts", alerts.AlertsView.as_view()),
+    path(api + "alerts/unread", alerts.AlertsUnreadView.as_view()),
+    path(api + "alerts/read", alerts.AlertsReadView.as_view()),
+    path(api + "alerts/preferences", alerts.AlertPreferencesView.as_view()),
     path(api + "manage/approvals", manage.ApprovalsView.as_view()),
     path(api + "stock/warranty", stk.ClaimsView.as_view()),
     path(api + "stock/warranty/<int:pk>", stk.ClaimView.as_view()),
@@ -438,6 +450,8 @@ urlpatterns = [
     path(api + "commissions", stf.CommissionsView.as_view()),
     path(api + "staff/<int:pk>/payout", stf.CommissionPayoutView.as_view()),
     path(api + "staff/tips", stf.TipsView.as_view()),
+    path(api + "staff/me", stf_me.MyWorkView.as_view()),
+    path(api + "staff/<int:pk>/login", stf_me.StaffLoginView.as_view()),
     path(api + "staff/<int:pk>/tips/payout", stf.TipPayoutView.as_view()),
     path(api + "staff/<int:pk>/schedule", stf.StaffScheduleView.as_view()),
     path(api + "staff/<int:pk>/time-off", stf.StaffTimeOffView.as_view()),

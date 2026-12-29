@@ -1,4 +1,5 @@
 """Django settings. Every secret and environment-specific value comes from the environment."""
+import json
 import os
 from pathlib import Path
 
@@ -211,6 +212,10 @@ QASSA = {
     "PLATFORM_WA_INSTANCE": env("QASSA_PLATFORM_WA_INSTANCE", ""),
     "TRUSTED_DEVICE_DAYS": int(env("QASSA_TRUSTED_DEVICE_DAYS", "60")),
     "CUSTOMER_TOKEN_DAYS": 30,
+    # the oldest version of each app that may still be used, e.g. {"kuw1": "1.2.0"}; empty: all of them
+    "APP_MIN_VERSIONS": json.loads(env("QASSA_APP_MIN_VERSIONS", "") or "{}"),
+    # the Firebase service account (its JSON, in the server's secrets, never in the repository); empty: alerts only inside the app
+    "FCM_SERVICE_ACCOUNT": env("QASSA_FCM_SERVICE_ACCOUNT", ""),
 }
 
 LOGGING = {

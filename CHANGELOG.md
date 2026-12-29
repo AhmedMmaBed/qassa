@@ -10,6 +10,23 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The customer's statement, the till, the ages of debts and the books check know about it, and a new report lists write-offs and what came back.
 - An instalment plan shows the written-off parts as written off, not as paid, and sends no reminder for them. A customer cannot delete their account while a debt of theirs is written off, as with an unpaid one.
 - New permission for owners, operations managers and finance managers. Cashiers do not have it.
+
+### Added — KUW1, the management app (`pda/`, was "KUW1 Retail")
+- KUW1's look in light and dark, a new icon, and a short start that never makes anyone wait. The look is one package for the three apps (`packages/kuw1_ui`).
+- Workspaces: the server says which screens a person is offered, and the app changes between them without signing out. With an older server the app shows what it showed before.
+- The day also over 7 or 30 days, against the same length before it, with the time of the figures. A screen for open shifts.
+- Notifications inside the app: decisions that wait, own tasks, low stock, the day's summary. Written by a task, never inside a sale. Push is built on the server and stays off until `QASSA_FCM_SERVICE_ACCOUNT` is set; the app's part of it is not built yet.
+- A person sees the phones signed in to their account and can sign them out. A new password signs out the others. `QASSA_APP_MIN_VERSIONS` can stop old versions; it is empty.
+- The day-to-day work: appointments and the queue (new, walk-in, move, next step), customers with their family, points and debts, invoices to read, sales and shop reports as cards or a table, staff with hours, time off and commission, and ratings. Reception and employees have a workspace of their own.
+- An employee whose name is tied to a login (staff page in the app) sees their own hours and visits, and their commission when the owner gives `commission.view.own`. Nobody has it by default except the owner and the operations manager.
+- Working inside one branch, a person's schedule and time off open only for that branch's staff.
+- Saving someone who also works at another branch leaves that branch's hours and link as they were, unless the person saving works there too.
+- Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
+
+### Added — Meta Pixel on the public site
+- The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.
+### Changed — inviting someone who already has an account
+- They join after accepting from the link themselves, with a new password, instead of being added at once. The Users page shows who has not accepted yet, and can send the link again or stop it. The same holds for the owner of a new company. People already added stay as they are.
 ### Changed — staff commissions
 - The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
 - A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.
@@ -158,6 +175,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
+### Changed — browser headers
+- The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)

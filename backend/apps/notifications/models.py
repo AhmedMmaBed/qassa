@@ -1,5 +1,6 @@
 """One WhatsApp number per company (D-002), and a log of every message attempt (content of login codes is never
 stored)."""
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from apps.tenancy.scoping import TenantScopedModel
@@ -82,3 +83,43 @@ class Feedback(TenantScopedModel):
         constraints = [models.CheckConstraint(condition=models.Q(rating__isnull=True) | (models.Q(rating__gte=1) & models.Q(rating__lte=5)),
                                               name="feedback_rating_1_5")]
         indexes = [models.Index(fields=["tenant", "rated_at"])]
+
+
+class Alert(TenantScopedModel):
+    """Something in the company that someone should know about, for the management app (notifications/alerts.py). Never an amount of money
+    and never a customer's name: it may end up on a locked phone. Who sees it is decided when it is read, from what they may do then."""
+    kind = models.CharField(max_length=30)
+    severity = models.CharField(max_length=8, choices=[("info", "Info"), ("action", "Action"), ("urgent", "Urgent")])
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    place = models.BigIntegerField(null=True, blank=True)       # the warehouse it is about, 0 for the shop floor; empty: no place in particular
+    member = models.ForeignKey("tenancy.Membership", on_delete=models.CASCADE, null=True, blank=True, related_name="+")   # for this person alone
+    by_user_ids = ArrayField(models.BigIntegerField(), default=list, blank=True)   # who wrote it: they are not told about their own work
+    object_id = models.BigIntegerField(null=True, blank=True)
+    data = models.JSONField(default=dict)                       # number, count, date
+    dedupe_key = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True)
+    settled_at = models.DateTimeField(null=True, blank=True)    # decided or done meanwhile
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_alert_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "dedupe_key"], name="uniq_alert_dedupe")]
+        indexes = [models.Index(fields=["tenant", "-created_at"], name="alert_recent"),
+                   models.Index(fields=["kind"], condition=models.Q(settled_at__isnull=True), name="alert_open")]
+
+
+class AlertRead(TenantScopedModel):
+    alert = models.ForeignKey(Alert, on_delete=models.CASCADE, related_name="reads")
+    user = models.ForeignKey("identity.User", on_delete=models.CASCADE, related_name="+")
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["alert", "user"], name="uniq_alert_read")]
+
+
+class AlertPreference(TenantScopedModel):
+    user = models.ForeignKey("identity.User", on_delete=models.CASCADE, related_name="+")
+    muted = ArrayField(models.CharField(max_length=30), default=list, blank=True)      # kinds this person does not want
+    push = models.BooleanField(default=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "user"], name="uniq_alert_preference")]

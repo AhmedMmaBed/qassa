@@ -49,6 +49,15 @@ class StaffOtp(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class Join(models.Model):
+    """A company asked an account that already existed to join. The membership stays inactive until that person accepts
+    from the link; `key` is in the link, so a new one ends the links sent before."""
+    membership = models.OneToOneField("tenancy.Membership", on_delete=models.CASCADE, related_name="join")
+    phone = models.CharField(max_length=20, blank=True)   # as the inviting company typed it, never the account's own
+    key = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class TrustedDevice(models.Model):
     """"Remember this device": skips the second factor on this browser until it expires or is revoked.
     The browser holds a random token in an HttpOnly cookie; only its SHA-256 is stored."""
@@ -59,3 +68,27 @@ class TrustedDevice(models.Model):
     last_used_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
+
+
+class AppDevice(models.Model):
+    """A phone or handheld with one of our apps, signed in by one person: seen in their list, signed out from there, and where their
+    notifications go. The app makes up install_id when it is installed; it says nothing about the hardware."""
+    class App(models.TextChoices):
+        KUW1 = "kuw1"
+        POS = "pos"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="app_devices")
+    app = models.CharField(max_length=8, choices=App.choices)
+    install_id = models.CharField(max_length=64)
+    platform = models.CharField(max_length=8, choices=[("android", "Android"), ("ios", "iOS"), ("other", "Other")], default="other")
+    name = models.CharField(max_length=80, blank=True)
+    app_version = models.CharField(max_length=24, blank=True)
+    session_key = models.CharField(max_length=40, blank=True)            # empty: signed out
+    trusted = models.ForeignKey(TrustedDevice, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    push_token = models.CharField(max_length=512, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "app", "install_id"], name="uniq_app_device"),
+                       models.UniqueConstraint(fields=["push_token"], condition=~models.Q(push_token=""), name="uniq_app_device_push")]
