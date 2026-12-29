@@ -13,7 +13,7 @@ import 'package:qassa_pos/retail/till.dart';
 import 'package:qassa_pos/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const milk = {'id': 1, 'sku': 'A1', 'name_ar': 'حليب', 'name_en': 'Milk', 'type': 'simple', 'open_price': false, 'sale_price': '0.500', 'decimals': 0, 'unit_name': 'قطعة', 'unit_name_en': 'Piece', 'units': [], 'stock': '9', 'stocked': true, 'track_serial': false};
+const milk = {'id': 1, 'sku': 'A1', 'name_ar': 'حليب', 'name_en': 'Milk', 'type': 'standard', 'open_price': false, 'sale_price': '0.500', 'decimals': 0, 'unit_name': 'قطعة', 'unit_name_en': 'Piece', 'units': [], 'stock': '9', 'stocked': true, 'track_serial': false};
 final bundle = {
   'generated_at': '2026-12-29T08:00:00Z', 'branch_id': 1, 'coupons': [], 'customers': [{'id': 5, 'full_name': 'نورة', 'phone': '96550000000', 'points': 0, 'group': null, 'packages': [1]}], 'loyalty': {'enabled': false}, 'discount_limit_percent': '10', 'services': [], 'plans': [], 'staff': [], 'products': [],
   'retail': {'products': [{...milk, 'category': null, 'brand': null, 'parent': null, 'fav': true, 'plu': '', 'tax': '', 'floor': null, 'max_disc': null, 'codes': [['111', null]], 'prices': {'': [['1', '0.500']]}}], 'categories': [], 'offers': [], 'scales': [], 'methods': [], 'tax': null},

@@ -347,7 +347,7 @@ class _VariantDialogState extends State<_VariantDialog> {
                   child: ChoiceChip(label: Text(v), selected: want[x] == v, onSelected: (on) => setState(() => on ? want[x] = v : want.remove(x)))),
           ]),
         ],
-        if (axes.isEmpty) for (final v in all) ListTile(title: Text(nm(v)), trailing: Num(show(v['sale_price'])), onTap: () => Navigator.pop(context, v)),
+        if (axes.isEmpty) for (final v in all) ListTile(title: Text(nm(v)), trailing: Num(show(v['sale_price']), size: 15), onTap: () => Navigator.pop(context, v)),
         if (one != null) Padding(padding: const EdgeInsets.only(top: 14), child: Row(children: [
           Expanded(child: Text('${tr('inStock')} ${trimQty('${one['stock'] ?? '—'}')}')),
           Num(one['sale_price'] == null ? tr('openPrice') : show(one['sale_price']), size: 18),

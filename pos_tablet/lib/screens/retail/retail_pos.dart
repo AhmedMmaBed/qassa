@@ -256,11 +256,11 @@ class _GoodsState extends State<_Goods> {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    Widget chip(String s, bool on, VoidCallback f) => Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(label: Text(s), selected: on, showCheckmark: false, onSelected: (_) { f(); load(); }));
+    Widget chip(String s, bool on, VoidCallback f, [IconData? icon]) => Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(avatar: icon == null ? null : Icon(icon, size: 18), label: Text(s), selected: on, showCheckmark: false, onSelected: (_) { f(); load(); }));
     return Column(children: [
       SizedBox(height: 52, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
         chip(tr('all'), cat == null && !fav, () { cat = null; fav = false; }),
-        chip('★ ${tr('favorites')}', fav, () { cat = null; fav = true; }),
+        chip(tr('favorites'), fav, () { cat = null; fav = true; }, Icons.star),
         for (final c in cats) chip(nm(c), cat == c['id'], () { cat = c['id'] as int; fav = false; }),
       ])),
       Expanded(child: error != null ? Notice(text: error!, action: OutlinedButton(onPressed: load, child: Text(tr('retry'))))
@@ -457,7 +457,7 @@ class _LineSheetState extends State<_LineSheet> {
   Widget build(BuildContext context) => ListenableBuilder(listenable: t, builder: (context, _) {
         final tone = Tones.of(context), i = t.lines.indexOf(l), rows = asList(t.quote?['lines']), r = i >= 0 && i < rows.length ? rows[i] : null;
         final units = l.units.where((u) => u['for_sale'] == true || u['id'] == l.unitId).toList(), a = t.a;
-        Widget item(IconData icon, String title, String value, VoidCallback? f) => ListTile(leading: Icon(icon, color: tone.accent), title: Text(title), trailing: Num(value), onTap: f);
+        Widget item(IconData icon, String title, String value, VoidCallback? f) => ListTile(leading: Icon(icon, color: tone.accent), title: Text(title), trailing: Num(value, size: 16), onTap: f);
         return SafeArea(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(nm(l.product), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
               subtitle: Text('${l.product['sku'] ?? ''}${l.product['stocked'] == true && l.product['stock'] != null ? ' · ${tr('inStock')} ${trimQty('${l.product['stock']}')}' : ''}')),

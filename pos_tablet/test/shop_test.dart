@@ -12,7 +12,7 @@ final parity = jsonDecode(File('../frontend/src/offline/parity.json').readAsStri
 J copy(Object? x) => jsonDecode(jsonEncode(x)) as J;
 
 J product([J o = const {}]) => {
-      'id': 1, 'sku': 'A1', 'name_ar': 'جبن', 'name_en': 'Cheese', 'type': 'simple', 'open_price': false, 'category': null, 'brand': null, 'parent': null, 'fav': false, 'plu': '', 'tax': '',
+      'id': 1, 'sku': 'A1', 'name_ar': 'جبن', 'name_en': 'Cheese', 'type': 'standard', 'open_price': false, 'category': null, 'brand': null, 'parent': null, 'fav': false, 'plu': '', 'tax': '',
       'stocked': true, 'stock': '10', 'unit_name': 'قطعة', 'unit_name_en': 'Piece', 'decimals': 0, 'floor': null, 'max_disc': null, 'units': <J>[], 'codes': <List<Object?>>[],
       'prices': {'': [['1', '2.000']]}, ...o,
     };

@@ -49,7 +49,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     await tester.runAsync(() => allow(true));
-    await tester.tap(find.text(l10n.tr('refreshData')));
+    await tester.tap(find.byTooltip(l10n.tr('refreshData')));
     for (var i = 0; i < 40 && tab('purchases').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
       await tester.pump();

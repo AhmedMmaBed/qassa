@@ -165,20 +165,26 @@ class _ShiftScreenState extends State<ShiftScreen> {
           return RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.all(20), children: [
-              Card(child: Padding(padding: const EdgeInsets.all(20), child: Row(children: [
-                Icon(s == null ? Icons.lock : Icons.lock_open, size: 40, color: s == null ? Colors.red : const Color(0xFF14713A)),
-                const SizedBox(width: 16),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${s == null ? tr('shiftClosed') : tr('shiftOpen')}${a.register == null ? '' : ' · ${a.registers.where((r) => r['id'] == a.register).firstOrNull?['name'] ?? ''}'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  if (s != null) Text('${tr('openedAt')}: ${when(s['opened_at'] as String?)} · ${tr('float')}: ${kwd(s['opening_float'])} · ${tr('expected')}: ${kwd(s['expected_now'] ?? '0')}'),
-                ])),
-                if (a.can('cash.session.open'))
-                  FilledButton.icon(
-                    onPressed: busy || a.mustPickRegister ? null : (s == null ? _open : _close),
-                    icon: Icon(s == null ? Icons.key : Icons.lock),
-                    label: Text(s == null ? tr('openShift') : tr('closeShift')),
-                  ),
-              ]))),
+              LayoutBuilder(builder: (context, box) {
+                final button = FilledButton.icon(
+                  onPressed: busy || a.mustPickRegister ? null : (s == null ? _open : _close),
+                  icon: Icon(s == null ? Icons.key : Icons.lock),
+                  label: Text(s == null ? tr('openShift') : tr('closeShift')),
+                );
+                final narrow = box.maxWidth < 560, may = a.can('cash.session.open');
+                return Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Icon(s == null ? Icons.lock : Icons.lock_open, size: 40, color: s == null ? Colors.red : const Color(0xFF14713A)),
+                    const SizedBox(width: 16),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${s == null ? tr('shiftClosed') : tr('shiftOpen')}${a.register == null ? '' : ' · ${a.registers.where((r) => r['id'] == a.register).firstOrNull?['name'] ?? ''}'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      if (s != null) Text(['${tr('openedAt')}: ${when(s['opened_at'] as String?)}', '${tr('float')}: ${kwd(s['opening_float'])}', '${tr('expected')}: ${kwd(s['expected_now'] ?? '0')}'].join(narrow ? '\n' : ' · ')),
+                    ])),
+                    if (may && !narrow) button,
+                  ]),
+                  if (may && narrow) Padding(padding: const EdgeInsets.only(top: 14), child: button),
+                ])));
+              }),
               const SizedBox(height: 12),
               for (final h in history.where((h) => h['status'] == 'closed').take(30))
                 Card(child: ListTile(

@@ -90,6 +90,7 @@ class AppState extends ChangeNotifier {
   /// Sends waiting receipts when the connection is back.
   Future<void> syncNow() async {
     try {
+      await _count(); // what is really kept, not what was counted last
       if (pending == 0) {
         if (offline) await api.get('/auth/me'); // nothing to send: only ask whether the server is there again
       } else {
