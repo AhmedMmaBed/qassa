@@ -6,6 +6,7 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.booking.models import Appointment
 from apps.core.dates import business_date
 from apps.core.models import OutboxEvent
 from apps.customers.models import Beneficiary, ConsentEvent, Customer
@@ -208,7 +209,6 @@ def test_notices_for_a_booking_a_package_and_a_visit(s):
     r = book(s, soon(120))
     inv = buy(s)
     with tenant_context(s["t"].id):
-        from apps.booking.models import Appointment
         Appointment.objects.filter(id=r.json()["id"]).update(customer=s["sara"])
         plan = PackagePlan.objects.create(name_ar="باقة", service=s["wash"], sessions=5, price=D("50"))
         CustomerPackage.objects.create(customer=s["sara"], plan=plan, service=s["wash"], sold_on_line=InvoiceLine.objects.get(invoice_id=inv["id"]),
