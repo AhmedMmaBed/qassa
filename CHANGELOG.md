@@ -156,6 +156,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
+### Changed — browser headers
+- The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)

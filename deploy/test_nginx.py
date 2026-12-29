@@ -105,6 +105,7 @@ class NginxTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<div id="root">', body)
         self.assertEqual((h.get("x-robots-tag"), h.get("x-qassa-shell")), ("noindex", "1"))
+        self.assertEqual((h.get("x-frame-options"), h.get("x-content-type-options")), ("DENY", "nosniff"))
 
     # ---- public site ----
     def test_the_pixel_is_not_loaded_for_someone_signed_in(self):
