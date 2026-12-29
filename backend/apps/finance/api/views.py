@@ -1,5 +1,7 @@
 """Retail accounting: chart and posting rules, account movements, cash flow, cost and books checks, settlements of own payment methods, sales tax."""
+import datetime
 from datetime import timedelta
+from decimal import Decimal
 
 from drf_spectacular.utils import OpenApiParameter as P
 from drf_spectacular.utils import extend_schema
@@ -10,8 +12,8 @@ from rest_framework.response import Response
 from apps.accounting.api.finance_views import _branch, _date, _entity
 from apps.accounting.api.views import company_wide
 from apps.accounting.coa_template import SALON_COA
-from apps.accounting.models import Account, AccountRoleMapping, JournalLine
-from apps.accounting.services.finance import balance_of
+from apps.accounting.models import DEBIT_NORMAL, Account, AccountRoleMapping, JournalLine
+from apps.accounting.services.finance import _balances, balance_of
 from apps.accounting.services.posting import resolve_role
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -23,6 +25,7 @@ from apps.inventory.api.retail import _page
 from apps.pos.models import PaymentMethod
 from apps.tenancy.api.base import TenantAPIView
 
+ZERO = Decimal("0.000")
 ENTITY = P("legal_entity_id", int, required=True)
 PERIOD = [ENTITY, P("from", str), P("to", str), P("branch_id", int)]
 MONEY = dict(max_digits=18, decimal_places=3)
@@ -60,12 +63,19 @@ ROLE_NAMES = {role: (ar, en) for _, ar, en, _, _, _, _, role in SALON_COA if rol
 def setup_out(entity):
     accounts = list(Account.objects.filter(legal_entity=entity).order_by("code"))
     used = set(JournalLine.objects.filter(entry__legal_entity=entity).order_by().values_list("account_id", flat=True).distinct())
+    net, up = _balances(entity.id, datetime.date.max), {a.id: a.parent_id for a in accounts}
+    own = {a.id: net.get(a.id, ZERO) * (1 if a.type in DEBIT_NORMAL else -1) for a in accounts}
+    total = dict.fromkeys(own, ZERO)      # with everything under it
+    for a, v in own.items():
+        while a is not None:
+            total[a] += v
+            a = up[a]
     roles = {}
     for role, acc in AccountRoleMapping.objects.filter(legal_entity=entity).values_list("role", "account_id"):
         roles[role] = acc
     names = {a.name_en for a in accounts}
     return {"accounts": [{"id": a.id, "code": a.code, "name_ar": a.name_ar, "name_en": a.name_en, "type": a.type, "parent": a.parent_id, "is_postable": a.is_postable,
-                          "is_control": a.is_control, "is_active": a.is_active, "used": a.id in used} for a in accounts],
+                          "is_control": a.is_control, "is_active": a.is_active, "used": a.id in used, "own": str(own[a.id]), "total": str(total[a.id])} for a in accounts],
             "roles": [{"role": r, "account_id": roles.get(r), "name_ar": ar, "name_en": en} for r, (ar, en) in ROLE_NAMES.items() if r in roles or r in [x[-1] for x in [*LOSSES, *WARRANTY]]],
             "templates": [{"code": k, "name_ar": ar, "name_en": en, "accounts": [{"code": c, "name_ar": a, "name_en": e, "added": role in roles if role else e in names}
                                                                                  for c, a, e, _, _, _, role in rows]} for k, (ar, en, rows) in TEMPLATES.items()]}
@@ -86,15 +96,24 @@ class TemplateIn(serializers.Serializer):
 
 class AccountIn(serializers.Serializer):
     code = serializers.RegexField(r"^[0-9][0-9.\-]*$", max_length=20)
-    name_ar = serializers.CharField(max_length=200)
-    name_en = _text(200)
+    name_ar = serializers.CharField(max_length=150)
+    name_en = _text(150)
     type = serializers.CharField(max_length=10)
-    parent_id = serializers.IntegerField()
+    parent_id = serializers.IntegerField(allow_null=True, default=None)      # none: a new top-level account
+    is_postable = serializers.BooleanField(default=True)                     # false: a heading, nothing is entered on it
+
+
+class AccountNumberIn(serializers.Serializer):
+    id = serializers.IntegerField()
+    code = serializers.RegexField(r"^[0-9][0-9.\-]*$", max_length=20)
 
 
 class AccountEditIn(serializers.Serializer):
-    name_ar = serializers.CharField(max_length=200, required=False)
-    name_en = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    code = serializers.RegexField(r"^[0-9][0-9.\-]*$", max_length=20, required=False)
+    subs = AccountNumberIn(many=True, required=False)      # the new numbers of accounts under it, as approved on the screen
+    parent_id = serializers.IntegerField(allow_null=True, required=False)
+    name_ar = serializers.CharField(max_length=150, required=False)
+    name_en = serializers.CharField(max_length=150, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 
 

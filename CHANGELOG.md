@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
+- Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
+- Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
+### Fixed
+- An account whose number was changed can no longer be created a second time by the starter chart.
 ### Fixed — title of the blog's first page
 - It ended in "undefined" in browser tabs and search results, in both languages.
 ### Fixed — a new company's address works at once

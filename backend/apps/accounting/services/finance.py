@@ -11,6 +11,8 @@ from django.db.models import Q, Sum
 from apps.accounting.models import (Account, AccountRoleMapping, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
                                     ReportVersion)
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
+from apps.accounting.services.tree import accounts_of
+from apps.accounting.services.tree import roles as tree_roles
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -284,7 +286,7 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     accs = list(Account.objects.filter(legal_entity=entity, is_postable=True).order_by("code"))
     revenue, rev_total = _rows([a for a in accs if a.type == "revenue"], act, -1)
     expenses, exp_total = _rows([a for a in accs if a.type == "expense"], act, 1)
-    cogs_codes = set(AccountRoleMapping.objects.filter(legal_entity=entity, role__in=DIRECT_COSTS).values_list("account_id", flat=True))
+    cogs_codes = set(accounts_of(entity.id, *DIRECT_COSTS))
     direct = sum((r["amount"] for r in expenses if r["account_id"] in cogs_codes), ZERO)
     out = {"from": d_from.isoformat(), "to": d_to.isoformat(), "branch_id": branch_id,
            "revenue": revenue, "total_revenue": rev_total, "expenses": expenses, "total_expenses": exp_total,
@@ -306,8 +308,10 @@ def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None
         posted = posted.filter(branch_id__in=branch_ids)
     period = posted.filter(entry__entry_date__gte=d_from)
     roles = {}
-    for role, acc in AccountRoleMapping.objects.values_list("role", "account_id"):
-        roles.setdefault(role, []).append(acc)
+    for entity_id in AccountRoleMapping.objects.order_by().values_list("legal_entity_id", flat=True).distinct():
+        for acc, names in tree_roles(entity_id).items():
+            for role in names:
+                roles.setdefault(role, []).append(acc)
 
     def total(q):   # debit - credit
         a = q.aggregate(d=Sum("debit"), c=Sum("credit"))
