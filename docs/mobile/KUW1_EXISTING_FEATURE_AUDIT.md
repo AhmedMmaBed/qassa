@@ -51,7 +51,7 @@ The session and its checks; the feature system (`apps/features`); permissions an
 | Package ids carry the old name | Cannot be changed without losing updates | Kept |
 
 ## Migrations needed
-Phase 1: four tables (`identity 0004`, `notifications 0008` and `0009`). They only add; no existing row changes. The features and plans need none until the owner decides (see the [entitlement matrix](KUW1_ENTITLEMENT_MATRIX.md)).
+Phase 1: four tables (`identity 0005`, `notifications 0008` and `0009`). They only add; no existing row changes. The features and plans need none until the owner decides (see the [entitlement matrix](KUW1_ENTITLEMENT_MATRIX.md)).
 
 ## Order
 Look → workspaces → notifications and devices → daily work → shop till → money → customers. Each step uses the one before it.

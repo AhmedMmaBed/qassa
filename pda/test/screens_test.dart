@@ -19,11 +19,17 @@ J me(List<String> permissions, {List<int> places = const []}) => {
         {'tenant_id': 7, 'tenant_name': 'Shop', 'training': false, 'permissions': permissions, 'all_branches': true, 'branch_ids': [], 'places': places}
       ]};
 
-Api shop(J who, List<String> features) => Api('shop.test',
+Api shop(J who, List<String> features, [Map<String, dynamic> more = const {}]) => Api('shop.test',
     vault: MemoryVault(),
     client: MockClient((r) async {
       sent.add(r);
       final p = r.url.path.replaceFirst('/api/v1', '');
+      if (more.containsKey(p)) {
+        final v = more[p];
+        return http.Response.bytes(utf8.encode(jsonEncode(v is int ? {'error': {'code': 'x'}} : v)), v is int ? v : 200, headers: {'content-type': 'application/json'});
+      }
+      // a server from before workspaces, notifications and devices, unless a test says otherwise
+      if (p == '/workspaces' || p.startsWith('/alerts') || p.startsWith('/auth/app-devices')) return http.Response('{"error": {"code": "not_found"}}', 404, headers: {'content-type': 'application/json'});
       final dynamic body = switch (p) {
         '/auth/csrf' => {'csrfToken': 't'},
         '/auth/me' => who,
@@ -38,13 +44,13 @@ Api shop(J who, List<String> features) => Api('shop.test',
       return http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
     }));
 
-Future<App> open(WidgetTester t, J who, List<String> features) async {
+Future<App> open(WidgetTester t, J who, List<String> features, [Map<String, dynamic> more = const {}]) async {
   sent.clear();
   t.view.physicalSize = const Size(720, 1440); // a 4" handheld
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
   late App app;
-  await t.pumpWidget(RetailApp(home: Start(make: (h) => app = App(shop(who, features)))));
+  await t.pumpWidget(RetailApp(home: Start(make: (h) => app = App(shop(who, features, more)))));
   await t.pumpAndSettle();
   return app;
 }

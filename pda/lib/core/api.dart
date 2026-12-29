@@ -115,6 +115,8 @@ class Api {
   Future<dynamic> get(String path) => _send('GET', path);
   Future<dynamic> post(String path, [Object? body, String? key]) => _send('POST', path, body: body, key: key ?? newKey());
   Future<dynamic> patch(String path, [Object? body]) => _send('PATCH', path, body: body);
+  Future<dynamic> delete(String path) => _send('DELETE', path);
+  Vault get vault => _vault;
 
   Future<dynamic> _send(String method, String path, {Object? body, String? key}) async {
     final write = method != 'GET';

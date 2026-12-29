@@ -46,6 +46,18 @@ class FeaturesView(TenantAPIView):
         return Response({"activity": _activity(res.activity), "pos_mode": res.pos_mode, "features": sorted(usable), **more})
 
 
+class WorkspacesView(TenantAPIView):
+    """The groups of screens the management app offers this person, at this branch."""
+
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=dict)
+    def get(self, request):
+        from apps.features.workspaces import offered
+        branch_id = request.query_params.get("branch_id")
+        company = anywhere(request.tenant_id)
+        here = resolve(request.tenant_id, branch_for(request, branch_id).id).usable if branch_id else company
+        return Response({"workspaces": offered(request.membership.permissions(), company=company, branch=here)})
+
+
 class FeatureSettingIn(serializers.Serializer):
     feature = serializers.SlugField()
     enabled = serializers.BooleanField(allow_null=True)      # null = the activity's default

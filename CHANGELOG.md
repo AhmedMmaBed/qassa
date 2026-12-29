@@ -4,6 +4,14 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — KUW1, the management app (`pda/`, was "KUW1 Retail")
+- KUW1's look in light and dark, a new icon, and a short start that never makes anyone wait. The look is one package for the three apps (`packages/kuw1_ui`).
+- Workspaces: the server says which screens a person is offered, and the app changes between them without signing out. With an older server the app shows what it showed before.
+- The day also over 7 or 30 days, against the same length before it, with the time of the figures. A screen for open shifts.
+- Notifications inside the app: decisions that wait, own tasks, low stock, the day's summary. Written by a task, never inside a sale. Push is built on the server and stays off until `QASSA_FCM_SERVICE_ACCOUNT` is set; the app's part of it is not built yet.
+- A person sees the phones signed in to their account and can sign them out. A new password signs out the others. `QASSA_APP_MIN_VERSIONS` can stop old versions; it is empty.
+- Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
+
 ### Added — Meta Pixel on the public site
 - The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.
 ### Changed — inviting someone who already has an account

@@ -8,6 +8,7 @@
 - [ ] Tried on an iPhone (needs the Apple developer account)
 - [ ] An accountant has accepted the money screens
 - [ ] A made-up company with made-up data and an account for the reviewers; no real customer's data
+- [ ] The privacy page says that the device's model and app version are kept (from the security review)
 - [ ] Privacy answers of both stores match what the app sends: account, device model and app version, and the push address once push is on
 - [ ] Texts and pictures for the stores (see `docs/store`)
 - [ ] The signing key is the existing one, kept outside this repository

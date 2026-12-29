@@ -1,8 +1,8 @@
 name: qassa_retail
-description: "KUW1: stock work on handhelds and phones, and the manager's day."
+description: "KUW1: running the business from a phone, and stock work on handhelds."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.13.7
@@ -19,6 +19,8 @@ dependencies:
   package_info_plus: ^10.2.2
   flutter_localizations:
     sdk: flutter
+  kuw1_ui:
+    path: ../packages/kuw1_ui
 
 dev_dependencies:
   flutter_test:
@@ -29,8 +31,7 @@ dev_dependencies:
 flutter:
 
   uses-material-design: true
-  assets:
-    - assets/logo.png
+  # for printed labels only; the screens use the fonts of kuw1_ui
   fonts:
     - family: Alexandria
       fonts:

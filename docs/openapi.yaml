@@ -1664,6 +1664,111 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/alerts:
+    get:
+      operationId: v1_alerts_retrieve
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/alerts/preferences:
+    get:
+      operationId: v1_alerts_preferences_retrieve
+      description: What this person wants to be told about, in this company. `kinds`
+        are those they may get at all.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_alerts_preferences_partial_update
+      description: What this person wants to be told about, in this company. `kinds`
+        are those they may get at all.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertPreferenceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertPreferenceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertPreferenceIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/alerts/read:
+    post:
+      operationId: v1_alerts_read_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertsReadIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertsReadIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertsReadIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/alerts/unread:
+    get:
+      operationId: v1_alerts_unread_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/app/bookings:
     get:
       operationId: v1_app_bookings_retrieve
@@ -1947,6 +2052,79 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/auth/app-devices:
+    get:
+      operationId: app_devices_list
+      description: 'An account''s own devices. Not from a till opened with a PIN:
+        four digits do not manage someone''s sign-ins.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_auth_app_devices_create
+      description: 'An account''s own devices. Not from a till opened with a PIN:
+        four digits do not manage someone''s sign-ins.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppDeviceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppDeviceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppDeviceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: app_devices_sign_out_others
+      description: Every device but this one.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/app-devices/{id}:
+    delete:
+      operationId: app_device_sign_out
+      description: 'An account''s own devices. Not from a till opened with a PIN:
+        four digits do not manage someone''s sign-ins.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auth/csrf:
     get:
       operationId: v1_auth_csrf_retrieve
@@ -4915,7 +5093,8 @@ paths:
     get:
       operationId: v1_manage_summary_retrieve
       description: |-
-        One business day: sales against the day before and the same weekday, per branch, how it was paid, open drawers, stock that needs
+        One business day, or `days` of them ending with it: sales against the day before and the same weekday (a longer period: against the
+        one of the same length before it), per branch, how it was paid, open drawers, stock that needs
         attention, customers and debts.
       parameters:
       - in: query
@@ -4926,6 +5105,10 @@ paths:
         name: date
         schema:
           type: string
+      - in: query
+        name: days
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -12850,6 +13033,28 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/workspaces:
+    get:
+      operationId: v1_workspaces_retrieve
+      description: The groups of screens the management app offers this person, at
+        this branch.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
 components:
   schemas:
     Account:
@@ -13129,6 +13334,49 @@ components:
       - product_id
       - qty_delta
       - reason
+    AlertsReadIn:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 200
+    AppDeviceIn:
+      type: object
+      properties:
+        app:
+          $ref: '#/components/schemas/AppEnum'
+        install_id:
+          type: string
+          pattern: ^[A-Za-z0-9-]{16,64}$
+        platform:
+          allOf:
+          - $ref: '#/components/schemas/PlatformEnum'
+          default: other
+        name:
+          type: string
+          default: ''
+          maxLength: 80
+        app_version:
+          type: string
+          default: ''
+          maxLength: 24
+        push_token:
+          type: string
+          maxLength: 512
+      required:
+      - app
+      - install_id
+    AppEnum:
+      enum:
+      - kuw1
+      - pos
+      type: string
+      description: |-
+        * `kuw1` - Kuw1
+        * `pos` - Pos
     AppointmentIn:
       type: object
       properties:
@@ -16842,6 +17090,26 @@ components:
       required:
       - sent
       - to
+    MutedEnum:
+      enum:
+      - approval.count
+      - approval.drawer
+      - approval.order
+      - approval.request
+      - approval.transfer
+      - day.summary
+      - stock.low
+      - task.mine
+      type: string
+      description: |-
+        * `approval.count` - approval.count
+        * `approval.drawer` - approval.drawer
+        * `approval.order` - approval.order
+        * `approval.request` - approval.request
+        * `approval.transfer` - approval.transfer
+        * `day.summary` - day.summary
+        * `stock.low` - stock.low
+        * `task.mine` - task.mine
     NewLocation:
       type: object
       properties:
@@ -17342,6 +17610,16 @@ components:
           type: string
           maxLength: 16
         is_default:
+          type: boolean
+    PatchedAlertPreferenceIn:
+      type: object
+      properties:
+        muted:
+          type: array
+          items:
+            $ref: '#/components/schemas/MutedEnum'
+          maxItems: 50
+        push:
           type: boolean
     PatchedBatchStatusIn:
       type: object
@@ -19223,6 +19501,16 @@ components:
             type: integer
             minimum: 0
             nullable: true
+    PlatformEnum:
+      enum:
+      - android
+      - ios
+      - other
+      type: string
+      description: |-
+        * `android` - android
+        * `ios` - ios
+        * `other` - other
     PlatformSettings:
       type: object
       properties:
