@@ -69,3 +69,13 @@ All need the customer's own sign-in, answer for that customer in that company on
 | `GET`, `POST /app/me/profile` | Own details and consent to messages; the mobile number is read only |
 
 An older server has none of them: the app then shows an error with "try again" on those screens, and booking works as before. So the server is updated first.
+
+## Added in Phase 6
+| Address | What |
+|---|---|
+| `GET /insights` | Existed. Each finding now also has `nature`: `fact`, `indicator`, `prediction` or `suggestion`. New findings: `branches`, `products`, `margin`, `staff` |
+| `GET /alerts` | Each alert now also has `branch_id`. New kinds: `insight.expiry`, `insight.cost_up`, `insight.margin`, `insight.returns`, `insight.drawer` |
+| `GET /workspaces` | May offer one more screen, `insights`. An app from before ignores it |
+| Every address under `/app/` that writes | A view-only company answers `salon_read_only`; signing in, cancelling a booking, deleting the account and withdrawing consent still work |
+
+Nothing in the database changes.
