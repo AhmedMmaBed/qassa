@@ -40,6 +40,17 @@ describe('the repository’s own content', () => {
     expect(read('blog/sample-article/index.html')).toContain('content="noindex"')
     expect(read('sitemap-blog.xml')).not.toContain('sample-article')
   })
+
+  it('fits what Google shows: titles up to 60 characters, category pages with a full description and text', () => {
+    const { posts } = build({ out })
+    expect(posts.filter((p) => p.title.length > 60).map((p) => `${p.lang}/${p.slug}`)).toEqual([])
+    for (const lang of ['', 'en/']) for (const c of new Set(posts.map((p) => p.category))) {
+      const html = read(`blog/${lang}category/${c}/index.html`)
+      const { length } = html.match(/<meta name="description" content="([^"]*)"/)[1]
+      expect(length, `${lang}${c}`).toBeGreaterThanOrEqual(120); expect(length, `${lang}${c}`).toBeLessThanOrEqual(160)
+      expect(html).toContain('<section class="about">')
+    }
+  })
 })
 
 describe('article page', () => {

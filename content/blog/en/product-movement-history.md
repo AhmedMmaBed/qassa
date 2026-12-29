@@ -1,5 +1,5 @@
 ---
-title: "Where Did the Stock Go? Tracing One Product From Purchase to Sale"
+title: "Where Did the Stock Go? Tracing One Product Step by Step"
 description: "A practical way to find why an item is short: start from the last correct count, follow sales, purchases, damage and transfers, with a worked example."
 slug: product-movement-history
 lang: en

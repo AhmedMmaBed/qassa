@@ -104,7 +104,10 @@ function loadCategories(dir, errors) {
   const cats = parseYaml(readFileSync(file, 'utf8')) ?? {}
   for (const [k, c] of Object.entries(cats)) {
     if (!SLUG.test(k)) errors.push(`categories.yml: bad key "${k}"`)
-    for (const l of LANGS) if (!isText(c?.[l]?.name) || !isText(c?.[l]?.description)) errors.push(`categories.yml: "${k}" needs ${l}.name and ${l}.description`)
+    for (const l of LANGS) {
+      if (!isText(c?.[l]?.name) || !isText(c?.[l]?.description)) errors.push(`categories.yml: "${k}" needs ${l}.name and ${l}.description`)
+      if (c?.[l]?.about !== undefined && !(Array.isArray(c[l].about) && c[l].about.every(isText))) errors.push(`categories.yml: "${k}" ${l}.about must be a list of paragraphs`)
+    }
   }
   return cats
 }
