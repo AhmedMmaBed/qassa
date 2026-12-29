@@ -34,6 +34,7 @@ class AppState extends ChangeNotifier {
   }
 
   J? shift; // the branch's open cash session, or null
+  bool shiftHidden = false; // this person may sell but not see the drawer: the server alone knows whether it is open
   bool loading = false;
   bool offline = false; // last call could not reach the server: sales are kept on the tablet
   int pending = 0; // receipts waiting to be sent
@@ -220,6 +221,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     await loadDevice();
+    if (!offline && isShop && branch?['id'] != null) await snapshots.refresh(api, branch!['id'] as int, deviceBranch);
     if (!offline) await syncNow();
   }
 
@@ -390,9 +392,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshShift() async {
     if (branch == null) return;
+    shiftHidden = false;
     try {
       final all = asList(await cget('/pos/sessions?branch_id=${branch!['id']}'));
       shift = mustPickRegister ? null : all.where((s) => s['status'] == 'open' && (register == null || s['register'] == register)).firstOrNull;
+    } on ApiError catch (e) {
+      shift = null;
+      shiftHidden = e.status == 403;
     } catch (_) {
       shift = null;
     }

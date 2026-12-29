@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kuw1_ui/kuw1_ui.dart' show Brand;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
@@ -238,7 +239,7 @@ class _PosScreenState extends State<PosScreen> {
             for (final l in asList(inv['lines'])) _kv('${l['qty'] > 1 ? '${l['qty']}× ' : ''}${a.lang == 'en' && '${l['name_en']}'.isNotEmpty ? l['name_en'] : l['name_ar']}', kwd(l['line_total'])),
             const Divider(),
             _kv(tr('total'), kwd(inv['total']), bold: true),
-            if (changeDue > 0) _kv(tr('change'), kwd(kd(changeDue)), bold: true, color: const Color(0xFF067C44)),
+            if (changeDue > 0) _kv(tr('change'), kwd(kd(changeDue)), bold: true, color: const Color(0xFF14713A)),
           ])),
           actions: [
             OutlinedButton.icon(onPressed: () => sendWhatsApp(context, a, inv), icon: const Icon(Icons.chat), label: Text(tr('whatsapp'))),
@@ -264,12 +265,12 @@ class _PosScreenState extends State<PosScreen> {
         Positioned.fill(child: _catalog()),
         if (showCart) ...[
           Positioned.fill(child: GestureDetector(onTap: () => setState(() => showCart = false), child: Container(color: Colors.black26))),
-          PositionedDirectional(top: 0, bottom: 0, end: 0, width: 440,
+          PositionedDirectional(top: 0, bottom: 0, end: 0, width: MediaQuery.sizeOf(context).width < 440 ? MediaQuery.sizeOf(context).width : 440,
               child: Material(elevation: 12, child: _cart())),
         ] else
           PositionedDirectional(bottom: 20, end: 20, child: FloatingActionButton.extended(
             onPressed: () => setState(() => showCart = true),
-            backgroundColor: const Color(0xFF0CD273), foregroundColor: const Color(0xFF081510),
+            backgroundColor: Brand.blue, foregroundColor: Colors.white,
             icon: Badge(label: Text('${lines.length}'), isLabelVisible: lines.isNotEmpty, child: const Icon(Icons.receipt_long)),
             label: Text(quote == null || lines.isEmpty ? tr('invoice') : '${tr('invoice')} · ${kwd(kd(total))}',
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -330,11 +331,11 @@ class _PosScreenState extends State<PosScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                CircleAvatar(backgroundColor: const Color(0xFFDDF6E8), child: Icon(icon, color: const Color(0xFF067C44))),
+                CircleAvatar(backgroundColor: const Color(0xFFE3EDFD), child: Icon(icon, color: Brand.blue)),
                 const Spacer(),
                 Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(sub, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                Text(price, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF067C44))),
+                Text(price, style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.blueDeep)),
               ]),
             ),
           ),
@@ -391,7 +392,7 @@ class _PosScreenState extends State<PosScreen> {
             if (b != null && b.isNotEmpty && b != 'no_open_session' && b != 'split' && b != 'tip')
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(errText(b), style: const TextStyle(color: Colors.red, fontSize: 13))),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0CD273), foregroundColor: Colors.black, minimumSize: const Size.fromHeight(58)),
+              style: FilledButton.styleFrom(backgroundColor: Brand.blue, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(58)),
               onPressed: b == null && !busy ? checkout : null,
               child: busy ? const CircularProgressIndicator() : Text(tr('checkout'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
@@ -411,7 +412,7 @@ class _PosScreenState extends State<PosScreen> {
 
   Widget _lineCard(Line l, String? lineTotal) => Card(
         key: l.key,
-        color: const Color(0xFFF1F5F2),
+        color: const Color(0xFFF3F7FC),
         elevation: 0,
         margin: const EdgeInsets.symmetric(vertical: 4),
         child: Padding(
@@ -497,7 +498,7 @@ class _PosScreenState extends State<PosScreen> {
       if (mode == 'cash') ...[
         NumField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('tendered'))),
-        if (tendered.text.isNotEmpty && quote != null && changeDue >= 0) _kv(tr('change'), kwd(kd(changeDue)), bold: true, color: const Color(0xFF067C44)),
+        if (tendered.text.isNotEmpty && quote != null && changeDue >= 0) _kv(tr('change'), kwd(kd(changeDue)), bold: true, color: const Color(0xFF14713A)),
       ],
       if (mode == 'split')
         Row(children: [

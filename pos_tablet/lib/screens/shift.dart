@@ -7,6 +7,8 @@ import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
 import '../numpad.dart';
+import '../retail/money.dart' show safe, zero;
+import 'retail/dialogs.dart' show withBoss;
 
 const notes = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250'];
 const coins = ['0.100', '0.050', '0.020', '0.010', '0.005'];
@@ -72,7 +74,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
 
   Future<void> _close() async {
     final shift = a.shift!;
-    final expected = double.tryParse('${shift['expected_now'] ?? '0'}') ?? 0;
+    final expected = safe(shift['expected_now']);
     final counts = {for (final d in [...notes, ...coins]) d: TextEditingController()};
     final notesC = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (d) => StatefulBuilder(builder: (d, set) {
@@ -80,7 +82,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       return AlertDialog(
         title: Text(tr('closeShift')),
         content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (expected == 0) Text(tr('noCashToCount')) else ...[
+          if (expected == zero) Text(tr('noCashToCount')) else ...[
             Text(tr('countHelp')),
             const SizedBox(height: 8),
             for (final den in [...notes, ...coins])
@@ -94,7 +96,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
               ])),
             const Divider(),
             Row(children: [Text(tr('counted'), style: const TextStyle(fontWeight: FontWeight.w800)), const Spacer(), Text(kwd((counted / 1000).toStringAsFixed(3)), textDirection: TextDirection.ltr)]),
-            Row(children: [Text(tr('expected')), const Spacer(), Text(kwd(expected.toStringAsFixed(3)), textDirection: TextDirection.ltr)]),
+            Row(children: [Text(tr('expected')), const Spacer(), Text(kwd(shift['expected_now'] ?? '0'), textDirection: TextDirection.ltr)]),
           ],
           const SizedBox(height: 8),
           TextField(controller: notesC, decoration: InputDecoration(labelText: isAr ? 'ملاحظات' : 'Notes')),
@@ -106,7 +108,9 @@ class _ShiftScreenState extends State<ShiftScreen> {
     setState(() => busy = true);
     try {
       final den = {for (final e in counts.entries) if ((int.tryParse(e.value.text) ?? 0) > 0) e.key: int.parse(e.value.text)};
-      await a.api.post('/pos/sessions/${shift['id']}/close', {'denominations': den, 'notes': notesC.text});
+      if (!mounted) return;
+      final done = await withBoss(context, a, 'close', (h) => a.api.post('/pos/sessions/${shift['id']}/close', {'denominations': den, 'notes': notesC.text}, null, h));
+      if (!done) return;
       await _load();
       await _report(shift['id'] as int, print: true);
     } catch (e) {
@@ -162,15 +166,15 @@ class _ShiftScreenState extends State<ShiftScreen> {
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.all(20), children: [
               Card(child: Padding(padding: const EdgeInsets.all(20), child: Row(children: [
-                Icon(s == null ? Icons.lock : Icons.lock_open, size: 40, color: s == null ? Colors.red : const Color(0xFF067C44)),
+                Icon(s == null ? Icons.lock : Icons.lock_open, size: 40, color: s == null ? Colors.red : const Color(0xFF14713A)),
                 const SizedBox(width: 16),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s == null ? tr('shiftClosed') : tr('shiftOpen'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text('${s == null ? tr('shiftClosed') : tr('shiftOpen')}${a.register == null ? '' : ' · ${a.registers.where((r) => r['id'] == a.register).firstOrNull?['name'] ?? ''}'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   if (s != null) Text('${tr('openedAt')}: ${when(s['opened_at'] as String?)} · ${tr('float')}: ${kwd(s['opening_float'])} · ${tr('expected')}: ${kwd(s['expected_now'] ?? '0')}'),
                 ])),
                 if (a.can('cash.session.open'))
                   FilledButton.icon(
-                    onPressed: busy ? null : (s == null ? _open : _close),
+                    onPressed: busy || a.mustPickRegister ? null : (s == null ? _open : _close),
                     icon: Icon(s == null ? Icons.key : Icons.lock),
                     label: Text(s == null ? tr('openShift') : tr('closeShift')),
                   ),
@@ -178,7 +182,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
               const SizedBox(height: 12),
               for (final h in history.where((h) => h['status'] == 'closed').take(30))
                 Card(child: ListTile(
-                  title: Text('${when(h['opened_at'] as String?)} → ${when(h['closed_at'] as String?)}'),
+                  title: Text('${'${h['register_name'] ?? ''}'.isEmpty ? '' : '${h['register_name']} · '}${when(h['opened_at'] as String?)} → ${when(h['closed_at'] as String?)}'),
                   subtitle: Text('${tr('expected')}: ${kwd(h['expected_cash'] ?? '0')} · ${tr('counted')}: ${kwd(h['counted_cash'] ?? '0')}'
                       '${h['variance'] != null && h['variance'] != '0.000' ? ' · ${tr('variance')}: ${kwd(h['variance'])}' : ''}'),
                   trailing: OutlinedButton.icon(onPressed: () => _report(h['id'] as int), icon: const Icon(Icons.summarize), label: Text(tr('shiftReport'))),

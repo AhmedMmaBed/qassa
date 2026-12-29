@@ -50,6 +50,7 @@ class Server {
         final sales = (jsonDecode(r.body)['sales'] as List).map((x) => asJ(x['payload'])).toList();
         synced.addAll(sales);
         return ok({'results': [for (final s in sales) sync?.call(s) ?? {'uuid': s['uuid'], 'status': 'synced'}].where((x) => x.isNotEmpty).toList()});
+      case '/pos/invoices/9/credit-notes': return ok({'id': 9, 'number': 'INV-9', 'lines': [], 'payments': [], 'credit_notes': [{'number': 'CN-1', 'total': '0.333', 'issued_at': '2026-12-29T08:00:00Z', 'lines': []}]}, 201);
       default: return ok([]);
     }
   }

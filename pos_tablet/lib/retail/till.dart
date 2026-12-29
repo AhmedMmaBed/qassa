@@ -57,7 +57,7 @@ class Till extends ChangeNotifier {
 
   /// A sale that was sent and got no answer. Until it is settled nothing else is sold here.
   J? unfinished;
-  Shop? shop;
+  Shop? get shop => a.snapshots.of(branch);
   int? _branch;
   Timer? _wait;
   int _asked = 0;
@@ -109,7 +109,7 @@ class Till extends ChangeNotifier {
     if (_gone || b != branch) return;
     unfinished = attempt;
     if (cart != null) _fill(cart);
-    shop = await a.snapshots.load(b);
+    await a.snapshots.load(b);
     if (_gone || b != branch) return;
     changed(newSale: false);
     if (customer != null) _wallet();
@@ -374,7 +374,7 @@ class Till extends ChangeNotifier {
   /// Why it cannot be paid for yet: an error code, '' when there is nothing to say, null when it can.
   String? get blocker {
     if (a.mustPickRegister) return 'register_needed';
-    if (a.shift == null) return 'no_open_session';
+    if (a.shift == null && !a.shiftHidden) return 'no_open_session';
     if (offline && a.deviceBranch != branch) return 'offline_device_missing';
     if (lines.isEmpty) return '';
     if (lines.any((l) => l.unitPrice != null && safe(l.unitPrice) <= zero)) return 'price_required';
@@ -561,7 +561,6 @@ class Till extends ChangeNotifier {
       try {
         shop!.take(cart, b, coupon: used, customerId: who?['id'] as int?);
         await a.snapshots.save(branch!, shop!.bundle);
-        shop = await a.snapshots.load(branch!);
       } catch (_) {}
       await _settled();
       _clear();
@@ -574,9 +573,6 @@ class Till extends ChangeNotifier {
       _tell();
     }
   }
-
-  /// Fresh prices after the snapshot was read again.
-  Future<void> reloadShop() async { if (branch != null) shop = await a.snapshots.load(branch!); }
 
   // ---------- carts put aside ----------
   Future<void> hold(String label) async {

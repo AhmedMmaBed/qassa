@@ -47,6 +47,9 @@ class Snapshots {
     } catch (_) {/* no place for files: it lasts until the app closes */}
   }
 
+  /// The copy in memory, once [load] or [refresh] has put it there.
+  Shop? of(int? branch) => branch != null && branch == _branch ? _shop : null;
+
   Future<Shop?> load(int branch) async {
     if (_branch == branch && _shop != null) return _shop;
     try {
