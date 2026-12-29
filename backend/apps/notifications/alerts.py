@@ -38,7 +38,14 @@ KINDS = {
     "task.mine": Kind("action", ("inventory.view",), ("pda",), "لديك مهمة جديدة في المخزن", "You have a new stock task"),
     "stock.low": Kind("info", ("inventory.view",), ("management_app", "product_catalogue"), "منتجات وصلت إلى حد إعادة الطلب", "Products reached their reorder level"),
     "day.summary": Kind("info", ("cash.variance.approve",), ("management_app",), "ملخص أمس جاهز", "Yesterday's summary is ready"),
+    # a finding of apps/reporting/insights.py, with that finding's own permissions (a test compares them); its name says which
+    "insight.expiry": Kind("action", ("inventory.view",), ("management_app", "insights", "expiry"), "بضاعة قد تنتهي قبل بيعها", "Goods may expire unsold", True),
+    "insight.cost_up": Kind("info", ("inventory.order", "inventory.order.approve", "report.view.cost_profit"), ("management_app", "insights"), "أسعار شراء زادت", "Purchase prices went up"),
+    "insight.margin": Kind("action", ("report.view.cost_profit",), ("management_app", "insights"), "منتجات تحتاج مراجعة السعر", "Products whose price needs a look"),
+    "insight.returns": Kind("action", ("cash.variance.approve", "report.view.cost_profit"), ("management_app", "insights"), "مرتجعات تحتاج نظرة", "Returns worth a look"),
+    "insight.drawer": Kind("action", ("cash.variance.approve",), ("management_app", "insights"), "الصندوق يحتاج نظرة", "The drawer needs a look"),
 }
+TOLD_WHEN_URGENT = ("expiry", "cost_up", "margin")       # the others whenever there is something to show
 
 
 # ---------- reading ----------
@@ -158,7 +165,40 @@ def daily(today=None) -> int:
                 n += len(new)
         except Exception:  # noqa: BLE001
             log.exception("daily alerts of company %s", t.id)
+        try:
+            n += findings(t.id, today)
+        except Exception:  # noqa: BLE001 — a finding that fails never holds back the day's summary
+            log.exception("findings of company %s", t.id)
     return n
+
+
+def findings(tenant_id: int, today) -> int:
+    """What the insights found in each branch, at most once a week each. A count and nothing else: the figures are on the screen it opens."""
+    from apps.features.services.resolve import anywhere
+    from apps.notifications import push
+    from apps.reporting.core import Ctx
+    from apps.reporting.insights import INSIGHTS, URGENT
+    from apps.tenancy.models import Branch
+    year, week, _ = today.isocalendar()
+    with tenant_context(tenant_id):
+        usable, rows = anywhere(tenant_id), []
+        kinds = [k for k, v in KINDS.items() if k.startswith("insight.") and usable.issuperset(v.features)]
+        if not kinds:
+            return 0
+        for b in Branch.objects.filter(is_active=True):
+            keys = {k: f"{k}:{b.id}:{year}-{week}" for k in kinds}
+            told = set(Alert.objects.filter(dedupe_key__in=keys.values()).values_list("dedupe_key", flat=True))
+            ctx = Ctx(today, today, [b.id], cost=True)
+            for k, key in keys.items():
+                if key in told:
+                    continue
+                code = k.removeprefix("insight.")
+                f = INSIGHTS[code].fn(ctx)
+                if f.rows and (f.level == URGENT or code not in TOLD_WHEN_URGENT):
+                    rows.append(Alert(tenant_id=tenant_id, kind=k, severity=KINDS[k].severity, branch_id=b.id, data={"count": len(f.rows) + f.more}, dedupe_key=key))
+        new = _write(tenant_id, rows)
+        push.queue(new)
+        return len(new)
 
 
 def readers(alert) -> list[Membership]:

@@ -31,8 +31,8 @@ Unlocking with fingerprint or face; the app's part of push; the sync centre; not
 2. Merged. On the dashboard only: calendar view, joining customers, setting working hours, paying commissions out, exporting reports.
 3. Merged; what is left of it is above.
 4. Merged. On the dashboard only: chart of accounts, manual entries, closing, tax, larger units and discounts on an order, quotes, returns to suppliers, landed cost, exporting. Waits for an accountant.
-5. Built, waits for review. Not built, because the server has nothing for it: online shopping, order and delivery tracking, support chat. Push needs Firebase. Online payment stays off.
+5. Merged. Not built, because the server has nothing for it: online shopping, order and delivery tracking, support chat. Push needs Firebase. Online payment stays off.
    - The app's name is still open; nothing was renamed.
    - A branded app on a real phone: its icon and start picture must be the salon's own.
-6. Insights by fixed rules. No company data goes to an outside AI service without an approved policy.
+6. Built, waits for review. Findings by fixed rules for shops; salons have none of their own yet. No company data goes to an outside AI service without an approved policy.
 7. Whole regression, devices, security, stores.

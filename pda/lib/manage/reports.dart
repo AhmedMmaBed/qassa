@@ -9,7 +9,17 @@ import '../ui/kit.dart';
 import 'common.dart';
 import 'day.dart' show amount;
 
-String _title(J x, [String key = '']) => '${x[isAr ? '${key}ar' : '${key}en'] ?? x['${key}ar'] ?? ''}';
+String titleOf(J x, [String key = '']) => '${x[isAr ? '${key}ar' : '${key}en'] ?? x['${key}ar'] ?? ''}';
+
+/// One value of a report, as its column's type is written.
+String showCell(J col, dynamic v) => v == null || v == '' ? '—' : switch (col['type']) {
+      'name' => '${(v as List)[isAr || '${v[1]}'.isEmpty ? 0 : 1]}',
+      'money' => amount(v),
+      'percent' => '\u2066$v%\u2069',
+      'time' => when(v),
+      'text' => '$v',
+      _ => '\u2066$v\u2069',
+    };
 
 /// A period: the usual ones at a touch, any other from the calendar.
 class PeriodPick extends StatelessWidget {
@@ -48,7 +58,7 @@ class ReportsScreen extends StatelessWidget {
                 Title2(tr('g_$g')),
                 Card(
                     child: Column(children: [
-                  for (final r in rows.where((r) => r['group'] == g)) ListTile(dense: true, title: Text(_title(r)), trailing: const Icon(Icons.chevron_right), onTap: () => go(context, ShopReport(app: app, report: r))),
+                  for (final r in rows.where((r) => r['group'] == g)) ListTile(dense: true, title: Text(titleOf(r)), trailing: const Icon(Icons.chevron_right), onTap: () => go(context, ShopReport(app: app, report: r))),
                 ])),
               ],
           ])));
@@ -168,27 +178,18 @@ class _ShopReportState extends State<ShopReport> {
         if (sort.isNotEmpty) 'sort=${Uri.encodeQueryComponent(sort)}',
       ].join('&')}';
 
-  static String show(J col, dynamic v) => v == null || v == '' ? '—' : switch (col['type']) {
-        'name' => '${(v as List)[isAr || '${v[1]}'.isEmpty ? 0 : 1]}',
-        'money' => amount(v),
-        'percent' => '\u2066$v%\u2069',
-        'time' => when(v),
-        'text' => '$v',
-        _ => '\u2066$v\u2069',
-      };
-
   void _sortBy(String k) => setState(() => sort = sort == '-$k' ? k : '-$k');
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(_title(widget.report))),
+      appBar: AppBar(title: Text(titleOf(widget.report))),
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (_has('period')) PeriodPick(from, to, (a, b) => setState(() { from = a; to = b; })),
               if (_has('branch')) BranchPick(widget.app, branch, (b) => setState(() => branch = b)),
-              if (_title(widget.report, 'note_').isNotEmpty) Text(_title(widget.report, 'note_'), style: TextStyle(color: muted, fontSize: 12)),
+              if (titleOf(widget.report, 'note_').isNotEmpty) Text(titleOf(widget.report, 'note_'), style: TextStyle(color: muted, fontSize: 12)),
             ])),
         Expanded(child: _Rows(key: ValueKey('${_path(0)}$table'), load: (p) async => asJ(await widget.app.api.get(_path(p))), sort: sort, sortBy: _sortBy, table: table ?? MediaQuery.sizeOf(context).width >= 700, onTable: (v) => setState(() => table = v))),
       ]));
@@ -223,8 +224,8 @@ class _RowsState extends State<_Rows> {
             child: ListView(padding: const EdgeInsets.all(12), physics: const AlwaysScrollableScrollPhysics(), children: [
               if (facts.isNotEmpty || totals.isNotEmpty)
                 Figures([
-                  for (final f in facts) (_title(f), _ShopReportState.show(f, f['value'])),
-                  for (final c in cols) if (totals[c['key']] != null) (_title(c), _ShopReportState.show(c, totals[c['key']])),
+                  for (final f in facts) (titleOf(f), showCell(f, f['value'])),
+                  for (final c in cols) if (totals[c['key']] != null) (titleOf(c), showCell(c, totals[c['key']])),
                 ], title: tr('total')),
               Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -234,10 +235,10 @@ class _RowsState extends State<_Rows> {
                     if (d['sortable'] == true && !widget.table)
                       PopupMenuButton<String>(
                           onSelected: widget.sortBy,
-                          itemBuilder: (_) => [for (final c in cols) PopupMenuItem(value: '${c['key']}', child: Text('${_title(c)}${widget.sort == c['key'] ? ' ↑' : widget.sort == '-${c['key']}' ? ' ↓' : ''}'))],
+                          itemBuilder: (_) => [for (final c in cols) PopupMenuItem(value: '${c['key']}', child: Text('${titleOf(c)}${widget.sort == c['key'] ? ' ↑' : widget.sort == '-${c['key']}' ? ' ↓' : ''}'))],
                           child: Chip(avatar: const Icon(Icons.sort, size: 16), label: Text(tr('sortBy')))),
                   ])),
-              if (rows.isEmpty) const Empty() else if (widget.table) _table(cols, rows, d['sortable'] == true) else for (final r in rows) _card(cols, r),
+              if (rows.isEmpty) const Empty() else if (widget.table) _table(cols, rows, d['sortable'] == true) else for (final r in rows) RowCard(cols, r),
               if (page < (d['pages'] as int))
                 Padding(
                     padding: const EdgeInsets.all(8),
@@ -249,20 +250,6 @@ class _RowsState extends State<_Rows> {
             ]));
       });
 
-  /// What the row is about, its last figure beside it, and two more under it; every column once opened.
-  Widget _card(List<J> cols, J r) {
-    String v(J c) => _ShopReportState.show(c, r[c['key']]);
-    final rest = cols.skip(1).toList(), main = rest.where((c) => c['key'] == 'net' || c['key'] == 'total').firstOrNull ?? rest.where((c) => c['type'] == 'money').firstOrNull ?? rest.lastOrNull;
-    final few = rest.where((c) => c != main && '${r[c['key']] ?? ''}'.isNotEmpty).take(2).map((c) => '${_title(c)}: ${v(c)}').join(' · ');
-    return Card(
-        clipBehavior: Clip.antiAlias,
-        child: ExpansionTile(
-            shape: const Border(), title: Text(v(cols.first), style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: few.isEmpty ? null : Text(few, style: TextStyle(color: muted, fontSize: 13)),
-            trailing: main == null ? null : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 130), child: Text(v(main), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            children: [for (final c in cols) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(_title(c), style: TextStyle(color: muted))), Flexible(child: Text(v(c), textAlign: TextAlign.end))]))]));
-  }
-
   Widget _table(List<J> cols, List<J> rows, bool sortable) {
     DataTable part(List<J> part) => DataTable(
         headingRowHeight: 48, dataRowMinHeight: 48, dataRowMaxHeight: 48, horizontalMargin: 12, columnSpacing: 18,
@@ -270,14 +257,41 @@ class _RowsState extends State<_Rows> {
           for (final c in part)
             DataColumn(
                 numeric: !const ['text', 'name', 'date', 'time'].contains(c['type']),
-                label: InkWell(onTap: sortable ? () => widget.sortBy('${c['key']}') : null, child: Text('${_title(c)}${widget.sort == c['key'] ? ' ↑' : widget.sort == '-${c['key']}' ? ' ↓' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)))),
+                label: InkWell(onTap: sortable ? () => widget.sortBy('${c['key']}') : null, child: Text('${titleOf(c)}${widget.sort == c['key'] ? ' ↑' : widget.sort == '-${c['key']}' ? ' ↓' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)))),
         ],
-        rows: [for (final r in rows) DataRow(cells: [for (final c in part) DataCell(ConstrainedBox(constraints: BoxConstraints(maxWidth: c == cols.first ? 130 : 220), child: Text(_ShopReportState.show(c, r[c['key']]), maxLines: 2, overflow: TextOverflow.ellipsis)))])]);
+        rows: [for (final r in rows) DataRow(cells: [for (final c in part) DataCell(ConstrainedBox(constraints: BoxConstraints(maxWidth: c == cols.first ? 130 : 220), child: Text(showCell(c, r[c['key']]), maxLines: 2, overflow: TextOverflow.ellipsis)))])]);
     return Card(
         clipBehavior: Clip.antiAlias,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           DecoratedBox(decoration: BoxDecoration(border: BorderDirectional(end: BorderSide(color: tones.line))), child: part([cols.first])),
           Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: part(cols.skip(1).toList()))),
         ]));
+  }
+}
+
+/// What the row is about, its last figure beside it, and two more under it; every column once opened.
+class RowCard extends StatelessWidget {
+  const RowCard(this.cols, this.r, {super.key, this.main});
+
+  /// The column to set beside the name, with its own label; null in a report, where the choice is the same for every row.
+  final String? main;
+  final List<J> cols;
+  final J r;
+  @override
+  Widget build(BuildContext context) {
+    String v(J c) => showCell(c, r[c['key']]);
+    final rest = cols.skip(1).toList(), top = rest.where((c) => c['key'] == main).firstOrNull ?? rest.where((c) => c['key'] == 'net' || c['key'] == 'total').firstOrNull ?? rest.where((c) => c['type'] == 'money').firstOrNull ?? rest.lastOrNull;
+    final few = rest.where((c) => c != top && (main == null || c['key'] != 'sku') && '${r[c['key']] ?? ''}'.isNotEmpty).take(2).map((c) => '${titleOf(c)}: ${v(c)}').join(' · ');
+    return Card(
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+            shape: const Border(), title: Text(v(cols.first), style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: few.isEmpty ? null : Text(few, style: TextStyle(color: muted, fontSize: 13)),
+            trailing: top == null
+                ? null
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: Text.rich(TextSpan(text: v(top), children: [if (main != null) TextSpan(text: '\n${titleOf(top)}', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w500))]), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800), maxLines: 3, overflow: TextOverflow.ellipsis)),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [for (final c in cols) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(titleOf(c), style: TextStyle(color: muted))), Flexible(child: Text(v(c), textAlign: TextAlign.end))]))]));
   }
 }

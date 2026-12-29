@@ -9,6 +9,7 @@ import '../core/l10n.dart';
 import '../core/qty.dart';
 import '../money/suppliers.dart';
 import '../ui/kit.dart';
+import 'insights.dart';
 
 /// "1234567.500" → 1,234,567.500; the amount itself is never recalculated here.
 String amount(dynamic v) {
@@ -131,12 +132,13 @@ class _DayScreenState extends State<DayScreen> {
   List<Widget> _alerts(J d) {
     final stock = asJ(d['stock'] ?? {}), owed = asJ(d['suppliers_owed'] ?? {});
     int n(dynamic v) => (v as int?) ?? 0;
+    VoidCallback? found(String code) => !widget.app.offers('insights') ? null : () => go(context, Scaffold(appBar: AppBar(title: Text(tr('insights'))), body: InsightsScreen(app: widget.app, only: code, branch: branch)));
     final all = <(String, String, Color, VoidCallback?)>[
       if (n(d['approvals']) > 0) ('a_approvals', '${d['approvals']}', accent, widget.approvals),
       if (n(stock['expired']) > 0) ('a_expired', '${stock['expired']}', red, null),
-      if (n(stock['out']) > 0) ('a_out', '${stock['out']}', red, null),
-      if (n(stock['low']) > n(stock['out'])) ('a_low', '${n(stock['low']) - n(stock['out'])}', amber, null),
-      if (n(stock['near']) > 0) ('a_near', '${stock['near']}', amber, null),
+      if (n(stock['out']) > 0) ('a_out', '${stock['out']}', red, found('reorder')),
+      if (n(stock['low']) > n(stock['out'])) ('a_low', '${n(stock['low']) - n(stock['out'])}', amber, found('reorder')),
+      if (n(stock['near']) > 0) ('a_near', '${stock['near']}', amber, found('expiry')),
       if ((milli('${owed['overdue'] ?? 0}') ?? 0) > 0) ('a_overdue', '\u2066${amount(owed['overdue'])}\u2069', red, () => go(context, SuppliersOwed(app: widget.app))),
     ];
     if (all.isEmpty) return [Card(child: ListTile(leading: Icon(Icons.check_circle, color: good), title: Text(tr('allGood'))))];

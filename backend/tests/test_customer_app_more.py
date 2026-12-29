@@ -6,6 +6,7 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.booking.models import Appointment
 from apps.core.dates import business_date
 from apps.core.models import OutboxEvent
 from apps.customers.models import Beneficiary, ConsentEvent, Customer
@@ -208,7 +209,6 @@ def test_notices_for_a_booking_a_package_and_a_visit(s):
     r = book(s, soon(120))
     inv = buy(s)
     with tenant_context(s["t"].id):
-        from apps.booking.models import Appointment
         Appointment.objects.filter(id=r.json()["id"]).update(customer=s["sara"])
         plan = PackagePlan.objects.create(name_ar="باقة", service=s["wash"], sessions=5, price=D("50"))
         CustomerPackage.objects.create(customer=s["sara"], plan=plan, service=s["wash"], sold_on_line=InvoiceLine.objects.get(invoice_id=inv["id"]),
@@ -237,3 +237,25 @@ def test_own_details_and_consent_are_recorded(s):
     with tenant_context(s["t"].id):
         assert ConsentEvent.objects.count() == 2
     assert app(s).post(A + "me/profile", {"full_name": " "}, format="json").status_code == 400
+
+
+def test_a_company_that_may_only_look_takes_no_more_from_its_customers(s):
+    t = s["t"]
+    mine = book(s, soon(180)).json()["id"]
+    with tenant_context(t.id):
+        Appointment.objects.filter(id=mine).update(customer=s["sara"], walk_in_name="")
+        Customer.objects.filter(id=s["sara"].id).update(whatsapp_opt_in=True, marketing_opt_in=True)
+    t.status = t.Status.READ_ONLY
+    t.save()
+    c = app(s)
+    for p in PATHS:
+        assert c.get(A + p).status_code == 200
+    for p in ("me/beneficiaries", "bookings", "bookings/1/pay", "visits/1/rate", "programs/1/join", "register", "me/profile"):
+        r = c.post(A + p, {"full_name": "New"}, format="json")
+        assert r.json()["error"]["code"] == "salon_read_only", p
+    assert c.post(A + "me/profile", {"marketing_opt_in": True}, format="json").json()["error"]["code"] == "salon_read_only"
+    r = c.post(A + "me/profile", {"marketing_opt_in": False, "whatsapp_opt_in": False}, format="json")
+    assert r.status_code == 200 and r.json()["marketing_opt_in"] is False
+    r = c.post(A + f"bookings/{mine}/cancel")                          # the shop must not wait for them
+    assert r.status_code == 200 and r.json()["status"] == "cancelled"
+    assert c.post(A + "me/delete").status_code == 204                  # leaving is always possible

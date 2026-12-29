@@ -14,6 +14,16 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Cash moves between the drawer and the safe from the shift screen. The server decides whether a manager has to agree. A move without an answer is sent again without being made twice.
 - Going on after a sale the device could not read is written down on the server.
 
+### Added — insights in the KUW1 app
+- The findings a shop had on the dashboard are now a screen of the KUW1 app. Each says whether it is recorded, calculated, expected or a suggestion, and why it is shown.
+- New findings: branches beside each other, products selling more or less, products sold at a loss or with a falling margin, and sales by person at the till.
+- The suggested quantities can be changed and sent as a purchase request, which someone else approves.
+- Up to five alerts a week for each branch, without names or amounts, only to people who may open the finding.
+- Nothing is sent to an outside service, and nothing is ordered or changed by itself.
+
+### Fixed — the customers' app of a company whose account is view-only
+- It takes no new bookings, changes or registrations. Cancelling a booking, deleting the account and withdrawing consent still work.
+
 ### Added — the customers' app beyond booking (`mobile/`)
 - A wallet: loyalty and stamp cards, joining a programme, points and their history, gift cards, coupons, offers, store credit and what is still owed. Gift card codes are never sent to the app.
 - Past visits with what was bought, and one rating per visit when the company asks for ratings.

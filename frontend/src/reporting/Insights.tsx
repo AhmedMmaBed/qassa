@@ -11,7 +11,7 @@ import { Dialog, Head, Icon, useToast } from '../components/ui'
 import { when } from '../stock/common'
 import { type Col, DataTable, type Lang, type Row, show, title } from './common'
 
-type Item = { code: string; level: 'urgent' | 'look' | 'info'; ar: string; en: string; why_ar: string; why_en: string; report: string; columns: Col[]; rows: Row[]; count: number }
+type Item = { code: string; level: 'urgent' | 'look' | 'info'; nature?: 'fact' | 'indicator' | 'prediction' | 'suggestion'; ar: string; en: string; why_ar: string; why_en: string; report: string; columns: Col[]; rows: Row[]; count: number }
 const FIRST = 5
 
 /** Turn the suggested quantities into a purchase request, which someone else approves as usual. */
@@ -55,7 +55,7 @@ export default function Insights() {
     {q.data?.items.map((x) => {
       const all = open.includes(x.code)
       return <section key={x.code} className="card" style={{ marginBottom: 14 }}>
-        <div className="row sb"><h2>{title(x, lang)} <span className={`pill ${x.level === 'urgent' ? 'bad' : x.level === 'look' ? 'warn' : 'mute'}`}>{t(`ins.l.${x.level}`)}</span></h2>
+        <div className="row sb"><h2>{title(x, lang)} <span className={`pill ${x.level === 'urgent' ? 'bad' : x.level === 'look' ? 'warn' : 'mute'}`}>{t(`ins.l.${x.level}`)}</span>{x.nature && <> <span className="pill mute">{t(`ins.n.${x.nature}`)}</span></>}</h2>
           <div className="row">{x.code === 'reorder' && has('purchase_orders') && can('inventory.order') && !company && <button type="button" className="btn sm primary" onClick={() => setAsk(x)}><Icon name="cart-plus" />{t('ins.request')}</button>}
             {x.report && <Link className="btn sm" to={`/reports/retail?r=${x.report}`}>{t('ins.report')}</Link>}</div></div>
         <p className="small muted">{title({ ar: x.why_ar, en: x.why_en }, lang)}</p>

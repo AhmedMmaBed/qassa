@@ -17477,6 +17477,11 @@ components:
       - approval.request
       - approval.transfer
       - day.summary
+      - insight.cost_up
+      - insight.drawer
+      - insight.expiry
+      - insight.margin
+      - insight.returns
       - stock.low
       - task.mine
       type: string
@@ -17487,6 +17492,11 @@ components:
         * `approval.request` - approval.request
         * `approval.transfer` - approval.transfer
         * `day.summary` - day.summary
+        * `insight.cost_up` - insight.cost_up
+        * `insight.drawer` - insight.drawer
+        * `insight.expiry` - insight.expiry
+        * `insight.margin` - insight.margin
+        * `insight.returns` - insight.returns
         * `stock.low` - stock.low
         * `task.mine` - task.mine
     NewLocation:
