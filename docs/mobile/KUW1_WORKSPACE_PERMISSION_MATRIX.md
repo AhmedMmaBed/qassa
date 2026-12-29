@@ -4,12 +4,17 @@ The server answers `GET /workspaces` from `backend/apps/features/workspaces.py`.
 
 | Workspace | Offered to someone with | Screens |
 |---|---|---|
-| Owner | `org.manage`, `pos.invoices.view`, `report.view.cost_profit` | Day, approvals, reports, invoices, appointments, customers, staff, shifts, ratings, suppliers |
-| Accounting | `accounting.view` | Day, approvals, reports, invoices, customers, staff, suppliers |
-| Daily management | any of the four approval permissions | Day, approvals, appointments, customers, invoices, shifts, staff, reports, ratings |
+| Owner | `org.manage`, `pos.invoices.view`, `report.view.cost_profit` | Day, approvals, reports, invoices, appointments, customers, staff, shifts, ratings, cash and safe, expenses, suppliers, purchase orders, settlements, statements |
+| Accounting | `accounting.view` | Day, approvals, expenses, cash and safe, statements, settlements, suppliers, purchase orders, reports, invoices, customers, staff |
+| Daily management | any of the four approval permissions | Day, approvals, appointments, customers, invoices, shifts, staff, reports, ratings, cash and safe, purchase orders |
 | Stock | `inventory.view` | Stock work, own movements |
 | Reception | — | Appointments, customers, invoices, shifts, day |
-| My work | a person of the staff tied to this login | Own page |
+| My work | a person of the staff tied to this login | Cash and safe | `management_app` | `cash.variance.approve`, `accounting.view` or `accounting.journal.post`; moving asks the same or `cash.session.open`, approving `cash.variance.approve` |
+| Expenses | `management_app` | `accounting.view`; recording `accounting.journal.post`, taking back `accounting.journal.reverse` |
+| Settlements | `management_app` | `accounting.view` and every branch; recording and taking back as for expenses |
+| Statements | `management_app`; cash flow and one account need `retail_accounting` | `accounting.view`; the balance sheet needs every branch |
+| Purchase orders | `management_app`, `purchase_orders` | `inventory.order`, `inventory.order.approve` or `report.view.cost_profit`; the supplier's invoice and paying need `inventory.purchase` |
+| Own page |
 
 | Screen | Feature | Permission |
 |---|---|---|

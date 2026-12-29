@@ -16,9 +16,9 @@ Roles: **O** owner, **M** manager, **C** cashier, **A** accountant, **S** stock 
 | Staff, schedules, commissions, tips | O M | Yes | Yes | `pda` | Yes | Deployed | 2 |
 | Loyalty, stamp cards, coupons, gift cards | M C E | Yes | Yes | Points for customers; `pda` | Yes | Deployed | 2 |
 | Ratings from customers | O M E | Yes | Yes | `pda` | Yes | Deployed; needs WhatsApp | 2 |
-| Expenses, safe and petty cash, bank deposits | O A M | Yes | Yes | No | Yes | Deployed | 4 |
+| Expenses, safe and petty cash, bank deposits | O A M | Yes | Yes | `pda`, in review | Yes | Deployed | 4 |
 | Suppliers, purchase orders, bills, statements | O A S | Yes | Yes | Till and `pda`, in part | Yes | Deployed | 4 |
-| Income statement, balance sheet, trial balance, KNET settlement | O A | Yes | Yes | No | Yes | Deployed | 4, reading |
+| Income statement, balance sheet, trial balance, KNET settlement | O A | Yes | Yes | `pda`, in review | Yes | Deployed | 4, reading |
 | Journal entries, closing, chart of accounts, tax, XBRL | A | Yes | Yes | No | Yes | Deployed; XBRL is a draft | Web |
 | Products, prices, services, offers | O M | Yes | Yes | Lookup | Yes | Deployed | 4, simple edits |
 | Importing, printing design, users and roles, feature switches | O | Yes | Yes | No | Yes | Deployed | Web first |
@@ -47,3 +47,6 @@ WhatsApp messages and the customers' sign-in code need the company's own connect
 | `GET`/`PUT /staff/{id}/login` | Tying a person of the staff to a login of the company; needs `users.manage` |
 
 Everything else in Phase 2 uses the addresses the dashboard uses. Nothing was removed or renamed.
+
+## Phase 4
+No address was added or changed. `GET /workspaces` may offer five more screens: `treasury`, `expenses`, `buying`, `settlements`, `statements`. An app from before ignores them.

@@ -41,8 +41,18 @@ class _StatementsScreenState extends State<StatementsScreen> {
         Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: 8, children: [for (final k in ['pl', if (allBranches(a)) 'bs', 'tb', if (a.has('retail_accounting')) 'cf']) ChoiceChip(label: Text(tr('st_$k')), selected: kind == k, onSelected: (_) => setState(() => kind = k))]),
-              if (kind == 'bs') DayBar(to, (d) => setState(() { to = d; if (from.isAfter(to)) from = DateTime(to.year, to.month); }), last: calendarToday()) else ...[PeriodPick(from, to, (x, y) => setState(() { from = x; to = y; })), BranchPick(a, branch, (b) => setState(() => branch = b ?? (allBranches(a) ? null : a.branchId)))],
+              // each row slides sideways: the figures keep the screen
+              SingleChildScrollView(scrollDirection: Axis.horizontal, child: Wrap(spacing: 8, children: [for (final k in ['pl', if (allBranches(a)) 'bs', 'tb', if (a.has('retail_accounting')) 'cf']) ChoiceChip(label: Text(tr('st_$k')), selected: kind == k, onSelected: (_) => setState(() => kind = k))])),
+              if (kind == 'bs')
+                DayBar(to, (d) => setState(() { to = d; if (from.isAfter(to)) from = DateTime(to.year, to.month); }), last: calendarToday())
+              else
+                SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      BranchPick(a, branch, (b) => setState(() => branch = b ?? (allBranches(a) ? null : a.branchId))),
+                      if (a.branches.length > 1) const SizedBox(width: 8),
+                      PeriodPick(from, to, (x, y) => setState(() { from = x; to = y; })),
+                    ])),
             ])),
         Expanded(
             child: Loaded<J>(
@@ -80,7 +90,7 @@ class _StatementsScreenState extends State<StatementsScreen> {
             Card(
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
-                    shape: const Border(), title: Text(nameOf(r)), subtitle: Ltr('${r['code']}', style: TextStyle(color: muted)), trailing: Ltr(amount(r['closing']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    shape: const Border(), title: Text(nameOf(r)), subtitle: Ltr('${r['code']}', style: TextStyle(color: muted)), trailing: Ltr(amount(r['closing']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     children: [
                       for (final (k, v) in [('opening', 'opening'), ('debit', 'debit'), ('credit', 'credit'), ('closing', 'closing')])

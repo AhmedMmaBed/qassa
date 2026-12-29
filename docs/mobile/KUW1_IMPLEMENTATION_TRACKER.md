@@ -26,9 +26,9 @@ The only place that holds the current state of a feature. "In review" means buil
 | Employee's own page (2) | In review | None | `GET /staff/me` | KUW1 | staff | Phase 1 | Medium: personal data | Automated | Not tested | No | Own commission needs a permission the owner gives |
 | Stock in 2 | In review | Complete | Stock reports of a shop open in the app | KUW1 | inventory | Phase 1 | Low | Automated | Not tested | No | Nothing else was changed |
 | Till for shops (3) | Missing in the app | `RetailPOS.tsx` | Native till, offline, hardware | KUW1 POS | pos | Look | High: money | — | — | No | Needs hardware |
-| Expenses, safe, petty cash (4) | Missing in the app | Dashboard | Screens | KUW1 | finance | Phase 1 | High: money | — | — | No | Accountant |
-| Suppliers, purchasing (4) | Missing in the app | Dashboard | Screens | KUW1 | inventory | Phase 1 | High: money | — | — | No | Accountant |
-| Statements, KNET (4) | Missing in the app | Dashboard | Screens | KUW1 | accounting, payments | Phase 1 | High: money | — | — | No | Accountant |
+| Expenses, safe, petty cash, bank deposits (4) | In review | Dashboard | Screens: list, record, pay, move, confirm, cancel | KUW1 | accounting | Phase 1 | High: money | Automated | Not tested | No | Accountant has not compared; needs a connection |
+| Suppliers, purchasing (4) | In review | Dashboard | Open invoices, paying, account; orders, the supplier’s invoice | KUW1 | inventory | Phase 1 | High: money | Automated | Not tested | No | Accountant has not compared; larger units, discounts, quotes, returns and landed cost stay on the dashboard |
+| Statements, KNET (4) | In review | Dashboard | Income, balance sheet, trial balance, cash flow, one account; settlements | KUW1 | accounting, finance | Phase 1 | High: money | Automated | Not tested | No | Accountant has not compared; no export |
 | Stamp cards, gift cards, coupons, ratings (5) | Missing in the app | Dashboard, web | Screens | KUW1 Customer | loyalty | Look | Medium | — | — | No | — |
 | Online payment (5) | Disabled by configuration | Deposit | — | KUW1 Customer | payments | Merchant account | High: money | — | — | No | — |
 | Insights (6) | Missing | Shop alerts and suggestions | Fixed rules first | KUW1 | reporting | 2, 4 | Medium | — | — | No | — |

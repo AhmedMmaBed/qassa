@@ -68,7 +68,7 @@ class SettlementsScreen extends StatelessWidget {
         child: ExpansionTile(
             shape: const Border(), title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Wrap(spacing: 8, children: [Ltr('${s['settled_on']}'), if (gone) Pill(tr('cancelled'), color: red)]),
-            trailing: Ltr(amount(s['net']), style: TextStyle(fontWeight: FontWeight.w800, decoration: gone ? TextDecoration.lineThrough : null)),
+            trailing: Ltr(amount(s['net']), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, decoration: gone ? TextDecoration.lineThrough : null)),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12), expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (k, v) in [('gross', amount(s['gross'])), ('fees', amount(s['fees'])), ('netBank', amount(s['net'])), ('reportNumber', '${s['reference']}')])

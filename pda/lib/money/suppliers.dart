@@ -40,7 +40,7 @@ class SuppliersOwedList extends StatelessWidget {
                     child: Builder(builder: (_) {
                   final late = asList(s['bills'] ?? []).where((b) => (b['overdue_days'] as int) > 0).length;
                   return ListTile(
-                      title: Text('${s['supplier']}'), trailing: Ltr(amount(s['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      title: Text('${s['supplier']}'), trailing: Ltr(amount(s['total']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                       subtitle: late > 0 ? Text(tr('lateBillsN', {'n': late}), style: TextStyle(color: red)) : null,
                       onTap: () async { await go(context, SupplierBills(app: app, id: s['supplier_id'] as int, name: '${s['supplier']}')); await reload(); });
                 })),
@@ -125,7 +125,7 @@ class _SupplierListState extends State<SupplierList> {
                               : Card(
                                   child: ListTile(
                                       title: Text('${rows[i]['name']}'), subtitle: (milli('${rows[i]['unbilled']}') ?? 1) == 0 ? null : Text(tr('unbilledN', {'n': '\u2066${amount(rows[i]['unbilled'])}\u2069'}), style: TextStyle(color: amber)),
-                                      trailing: Ltr(amount(rows[i]['balance']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                      trailing: Ltr(amount(rows[i]['balance']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                                       onTap: () => go(context, SupplierAccount(app: widget.app, id: rows[i]['id'] as int, name: '${rows[i]['name']}'))))));
                 })),
       ]));

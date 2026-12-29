@@ -62,7 +62,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         child: ExpansionTile(
             shape: const Border(), title: Text('${x['description']}', style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [Ltr('${x['expense_date']}'), if (gone) Pill(tr('cancelled'), color: red) else if (owed) Pill(tr('toPay'), color: amber)]),
-            trailing: Ltr(amount(x['amount']), style: TextStyle(fontWeight: FontWeight.w800, decoration: gone ? TextDecoration.lineThrough : null)),
+            trailing: Ltr(amount(x['amount']), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, decoration: gone ? TextDecoration.lineThrough : null)),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12), expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('\u2066${x['account_code']}\u2069 · ${nameOf(x, 'account_name')}'),

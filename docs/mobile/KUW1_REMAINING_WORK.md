@@ -18,7 +18,7 @@ Unlocking with fingerprint or face; the app's part of push; the sync centre; not
 ## Later phases
 2. Built, in review. On the dashboard only: calendar view, joining customers, setting working hours, paying commissions out, exporting reports.
 3. The till for shops, on phones and tablets, with its offline sales and hardware.
-4. Expenses, safe, suppliers, purchasing, statements, KNET.
+4. Built, in review. On the dashboard only: chart of accounts, manual entries, closing, tax, larger units and discounts on an order, quotes, returns to suppliers, landed cost, exporting. Waits for an accountant.
 5. Customer app: stamp cards, gift cards, coupons, ratings, notifications, the look.
 6. Insights by fixed rules. No company data goes to an outside AI service without an approved policy.
 7. Whole regression, devices, security, stores.

@@ -51,7 +51,7 @@ class _BuyingScreenState extends State<BuyingScreen> {
                           Ltr('${o['number']}'), Pill(tr('po_${o['status']}'), color: _tone('${o['status']}')), if (o['late'] == true) Pill(tr('lateNow'), color: red),
                           if (asJ(o['match'])['state'] == 'different') Pill(tr('billDiffers'), color: red) else if (asJ(o['match'])['state'] == 'waiting') Pill(tr('unbilled'), color: amber),
                         ]),
-                        trailing: Ltr(amount(o['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        trailing: Ltr(amount(o['total']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                         onTap: () async { await go(context, OrderScreen(app: widget.app, id: o['id'] as int)); reload(); })))),
       ]);
 }
@@ -109,7 +109,7 @@ class OrderScreen extends StatelessWidget {
                     Card(
                         child: ListTile(
                             title: Text(nameOf(l)), subtitle: Text('\u2066${l['qty']}\u2069 ${l['unit_name'] ?? ''} × \u2066${amount(l['unit_cost'])}\u2069 · ${tr('arrivedN', {'a': '\u2066${l['received']}\u2069', 'b': '\u2066${l['base_qty']}\u2069'})}'),
-                            trailing: Ltr(amount(l['net']), style: const TextStyle(fontWeight: FontWeight.w700)))),
+                            trailing: Ltr(amount(l['net']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)))),
                   if (asList(o['receipts']).isNotEmpty) Title2(tr('receipts')),
                   for (final r in asList(o['receipts']))
                     Card(
