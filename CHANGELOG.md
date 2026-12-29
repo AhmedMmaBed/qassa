@@ -224,6 +224,9 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 ### Changed — browser headers
 - The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
 
+### Changed — privacy and account deletion pages
+- Both pages say KUW1 instead of Qassa, in Arabic and English, and call the apps KUW1 Booking and KUW1 POS. The line that called KUW1 a trading name of Qassa is gone. What the pages promise is unchanged.
+
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)
 - Branch home (today, queue, latest invoices), company home (every branch today and this month), reports with branch comparison, best sellers, staff, payment methods, peak hours and a profit summary (cost-permission only).
