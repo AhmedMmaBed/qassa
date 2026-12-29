@@ -142,7 +142,7 @@ def test_the_invite_link_can_be_handed_over_when_whatsapp_does_not_deliver(compa
     assert cashier.post(f"/api/v1/users/{m['id']}/invite-link").status_code == 403
     t2 = company_b[0]
     assert client_for(owner(t2), t2).post(f"/api/v1/users/{m['id']}/invite-link").status_code == 404
-    # the same person invited by two companies: neither may take a link that opens the other
+    # the same person invited by two companies: neither may take a password link that opens the other
     other = client_for(owner(t2), t2).post("/api/v1/users", {"email": "late@k.test", "full_name": "x", "role": "cashier", "all_branches": True}, format="json")
     assert other.status_code == 201, other.content
     assert boss.post(f"/api/v1/users/{m['id']}/invite-link").json()["error"]["code"] == "invite_link_not_available"

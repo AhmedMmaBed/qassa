@@ -2167,6 +2167,61 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/auth/join:
+    post:
+      operationId: v1_auth_join_create
+      description: The person accepts the invitation of another company. Every session
+        ends; they sign in with the new password.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JoinIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JoinIn'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/join/info:
+    post:
+      operationId: v1_auth_join_info_create
+      description: Who invites, and what accepting needs. A POST, so the link does
+        not stay in the server's access log.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinTokenIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JoinTokenIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JoinTokenIn'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/login:
     post:
       operationId: v1_auth_login_create
@@ -12863,7 +12918,8 @@ paths:
   /api/v1/users/{id}/resend:
     post:
       operationId: v1_users_resend_create
-      description: Re-send the invitation (only for users who never set a password).
+      description: Re-send the invitation (only for users who never set a password,
+        or who have not accepted yet).
       parameters:
       - in: path
         name: id
@@ -16241,6 +16297,35 @@ components:
         * `running` - Running
         * `done` - Done
         * `failed` - Failed
+    JoinIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 500
+        current:
+          type: string
+          default: ''
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 128
+          minLength: 10
+        phone:
+          type: string
+          default: ''
+          maxLength: 20
+      required:
+      - password
+      - token
+    JoinTokenIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 500
+      required:
+      - token
     LandedCostIn:
       type: object
       properties:

@@ -12,6 +12,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A person sees the phones signed in to their account and can sign them out. A new password signs out the others. `QASSA_APP_MIN_VERSIONS` can stop old versions; it is empty.
 - Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
 
+### Changed — inviting someone who already has an account
+- They join after accepting from the link themselves, with a new password, instead of being added at once. The Users page shows who has not accepted yet, and can send the link again or stop it. The same holds for the owner of a new company. People already added stay as they are.
 ### Changed — staff commissions
 - The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
 - A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.
