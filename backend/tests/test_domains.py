@@ -120,6 +120,11 @@ def _new_company(c, key, **extra):
     return c.post("/api/v1/platform/tenants", body, format="json", HTTP_IDEMPOTENCY_KEY=key)
 
 
+def test_names_of_the_other_sites_on_the_server_are_not_given_to_a_company():
+    from django.conf import settings
+    assert {"test", "demo", "fleet", "queue", "postiz", "cool"} <= settings.RESERVED_SUBDOMAINS
+
+
 def test_company_chooses_its_address_at_creation(settings_hosts, company_a):
     settings_hosts.RESERVED_SUBDOMAINS = {"www", "mona"}
     c = client_for(User.objects.create_user("ops3@qassa.test", "Ops-Pass-2026!!", is_platform_staff=True))
