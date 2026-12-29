@@ -22,6 +22,7 @@ ITEMS = {i.code: i for i in (
     Item("day", "management_app", ("pos.invoices.view",)),
     Item("shifts", "management_app", ("cash.session.open", "cash.variance.approve"), ("pos.invoices.view",)),
     Item("approvals", "management_app", DECIDES),
+    Item("insights", "management_app", ("pos.invoices.view", "inventory.view", "cash.variance.approve", "report.view.cost_profit", "inventory.order", "inventory.order.approve")),
     Item("reports", "management_app", ("pos.invoices.view",)),
     Item("invoices", "management_app", ("pos.invoices.view",)),
     Item("appointments", "management_app", ("booking.view",)),
@@ -38,7 +39,7 @@ ITEMS = {i.code: i for i in (
     Item("stock_work", "pda", ("inventory.view",), at_branch=True),
     Item("stock_history", "pda", ("inventory.view",), at_branch=True),
 )}
-NEEDS = {"suppliers_owed": ("purchasing",), "buying": ("purchase_orders",)}         # features beside the item's own, anywhere in the company
+NEEDS = {"insights": ("insights",), "suppliers_owed": ("purchasing",), "buying": ("purchase_orders",)}         # features beside the item's own, anywhere in the company
 NEEDS_HERE = {"appointments": ("appointments",)}    # and at the branch in use
 
 
@@ -52,11 +53,11 @@ class Workspace:
 
 # in the order they are offered; the first is where someone starts
 WORKSPACES = (
-    Workspace("owner", ("org.manage", "pos.invoices.view", "report.view.cost_profit"), ("day", "approvals", "reports", "invoices", "appointments", "customers", "team", "shifts", "ratings", "treasury", "expenses", "suppliers_owed", "buying", "settlements", "statements")),
-    Workspace("accounting", ("accounting.view",), ("day", "approvals", "expenses", "treasury", "statements", "settlements", "suppliers_owed", "buying", "reports", "invoices", "customers", "team")),
-    Workspace("manager", (), ("day", "approvals", "appointments", "customers", "invoices", "shifts", "team", "reports", "ratings", "treasury", "buying"), DECIDES),
+    Workspace("owner", ("org.manage", "pos.invoices.view", "report.view.cost_profit"), ("day", "approvals", "insights", "reports", "invoices", "appointments", "customers", "team", "shifts", "ratings", "treasury", "expenses", "suppliers_owed", "buying", "settlements", "statements")),
+    Workspace("accounting", ("accounting.view",), ("day", "approvals", "expenses", "treasury", "statements", "settlements", "suppliers_owed", "buying", "reports", "insights", "invoices", "customers", "team")),
+    Workspace("manager", (), ("day", "approvals", "appointments", "customers", "invoices", "shifts", "insights", "team", "reports", "ratings", "treasury", "buying"), DECIDES),
     Workspace("reception", (), ("appointments", "customers", "invoices", "shifts", "day")),
-    Workspace("inventory", ("inventory.view",), ("stock_work", "stock_history")),
+    Workspace("inventory", ("inventory.view",), ("stock_work", "stock_history", "insights")),
     Workspace("employee", (), ("my_work",)),
 )
 

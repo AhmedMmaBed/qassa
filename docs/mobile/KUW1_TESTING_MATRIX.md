@@ -2,7 +2,7 @@
 
 | Kind | KUW1 (`pda`) | Shared look | Server | KUW1 POS | KUW1 Customer |
 |---|---|---|---|---|---|
-| Automated | 57 tests | 6 tests; scanners 1 | whole suite, PostgreSQL | 47 tests | 24 tests |
+| Automated | 71 tests | 6 tests; scanners 1 | whole suite, PostgreSQL | 47 tests | 24 tests |
 | Arabic and English, light and dark, 320 and 800 wide, text at 130 % | Yes, automated | contrast, direction, less motion | — | No | Yes, automated: both languages in KUW1's look and a company's, dark, 320 wide, text at 160 %. No tablet size |
 | In a browser against a local server with made-up data | Owner, stock keeper and cashier; Arabic, light and dark; the first screens in English | — | Yes | No | A kids' salon and a shop; light and dark; both languages; KUW1's look and a company's. Placing a booking was not repeated there |
 | The shop till in Arabic and English on 360×640, 412×915, 800×360, 1280×800 and 800×1280 | — | — | — | Yes, automated: a whole sale on each; light only | — |

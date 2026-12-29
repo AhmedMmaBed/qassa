@@ -394,6 +394,7 @@ const serverErrors = <String, List<String>>{
   "role_account_unfit": ["هذا الحساب لا يصلح لهذا النوع من القيود", "This account does not fit this kind of entry"],
   "role_in_use": ["في الحساب الحالي رصيد أو حركات، فلا يمكن تغيير الربط", "The current account has a balance or entries, so it cannot be changed"],
   "role_is_system": ["لا يمكن حذف الأدوار الأساسية، لكن يمكنك تعديل صلاحياتها.", "Built-in roles can’t be deleted, only edited."],
+  "salon_read_only": ["حساب الشركة للعرض فقط حالياً. تواصل معها مباشرة.", "This company’s account is view-only for now. Please contact it directly."],
   "scale_empty": ["الميزان فارغ", "The scale is empty"],
   "scale_not_stable": ["الوزن لم يثبت. اترك الصنف على الميزان وحاول مرة أخرى.", "The weight did not settle. Leave the item on the scale and try again."],
   "serial_counted": ["الرقم التسلسلي ده اتعدّ قبل كده", "This serial number was already counted"],
