@@ -26,7 +26,7 @@ class RetailApp extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
       valueListenable: lang,
       builder: (_, code, _) => MaterialApp(
-          title: 'Qassa Retail', theme: theme(), locale: Locale(code), debugShowCheckedModeBanner: false,
+          title: 'KUW1', theme: theme(), locale: Locale(code), debugShowCheckedModeBanner: false,
           supportedLocales: const [Locale('ar'), Locale('en')], localizationsDelegates: GlobalMaterialLocalizations.delegates, home: home ?? const Start()));
 }
 

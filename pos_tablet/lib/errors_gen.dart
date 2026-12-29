@@ -212,6 +212,7 @@ const serverErrors = <String, List<String>>{
   "invalid_amount": ["اكتب المبلغ بالأرقام فقط، وبحد أقصى 3 خانات بعد النقطة، مثل 12.500", "Enter the amount in digits, with at most 3 decimal places, such as 12.500"],
   "invalid_credentials": ["البريد أو كلمة المرور غير صحيحة", "Wrong email or password"],
   "invalid_mfa_token": ["الرمز غير صحيح", "Invalid code"],
+  "invite_link_not_available": ["لا يمكن إظهار رابط هذا المستخدم: حسابه موقوف أو مرتبط بشركة أخرى. أعد إرسال الدعوة.", "This person's link can't be shown: the account is stopped or belongs to another company too. Resend the invitation."],
   "invoice_empty": ["الفاتورة فارغة", "The invoice is empty"],
   "invoice_no_customer": ["لا يوجد عميل في هذه الفاتورة.", "This invoice has no customer."],
   "invoice_not_open": ["هذه الفاتورة غير مستحقة (مدفوعة أو ملغاة)", "This invoice is not open (paid or void)"],

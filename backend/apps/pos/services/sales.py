@@ -172,7 +172,7 @@ def drawer_movements(session: CashSession) -> dict:
     # an offline sale received after the count is not part of what was expected: the shift report shows it apart
     late = LateCash.objects.filter(session=session).values("sale__invoice_id")
     return {"received": total(cash.filter(direction="in").exclude(invoice_id__in=late)), "refunded": -total(cash.filter(direction="out")),
-            "tips": -total(session.tip_payouts.filter(method="cash")), "suppliers": total(session.supplier_refunds) - total(session.supplier_payments),
+            "tips": -total(session.tip_payouts.filter(method="cash")), "commissions": total(session.commission_payouts), "suppliers": total(session.supplier_refunds) - total(session.supplier_payments),
             "expenses": -money(drawer_expenses(session)),
             "moved_in": total(session.transfers_in.filter(status__in=POSTED)) + total(session.movements.filter(kind="add")),
             "moved_out": -total(session.transfers_out.filter(status__in=POSTED)) - total(session.movements.filter(kind="drop"))}

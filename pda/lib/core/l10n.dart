@@ -42,7 +42,7 @@ String when(dynamic iso) {
 
 const _t = <String, List<String>>{
   // signing in
-  'address': ['عنوان الشركة على قصة', 'Your company’s Qassa address'],
+  'address': ['عنوان الشركة على KUW1', 'Your company’s KUW1 address'],
   'addressHint': ['مثال: store.example.com', 'For example: store.example.com'],
   'continue': ['متابعة', 'Continue'],
   'login': ['تسجيل الدخول', 'Sign in'],

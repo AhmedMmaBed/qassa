@@ -193,6 +193,6 @@ func main() {
 		return
 	}
 	s := &http.Server{Addr: address, Handler: newServer(c), ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
-	log.Printf("Qassa bridge %s on %s, %d printers", version, address, len(c.Printers))
+	log.Printf("KUW1 bridge %s on %s, %d printers", version, address, len(c.Printers))
 	log.Fatal(s.ListenAndServe())
 }

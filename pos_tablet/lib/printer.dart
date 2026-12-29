@@ -185,7 +185,7 @@ Future<List<Map<String, dynamic>>> usbPrinters() async {
 }
 
 List<PRow> testRows() => [
-      PRow('c', text: 'قصّة POS', bold: true),
+      PRow('c', text: 'KUW1 POS', bold: true),
       PRow('c', text: 'صفحة تجريبية · Test page', small: true),
       PRow('hr'),
       PRow('r', left: 'قص شعر أطفال', right: '4.500 د.ك'),
