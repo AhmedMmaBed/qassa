@@ -79,7 +79,7 @@ class StaffDetailView(TenantAPIView):
 
     @extend_schema(request=StaffSerializer, responses=StaffSerializer)
     def patch(self, request, pk):
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = StaffSerializer(staff, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -202,12 +202,12 @@ class StaffScheduleView(TenantAPIView):
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
-        return Response(self._out(get_object_or_404(StaffMember.objects.all(), pk=pk)))
+        return Response(self._out(get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)))
 
     @extend_schema(request=ScheduleIn, responses=dict)
     def put(self, request, pk):
         from apps.staff.models import WorkingHours
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = ScheduleIn(data=request.data)
         s.is_valid(raise_exception=True)
         linked = set(staff.branch_links.values_list("branch_id", flat=True))
@@ -234,7 +234,7 @@ class StaffTimeOffView(TenantAPIView):
     @extend_schema(request=TimeOffIn, responses={201: dict})
     def post(self, request, pk):
         from apps.staff.models import TimeOff
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = TimeOffIn(data=request.data)
         s.is_valid(raise_exception=True)
         if s.validated_data["ends_at"] <= s.validated_data["starts_at"]:
@@ -250,5 +250,5 @@ class StaffTimeOffDetailView(TenantAPIView):
     @extend_schema(responses={204: None})
     def delete(self, request, pk, off_id):
         from apps.staff.models import TimeOff
-        get_object_or_404(TimeOff.objects.all(), pk=off_id, staff_id=pk).delete()
+        get_object_or_404(TimeOff.objects.filter(staff__in=_my_staff(request, StaffMember.objects.all())), pk=off_id, staff_id=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

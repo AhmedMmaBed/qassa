@@ -50,7 +50,9 @@ def test_workspaces_follow_permissions_and_features():
     assert names(t["branch_manager"]) == ["manager", "inventory"]
     assert names(t["accountant"]) == ["accounting"]
     assert names(t["inventory_officer"]) == ["inventory"]
-    assert names(t["service_provider"]) == []
+    assert names(t["cashier"]) == ["reception", "inventory"]
+    assert names(t["service_provider"], company=("management_app",), branch=("management_app",)) == []            # appointments are off here
+    assert names(t["service_provider"], branch=("management_app", "appointments")) == ["reception"]
     assert names(ALL, company=(), branch=()) == []                                  # the plan has neither
     assert "inventory" not in names(ALL, branch=("management_app",))                # handhelds off at this branch
     # nobody loses what the app showed before there were workspaces: the day for whoever sees invoices, decisions, stock work

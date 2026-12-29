@@ -37,6 +37,7 @@ PERMISSIONS = {
     "cash.variance.approve": "Approve cash shortages/overages",
     "report.view.cost_profit": "See cost, margin and profit",
     "commission.view.all": "See all staff commissions",
+    "commission.view.own": "See one's own commission in the app",   # not given to employees by default: the company decides
     "inventory.adjust": "Adjust stock",
     "inventory.transfer": "Request, send and receive stock transfers",
     "inventory.transfer.approve": "Approve transfers and settle differences",
