@@ -32,6 +32,7 @@ const serverErrors = <String, List<String>>{
   "approval_other_cart": ["الموافقة كانت لفاتورة مختلفة — اطلبها مرة أخرى", "The approval was for a different cart. Ask again"],
   "asset_in_service_before_purchase": ["يجب أن يكون تاريخ الجاهزية للاستخدام في تاريخ الشراء أو بعده.", "The ready-for-use date can’t be before the purchase date."],
   "asset_values_invalid": ["قيم الأصل غير صحيحة (التكلفة والقيمة المتبقية والعمر)", "Invalid asset values (cost, residual, life)"],
+  "attempt_unknown": ["انقطع الاتصال أثناء البيع ولا يُعرف هل سُجّلت الفاتورة. ابحث عنها في الفواتير، وإن لم تجدها فاضغط إعادة المحاولة.", "The connection dropped during the sale, so it is not known whether it was recorded. Look for it in the invoices; if it is not there, press Retry."],
   "bad_action": ["إجراء غير معروف", "Unknown action"],
   "bad_dates": ["التواريخ غير صحيحة", "Invalid dates"],
   "barcode_exists": ["هذا الباركود مستخدم لمنتج آخر", "This barcode is already used by another product"],
