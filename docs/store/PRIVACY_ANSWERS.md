@@ -35,7 +35,10 @@
 | رقم الجهاز المسجّل عند الصالون | Device or other IDs | Device ID | لأ |
 | المبيعات والمشتريات | Purchase history | Purchase History | أيوه |
 | الملاحظات | Other user-generated content | Other User Content | لأ |
+| قياسات مكتبة الباركود (أندرويد بس) | App info and performance › Diagnostics، و Device or other IDs. الغرض Analytics | مفيش | أيوه |
 
+- الكاميرا لقراءة باركود المنتجات بس. الصورة بتتقري على الجهاز وما بتتحفظش ولا بتتبعت، فـ Photos and videos = **No**.
+- على أندرويد قارئ الباركود هو ML Kit من جوجل، وبيبعت لجوجل طراز الجهاز وإصدار النظام والتطبيق ورقم تثبيت وسرعة وأخطاء. مشفّرة، و ML Kit ما بينقلهاش لطرف تالت. المصدر: https://developers.google.com/ml-kit/android-data-disclosure
 - Account creation: **My app does not allow users to create an account**. الصالون هو اللي بيضيف موظفيه.
 - Location: **No**. البلوتوث للطابعة بس.
 - Target audience: **18+**.
