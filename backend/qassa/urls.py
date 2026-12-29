@@ -84,6 +84,8 @@ urlpatterns = [
     path(api + "auth/devices", auth.TrustedDevicesView.as_view()),
     path(api + "auth/mfa/preference", auth.MfaPreferenceView.as_view()),
     path(api + "auth/password/set", auth.SetPasswordView.as_view()),
+    path(api + "auth/join/info", auth.JoinInfoView.as_view()),
+    path(api + "auth/join", auth.JoinView.as_view()),
     path(api + "auth/password/forgot", auth.ForgotPasswordView.as_view()),
     path(api + "auth/password/change", auth.ChangePasswordView.as_view()),
     path(api + "auth/logout", auth.LogoutView.as_view()),
