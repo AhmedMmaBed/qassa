@@ -403,4 +403,16 @@ void main() {
       await expectLater(api.post('/auth/login', {}), code('server_unreachable'));
     }
   });
+
+  test('someone who is in no company at this address is told so and signed out', () async {
+    final asked = <String>[];
+    final a = AppState(Api('other.test', client: MockClient((r) async {
+      asked.add(r.url.path);
+      return http.Response(jsonEncode(r.url.path.endsWith('/login') ? {'id': 7, 'memberships': []} : {'csrfToken': 'x'}), 200);
+    })));
+    await expectLater(a.login('51120111', 'x'), code('no_company_here'));
+    expect(a.me, isNull);
+    expect(asked.last, endsWith('/auth/logout'));
+    expect(asked.any((p) => p.endsWith('/org')), isFalse);
+  });
 }

@@ -16,6 +16,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Shops sell gift cards at the native till. The card's number is shown and printed once, after it is paid for.
 - Cash moves between the drawer and the safe from the shift screen. The server decides whether a manager has to agree. A move without an answer is sent again without being made twice.
 - Going on after a sale the device could not read is written down on the server.
+- Signing in with an account that is not in the company at that address says so, instead of a message about permissions.
 
 ### Added — insights in the KUW1 app
 - The findings a shop had on the dashboard are now a screen of the KUW1 app. Each says whether it is recorded, calculated, expected or a suggestion, and why it is shown.

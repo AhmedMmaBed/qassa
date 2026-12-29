@@ -439,6 +439,7 @@ const _errors = <String, List<String>>{
   'forbidden': ['ليست لديك صلاحية لهذا', 'You do not have permission for this'],
   'phone_invalid': ['رقم الجوال غير صحيح', 'Invalid mobile number'],
   'server_unreachable': ['الخادم لا يرد الآن. حاول بعد قليل.', 'The server is not answering. Try again shortly.'],
+  'no_company_here': ['كلمة المرور صحيحة، لكن حسابك غير مضاف إلى الشركة في هذا العنوان. غيّر الشركة، أو اطلب من مديرها إضافتك.', 'The password is right, but your account is not in the company at this address. Change company, or ask its manager to add you.'],
   'no_answer': ['انقطع الاتصال قبل وصول الرد', 'The connection dropped before the answer came'],
   'register_needed': ['اختر الكاشير الذي تعمل عليه أولًا', 'Choose the register you work at first'],
   'offline_no_prices': ['لا توجد أسعار محفوظة على هذا الجهاز للبيع بدون إنترنت', 'No prices are saved on this device for selling without internet'],

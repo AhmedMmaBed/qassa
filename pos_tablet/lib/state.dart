@@ -179,12 +179,21 @@ class AppState extends ChangeNotifier {
     final r = asJ(await api.post('/auth/login', {'email': id.trim(), 'password': password}));
     if (r.containsKey('mfa')) return r;
     me = r;
+    await _worksHere();
     await _afterLogin();
     return null;
   }
 
+  /// The password was right, but the person is in no company at this address: out again, with the reason.
+  Future<void> _worksHere() async {
+    if (asList(me!['memberships']).isNotEmpty) return;
+    await logout();
+    throw ApiError(403, 'no_company_here');
+  }
+
   Future<void> verifyMfa(String code, String method) async {
     me = asJ(await api.post('/auth/mfa/verify', {'token': code, 'method': method, 'remember': true}));
+    await _worksHere();
     await _afterLogin();
   }
 
