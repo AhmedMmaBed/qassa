@@ -27,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await f();
     } catch (e) {
-      setState(() => error = errText(e));
+      setState(() => error = e is ApiError && e.code == 'server_unreachable' ? tr('addressDown').replaceFirst('{host}', '\u2066${widget.app.api.host}\u2069') : errText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }

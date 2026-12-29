@@ -160,6 +160,8 @@ class Api {
       throw ApiError(r.statusCode < 400 ? 502 : r.statusCode, 'server_unreachable');
     }
     if (r.statusCode >= 400) {
+      // an error page in JSON from something in between: the server's own refusals always carry `error`
+      if (r.statusCode >= 500 && (data is! Map || data['error'] is! Map)) throw ApiError(r.statusCode, 'server_unreachable');
       final e = data is Map ? (data['error'] as Map? ?? {}) : {};
       throw ApiError(r.statusCode, (e['code'] ?? (r.statusCode == 403 ? 'forbidden' : 'unknown')) as String,
           (e['message'] ?? '') as String, Map<String, dynamic>.from((e['details'] ?? {}) as Map));

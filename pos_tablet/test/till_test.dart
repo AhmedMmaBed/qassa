@@ -396,4 +396,11 @@ void main() {
     await expectLater(m.send(m.request(out: false, amount: '1.000', note: '')), code('drawer_not_enough'));
     expect(await m.waiting(), isNull);
   });
+
+  test('an address nobody answers at says so, whatever the page in between looks like', () async {
+    for (final page in ['error code: 525', '{"title":"Error 525: SSL handshake failed","status":525}']) {
+      final api = Api('gone.test', client: MockClient((_) async => http.Response(page, 525)));
+      await expectLater(api.post('/auth/login', {}), code('server_unreachable'));
+    }
+  });
 }

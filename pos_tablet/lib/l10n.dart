@@ -21,6 +21,7 @@ bool get isAr => lang.value == 'ar';
 
 const _t = <String, List<String>>{
   // key: [Arabic, English]
+  'addressDown': ['العنوان {host} لا يرد. تأكد من كتابته، أو تواصل مع الدعم.', '{host} is not answering. Check the address, or contact support.'],
   'enterSalon': ['أدخل عنوان شركتك', 'Enter your company\'s address'],
   'continue': ['متابعة', 'Continue'],
   'login': ['تسجيل الدخول', 'Sign in'],
