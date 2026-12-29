@@ -22,6 +22,13 @@ String methodOf(AppState s, J p) => s.ownMethodName(p) ?? method('${p['method']}
 String fillReceipt(String text, Map<String, String> v) =>
     text.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) => v.containsKey(m[1]) ? v[m[1]]! : m[0]!).trim();
 
+/// "3× " before a line, "0.750 كجم × " for what is sold by weight or in a packing; nothing for one piece.
+String times(J l) {
+  final exact = '${l['quantity'] ?? l['qty'] ?? 1}', q = exact.contains('.') ? exact.replaceFirst(RegExp(r'\.?0+$'), '') : exact, unit = '${l['unit_name'] ?? ''}';
+  if (q == '1' && l['unit_id'] == null) return '';
+  return q.contains('.') && unit.isNotEmpty ? '$q $unit × ' : '$q× ';
+}
+
 List<PRow> invoiceRows(AppState s, J inv) {
   final set = s.salonSettings ?? {};
   final showStaff = set['show_staff_on_receipt'] != false;
@@ -39,14 +46,15 @@ List<PRow> invoiceRows(AppState s, J inv) {
     PRow('hr'),
   ];
   for (final l in asList(inv['lines'])) {
-    final qty = (l['qty'] as num?) ?? 1;
-    var label = '${qty > 1 ? '$qty× ' : ''}${s.lang == 'en' && '${l['name_en']}'.isNotEmpty ? l['name_en'] : l['name_ar']}';
+    var label = '${times(l)}${s.lang == 'en' && '${l['name_en']}'.isNotEmpty ? l['name_en'] : l['name_ar']}';
     if (showStaff && '${l['staff_name_ar'] ?? ''}'.isNotEmpty) label += ' · ${s.lang == 'en' ? l['staff_name_en'] : l['staff_name_ar']}';
     rows.add(PRow('r', left: label, right: kwd(l['line_total'])));
+    for (final x in l['serials'] is List ? l['serials'] as List : const []) { rows.add(PRow('c', text: '${x is Map ? x['serial'] : x}', small: true)); }
   }
   rows.add(PRow('hr'));
-  if (inv['discount_total'] != '0.000') rows.add(PRow('r', left: tr('discount'), right: '-${kwd(inv['discount_total'])}'));
+  if (inv['discount_total'] != null && inv['discount_total'] != '0.000') rows.add(PRow('r', left: tr('discount'), right: '-${kwd(inv['discount_total'])}'));
   rows.add(PRow('r', left: tr('total'), right: kwd(inv['total']), bold: true));
+  if (inv['tax_total'] != null && inv['tax_total'] != '0.000') rows.add(PRow('r', left: tr('taxIncluded'), right: kwd(inv['tax_total']), small: true));
   if (inv['tip'] != null && inv['tip'] != '0.000') rows.add(PRow('r', left: tr('tip'), right: kwd(inv['tip'])));
   for (final p in set['show_payments_on_receipt'] == false ? <J>[] : asList(inv['payments'])) {
     final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
@@ -61,6 +69,7 @@ List<PRow> invoiceRows(AppState s, J inv) {
   final who = '${inv['beneficiary_name'] ?? ''}'.isNotEmpty ? inv['beneficiary_name'] : inv['customer_name'];
   if (set['show_customer_on_receipt'] != false && '${who ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '$who${'${inv['customer_phone'] ?? ''}'.isNotEmpty ? ' · +${inv['customer_phone']}' : ''}', small: true));
   if ('${set['commercial_registration'] ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '${tr('cr')} ${set['commercial_registration']}', small: true));
+  if ('${inv['tax_number'] ?? ''}'.isNotEmpty) rows.add(PRow('c', text: '${tr('taxNumber')} ${inv['tax_number']}', small: true));
   final footer = fillReceipt('${(en ? set['receipt_footer_en'] : set['receipt_footer_ar']) ?? ''}', v);
   for (final l in (footer.isEmpty ? tr('thanks') : footer).split('\n').where((x) => x.trim().isNotEmpty)) {
     rows.add(PRow('c', text: l, small: true));

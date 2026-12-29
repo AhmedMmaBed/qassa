@@ -4,6 +4,13 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the till for shops in the KUW1 POS app (`pos_tablet/` 1.10.0)
+- A shop that signs in gets a native till for phones and tablets: scanning, search, variants, units, serials, discounts, customer, held carts, split payment, returns and exchanges, with the server's prices. Salons keep their till, in KUW1's look.
+- It sells without internet by the web till's rules. A sale whose answer never came is settled first and is never posted twice; `POST /pos/offline/sync` accepts `attempt` for that.
+- A sync screen shows what waits, what was refused and why. Nothing can be deleted there.
+- The manager's card, choosing the till, built-in scanners, the camera and the cash drawer. No physical device has been tested yet.
+- The session is kept in the system's encrypted storage. The package id, signing and the tablets' update channel are unchanged.
+
 ### Added — writing off debts (off until the platform grants it to a company)
 - What a customer will not pay of an invoice, all or part, can be written off with a reason. It leaves what the customer owes and becomes an expense dated that day; the sale, its cost, its tax and the stock do not change.
 - Money that comes in later is collected from the same invoice and taken off that expense, also after the year was closed. Goods that come back first undo the written-off part. A mistake is cancelled with a reason while nothing came back.

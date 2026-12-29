@@ -4,7 +4,7 @@
 name: Build POS tablet app
 on:
   workflow_dispatch: {}
-  push: { branches: [main], paths: ["pos_tablet/**", ".github/workflows/build-pos-tablet.yml"] }
+  push: { branches: [main], paths: ["pos_tablet/**", "packages/**", ".github/workflows/build-pos-tablet.yml"] }
 jobs:
   android:
     runs-on: ubuntu-latest

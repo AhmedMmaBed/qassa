@@ -19,9 +19,8 @@ String receiptText(AppState s, J inv) {
     ..writeln(when(inv['issued_at'] as String?))
     ..writeln('');
   for (final l in asList(inv['lines'])) {
-    final qty = (l['qty'] as num?) ?? 1;
     final n = en && '${l['name_en'] ?? ''}'.isNotEmpty ? l['name_en'] : l['name_ar'];
-    b.writeln('${qty > 1 ? '$qty× ' : ''}$n: ${kwd(l['line_total'])}');
+    b.writeln('${times(l)}$n: ${kwd(l['line_total'])}');
   }
   b
     ..writeln('')

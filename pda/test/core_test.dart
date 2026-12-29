@@ -13,7 +13,7 @@ import 'package:qassa_retail/core/label.dart';
 import 'package:qassa_retail/core/net_io.dart';
 import 'package:qassa_retail/core/outbox.dart';
 import 'package:qassa_retail/core/qty.dart';
-import 'package:qassa_retail/core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import 'package:qassa_retail/core/vault.dart';
 import 'package:qassa_retail/main.dart' show cleanHost;
 import 'package:qassa_retail/manage/day.dart' show amount, percent;

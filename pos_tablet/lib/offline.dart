@@ -2,6 +2,7 @@
 // matching the server's offline.canonical) and kept on the tablet in order; when the connection returns they are sent
 // to /pos/offline/sync, which posts each one once (resending is safe). The server checks prices, stock and the shift,
 // and anything that differs goes to the manager's review list in the dashboard.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -46,6 +47,23 @@ class OfflineStore {
   String get _q => 'queue:$host';
   String get _failed => 'failed:$host';
 
+  // the queue is read, changed and written back: one at a time, or a sale made while others are being sent would be lost
+  static final _busy = <String, Future<void>>{};
+  Future<T> _alone<T>(Future<T> Function() f) {
+    final r = (_busy[host] ?? Future.value()).then((_) => f());
+    _busy[host] = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
+  Future<List<J>> _read(String key) async {
+    final s = (await SharedPreferences.getInstance()).getString(key);
+    return s == null ? [] : (jsonDecode(s) as List).cast<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> _write(String key, List<J> v) async {
+    if (!await (await SharedPreferences.getInstance()).setString(key, jsonEncode(v))) throw ApiError(0, 'offline_save_failed');
+  }
+
   /// The device record with its secret merged back in from secure storage. The secret itself is never
   /// kept in SharedPreferences; the metadata (id, branch_id, seq) is. A pre-upgrade record that still
   /// embeds the secret is migrated into secure storage on first read and stripped from the plaintext copy.
@@ -81,38 +99,34 @@ class OfflineStore {
     return {...nd, 'secret': r['secret']};
   }
 
-  Future<List<J>> queue() async {
-    final s = (await SharedPreferences.getInstance()).getString(_q);
-    return s == null ? [] : (jsonDecode(s) as List).cast<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-  }
+  Future<List<J>> queue() => _read(_q);
 
-  Future<int> failedCount() async {
-    final s = (await SharedPreferences.getInstance()).getString(_failed);
-    return s == null ? 0 : (jsonDecode(s) as List).length;
-  }
+  /// Receipts the server would not take, each with its reason. They stay here, whole, until it does.
+  Future<List<J>> failed() => _read(_failed);
+  Future<int> failedCount() async => (await failed()).length;
 
-  /// Keeps a sale made without internet; returns its payload (with the ref printed on the receipt).
-  Future<J> add(J body, String total) async {
-    final p = await SharedPreferences.getInstance();
-    final d = await device();
-    if (d == null) throw ApiError(0, 'offline_device_missing');
-    final seq = (d['seq'] as int) + 1;
-    d['seq'] = seq;
-    await _saveMeta(d);   // persist the bumped seq without ever writing the secret to SharedPreferences
-    final payload = <String, dynamic>{...body, 'uuid': _uuid(), 'seq': seq, 'created_at': _now(), 'total': total};
-    payload.remove('expected_total');
-    final sig = Hmac(sha256, utf8.encode(d['secret'] as String)).convert(utf8.encode(canonical(payload))).toString();
-    final q = await queue();
-    q.add({'device_id': d['id'], 'payload': payload, 'signature': sig});
-    await p.setString(_q, jsonEncode(q));
-    return {...payload, 'ref': 'OFF-${d['id']}-$seq'};
-  }
+  /// Keeps a sale made without internet; returns its payload (with the ref printed on the receipt). [attempt]: the key of the
+  /// request that was already sent for it and got no answer, so the server can tell whether it was sold then.
+  Future<J> add(J body, String total, {String? attempt}) => _alone(() async {
+        final d = await device();
+        if (d == null) throw ApiError(0, 'offline_device_missing');
+        final seq = (d['seq'] as int) + 1;
+        d['seq'] = seq;
+        await _saveMeta(d);   // persist the bumped seq without ever writing the secret to SharedPreferences
+        final payload = <String, dynamic>{...body, 'uuid': _uuid(), 'seq': seq, 'created_at': _now(), 'total': total, 'attempt': ?attempt};
+        payload.remove('expected_total');
+        final sig = Hmac(sha256, utf8.encode(d['secret'] as String)).convert(utf8.encode(canonical(payload))).toString();
+        await _write(_q, [...await queue(), {'device_id': d['id'], 'payload': payload, 'signature': sig}]);
+        return {...payload, 'ref': 'OFF-${d['id']}-$seq'};
+      });
+
+  Future<int>? _sending;
 
   /// Sends the waiting receipts. Returns how many were accepted; throws ApiError(0) while still offline.
-  Future<int> sync(Api api) async {
+  Future<int> sync(Api api) => _sending ??= _sync(api).whenComplete(() => _sending = null);
+
+  Future<int> _sync(Api api) async {
     final q = await queue();
-    if (q.isEmpty) return 0;
-    final p = await SharedPreferences.getInstance();
     var done = 0;
     final byDevice = <int, List<J>>{};
     for (final x in q) { byDevice.putIfAbsent(x['device_id'] as int, () => []).add(x); }
@@ -120,19 +134,27 @@ class OfflineStore {
       for (var i = 0; i < e.value.length; i += 100) {
         final chunk = e.value.sublist(i, min(i + 100, e.value.length));
         final r = await api.post('/pos/offline/sync', {'device_id': e.key, 'sales': chunk.map((x) => {'payload': x['payload'], 'signature': x['signature']}).toList()}) as Map;
-        final results = (r['results'] as List).cast<Map>();
-        final answered = results.map((x) => '${x['uuid']}').toSet();
-        final rejected = results.where((x) => x['rejected'] != null).toList();
-        if (rejected.isNotEmpty) {
-          final f = jsonDecode(p.getString(_failed) ?? '[]') as List;
-          f.addAll(rejected);
-          await p.setString(_failed, jsonEncode(f));
-        }
-        final left = (await queue()).where((x) => !answered.contains('${(x['payload'] as Map)['uuid']}')).toList();
-        await p.setString(_q, jsonEncode(left));
-        done += results.length - rejected.length;
+        final results = {for (final x in (r['results'] as List).cast<Map>()) '${x['uuid']}': x['rejected']};
+        String id(J x) => '${(x['payload'] as Map?)?['uuid'] ?? x['uuid']}';
+        await _alone(() async {
+          final bad = [for (final x in chunk) if (results[id(x)] != null) {...x, 'rejected': '${results[id(x)]}'}];
+          if (bad.isNotEmpty) {
+            final ids = bad.map(id).toSet();
+            await _write(_failed, [...(await failed()).where((x) => !ids.contains(id(x))), ...bad]);
+          }
+          await _write(_q, (await queue()).where((x) => !results.containsKey(id(x))).toList());
+          done += chunk.where((x) => results.containsKey(id(x))).length - bad.length;
+        });
       }
     }
     return done;
   }
+
+  /// Puts the refused receipts back in line, as they were signed. (An older version kept only their numbers: those cannot be sent.)
+  Future<void> retryFailed() => _alone(() async {
+        final all = await failed(), whole = all.where((x) => x['payload'] != null).toList();
+        if (whole.isEmpty) return;
+        await _write(_q, [...await queue(), for (final x in whole) {...x}..remove('rejected')]);
+        await _write(_failed, all.where((x) => x['payload'] == null).toList());
+      });
 }

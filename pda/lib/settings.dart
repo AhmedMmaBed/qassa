@@ -8,7 +8,7 @@ import 'core/app.dart';
 import 'core/count_queue.dart';
 import 'core/l10n.dart';
 import 'core/label.dart';
-import 'core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import 'stock/lookup.dart' show labelSetup;
 import 'devices.dart';
 import 'ui/kit.dart';

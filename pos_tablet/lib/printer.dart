@@ -203,3 +203,9 @@ Future<List<(String, String)>> bluetoothPrinters() async {
   final l = await PrintBluetoothThermal.pairedBluetooths;
   return l.map((d) => (d.name, d.macAdress)).toList();
 }
+
+/// Opens the cash drawer plugged into the receipt printer (ESC p, the usual command; whether it opens depends on the printer).
+Future<void> openDrawer() async {
+  final s = await PrinterSettings.load();
+  if (s.link != Link.none) await sendBytes(s, Uint8List.fromList([0x1B, 0x70, 0x00, 0x19, 0xFA]));
+}
