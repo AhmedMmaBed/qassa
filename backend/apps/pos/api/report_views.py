@@ -82,6 +82,10 @@ class SalonSettingsSerializer(serializers.Serializer):
     till_quick_cash = serializers.BooleanField(required=False)
     till_auto_print = serializers.BooleanField(required=False)
     till_together = serializers.BooleanField(required=False)
+    till_card = serializers.BooleanField(required=False)
+    till_card_pin = serializers.BooleanField(required=False)
+    till_card_void = serializers.BooleanField(required=False)
+    till_card_close = serializers.BooleanField(required=False)
     transfer_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
     phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)
     cash_limit = serializers.SerializerMethodField()   # set by the platform for every salon; a shop follows cash_rules of its branch

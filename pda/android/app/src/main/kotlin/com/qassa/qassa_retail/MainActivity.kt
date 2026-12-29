@@ -33,6 +33,10 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+        // "Zebra TC21": so that someone knows their own device in the list of devices. Not an identifier.
+        MethodChannel(messenger, "qassa/device").setMethodCallHandler { call, result ->
+            if (call.method == "name") result.success("${Build.MANUFACTURER} ${Build.MODEL}".trim().take(80)) else result.notImplemented()
+        }
         EventChannel(messenger, "qassa/scan").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                 sink = events

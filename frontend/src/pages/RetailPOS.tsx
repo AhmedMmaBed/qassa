@@ -12,6 +12,8 @@ import { useDebounced } from '../till/useDebounced'
 import { ErrorText } from '../components/ErrorText'
 import { NOTHING, useDisplay, type Shown } from '../display/publish'
 import { useHardware } from '../hardware/hardware'
+import { useManagerCard } from '../till/ManagerCard'
+import { sellsLess } from '../till/cardRules'
 import { weighs, WeighButton } from '../hardware/WeighButton'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Pop, PopStack, useToast } from '../components/ui'
@@ -82,6 +84,8 @@ export default function RetailPOS() {
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [receipt, setReceipt] = useState<Invoice | null>(null)
   const [win, setWin] = useState<'held' | 'invoices' | 'keys' | 'approval' | 'hold' | 'quote' | 'more' | null>(null)
+  const boss = useManagerCard()
+  const [typing, setTyping] = useState<{ key: string; qty: string } | null>(null)      // a quantity being typed where the card guards it
   const [exchangeFrom, setExchangeFrom] = useState<Invoice | null>(null)
   const [model, setModel] = useState<RProduct | null>(null)
   const [pieces, setPieces] = useState<string | null>(null)          // the cart line whose serial numbers are being picked
@@ -175,7 +179,7 @@ export default function RetailPOS() {
   const store = useQuery({ queryKey: ['store-credit', customer?.id, branch?.id], enabled: !!customer && !!branch && has('store_credit') && can('customers.view'),
     queryFn: () => api<{ balance: string }>(`/customers/${customer!.id}/store-credit?branch_id=${branch!.id}`) })
   const credit = toFils(store.data?.balance ?? '0')
-  const account = useQuery({ queryKey: ['account', customer?.id], enabled: !!customer && has('credit_limits') && can('customers.view'), queryFn: () => api<{ owed: string; left: string | null }>(`/customers/${customer!.id}/account`) })
+  const account = useQuery({ queryKey: ['account', customer?.id], enabled: !!customer && has('credit_limits') && can('customers.view'), queryFn: () => api<{ owed: string; left: string | null; written_off?: string }>(`/customers/${customer!.id}/account`) })
 
   // ---- the customer's screen, the drawer and the receipt printer
   const hw = useHardware()
@@ -205,14 +209,14 @@ export default function RetailPOS() {
   const piecesOk = !!quoteDoc || lines.every((l) => piecesMissing(l) === 0)
   const cashBad = q ? cashProblem(cashRules, toFils(q.total), cashDue) : null
   const age = q?.age_check ?? 0
-  const canPay = ageOk >= age && !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n)
+  const canPay = ageOk >= age && !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n) && !typing
   // an approval is for this cart at this total: one given for a quotation, or before a price changed, is asked for again
   const noteFor = (kind: 'sale' | 'quotation') => (approval?.kind === kind && (kind === 'quotation' || approval.total === q?.total) ? approval.token : '')
   const askBoss = (kind: 'sale' | 'quotation') => { setBossFor(kind); setWin('approval') }
   const checkout = () => {
     if (!canPay) return
     const body = { ...cartBody, expected_total: q!.total, note, approval: noteFor('sale'), payments: paymentsBody(pays, due), age_checked: age > 0 && ageOk >= age }
-    if (exchange) sale.save({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } })
+    if (exchange) boss.ask('return', (headers) => sale.saveAsync({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, headers, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } }).catch((e) => { if (Object.keys(headers).length && !(e instanceof ApiError && NEEDS_BOSS.includes(e.code))) throw e }))
     else sale.save({ path: '/pos/checkout', idempotencyKey: key, body })
   }
   const resume = async (c: HeldCart) => {
@@ -222,10 +226,33 @@ export default function RetailPOS() {
     setTimeout(() => scanRef.current?.focus(), 50)      // after the window closes and gives the focus back
   }
   const lineTotals = (l: CartLine[]) => l.map((x) => `${nameOf(x.product, lang)} × ${x.qty}`)
-  const report = (kind: 'line' | 'cart', items: CartLine[]) => { if (items.length) api('/pos/voids', { method: 'POST', body: { branch_id: branch!.id, kind, items: lineTotals(items).slice(0, 100), total: kind === 'cart' ? q?.total ?? '0' : '0' } }).catch(() => undefined) }
-  const remove = (l: CartLine) => { report('line', [l]); change((all) => all.filter((x) => x.key !== l.key)) }
-  const clear = () => { if (!lines.length && !cards.length && !quoteDoc && !exchange) return; report('cart', lines); reset() }
-  const set = (k: string, p: Partial<CartLine>) => change((all) => all.map((l) => (l.key === k ? { ...l, ...p } : l)))
+  // goods leaving the cart are reported; where the shop asks for the manager's card they leave only once the server has agreed
+  const drop = (kind: 'line' | 'cart', items: string[], total: string, then: () => void) => {
+    if (!items.length) { then(); return }
+    boss.ask('void', async (headers) => {
+      const sent = api('/pos/voids', { method: 'POST', headers, body: { branch_id: branch!.id, kind, items: items.map((x) => x.slice(0, 200)).slice(0, 100), total } })
+      if (Object.keys(headers).length) await sent; else sent.catch(() => undefined)
+      then()
+    }, items.slice(0, 3).join('، ') + (items.length > 3 ? ' …' : ''))
+  }
+  const guarded = boss.rule('void') === 'card'
+  const worthOf = (l: CartLine) => (guarded && fresh ? q!.lines[lines.indexOf(l)]?.total : undefined) ?? '0'
+  const remove = (l: CartLine) => drop('line', lineTotals([l]), worthOf(l), () => change((all) => all.filter((x) => x.key !== l.key)))
+  const removeCard = (c: NewCard) => { const go = () => { setCards((all) => all.filter((x) => x.key !== c.key)); setKey(crypto.randomUUID()) }; if (guarded) drop('line', [t('gift.card')], c.amount, go); else go() }
+  const cartItems = () => [...lineTotals(lines), ...(guarded ? cards.map(() => t('gift.card')) : [])]
+  const clear = () => { if (!lines.length && !cards.length && !quoteDoc && !exchange) return; drop('cart', cartItems(), q?.total ?? '0', reset) }
+  const measure = (l: CartLine) => ({ qty: safeFils(l.qty), factor: safeFils(l.unit_id ? l.product.units.find((u) => u.id === l.unit_id)?.factor ?? '1' : '1') })
+  const weighed = useRef(new Set<string>())      // lines sold by weight whose weight was typed: the first time replaces the 1 it came in with
+  const set = (k: string, p: Partial<CartLine>, scale = false) => {
+    const was = lines.find((l) => l.key === k), put = () => change((all) => all.map((l) => (l.key === k ? { ...l, ...p } : l)))
+    const first = !!was && p.qty !== undefined && was.product.decimals > 0 && !was.unit_id && !weighed.current.has(k)
+    if (first) weighed.current.add(k)
+    if (guarded && was && !scale && !first && (p.qty !== undefined || p.unit_id !== undefined) && sellsLess(measure(was), measure({ ...was, ...p })))
+      drop('line', [`${nameOf(was.product, lang)} × ${was.qty} ${unitName(was)} ← ${p.qty ?? was.qty} ${unitName({ ...was, ...p })}`], '0', put)
+    else put()
+  }
+  // with the card, a typed quantity counts once it is finished: "12" passes through "1" on the way
+  const typed = () => { if (!typing) return; const l = lines.find((x) => x.key === typing.key), v = typing.qty; setTyping(null); if (l && v !== l.qty && safeFils(v) > 0n) set(l.key, { qty: v }) }
   const one = (method: string) => { setPays([{ key: crypto.randomUUID(), method, amount: null, reference: '' }]); setTendered('') }
   const split = pays.length > 1
   // what the card holds decides how much of the bill it pays; the rest stays for another method
@@ -245,7 +272,7 @@ export default function RetailPOS() {
     scan: () => { scanRef.current?.focus(); scanRef.current?.select() }, customer: () => document.getElementById('till-customer')?.focus(),
     hold: () => { if (has('held_sales') && lines.length && !cards.length && !quoteDoc && !exchange) setWin('hold') }, held: () => { if (has('held_sales')) setWin('held') }, invoices: () => { if (can('pos.invoices.view')) setWin('invoices') },
     cash: () => one('cash'), knet: () => one('knet'), pay: checkout, removeLast: () => { if (!locked && lines.length) remove(lines[lines.length - 1]) }, clear }
-  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(win || receipt || sold || newCard || model || exchangeFrom || pieces) }
+  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(boss.open || typing || win || receipt || sold || newCard || model || exchangeFrom || pieces) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const { acts: a, keys: k, busy } = latest.current
@@ -277,10 +304,11 @@ export default function RetailPOS() {
           {promo && !['override', 'open_price', 'product_price'].includes(promo) && <> · <span className="pill info">{t('till.specialPrice')}</span></>}{r?.offers?.map((o) => <span key={o.id}> · <span className="pill good" style={{ whiteSpace: 'normal' }}>{nameOf(o, lang)} -{formatKWD(o.amount, lang)}</span></span>)}{r?.needs_approval && !can('pos.discount.override') && !approval && <> · <span className="pill warn">{t('till.needsApproval')}</span></>}</div>
           {(l.product.track_serial || (l.product.type === 'bundle' && (needsPieces || !!l.serials?.length))) && <button type="button" className={`pill ${piecesMissing(l) > 0 || (l.product.type === 'bundle' && !l.serials?.length) ? 'bad' : 'info'}`} onClick={() => setPieces(l.key)}>{l.serials?.length ? <bdi>{l.serials.join(', ')}</bdi> : t('till.pickPieces')}</button>}</td>
         <td><div className="qty"><button type="button" aria-label="-" disabled={!!l.barcode || (l.product.track_serial && !l.unit_id)} onClick={() => safeFils(l.qty) > 1000n ? set(l.key, { qty: trimQty(fromFils(safeFils(l.qty) - 1000n)) }) : remove(l)}>−</button>
-          <input className="input" dir="ltr" inputMode="decimal" aria-label={t('pos.qty')} readOnly={!!l.barcode || (l.product.track_serial && !l.unit_id)} value={l.qty} aria-invalid={!goodQty(l.qty, 3)} onFocus={(e) => e.target.select()} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d.]/g, '') })}
-            onKeyDown={(e) => { if (e.key === 'Enter') scanRef.current?.focus() }} />
+          <input className="input" dir="ltr" inputMode="decimal" aria-label={t('pos.qty')} readOnly={!!l.barcode || (l.product.track_serial && !l.unit_id)} value={typing?.key === l.key ? typing.qty : l.qty} aria-invalid={!goodQty(typing?.key === l.key ? typing.qty : l.qty, 3)} onFocus={(e) => e.target.select()}
+            onChange={(e) => { const qty = e.target.value.replace(/[^\d.]/g, ''); if (guarded) setTyping({ key: l.key, qty }); else set(l.key, { qty }) }}
+            onBlur={typed} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scanRef.current?.focus() } }} />
           <button type="button" aria-label="+" disabled={!!l.barcode || (l.product.track_serial && !l.unit_id)} onClick={() => set(l.key, { qty: addQty(l.qty, '1') })}>+</button></div>
-          {weighs(l) && <WeighButton onWeight={(w) => set(l.key, { qty: w })} />}
+          {weighs(l) && <WeighButton onWeight={(w) => set(l.key, { qty: w }, true)} />}
           {sellUnits(l).length > 0 && !l.barcode ? <select className="input mini" aria-label={t('till.unit')} value={l.unit_id ?? ''} onChange={(e) => set(l.key, { unit_id: Number(e.target.value) || null })}>
             <option value="">{lang === 'en' && l.product.unit_name_en ? l.product.unit_name_en : l.product.unit_name}</option>{sellUnits(l).map((u) => <option key={u.id} value={u.id}>{nameOf(u, lang)} ({trimQty(u.factor)})</option>)}</select> : <span className="cap muted">{unitName(l)}</span>}</td>
         <td className="n">{l.unit_price !== undefined ? <input className="input mini" dir="ltr" inputMode="decimal" autoFocus placeholder="0.000" aria-label={t('pos.enterPrice')} value={l.unit_price} onChange={(e) => set(l.key, { unit_price: e.target.value })} />
@@ -291,7 +319,7 @@ export default function RetailPOS() {
         <td className="n money"><b>{r ? formatKWD(r.total, lang) : '…'}</b></td>
         <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => remove(l)}><Icon name="close" /></button></td></tr> })}
       {!quoteDoc && cards.map((c) => <tr key={c.key}><td><b>{t('gift.card')}</b><div className="cap muted">{c.recipient}{c.code && <> <bdi dir="ltr">****{c.code.slice(-4)}</bdi></>}</div></td><td>1</td><td className="n money">{formatKWD(c.amount, lang)}</td>{mayDiscount && <td />}<td className="n money"><b>{formatKWD(c.amount, lang)}</b></td>
-        <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => { setCards(cards.filter((x) => x !== c)); setKey(crypto.randomUUID()) }}><Icon name="close" /></button></td></tr>)}
+        <td><button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => removeCard(c)}><Icon name="close" /></button></td></tr>)}
       {!quoteDoc && lines.length + cards.length === 0 && <tr><td colSpan={6} className="empty">{t('till.empty')}</td></tr>}</tbody></table></div>
 
   const tile = (p: RProduct) => { const none = p.stocked && p.type !== 'variable' && Number(p.stock ?? 0) <= 0; return <button type="button" key={p.id} className="item" disabled={none || locked} onClick={() => pick(p)}>
@@ -332,7 +360,7 @@ export default function RetailPOS() {
       <div className="card cart">
         <div className="row sb"><h2>{t('pos.invoice')}{lines.length > 0 && <span className="cap muted"> · {t('till.items', { n: lines.length })}</span>}</h2><button className="btn ghost sm danger" onClick={clear}>{t('pos.clear')}</button></div>
         <CustomerBox customer={customer} inputId="till-customer" onChange={(c) => { setCustomer(c); setPoints(''); setKey(crypto.randomUUID()); if (!c) setPays((x) => x.filter((p) => p.method !== 'store').length ? x.filter((p) => p.method !== 'store') : cashOnly()) }}>
-          <div className="cap muted">{[(wallet.data?.points ?? 0) > 0 && `⭐ ${wallet.data!.points} ${t('pos.pointsUnit')}`, credit > 0n && `${t('pos.m.store')} ${formatKWD(credit, lang)}`, account.data && toFils(account.data.owed) > 0n && `${t('crm.owes')} ${formatKWD(account.data.owed, lang)}`,
+          <div className="cap muted">{[(wallet.data?.points ?? 0) > 0 && `⭐ ${wallet.data!.points} ${t('pos.pointsUnit')}`, credit > 0n && `${t('pos.m.store')} ${formatKWD(credit, lang)}`, account.data && toFils(account.data.written_off ?? '0') > 0n && `${t('crm.writtenOff')} ${formatKWD(account.data.written_off!, lang)}`, account.data && toFils(account.data.owed) > 0n && `${t('crm.owes')} ${formatKWD(account.data.owed, lang)}`,
             account.data?.left != null && `${t('crm.left')} ${formatKWD(account.data.left, lang)}`].filter(Boolean).join(' · ')}</div></CustomerBox>
         {tiles && cart}
         {settings?.till_together && !locked && <Together branch={branch.id} last={lines.at(-1)?.product.id} inCart={lines.map((l) => l.product.id)} onPick={pick} />}
@@ -379,9 +407,10 @@ export default function RetailPOS() {
       </div>
     </div>
 
+    {boss.dialog}
     {win === 'held' && <HeldDialog branch={branch.id} onClose={() => setWin(null)} onResume={resume} />}
-    {win === 'invoices' && <InvoiceFinder branch={branch.id} onClose={() => setWin(null)} onExchange={has('exchanges') && can('pos.return') ? (inv) => { setWin(null); setExchangeFrom(inv) } : undefined} />}
-    {exchangeFrom && <ExchangeDialog invoice={exchangeFrom} onClose={() => setExchangeFrom(null)} onPick={(x) => { reset(); setExchange(x); setExchangeFrom(null) }} />}
+    {win === 'invoices' && <InvoiceFinder branch={branch.id} onClose={() => setWin(null)} onExchange={has('exchanges') && boss.rule('return') !== 'no' ? (inv) => { setWin(null); setExchangeFrom(inv) } : undefined} />}
+    {exchangeFrom && <ExchangeDialog invoice={exchangeFrom} onClose={() => setExchangeFrom(null)} onPick={(x) => { const go = () => { reset(); setExchange(x); setExchangeFrom(null) }; if (guarded) drop('cart', cartItems(), q?.total ?? '0', go); else go() }} />}
     {win === 'keys' && <KeysDialog keys={keys} onClose={() => setWin(null)} onSave={(k) => { saveKeys(k); setKeys(k); setWin(null) }} />}
     {win === 'approval' && <ApprovalDialog cart={cartBody} kind={bossFor} total={q?.total} onClose={() => setWin(null)} onApproved={(token, by, sum) => { setApproval({ token, by, kind: bossFor, total: sum }); sale.reset(); saveQuote.reset(); setWin(bossFor === 'quotation' ? 'quote' : null) }} />}
     {model && <VariantDialog model={model} branch={branch.id} onPick={pick} onClose={() => setModel(null)} />}
@@ -390,7 +419,7 @@ export default function RetailPOS() {
       if (pieces.startsWith('q') && quoteDoc) { const l = quoteDoc.lines.find((x) => x.product_id === Number(pieces.slice(1))); return l && <PiecesDialog branch={branch.id} line={{ product: { id: l.product_id, name_ar: l.name_ar, name_en: l.name_en, track_serial: true }, serials: quotePieces[l.product_id] }} onClose={close}
         onSave={(v) => { setQuotePieces({ ...quotePieces, [l.product_id]: v }); setKey(crypto.randomUUID()); sale.reset(); close() }} /> }
       const l = lines.find((x) => x.key === pieces || pieces === `p${x.product.id}`)
-      return l && <PiecesDialog key={l.key} line={l} branch={branch.id} need={l.product.track_serial && l.unit_id ? piecesMissing(l) + (l.serials?.length ?? 0) : undefined} onClose={close} onSave={(v) => { change((all) => all.map((x) => (x.key === l.key ? withSerials(x, v) : x))); sale.reset(); close() }} />
+      return l && <PiecesDialog key={l.key} line={l} branch={branch.id} need={l.product.track_serial && l.unit_id ? piecesMissing(l) + (l.serials?.length ?? 0) : undefined} onClose={close} onSave={(v) => { const now = withSerials(l, v), go = () => { change((all) => all.map((x) => (x.key === l.key ? withSerials(x, v) : x))); sale.reset() }; close(); if (guarded && sellsLess(measure(l), measure(now))) drop('line', [`${nameOf(l.product, lang)} × ${l.qty} ← ${now.qty}`], '0', go); else go() }} />
     })()}
     <Dialog open={win === 'hold'} title={t('till.hold')} onClose={() => setWin(null)} busy={hold.busy} submitLabel={t('till.hold')}
       onSubmit={() => hold.save({ path: `/pos/held?branch_id=${branch.id}`, body: { label, cart: { lines, customer, note }, total: q?.total ?? '0' } })}>

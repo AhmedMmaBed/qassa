@@ -149,3 +149,17 @@ def test_the_owner_of_a_new_company_accepts_too(company_a):
     assert r["purpose"] == "join" and r["phone"] == "96555500011"
     assert accept(signed_in(u.email, OLD), token(r["link"]), current=OLD).status_code == 204
     assert Membership.objects.get(tenant=t).is_active
+
+
+def test_accepting_signs_out_the_phones_signed_in_before(company_a, company_b):
+    u = add_member(company_b[0], "phones@join.test", "accountant")
+    u.set_password(OLD)
+    u.save()
+    lost, c = signed_in(u.email, OLD), signed_in(u.email, OLD)
+    phone = {"install_id": "a" * 32, "app": "kuw1", "platform": "android", "name": "Old phone", "app_version": "1.1.0+2", "push_token": "tok-1"}
+    r = lost.post("/api/v1/auth/app-devices", phone, format="json")
+    assert r.status_code in (200, 201), r.content
+    assert lost.get("/api/v1/auth/me").status_code == 200
+    assert accept(c, token(invite(company_a[0], u.email)["delivery"]["link"]), current=OLD, phone="55598765").status_code == 204
+    assert lost.get("/api/v1/auth/me").status_code in (401, 403)
+    assert [(d.session_key, d.push_token) for d in u.app_devices.all()] == [("", "")]

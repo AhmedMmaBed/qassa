@@ -1,13 +1,50 @@
 # Blog categories. The key is the English word in the address (/blog/category/<key>); do not change it once published.
+# description: 120 to 160 characters, for Google and the top of the page. about: the paragraphs under the articles.
 bookings:
-  ar: { name: الحجوزات والعملاء, description: كيف تنظّم المواعيد وتقلّل الغياب وتجعل العميل يرجع إليك. }
-  en: { name: Bookings and customers, description: "Organise appointments, cut no-shows and bring customers back." }
+  ar:
+    name: الحجوزات والعملاء
+    description: مقالات عملية لأصحاب الصالونات في الكويت عن تنظيم المواعيد وتقليل الغياب عن الحجز وتذكير العملاء، حتى يمتلئ اليوم دون تضارب ويرجع العميل إليك.
+    about:
+      - الموعد الذي لا يحضر صاحبه وقت مدفوع لا يعود. والموعد الذي يتداخل مع غيره يخسرك عميلين لا عميلًا واحدًا. لذلك نبدأ هنا بما يمكن قياسه، مثل نسبة الغياب ومدة كل خدمة الفعلية وعدد المواعيد التي يحتملها اليوم.
+      - في كل مقال خطوات تطبّقها هذا الأسبوع، ومثال بأرقام واضحة، وما الذي تقوله للعميل ومتى. الخطوات تصلح لمن يعمل بدفتر ورقي ولمن يستخدم نظامًا، ونوضح أين يوفر النظام الوقت وأين تكفي عادة بسيطة.
+  en:
+    name: Bookings and customers
+    description: "Practical articles for salon owners in Kuwait: organise appointments, cut no-shows and send reminders, so the day fills up and customers come back."
+    about:
+      - "An appointment nobody turns up for is paid time you never get back, and two that overlap can cost you both customers. So we start with what you can measure: your no-show rate, how long each service really takes and how many bookings a day can hold."
+      - "Each article gives you steps to try this week, an example with real figures, and what to say to the customer and when. They work whether you keep a paper diary or use a system, and we say where software saves time and where a simple habit is enough."
 operations:
-  ar: { name: التشغيل اليومي, description: العمل اليومي في المحل والصالون من الكاشير والمخزون إلى الموظفين والفروع. }
-  en: { name: Daily operations, description: "Day-to-day work in shops and salons, from checkout and stock to staff and branches." }
+  ar:
+    name: التشغيل اليومي
+    description: مقالات عن العمل اليومي في المحل والصالون، من الكاشير وإقفال الصندوق ونقل النقد إلى المخزون وصلاحيات الموظفين والعمل عند انقطاع الإنترنت.
+    about:
+      - معظم الخسائر الصغيرة تبدأ من خطوة يومية بلا قاعدة، مثل درج يُقفل دون عدّ، أو خصم بلا موافقة، أو بضاعة تنتقل بلا سجل. نأخذ كل خطوة وحدها ونكتب لها طريقة قصيرة يفهمها من يقف على الكاشير.
+  en:
+    name: Daily operations
+    description: "Articles on daily work in shops and salons: the till, closing the drawer, moving cash, tracking stock, staff permissions and working offline."
+    about:
+      - "Most small losses start with a daily step that has no rule: a drawer closed without a count, a discount nobody approved, goods moved with no record. We take one step at a time and write a short method the person at the till can follow."
 finance:
-  ar: { name: الحسابات والأرباح, description: العمولات والمصروفات والأسعار والأرباح بلغة يفهمها صاحب النشاط. }
-  en: { name: Accounts and profit, description: "Commissions, costs, pricing and profit in plain words for business owners." }
+  ar:
+    name: الحسابات والأرباح
+    description: مقالات تشرح العمولات وحسابات الموردين والمصروفات والأسعار والأرباح بلغة يفهمها صاحب المحل أو الصالون، مع أمثلة محسوبة بالدينار الكويتي.
+    about:
+      - البيع الكثير لا يعني ربحًا كثيرًا. بين رقم المبيعات وما يبقى لك عمولات وبضاعة وإيجار وديون للموردين، وكل بند منها يُحسب بطريقة مختلفة. نشرح هنا كل بند وحده، بمعادلة قصيرة ومثال كامل بالدينار يمكنك أن تضع أرقامك مكانه.
+      - لا تحتاج إلى خلفية محاسبية لتقرأ. نكتب لصاحب النشاط الذي يريد أن يراجع الرقم قبل أن يوقّع أو يدفع، ونذكر المصدر عندما نتحدث عن قانون أو قرار. وللحالات الخاصة بنشاطك ارجع إلى محاسبك.
+  en:
+    name: Accounts and profit
+    description: "Commissions, supplier accounts, costs, pricing and profit in plain words for shop and salon owners, with worked examples in Kuwaiti dinars."
+    about:
+      - "Selling a lot is not the same as earning a lot. Between the sales figure and what you keep are commissions, stock, rent and money owed to suppliers, and each is worked out differently. We explain them one at a time, with a short formula and a full example in dinars where you can put your own numbers."
+      - "You do not need an accounting background. We write for the owner who wants to check a figure before signing or paying, and we name the source when we mention a law or a decision. For anything particular to your business, ask your accountant."
 growth:
-  ar: { name: التسويق والنمو, description: أفكار عملية لجذب عملاء جدد وزيادة زيارات عملائك الحاليين. }
-  en: { name: Marketing and growth, description: Practical ideas to win new customers and get current ones to visit more often. }
+  ar:
+    name: التسويق والنمو
+    description: أفكار عملية لأصحاب المحلات والصالونات لجذب عملاء جدد وزيادة زيارات العملاء الحاليين، من بطاقات الأختام والباقات إلى رسائل واتساب الجاهزة.
+    about:
+      - إرجاع عميل يعرفك أسهل غالبًا من إقناع عميل جديد. لذلك نبدأ بالمكافأة والباقة والرسالة المناسبة في وقتها، ونحسب تكلفة كل عرض قبل إطلاقه حتى لا يأكل الربح الذي جاء به.
+  en:
+    name: Marketing and growth
+    description: "Practical ideas for shops and salons to win new customers and bring current ones back more often, from stamp cards to packages and WhatsApp messages."
+    about:
+      - "Bringing back someone who knows you is usually easier than winning a stranger. So we start with the right reward, package or message at the right time, and work out what each offer costs before it runs, so it does not eat the profit it brings in."

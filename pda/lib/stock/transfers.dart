@@ -9,7 +9,7 @@ import 'basket.dart';
 import 'receive.dart' show PlaceLine;
 
 String sideText(J s) => '${nameOf(s, 'branch_name')} · ${'${s['place']}'.isEmpty ? tr('floor') : s['place']}';
-Color stateColor(String s) => switch (s) { 'done' => green, 'cancelled' => muted, 'review' => red, _ => amber };
+Color stateColor(String s) => switch (s) { 'done' => good, 'cancelled' => muted, 'review' => red, _ => amber };
 
 class TransfersScreen extends StatelessWidget {
   const TransfersScreen({super.key, required this.app});
@@ -89,8 +89,8 @@ class _TransferFormState extends State<_TransferForm> {
       const SizedBox(height: 6),
       Text('${tr('from')}: ${sideText(asJ(t['from']))}'),
       Text('${tr('to')}: ${sideText(asJ(t['to']))}'),
-      if ('${t['note']}'.isNotEmpty) Text('${t['note']}', style: const TextStyle(color: muted)),
-      if ((sending || taking) && _held) Text(tr('holdsDoc'), style: const TextStyle(color: red)),
+      if ('${t['note']}'.isNotEmpty) Text('${t['note']}', style: TextStyle(color: muted)),
+      if ((sending || taking) && _held) Text(tr('holdsDoc'), style: TextStyle(color: red)),
       const SizedBox(height: 8),
     ];
     if (!(sending || taking) || !_mine) {
@@ -330,7 +330,7 @@ class BasketViewFixed extends StatelessWidget {
           child: ListTile(
               title: Text(nameOf(l.product), style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Ltr('${l.product['sku'] ?? ''}'),
               trailing: l.pieces ? Text(qtyText(l.qty), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)) : QtyField(value: l.qty, onChanged: (q) => basket.setQty(l, q)))),
-      if (l.max != null && l.qty > l.max!) Text(tr('overOrdered'), style: const TextStyle(color: red)),
+      if (l.max != null && l.qty > l.max!) Text(tr('overOrdered'), style: TextStyle(color: red)),
       if (l.pieces) ...[
         ProductFinder(
             app: app, hint: tr('scanSerial'),

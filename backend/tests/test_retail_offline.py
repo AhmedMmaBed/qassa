@@ -340,3 +340,113 @@ def test_carts_priced_by_the_server_for_the_tills_own_test(shop):
         b = bundle(shop)
         with open(path, "w") as f:
             json.dump({"bundle": {**b, "customers": []}, "carts": out}, f, ensure_ascii=False, indent=0)
+
+
+# ---------- a sale whose answer never came back ----------
+def _online(shop, p, key, qty="1"):
+    t, owner, branch = shop
+    body = {"branch_id": branch.id, "lines": [{"product_id": p.id, "qty": qty}], "payments": [{"method": "cash", "amount": "2.000"}], "expected_total": "2.000"}
+    return client_for(owner, t).post(f"{API}pos/checkout", body, format="json", HTTP_IDEMPOTENCY_KEY=key)
+
+
+def _again(shop, device, p, key, total="2.000", **o):
+    return send(shop, device, [{"product_id": p.id, "qty": "1", "unit_price": total, "discount": "0"}], total, attempt=key, **o)
+
+
+def test_a_sale_that_went_through_is_not_posted_twice(shop, device):
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    inv = _online(shop, p, "k-1").json()
+    r = _again(shop, device, p, "k-1")
+    assert (r["status"], r["invoice_id"], r["flags"]) == ("synced", inv["id"], [])
+    with tenant_context(t.id):
+        assert Invoice.objects.count() == 1 and StockLevel.objects.get(product=p, branch=branch).qty == 4
+
+
+def test_a_joined_sale_with_another_total_is_reviewed(shop, device):
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    _online(shop, p, "k-1")
+    r = _again(shop, device, p, "k-1", total="1.900")
+    assert r["status"] == "review" and r["flags"] == ["first_total_differs:2.000"]
+    with tenant_context(t.id):
+        assert Invoice.objects.count() == 1
+
+
+def test_cash_of_a_joined_sale_is_not_taken_off_a_counted_drawer(shop, device):
+    from apps.pos.models import LateCash
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    _online(shop, p, "k-1")
+    with tenant_context(t.id):
+        sales.close_session(CashSession.objects.get(status="open"), "2.000", owner, "")
+    assert _again(shop, device, p, "k-1")["status"] == "synced"
+    with tenant_context(t.id):
+        assert not LateCash.objects.exists()
+
+
+def test_a_sale_that_never_arrived_is_posted_and_its_late_copy_refused(shop, device):
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    assert _again(shop, device, p, "k-1")["status"] == "synced"
+    late = _online(shop, p, "k-1")
+    assert late.status_code >= 400 and late.json()["error"]["code"] == "idempotency_key_mismatch"
+    with tenant_context(t.id):
+        assert Invoice.objects.count() == 1
+
+
+def test_a_running_request_keeps_the_receipt_on_the_device_and_a_stuck_one_goes_to_a_manager(shop, device):
+    from apps.core.models import IdempotencyRecord as Rec
+    from apps.pos.models import OfflineSale
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    rec = Rec.objects.create(tenant=t, key="k-1", user=owner, method="POST", path=f"{API}pos/checkout", request_hash="x")
+    payload = {"uuid": str(uuid.uuid4()), "seq": 1, "created_at": timezone.now().isoformat(), "attempt": "k-1", "total": "2.000", "payments": [{"method": "cash", "amount": "2.000"}],
+               "lines": [{"product_id": p.id, "qty": "1", "unit_price": "2.000", "discount": "0"}]}
+    c = client_for(owner, t)
+    body = {"device_id": device.id, "sales": [{"payload": payload, "signature": offline.sign(device.secret, payload)}]}
+    assert c.post(f"{API}pos/offline/sync", body, format="json").json()["results"] == []
+    with tenant_context(t.id):
+        assert not OfflineSale.objects.exists()
+    Rec.objects.filter(id=rec.id).update(created_at=timezone.now() - timedelta(minutes=11))
+    r = c.post(f"{API}pos/offline/sync", body, format="json").json()["results"][0]
+    assert (r["status"], r["error"]) == ("conflict", "attempt_unknown")
+    done = c.post(f"{API}pos/offline/sales/{r['id']}/retry").json()
+    assert done["status"] == "synced" and done["invoice_id"]
+
+
+def test_another_branchs_request_is_not_joined(shop, device):
+    from apps.core.models import IdempotencyRecord as Rec
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    Rec.objects.create(tenant=t, key="k-1", user=owner, method="POST", path=f"{API}pos/checkout", request_hash="x", state="done", status_code=201, response_body={"id": 999999})
+    assert _again(shop, device, p, "k-1")["error"] == "attempt_unknown"
+
+
+def test_a_joined_receipt_that_says_something_else_is_reviewed(shop, device):
+    t, owner, branch = shop
+    a, b = product(owner, qty=5, branch=branch, price="2.000"), product(owner, qty=5, branch=branch, price="2.000")
+    assert _online(shop, a, "k-1").status_code == 201
+    r = _again(shop, device, b, "k-1")
+    assert (r["status"], r["flags"]) == ("review", ["first_goods_differ"])
+    body = {"branch_id": branch.id, "lines": [{"product_id": a.id, "qty": "1"}], "payments": [{"method": "knet", "amount": "2.000", "reference": "1234"}], "expected_total": "2.000"}
+    assert client_for(owner, t).post(f"{API}pos/checkout", body, format="json", HTTP_IDEMPOTENCY_KEY="k-2").status_code == 201
+    r = _again(shop, device, a, "k-2", seq=2)
+    assert (r["status"], r["flags"]) == ("review", ["first_payment_differs"])
+    with tenant_context(t.id):
+        assert Invoice.objects.count() == 2
+
+
+@pytest.mark.parametrize("key", ["k\x00", "k 1", "x" * 129, 5])
+def test_a_malformed_attempt_refuses_that_receipt_only(shop, device, key):
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    c = client_for(owner, t)
+
+    def signed(seq, **o):
+        x = {"uuid": str(uuid.uuid4()), "seq": seq, "created_at": timezone.now().isoformat(), "total": "2.000", "payments": [{"method": "cash", "amount": "2.000"}],
+             "lines": [{"product_id": p.id, "qty": "1", "unit_price": "2.000", "discount": "0"}], **o}
+        return {"payload": x, "signature": offline.sign(device.secret, x)}
+    r = c.post(f"{API}pos/offline/sync", {"device_id": device.id, "sales": [signed(1, attempt=key), signed(2)]}, format="json")
+    assert r.status_code == 200
+    assert r.json()["results"][0].get("rejected") == "offline_payload_invalid" and r.json()["results"][1]["status"] == "synced"

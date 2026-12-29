@@ -81,6 +81,8 @@ def set_password(uidb64: str, token: str, password: str) -> User:
         raise DomainError(code="password_weak", details={"reasons": e.messages})
     user.set_password(password)
     user.save(update_fields=["password"])
+    from apps.identity.services import app_devices
+    app_devices.sign_out(user.app_devices.all())
     second_factor.revoke_all(user)  # a new password forgets remembered devices
     return user
 

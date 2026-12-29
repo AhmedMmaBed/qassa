@@ -14,7 +14,7 @@ from django.db import transaction
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.identity.models import Join, User
-from apps.identity.services import accounts, second_factor
+from apps.identity.services import accounts, app_devices, second_factor
 
 SALT = "identity.join"
 MAX_AGE = 7 * 24 * 3600
@@ -105,6 +105,7 @@ def accept(token: str, *, signed_in, current: str, password: str, phone: str) ->
         user.phone = accounts.owner_phone_for(phone, except_user_id=user.id)
         user.set_password(password)
         user.save(update_fields=["password", "phone"])
+        app_devices.sign_out(user.app_devices.all())  # as with any new password: the phones signed in before too
         second_factor.revoke_all(user)
         Membership.objects.filter(id=m.id).update(is_active=True)
         join.delete()

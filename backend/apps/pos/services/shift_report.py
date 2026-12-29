@@ -58,6 +58,7 @@ def shift_report(session: CashSession) -> dict:
         "closed_at": session.closed_at.isoformat() if session.closed_at else None,
         "opened_by": session.opened_by.full_name or session.opened_by.email,
         "closed_by": (session.closed_by.full_name or session.closed_by.email) if session.closed_by_id else "",
+        "approved_by": (session.close_approved_by.full_name or session.close_approved_by.email) if session.close_approved_by_id else "",
         "invoices": agg["n"] or 0, "credit_invoices": agg["credit"] or 0,
         "sales_total": _s(agg["total"]), "discounts": _s((agg["disc"] or ZERO) - prepaid), "tips": _s(agg["tip"]),
         "gift_cards": _s(InvoiceLine.objects.filter(invoice__cash_session=session, kind="giftcard").aggregate(s=Sum("line_total"))["s"]),   # inside sales_total

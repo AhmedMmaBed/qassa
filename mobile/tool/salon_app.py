@@ -7,20 +7,27 @@ Reads salons/<slug>.json and writes, in the working tree only (CI; never commit 
   android/salon.properties   applicationId + launcher label
   launcher icons             Android mipmaps and the iOS AppIcon set, from salons/<slug>.png (1024x1024)
                              or, without one, the Qassa mark drawn in the salon's brand colour
+  start picture              plain white, without KUW1's mark
   iOS                        bundle id (Runner) and display name
 Prints the --dart-define flags for `flutter build` (SALON_SLUG locks the app to the salon).
 """
 import json
 import plistlib
 import re
+import shutil
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-BRAND = {"kids": "#0CD273", "men": "#C9A24B", "women": "#EC6F9A"}
+BRAND = {"kids": "#0CD273", "men": "#C9A24B", "women": "#EC6F9A", "retail": "#8DB9FF"}
 INK, SUN = "#081510", "#FFC83D"
+PLAIN_START = """<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/white"/>
+</layer-list>
+"""
 ID = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
 
@@ -30,6 +37,10 @@ def mark(biz: str, size: int = 1024) -> Image.Image:
     img = Image.new("RGBA", (size * 4, size * 4), BRAND.get(biz, BRAND["kids"]))
     d = ImageDraw.Draw(img)
     P = lambda pts: [(x * k, y * k) for x, y in pts]
+    if biz == "retail":
+        d.rounded_rectangle([16 * k, 25 * k, 48 * k, 52 * k], radius=6 * k, fill=INK)
+        d.arc(P([(21, 11), (43, 37)]), 180, 360, fill=INK, width=int(4 * k))
+        return img.resize((size, size), Image.LANCZOS)
     if biz == "men":
         d.ellipse(P([(20, 12), (32, 19)]), fill=INK)
         d.ellipse(P([(32, 12), (44, 19)]), fill=INK)
@@ -65,6 +76,14 @@ def main(slug: str) -> None:
     res = ROOT / "android" / "app" / "src" / "main" / "res"
     for folder, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
         icon.resize((px, px), Image.LANCZOS).save(res / f"mipmap-{folder}" / "ic_launcher.png")
+    # nothing of KUW1's own app may stay: its layered icon would win over the salon's, and its mark is on the start picture
+    shutil.rmtree(res / "mipmap-anydpi-v26", ignore_errors=True)
+    for f in [*res.glob("mipmap-*/ic_launcher_front.png"), *res.glob("drawable-*/start_mark.png")]:
+        f.unlink()
+    for d in ("drawable", "drawable-v21"):
+        (res / d / "launch_background.xml").write_text(PLAIN_START, encoding="utf-8")
+    for f in (ROOT / "ios" / "Runner" / "Assets.xcassets" / "LaunchImage.imageset").glob("*.png"):
+        Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(f)
     iconset = ROOT / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
     for img in json.loads((iconset / "Contents.json").read_text())["images"]:
         if "filename" in img:

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'catalog.dart';
+import 'device.dart';
 import 'l10n.dart' as l10n;
 import 'outbox.dart';
 
@@ -35,6 +36,12 @@ class App extends ChangeNotifier {
   Set<String> features = {};
   int? warehouse; // null: the shop floor
   bool offline = false;
+  bool outdated = false; // the server no longer accepts this version
+  List<J> workspaces = [];
+  String workspace = '';
+  int unread = 0;
+  bool _alerts = true; // an older server has no notifications
+  String _basis = ''; // the permissions and features the workspaces were worked out from
   Timer? _timer;
 
   void _langChanged() {
@@ -56,6 +63,63 @@ class App extends ChangeNotifier {
   String get placeName => warehouse == null ? l10n.tr('floor') : '${warehouses.where((w) => w['id'] == warehouse).firstOrNull?['name'] ?? ''}';
   String place(J row) => '${row['place'] ?? ''}'.isEmpty ? l10n.tr('floor') : '${row['place']}';
   String get whQuery => 'warehouse_id=${warehouse ?? 0}';
+
+  List<String> get items => ((workspaces.where((w) => w['code'] == workspace).firstOrNull?['items'] as List?) ?? []).cast<String>();
+  bool offers(String item) => workspaces.any((w) => (w['items'] as List).contains(item));
+  bool get alertsOn => _alerts;
+  String get _wsKey => 'workspace:${api.host}:${api.tenantId}:${me?['id']}';
+  String get _now => jsonEncode([membership?['permissions'], membership?['features'], features.toList()..sort(), branch?['id']]);
+
+  /// Which groups of screens the server offers this person here. An older server has no such list: then everything the app showed
+  /// before, in one group.
+  Future<void> _loadWorkspaces() async {
+    final basis = _now;
+    try {
+      workspaces = asList(asJ(await cget('/workspaces?branch_id=$branchId'))['workspaces']);
+    } on ApiError catch (e) {
+      if (e.status != 404 && !e.later) rethrow;
+      final all = [if (stockWork) 'stock_work', if (management) 'day', if (approver) 'approvals', if (stockWork) 'stock_history'];
+      workspaces = [if (all.isNotEmpty) {'code': 'all', 'items': all}];
+    }
+    _basis = basis;
+    final kept = (await SharedPreferences.getInstance()).getString(_wsKey);
+    if (!workspaces.any((w) => w['code'] == workspace)) workspace = '${(workspaces.where((w) => w['code'] == kept).firstOrNull ?? workspaces.firstOrNull)?['code'] ?? ''}';
+  }
+
+  Future<void> chooseWorkspace(String code) async {
+    workspace = code;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setString(_wsKey, code);
+  }
+
+  Future<void> countAlerts() async {
+    if (!_alerts || membership == null) return;
+    try {
+      setUnread(asJ(await api.get('/alerts/unread'))['unread'] as int);
+    } on ApiError catch (e) {
+      if (e.status == 404) {
+        _alerts = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void setUnread(int n) {
+    if (n == unread) return;
+    unread = n;
+    notifyListeners();
+  }
+
+  /// Tells the server which device this session is on. Never in anyone's way: an older server does not know the address.
+  Future<void> _register() async {
+    try {
+      final r = asJ(await api.post('/auth/app-devices', await thisDevice(api.vault)));
+      if (outdated == (r['supported'] != false)) {
+        outdated = !outdated;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
 
   /// GET with a copy on the device, for when there is no signal.
   Future<dynamic> cget(String path) async {
@@ -89,6 +153,7 @@ class App extends ChangeNotifier {
     try {
       me = asJ(await api.get('/auth/me'));
       await p.setString('me:${api.host}', jsonEncode(me));
+      unawaited(_register());
     } on ApiError catch (e) {
       final kept = p.getString('me:${api.host}');
       if (!e.later || kept == null) return false;
@@ -113,6 +178,7 @@ class App extends ChangeNotifier {
   Future<void> _signedIn(J r) async {
     me = r;
     offline = false;
+    unawaited(_register());
     await outbox.load();
     await (await SharedPreferences.getInstance()).setString('me:${api.host}', jsonEncode(me));
   }
@@ -122,6 +188,10 @@ class App extends ChangeNotifier {
     api.tenantId = m['tenant_id'] as int;
     await api.remember();
     outbox.user = userId;
+    _alerts = true;
+    unread = 0;
+    workspaces = [];
+    workspace = '';
     final org = asJ(await cget('/org'));
     final ids = ((m['branch_ids'] as List?) ?? []).cast<int>();
     branches = asList(org['branches']).where((b) => b['is_active'] == true && (m['all_branches'] == true || ids.contains(b['id']))).toList();
@@ -130,6 +200,7 @@ class App extends ChangeNotifier {
     if (b != null) await chooseBranch(b);
     _timer ??= Timer.periodic(const Duration(seconds: 45), (_) => tick());
     unawaited(outbox.flush());
+    unawaited(countAlerts());
   }
 
   Future<void> chooseBranch(J b) async {
@@ -143,6 +214,7 @@ class App extends ChangeNotifier {
     final saved = p.getInt('place:${api.host}:$branchId');
     warehouse = warehouses.any((w) => w['id'] == saved) || (saved == 0 && floorAllowed) ? (saved == 0 ? null : saved) : (floorAllowed ? null : warehouses.firstOrNull?['id'] as int?);
     await catalog.open(branchId);
+    await _loadWorkspaces();
     notifyListeners();
     if (stockWork && (catalog.at == null || DateTime.now().difference(catalog.at!).inHours >= 6)) unawaited(refreshCatalog());
   }
@@ -179,7 +251,9 @@ class App extends ChangeNotifier {
       membership = mine ?? {...membership!, 'permissions': <String>[]};
       await (await SharedPreferences.getInstance()).setString('me:${api.host}', jsonEncode(me));
       offline = false;
+      if (branch != null && _now != _basis) await _loadWorkspaces(); // what they may do has changed
       notifyListeners();
+      await countAlerts();
     } on ApiError catch (e) {
       if (e.later) _online(false);
       if (e.signedOut) onSignedOut?.call();
@@ -198,6 +272,9 @@ class App extends ChangeNotifier {
     await Catalog.forget(api.host);
     await (await SharedPreferences.getInstance()).remove('me:${api.host}');
     me = membership = branch = null;
+    workspaces = [];
+    workspace = '';
+    unread = 0;
     outbox.user = null;
     notifyListeners();
   }

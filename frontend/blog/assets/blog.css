@@ -87,6 +87,7 @@ main{overflow-x:clip} /* Arabic letter tails can reach a pixel or two past the l
 .cta .acts{display:flex;gap:10px;flex-wrap:wrap}
 .cta .btn.line{background:transparent;color:#fff;border-color:#4A5C53}
 .more{margin-top:56px}.more>h2{font-size:24px;margin-bottom:16px}
+.about{margin-top:48px;max-width:68ch}.about h2{font-size:24px;margin-bottom:10px}.about p{margin:0 0 12px;color:var(--muted)}
 .empty,.nf{text-align:center;padding:40px 0}.empty p,.nf p{color:var(--muted);margin:6px 0 18px}.nf section+section{margin-top:48px}
 .foot,.top{flex:none}
 .foot{background:var(--night);color:#A1A1AA;padding:28px 0;font-size:14px}

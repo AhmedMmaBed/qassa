@@ -8,9 +8,11 @@ import 'core/app.dart';
 import 'core/count_queue.dart';
 import 'core/l10n.dart';
 import 'core/label.dart';
-import 'core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import 'stock/lookup.dart' show labelSetup;
+import 'devices.dart';
 import 'ui/kit.dart';
+import 'ui/look.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.app, required this.signedOut});
@@ -86,7 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 key: ValueKey('e$engine'), initialValue: engine, isExpanded: true,
                 items: [DropdownMenuItem(value: '', child: Text(tr('scannerNone'))), for (final e in engines) DropdownMenuItem(value: e.id, child: Text(e.name)), DropdownMenuItem(value: 'custom', child: Text(tr('scannerOther')))],
                 onChanged: (v) { setState(() => engine = v ?? ''); _engine(); }),
-            if (preset != null) Padding(padding: const EdgeInsets.all(8), child: Text('${tr('scannerHelp')}\n\u2066${preset.action}\u2069', style: const TextStyle(color: muted))),
+            if (preset != null) Padding(padding: const EdgeInsets.all(8), child: Text('${tr('scannerHelp')}\n\u2066${preset.action}\u2069', style: TextStyle(color: muted))),
             if (engine == 'custom') ...[
               const SizedBox(height: 8),
               TextField(controller: action, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('scannerAction')), onChanged: (_) => _engine()),
@@ -101,7 +103,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               for (final z in [false, true]) ChoiceChip(label: Text(z ? 'ZPL (Zebra)' : 'TSPL (TSC, Xprinter)'), selected: label.zpl == z, onSelected: (_) => _label(zpl: z)),
               for (final d in [203, 300]) ChoiceChip(label: Text('$d dpi'), selected: label.dpi == d, onSelected: (_) => _label(dpi: d)),
             ]),
-            Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('labelSize'), style: const TextStyle(color: muted))),
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('labelSize'), style: TextStyle(color: muted))),
             Wrap(spacing: 8, children: [for (final (w, h) in sizes) ChoiceChip(label: Ltr('$w×$h'), selected: label.width == w && label.height == h, onSelected: (_) => _label(w: w, h: h))]),
             Title2(tr('products')),
             Card(
@@ -112,9 +114,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (context.mounted) toast(context, ok ? tr('saved') : tr('offlineBanner'), bad: !ok);
                     }))),
           ],
+          Title2(tr('look')),
+          ValueListenableBuilder(valueListenable: look, builder: (_, mode, _) => Wrap(spacing: 8, children: [for (final m in ThemeMode.values) ChoiceChip(label: Text(tr('look_${m.name}')), selected: m == mode, onSelected: (_) => setLook(m))])),
+          const SizedBox(height: 12),
+          Card(child: ListTile(leading: Icon(Icons.devices, color: accent), title: Text(tr('devices')), trailing: const Icon(Icons.chevron_right), onTap: () => go(context, DevicesScreen(app: a)))),
           const SizedBox(height: 24),
           Act(label: tr('logout'), icon: Icons.logout, outlined: true, danger: true, run: _logout),
-          Padding(padding: const EdgeInsets.all(12), child: Text('${tr('version')} \u2066$version\u2069', textAlign: TextAlign.center, style: const TextStyle(color: muted))),
+          Padding(padding: const EdgeInsets.all(12), child: Text('${tr('version')} \u2066$version\u2069', textAlign: TextAlign.center, style: TextStyle(color: muted))),
         ]));
   }
 }

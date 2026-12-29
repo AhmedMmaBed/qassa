@@ -122,12 +122,20 @@ def verify_pin(d, membership_id, pin, ip):
         return None, _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
     if not any(x.id == membership_id for x in _eligible(d)):
         return None, _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
+    m, why = check_member_pin(membership_id, pin, tenant_id=d.tenant_id, ip=ip, data={"device": d.id})
+    if why == "invalid_credentials":
+        _device_failures(d.id, add=True)
+    return (m, None) if m else (None, _err(why, status.HTTP_429_TOO_MANY_REQUESTS if why == "pin_locked" else status.HTTP_401_UNAUTHORIZED))
+
+
+def check_member_pin(membership_id, pin, *, tenant_id, ip, data):
+    """(membership, "") when the PIN is right, else (None, why). Counts the wrong tries and locks; the caller limits its own side."""
     from django.db import transaction
     now = timezone.now()
     with transaction.atomic():   # the row lock makes parallel guesses count one by one
-        m = Membership.objects.select_for_update().select_related("user").get(id=membership_id)
+        m = Membership.objects.select_for_update().select_related("user").get(id=membership_id, tenant_id=tenant_id)
         if m.pin_locked_until and m.pin_locked_until > now:
-            return None, _err("pin_locked", status.HTTP_429_TOO_MANY_REQUESTS)
+            return None, "pin_locked"
         if not m.pin_hash or not check_password(pin, m.pin_hash):
             m.pin_failures += 1
             if m.pin_failures >= CLEAR_AFTER:            # too many: the member chooses a new PIN after a password sign-in
@@ -135,13 +143,11 @@ def verify_pin(d, membership_id, pin, ip):
             elif m.pin_failures % MAX_FAILURES == 0:     # 5 → 5 min, 10 → 20 min
                 m.pin_locked_until = now + LOCK * (4 ** (m.pin_failures // MAX_FAILURES - 1))
             m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])
-            _device_failures(d.id, add=True)
-            audit("auth.pin_failed", tenant_id=d.tenant_id, data={"membership": m.id, "device": d.id, "failures": m.pin_failures},
-                  ip=ip)
-            return None, _err("invalid_credentials", status.HTTP_401_UNAUTHORIZED)
+            audit("auth.pin_failed", tenant_id=tenant_id, data={"membership": m.id, "failures": m.pin_failures, **data}, ip=ip)
+            return None, "invalid_credentials"
         m.pin_failures, m.pin_locked_until = 0, None
         m.save(update_fields=["pin_failures", "pin_locked_until"])
-    return m, None
+    return m, ""
 
 
 class PinLoginView(APIView):

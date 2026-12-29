@@ -4,7 +4,7 @@
 name: Build mobile
 on:
   workflow_dispatch: {}
-  push: { branches: [main], paths: ["mobile/**", ".github/workflows/build-mobile.yml"] }
+  push: { branches: [main], paths: ["mobile/**", "packages/kuw1_ui/**", ".github/workflows/build-mobile.yml"] }
 env:
   API_URL: https://qassa.kuw1.com
 jobs:

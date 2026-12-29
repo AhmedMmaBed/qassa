@@ -13,8 +13,9 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import qty_number, qty_text
 from apps.core.services.infra import again_after_deadlock, idempotent
-from apps.pos.models import CashSession, Invoice
+from apps.pos.models import BadDebt, CashSession, Invoice
 from apps.pos.services import sales
+from apps.pos.services import cards
 from apps.pos.services.approval import approved
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
@@ -81,12 +82,14 @@ class SessionCloseView(TenantAPIView):
     @extend_schema(request=CloseIn, responses=SessionOut)
     def post(self, request, pk):
         session = get_object_or_404(CashSession.objects.all(), pk=pk)
-        branch_for(request, session.branch_id)
+        branch = branch_for(request, session.branch_id)
         s = CloseIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        return Response(SessionOut(sales.close_session(session, v.get("counted_cash"), request.user, v["notes"],
-                                                       denominations=v["denominations"])).data)
+        with cards.approved(request, branch, "close", needed=cards.on("till_card_close"), obj=session) as boss:
+            done = sales.close_session(session, v.get("counted_cash"), request.user, v["notes"], denominations=v["denominations"],
+                                       approved_by=boss.user if boss else None)
+        return Response(SessionOut(done).data)
 
 
 class SessionReportView(TenantAPIView):
@@ -277,12 +280,40 @@ class CreditNoteOut(serializers.Serializer):
     reason = serializers.CharField()
     total = serializers.DecimalField(**AMOUNT)
     issued_at = serializers.DateTimeField()
+    approved_by_name = serializers.SerializerMethodField()
+
+    def get_approved_by_name(self, obj) -> str:
+        return (obj.approved_by.full_name or obj.approved_by.email.split("@")[0]) if obj.approved_by_id else ""
+
+
+class BadDebtOut(serializers.ModelSerializer):
+    left = serializers.SerializerMethodField()
+    cancelled = serializers.SerializerMethodField()
+    can_cancel = serializers.SerializerMethodField()
+    by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BadDebt
+        fields = ["id", "number", "amount", "left", "reason", "business_date", "cancelled", "can_cancel", "by"]
+
+    def get_left(self, obj) -> str:
+        return str(obj.amount - sum(b.amount for b in obj.backs.all()))
+
+    def get_cancelled(self, obj) -> bool:
+        return any(b.kind == "cancelled" for b in obj.backs.all())
+
+    def get_can_cancel(self, obj) -> bool:
+        return not obj.backs.all()
+
+    def get_by(self, obj) -> str:
+        return obj.created_by.full_name or obj.created_by.email
 
 
 class InvoiceOut(serializers.ModelSerializer):
     lines = InvoiceLineOut(many=True)
     payments = PaymentOut(many=True)
     credit_notes = CreditNoteOut(many=True)
+    bad_debts = BadDebtOut(many=True)
     customer_name = serializers.SerializerMethodField()
     customer_phone = serializers.SerializerMethodField()
     beneficiary_name = serializers.SerializerMethodField()
@@ -293,7 +324,7 @@ class InvoiceOut(serializers.ModelSerializer):
         model = Invoice
         fields = ["id", "number", "branch", "customer", "customer_name", "customer_phone", "beneficiary", "beneficiary_name",
                   "appointment", "subtotal", "discount_total", "total", "tax_total", "tax_number", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
-                  "issued_by_name", "lines", "payments", "credit_notes", "state", "offline_ref", "offline_at"]
+                  "issued_by_name", "lines", "payments", "credit_notes", "bad_debts", "state", "offline_ref", "offline_at"]
 
     def get_customer_name(self, obj) -> str:
         return obj.customer.full_name if obj.customer_id else ""
@@ -313,7 +344,7 @@ class InvoiceOut(serializers.ModelSerializer):
 
 def _invoices():
     return Invoice.objects.select_related("customer", "beneficiary", "issued_by").prefetch_related(
-        "lines__credit_lines", "payments__custom_method", "credit_notes")
+        "lines__credit_lines", "payments__custom_method", "credit_notes__approved_by", "bad_debts__backs", "bad_debts__created_by")
 
 
 def _invoice(request, pk):
@@ -387,6 +418,7 @@ class InvoiceDetailView(TenantAPIView):
 
 class CollectIn(serializers.Serializer):
     payments = SalePaymentIn(many=True)
+    recover = serializers.BooleanField(default=False)      # the money may also pay a part that was written off
 
 
 class InvoicePaymentsView(TenantAPIView):
@@ -398,7 +430,7 @@ class InvoicePaymentsView(TenantAPIView):
         inv = _invoice(request, pk)
         s = CollectIn(data=request.data)
         s.is_valid(raise_exception=True)
-        sales.collect(inv, [sales.PaymentIn(**x) for x in s.validated_data["payments"]], user=request.user)
+        sales.collect(inv, [sales.PaymentIn(**x) for x in s.validated_data["payments"]], user=request.user, recover=s.validated_data["recover"])
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 
@@ -416,7 +448,7 @@ class CreditNoteIn(serializers.Serializer):
 
 
 class InvoiceCreditNotesView(TenantAPIView):
-    required_permissions = {"POST": "pos.return"}
+    required_permissions = {"POST": ("pos.return", "pos.sell")}      # a cashier: with a manager's card
 
     @extend_schema(request=CreditNoteIn, responses={201: InvoiceOut})
     @idempotent
@@ -430,9 +462,10 @@ class InvoiceCreditNotesView(TenantAPIView):
             raise PermissionDenied("Cash refunds need POS access")
         from contextlib import nullcontext
         from apps.payments.services.refunds import one_at_a_time
-        with one_at_a_time(inv) if refund else nullcontext():
+        with (cards.approved(request, inv.branch, "return", needed=True, obj=inv, data={"amount": str(sum(x["amount"] for x in v["lines"]))}) as boss,
+              one_at_a_time(inv) if refund else nullcontext()):
             sales.credit_note(inv, lines=[(x["invoice_line_id"], x["amount"], x["restock_qty"], x["serials"]) for x in v["lines"]], reason=v["reason"],
-                              refund=refund, user=request.user)
+                              refund=refund, user=request.user, approved_by=boss.user if boss else None)
         return Response(InvoiceOut(_invoices().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 
@@ -549,6 +582,8 @@ class OfflineSyncView(TenantAPIView):
             try:
                 sale = again_after_deadlock(lambda: offline.receive(device, item, user=request.user, membership=request.membership))
                 results.append(_sale_out(sale))
+            except offline.AttemptRunning:
+                continue      # no answer about this one: the device keeps it and sends it again
             except DomainError as e:
                 results.append({"uuid": uid, "rejected": e.code})
             except (KeyError, ValueError, TypeError, AttributeError, ArithmeticError):   # malformed receipt: refuse it, keep going
@@ -732,7 +767,7 @@ class InstallmentRemindView(TenantAPIView):
         from apps.pos.services.installments import schedule
         plan = get_object_or_404(_plans(), pk=pk)
         branch_for(request, plan.invoice.branch_id)
-        row = next((r for r in schedule(plan) if r.status != "paid"), None)
+        row = next((r for r in schedule(plan) if r.left > 0), None)
         if row is None:
             raise DomainError(code="installments_all_paid")
         if not plan.customer.whatsapp_opt_in:

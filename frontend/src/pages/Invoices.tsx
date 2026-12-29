@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError, type Invoice } from '../api/client'
 import { useAuth } from '../auth'
+import { useManagerCard } from '../till/ManagerCard'
 import { useBranch } from '../branch'
 import { useFeatures } from '../features'
 import { ErrorText } from '../components/ErrorText'
@@ -127,7 +128,9 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const { can } = useAuth()
   const toast = useToast()
   const q = useQuery({ queryKey: ['invoice', id], queryFn: () => api<Invoice>(`/pos/invoices/${id}`) })
-  const [mode, setMode] = useState<'view' | 'collect' | 'return' | 'giveback' | 'receipt' | 'cards'>('view')
+  const [mode, setMode] = useState<'view' | 'collect' | 'return' | 'giveback' | 'receipt' | 'cards' | 'writeoff' | 'unwrite'>('view')
+  const [recover, setRecover] = useState(false)     // collecting money of a debt that was written off
+  const [lost, setLost] = useState<{ amount: string; doc: number }>({ amount: '', doc: 0 })
   const [pay, setPay] = useState({ method: 'cash', amount: '', reference: '' })
   const [ret, setRet] = useState<Record<number, string>>({})
   const [restock, setRestock] = useState<Record<number, string>>({})
@@ -137,13 +140,14 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const [missing, setMissing] = useState(false)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const done = () => { toast(t('common.saved')); setMode('view'); setKey(crypto.randomUUID()); setRet({}); setRestock({}); setPieces({}); setReason('') }
-  const collect = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
+  const collect = useSave<Invoice>([['invoice', id], ['invoices'], ['session'], ['account'], ['statement'], ['debtors']], done)
   const [onl, setOnl] = useState<{ amount: string; reason: string } | null>(null)
   const onlineRefund = useSave<{ refunds: { status: string; detail: string }[]; not_refunded: string }>([['invoice', id], ['invoices']], (r) => {
     setOnl(null); const st = r.refunds[0]?.status
     toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
+  const card = useManagerCard()
   const salonSet = useSalonSettings().data
   const knetRef = salonSet?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
@@ -154,7 +158,9 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   if (mode === 'cards') return <InvoiceCards invoice={id} onClose={() => setMode('view')} />
   const noCash = overCashLimit(inv.total, salonSet?.cash_limit)
   const retTotal = Object.values(ret).reduce((a, v) => a + safeFils(v), 0n)
-  const due = refundDue(inv.state.balance, mode === 'return' ? retTotal : 0n, inv.payments)
+  const writtenOff = safeFils(inv.state.written_off ?? '0')
+  // a return first undoes the written-off part: only what is over it goes back to the customer
+  const due = refundDue(mode === 'return' ? fromFils(safeFils(inv.state.balance) + writtenOff) : inv.state.balance, mode === 'return' ? retTotal : 0n, inv.payments)
   const typed = refund.amount ?? suggested(refund.way, due)
   const giving = refundBody(refund.way, typed, due)
   const online = inv.payments.some((p) => p.method === 'online' && p.direction === 'in')
@@ -162,21 +168,24 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const start = (m: 'return' | 'giveback') => { setRefund({ way: online ? '' : 'cash', amount: null }); setMissing(false); credit.reset(); setMode(m) }
   const submit = mode === 'collect'
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
-      ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay] } })
+      ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay], ...(recover ? { recover: true } : {}) } })
+    : mode === 'writeoff' ? () => collect.save({ path: `/pos/invoices/${id}/bad-debts`, idempotencyKey: key, body: { amount: lost.amount, reason } })
+    : mode === 'unwrite' ? () => collect.save({ path: `/pos/bad-debts/${lost.doc}/cancel`, idempotencyKey: key, body: { reason } })
     : mode === 'return'
-      ? () => credit.save({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, body: {
+      ? () => card.ask('return', (headers) => credit.saveAsync({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, headers, body: {
         reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0', serials: pieces[Number(lid)] ?? [] })),
-        refund: giving } })
+        refund: giving } }).catch((e) => { if (Object.keys(headers).length) throw e }))
       : mode === 'giveback' ? () => { if (giving && giving !== 'missing') credit.save({ path: `/pos/invoices/${id}/refunds`, idempotencyKey: key, body: { method: giving.method, amount: giving.amount } }) }
       : undefined
-  const checked = submit && (() => { const stop = mode !== 'collect' && giving === 'missing'; setMissing(stop); if (!stop) submit() })
+  const checked = submit && (() => { const stop = (mode === 'return' || mode === 'giveback') && giving === 'missing'; setMissing(stop); if (!stop) submit() })
   return (
     <Dialog open wide title={inv.number} onClose={onClose} onSubmit={checked} busy={collect.busy || credit.busy}
-      submitLabel={mode === 'collect' ? t('inv.collect') : mode === 'giveback' ? t('inv.giveBackGo') : t('inv.issueReturn')}>
+      submitLabel={mode === 'collect' ? t('inv.collect') : mode === 'writeoff' ? t('inv.writeOff') : mode === 'unwrite' ? t('inv.writeOffCancel') : mode === 'giveback' ? t('inv.giveBackGo') : t('inv.issueReturn')}>
       <div className="row sb">
         <div className="small muted">{dt(inv.issued_at, lang)} · {inv.issued_by_name}{(inv.beneficiary_name || inv.customer_name) && ` · ${inv.beneficiary_name || inv.customer_name}`}</div>
         <div className="row">{inv.is_credit && <span className="pill warn">{t('inv.credit')}</span>}
-          {inv.state.balance === '0.000' ? <span className="pill good">{t('inv.paid')}</span> : inv.state.balance.startsWith('-') ? <span className="pill warn">{t('inv.owedToCustomer')}: {formatKWD(inv.state.balance.slice(1), lang)}</span> : <span className="pill bad">{t('inv.balance')}: {formatKWD(inv.state.balance, lang)}</span>}</div>
+          {writtenOff > 0n && <span className="pill warn">{t('inv.writtenOff')}: {formatKWD(inv.state.written_off!, lang)}</span>}
+          {inv.state.balance === '0.000' ? writtenOff === 0n && <span className="pill good">{t('inv.paid')}</span> : inv.state.balance.startsWith('-') ? <span className="pill warn">{t('inv.owedToCustomer')}: {formatKWD(inv.state.balance.slice(1), lang)}</span> : <span className="pill bad">{t('inv.balance')}: {formatKWD(inv.state.balance, lang)}</span>}</div>
       </div>
       <div className="tw"><table><thead><tr><th>{t('svc.service')}</th><th>{t('pos.qty')}</th><th className="n">{t('svc.price')}</th><th className="n">{t('pos.discount')}</th><th className="n">{t('pos.total')}</th>
         {mode === 'return' && <th className="n">{t('inv.returnAmount')}</th>}</tr></thead>
@@ -191,13 +200,19 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       <div className="list">
         {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}
         {inv.note && <div className="li"><Icon name="file" /><div className="grow small">{inv.note}</div></div>}
-        {inv.credit_notes.map((c) => <div className="li" key={c.id}><Icon name="file" /><div className="grow small">{c.number} · {c.reason}</div><b className="money">-{formatKWD(c.total, lang)}</b></div>)}
+        {inv.credit_notes.map((c) => <div className="li" key={c.id}><Icon name="file" /><div className="grow small">{c.number} · {c.reason}{c.approved_by_name && <div className="cap muted">{t('mcard.by')}: {c.approved_by_name}</div>}</div><b className="money">-{formatKWD(c.total, lang)}</b></div>)}
+        {inv.bad_debts?.map((d) => <div className="li" key={d.number}><Icon name="alert" /><div className="grow small">{t(d.cancelled ? 'inv.writeOffCancelled' : 'inv.writeOffDoc')} <bdi className="code">{d.number}</bdi> · {d.reason}
+          <div className="cap muted"><bdi>{d.business_date}</bdi> · {d.by}{!d.cancelled && d.left !== d.amount && <> · {t('inv.stillWrittenOff')}: <span className="money">{formatKWD(d.left, lang)}</span></>}</div></div>
+          {mode === 'view' && d.can_cancel && can('customers.writeoff') && <button type="button" className="btn sm ghost" onClick={() => { collect.reset(); setReason(''); setLost({ amount: d.amount, doc: d.id }); setMode('unwrite') }}>{t('inv.writeOffCancel')}</button>}
+          <b className="money">{formatKWD(d.amount, lang)}</b></div>)}
       </div>
       {mode === 'view' && <div className="row">
         <button type="button" className="btn" onClick={() => setMode('receipt')}><Icon name="printer" />{t('inv.receipt')}</button>
         {has('gift_cards') && can('pos.sell') && inv.lines.some((l) => l.kind === 'giftcard') && <button type="button" className="btn" onClick={() => setMode('cards')}><Icon name="gift" />{t('gift.title')}</button>}
-        {can('pos.sell') && inv.state.balance !== '0.000' && !inv.state.balance.startsWith('-') && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setMode('collect') }}>{t('inv.collect')}</button>}
-        {can('pos.return') && <button type="button" className="btn danger" onClick={() => start('return')}><Icon name="undo" />{t('inv.return')}</button>}
+        {can('pos.sell') && inv.state.balance !== '0.000' && !inv.state.balance.startsWith('-') && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setRecover(false); setMode('collect') }}>{t('inv.collect')}</button>}
+        {can('pos.sell') && writtenOff > 0n && inv.state.balance === '0.000' && <button type="button" className="btn" onClick={() => { setPay({ method: 'cash', amount: inv.state.written_off!, reference: '' }); setRecover(true); setMode('collect') }}><Icon name="wallet" />{t('inv.collectWrittenOff')}</button>}
+        {has('bad_debts') && can('customers.writeoff') && !!inv.customer && safeFils(inv.state.balance) > 0n && <button type="button" className="btn" onClick={() => { collect.reset(); setReason(''); setLost({ amount: inv.state.balance, doc: 0 }); setMode('writeoff') }}><Icon name="alert" />{t('inv.writeOff')}</button>}
+        {card.rule('return') !== 'no' && <button type="button" className="btn danger" onClick={() => start('return')}><Icon name="undo" />{t('inv.return')}</button>}
         {can('pos.return') && inv.state.balance.startsWith('-') && inv.credit_notes.length > 0 && <button type="button" className="btn" onClick={() => start('giveback')}><Icon name="wallet" />{t('inv.giveBack')}</button>}
         {onExchange && inv.lines.some((l) => l.kind === 'product') && <button type="button" className="btn" onClick={() => onExchange(inv)}><Icon name="refresh" />{t('till.exchange')}</button>}
         {can('pos.return') && inv.state.balance.startsWith('-') && inv.payments.some((p) => p.method === 'online' && p.direction === 'in') && !onl &&
@@ -214,6 +229,13 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
         <div className="row"><button type="button" className="btn primary" disabled={onlineRefund.busy || !onl.reason.trim()} onClick={() => onlineRefund.save({ path: `/pos/invoices/${id}/online-refund`, body: onl })}>{t('inv.onlineRefundGo')}</button>
           <button type="button" className="btn" onClick={() => setOnl(null)}>{t('common.cancel')}</button></div>
       </div>}
+      {mode === 'writeoff' && <><div className="two">
+        <label className="field">{t('inv.writeOffAmount')}<input className="input" dir="ltr" inputMode="decimal" autoFocus required value={lost.amount} onChange={(e) => setLost({ ...lost, amount: e.target.value })} /></label>
+        <label className="field">{t('book.reason')}<input className="input" required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label></div>
+        <div className="notice info"><Icon name="info" /><span>{t('inv.writeOffHelp')}</span></div></>}
+      {mode === 'unwrite' && <><label className="field">{t('book.reason')}<input className="input" autoFocus required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <div className="notice info"><Icon name="info" /><span>{t('inv.writeOffCancelHelp', { amount: formatKWD(lost.amount || '0', lang) })}</span></div></>}
+      {mode === 'collect' && recover && <div className="notice info"><Icon name="info" /><span>{t('inv.collectWrittenOffHelp')}</span></div>}
       {mode === 'collect' && <div className="two">
         <label className="field">{t('inv.method')}<select className="input" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
           {(['cash', 'knet', 'transfer'] as const).map((m) => <option key={m} value={m}>{t(`pos.m.${m}`)}</option>)}
@@ -244,6 +266,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       {mode === 'return' && <div className="small muted">{t('inv.returnHelp')}</div>}
       <ErrorText error={collect.error || credit.error} />
       {mode !== 'view' && <button type="button" className="btn ghost sm" onClick={() => setMode('view')}>{t('common.back')}</button>}
+      {card.dialog}
     </Dialog>
   )
 }
@@ -276,7 +299,7 @@ export default function Invoices() {
           <td className="small">{[...new Set(r.payments.filter((p) => p.direction === 'in').map((p) => methodLabel(p, t, lang)))].join(' + ') || '—'}</td>
           <td className="n money">{formatKWD(r.total, lang)}</td>
           <td>{r.credit_notes.length > 0 && <span className="pill warn">{t('inv.returned')}</span>}{' '}
-            {r.state.balance === '0.000' ? <span className="pill good">{t('inv.paid')}</span> : <span className="pill bad">{t('inv.due')}</span>}</td></tr>)}
+            {safeFils(r.state.written_off ?? '0') > 0n && <span className="pill warn">{t('inv.writtenOff')}</span>}{' '}{r.state.balance === '0.000' ? safeFils(r.state.written_off ?? '0') === 0n && <span className="pill good">{t('inv.paid')}</span> : <span className="pill bad">{t('inv.due')}</span>}</td></tr>)}
           {rows.length === 0 && <tr><td colSpan={7} className="empty">{list.isPending ? t('common.loading') : t('common.empty')}</td></tr>}</tbody>
         {rows.length > 0 && <tfoot><tr><th colSpan={5}>{t('inv.count', { n: rows.length })}</th><th className="n money">{formatKWD(fromFils(sum), lang)}</th><th /></tr></tfoot>}
       </table></div>

@@ -1,6 +1,7 @@
 // Per-employee PIN. Each employee signs in with email once on the tablet and chooses a PIN (saved on their
 // account on the server). Afterwards the tablet shows the branch's staff: tap your name, enter your PIN.
 import 'package:flutter/material.dart';
+import 'package:kuw1_ui/kuw1_ui.dart';
 import '../api.dart';
 import '../l10n.dart';
 import '../state.dart';
@@ -85,7 +86,7 @@ class _PinLoginState extends State<PinLoginScreen> {
       constraints: const BoxConstraints(maxWidth: 720),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Image.asset('assets/logo.png', height: 48),
+          const Center(child: Mark(size: 48)),
           const Spacer(),
           TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي')),
         ]),
@@ -146,7 +147,7 @@ class _PinSetState extends State<PinSetScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Image.asset('assets/logo.png', height: 56),
+        const Center(child: Mark(size: 56)),
         const SizedBox(height: 12),
         Text(tr('pinSetup'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         Text(first.isEmpty ? tr('pinChoose') : tr('pinRepeat')),

@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services.log import record as audit
+from apps.identity.services import app_devices
 from apps.identity.services import second_factor as f2
 from apps.tenancy.models import Membership
 
@@ -337,7 +338,10 @@ class ChangePasswordView(APIView):
             return Response({"error": {"code": "password_weak", "message": "", "details": {"reasons": e.messages}}}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(s.validated_data["new"])
         user.save(update_fields=["password"])
+        before = request.session.session_key or ""
         update_session_auth_hash(request, user)
+        app_devices.moved(user, before, request.session.session_key or "")
+        app_devices.sign_out(user.app_devices.exclude(session_key=request.session.session_key or ""))
         f2.revoke_all(user)
         audit("auth.password_changed", actor=user, ip=request.META.get("REMOTE_ADDR"))
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -371,6 +375,7 @@ class ForgotPasswordView(APIView):
 class LogoutView(APIView):
     @extend_schema(request=None, responses={204: None})
     def post(self, request):
+        app_devices.left(request)
         logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

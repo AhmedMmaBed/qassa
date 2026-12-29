@@ -1,5 +1,5 @@
 ---
-title: "Salon Cash Closing: Daily Steps, Shortages and the KWD 10 Cash Cap"
+title: "Salon Cash Closing: Daily Steps and the KWD 10 Cash Cap"
 description: "Close your salon till in 10 minutes with a worked KWD example, a denomination count, how to handle shortages, and Kuwait's cash cap for salons."
 slug: salon-cash-closing
 lang: en

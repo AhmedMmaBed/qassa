@@ -22,9 +22,14 @@ def add_rows(entity, rows, user) -> list[Account]:
     made = []
     with transaction.atomic():
         by_code = {a.code: a for a in Account.objects.filter(legal_entity=entity)}
+        taken = set(AccountRoleMapping.objects.filter(legal_entity=entity).values_list("account_id", flat=True))
         roles = set(AccountRoleMapping.objects.filter(legal_entity=entity).values_list("role", flat=True))
         for code, ar, en, kind, parent, control, role in rows:
             if role in roles or (role is None and any(a.name_en == en for a in by_code.values())):
+                continue
+            own = next((a for a in by_code.values() if role == "BAD_DEBTS" and a.name_en == en and a.type == kind and a.is_postable and a.is_active and a.id not in taken), None)
+            if own:      # added before this kind of entry existed: it only needs its role
+                AccountRoleMapping.objects.create(legal_entity=entity, role=role, account=own)
                 continue
             free, n = code, 1
             while free in by_code:

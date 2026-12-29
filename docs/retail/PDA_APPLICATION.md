@@ -1,4 +1,6 @@
-# Qassa Retail: handheld and management app
+# KUW1: handheld and management app
+
+This page is about the stock work. Workspaces, notifications, devices and the look are in [docs/mobile](../mobile/KUW1_MOBILE_ARCHITECTURE.md).
 
 Flutter app in `pda/` (Android and iOS, `com.qassa.qassa_retail`), separate from the salon customer app (`mobile/`) and the salon till
 (`pos_tablet/`), neither of which was changed. It talks to the same API as the dashboard, with the same session, permissions and checks.

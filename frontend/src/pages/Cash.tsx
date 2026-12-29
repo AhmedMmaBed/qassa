@@ -15,6 +15,7 @@ import { methodLabel, usePayMethods } from '../payMethods'
 import { useFeatures } from '../features'
 import { RegisterPicker, useRegister, type Register } from '../register'
 import { MoveCash } from './Treasury'
+import { useManagerCard } from '../till/ManagerCard'
 
 // Kuwaiti notes and coins (same list as the server)
 const NOTES = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250']
@@ -27,7 +28,7 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
   return f >= 1000 ? t('cash.kd', { n: f / 1000 }) : f === 500 ? t('cash.halfKd') : f === 250 ? t('cash.quarterKd') : t('cash.fils', { n: f })
 }
 
-type Report = { late_cash: string; late_cash_waiting: boolean; difference_left: string | null; kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
+type Report = { late_cash: string; late_cash_waiting: boolean; difference_left: string | null; kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; approved_by?: string; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
   invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
   payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
   variance: string | null; variance_status: string
@@ -73,7 +74,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
   const body = r && <div id="receipt">
     <div className="rc"><b>{membership?.tenant_name}</b>{training && <b>{t('train.receipt')}</b>}<div>{lang === 'en' ? r.branch_en : r.branch}</div><b>{r.kind === 'X' ? t('till.xReport') : r.z_number ? t('till.zReport', { n: r.z_number }) : t('shift.title')}</b>{r.register && <div className="cap">{r.register}</div>}
       <div className="cap">{dt(r.opened_at, lang)} → {dt(r.closed_at, lang)}</div>
-      <div className="cap">{t('shift.openedBy')}: {r.opened_by}{r.closed_by && <> · {t('shift.closedBy')}: {r.closed_by}</>}</div></div>
+      <div className="cap">{t('shift.openedBy')}: {r.opened_by}{r.closed_by && <> · {t('shift.closedBy')}: {r.closed_by}</>}{r.approved_by && <> · {t('mcard.by')}: {r.approved_by}</>}</div></div>
     <hr />
     {row(t('shift.sales'), formatKWD(r.sales_total, lang), true)}
     {row(t('shift.invoices'), <bdi>{r.invoices}</bdi>)}
@@ -197,6 +198,7 @@ export default function Cash() {
   const [moving, setMoving] = useState(false)
   const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)
+  const card = useManagerCard()
   const reg = useRegister()
   const { has } = useFeatures(branch?.id)
   const retail = has('retail_pos')
@@ -248,8 +250,8 @@ export default function Cash() {
           <ErrorText error={approveOpen.error} />
         </>}
       </Dialog>
-      <Dialog open={!!closing} title={t('cash.closeBtn')} onClose={() => setClosing(null)} busy={closeS.busy}
-        onSubmit={() => closeS.save({ path: `/pos/sessions/${open!.id}/close`, body: { denominations: counts(closing!.counts), notes: closing!.notes } })}>
+      <Dialog open={!!closing} title={t('cash.closeBtn')} onClose={() => setClosing(null)} busy={closeS.busy || (!!closing && !noCash && card.rule('close') === 'card' && !Object.keys(counts(closing.counts)).length)}
+        onSubmit={() => card.ask('close', (headers) => closeS.saveAsync({ path: `/pos/sessions/${open!.id}/close`, headers, body: { denominations: counts(closing!.counts), notes: closing!.notes } }).catch((e) => { if (Object.keys(headers).length) throw e }))}>
         {closing && noCash && <>
           <div className="notice info"><Icon name="info" />{t('cash.noCashToCount')}</div>
           <label className="field">{t('cust.notes')}<textarea className="input" value={closing.notes} onChange={(e) => setClosing({ ...closing, notes: e.target.value })} /></label>
@@ -263,6 +265,7 @@ export default function Cash() {
           <ErrorText error={closeS.error} />
         </>}
       </Dialog>
+      {card.dialog}
       {counters && branch && <Counters branch={branch.id} rows={reg.all} onClose={() => setCounters(false)} />}
       {report && <ShiftReport id={report} onClose={() => setReport(null)} />}
     </>

@@ -4,8 +4,46 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
-### Fixed — invitations that WhatsApp does not deliver
-- The Users page says the invitation was handed to WhatsApp, not that it arrived, and can show the link to send by hand. Only for someone with no password yet who belongs to this company alone; each showing is in the audit log.
+### Changed — public site: new screenshots and search details
+- The shop screens on the site, in five articles and in the cash drawer films show the app's new blue look. Salon screens stay as they are.
+- The privacy and account deletion pages have a description, a canonical address, sharing tags, structured data and one main heading. Their text is the same.
+- Blog category pages have a full description and a short text of their own, and eleven long article titles were cut to 60 characters, so Google shows them whole. A test keeps it so.
+
+### Added — the customers' app beyond booking (`mobile/`)
+- A wallet: loyalty and stamp cards, joining a programme, points and their history, gift cards, coupons, offers, store credit and what is still owed. Gift card codes are never sent to the app.
+- Past visits with what was bought, and one rating per visit when the company asks for ratings.
+- Notices inside the app, and the customer's own details and consent to messages.
+- Shops without bookings get an app without booking screens.
+- KUW1's own app has KUW1's look in light and dark. Apps in a company's name, and the web version, keep the company's colours, name and icon.
+- Six new addresses under `/api/v1/app/`; nothing in the database changes. The server is updated before the app.
+
+### Added — the till for shops in the KUW1 POS app (`pos_tablet/` 1.10.0)
+- A shop that signs in gets a native till for phones and tablets: scanning, search, variants, units, serials, discounts, customer, held carts, split payment, returns and exchanges, with the server's prices. Salons keep their till, in KUW1's look.
+- It sells without internet by the web till's rules. A sale whose answer never came is settled first and is never posted twice; `POST /pos/offline/sync` accepts `attempt` for that.
+- A sync screen shows what waits, what was refused and why. Nothing can be deleted there.
+- The manager's card, choosing the till, built-in scanners, the camera and the cash drawer. No physical device has been tested yet.
+- The session is kept in the system's encrypted storage. The package id, signing and the tablets' update channel are unchanged.
+
+### Added — writing off debts (off until the platform grants it to a company)
+- What a customer will not pay of an invoice, all or part, can be written off with a reason. It leaves what the customer owes and becomes an expense dated that day; the sale, its cost, its tax and the stock do not change.
+- Money that comes in later is collected from the same invoice and taken off that expense, also after the year was closed. Goods that come back first undo the written-off part. A mistake is cancelled with a reason while nothing came back.
+- The customer's statement, the till, the ages of debts and the books check know about it, and a new report lists write-offs and what came back.
+- An instalment plan shows the written-off parts as written off, not as paid, and sends no reminder for them. A customer cannot delete their account while a debt of theirs is written off, as with an unpaid one.
+- New permission for owners, operations managers and finance managers. Cashiers do not have it.
+
+### Added — KUW1, the management app (`pda/`, was "KUW1 Retail")
+- KUW1's look in light and dark, a new icon, and a short start that never makes anyone wait. The look is one package for the three apps (`packages/kuw1_ui`).
+- Workspaces: the server says which screens a person is offered, and the app changes between them without signing out. With an older server the app shows what it showed before.
+- The day also over 7 or 30 days, against the same length before it, with the time of the figures. A screen for open shifts.
+- Notifications inside the app: decisions that wait, own tasks, low stock, the day's summary. Written by a task, never inside a sale. Push is built on the server and stays off until `QASSA_FCM_SERVICE_ACCOUNT` is set; the app's part of it is not built yet.
+- A person sees the phones signed in to their account and can sign them out. A new password signs out the others. `QASSA_APP_MIN_VERSIONS` can stop old versions; it is empty.
+- The day-to-day work: appointments and the queue (new, walk-in, move, next step), customers with their family, points and debts, invoices to read, sales and shop reports as cards or a table, staff with hours, time off and commission, and ratings. Reception and employees have a workspace of their own.
+- An employee whose name is tied to a login (staff page in the app) sees their own hours and visits, and their commission when the owner gives `commission.view.own`. Nobody has it by default except the owner and the operations manager.
+- Working inside one branch, a person's schedule and time off open only for that branch's staff.
+- Saving someone who also works at another branch leaves that branch's hours and link as they were, unless the person saving works there too.
+- Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
+- Money in the app, on the dashboard's own addresses: expenses, cash and safe, KNET and other settlements, suppliers and paying their invoices, purchase orders, and the statements with the movements of an account. An entry that got no answer is sent again as it was and recorded once; nothing is kept for later without a connection. No accountant has compared the figures yet.
+
 ### Added — Meta Pixel on the public site
 - The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.
 ### Changed — inviting someone who already has an account
@@ -14,6 +52,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
 - A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.
 - Working inside one branch, the staff page lists that branch's people and what they did there.
+### Fixed — invitations that WhatsApp does not deliver
+- The Users page says the invitation was handed to WhatsApp, not that it arrived, and can show the link to send by hand. Only for someone with no password yet who belongs to this company alone; each showing is in the audit log.
 ### Changed — shops: the dashboard wears KUW1's look
 - The website's night, blue and light grey instead of green and black, in light and dark mode; the falcon and the search open the first page. Green, amber and red still mean good, look and bad. Salons keep their colours (`frontend/src/styles/kuw1.css`).
 - Signing in, choosing a password and choosing a company have the same look for everyone; a salon's own colours come back once it is open.
@@ -33,6 +73,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ### Changed — the name is KUW1
 - The dashboard, its sign-in page, e-mails, WhatsApp messages from the platform, the Excel export and the booking page say KUW1 in Arabic and in English. App packages, addresses, settings, stored keys and the legal pages keep their names; the installed apps follow with their next version.
+- The apps are named KUW1 (the work app, now on handhelds), KUW1 POS (tablet, 1.8.7) and KUW1 Booking (customers) under their icon and inside. Package ids and signing are unchanged, so an update installs over the old app and keeps its data.
 
 ### Changed — requests from the site
 - The WhatsApp message to the sales number holds what the person filled in: name, business, mobile, trade, branches, plan and notes. The privacy page says so.
@@ -67,6 +108,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Salons: the receipt prints and the drawer opens by themselves, as the printer's settings say.
 - Both tills: buttons for the exact amount and the notes that cover it.
 - Shops: up to three products often bought with the last one added, in stock and never restricted goods.
+- Manager's card: every manager has a barcode card ready to print. Scanned at a cashier's till it allows a return, an exchange or a discount; by switch also removing items from the cart and closing the shift, with the manager's PIN where money moves. Each approval is recorded with the manager, the cashier and the amount. A lost card is stopped or replaced at once.
 ### Added — retail (docs/retail), every feature off until a company is given it
 - Business activities, features by plan, and a set-up wizard for shops beside salons.
 - Shop subscriptions can be paid by the year and have extra branches, tills and handhelds, with their own invoice lines and an invoice for the days left when added in mid-period. Salon invoices are unchanged.
@@ -154,6 +196,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
+### Changed — browser headers
+- The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)
