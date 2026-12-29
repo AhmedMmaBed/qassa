@@ -331,7 +331,7 @@ NONE = dict.fromkeys((*sales.FIELDS, "profit"), ZERO) | {"margin": None}
 NOW, THEN = Col("net", "money", "آخر 4 أسابيع", "Last 4 weeks"), Col("net_before", "money", "الأربعة قبلها", "4 weeks before")
 
 
-@insight("branches", "الفروع جنب بعض", "Branches side by side", (
+@insight("branches", "مقارنة الفروع", "Branches side by side", (
     "صافي مبيعات كل فرع في آخر 4 أسابيع كاملة مقابل الأربعة التي قبلها. الفروع تختلف في الموقع وساعات العمل، فقارن الفرع بنفسه أولًا.",
     "Each branch's net sales in the last four full weeks against the four before. Branches differ in place and opening hours: compare each with itself first."),
     perms="pos.invoices.view", nature=INDICATOR, report="sales_by_branch", level=INFO)

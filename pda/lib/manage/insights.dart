@@ -11,6 +11,9 @@ import '../ui/kit.dart';
 import 'common.dart';
 import 'reports.dart';
 
+/// The figure each finding is about; for one not named here the card picks as it does in a report.
+const _main = {'reorder': 'suggested', 'expiry': 'risk', 'cost_up': 'change', 'margin': 'margin', 'drawer': 'lost', 'returns': 'rate', 'discounts': 'rate', 'missing': 'short', 'trend': 'change', 'products': 'change', 'branches': 'net', 'staff': 'net', 'season': 'sold', 'together': 'times', 'slow': 'value'};
+
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key, required this.app, this.only, this.branch});
   final App app;
@@ -63,13 +66,14 @@ class _Finding extends StatelessWidget {
                 child: Wrap(spacing: 6, runSpacing: 4, children: [
                   Pill(tr('lev_$level'), color: level == 'urgent' ? red : level == 'look' ? amber : null),
                   if (known(nature)) Pill(tr(nature)),
-                  Pill(tr('rowsN', {'n': x['count']})),
+                  Pill(tr('insN', {'n': x['count']})),
                 ])),
             children: [
               Text([titleOf(x, 'why_'), if (known('${nature}_why')) tr('${nature}_why')].join('\n'), style: TextStyle(color: muted, fontSize: 13)),
               const SizedBox(height: 6),
-              for (final r in rows.take(5)) RowCard(cols, r),
+              for (final r in rows.take(5)) RowCard(cols, r, main: _main[x['code']] ?? ''),
               if (rows.length > 5) OutlinedButton(onPressed: () => go(context, _AllRows(x: x)), child: Text(tr('showAll', {'n': rows.length}))),
+              if (x['code'] == 'reorder' && branch == null && app.has('purchase_orders') && app.can('inventory.order')) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('pickBranch'), style: TextStyle(color: muted, fontSize: 13))),
               if (x['code'] == 'reorder' && branch != null && app.has('purchase_orders') && app.can('inventory.order'))
                 Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -101,7 +105,7 @@ class _AllRows extends StatelessWidget {
         appBar: AppBar(title: Text(titleOf(x))),
         body: ListView.builder(
             padding: const EdgeInsets.all(12), itemCount: rows.length + 1,
-            itemBuilder: (_, i) => i < rows.length ? RowCard(cols, rows[i]) : all > rows.length ? Empty(tr('firstOf', {'n': rows.length, 'all': all})) : const SizedBox(height: 24)));
+            itemBuilder: (_, i) => i < rows.length ? RowCard(cols, rows[i], main: _main[x['code']] ?? '') : all > rows.length ? Empty(tr('firstOf', {'n': rows.length, 'all': all})) : const SizedBox(height: 24)));
   }
 }
 

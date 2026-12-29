@@ -271,19 +271,26 @@ class _RowsState extends State<_Rows> {
 
 /// What the row is about, its last figure beside it, and two more under it; every column once opened.
 class RowCard extends StatelessWidget {
-  const RowCard(this.cols, this.r, {super.key});
+  const RowCard(this.cols, this.r, {super.key, this.main});
+
+  /// The column to set beside the name, with its own label; null in a report, where the choice is the same for every row.
+  final String? main;
   final List<J> cols;
   final J r;
   @override
   Widget build(BuildContext context) {
     String v(J c) => showCell(c, r[c['key']]);
-    final rest = cols.skip(1).toList(), main = rest.where((c) => c['key'] == 'net' || c['key'] == 'total').firstOrNull ?? rest.where((c) => c['type'] == 'money').firstOrNull ?? rest.lastOrNull;
-    final few = rest.where((c) => c != main && '${r[c['key']] ?? ''}'.isNotEmpty).take(2).map((c) => '${titleOf(c)}: ${v(c)}').join(' · ');
+    final rest = cols.skip(1).toList(), top = rest.where((c) => c['key'] == main).firstOrNull ?? rest.where((c) => c['key'] == 'net' || c['key'] == 'total').firstOrNull ?? rest.where((c) => c['type'] == 'money').firstOrNull ?? rest.lastOrNull;
+    final few = rest.where((c) => c != top && (main == null || c['key'] != 'sku') && '${r[c['key']] ?? ''}'.isNotEmpty).take(2).map((c) => '${titleOf(c)}: ${v(c)}').join(' · ');
     return Card(
         clipBehavior: Clip.antiAlias,
         child: ExpansionTile(
             shape: const Border(), title: Text(v(cols.first), style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: few.isEmpty ? null : Text(few, style: TextStyle(color: muted, fontSize: 13)),
-            trailing: main == null ? null : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 130), child: Text(v(main), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800))),
+            trailing: top == null
+                ? null
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: Text.rich(TextSpan(text: v(top), children: [if (main != null) TextSpan(text: '\n${titleOf(top)}', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w500))]), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800), maxLines: 3, overflow: TextOverflow.ellipsis)),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             children: [for (final c in cols) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(titleOf(c), style: TextStyle(color: muted))), Flexible(child: Text(v(c), textAlign: TextAlign.end))]))]));
   }
