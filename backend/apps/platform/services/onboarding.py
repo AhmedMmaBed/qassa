@@ -123,10 +123,13 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
             if owner is None:
                 # two-step verification is the owner's choice (they can turn it on from Settings); platform staff keep it mandatory
                 owner = User.objects.create_user(spec.owner_email, spec.owner_password, full_name=spec.owner_name, phone=phone)
-            elif phone and owner.phone != phone:
-                owner.phone = phone
-                owner.save(update_fields=["phone"])
-            Membership.objects.create(user=owner, tenant=tenant, role=roles["owner"], all_branches=True)
+                existed = False
+            else:
+                existed = True
+            m = Membership.objects.create(user=owner, tenant=tenant, role=roles["owner"], all_branches=True)
+            if existed:   # the account may have been made by another company: its person accepts first
+                from apps.identity.services import joining
+                joining.ask(m, phone)
             install_chart(entity)
             create_fiscal_year(entity, _fiscal_year(spec.fiscal_year_start_month))
             if spec.activity:
