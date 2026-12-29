@@ -10,6 +10,7 @@
 x-logging: &logging
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
+# Never copy the caddy_900 labels of `web` (docker-compose.prod.yml) here: two stacks asking for *.kuw1.com share the customers' traffic.
 services:
   db:
     image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
