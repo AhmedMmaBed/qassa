@@ -168,3 +168,30 @@ def test_api_and_permissions(shop):  # noqa: F811
     assert c.patch(f"{API}/accounts/{sub.id}{q}", {"code": "بنك"}, format="json").status_code == 400
     cashier = client_for(add_member(t, "k@shop.test", "cashier", branch), t)
     assert cashier.patch(f"{API}/accounts/{sub.id}{q}", {"code": "1"}, format="json").status_code == 403
+
+
+def test_an_account_does_not_start_again_under_a_stopped_one(shop):  # noqa: F811
+    t, owner, branch = shop
+    e = branch.legal_entity
+    top = new(e, owner, "1190", at(e, "11"))
+    sub = new(e, owner, "119001", top)
+    for a in (sub, top):
+        chart.edit_account(a, user=owner, is_active=False)
+    c, url = client_for(owner, t), f"{API}/accounts/{sub.id}?legal_entity_id={e.id}"
+    r = c.patch(url, {"is_active": True, "parent_id": top.id})          # the screen always sends the place
+    assert r.json()["error"]["code"] == "account_parent_stopped"
+    assert c.patch(url, {"is_active": True, "parent_id": at(e, "11").id}).status_code == 200
+
+
+def test_a_saved_report_stays_when_an_account_is_moved(shop):  # noqa: F811
+    from apps.accounting.models import ReportVersion
+    _, owner, branch = shop
+    e, today = branch.legal_entity, accounting_date()
+    mine = new(e, owner, "510101", resolve_role(e.id, "COGS_PRODUCTS"), "expense")
+    entry(e, owner, mine, resolve_role(e.id, "CAPITAL"), "4")
+    saved = finance.income_statement(e, today, today)
+    v = ReportVersion.objects.create(legal_entity=e, kind="income_statement", params={}, data=saved, sha256="x", created_by=owner)
+    chart.edit_account(mine, user=owner, parent_id=None)
+    assert finance.income_statement(e, today, today)["gross_profit"] == "0.000"      # the live report follows the tree
+    v.refresh_from_db()
+    assert v.data["gross_profit"] == "-4.000"

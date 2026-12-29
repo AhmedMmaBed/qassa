@@ -1,4 +1,5 @@
-"""The chart of accounts and where each kind of entry goes. Changes affect new entries only."""
+"""The chart of accounts and where each kind of entry goes. Entries are never changed. A posting rule moves new entries only;
+moving an account in the tree also changes which line of the reports its earlier entries are shown on (saved report versions stay)."""
 from django.db import IntegrityError, transaction
 
 from apps.accounting.models import Account, AccountRoleMapping, AccountType, JournalLine
@@ -125,10 +126,10 @@ def edit_account(acc, *, user, code=None, name_ar=None, name_en=None, is_active=
                     raise DomainError(code="account_has_balance")
                 if acc.children.filter(is_active=True).exists():
                     raise DomainError(code="account_has_subs")
-            if is_active and not acc.is_active and acc.parent and not acc.parent.is_active and parent_id is KEEP:
-                raise DomainError(code="account_parent_stopped")
             if parent_id is not KEEP and parent_id != acc.parent_id:
                 acc.parent = _parent(entity, parent_id, acc.type, acc)
+            if is_active and not acc.is_active and acc.parent and not acc.parent.is_active:      # where it ends up, moved or not
+                raise DomainError(code="account_parent_stopped")
             for field, v in (("code", code), ("name_ar", name_ar), ("name_en", name_en), ("is_active", is_active)):
                 if v is not None:
                     setattr(acc, field, v.strip() if isinstance(v, str) else v)

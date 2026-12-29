@@ -15,6 +15,9 @@ When a number changes, the screen lists every account under it with its number n
 The person approves the whole list or changes that one number alone. A number already used stops the change; it is saved whole or not at all.
 Every change is in the audit log with the numbers before and after.
 
+Moving an account that has entries can change the line it is shown on in the reports, for earlier periods too (cash flow, gross profit, MOCI
+lines). The screen says so before saving.
+
 ## What is refused, and why
 | Refused | Reason |
 |---|---|
