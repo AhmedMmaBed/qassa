@@ -38,12 +38,12 @@ class WorkScreen extends StatelessWidget {
               children: [
                 for (final (key, icon, screen) in tiles)
                   Material(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFDDE5E0))),
+                      color: tones.card,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: tones.line)),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                           onTap: () => go(context, screen),
-                          child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [Icon(icon, color: green, size: 28), const SizedBox(width: 10), Expanded(child: Text(tr(key), style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3)))])))),
+                          child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [Icon(icon, color: accent, size: 28), const SizedBox(width: 10), Expanded(child: Text(tr(key), style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3)))])))),
               ]),
           Title2(tr('tasks')),
         ]),
@@ -72,7 +72,7 @@ class TaskCard extends StatelessWidget {
         child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Expanded(child: Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w800))), Pill(tr('task_${t['kind']}'), color: green)]),
+              Row(children: [Expanded(child: Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w800))), Pill(tr('task_${t['kind']}'), color: accent)]),
               const SizedBox(height: 4),
               Text([app.place(t), if (t['due_on'] != null) tr('dueOn', {'d': '\u2066${t['due_on']}\u2069'})].join(' · '), style: TextStyle(color: late ? red : muted)),
               if ('${t['note']}'.isNotEmpty) Text('${t['note']}'),
@@ -123,7 +123,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           return ListView(padding: const EdgeInsets.all(12), children: [
             head,
             if (a.outbox.waiting > 0) Act(label: '${tr('sendNow')} (${a.outbox.waiting})', icon: Icons.sync, outlined: true, run: a.outbox.flush),
-            if (a.outbox.others > 0) Padding(padding: const EdgeInsets.all(8), child: Text(tr('othersLeft', {'n': a.outbox.others}), style: const TextStyle(color: amber))),
+            if (a.outbox.others > 0) Padding(padding: const EdgeInsets.all(8), child: Text(tr('othersLeft', {'n': a.outbox.others}), style: TextStyle(color: amber))),
             if (jobs.isEmpty) const Empty(),
             for (final j in jobs) _JobCard(app: a, job: j),
           ]);
@@ -141,20 +141,20 @@ class _JobCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(switch (job.state) { JobState.done => Icons.check_circle, JobState.failed => Icons.error, _ => Icons.schedule }, color: switch (job.state) { JobState.done => green, JobState.failed => red, _ => amber }),
+              Icon(switch (job.state) { JobState.done => Icons.check_circle, JobState.failed => Icons.error, _ => Icons.schedule }, color: switch (job.state) { JobState.done => good, JobState.failed => red, _ => amber }),
               const SizedBox(width: 8),
               Expanded(child: Text(job.title, style: const TextStyle(fontWeight: FontWeight.w700))),
             ]),
-            Text('${when(job.at.toUtc().toIso8601String())}${job.result == null ? '' : ' · \u2066${job.result}\u2069'}', style: const TextStyle(color: muted, fontSize: 13)),
+            Text('${when(job.at.toUtc().toIso8601String())}${job.result == null ? '' : ' · \u2066${job.result}\u2069'}', style: TextStyle(color: muted, fontSize: 13)),
             if (job.state == JobState.failed) ...[
-              Text(errText(ApiError(422, job.error ?? 'unknown', '', job.details)), style: const TextStyle(color: red)),
+              Text(errText(ApiError(422, job.error ?? 'unknown', '', job.details)), style: TextStyle(color: red)),
               Wrap(spacing: 8, children: [
                 TextButton(onPressed: () => app.outbox.retry(job), child: Text(tr('retry'))),
                 TextButton(
                     onPressed: () async {
                       if (await ask(context, tr('discardAsk'), yes: tr('discard'), danger: true)) await app.outbox.discard(job);
                     },
-                    child: Text(tr('discard'), style: const TextStyle(color: red))),
+                    child: Text(tr('discard'), style: TextStyle(color: red))),
               ]),
             ],
           ])));

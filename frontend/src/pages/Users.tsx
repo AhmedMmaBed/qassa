@@ -11,8 +11,8 @@ import { useFeatures } from '../features'
 import { useWarehouses } from '../stock/common'
 import { useOrg } from './Org'
 
-type Form = { id?: number; email: string; full_name: string; phone: string; role: string; all_branches: boolean; branch_ids: number[]; discount_limit_percent: string; places: number[]; is_active: boolean; how?: 'link' | 'password'; password?: string; permissions?: string[] }
-type Delivery = { channel: 'email' | 'whatsapp' | 'manual' | 'existing_account' | 'password_set'; to?: string; link?: string; text?: string; phone?: string }
+type Form = { id?: number; email: string; full_name: string; phone: string; role: string; all_branches: boolean; branch_ids: number[]; discount_limit_percent: string; places: number[]; is_active: boolean; waiting?: boolean; how?: 'link' | 'password'; password?: string; permissions?: string[] }
+type Delivery = { member?: number; channel: 'email' | 'whatsapp' | 'manual' | 'link' | 'password_set'; joining?: boolean; to?: string; link?: string; text?: string; phone?: string }
 
 export default function Users() {
   const { t, i18n } = useTranslation()
@@ -25,16 +25,20 @@ export default function Users() {
   const [delivery, setDelivery] = useState<Delivery | null>(null)
   const { save, busy, error, reset } = useSave<Member & { delivery?: Delivery }>([['users']], (r) => {
     setForm(null)
-    if (r.delivery) setDelivery(r.delivery); else toast(t('common.saved'))
+    if (r.delivery) setDelivery({ ...r.delivery, member: r.id }); else toast(t('common.saved'))
   })
-  const resend = useSave<{ delivery: Delivery }>([['users']], (r) => setDelivery(r.delivery))
+  const [asked, setAsked] = useState<number>()
+  const resend = useSave<{ delivery: Delivery }>([['users']], (r) => setDelivery({ ...r.delivery, member: asked }))
+  const withdraw = useSave<Member>([['users']], () => toast(t('usr.withdrawn')))
+  const link = useSave<{ delivery: Delivery }>([], (r) => setDelivery(r.delivery))
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => api<RolesData>('/roles') })
   const [tab, setTab] = useState<'users' | 'roles'>('users')
   const roleOf = (key: string) => roles.data?.roles.find((r) => r.key === key)
   const roleName = (key: string) => { const r = roleOf(key); return r ? (i18n.language === 'en' ? r.name_en : r.name_ar) : key }
   const branchName = (id: number) => { const b = org.data?.branches.find((x) => x.id === id); return b ? nameOf(b, i18n.language) : '' }
   const submit = () => {
-    const { id, email, full_name, phone, how, password, ...rest } = form!
+    const { id, email, full_name, phone, how, password, waiting, is_active, ...others } = form!
+    const rest = waiting ? others : { ...others, is_active }
     save(id ? { path: `/users/${id}`, method: 'PATCH', body: { ...rest, ...(rest.role === 'owner' ? { permissions: undefined } : {}) } } : { path: '/users', body: { email, full_name, phone, ...rest, password: how === 'password' ? password : '' } })
   }
   return (
@@ -51,9 +55,10 @@ export default function Users() {
           <td><b>{m.full_name || '—'}</b></td><td className="num" dir="ltr" style={{ textAlign: 'start' }}>{m.email}</td>
           <td><span className="pill info">{roleName(m.role)}</span>{(m.extra_permissions.length > 0 || m.denied_permissions.length > 0) && <> <span className="pill warn">{t('usr.custom')}</span></>}</td>
           <td className="small">{m.all_branches ? t('svc.allBranches') : m.branch_ids.map(branchName).join('، ')}</td>
-          <td>{!m.is_active ? <span className="pill mute">{t('common.inactive')}</span> : m.has_password ? <span className="pill good">{t('common.active')}</span> : <span className="pill warn">{t('usr.invited')}</span>}</td>
+          <td>{m.waiting ? <span className="pill warn">{t('usr.waiting')}</span> : !m.is_active ? <span className="pill mute">{t('common.inactive')}</span> : m.has_password ? <span className="pill good">{t('common.active')}</span> : <span className="pill warn">{t('usr.invited')}</span>}</td>
           <td className="row" style={{ flexWrap: 'nowrap' }}>
-            {!m.has_password && <button className="btn sm" disabled={resend.busy} onClick={() => resend.save({ path: `/users/${m.id}/resend` })}>{t('usr.resend')}</button>}
+            {(m.waiting || !m.has_password) && <button className="btn sm" disabled={resend.busy} onClick={() => { setAsked(m.id); link.reset(); resend.save({ path: `/users/${m.id}/resend` }) }}>{t('usr.resend')}</button>}
+            {m.waiting && <button className="btn sm" disabled={withdraw.busy} onClick={() => withdraw.save({ path: `/users/${m.id}`, method: 'PATCH', body: { is_active: false } })}>{t('usr.withdraw')}</button>}
             {m.user_id !== me?.id && <button className="btn sm" onClick={() => { reset(); setForm({ ...m }) }}>{t('common.edit')}</button>}</td></tr>)}</tbody></table></div>}
 
       <Dialog open={!!form} title={form?.id ? t('common.edit') : t('usr.invite')} onClose={() => setForm(null)} onSubmit={submit} busy={busy}>
@@ -86,19 +91,24 @@ export default function Users() {
               <PermissionPicker catalog={roles.data.catalog} base={roleOf(form.role)?.permissions} value={form.permissions ?? []} onChange={(v) => setForm({ ...form, permissions: v })} />
             </>}
           </>}
-          {form.id && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /></label>}
+          {form.id && !form.waiting && <label className="chk">{t('common.active')}<input type="checkbox" className="sw" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /></label>}
           <ErrorText error={error} />
         </>}
       </Dialog>
 
       <Dialog open={!!delivery} title={t('usr.inviteSent')} onClose={() => setDelivery(null)}>
         {delivery && <>
+          {delivery.joining && <div className="notice info">{t('usr.existing')}</div>}
           {delivery.channel === 'email' && <div className="notice good">{t('usr.byEmail')}</div>}
           {delivery.channel === 'whatsapp' && <div className="notice good">{t('usr.byWhatsapp', { to: delivery.to })}</div>}
-          {delivery.channel === 'existing_account' && <div className="notice info">{t('usr.existing')}</div>}
+          {(delivery.channel === 'whatsapp' || delivery.channel === 'email') && delivery.member && <>
+            <div className="small muted">{t('usr.notArrived')}</div>
+            <div className="row"><button className="btn" disabled={link.busy} onClick={() => link.save({ path: `/users/${delivery.member}/invite-link` })}><Icon name="copy" />{t('usr.showLink')}</button></div>
+            <ErrorText error={link.error} />
+          </>}
           {delivery.channel === 'password_set' && <div className="notice good">{t('usr.passwordSet')}</div>}
-          {delivery.channel === 'manual' && <>
-            <div className="notice">{t('usr.manual')}</div>
+          {(delivery.channel === 'manual' || delivery.channel === 'link') && <>
+            <div className="notice">{t(delivery.joining ? 'usr.linkJoin' : delivery.channel === 'link' ? 'usr.linkOnce' : 'usr.manual')}</div>
             <code className="code" style={{ wordBreak: 'break-all', letterSpacing: 0 }}>{delivery.link}</code>
             <div className="row" style={{ gap: 8 }}>
               <a className="btn primary" style={{ background: '#25D366', borderColor: '#25D366' }} target="_blank" rel="noreferrer"

@@ -1,11 +1,12 @@
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
+from apps.core.money import money
 from apps.core.services.infra import idempotent
 from apps.platform.services.limits import check_limit
 from apps.staff.models import StaffBranch, StaffMember, StaffSkill
@@ -28,8 +29,14 @@ class StaffSerializer(serializers.ModelSerializer):
         return data
 
 
-def _save_links(staff, branch_ids, service_ids):
+def _save_links(staff, branch_ids, service_ids, mine=None):
+    """mine: the branches of whoever saves (None: all). Links to other branches stay as they are, and none can be added."""
     if branch_ids is not None:
+        if mine is not None:
+            away = set(staff.branch_links.exclude(branch_id__in=mine).values_list("branch_id", flat=True))
+            if set(branch_ids) - set(mine) - away:
+                raise DomainError(code="branch_unknown")
+            branch_ids = set(branch_ids) | away
         if Branch.objects.filter(id__in=branch_ids).count() != len(set(branch_ids)):
             raise DomainError(code="branch_unknown")
         StaffBranch.objects.filter(staff=staff).exclude(branch_id__in=branch_ids).delete()
@@ -69,7 +76,7 @@ class StaffListView(TenantAPIView):
             branch_ids = s.validated_data.pop("branch_ids", [])
             service_ids = s.validated_data.pop("service_ids", [])
             staff = StaffMember.objects.create(**s.validated_data)
-            _save_links(staff, branch_ids, service_ids)
+            _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
         return Response(StaffSerializer(_staff_qs().get(id=staff.id)).data, status=status.HTTP_201_CREATED)
 
 
@@ -78,7 +85,7 @@ class StaffDetailView(TenantAPIView):
 
     @extend_schema(request=StaffSerializer, responses=StaffSerializer)
     def patch(self, request, pk):
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = StaffSerializer(staff, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -89,33 +96,39 @@ class StaffDetailView(TenantAPIView):
             for k, v in s.validated_data.items():
                 setattr(staff, k, v)
             staff.save()
-            _save_links(staff, branch_ids, service_ids)
+            _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
         return Response(StaffSerializer(_staff_qs().get(id=pk)).data)
 
 
 # ---------- commissions ----------
 class CommissionsView(TenantAPIView):
-    """Commission balance per staff member and recent entries."""
+    """Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
+    beginning (all branches together), and recent entries."""
     required_permissions = {"GET": "commission.view.all"}
 
-    @extend_schema(responses=dict)
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
         from apps.staff.models import CommissionEntry
         from apps.staff.services import commissions
+        from apps.tenancy.api.base import branch_for
+        asked = request.query_params.get("branch_id")
+        people = list(_my_staff(request, _staff_qs()))
+        month = commissions.month_earned([s.id for s in people], [branch_for(request, asked).id] if asked else request.membership.branch_ids())
         rows = []
-        for s in _my_staff(request, _staff_qs()):
+        for s in people:
             entries = CommissionEntry.objects.filter(staff=s).order_by("-id")
             rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent),
-                         "balance": str(commissions.balance(s)),
-                         "recent": [{"kind": e.kind, "amount": str(e.amount), "base": str(e.base), "reference": e.reference,
+                         "balance": str(commissions.balance(s)), "month": str(money(month[s.id])),
+                         "recent": [{"kind": e.kind, "amount": str(e.amount), "base": str(e.base), "reference": e.reference, "method": e.method,
                                      "created_at": e.created_at} for e in entries[:10]]})
         return Response(rows)
 
 
 class PayoutIn(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
-    reference = serializers.CharField(max_length=60)
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     branch_id = serializers.IntegerField()
+    method = serializers.ChoiceField(choices=["cash", "bank", "payroll"], required=False, default="bank")
 
 
 class CommissionPayoutView(TenantAPIView):
@@ -131,7 +144,7 @@ class CommissionPayoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         branch = branch_for(request, s.validated_data["branch_id"])
         commissions.pay_out(staff=staff, amount=s.validated_data["amount"], reference=s.validated_data["reference"],
-                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user)
+                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, method=s.validated_data["method"])
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
@@ -183,7 +196,7 @@ class ScheduleIn(serializers.Serializer):
 
 
 class StaffScheduleView(TenantAPIView):
-    """Weekly hours (replaced as a whole) and time off of one staff member."""
+    """Weekly hours (replaced as a whole, within the branches of whoever saves) and time off of one staff member."""
     required_permissions = {"GET": "staff.view", "PUT": "staff.manage"}
 
     def _out(self, staff):
@@ -195,18 +208,26 @@ class StaffScheduleView(TenantAPIView):
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
-        return Response(self._out(get_object_or_404(StaffMember.objects.all(), pk=pk)))
+        return Response(self._out(get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)))
 
     @extend_schema(request=ScheduleIn, responses=dict)
     def put(self, request, pk):
         from apps.staff.models import WorkingHours
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = ScheduleIn(data=request.data)
         s.is_valid(raise_exception=True)
         linked = set(staff.branch_links.values_list("branch_id", flat=True))
         with transaction.atomic():
-            WorkingHours.objects.filter(staff=staff).delete()
+            mine, hours = request.membership.branch_ids(), WorkingHours.objects.filter(staff=staff)
+            key = lambda b, d, a, z: (b, d, a.strftime("%H:%M"), z.strftime("%H:%M"))  # noqa: E731
+            away = set() if mine is None else {key(h.branch_id, h.weekday, h.starts_at, h.ends_at) for h in hours.exclude(branch_id__in=mine)}
+            (hours if mine is None else hours.filter(branch_id__in=mine)).delete()
             for h in s.validated_data["hours"]:
+                if mine is not None and h["branch_id"] not in mine:
+                    # the page sends back all it was shown: another branch's hours pass unchanged, and only so
+                    if key(h["branch_id"], h["weekday"], h["starts_at"], h["ends_at"]) in away:
+                        continue
+                    raise DomainError(code="staff_not_in_branch")
                 if h["branch_id"] not in linked:
                     raise DomainError(code="staff_not_in_branch")
                 if h["ends_at"] <= h["starts_at"]:
@@ -227,7 +248,7 @@ class StaffTimeOffView(TenantAPIView):
     @extend_schema(request=TimeOffIn, responses={201: dict})
     def post(self, request, pk):
         from apps.staff.models import TimeOff
-        staff = get_object_or_404(StaffMember.objects.all(), pk=pk)
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
         s = TimeOffIn(data=request.data)
         s.is_valid(raise_exception=True)
         if s.validated_data["ends_at"] <= s.validated_data["starts_at"]:
@@ -243,5 +264,5 @@ class StaffTimeOffDetailView(TenantAPIView):
     @extend_schema(responses={204: None})
     def delete(self, request, pk, off_id):
         from apps.staff.models import TimeOff
-        get_object_or_404(TimeOff.objects.all(), pk=off_id, staff_id=pk).delete()
+        get_object_or_404(TimeOff.objects.filter(staff__in=_my_staff(request, StaffMember.objects.all())), pk=off_id, staff_id=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

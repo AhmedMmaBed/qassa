@@ -8,7 +8,7 @@ import '../core/app.dart';
 import '../core/catalog.dart';
 import '../core/l10n.dart';
 import '../core/label.dart';
-import '../core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import '../core/net_none.dart' if (dart.library.io) '../core/net_io.dart';
 import '../ui/kit.dart';
 import 'transfers.dart' show WriteOffScreen;
@@ -30,7 +30,7 @@ class _LookupScreenState extends State<LookupScreen> {
       body: ListView(padding: const EdgeInsets.all(12), children: [
         ProductFinder(app: widget.app, onHit: (h) => setState(() => hit = h)),
         if (hit == null) const SizedBox(height: 60) else ProductView(key: ObjectKey(hit), app: widget.app, hit: hit!),
-        if (hit == null) Icon(Icons.qr_code_scanner, size: 96, color: green.withValues(alpha: .25)),
+        if (hit == null) Icon(Icons.qr_code_scanner, size: 96, color: accent.withValues(alpha: .25)),
       ]));
 }
 
@@ -91,13 +91,13 @@ class _ProductViewState extends State<ProductView> {
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(nameOf(p), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                Ltr([p['sku'], ...codes.take(3).map((c) => c[0])].where((x) => '${x ?? ''}'.isNotEmpty).join(' · '), style: const TextStyle(color: muted)),
+                Ltr([p['sku'], ...codes.take(3).map((c) => c[0])].where((x) => '${x ?? ''}'.isNotEmpty).join(' · '), style: TextStyle(color: muted)),
                 const SizedBox(height: 10),
-                Ltr(price ?? '—', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: green)),
-                if (price == null) Text(tr('noPrice'), style: const TextStyle(color: amber)),
+                Ltr(price ?? '—', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: accent)),
+                if (price == null) Text(tr('noPrice'), style: TextStyle(color: amber)),
                 const SizedBox(height: 10),
                 Row(children: [_Num(tr('onShelf'), '${p['stock'] ?? '—'}'), const SizedBox(width: 24), if (a.warehouses.isNotEmpty) _Num(tr('inStore'), '${p['stored'] ?? '—'}')]),
-                if (!fresh && a.catalog.at != null) Text(tr('offlineCopy', {'d': when(a.catalog.at!.toIso8601String())}), style: const TextStyle(color: amber, fontSize: 13)),
+                if (!fresh && a.catalog.at != null) Text(tr('offlineCopy', {'d': when(a.catalog.at!.toIso8601String())}), style: TextStyle(color: amber, fontSize: 13)),
               ]))),
       if (serial != null) SerialCard(app: a, row: serial!),
       if (levels != null) ...[
@@ -119,7 +119,7 @@ class _Num extends StatelessWidget {
   const _Num(this.label, this.value);
   final String label, value;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(color: muted, fontSize: 13)), Ltr(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))]);
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: TextStyle(color: muted, fontSize: 13)), Ltr(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))]);
 }
 
 Future<LabelSetup> labelSetup() async {
@@ -210,7 +210,7 @@ class SerialCard extends StatelessWidget {
           title: Ltr('${row['serial']}', style: const TextStyle(fontWeight: FontWeight.w800)),
           subtitle: Text('${nameOf(row)}\n${nameOf(row, 'branch')} · ${app.place(row)}${row['warranty_until'] == null ? '' : '\n${tr(row['in_warranty'] == true ? 'warrantyUntil' : 'warrantyOver', {'d': '\u2066${row['warranty_until']}\u2069'})}'}'),
           isThreeLine: true,
-          trailing: Pill(tr('s_${row['status']}'), color: row['status'] == 'in_stock' ? green : muted),
+          trailing: Pill(tr('s_${row['status']}'), color: row['status'] == 'in_stock' ? good : muted),
           onTap: () => go(context, SerialScreen(app: app, id: row['id'] as int))));
 }
 
@@ -247,6 +247,6 @@ class SerialScreen extends StatelessWidget {
           builder: (_, s, _) => ListView(padding: const EdgeInsets.all(12), children: [
                 IgnorePointer(child: SerialCard(app: app, row: s)),
                 Title2(tr('movesTitle')),
-                for (final m in asList(s['moves'])) ListTile(dense: true, leading: Icon(m['in'] == true ? Icons.south_west : Icons.north_east, color: m['in'] == true ? green : amber), title: Text(tr('k_${m['kind']}')), subtitle: Text('${nameOf(m, 'branch')} · ${app.place(m)}'), trailing: Ltr(when(m['at']))),
+                for (final m in asList(s['moves'])) ListTile(dense: true, leading: Icon(m['in'] == true ? Icons.south_west : Icons.north_east, color: m['in'] == true ? good : amber), title: Text(tr('k_${m['kind']}')), subtitle: Text('${nameOf(m, 'branch')} · ${app.place(m)}'), trailing: Ltr(when(m['at']))),
               ])));
 }

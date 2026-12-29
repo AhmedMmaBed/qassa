@@ -95,6 +95,28 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+  kuw1-ui:   # the look the apps share
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/kuw1_ui } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  kuw1-hardware:   # barcode scanners, for the till and the stock app
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/kuw1_hardware } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
   bridge:   # the program on the shop's computer that reaches network printers
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: bridge } }

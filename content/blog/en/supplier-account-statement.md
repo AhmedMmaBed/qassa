@@ -1,5 +1,5 @@
 ---
-title: "Supplier Statements: Knowing What You Owe and When to Sign a Clearance"
+title: "Supplier Statements: What You Owe and When to Sign"
 description: "How to check a supplier’s account from delivery to final payment, and when to sign a balance confirmation or a clearance, with an example in KWD."
 slug: supplier-account-statement
 lang: en

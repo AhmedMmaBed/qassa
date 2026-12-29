@@ -39,7 +39,7 @@ export const SOLUTIONS: Record<string, SitePage> = {
   'solutions/supermarkets': {
     name: b('البقالات والسوبرماركت', 'Groceries and supermarkets'), teaser: b('بقالات وأسواق مركزية وجمعيات', 'Mini markets, supermarkets and co-ops'), parent: 'solutions', industry: 'supermarket', shot: 'retail-products', soon: 'retail', soonText: retailNow,
     title: b('نظام كاشير سوبر ماركت وبقالة في الكويت | KUW1', 'Supermarket POS Kuwait | KUW1'),
-    desc: b('نظام كاشير سوبر ماركت وبقالة في الكويت: مسح سريع، وأصناف بالوزن، وتواريخ صلاحية بالدفعة ومنع بيع المنتهي، وكرتون وحبة، وأوامر شراء للموردين.', 'Supermarket and grocery POS for Kuwait: fast scanning, items by weight, expiry dates by batch with expired goods blocked, carton and piece units, and purchase orders.'),
+    desc: b('نظام كاشير سوبر ماركت وبقالة في الكويت: مسح سريع، وأصناف بالوزن، وتواريخ صلاحية بالدفعة ومنع بيع المنتهي، وكرتون وحبة، وأوامر شراء للموردين.', 'Supermarket and grocery POS for Kuwait: fast scanning, items by weight, expiry by batch with expired goods blocked, cartons and pieces, and purchase orders.'),
     h1: b('طابور أقصر، وصلاحية تحت السيطرة', 'Shorter queues, expiry dates under control'),
     sub: b('آلاف الأصناف، وهوامش صغيرة، وبضاعة لها تاريخ. النظام مصمم لهذه الثلاثة معًا.', 'Thousands of items, thin margins and goods with a date on them. The system is designed for all three at once.'),
     blocks: [

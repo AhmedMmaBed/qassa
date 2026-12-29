@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:qr/qr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum Link { none, network, bluetooth, usb }
@@ -97,6 +98,17 @@ Future<ui.Image> renderRows(List<PRow> rows, int width) async {
       label.paint(c, Offset(w - pad - label.width, y));
       amount.paint(c, Offset(pad, y));
       y += (label.height > amount.height ? label.height : amount.height) + 2;
+    } else if (r.kind == 'qr') {
+      // whole dots for each square, and a white edge around: a scanner needs both
+      final q = QrImage(QrCode(payload: QrPayload.fromString(r.text), errorCorrectLevel: QrErrorCorrectLevel.medium)), n = q.moduleCount;
+      final dot = (width * 0.5 / (n + 8)).floorToDouble().clamp(3.0, 10.0), left = ((w - n * dot) / 2).floorToDouble(), top = (y + 4 * dot).ceilToDouble();
+      final p = Paint()..color = const Color(0xFF000000)..isAntiAlias = false;
+      for (var row = 0; row < n; row++) {
+        for (var col = 0; col < n; col++) {
+          if (q.isDark(row, col)) c.drawRect(Rect.fromLTWH(left + col * dot, top + row * dot, dot, dot), p);
+        }
+      }
+      y = top + (n + 4) * dot;
     } else {
       final t = _tp(r.text, r.bold && !r.small ? size * 1.1 : size, r.bold, _rtl(r.text) ? TextDirection.rtl : TextDirection.ltr,
           w - 2 * pad, TextAlign.center);
@@ -185,7 +197,7 @@ Future<List<Map<String, dynamic>>> usbPrinters() async {
 }
 
 List<PRow> testRows() => [
-      PRow('c', text: 'قصّة POS', bold: true),
+      PRow('c', text: 'KUW1 POS', bold: true),
       PRow('c', text: 'صفحة تجريبية · Test page', small: true),
       PRow('hr'),
       PRow('r', left: 'قص شعر أطفال', right: '4.500 د.ك'),
@@ -202,4 +214,10 @@ Future<List<(String, String)>> bluetoothPrinters() async {
   }
   final l = await PrintBluetoothThermal.pairedBluetooths;
   return l.map((d) => (d.name, d.macAdress)).toList();
+}
+
+/// Opens the cash drawer plugged into the receipt printer (ESC p, the usual command; whether it opens depends on the printer).
+Future<void> openDrawer() async {
+  final s = await PrinterSettings.load();
+  if (s.link != Link.none) await sendBytes(s, Uint8List.fromList([0x1B, 0x70, 0x00, 0x19, 0xFA]));
 }

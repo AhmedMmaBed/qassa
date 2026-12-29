@@ -1,0 +1,35 @@
+# A trial APK of the till (pos_tablet/) before it is merged, started once on an Android emulator. Not for a store, a shop or the tablets'
+# update channel: it is signed with a throwaway debug key and uses no secrets, so it cannot replace the till already on a tablet.
+name: Build POS trial app
+on:
+  workflow_dispatch: {}
+  push: { branches: [feature/kuw1-retail-pos], paths: ["pos_tablet/**", "packages/**", "scripts/try_apk.sh", ".github/workflows/build-pos-trial.yml"] }
+permissions: { contents: read }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: pos_tablet } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk kuw1-pos-trial.apk && sha256sum kuw1-pos-trial.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: kuw1-pos-trial, path: pos_tablet/kuw1-pos-trial.apk, retention-days: 14 }
+  start:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kuw1-pos-trial }
+      - run: scripts/try_apk.sh kuw1-pos-trial.apk com.qassa.qassa_pos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: kuw1-pos-screens, path: "screens/", retention-days: 14 }

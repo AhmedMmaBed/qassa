@@ -11,20 +11,21 @@ from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.customers.models import Customer
 from apps.features.services import resolve
-from apps.pos.models import CreditNote, Invoice, Payment
+from apps.pos.models import BadDebt, BadDebtBack, CreditNote, Invoice, Payment
 
 ZERO = Decimal("0.000")
 MONEY = DecimalField(max_digits=18, decimal_places=3)
 
 
-def _sum(qs, field="amount"):
+def _sum(qs, field="amount", to="invoice"):
     """A sum of the invoice's rows, as a subquery: joining two of them would multiply both."""
-    return Coalesce(Subquery(qs.filter(invoice=OuterRef("pk")).order_by().values("invoice").annotate(s=Sum(field)).values("s"), output_field=MONEY), Value(ZERO), output_field=MONEY)
+    return Coalesce(Subquery(qs.filter(**{to: OuterRef("pk")}).order_by().values(to).annotate(s=Sum(field)).values("s"), output_field=MONEY), Value(ZERO), output_field=MONEY)
 
 
 def with_balance(qs):
     """Adds `due`: what is still owed on each invoice."""
-    return qs.annotate(due=F("total") + F("tip") - _sum(CreditNote.objects.all(), "total") - _sum(Payment.objects.filter(direction="in")) + _sum(Payment.objects.filter(direction="out")))
+    return qs.annotate(due=F("total") + F("tip") - _sum(CreditNote.objects.all(), "total") - _sum(Payment.objects.filter(direction="in")) + _sum(Payment.objects.filter(direction="out"))
+                       - _sum(BadDebt.objects.all()) + _sum(BadDebtBack.objects.all(), to="bad_debt__invoice"))
 
 
 def open_invoices(customer, legal_entity_id=None):
@@ -36,6 +37,12 @@ def open_invoices(customer, legal_entity_id=None):
 
 def owed(customer, legal_entity_id=None) -> Decimal:
     return money(open_invoices(customer, legal_entity_id).aggregate(s=Sum("due"))["s"] or ZERO)
+
+
+def written_off(customer) -> Decimal:
+    """What is still written off for this customer, in the whole company."""
+    lost = BadDebt.objects.filter(invoice__customer_id__in=customer.all_ids).aggregate(s=Sum("amount"))["s"] or ZERO
+    return money(lost - (BadDebtBack.objects.filter(bad_debt__invoice__customer_id__in=customer.all_ids).aggregate(s=Sum("amount"))["s"] or ZERO))
 
 
 def terms(customer) -> dict:
@@ -71,28 +78,32 @@ def summary(customer, branch_ids=None) -> dict:
     """The total and the limit are the company's; the invoices listed are those of the reader's branches (None: all)."""
     t, rows, today = terms(customer), list(open_invoices(customer)), business_date()
     total = money(sum((i.due for i in rows), ZERO))
-    return {"owed": str(total), "limit": None if t["limit"] is None else str(t["limit"]), "days": t["days"],
+    return {"owed": str(total), "limit": None if t["limit"] is None else str(t["limit"]), "days": t["days"], "written_off": str(written_off(customer)),
             "left": None if t["limit"] is None else str(max(money(t["limit"] - total), ZERO)), "aging": aging(rows, t["days"], today),
             "invoices": [{"id": i.id, "number": i.number, "branch": i.branch_id, "date": i.business_date.isoformat(), "total": str(i.total), "due": str(money(i.due)),
                           "due_on": (i.business_date + timedelta(days=t["days"])).isoformat()} for i in rows if branch_ids is None or i.branch_id in branch_ids]}
 
 
 def statement(customer, d_from: date, d_to: date, branch_ids=None) -> dict:
-    """Every invoice, return and payment of the customer between two days, with the balance after each. branch_ids: of these branches' invoices only."""
+    """Every invoice, return, payment and write-off of the customer between two days, with the balance after each. branch_ids: of these branches' invoices only."""
     inv = Invoice.objects.filter(customer_id__in=customer.all_ids)
     if branch_ids is not None:
         inv = inv.filter(branch_id__in=branch_ids)
     cn, pay = CreditNote.objects.filter(invoice__in=inv), Payment.objects.filter(invoice__in=inv)
+    lost, back = BadDebt.objects.filter(invoice__in=inv), BadDebtBack.objects.filter(bad_debt__invoice__in=inv)
 
     def total(qs, field, before):
         return qs.filter(business_date__lt=before).aggregate(s=Sum(field))["s"] or ZERO
     opening = (inv.filter(business_date__lt=d_from).aggregate(s=Sum(F("total") + F("tip")))["s"] or ZERO) - total(cn, "total", d_from) \
-        - total(pay.filter(direction="in"), "amount", d_from) + total(pay.filter(direction="out"), "amount", d_from)
+        - total(pay.filter(direction="in"), "amount", d_from) + total(pay.filter(direction="out"), "amount", d_from) \
+        - total(lost, "amount", d_from) + total(back, "amount", d_from)
     span = Q(business_date__gte=d_from, business_date__lte=d_to)
     rows = [(i.business_date, i.issued_at, 0, "invoice", i.number, i.id, i.total + i.tip) for i in inv.filter(span)]
     rows += [(c.business_date, c.issued_at, 1, "credit_note", c.number, c.invoice_id, -c.total) for c in cn.filter(span)]
     rows += [(p.business_date, p.received_at, 2, "payment" if p.direction == "in" else "refund", p.invoice.number, p.invoice_id, -p.amount if p.direction == "in" else p.amount)
              for p in pay.filter(span).select_related("invoice")]
+    rows += [(b.business_date, b.created_at, 3, "bad_debt", b.number, b.invoice_id, -b.amount) for b in lost.filter(span)]
+    rows += [(b.business_date, b.created_at, 1, f"bad_debt_{b.kind}", b.bad_debt.number, b.bad_debt.invoice_id, b.amount) for b in back.filter(span).select_related("bad_debt")]
     balance, out = money(opening), []
     for day, _, _, kind, number, invoice_id, amount in sorted(rows, key=lambda r: r[:3]):
         balance = money(balance + amount)

@@ -12,7 +12,7 @@ const T = {
     toc: 'محتويات المقال', related: 'مقالات مرتبطة', sources: 'المصادر', by: 'بقلم', published: 'نُشر في', updated: 'آخر تحديث', tags: 'الوسوم',
     mins: (n) => (n === 1 ? 'دقيقة قراءة' : n === 2 ? 'دقيقتا قراءة' : n <= 10 ? `${n} دقائق قراءة` : `${n} دقيقة قراءة`),
     ctaSub: 'اترك بياناتك ويتواصل معك فريقنا ليجهّز حساب نشاطك.', wa: 'راسلنا عبر واتساب', waText: (t) => `مرحبًا، قرأت مقال «${t}» وأريد معرفة المزيد عن KUW1`,
-    listCta: 'جرّب KUW1 في نشاطك', empty: 'المقالات الأولى في الطريق.', emptySub: 'حتى ذلك الوقت، تعرّف على ما يقدّمه KUW1 لنشاطك.', draft: 'مسودة — غير منشورة',
+    about: (c) => `عن «${c}»`, listCta: 'جرّب KUW1 في نشاطك', empty: 'المقالات الأولى في الطريق.', emptySub: 'حتى ذلك الوقت، تعرّف على ما يقدّمه KUW1 لنشاطك.', draft: 'مسودة — غير منشورة',
     privacy: 'سياسة الخصوصية', nfTitle: 'الصفحة غير موجودة', nfSub: 'ربما تغيّر رابط المقال أو حُذف.', crumbs: 'مسار الصفحة', skip: 'انتقل إلى المحتوى', nav: 'القائمة الرئيسية',
   },
   en: {
@@ -22,11 +22,12 @@ const T = {
     toc: 'In this article', related: 'Related articles', sources: 'Sources', by: 'By', published: 'Published', updated: 'Updated', tags: 'Tags',
     mins: (n) => `${n} min read`,
     ctaSub: 'Leave your details and our team will set up your account.', wa: 'WhatsApp us', waText: (t) => `Hello, I read “${t}” and would like to know more about KUW1`,
-    listCta: 'Try KUW1 in your business', empty: 'The first articles are on their way.', emptySub: 'Until then, see what KUW1 can do for your business.', draft: 'Draft — not published',
+    about: (c) => `About ${c.toLowerCase()}`, listCta: 'Try KUW1 in your business', empty: 'The first articles are on their way.', emptySub: 'Until then, see what KUW1 can do for your business.', draft: 'Draft — not published',
     privacy: 'Privacy policy', nfTitle: 'Page not found', nfSub: 'The article may have moved or been removed.', crumbs: 'Breadcrumb', skip: 'Skip to content', nav: 'Main menu',
   },
 }
 const LOGO = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../site/assets/brand/logo.svg'), 'utf8').replace(/<\?xml[^>]*>\s*/, '').replace('<svg', '<svg aria-hidden="true"')
+const PIXEL = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../site/meta-pixel.html'), 'utf8')
 const other = (lang) => (lang === 'ar' ? 'en' : 'ar')
 const day = (d, lang) => `<time datetime="${d}">${new Date(d).toLocaleDateString(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>`
 const stamp = (d) => `${d}T00:00:00+03:00`
@@ -71,9 +72,9 @@ ${extraHead}<meta name="theme-color" content="#09090B">
 <link rel="stylesheet" href="${assets.css}">
 <script src="${assets.js}" defer></script>
 ${noindex ? '' : ld.map(json).join('\n')}
-</head>
+${PIXEL.slice(0, PIXEL.lastIndexOf('<!--# if'))}</head>
 <body data-wa-text="${esc(waText ?? t.waText(title))}">
-<a class="skip" href="#main">${t.skip}</a>
+${PIXEL.slice(PIXEL.lastIndexOf('<!--# if'))}<a class="skip" href="#main">${t.skip}</a>
 <header class="top"><div class="wrap">
 <a class="logo" href="${homePath(lang)}" aria-label="${t.brand}: ${t.home}">${LOGO}</a>
 <nav aria-label="${t.nav}">
@@ -130,6 +131,7 @@ export function listPage(ctx, { lang, posts, category }) {
 <div class="lead"><h1>${esc(title)}</h1><p>${esc(description)}</p></div>
 ${used.length ? `<nav class="chips" aria-label="${t.cats}">${chip(postPath(lang), t.all, !cat)}${used.map((c) => chip(catPath(lang, c), ctx.categories[c][lang].name, c === category)).join('')}</nav>` : ''}
 ${posts.length ? `<ul class="cards${cat ? '' : ' first'}">${posts.map((p, i) => card(p, ctx, i === 0)).join('\n')}</ul>` : `<div class="empty"><h2>${t.empty}</h2><p>${t.emptySub}</p><a class="btn line" href="${homePath(lang)}">${t.home}</a></div>`}
+${cat?.about ? `<section class="about"><h2>${esc(t.about(cat.name))}</h2>${cat.about.map((x) => `<p>${esc(x)}</p>`).join('')}</section>` : ''}
 ${ctaBox(lang, t.listCta, path)}`,
   })
 }

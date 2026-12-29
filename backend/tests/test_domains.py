@@ -120,6 +120,11 @@ def _new_company(c, key, **extra):
     return c.post("/api/v1/platform/tenants", body, format="json", HTTP_IDEMPOTENCY_KEY=key)
 
 
+def test_names_of_the_other_sites_on_the_server_are_not_given_to_a_company():
+    from django.conf import settings
+    assert {"test", "demo", "fleet", "queue", "postiz", "cool"} <= settings.RESERVED_SUBDOMAINS
+
+
 def test_company_chooses_its_address_at_creation(settings_hosts, company_a):
     settings_hosts.RESERVED_SUBDOMAINS = {"www", "mona"}
     c = client_for(User.objects.create_user("ops3@qassa.test", "Ops-Pass-2026!!", is_platform_staff=True))
@@ -155,6 +160,13 @@ def test_coolify_sync_only_adds_names_to_this_app_and_redeploys(settings_hosts, 
     state["docker_compose_domains"]["web"]["domain"] = f"https://qassa.test,https://{ta.slug}.qassa.test"
     calls.clear()
     assert coolify.sync() == [] and len(calls) == 1                        # nothing new: no patch, no redeploy
+    state["docker_compose_domains"]["web"]["domain"] = "https://qassa.test"
+    settings_hosts.QASSA = {**settings_hosts.QASSA, "COOLIFY_WILDCARD": "qassa.test"}
+    calls.clear()
+    assert coolify.sync() == [] and len(calls) == 1                        # the wildcard route has it already
+    for host in (f"www.{ta.slug}.qassa.test", "salon.example", "notqassa.test"):
+        TenantDomain.objects.filter(tenant=ta).update(host=host)
+        assert coolify.sync() == [host]                                    # deeper names and own domains still go in
 
 
 def test_company_created_without_password_gives_the_owner_a_link(settings_hosts, company_a):

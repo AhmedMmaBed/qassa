@@ -1,32 +1,26 @@
 // The small set of parts every screen is made of. Targets are large: many are used with gloves, one-handed.
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:kuw1_ui/kuw1_ui.dart';
 
 import '../core/api.dart';
 import '../core/catalog.dart';
 import '../core/l10n.dart';
 import '../core/outbox.dart';
 import '../core/qty.dart';
-import '../core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import '../core/app.dart';
 
-const green = Color(0xFF067C44), ink = Color(0xFF081510), paper = Color(0xFFF4F7F5), amber = Color(0xFF9A5B00), red = Color(0xFFB3261E), muted = Color(0xFF55625C);
-
-ThemeData theme() => ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0CD273), primary: green, error: red),
-      fontFamily: 'Alexandria',
-      useMaterial3: true,
-      scaffoldBackgroundColor: paper,
-      appBarTheme: const AppBarTheme(backgroundColor: ink, foregroundColor: Colors.white, titleTextStyle: TextStyle(fontFamily: 'Alexandria', fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-      cardTheme: CardThemeData(color: Colors.white, elevation: 0, margin: const EdgeInsets.symmetric(vertical: 5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFDDE5E0)))),
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true, filled: true, fillColor: Colors.white),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(64, 50), textStyle: const TextStyle(fontFamily: 'Alexandria', fontWeight: FontWeight.w700, fontSize: 15))),
-      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48), textStyle: const TextStyle(fontFamily: 'Alexandria', fontWeight: FontWeight.w600))),
-    );
+/// Light or dark, as the whole app shows it now (see Kuw1Look in look.dart). Kept in one place so that the many small texts need no context.
+Tones tones = Tones.light;
+Color get accent => tones.accent;
+Color get good => tones.good;
+Color get amber => tones.warn;
+Color get red => tones.bad;
+Color get muted => tones.muted;
 
 void toast(BuildContext c, String text, {bool bad = false}) => ScaffoldMessenger.of(c)
   ..clearSnackBars()
-  ..showSnackBar(SnackBar(content: Text(text), backgroundColor: bad ? red : ink, behavior: SnackBarBehavior.floating, duration: Duration(seconds: bad ? 5 : 3)));
+  ..showSnackBar(SnackBar(content: Text(text), backgroundColor: bad ? Fill.bad : Fill.plain, behavior: SnackBarBehavior.floating, duration: Duration(seconds: bad ? 5 : 3)));
 
 /// What happened to a movement: booked with its number, or kept until there is a connection.
 void told(BuildContext c, Sent s) {
@@ -39,7 +33,7 @@ Future<bool> ask(BuildContext c, String text, {String? yes, bool danger = false}
         context: c,
         builder: (d) => AlertDialog(content: Text(text), actions: [
               TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('cancel'))),
-              FilledButton(style: danger ? FilledButton.styleFrom(backgroundColor: red) : null, onPressed: () => Navigator.pop(d, true), child: Text(yes ?? tr('confirm'))),
+              FilledButton(style: danger ? FilledButton.styleFrom(backgroundColor: Fill.bad, foregroundColor: Colors.white) : null, onPressed: () => Navigator.pop(d, true), child: Text(yes ?? tr('confirm'))),
             ])) ??
     false;
 
@@ -62,21 +56,21 @@ Future<String?> askText(BuildContext c, String title, {String? yes, bool must = 
 Future<T?> go<T>(BuildContext c, Widget screen) => Navigator.of(c).push<T>(MaterialPageRoute(builder: (_) => screen));
 
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.color = muted});
+  const Pill(this.text, {super.key, this.color});
   final String text;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)));
+      decoration: BoxDecoration(color: (color ?? muted).withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
+      child: Text(text, style: TextStyle(color: color ?? muted, fontSize: 12, fontWeight: FontWeight.w700)));
 }
 
 class Empty extends StatelessWidget {
   const Empty([this.text]) : super(key: null);
   final String? text;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(text ?? tr('empty'), textAlign: TextAlign.center, style: const TextStyle(color: muted))));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(text ?? tr('empty'), textAlign: TextAlign.center, style: TextStyle(color: muted))));
 }
 
 class Title2 extends StatelessWidget {
@@ -138,7 +132,7 @@ class _PagedState extends State<Paged> {
       child: ListView(padding: const EdgeInsets.all(12), physics: const AlwaysScrollableScrollPhysics(), children: [
         ?widget.header,
         if (error != null) Oops(error!, () => _get(1)),
-        if (rows == null && error == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        if (rows == null && error == null) const Skeleton(),
         if (rows != null && rows!.isEmpty) Empty(widget.empty),
         for (final r in rows ?? const <J>[]) widget.row(context, r, () => _get(1)),
         if (rows != null && rows!.length < count) Padding(padding: const EdgeInsets.all(8), child: OutlinedButton(onPressed: () => _get(page + 1), child: Text(tr('more')))),
@@ -154,7 +148,7 @@ class Oops extends StatelessWidget {
       child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
-            Text(errText(error), textAlign: TextAlign.center, style: const TextStyle(color: red)),
+            Text(errText(error), textAlign: TextAlign.center, style: TextStyle(color: red)),
             if (retry != null) TextButton(onPressed: retry, child: Text(tr('retry'))),
           ])));
 }
@@ -190,7 +184,7 @@ class _LoadedState<T> extends State<Loaded<T>> {
   Widget build(BuildContext context) {
     if (value != null) return widget.builder(context, value as T, _get);
     if (error != null) return ListView(padding: const EdgeInsets.all(12), children: [Oops(error!, () { setState(() => error = null); _get(); })]);
-    return const Center(child: CircularProgressIndicator());
+    return const Skeleton(hero: true);
   }
 }
 
@@ -226,7 +220,7 @@ class _ActState extends State<Act> {
       Flexible(child: Text(widget.label, textAlign: TextAlign.center)),
     ]);
     if (widget.outlined) return OutlinedButton(style: widget.danger ? OutlinedButton.styleFrom(foregroundColor: red) : null, onPressed: go, child: child);
-    return FilledButton(style: widget.danger ? FilledButton.styleFrom(backgroundColor: red) : null, onPressed: go, child: child);
+    return FilledButton(style: widget.danger ? FilledButton.styleFrom(backgroundColor: Fill.bad, foregroundColor: Colors.white) : null, onPressed: go, child: child);
   }
 }
 
@@ -327,33 +321,10 @@ class _QtyFieldState extends State<QtyField> {
       ));
 }
 
-class CameraScreen extends StatefulWidget {
+class CameraScreen extends StatelessWidget {
   const CameraScreen({super.key});
   @override
-  State<CameraScreen> createState() => _CameraScreenState();
-}
-
-class _CameraScreenState extends State<CameraScreen> {
-  final cam = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
-  bool done = false;
-  @override
-  void dispose() {
-    cam.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(tr('camera')), actions: [IconButton(icon: const Icon(Icons.flashlight_on), tooltip: tr('torch'), onPressed: cam.toggleTorch)]),
-      body: MobileScanner(
-          controller: cam,
-          errorBuilder: (_, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('cameraFailed'), textAlign: TextAlign.center))),
-          onDetect: (c) {
-            final code = c.barcodes.map((b) => cleanCode(b.rawValue)).nonNulls.firstOrNull;
-            if (code == null || done) return;
-            done = true;
-            Navigator.pop(context, code);
-          }));
+  Widget build(BuildContext context) => CameraScan(title: tr('camera'), torch: tr('torch'), failed: tr('cameraFailed'));
 }
 
 /// Finds a product by scan or by name; answers from the device when there is no signal.

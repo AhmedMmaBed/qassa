@@ -1,5 +1,5 @@
 ---
-title: "Drawer to Safe to Bank: Moving Shop Cash Without False Shortages"
+title: "Drawer to Safe to Bank: Moving Cash Without False Shortages"
 description: "How to move shop cash from the till to the safe and the bank without it showing as a shortage, with a KWD example, approval rules and deposit slips."
 slug: cash-drawer-safe-bank
 lang: en

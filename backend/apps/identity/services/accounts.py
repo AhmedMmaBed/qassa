@@ -31,30 +31,41 @@ def refuse_platform(user) -> None:
         raise DomainError(code="email_not_available")
 
 
+def message(user, purpose: str) -> tuple[str, str]:
+    """(link, the text to send with it)"""
+    link = link_for(user, purpose)
+    return link, (f"اضغط الرابط لتعيين كلمة المرور (صالح مرة واحدة):\n{link}" if user.preferred_language == "ar"
+                  else f"Open this link to set your password (single use):\n{link}")
+
+
 def deliver(user, purpose: str, *, tenant_whatsapp: bool = False) -> dict:
     """Send an invitation / reset link. Returns how it went out; includes the link only when nothing could send it."""
-    link = link_for(user, purpose)
+    link, body = message(user, purpose)
     ar = user.preferred_language == "ar"
     subject = ("دعوة إلى KUW1" if purpose == "invite" else "تغيير كلمة المرور — KUW1") if ar else \
         ("Your KUW1 invitation" if purpose == "invite" else "Reset your KUW1 password")
-    body = (f"اضغط الرابط لتعيين كلمة المرور (صالح مرة واحدة):\n{link}" if ar
-            else f"Open this link to set your password (single use):\n{link}")
+    return send(user.email, user.phone, subject, f"staff_{purpose}", lambda _channel: (link, body), tenant_whatsapp=tenant_whatsapp)
+
+
+def send(email: str, phone: str, subject: str, kind: str, compose, *, tenant_whatsapp: bool = False) -> dict:
+    """`compose(channel)` gives (link, text): a link may say how it travelled."""
     if settings.QASSA["EMAIL_CONFIGURED"]:
-        send_mail(subject, body, None, [user.email])
+        send_mail(subject, compose("email")[1], None, [email])
         return {"channel": "email"}
-    if user.phone and whatsapp.platform_available():
+    if phone and whatsapp.platform_available():
         try:
-            whatsapp.send_platform_text(user.phone, body, kind=f"staff_{purpose}")
-            return {"channel": "whatsapp", "to": second_factor.mask(user.phone)}
+            whatsapp.send_platform_text(phone, compose("whatsapp")[1], kind=kind)
+            return {"channel": "whatsapp", "to": second_factor.mask(phone)}
         except DomainError:
             pass
-    if user.phone and tenant_whatsapp:
+    if phone and tenant_whatsapp:
         try:   # the salon's own connected number (inside the salon's request); the link is not kept in the message log
-            whatsapp.send_text(user.phone, body, kind=f"staff_{purpose}", preview=f"staff_{purpose}")
-            return {"channel": "whatsapp", "to": second_factor.mask(user.phone)}
+            whatsapp.send_text(phone, compose("whatsapp")[1], kind=kind, preview=kind)
+            return {"channel": "whatsapp", "to": second_factor.mask(phone)}
         except DomainError:
             pass
-    return {"channel": "manual", "link": link, "text": body, "phone": user.phone}
+    link, body = compose("manual")
+    return {"channel": "manual", "link": link, "text": body, "phone": phone}
 
 
 def set_password(uidb64: str, token: str, password: str) -> User:
@@ -70,6 +81,8 @@ def set_password(uidb64: str, token: str, password: str) -> User:
         raise DomainError(code="password_weak", details={"reasons": e.messages})
     user.set_password(password)
     user.save(update_fields=["password"])
+    from apps.identity.services import app_devices
+    app_devices.sign_out(user.app_devices.all())
     second_factor.revoke_all(user)  # a new password forgets remembered devices
     return user
 

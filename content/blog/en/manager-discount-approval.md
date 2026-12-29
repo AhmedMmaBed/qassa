@@ -1,5 +1,5 @@
 ---
-title: "Discounts Above the Limit: Approving Without Sharing a Password"
+title: "Discounts Above the Limit: Approve Without Sharing Passwords"
 description: "How to control cashier discounts in a shop: a limit for each person, a manager’s PIN for one invoice only, and a record of who discounted and who approved."
 slug: manager-discount-approval
 lang: en

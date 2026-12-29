@@ -1664,6 +1664,111 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/alerts:
+    get:
+      operationId: v1_alerts_retrieve
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/alerts/preferences:
+    get:
+      operationId: v1_alerts_preferences_retrieve
+      description: What this person wants to be told about, in this company. `kinds`
+        are those they may get at all.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_alerts_preferences_partial_update
+      description: What this person wants to be told about, in this company. `kinds`
+        are those they may get at all.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertPreferenceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertPreferenceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertPreferenceIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/alerts/read:
+    post:
+      operationId: v1_alerts_read_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertsReadIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertsReadIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertsReadIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/alerts/unread:
+    get:
+      operationId: v1_alerts_unread_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/app/bookings:
     get:
       operationId: v1_app_bookings_retrieve
@@ -1831,6 +1936,65 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/app/me/profile:
+    get:
+      operationId: v1_app_me_profile_retrieve
+      description: 'The phone is not changed here: it is how they sign in, and a new
+        one would need its own code.'
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_app_me_profile_create
+      description: 'The phone is not changed here: it is how they sign in, and a new
+        one would need its own code.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/notices:
+    get:
+      operationId: v1_app_notices_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/app/otp/request:
     post:
       operationId: v1_app_otp_request_create
@@ -1875,6 +2039,29 @@ paths:
             schema:
               $ref: '#/components/schemas/VerifyIn'
         required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/programs/{id}/join:
+    post:
+      operationId: v1_app_programs_join_create
+      description: The signed-in customer takes a card in a published programme. Asking
+        twice gives the same card.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
       security:
       - {}
       responses:
@@ -1947,6 +2134,151 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/app/visits:
+    get:
+      operationId: v1_app_visits_retrieve
+      description: What the customer bought, newest first. Amounts are the invoice's
+        own.
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+        description: Invoices older than this id
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/visits/{id}/rate:
+    post:
+      operationId: v1_app_visits_rate_create
+      description: One rating for a visit, the same record the WhatsApp link fills.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitRateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VisitRateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VisitRateIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/app/wallet:
+    get:
+      operationId: v1_app_wallet_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/auth/app-devices:
+    get:
+      operationId: app_devices_list
+      description: 'An account''s own devices. Not from a till opened with a PIN:
+        four digits do not manage someone''s sign-ins.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_auth_app_devices_create
+      description: 'An account''s own devices. Not from a till opened with a PIN:
+        four digits do not manage someone''s sign-ins.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppDeviceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppDeviceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppDeviceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: app_devices_sign_out_others
+      description: Every device but this one.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/app-devices/{id}:
+    delete:
+      operationId: app_device_sign_out
+      description: 'An account''s own devices. Not from a till opened with a PIN:
+        four digits do not manage someone''s sign-ins.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auth/csrf:
     get:
       operationId: v1_auth_csrf_retrieve
@@ -1989,6 +2321,61 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/auth/join:
+    post:
+      operationId: v1_auth_join_create
+      description: The person accepts the invitation of another company. Every session
+        ends; they sign in with the new password.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JoinIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JoinIn'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/join/info:
+    post:
+      operationId: v1_auth_join_info_create
+      description: Who invites, and what accepting needs. A POST, so the link does
+        not stay in the server's access log.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinTokenIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JoinTokenIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JoinTokenIn'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/login:
     post:
       operationId: v1_auth_login_create
@@ -2659,7 +3046,14 @@ paths:
   /api/v1/commissions:
     get:
       operationId: v1_commissions_retrieve
-      description: Commission balance per staff member and recent entries.
+      description: |-
+        Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
+        beginning (all branches together), and recent entries.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -4853,7 +5247,8 @@ paths:
     get:
       operationId: v1_manage_summary_retrieve
       description: |-
-        One business day: sales against the day before and the same weekday, per branch, how it was paid, open drawers, stock that needs
+        One business day, or `days` of them ending with it: sales against the day before and the same weekday (a longer period: against the
+        one of the same length before it), per branch, how it was paid, open drawers, stock that needs
         attention, customers and debts.
       parameters:
       - in: query
@@ -4864,6 +5259,10 @@ paths:
         name: date
         schema:
           type: string
+      - in: query
+        name: days
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -4875,6 +5274,51 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/manager-cards:
+    get:
+      operationId: v1_manager_cards_list
+      description: Every manager has a card, ready to print. The number itself is
+        not in the list.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagerCard'
+          description: ''
+  /api/v1/manager-cards/{id}/{action}:
+    post:
+      operationId: manager_card_action
+      description: '`print` gives the number, `renew` ends the old card and gives
+        a new number, `stop` and `start`.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerCard'
           description: ''
   /api/v1/org:
     get:
@@ -6656,6 +7100,40 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/pos/bad-debts/{id}/cancel:
+    post:
+      operationId: v1_pos_bad_debts_cancel_create
+      description: 'Open even when the feature is off now: a mistake can always be
+        put right.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
   /api/v1/pos/checkout:
     post:
       operationId: v1_pos_checkout_create
@@ -7179,6 +7657,38 @@ paths:
       - cookieAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
+  /api/v1/pos/invoices/{id}/bad-debts:
+    post:
+      operationId: v1_pos_invoices_bad_debts_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
           content:
             application/json:
               schema:
@@ -11160,6 +11670,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/Staff'
           description: ''
+  /api/v1/staff/{id}/login:
+    get:
+      operationId: v1_staff_login_retrieve
+      description: Ties a staff member to one of the company's logins, so that they
+        see their own work in the app. It gives no permission.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: v1_staff_login_update
+      description: Ties a staff member to one of the company's logins, so that they
+        see their own work in the app. It gives no permission.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff/{id}/payout:
     post:
       operationId: v1_staff_payout_create
@@ -11196,7 +11763,8 @@ paths:
   /api/v1/staff/{id}/schedule:
     get:
       operationId: v1_staff_schedule_retrieve
-      description: Weekly hours (replaced as a whole) and time off of one staff member.
+      description: Weekly hours (replaced as a whole, within the branches of whoever
+        saves) and time off of one staff member.
       parameters:
       - in: path
         name: id
@@ -11217,7 +11785,8 @@ paths:
           description: ''
     put:
       operationId: v1_staff_schedule_update
-      description: Weekly hours (replaced as a whole) and time off of one staff member.
+      description: Weekly hours (replaced as a whole, within the branches of whoever
+        saves) and time off of one staff member.
       parameters:
       - in: path
         name: id
@@ -11329,6 +11898,28 @@ paths:
       - cookieAuth: []
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/staff/me:
+    get:
+      operationId: v1_staff_me_retrieve
+      description: 'One day of the signed-in person''s own work: hours, time off,
+        their appointments, and their commission when allowed.'
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -12601,10 +13192,35 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/users/{id}/invite-link:
+    post:
+      operationId: v1_users_invite_link_create
+      description: |-
+        The invitation link itself, to hand over in person: the gateway accepting a WhatsApp message does not mean it arrived.
+        Only for someone who has no password yet and belongs to this company alone, and only by who could give them that access.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/users/{id}/resend:
     post:
       operationId: v1_users_resend_create
-      description: Re-send the invitation (only for users who never set a password).
+      description: Re-send the invitation (only for users who never set a password,
+        or who have not accepted yet).
       parameters:
       - in: path
         name: id
@@ -12706,6 +13322,28 @@ paths:
       operationId: v1_whatsapp_ready_retrieve
       description: 'For the till: send through the salon''s number, or fall back to
         opening WhatsApp on this device.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/workspaces:
+    get:
+      operationId: v1_workspaces_retrieve
+      description: The groups of screens the management app offers this person, at
+        this branch.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -12997,6 +13635,49 @@ components:
       - product_id
       - qty_delta
       - reason
+    AlertsReadIn:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 200
+    AppDeviceIn:
+      type: object
+      properties:
+        app:
+          $ref: '#/components/schemas/AppEnum'
+        install_id:
+          type: string
+          pattern: ^[A-Za-z0-9-]{16,64}$
+        platform:
+          allOf:
+          - $ref: '#/components/schemas/PlatformEnum'
+          default: other
+        name:
+          type: string
+          default: ''
+          maxLength: 80
+        app_version:
+          type: string
+          default: ''
+          maxLength: 24
+        push_token:
+          type: string
+          maxLength: 512
+      required:
+      - app
+      - install_id
+    AppEnum:
+      enum:
+      - kuw1
+      - pos
+      type: string
+      description: |-
+        * `kuw1` - Kuw1
+        * `pos` - Pos
     AppointmentIn:
       type: object
       properties:
@@ -13146,8 +13827,6 @@ components:
           default: sale
       required:
       - cart
-      - membership_id
-      - pin
     ApproveInKindEnum:
       enum:
       - sale
@@ -13255,6 +13934,68 @@ components:
       - branch_id
       - product_id
       - serials
+    BadDebtCancelIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
+    BadDebtIn:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - amount
+      - reason
+    BadDebtOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: string
+          maxLength: 24
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        left:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          maxLength: 300
+        business_date:
+          type: string
+          format: date
+        cancelled:
+          type: boolean
+          readOnly: true
+        can_cancel:
+          type: boolean
+          readOnly: true
+        by:
+          type: string
+          readOnly: true
+      required:
+      - amount
+      - business_date
+      - by
+      - can_cancel
+      - cancelled
+      - id
+      - left
+      - number
+      - reason
     BarcodeAddIn:
       type: object
       properties:
@@ -14112,6 +14853,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SalePaymentIn'
+        recover:
+          type: boolean
+          default: false
       required:
       - payments
     CommandEnum:
@@ -14367,7 +15111,11 @@ components:
         issued_at:
           type: string
           format: date-time
+        approved_by_name:
+          type: string
+          readOnly: true
       required:
+      - approved_by_name
       - id
       - issued_at
       - number
@@ -15804,6 +16552,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CreditNoteOut'
+        bad_debts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BadDebtOut'
         state:
           type: object
           additionalProperties: {}
@@ -15816,6 +16568,7 @@ components:
           format: date-time
           nullable: true
       required:
+      - bad_debts
       - beneficiary_name
       - branch
       - business_date
@@ -15915,6 +16668,35 @@ components:
         * `running` - Running
         * `done` - Done
         * `failed` - Failed
+    JoinIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 500
+        current:
+          type: string
+          default: ''
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 128
+          minLength: 10
+        phone:
+          type: string
+          default: ''
+          maxLength: 20
+      required:
+      - password
+      - token
+    JoinTokenIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 500
+      required:
+      - token
     LandedCostIn:
       type: object
       properties:
@@ -16317,6 +17099,57 @@ components:
       required:
       - email
       - password
+    LoginIn:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          nullable: true
+      required:
+      - user_id
+    ManagerCard:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role_ar:
+          type: string
+        role_en:
+          type: string
+        branches_ar:
+          type: array
+          items:
+            type: string
+        branches_en:
+          type: array
+          items:
+            type: string
+        version:
+          type: integer
+        stopped:
+          type: boolean
+        has_pin:
+          type: boolean
+        two_step:
+          type: boolean
+        locked:
+          type: boolean
+        code:
+          type: string
+      required:
+      - branches_ar
+      - branches_en
+      - has_pin
+      - id
+      - locked
+      - name
+      - role_ar
+      - role_en
+      - stopped
+      - two_step
+      - version
     ManualAdjustIn:
       type: object
       properties:
@@ -16636,6 +17469,36 @@ components:
       required:
       - sent
       - to
+    MutedEnum:
+      enum:
+      - approval.count
+      - approval.drawer
+      - approval.order
+      - approval.request
+      - approval.transfer
+      - day.summary
+      - insight.cost_up
+      - insight.drawer
+      - insight.expiry
+      - insight.margin
+      - insight.returns
+      - stock.low
+      - task.mine
+      type: string
+      description: |-
+        * `approval.count` - approval.count
+        * `approval.drawer` - approval.drawer
+        * `approval.order` - approval.order
+        * `approval.request` - approval.request
+        * `approval.transfer` - approval.transfer
+        * `day.summary` - day.summary
+        * `insight.cost_up` - insight.cost_up
+        * `insight.drawer` - insight.drawer
+        * `insight.expiry` - insight.expiry
+        * `insight.margin` - insight.margin
+        * `insight.returns` - insight.returns
+        * `stock.low` - stock.low
+        * `task.mine` - task.mine
     NewLocation:
       type: object
       properties:
@@ -17136,6 +17999,16 @@ components:
           type: string
           maxLength: 16
         is_default:
+          type: boolean
+    PatchedAlertPreferenceIn:
+      type: object
+      properties:
+        muted:
+          type: array
+          items:
+            $ref: '#/components/schemas/MutedEnum'
+          maxItems: 50
+        push:
           type: boolean
     PatchedBatchStatusIn:
       type: object
@@ -18427,6 +19300,14 @@ components:
           type: boolean
         till_together:
           type: boolean
+        till_card:
+          type: boolean
+        till_card_pin:
+          type: boolean
+        till_card_void:
+          type: boolean
+        till_card_close:
+          type: boolean
         transfer_limit:
           type: string
           format: decimal
@@ -18834,13 +19715,17 @@ components:
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
+          default: ''
           maxLength: 60
         branch_id:
           type: integer
+        method:
+          allOf:
+          - $ref: '#/components/schemas/StaffPayoutMethodEnum'
+          default: bank
       required:
       - amount
       - branch_id
-      - reference
     PeriodActionIn:
       type: object
       properties:
@@ -19005,6 +19890,16 @@ components:
             type: integer
             minimum: 0
             nullable: true
+    PlatformEnum:
+      enum:
+      - android
+      - ios
+      - other
+      type: string
+      description: |-
+        * `android` - android
+        * `ios` - ios
+        * `other` - other
     PlatformSettings:
       type: object
       properties:
@@ -19328,6 +20223,24 @@ components:
       description: |-
         * `retail` - Retail
         * `supply` - Supply
+    ProfileIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        preferred_language:
+          $ref: '#/components/schemas/LangEnum'
+        whatsapp_opt_in:
+          type: boolean
+        marketing_opt_in:
+          type: boolean
     Program:
       type: object
       properties:
@@ -20482,6 +21395,14 @@ components:
           type: boolean
         till_together:
           type: boolean
+        till_card:
+          type: boolean
+        till_card_pin:
+          type: boolean
+        till_card_void:
+          type: boolean
+        till_card_close:
+          type: boolean
         transfer_limit:
           type: string
           format: decimal
@@ -21003,6 +21924,16 @@ components:
       description: |-
         * `line` - line
         * `invoice` - invoice
+    StaffPayoutMethodEnum:
+      enum:
+      - cash
+      - bank
+      - payroll
+      type: string
+      description: |-
+        * `cash` - cash
+        * `bank` - bank
+        * `payroll` - payroll
     StatusIn:
       type: object
       properties:
@@ -21714,7 +22645,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         method:
-          $ref: '#/components/schemas/TipPayoutInMethodEnum'
+          $ref: '#/components/schemas/StaffPayoutMethodEnum'
         reference:
           type: string
           default: ''
@@ -21723,16 +22654,6 @@ components:
       - amount
       - branch_id
       - method
-    TipPayoutInMethodEnum:
-      enum:
-      - cash
-      - bank
-      - payroll
-      type: string
-      description: |-
-        * `cash` - cash
-        * `bank` - bank
-        * `payroll` - payroll
     ToneEnum:
       enum:
       - friendly
@@ -22059,6 +22980,19 @@ components:
       required:
       - code
       - phone
+    VisitRateIn:
+      type: object
+      properties:
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        comment:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - rating
     WantIn:
       type: object
       properties:

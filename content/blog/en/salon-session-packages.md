@@ -1,5 +1,5 @@
 ---
-title: "Salon Packages: How to Price Prepaid Sessions Without Losing Money"
+title: "Salon Packages: How to Price Prepaid Sessions at a Profit"
 description: "Price salon session packages with a KWD example, profit per session, expiry and refund terms, and why package money is not profit on day one."
 slug: salon-session-packages
 lang: en

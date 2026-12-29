@@ -21,7 +21,7 @@ from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
 from apps.finance.services import tax as sales_tax
 from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, LateCash, Payment, Register
-from apps.pos.services import gift_cards, ledger, quotations, receivables, store_credit
+from apps.pos.services import bad_debts, gift_cards, ledger, quotations, receivables, store_credit
 from apps.staff.models import StaffMember
 from apps.tenancy.context import get_register
 from apps.tenancy.models import Branch
@@ -172,7 +172,7 @@ def drawer_movements(session: CashSession) -> dict:
     # an offline sale received after the count is not part of what was expected: the shift report shows it apart
     late = LateCash.objects.filter(session=session).values("sale__invoice_id")
     return {"received": total(cash.filter(direction="in").exclude(invoice_id__in=late)), "refunded": -total(cash.filter(direction="out")),
-            "tips": -total(session.tip_payouts.filter(method="cash")), "suppliers": total(session.supplier_refunds) - total(session.supplier_payments),
+            "tips": -total(session.tip_payouts.filter(method="cash")), "commissions": total(session.commission_payouts), "suppliers": total(session.supplier_refunds) - total(session.supplier_payments),
             "expenses": -money(drawer_expenses(session)),
             "moved_in": total(session.transfers_in.filter(status__in=POSTED)) + total(session.movements.filter(kind="add")),
             "moved_out": -total(session.transfers_out.filter(status__in=POSTED)) - total(session.movements.filter(kind="drop"))}
@@ -245,9 +245,15 @@ def approve_variance(session: CashSession, user, membership) -> CashSession:
 def invoice_state(inv: Invoice) -> dict:
     agg = {d: inv.payments.filter(direction=d).aggregate(s=Sum("amount"))["s"] or ZERO for d in ("in", "out")}
     credited = inv.credit_notes.aggregate(s=Sum("total"))["s"] or ZERO
-    paid = money(agg["in"] - agg["out"])
-    return {"paid": paid, "credited": money(credited), "balance": money(inv.total + inv.tip - credited - paid),
-            "refundable": paid}
+    paid, lost = money(agg["in"] - agg["out"]), bad_debts.written_off(inv)
+    return {"paid": paid, "credited": money(credited), "balance": money(inv.total + inv.tip - credited - paid - lost),
+            "refundable": paid, "written_off": lost}
+
+
+def fully_paid(inv: Invoice) -> bool:
+    """Nothing is owed because it was paid, not because it was written off."""
+    state = invoice_state(inv)
+    return state["balance"] == 0 and state["written_off"] == 0
 
 
 def _knet_reference_required() -> bool:
@@ -534,20 +540,30 @@ def _coupon(code, customer, today, with_offers):
     """The coupon, locked so its uses cannot be passed by two tills together."""
     from apps.loyalty.models import Coupon
     coupon = Coupon.objects.select_for_update().filter(code__iexact=code, is_active=True).first()
-    if coupon is None or not (coupon.valid_from <= today <= coupon.valid_to) or (coupon.kind == Coupon.Kind.PROMO and not with_offers):
+    if coupon is None:
         raise DomainError(code="coupon_invalid")
+    if refused := coupon_refusal(coupon, customer, today, with_offers):
+        raise refused
+    return coupon
+
+
+def coupon_refusal(coupon, customer, today, with_offers) -> DomainError | None:
+    """Why this customer cannot use this coupon today; None when they can. The customer app asks the same question."""
+    from apps.loyalty.models import Coupon
+    if not (coupon.valid_from <= today <= coupon.valid_to) or (coupon.kind == Coupon.Kind.PROMO and not with_offers):
+        return DomainError(code="coupon_invalid")
     if coupon.max_uses is not None and coupon.used_count >= coupon.max_uses:
-        raise DomainError(code="coupon_used_up")
+        return DomainError(code="coupon_used_up")
     if (coupon.customer_id or coupon.per_customer) and customer is None:
-        raise DomainError(code="coupon_needs_customer")
+        return DomainError(code="coupon_needs_customer")
     if coupon.customer_id and coupon.customer_id not in customer.all_ids:
-        raise DomainError(code="coupon_other_customer")
+        return DomainError(code="coupon_other_customer")
     if coupon.per_customer:
         used = (Invoice.objects.filter(coupon=coupon, customer_id__in=customer.all_ids).annotate(back=Coalesce(Sum("credit_notes__total"), ZERO, output_field=DecimalField()))
                 .exclude(total__gt=0, back__gte=F("total")).count())
         if used >= coupon.per_customer:
-            raise DomainError(code="coupon_used_by_customer", details={"max": coupon.per_customer})
-    return coupon
+            return DomainError(code="coupon_used_by_customer", details={"max": coupon.per_customer})
+    return None
 
 
 def _apply_promotions(planned, data, customer, today, *, lock=False, offline=None) -> Benefits:
@@ -791,8 +807,8 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
     return inv
 
 
-def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None) -> list[Payment]:
-    """branch_id: where the money is taken, when it is not the invoice's own branch."""
+def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None, recover=False) -> list[Payment]:
+    """branch_id: where the money is taken, when it is not the invoice's own branch. recover: it may also pay what was written off."""
     from apps.loyalty.services import points as pts
     with transaction.atomic():
         inv = Invoice.objects.select_for_update().get(id=inv.id)
@@ -800,10 +816,11 @@ def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None) ->
         paying = money(sum((money(p.amount) for p in payments), ZERO))
         if paying <= 0:
             raise DomainError(code="payment_empty")
-        if paying > state["balance"]:
+        if paying > state["balance"] + (state["written_off"] if recover else ZERO):
             raise DomainError(code="overpayment", details={"balance": str(state["balance"])})
         created = _take_payments(inv, payments, user, branch_id or inv.branch_id)
-        if inv.customer_id and invoice_state(inv)["balance"] == 0:
+        bad_debts.recovered(inv, created, state["balance"], user=user)
+        if inv.customer_id and fully_paid(inv):
             pts.earn(inv.customer.current, inv)  # credit invoices earn points once fully paid
             from apps.loyalty.services import engine as rewards
             rewards.earn_for_invoice(inv, user=user)
@@ -870,6 +887,9 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
             if ln.kind == "giftcard":
                 gift_cards.give_back(ln, user)
         ledger.post_credit_note(cn, inv, cn_lines, user, came_back)
+        state = invoice_state(inv)
+        if state["balance"] < 0 and state["written_off"] > 0:      # the return first undoes what the customer never paid; only the rest is theirs
+            bad_debts.put_back(inv, min(-state["balance"], state["written_off"]), "returned", user=user, credit_note=cn)
         commissions.reverse(cn, cn_lines, user)
         credited = inv.credit_notes.aggregate(s=Sum("total"))["s"] or ZERO
         promotions.reverse_for_return(inv, cn, credited, offers)

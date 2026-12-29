@@ -1,6 +1,6 @@
 # نصوص وصور المتجر
 
-الاسم لازم يكون متاح عند آبل. لو «Qassa» محجوز، البديل مكتوب جنبه.
+الاسم لازم يكون متاح عند آبل. لو «KUW1» محجوز، البديل مكتوب جنبه.
 
 ## 1. تطبيق الحجز
 
@@ -8,13 +8,13 @@
 - الموقع: `https://kuw1.com`، والخصوصية: `https://kuw1.com/privacy`
 
 ### العربي
-**الاسم:** قصّة - حجز صالونات
+**الاسم:** KUW1 Booking - حجز صالونات
 **العنوان الفرعي (Apple):** احجز موعدك في ثوانٍ
 **الوصف القصير (Google):** احجز موعدك أو موعد طفلك في صالونك المفضل، واختر الفرع والموظف والوقت.
 **الكلمات المفتاحية (Apple):** صالون,حجز,موعد,حلاقة,أطفال,قص شعر,تسريحة,الكويت,حلاق,تجميل
 **الوصف:**
 ```
-قصّة يربطك بصالونك مباشرة. اكتب كود الصالون أو رابطه مرة واحدة، وابدأ الحجز.
+KUW1 Booking يربطك بصالونك مباشرة. اكتب كود الصالون أو رابطه مرة واحدة، وابدأ الحجز.
 
 • احجز الخدمة والفرع والموظف والوقت المناسب
 • أضف أطفالك واحجز لكل واحد باسمه
@@ -24,17 +24,17 @@
 • الدخول برقم جوالك ورمز على واتساب، بدون كلمة مرور
 • عربي وإنجليزي
 
-التطبيق للصالونات المشتركة في نظام قصّة. اطلب الكود من صالونك.
+التطبيق للصالونات المشتركة في نظام KUW1. اطلب الكود من صالونك.
 ```
 
 ### English
-**Name:** Qassa - Salon Booking
+**Name:** KUW1 Booking - Salons
 **Subtitle (Apple):** Book your salon visit
 **Short description (Google):** Book a visit for you or your child at your salon: branch, stylist and time.
 **Keywords (Apple):** salon,booking,appointment,haircut,barber,kids,kuwait,hair,beauty,stylist
 **Description:**
 ```
-Qassa connects you to your salon. Enter the salon's code or link once and start booking.
+KUW1 Booking connects you to your salon. Enter the salon's code or link once and start booking.
 
 • Choose the service, branch, stylist and time
 • Add your children and book for each by name
@@ -44,7 +44,7 @@ Qassa connects you to your salon. Enter the salon's code or link once and start 
 • Sign in with your mobile number and a WhatsApp code, no password
 • Arabic and English
 
-For salons that use the Qassa system. Ask your salon for its code.
+For salons that use the KUW1 system. Ask your salon for its code.
 ```
 
 ## 2. الكاشير
@@ -52,13 +52,13 @@ For salons that use the Qassa system. Ask your salon for its code.
 - الفئة: **Business** في المتجرين. تابلت وآيباد فقط.
 
 ### العربي
-**الاسم:** قصّة كاشير
+**الاسم:** KUW1 كاشير
 **العنوان الفرعي (Apple):** كاشير الصالونات
 **الوصف القصير (Google):** كاشير للصالونات على التابلت: مبيعات وورديات وفواتير وطباعة، حتى بدون إنترنت.
 **الكلمات المفتاحية (Apple):** كاشير,صالون,نقاط بيع,فواتير,وردية,طابعة,مبيعات,الكويت,حلاقة
 **الوصف:**
 ```
-كاشير قصّة لموظفي الصالونات المشتركة في نظام قصّة.
+كاشير KUW1 لموظفي الصالونات المشتركة في نظام KUW1.
 
 • بيع الخدمات والمنتجات بلمسات قليلة
 • فتح الوردية وإغلاقها مع تقرير للدرج
@@ -69,17 +69,17 @@ For salons that use the Qassa system. Ask your salon for its code.
 • صلاحيات لكل موظف ودخول سريع بالرمز
 • عربي وإنجليزي
 
-يحتاج إلى حساب من صالون مشترك في قصّة. لا يمكن إنشاء حساب من التطبيق.
+يحتاج إلى حساب من صالون مشترك في KUW1. لا يمكن إنشاء حساب من التطبيق.
 ```
 
 ### English
-**Name:** Qassa POS
+**Name:** KUW1 POS
 **Subtitle (Apple):** The till for salons
 **Short description (Google):** Salon till for tablets: sales, shifts, invoices and printing, even offline.
 **Keywords (Apple):** pos,till,salon,cashier,receipt,printer,sales,kuwait,barber,invoice
 **Description:**
 ```
-Qassa POS is for staff of salons that use the Qassa system.
+KUW1 POS is for staff of salons that use the KUW1 system.
 
 • Sell services and products in a few taps
 • Open and close shifts with a drawer report
@@ -90,7 +90,7 @@ Qassa POS is for staff of salons that use the Qassa system.
 • Permissions for each employee and quick PIN sign-in
 • Arabic and English
 
-Needs an account from a salon that uses Qassa. Accounts cannot be created in the app.
+Needs an account from a salon that uses KUW1. Accounts cannot be created in the app.
 ```
 
 ## 3. الصور

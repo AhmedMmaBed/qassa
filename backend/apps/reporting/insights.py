@@ -18,6 +18,8 @@ from apps.reporting import sales, stock
 from apps.reporting.core import BUY, COST, ZERO, Col, Ctx, among, change, name, percent
 
 URGENT, LOOK, INFO = "urgent", "look", "info"
+# what a finding is, said beside it on every screen: written down in the records, worked out from them, a guess about later, or something to do
+FACT, INDICATOR, PREDICTION, SUGGESTION = "fact", "indicator", "prediction", "suggestion"
 D = Decimal
 
 
@@ -38,19 +40,19 @@ class Insight:
     why_en: str
     fn: object
     perms: tuple[str, ...]
+    nature: str
     feature: str = ""
     report: str = ""          # the full list behind it
     level: str = LOOK
-
 
 
 INSIGHTS: dict[str, Insight] = {}
 LIMIT = 50
 
 
-def insight(code, ar, en, why, *, perms, feature="", report="", level=LOOK):
+def insight(code, ar, en, why, *, perms, nature, feature="", report="", level=LOOK):
     def add(fn):
-        INSIGHTS[code] = Insight(code, ar, en, *why, fn, perms if isinstance(perms, tuple) else (perms,), feature, report, level)
+        INSIGHTS[code] = Insight(code, ar, en, *why, fn, perms if isinstance(perms, tuple) else (perms,), nature, feature, report, level)
         return fn
     return add
 
@@ -140,7 +142,7 @@ def reorder(ctx: Ctx) -> list[dict]:
 @insight("reorder", "اطلب الآن", "Order now", (
     "محسوب من مبيعات آخر 8 أسابيع ومدة توريد المورد ومخزون أمان. الكمية تكفي مدة التوريد وأسبوعين، بعد خصم الموجود وما في الطريق.",
     "From the last 8 weeks' sales, the supplier's delivery time and a safety stock. The quantity covers the delivery time and two weeks, less what is on hand and on order."),
-    perms=VIEW, report="stock_low", level=URGENT)
+    perms=VIEW, nature=SUGGESTION, report="stock_low", level=URGENT)
 def reorder_now(ctx):
     rows = reorder(ctx)
     return Findings([NAME, SKU, Col("on_hand", "qty", "المتاح", "Available"), Col("coming", "qty", "في الطريق أو مطلوب", "Coming or requested"), Col("pace", "qty", "البيع في اليوم", "Sold per day"),
@@ -150,7 +152,7 @@ def reorder_now(ctx):
 
 @insight("slow", "بضاعة بطيئة أو راكدة", "Slow and dead stock", (
     "لم تُبع في آخر 90 يومًا، أو يكفي الموجود منها أكثر من 90 يومًا. الأعلى قيمة أولًا.", "Not sold in the last 90 days, or enough on hand for more than 90 days. Highest value first."),
-    perms=VIEW, report="stock_slow")
+    perms=VIEW, nature=INDICATOR, report="stock_slow")
 def slow(ctx):
     span = last(ctx, 90)
     all_ = stock.speed(span)
@@ -162,7 +164,7 @@ def slow(ctx):
 @insight("expiry", "بضاعة قد تنتهي قبل بيعها", "Goods that may expire unsold", (
     "الأقرب انتهاءً يُباع أولًا بمتوسط بيع آخر 8 أسابيع. الظاهر هنا هو ما سيتبقى يوم انتهائه: فكّر في عرض أو نقل لفرع آخر.",
     "Assuming the earliest to expire is sold first at the last 8 weeks' pace, this is what would be left on its last day. Consider an offer, or moving it to another branch."),
-    perms=VIEW, feature="expiry", report="expiry_near", level=URGENT)
+    perms=VIEW, nature=PREDICTION, feature="expiry", report="expiry_near", level=URGENT)
 def expiry(ctx):
     today, sold = business_date(), once(ctx, "pace", lambda: daily_sales(last(ctx, WINDOW)))
     pace = {p: max(sum(v, ZERO) / len(v), ZERO) for p, v in sold.items()}
@@ -184,7 +186,7 @@ def expiry(ctx):
 
 @insight("cost_up", "أسعار شراء زادت", "Purchase prices that went up", (
     "آخر استلام لنفس المنتج زاد 5% أو أكثر عن السابق خلال 60 يومًا. راجع سعر البيع أو المورد.", "The latest receipt of the product cost at least 5% more than the one before, in the last 60 days. Review the selling price or the supplier."),
-    perms=BUY, report="purchase_prices")
+    perms=BUY, nature=FACT, report="purchase_prices")
 def cost_up(ctx):
     from apps.reporting.buying import price_steps
     seen, rows = set(), []
@@ -266,19 +268,19 @@ def _till(ctx, key, amount, floor, extra):
 TILL = ("cash.variance.approve", COST)
 
 
-@insight("discounts", "خصومات أعلى من المعتاد", "Unusual discounts", TILL_WHY, perms=TILL, report="discounts")
+@insight("discounts", "خصومات أعلى من المعتاد", "Unusual discounts", TILL_WHY, perms=TILL, nature=INDICATOR, report="discounts")
 def odd_discounts(ctx):
     return _till(ctx, "discount", "by_hand", D(3), [Col("amount", "money", "خصم يدوي", "Discount by hand")])
 
 
-@insight("returns", "مرتجعات أعلى من المعتاد", "Unusual returns", TILL_WHY, perms=TILL, report="returns")
+@insight("returns", "مرتجعات أعلى من المعتاد", "Unusual returns", TILL_WHY, perms=TILL, nature=INDICATOR, report="returns")
 def odd_returns(ctx):
     return _till(ctx, "returns", "returned", D(3), [Col("times", "int", "عدد المرتجعات", "Returns"), Col("amount", "money", "قيمتها", "Their value")])
 
 
 @insight("drawer", "عجز متكرر في الصندوق", "Repeated drawer shortages", (
     "ثلاث ورديات بعجز أو أكثر لنفس الموظف في آخر 60 يومًا، من ورديات أغلقها أو فتحها.", "Three or more short shifts for the same person in the last 60 days, among shifts they opened."),
-    perms="cash.variance.approve")
+    perms="cash.variance.approve", nature=FACT)
 def drawer(ctx):
     span = last(ctx, 60)
     q = CashSession.objects.filter(ctx.branch(), status="closed", closed_at__gte=day_bounds(span.d_from)[0]).order_by().values("opened_by").annotate(
@@ -289,7 +291,7 @@ def drawer(ctx):
 
 
 @insight("missing", "منتجات تنقص باستمرار", "Products that keep going missing", (
-    "نقصت في جردين معتمدين أو أكثر خلال 6 أشهر.", "Short in two or more approved counts within six months."), perms=VIEW, feature="stocktaking", report="stock_discrepancies")
+    "نقصت في جردين معتمدين أو أكثر خلال 6 أشهر.", "Short in two or more approved counts within six months."), perms=VIEW, nature=FACT, feature="stocktaking", report="stock_discrepancies")
 def missing(ctx):
     since = day_bounds(business_date() - timedelta(days=182))[0]
     q = (StockCountLine.objects.filter(ctx.at("count__"), count__status="approved", count__closed_at__gte=since, adjusted__lt=0).order_by().values("product_id")
@@ -302,7 +304,7 @@ def missing(ctx):
 # ---------- where sales are going ----------
 @insight("trend", "اتجاه المبيعات", "Sales trend", (
     "آخر 4 أسابيع كاملة مقابل الأربعة التي قبلها، لكل قسم. تظهر الأقسام التي تغيرت 20% أو أكثر.", "The last four full weeks against the four before, by category. Categories that changed by 20% or more are shown."),
-    perms="pos.invoices.view", report="sales_by_category", level=INFO)
+    perms="pos.invoices.view", nature=INDICATOR, report="sales_by_category", level=INFO)
 def trend(ctx):
     from apps.inventory.models import ProductCategory
     now, then = sales.figures(last(ctx, 28), "category"), sales.figures(last(ctx, 28, skip=28), "category")
@@ -320,9 +322,87 @@ def trend(ctx):
     return Findings([sales.NAME("القسم", "Category"), Col("net", "money", "آخر 4 أسابيع", "Last 4 weeks"), Col("net_before", "money", "الأربعة قبلها", "4 weeks before"), sales.CHANGE], rows, INFO)
 
 
+def _two_months(ctx, dim, goods_only=False):
+    """The last four full weeks and the four before them, worked out once however many findings ask."""
+    return once(ctx, ("4w", dim, goods_only), lambda: tuple(sales.figures(last(ctx, 28, skip=skip), dim, goods_only) for skip in (0, 28)))
+
+
+NONE = dict.fromkeys((*sales.FIELDS, "profit"), ZERO) | {"margin": None}
+NOW, THEN = Col("net", "money", "آخر 4 أسابيع", "Last 4 weeks"), Col("net_before", "money", "الأربعة قبلها", "4 weeks before")
+
+
+@insight("branches", "مقارنة الفروع", "Branches side by side", (
+    "صافي مبيعات كل فرع في آخر 4 أسابيع كاملة مقابل الأربعة التي قبلها. الفروع تختلف في الموقع وساعات العمل، فقارن الفرع بنفسه أولًا.",
+    "Each branch's net sales in the last four full weeks against the four before. Branches differ in place and opening hours: compare each with itself first."),
+    perms="pos.invoices.view", nature=INDICATOR, report="sales_by_branch", level=INFO)
+def branches(ctx):
+    from apps.tenancy.models import Branch
+    now, then = _two_months(ctx, "branch")
+    names = {b.id: name(b.name_ar, b.name_en) for b in Branch.objects.filter(id__in={*now, *then} - {None})}
+    if len(names) < 2:
+        return Findings([], [], INFO)
+    whole = sum((r["net"] for r in now.values()), ZERO)
+    rows = []
+    for k, label in names.items():
+        a, b = now.get(k) or NONE, then.get(k) or NONE
+        rows.append({"name": label, "net": a["net"], "net_before": b["net"], "change": change(a["net"], b["net"]), "share": percent(a["net"], whole) if whole > 0 else None, "invoices": int(a["invoices"]), "margin": a["margin"]})
+    return Findings([sales.NAME("الفرع", "Branch"), NOW, THEN, sales.CHANGE, sales.SHARE, sales.INVOICES, sales.MARGIN], sorted(rows, key=lambda r: -r["net"]), INFO)
+
+
+@insight("products", "منتجات تغيّر بيعها", "Products selling more or less", (
+    "آخر 4 أسابيع كاملة مقابل الأربعة التي قبلها. يظهر ما تغير 30% أو أكثر ويمثل 1% من المبيعات على الأقل. نفاد المخزون أو عرض سابق قد يفسر التغير.",
+    "The last four full weeks against the four before. Shown when sales changed by 30% or more and are at least 1% of the whole. Running out of stock, or an earlier offer, may explain it."),
+    perms="pos.invoices.view", nature=INDICATOR, report="sales_by_product", level=INFO)
+def products(ctx):
+    now, then = _two_months(ctx, "product", True)
+    whole, rows = max(sum((r["net"] for r in x.values()), ZERO) for x in (now, then)), []
+    names = stock.product_names([k for k in {**now, **then} if k])
+    for k, label in names.items():
+        a, b = now.get(k) or NONE, then.get(k) or NONE
+        c = change(a["net"], b["net"])
+        if c is not None and abs(c) >= 30 and max(a["net"], b["net"]) * 100 >= whole:
+            rows.append(label | {"net": a["net"], "net_before": b["net"], "change": c, "qty": a["qty"]})
+    return Findings([NAME, SKU, NOW, THEN, sales.CHANGE, sales.QTY], sorted(rows, key=lambda r: -abs(r["net"] - r["net_before"])), INFO)
+
+
+@insight("margin", "منتجات ربحها قليل أو يقل", "Products earning little or less", (
+    "بيعت بأقل من تكلفتها في آخر 4 أسابيع كاملة، أو نزل هامشها 5 نقاط أو أكثر عن الأربعة التي قبلها. قد يكون السبب عرضًا مقصودًا أو تكلفة مسجلة خطأ.",
+    "Sold for less than they cost in the last four full weeks, or their margin fell by 5 points or more from the four before. It may be an offer you meant, or a cost entered wrongly."),
+    perms=COST, nature=INDICATOR, report="profit_by_product")
+def margin(ctx):
+    now, then = _two_months(ctx, "product", True)
+    rows, names = [], stock.product_names([k for k in now if k])
+    for k, label in names.items():
+        a, b = now[k], then.get(k) or NONE
+        if a["margin"] is None:          # everything came back: nothing was sold
+            continue
+        loss = a["profit"] < 0
+        fell = b["margin"] is not None and a["qty"] >= 5 and b["qty"] >= 5 and b["margin"] - a["margin"] >= 5
+        if loss or fell:
+            rows.append(label | {"state": ("بخسارة", "At a loss") if loss else ("هامشه نزل", "Margin fell"), "net": a["net"], "profit": a["profit"], "margin": a["margin"], "margin_before": b["margin"]})
+    rows.sort(key=lambda r: r["profit"])
+    return Findings([NAME, SKU, Col("state", "name", "الحالة", "State"), NOW, sales.PROFIT, sales.MARGIN, Col("margin_before", "percent", "الهامش قبلها", "Margin before", cost=True)], rows,
+                    URGENT if any(r["profit"] < 0 for r in rows) else LOOK)
+
+
+@insight("staff", "مبيعات الموظفين على الكاشير", "Sales by person at the till", (
+    "آخر 4 أسابيع كاملة، لمن أصدر 20 فاتورة على الأقل. الأرقام تتأثر بعدد الورديات ووقتها والفرع، فلا تكفي وحدها للحكم على أحد.",
+    "The last four full weeks, for people with at least 20 invoices. The figures depend on how many shifts, when and where: they are not enough to judge anyone by."),
+    perms=TILL, nature=INDICATOR, report="sales_by_cashier", level=INFO)
+def staff(ctx):
+    now, then = _two_months(ctx, "cashier")
+    rows, who = [], people([k for k, r in now.items() if k and r["invoices"] >= MIN_INVOICES])
+    if len(who) < 2:
+        return Findings([], [], INFO)
+    for k, label in who.items():
+        a, b = now[k], then.get(k) or NONE
+        rows.append({"cashier": label, "invoices": int(a["invoices"]), "net": a["net"], "average": a["net"] / a["invoices"], "net_before": b["net"], "change": change(a["net"], b["net"])})
+    return Findings([WHO, sales.INVOICES, NOW, Col("average", "money", "الصافي لكل فاتورة", "Net per invoice"), THEN, sales.CHANGE], sorted(rows, key=lambda r: -r["net"]), INFO)
+
+
 @insight("season", "موسم قادم", "Coming season", (
     "منتجات باعت في الشهر القادم من العام الماضي مرة ونصف متوسطها الشهري أو أكثر. تحتاج سنة كاملة من المبيعات.", "Products that sold at least one and a half times their monthly average in next month of last year. Needs a full year of sales."),
-    perms="pos.invoices.view", report="sales_monthly", level=INFO)
+    perms="pos.invoices.view", nature=PREDICTION, report="sales_monthly", level=INFO)
 def season(ctx):
     today = business_date()
     start = date(today.year - 1, today.month, 1)                                    # the twelve full months before this one
@@ -386,7 +466,7 @@ def pairs(ctx: Ctx, product_id: int | None = None, days: int = 180) -> list[dict
 @insight("together", "منتجات تُشترى معًا", "Bought together", (
     "من فواتير آخر 6 أشهر. «معًا» عدد الفواتير التي جمعتهما، و«مرات أكثر من الصدفة» قوة العلاقة. تفيد في ترتيب الرفوف والعروض واقتراح منتج للعميل.",
     "From the last six months' invoices. “Together” counts invoices with both; “times chance” is how strong the link is. Useful for shelves, offers and what to suggest to a customer."),
-    perms="pos.invoices.view", level=INFO)
+    perms="pos.invoices.view", nature=INDICATOR, level=INFO)
 def together(ctx):
     found = pairs(ctx)
     names = stock.product_names({x for r in found[:LIMIT] for x in (r["a"], r["b"])})

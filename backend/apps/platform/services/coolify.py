@@ -44,6 +44,12 @@ def wanted_hosts() -> list[str]:
     return hosts
 
 
+def _routed(host: str) -> bool:
+    """One label under the wildcard domain: the proxy sends it here already (labels of `web`, docker-compose.prod.yml)."""
+    base = settings.QASSA["COOLIFY_WILDCARD"]
+    return bool(base) and host.partition(".")[2] == base
+
+
 def sync() -> list[str]:
     """Add every missing host to the web service; redeploy only when something was added. Returns the added hosts."""
     uuid, svc = settings.QASSA["COOLIFY_APP_UUID"], settings.QASSA["COOLIFY_WEB_SERVICE"]
@@ -53,7 +59,7 @@ def sync() -> list[str]:
         domains = json.loads(domains or "{}")
     current = [d.strip() for d in (domains.get(svc, {}).get("domain") or "").split(",") if d.strip()]
     have = {d.split("://", 1)[-1].rstrip("/") for d in current}
-    added = [h for h in dict.fromkeys(wanted_hosts()) if h not in have]
+    added = [h for h in dict.fromkeys(wanted_hosts()) if h not in have and not _routed(h)]
     if not added:
         return []
     body = [{"name": name, "domain": v.get("domain") or ""} for name, v in domains.items() if name != svc]

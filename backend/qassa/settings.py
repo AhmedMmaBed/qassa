@@ -1,4 +1,5 @@
 """Django settings. Every secret and environment-specific value comes from the environment."""
+import json
 import os
 from pathlib import Path
 
@@ -27,7 +28,7 @@ ALLOWED_HOSTS = ["*"]
 TENANT_BASE_DOMAIN = env("QASSA_TENANT_BASE_DOMAIN", "localhost")  # company subdomains: <slug>.<base>
 # names a salon can never get as <slug>.<base>: our own, and any the base domain already uses for other services
 RESERVED_SUBDOMAINS = {"www", "api", "app", "admin", "dashboard", "mail", "smtp", "ftp", "static", "cdn", "cool", "status", "help",
-                       "support", "blog", "docs", "qassa"} | {s.strip().lower() for s in env("QASSA_RESERVED_SUBDOMAINS", "").split(",") if s.strip()}
+                       "support", "blog", "docs", "qassa", "test", "demo", "fleet", "queue", "postiz"} | {s.strip().lower() for s in env("QASSA_RESERVED_SUBDOMAINS", "").split(",") if s.strip()}
 CSRF_TRUSTED_ORIGINS = [o for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:5173").split(",") if o]
 
 INSTALLED_APPS = [
@@ -181,6 +182,7 @@ SPECTACULAR_SETTINGS = {
                             "StockTaskKindEnum": "apps.inventory.models.StockTask.Kind", "StockTaskStatusEnum": "apps.inventory.models.StockTask.Status",
                             "DeviceKindEnum": "apps.pos.models.HardwareDevice.Kind",
                             "WarehouseKindEnum": "apps.inventory.models.Warehouse.Kind",
+                            "StaffPayoutMethodEnum": [(m, m) for m in ("cash", "bank", "payroll")],
                             "SupplierRefundMethodEnum": [("transfer", "transfer"), ("cash", "cash")],
                             "SalePaymentInMethodEnum": [(m, m) for m in ("cash", "knet", "transfer", "custom", "store", "gift")],
                             "CustomerKindEnum": "apps.customers.models.Customer.Kind",
@@ -210,6 +212,10 @@ QASSA = {
     "PLATFORM_WA_INSTANCE": env("QASSA_PLATFORM_WA_INSTANCE", ""),
     "TRUSTED_DEVICE_DAYS": int(env("QASSA_TRUSTED_DEVICE_DAYS", "60")),
     "CUSTOMER_TOKEN_DAYS": 30,
+    # the oldest version of each app that may still be used, e.g. {"kuw1": "1.2.0"}; empty: all of them
+    "APP_MIN_VERSIONS": json.loads(env("QASSA_APP_MIN_VERSIONS", "") or "{}"),
+    # the Firebase service account (its JSON, in the server's secrets, never in the repository); empty: alerts only inside the app
+    "FCM_SERVICE_ACCOUNT": env("QASSA_FCM_SERVICE_ACCOUNT", ""),
 }
 
 LOGGING = {
@@ -251,6 +257,7 @@ QASSA["COOLIFY_API_URL"] = env("COOLIFY_API_URL", "")
 QASSA["COOLIFY_API_TOKEN"] = env("COOLIFY_API_TOKEN", "")
 QASSA["COOLIFY_APP_UUID"] = env("COOLIFY_APP_UUID", "")
 QASSA["COOLIFY_WEB_SERVICE"] = env("COOLIFY_WEB_SERVICE", "web")
+QASSA["COOLIFY_WILDCARD"] = env("COOLIFY_WILDCARD", "")   # names right under this domain are routed already
 # D-017 KlickPay. Production URL is not published by KlickPay yet: keep staging until they confirm in writing.
 QASSA["KLICKPAY_URLS"] = {"staging": env("KLICKPAY_STAGING_URL", "https://api.staging.klick-pay.com/v3"),
                           "production": env("KLICKPAY_PRODUCTION_URL", "")}

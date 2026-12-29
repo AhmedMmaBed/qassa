@@ -1,6 +1,8 @@
 // Sign in with the email or mobile number and the password; two-step code when the account asks for it.
 import 'package:flutter/material.dart';
+import 'package:kuw1_ui/kuw1_ui.dart';
 
+import '../api.dart';
 import '../l10n.dart';
 import '../state.dart';
 import '../numpad.dart';
@@ -26,7 +28,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await f();
     } catch (e) {
-      setState(() => error = errText(e));
+      setState(() => error = e is ApiError && e.code == 'server_unreachable' ? tr('addressDown').replaceFirst('{host}', '\u2066${widget.app.api.host}\u2069') : errText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -45,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800)))),
-                Image.asset('assets/logo.png', height: 72),
+                const Center(child: Mark(size: 72)),
                 const SizedBox(height: 8),
                 Text(mfa == null ? tr('login') : tr('mfaTitle'), textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),

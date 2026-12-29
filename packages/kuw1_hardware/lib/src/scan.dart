@@ -72,6 +72,7 @@ class ScanHub {
     await listenToEngine();
   }
 
+  static bool get inFront => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused && WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden;
   static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// The chosen maker's broadcast, or none.
@@ -87,7 +88,9 @@ class ScanHub {
     if (action.isEmpty || extra.isEmpty) return;
     try {
       await _calls.invokeMethod('listen', {'action': action, 'extra': extra});
-      _engine = _events.receiveBroadcastStream().listen((v) => emit(v as String?), onError: (_) {});
+      _engine = _events.receiveBroadcastStream().listen((v) {
+        if (inFront) emit(v as String?); // the maker's service tells every open app; only the one in front takes it
+      }, onError: (_) {});
     } catch (_) {/* an app built without the adapter: the other two ways still work */}
   }
 
