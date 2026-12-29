@@ -16,6 +16,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Saving someone who also works at another branch leaves that branch's hours and link as they were, unless the person saving works there too.
 - Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
 
+### Added — Meta Pixel on the public site
+- The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.
 ### Changed — inviting someone who already has an account
 - They join after accepting from the link themselves, with a new password, instead of being added at once. The Users page shows who has not accepted yet, and can send the link again or stop it. The same holds for the owner of a new company. People already added stay as they are.
 ### Changed — staff commissions
@@ -166,6 +168,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
+### Changed — browser headers
+- The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)

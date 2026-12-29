@@ -105,8 +105,22 @@ class NginxTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<div id="root">', body)
         self.assertEqual((h.get("x-robots-tag"), h.get("x-qassa-shell")), ("noindex", "1"))
+        self.assertEqual((h.get("x-frame-options"), h.get("x-content-type-options")), ("DENY", "nosniff"))
 
     # ---- public site ----
+    def test_the_pixel_is_not_loaded_for_someone_signed_in(self):
+        for path, status in (("/ar/pricing", 200), ("/en", 200), ("/no-such-page", 404), ("/blog", 200), ("/blog/en", 200), ("/blog/none", 404)):
+            with self.subTest(path):
+                code, _, out = self.get(path)
+                self.assertEqual((code, out.count("fbevents.js"), out.count("facebook.com/tr?")), (status, 1, 1))
+                code, _, signed_in = self.get(path, Cookie="sessionid=abc")
+                self.assertEqual(code, status)
+                for word in ("fbq", "facebook", "<!--#"):
+                    self.assertNotIn(word, signed_in)
+                self.assertIn("</html>", signed_in)
+        for cookie in ("", "sessionid=abc"):
+            self.assertNotIn("fbq", self.get("/login", Cookie=cookie)[2])
+
     def test_public_pages_are_complete_without_javascript(self):
         self.assertEqual(len(PAGES), 66)
         seen = {}
