@@ -81,7 +81,7 @@ class Figures extends StatelessWidget {
                   for (final (a, b) in rows)
                     Padding(
                         padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(children: [Expanded(child: Text(a)), const SizedBox(width: 12), Flexible(child: Ltr(b, style: const TextStyle(fontWeight: FontWeight.w700)))])),
+                        child: Row(children: [Expanded(child: Text(a)), const SizedBox(width: 12), Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: Ltr(b, style: const TextStyle(fontWeight: FontWeight.w700))))])),
                   if (note != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(note!, style: TextStyle(color: muted, fontSize: 12))),
                 ]))),
       ]);

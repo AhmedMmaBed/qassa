@@ -29,6 +29,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Working inside one branch, a person's schedule and time off open only for that branch's staff.
 - Saving someone who also works at another branch leaves that branch's hours and link as they were, unless the person saving works there too.
 - Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
+- Money in the app, on the dashboard's own addresses: expenses, cash and safe, KNET and other settlements, suppliers and paying their invoices, purchase orders, and the statements with the movements of an account. An entry that got no answer is sent again as it was and recorded once; nothing is kept for later without a connection. No accountant has compared the figures yet.
 
 ### Added — Meta Pixel on the public site
 - The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.

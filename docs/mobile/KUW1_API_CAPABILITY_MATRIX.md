@@ -16,9 +16,9 @@ Roles: **O** owner, **M** manager, **C** cashier, **A** accountant, **S** stock 
 | Staff, schedules, commissions, tips | O M | Yes | Yes | `pda` | Yes | Deployed | 2 |
 | Loyalty, stamp cards, coupons, gift cards | M C E | Yes | Yes | Points for customers; `pda` | Yes | Deployed | 2 |
 | Ratings from customers | O M E | Yes | Yes | `pda` | Yes | Deployed; needs WhatsApp | 2 |
-| Expenses, safe and petty cash, bank deposits | O A M | Yes | Yes | No | Yes | Deployed | 4 |
+| Expenses, safe and petty cash, bank deposits | O A M | Yes | Yes | `pda`, in review | Yes | Deployed | 4 |
 | Suppliers, purchase orders, bills, statements | O A S | Yes | Yes | Till and `pda`, in part | Yes | Deployed | 4 |
-| Income statement, balance sheet, trial balance, KNET settlement | O A | Yes | Yes | No | Yes | Deployed | 4, reading |
+| Income statement, balance sheet, trial balance, KNET settlement | O A | Yes | Yes | `pda`, in review | Yes | Deployed | 4, reading |
 | Journal entries, closing, chart of accounts, tax, XBRL | A | Yes | Yes | No | Yes | Deployed; XBRL is a draft | Web |
 | Products, prices, services, offers | O M | Yes | Yes | Lookup | Yes | Deployed | 4, simple edits |
 | Importing, printing design, users and roles, feature switches | O | Yes | Yes | No | Yes | Deployed | Web first |
@@ -52,3 +52,6 @@ Everything else in Phase 2 uses the addresses the dashboard uses. Nothing was re
 No address was added. `POST /pos/offline/sync` accepts one more field in a receipt, `attempt`: the key of the online request that got no answer. If that request made an invoice, the receipt joins it and no second one is posted. When the server cannot tell yet, the receipt stays a conflict (`attempt_unknown`) for a person. Receipts without the field work as before.
 
 The shop till uses what the web till uses: `/retail/scan`, `/retail/products`, `/pos/quote`, `/pos/checkout`, `/pos/held`, `/pos/voids`, `/pos/invoices/{id}/credit-notes`, `/pos/approvals`, `/pos/registers`, `/pos/offline/*`.
+
+## Phase 4
+No address was added or changed. `GET /workspaces` may offer five more screens: `treasury`, `expenses`, `buying`, `settlements`, `statements`. An app from before ignores them.
