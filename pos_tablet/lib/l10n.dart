@@ -195,6 +195,7 @@ const _t = <String, List<String>>{
   'inst_partial': ['مسدَّد جزئيًا', 'Part paid'],
   'inst_due': ['قادم', 'Upcoming'],
   'inst_late': ['متأخر', 'Late'],
+  'inst_written_off': ['معدوم', 'Written off'],
   'tabletNotRegistered': ['التابلت غير مسجَّل', 'Tablet not registered'],
   'tabletNotRegisteredHelp': ['يدخل المدير مرة واحدة بالبريد وكلمة المرور ليُسجَّل، فيعمل بعدها دخول الموظفين بالرمز والبيع دون إنترنت.',
       'A manager signs in once with email and password to register it; staff PIN sign-in and offline selling then work.'],

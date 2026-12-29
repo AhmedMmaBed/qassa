@@ -38,6 +38,10 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 | Tax paid or received | tax payable / bank | bank / tax payable | 7 |
 | Money of an own payment method reaches the bank | bank for the net, payment fees for the fee | clearing account of other methods | 7 |
 | Expired goods, count differences, goods lost in transit, warranty | their own account once the owner adds the activity's accounts; the accounts above until then | retail inventory | 7 |
+| Customer's debt written off | bad debts (other expenses until the company has that account) | receivables, on the invoice's branch | 8 |
+| Written-off debt paid later | first receivables / the account the write-off went to, dated today; then the ordinary payment | | 8 |
+| Goods returned on a written-off debt | the ordinary return, then receivables / the account the write-off went to, for what the customer never paid | | 8 |
+| Write-off made by mistake | its entry reversed, dated today; only while nothing came back on it | | 8 |
 
 ## How amounts are found
 * Money and discounts are split over lines so that the parts always add up to the whole and no part is below zero.
@@ -50,6 +54,8 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
   them. Sent back to the supplier, they give back the loss of the pieces that go (own cost less what they were written down to). The goods of a later receipt are not concerned.
 * **Return to the supplier:** the difference between the debit note and the average cost corrects the goods that shared that average, wherever they were moved since (other places, on the road,
   other branches of the same company). Only the share of what was sold or used goes to cost of sales.
+* **Bad debts** (`pos/services/bad_debts.py`): a write-off is a document on one invoice, never above what is still owed. It is an operating expense, outside cost of sales and gross profit. Revenue
+  and output tax are not reduced. It records a debt known to be lost; it is **not** an allowance for expected losses (IFRS 9), which is not built.
 * An expired gift card stays owed. Its last day can be moved later, never earlier.
 * Each place keeps the value of its goods to the fils beside the average cost, so the stock accounts equal the shelves exactly. The last piece takes what is left.
 * An own payment method's settlement and a tax return are cancelled on their own screen; their entries cannot be reversed from the journal.
@@ -77,3 +83,4 @@ Off for everyone: it needs the `tax` feature **and** a registration of the legal
 7. Count differences stay part of the cost of sales, also when they have an account of their own. Is that right?
 8. Are the tax entries, per-line rounding and the treatment of gift cards right for the country concerned? How should packages sold before registration be treated when used?
 9. When may the balance of an expired gift card be taken to income, if at all?
+10. Bad debts: is an operating expense right, should output tax on them ever be reduced, and is an allowance for expected losses needed?

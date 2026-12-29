@@ -26,7 +26,7 @@ def _of(qs, entity, bill=""):
 def _documents(entity):
     """(name, documents that must have an entry, source type, event)"""
     from apps.inventory.models import GoodsReceipt, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
-    from apps.pos.models import CashSession, CreditNote, Invoice, LateCash, Payment
+    from apps.pos.models import BadDebt, BadDebtBack, CashSession, CreditNote, Invoice, LateCash, Payment
     from apps.staff.models import CommissionEntry, TipPayout
     return [
         ("invoice", Invoice.objects.filter(legal_entity=entity, total__gt=0), "pos.invoice", "invoice.issued"),
@@ -34,6 +34,8 @@ def _documents(entity):
         ("credit_note", CreditNote.objects.filter(invoice__legal_entity=entity, total__gt=0), "pos.credit_note", "credit_note.issued"),
         ("payment", Payment.objects.filter(invoice__legal_entity=entity, direction="in"), "pos.payment", "payment.received"),
         ("refund", Payment.objects.filter(invoice__legal_entity=entity, direction="out"), "pos.payment", "refund.paid"),
+        ("bad_debt", BadDebt.objects.filter(invoice__legal_entity=entity), "pos.bad_debt", "debt.written_off"),
+        ("bad_debt_back", BadDebtBack.objects.filter(bad_debt__invoice__legal_entity=entity).exclude(kind="cancelled"), "pos.bad_debt_back", "debt.restored"),
         ("cash_variance", CashSession.objects.filter(branch__legal_entity=entity, variance_status="approved"), "pos.cash_session", "cash.variance"),
         ("cash_opening", CashSession.objects.filter(branch__legal_entity=entity, opening_status="approved", float_source="unexplained"),
          "pos.cash_session", "cash.opening_variance"),
@@ -55,11 +57,12 @@ def _documents(entity):
 def _control_accounts(entity, single_entity):
     """(role, what the documents say its balance is) — debit balances positive."""
     from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
-    from apps.pos.models import CreditNote, GiftCardEntry, Invoice, Payment, StoreCreditEntry
+    from apps.pos.models import BadDebt, BadDebtBack, CreditNote, GiftCardEntry, Invoice, Payment, StoreCreditEntry
     from apps.staff.models import CommissionEntry, TipPayout
     inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
     yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
-                           - _sum(pay.filter(direction="in")) + _sum(pay.filter(direction="out")))
+                           - _sum(pay.filter(direction="in")) + _sum(pay.filter(direction="out"))
+                           - _sum(BadDebt.objects.filter(invoice__legal_entity=entity)) + _sum(BadDebtBack.objects.filter(bad_debt__invoice__legal_entity=entity)))
     for kind, role in (("retail", "INVENTORY_RETAIL"), ("supply", "INVENTORY_SUPPLIES")):
         yield role, _sum(StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind), "value")
     back = SupplierReturn.objects.filter(receipt__branch__legal_entity=entity)

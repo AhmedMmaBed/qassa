@@ -179,7 +179,7 @@ export default function RetailPOS() {
   const store = useQuery({ queryKey: ['store-credit', customer?.id, branch?.id], enabled: !!customer && !!branch && has('store_credit') && can('customers.view'),
     queryFn: () => api<{ balance: string }>(`/customers/${customer!.id}/store-credit?branch_id=${branch!.id}`) })
   const credit = toFils(store.data?.balance ?? '0')
-  const account = useQuery({ queryKey: ['account', customer?.id], enabled: !!customer && has('credit_limits') && can('customers.view'), queryFn: () => api<{ owed: string; left: string | null }>(`/customers/${customer!.id}/account`) })
+  const account = useQuery({ queryKey: ['account', customer?.id], enabled: !!customer && has('credit_limits') && can('customers.view'), queryFn: () => api<{ owed: string; left: string | null; written_off?: string }>(`/customers/${customer!.id}/account`) })
 
   // ---- the customer's screen, the drawer and the receipt printer
   const hw = useHardware()
@@ -360,7 +360,7 @@ export default function RetailPOS() {
       <div className="card cart">
         <div className="row sb"><h2>{t('pos.invoice')}{lines.length > 0 && <span className="cap muted"> · {t('till.items', { n: lines.length })}</span>}</h2><button className="btn ghost sm danger" onClick={clear}>{t('pos.clear')}</button></div>
         <CustomerBox customer={customer} inputId="till-customer" onChange={(c) => { setCustomer(c); setPoints(''); setKey(crypto.randomUUID()); if (!c) setPays((x) => x.filter((p) => p.method !== 'store').length ? x.filter((p) => p.method !== 'store') : cashOnly()) }}>
-          <div className="cap muted">{[(wallet.data?.points ?? 0) > 0 && `⭐ ${wallet.data!.points} ${t('pos.pointsUnit')}`, credit > 0n && `${t('pos.m.store')} ${formatKWD(credit, lang)}`, account.data && toFils(account.data.owed) > 0n && `${t('crm.owes')} ${formatKWD(account.data.owed, lang)}`,
+          <div className="cap muted">{[(wallet.data?.points ?? 0) > 0 && `⭐ ${wallet.data!.points} ${t('pos.pointsUnit')}`, credit > 0n && `${t('pos.m.store')} ${formatKWD(credit, lang)}`, account.data && toFils(account.data.written_off ?? '0') > 0n && `${t('crm.writtenOff')} ${formatKWD(account.data.written_off!, lang)}`, account.data && toFils(account.data.owed) > 0n && `${t('crm.owes')} ${formatKWD(account.data.owed, lang)}`,
             account.data?.left != null && `${t('crm.left')} ${formatKWD(account.data.left, lang)}`].filter(Boolean).join(' · ')}</div></CustomerBox>
         {tiles && cart}
         {settings?.till_together && !locked && <Together branch={branch.id} last={lines.at(-1)?.product.id} inCart={lines.map((l) => l.product.id)} onPick={pick} />}

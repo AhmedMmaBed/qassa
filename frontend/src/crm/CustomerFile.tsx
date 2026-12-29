@@ -16,7 +16,7 @@ import { CustomerBox } from '../till/dialogs'
 
 type Lang = 'ar' | 'en'
 type Due = { id: number; number: string; date: string; total: string; due: string; due_on: string }
-type Account = { owed: string; limit: string | null; left: string | null; days: number; aging: Record<string, string>; invoices: Due[]; own_limit: string | null; own_days: number | null }
+type Account = { owed: string; limit: string | null; left: string | null; days: number; aging: Record<string, string>; invoices: Due[]; own_limit: string | null; own_days: number | null; written_off?: string }
 type Address = { id: number; label: string; details: string; phone: string; is_default: boolean }
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const BUCKETS = ['current', 'd30', 'd60', 'd90', 'older']
@@ -60,6 +60,7 @@ function AccountTab({ c }: { c: Customer }) {
     <div className="row"><button type="button" className="btn sm" onClick={() => setStatement(true)}><Icon name="file" />{t('crm.statement')}</button>
       {can('pos.sell') && branch && Number(a.owed) > 0 && <button type="button" className="btn sm primary" onClick={() => { paySave.reset(); setPay({ method: 'cash', amount: a.owed, reference: '', key: crypto.randomUUID() }) }}>{t('crm.pay')}</button>}
       {can('customers.credit') && <button type="button" className="btn sm" onClick={() => { termSave.reset(); setTerms({ credit_limit: a.own_limit ?? '', payment_days: a.own_days === null ? '' : String(a.own_days) }) }}>{t('crm.terms')}</button>}</div>
+    {Number(a.written_off ?? 0) > 0 && <div className="notice warn"><Icon name="alert" /><span>{t('crm.writtenOff')} <b className="money">{formatKWD(a.written_off!, lang)}</b></span></div>}
     {Number(a.owed) > 0 && <><Aging aging={a.aging} />
       <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('crm.date')}</th><th>{t('crm.dueOn')}</th><th className="n">{t('pos.total')}</th><th className="n">{t('crm.rest')}</th></tr></thead><tbody>
         {a.invoices.map((i) => <tr key={i.id}><td><bdi>{i.number}</bdi></td><td className="num">{i.date}</td><td className="num">{i.due_on} {i.due_on < today() && <span className="pill bad">{t('crm.late')}</span>}</td><td className="n money">{formatKWD(i.total, lang)}</td><td className="n money"><b>{formatKWD(i.due, lang)}</b></td></tr>)}</tbody></table></div></>}

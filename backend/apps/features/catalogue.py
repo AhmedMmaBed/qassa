@@ -42,6 +42,7 @@ FEATURES = [
     ("purchase_orders", "أوامر الشراء", "Purchase orders", "stock", ["purchasing"], ""),
     ("landed_cost", "تكاليف الاستيراد", "Landed cost", "stock", ["purchase_orders"], ""),
     ("customer_groups", "مجموعات العملاء", "Customer groups", "marketing", [], ""),
+    ("bad_debts", "إعدام الديون", "Bad debts", "finance", ["accounting"], ""),
     ("credit_limits", "حدود الائتمان", "Customer credit limits", "finance", ["customer_groups"], ""),
     ("promotions", "العروض المتقدمة", "Advanced promotions", "marketing", ["product_catalogue"], ""),
     ("gift_cards", "كروت الهدايا", "Gift cards", "marketing", [], ""),
