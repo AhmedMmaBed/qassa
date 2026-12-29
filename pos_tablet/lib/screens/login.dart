@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:kuw1_ui/kuw1_ui.dart';
 
+import '../api.dart';
 import '../l10n.dart';
 import '../state.dart';
 import '../numpad.dart';
@@ -27,7 +28,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await f();
     } catch (e) {
-      setState(() => error = errText(e));
+      setState(() => error = e is ApiError && e.code == 'server_unreachable' ? tr('addressDown').replaceFirst('{host}', '\u2066${widget.app.api.host}\u2069') : errText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }

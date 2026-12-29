@@ -8,11 +8,13 @@ import '../../l10n.dart';
 import '../../printer.dart';
 import '../../receipts.dart';
 import '../../retail/cart.dart';
+import '../../retail/gift.dart';
 import '../../retail/money.dart';
 import '../../retail/till.dart';
 import '../../state.dart';
 import '../../whatsapp.dart';
 import 'dialogs.dart';
+import 'gift.dart';
 import 'retail_pos.dart' show approve;
 
 String payName(AppState a, String m) => a.ownMethodName({'method': m}) ?? tr('m_$m');
@@ -45,6 +47,8 @@ Future<void> afterSale(BuildContext context, AppState a, J inv, BigInt change) a
         OutlinedButton.icon(onPressed: () => printInvoice(context, a, inv), icon: const Icon(Icons.print), label: Text(tr('print'))),
         FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('done'))),
       ]));
+  // the cards just sold: their numbers are handed over now, and cannot be read again later
+  if (context.mounted && asList(inv['lines']).any((l) => l['kind'] == 'giftcard')) await handOver(context, a, inv['id'] as int);
 }
 
 Future<void> printInvoice(BuildContext context, AppState a, J inv) async {
@@ -242,6 +246,7 @@ class _UnansweredState extends State<Unanswered> {
       Text(tr('unansweredHelp'), textAlign: TextAlign.center, style: TextStyle(color: tone.muted, height: 1.6)),
       const SizedBox(height: 12),
       for (final l in t.lines) _kv('${l.qty} × ${nm(l.product)}', ''),
+      for (final c in cardsIn((u['body'] as Map)['lines'])) _kv(cardWords(c['amount']), ''),
       _kv(tr('total'), show(u['total']), size: 18),
       _kv(when('${u['at']}'), ''),
       Err(error),

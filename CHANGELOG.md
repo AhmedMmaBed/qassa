@@ -12,6 +12,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The privacy and account deletion pages have a description, a canonical address, sharing tags, structured data and one main heading. Their text is the same.
 - Blog category pages have a full description and a short text of their own, and eleven long article titles were cut to 60 characters, so Google shows them whole. A test keeps it so.
 
+### Added — KUW1 POS 1.11.0 (not released)
+- Shops sell gift cards at the native till. The card's number is shown and printed once, after it is paid for.
+- Cash moves between the drawer and the safe from the shift screen. The server decides whether a manager has to agree. A move without an answer is sent again without being made twice.
+- Going on after a sale the device could not read is written down on the server.
+
 ### Added — insights in the KUW1 app
 - The findings a shop had on the dashboard are now a screen of the KUW1 app. Each says whether it is recorded, calculated, expected or a suggestion, and why it is shown.
 - New findings: branches beside each other, products selling more or less, products sold at a loss or with a falling margin, and sales by person at the till.

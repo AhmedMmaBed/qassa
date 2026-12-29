@@ -1,7 +1,7 @@
 name: qassa_pos
 description: "KUW1 POS for tablets: the till with direct receipt printing."
 publish_to: 'none'
-version: 1.10.0+26
+version: 1.11.0+27
 
 environment:
   sdk: ^3.13.7
@@ -23,6 +23,7 @@ dependencies:
   path_provider: ^2.1.7
   permission_handler: ^13.1.1
   print_bluetooth_thermal: ^1.2.5
+  qr: ^4.0.1
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 dev_dependencies:
