@@ -207,6 +207,52 @@ class CreditNoteLine(TenantScopedModel):
         constraints = [models.CheckConstraint(condition=Q(amount__gt=0) & Q(restock_qty__gte=0), name="cnline_positive")]
 
 
+class BadDebt(TenantScopedModel):
+    """What a customer will not pay of one invoice, written off as an expense. The sale stays as it was. Never edited: money that
+    comes in later, goods that come back and a cancellation are rows of BadDebtBack."""
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="bad_debts")
+    number = models.CharField(max_length=24)
+    amount = models.DecimalField(**MONEY)
+    reason = models.CharField(max_length=300)
+    business_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "id"], name="uniq_baddebt_tenant_id"),
+            models.UniqueConstraint(fields=["tenant", "number"], name="uniq_baddebt_number"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="baddebt_positive"),
+        ]
+
+
+class BadDebtBack(TenantScopedModel):
+    """Part of a write-off that is owed again, because it was paid, the goods came back, or the write-off was a mistake."""
+    class Kind(models.TextChoices):
+        RECOVERED = "recovered"
+        RETURNED = "returned"
+        CANCELLED = "cancelled"
+
+    bad_debt = models.ForeignKey(BadDebt, on_delete=models.PROTECT, related_name="backs")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    amount = models.DecimalField(**MONEY)
+    payment = models.ForeignKey("pos.Payment", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    credit_note = models.ForeignKey(CreditNote, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    reason = models.CharField(max_length=300, blank=True, default="")
+    business_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["bad_debt"], condition=Q(kind="cancelled"), name="uniq_baddebt_cancelled"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="baddebtback_positive"),
+            models.CheckConstraint(name="baddebtback_document", condition=(
+                Q(kind="recovered", payment__isnull=False, credit_note__isnull=True) | Q(kind="returned", payment__isnull=True, credit_note__isnull=False)
+                | (Q(kind="cancelled", payment__isnull=True, credit_note__isnull=True) & ~Q(reason="")))),
+        ]
+
+
 class PaymentMethod(TenantScopedModel):
     """A payment method the salon adds itself (e.g. Tabby, Deema, a delivery app). Money taken with it is owed by
     that provider until it settles: it goes to the 'other payment methods' clearing account."""

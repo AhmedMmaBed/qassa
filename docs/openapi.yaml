@@ -6946,6 +6946,40 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/pos/bad-debts/{id}/cancel:
+    post:
+      operationId: v1_pos_bad_debts_cancel_create
+      description: 'Open even when the feature is off now: a mistake can always be
+        put right.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadDebtCancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
   /api/v1/pos/checkout:
     post:
       operationId: v1_pos_checkout_create
@@ -7469,6 +7503,38 @@ paths:
       - cookieAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceOut'
+          description: ''
+  /api/v1/pos/invoices/{id}/bad-debts:
+    post:
+      operationId: v1_pos_invoices_bad_debts_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadDebtIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
           content:
             application/json:
               schema:
@@ -13714,6 +13780,68 @@ components:
       - branch_id
       - product_id
       - serials
+    BadDebtCancelIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
+    BadDebtIn:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - amount
+      - reason
+    BadDebtOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: string
+          maxLength: 24
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        left:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          maxLength: 300
+        business_date:
+          type: string
+          format: date
+        cancelled:
+          type: boolean
+          readOnly: true
+        can_cancel:
+          type: boolean
+          readOnly: true
+        by:
+          type: string
+          readOnly: true
+      required:
+      - amount
+      - business_date
+      - by
+      - can_cancel
+      - cancelled
+      - id
+      - left
+      - number
+      - reason
     BarcodeAddIn:
       type: object
       properties:
@@ -14571,6 +14699,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SalePaymentIn'
+        recover:
+          type: boolean
+          default: false
       required:
       - payments
     CommandEnum:
@@ -16267,6 +16398,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CreditNoteOut'
+        bad_debts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BadDebtOut'
         state:
           type: object
           additionalProperties: {}
@@ -16279,6 +16414,7 @@ components:
           format: date-time
           nullable: true
       required:
+      - bad_debts
       - beneficiary_name
       - branch
       - business_date

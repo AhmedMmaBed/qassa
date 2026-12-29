@@ -18,7 +18,7 @@ from apps.tenancy.api.public import PublicManifestView, PublicSalonView
 from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
-from apps.pos.api import cards, display, hardware
+from apps.pos.api import bad_debts, cards, display, hardware
 from apps.pos.api import retail as till
 from apps.pos.api import gift_cards as gift
 from apps.customers.api import crm
@@ -247,6 +247,8 @@ urlpatterns = [
     path(api + "pos/invoices/<int:pk>", pos.InvoiceDetailView.as_view()),
     path(api + "pos/invoices/<int:pk>/payments", pos.InvoicePaymentsView.as_view()),
     path(api + "pos/invoices/<int:pk>/credit-notes", pos.InvoiceCreditNotesView.as_view()),
+    path(api + "pos/invoices/<int:pk>/bad-debts", bad_debts.InvoiceBadDebtsView.as_view()),
+    path(api + "pos/bad-debts/<int:pk>/cancel", bad_debts.BadDebtCancelView.as_view()),
     path(api + "pos/invoices/<int:pk>/refunds", pos.InvoiceRefundsView.as_view()),
     path(api + "pos/invoices/<int:pk>/installments", pos.InvoiceInstallmentsView.as_view()),
     path(api + "pos/installments", pos.InstallmentsView.as_view()),

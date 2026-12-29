@@ -10,7 +10,7 @@ import { Icon, useToast } from './components/ui'
 import { formatKWD, fromFils } from './money'
 import { safeFils } from './pages/POS'
 
-export type PlanItem = { id: number; seq: number; due_date: string; amount: string; paid: string; left: string; status: 'paid' | 'partial' | 'due' | 'late' }
+export type PlanItem = { id: number; seq: number; due_date: string; amount: string; paid: string; left: string; status: 'paid' | 'partial' | 'due' | 'late' | 'written_off' }
 export type Plan = { id: number; invoice_id: number; invoice_number: string; customer_id: number; customer_name: string; customer_phone: string
   note: string; created_at: string; count: number; left: string; late: string
   next: { seq: number; due_date: string; left: string; status: string } | null; items: PlanItem[] }
@@ -32,7 +32,7 @@ export function preview(total: string, parts: number, first: string, every: stri
   }))
 }
 export const dateLabel = (d: string, lang: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(lang === 'ar' ? 'ar-KW' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const pillOf: Record<PlanItem['status'], string> = { paid: 'good', partial: 'warn', due: '', late: 'bad' }
+const pillOf: Record<PlanItem['status'], string> = { paid: 'good', partial: 'warn', due: '', late: 'bad', written_off: 'warn' }
 
 export function StatusPill({ s }: { s: PlanItem['status'] }) {
   const { t } = useTranslation()

@@ -268,7 +268,7 @@ def test_losses_move_to_their_own_accounts_only_after_the_template(shop):  # noq
     purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="x", user=owner, cause="expired")
     purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="x", user=owner, cause="count")
     assert balance("INVENTORY_LOSSES") == 1 and balance("COGS_PRODUCTS") == 1
-    assert len(chart.apply_template(e, "food", owner)) == 6 and chart.apply_template(e, "food", owner) == [] and len(chart.apply_template(e, "electronics", owner)) == 2
+    assert len(chart.apply_template(e, "food", owner)) == 7 and chart.apply_template(e, "food", owner) == [] and len(chart.apply_template(e, "electronics", owner)) == 2
     purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="x", user=owner, cause="expired")
     purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="x", user=owner, cause="count")
     purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="x", user=owner, cause="damaged", role="WARRANTY_COSTS")

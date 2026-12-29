@@ -9,7 +9,9 @@ LOSSES = [
     ("5106", "بضاعة مفقودة في النقل", "Goods lost in transit", "expense", "5", False, "TRANSIT_LOSSES"),
 ]
 WARRANTY = [("5107", "تكلفة الضمان", "Warranty replacements", "expense", "5", False, "WARRANTY_COSTS")]
-STORE = [("5310", "أكياس وتغليف", "Bags and packing", "expense", "5", False, None),
+DEBTS = [("5315", "ديون معدومة", "Bad debts", "expense", "5", False, "BAD_DEBTS")]
+STORE = [*DEBTS,
+         ("5310", "أكياس وتغليف", "Bags and packing", "expense", "5", False, None),
          ("5311", "نقل وتوصيل", "Transport and delivery", "expense", "5", False, None)]
 TAX = [
     ("1160", "ضريبة مدفوعة للموردين", "Input tax", "asset", "11", False, "TAX_INPUT"),
@@ -22,7 +24,6 @@ TEMPLATES = {
     "food": ("أغذية وبقالة", "Food and grocery", [*LOSSES, *STORE, ("5312", "تبريد وصيانة ثلاجات", "Refrigeration", "expense", "5", False, None)]),
     "fashion": ("ملابس وأحذية", "Fashion", [*LOSSES, *STORE, ("5313", "تعديلات وخياطة", "Alterations", "expense", "5", False, None)]),
     "electronics": ("إلكترونيات", "Electronics", [*LOSSES, *WARRANTY, *STORE, ("5314", "إصلاحات", "Repairs", "expense", "5", False, None)]),
-    "wholesale": ("جملة وتوزيع", "Wholesale", [*LOSSES, *STORE, ("5315", "ديون معدومة", "Bad debts", "expense", "5", False, None),
-                                               ("5316", "أسطول ووقود", "Vehicles and fuel", "expense", "5", False, None)]),
+    "wholesale": ("جملة وتوزيع", "Wholesale", [*LOSSES, *STORE, ("5316", "أسطول ووقود", "Vehicles and fuel", "expense", "5", False, None)]),
 }
-OPTIONAL_ROLES = [r for _, _, _, _, _, _, r in [*LOSSES, *WARRANTY, *TAX]]
+OPTIONAL_ROLES = [r for _, _, _, _, _, _, r in [*LOSSES, *WARRANTY, *DEBTS, *TAX]]

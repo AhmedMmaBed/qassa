@@ -4,6 +4,13 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — writing off debts (off until the platform grants it to a company)
+- What a customer will not pay of an invoice, all or part, can be written off with a reason. It leaves what the customer owes and becomes an expense dated that day; the sale, its cost, its tax and the stock do not change.
+- Money that comes in later is collected from the same invoice and taken off that expense, also after the year was closed. Goods that come back first undo the written-off part. A mistake is cancelled with a reason while nothing came back.
+- The customer's statement, the till, the ages of debts and the books check know about it, and a new report lists write-offs and what came back.
+- An instalment plan shows the written-off parts as written off, not as paid, and sends no reminder for them. A customer cannot delete their account while a debt of theirs is written off, as with an unpaid one.
+- New permission for owners, operations managers and finance managers. Cashiers do not have it.
+
 ### Added — KUW1, the management app (`pda/`, was "KUW1 Retail")
 - KUW1's look in light and dark, a new icon, and a short start that never makes anyone wait. The look is one package for the three apps (`packages/kuw1_ui`).
 - Workspaces: the server says which screens a person is offered, and the app changes between them without signing out. With an older server the app shows what it showed before.
