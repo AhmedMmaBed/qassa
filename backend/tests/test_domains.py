@@ -155,6 +155,13 @@ def test_coolify_sync_only_adds_names_to_this_app_and_redeploys(settings_hosts, 
     state["docker_compose_domains"]["web"]["domain"] = f"https://qassa.test,https://{ta.slug}.qassa.test"
     calls.clear()
     assert coolify.sync() == [] and len(calls) == 1                        # nothing new: no patch, no redeploy
+    state["docker_compose_domains"]["web"]["domain"] = "https://qassa.test"
+    settings_hosts.QASSA = {**settings_hosts.QASSA, "COOLIFY_WILDCARD": "qassa.test"}
+    calls.clear()
+    assert coolify.sync() == [] and len(calls) == 1                        # the wildcard route has it already
+    for host in (f"www.{ta.slug}.qassa.test", "salon.example", "notqassa.test"):
+        TenantDomain.objects.filter(tenant=ta).update(host=host)
+        assert coolify.sync() == [host]                                    # deeper names and own domains still go in
 
 
 def test_company_created_without_password_gives_the_owner_a_link(settings_hosts, company_a):

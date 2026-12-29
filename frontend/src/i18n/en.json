@@ -395,6 +395,7 @@
     "tendered_short": "Amount tendered is below the total",
     "points_zero": "Points must not be zero",
     "feedback_closed": "This visit cannot be rated",
+    "salon_read_only": "This company’s account is view-only for now. Please contact it directly.",
     "feedback_already_rated": "This rating was already sent. Thank you!",
     "feedback_not_found": "This link is not valid.",
     "import_bad_file": "The file must be Excel (xlsx) or CSV.",
@@ -4380,6 +4381,12 @@
       "urgent": "Important",
       "look": "Worth a look",
       "info": "For information"
+    },
+    "n": {
+      "fact": "Recorded",
+      "indicator": "Calculated",
+      "prediction": "Expected",
+      "suggestion": "Suggestion"
     },
     "report": "Full report",
     "request": "Make a purchase request",

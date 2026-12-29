@@ -29,4 +29,13 @@ void main() {
       if (out != null) File('$out/receipt-$dots.png').writeAsBytesSync(png!.buffer.asUint8List());
     }
   });
+
+  test('a gift card\'s square code is drawn in whole dots on both papers', () async {
+    for (final dots in [576, 384]) {
+      final img = await renderRows([PRow('qr', text: 'ABCD-EFGH-JKLM-WXYZ')], dots), d = (await img.toByteData())!;
+      var dark = 0, grey = 0;
+      for (var i = 0; i < d.lengthInBytes; i += 4) { final v = d.getUint8(i); if (v == 0) { dark++; } else if (v < 255) { grey++; } }
+      expect([dark > 3000, grey], [true, 0]);
+    }
+  });
 }

@@ -9,7 +9,7 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotAuthenticated
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import SAFE_METHODS, AllowAny
 from rest_framework.response import Response
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
 from rest_framework.views import APIView
@@ -41,11 +41,14 @@ class AppView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "public"
     customer_required = True
+    when_read_only = False        # may still write when the company itself may not: signing in, leaving, cancelling, withdrawing consent
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         tenant = resolve(request, request.headers.get("X-Salon", "").strip().lower() or None)
         request.tenant = tenant
+        if request.method not in SAFE_METHODS and not tenant.writable and not self.when_read_only:
+            raise DomainError(code="salon_read_only")
         set_context(tenant.id)
         request.customer = None
         auth = request.headers.get("Authorization", "")
@@ -78,6 +81,7 @@ class VerifyIn(PhoneIn):
 
 class OtpRequestView(AppView):
     customer_required = False
+    when_read_only = True
 
     @extend_schema(request=PhoneIn, responses={200: dict})
     def post(self, request):
@@ -89,6 +93,7 @@ class OtpRequestView(AppView):
 
 class OtpVerifyView(AppView):
     customer_required = False
+    when_read_only = True
 
     @extend_schema(request=VerifyIn, responses={200: dict})
     def post(self, request):
@@ -167,6 +172,8 @@ class MeView(AppView):
 
 class MeDeleteView(AppView):
     """The customer deletes their own account at this salon. For good; asked for by the app stores."""
+    when_read_only = True
+
     @extend_schema(request=None, responses={204: None})
     def post(self, request):
         erase(request.customer)
@@ -350,6 +357,8 @@ class MyBookingPayView(AppView):
 
 
 class MyBookingCancelView(AppView):
+    when_read_only = True          # the shop must not wait for someone who is not coming
+
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):
         a = Appointment.objects.filter(id=pk, customer=request.customer).first()

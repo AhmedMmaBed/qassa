@@ -251,6 +251,8 @@ def profile_payload(c) -> dict:
 
 class ProfileView(AppView):
     """The phone is not changed here: it is how they sign in, and a new one would need its own code."""
+    when_read_only = True
+
     @extend_schema(responses=dict)
     def get(self, request):
         return Response(profile_payload(request.customer))
@@ -259,6 +261,8 @@ class ProfileView(AppView):
     def post(self, request):
         s = ProfileIn(data=request.data)
         s.is_valid(raise_exception=True)
+        if not request.tenant.writable and any(k not in ("whatsapp_opt_in", "marketing_opt_in") or v for k, v in s.validated_data.items()):
+            raise DomainError(code="salon_read_only")        # only saying no to messages is still taken
         with transaction.atomic():
             c = Customer.objects.select_for_update().get(id=request.customer.id)
             changed = {k: v for k, v in s.validated_data.items() if getattr(c, k) != v}

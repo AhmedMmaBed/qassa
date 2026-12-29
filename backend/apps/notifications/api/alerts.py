@@ -21,7 +21,7 @@ class AlertsView(TenantAPIView):
         qs = alerts.for_reader(request.membership, usable).select_related("branch").order_by("-created_at", "-id")
         return Response({"count": qs.count(), "page": page, "unread": alerts.unread(request.membership, usable).count(), "results": [
             {"id": a.id, "kind": a.kind, "severity": a.severity, "object_id": a.object_id, "data": a.data, "created_at": a.created_at, "settled": a.settled_at is not None, "read": a.read,
-             "branch_name": a.branch.name_ar if a.branch else "", "branch_name_en": a.branch.name_en if a.branch else ""} for a in qs[(page - 1) * SIZE:page * SIZE]]})
+             "branch_id": a.branch_id, "branch_name": a.branch.name_ar if a.branch else "", "branch_name_en": a.branch.name_en if a.branch else ""} for a in qs[(page - 1) * SIZE:page * SIZE]]})
 
 
 class AlertsUnreadView(TenantAPIView):
