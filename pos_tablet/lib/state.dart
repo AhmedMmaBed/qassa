@@ -195,7 +195,16 @@ class AppState extends ChangeNotifier {
       await api.post('/auth/logout');
     } catch (_) {}
     await api.clear();
-    (await SharedPreferences.getInstance()).remove('me:${api.host}');
+    final p = await SharedPreferences.getInstance();
+    await p.remove('me:${api.host}');
+    for (final k in p.getKeys().where((k) => k.startsWith('till:${api.host}:')).toList()) {
+      // the goods wait for the next person at the counter; the customer's name, phone and the note do not
+      try {
+        await p.setString(k, jsonEncode({'lines': (jsonDecode(p.getString(k)!) as Map)['lines']}));
+      } catch (_) {
+        await p.remove(k);
+      }
+    }
     await snapshots.clear(); // customers and prices; receipts not sent yet stay
     api.register = null;
     register = null;

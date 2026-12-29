@@ -421,3 +421,32 @@ def test_another_branchs_request_is_not_joined(shop, device):
     p = product(owner, qty=5, branch=branch, price="2.000")
     Rec.objects.create(tenant=t, key="k-1", user=owner, method="POST", path=f"{API}pos/checkout", request_hash="x", state="done", status_code=201, response_body={"id": 999999})
     assert _again(shop, device, p, "k-1")["error"] == "attempt_unknown"
+
+
+def test_a_joined_receipt_that_says_something_else_is_reviewed(shop, device):
+    t, owner, branch = shop
+    a, b = product(owner, qty=5, branch=branch, price="2.000"), product(owner, qty=5, branch=branch, price="2.000")
+    assert _online(shop, a, "k-1").status_code == 201
+    r = _again(shop, device, b, "k-1")
+    assert (r["status"], r["flags"]) == ("review", ["first_goods_differ"])
+    body = {"branch_id": branch.id, "lines": [{"product_id": a.id, "qty": "1"}], "payments": [{"method": "knet", "amount": "2.000", "reference": "1234"}], "expected_total": "2.000"}
+    assert client_for(owner, t).post(f"{API}pos/checkout", body, format="json", HTTP_IDEMPOTENCY_KEY="k-2").status_code == 201
+    r = _again(shop, device, a, "k-2", seq=2)
+    assert (r["status"], r["flags"]) == ("review", ["first_payment_differs"])
+    with tenant_context(t.id):
+        assert Invoice.objects.count() == 2
+
+
+@pytest.mark.parametrize("key", ["k\x00", "k 1", "x" * 129, 5])
+def test_a_malformed_attempt_refuses_that_receipt_only(shop, device, key):
+    t, owner, branch = shop
+    p = product(owner, qty=5, branch=branch, price="2.000")
+    c = client_for(owner, t)
+
+    def signed(seq, **o):
+        x = {"uuid": str(uuid.uuid4()), "seq": seq, "created_at": timezone.now().isoformat(), "total": "2.000", "payments": [{"method": "cash", "amount": "2.000"}],
+             "lines": [{"product_id": p.id, "qty": "1", "unit_price": "2.000", "discount": "0"}], **o}
+        return {"payload": x, "signature": offline.sign(device.secret, x)}
+    r = c.post(f"{API}pos/offline/sync", {"device_id": device.id, "sales": [signed(1, attempt=key), signed(2)]}, format="json")
+    assert r.status_code == 200
+    assert r.json()["results"][0].get("rejected") == "offline_payload_invalid" and r.json()["results"][1]["status"] == "synced"

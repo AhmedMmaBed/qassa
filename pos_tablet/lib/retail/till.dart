@@ -30,7 +30,11 @@ typedef Approval = ({String token, String by, String total});
 String cut(String s) => s.length > 200 ? s.substring(0, 200) : s;
 
 /// The server may have sold it, and said nothing: the connection dropped, or something in between answered for it.
-bool noAnswer(Object e) => e is ApiError && (e.status == 0 || const {502, 503, 504}.contains(e.status) || e.code == 'server_unreachable' || e.code == 'idempotency_in_progress');
+bool noAnswer(Object e) => e is ApiError && (e.status == 0 || e.status == 408 || e.status >= 500 || e.code == 'server_unreachable' || e.code == 'idempotency_in_progress');
+
+/// The sale itself was looked at and refused, so nothing was sold under this key. A refusal at the door (signed out, no permission,
+/// too many requests) says nothing about a copy that was sent before, and neither does an answer about the key.
+bool refused(Object e) => e is ApiError && const {400, 409, 422}.contains(e.status) && !e.code.startsWith('idempotency_') && !noAnswer(e);
 
 class Till extends ChangeNotifier {
   Till(this.a) {
@@ -75,7 +79,10 @@ class Till extends ChangeNotifier {
 
   int? get branch => a.branch?['id'] as int?;
   bool get offline => a.offline;
-  bool get locked => unfinished != null || busy;
+  bool get locked => unfinished != null || busy || unread;
+
+  /// The device could not read whether a sale was left without an answer. Nothing is sold until it can, or someone has looked.
+  bool unread = false;
 
   // ---------- kept on the device ----------
   String get _cartKey => 'till:${api.host}:$branch';
@@ -105,9 +112,17 @@ class Till extends ChangeNotifier {
       }
     }
 
-    final attempt = read(await SecretStore.read(_attemptKey)), cart = attempt ?? read(p.getString(_cartKey));
+    String? kept;
+    var failed = false;
+    try {
+      kept = await SecretStore.readOrThrow(_attemptKey);
+    } catch (_) {
+      failed = true;
+    }
+    final attempt = read(kept), cart = attempt ?? read(p.getString(_cartKey));
     if (_gone || b != branch) return;
     unfinished = attempt;
+    unread = failed;
     if (cart != null) _fill(cart);
     await a.snapshots.load(b);
     if (_gone || b != branch) return;
@@ -121,6 +136,7 @@ class Till extends ChangeNotifier {
       ..addAll(asList(cart['lines']).map(CartLine.fromJson));
     customer = cart['customer'] == null ? null : asJ(cart['customer']);
     note = '${cart['note'] ?? ''}';
+    if (cart['key'] is String) key = cart['key'] as String; // the same sale, whatever happened to it before
   }
 
   J get saved => {
@@ -134,8 +150,15 @@ class Till extends ChangeNotifier {
     if (lines.isEmpty || exchange != null) {
       await p.remove(_cartKey);
     } else {
-      await p.setString(_cartKey, jsonEncode(saved));
+      await p.setString(_cartKey, jsonEncode({...saved, 'key': key}));
     }
+  }
+
+  /// Someone has looked in the invoices and wants to go on without the sale that could not be read.
+  Future<void> forgetUnread() async {
+    unread = false;
+    await _settled();
+    reset();
   }
 
   Future<void> _settled() async {
@@ -461,6 +484,7 @@ class Till extends ChangeNotifier {
   Future<J> sendAgain({Map<String, String> headers = const {}}) => _send(unfinished!, headers);
 
   Future<J> _send(J attempt, Map<String, String> headers) async {
+    final before = unfinished != null; // sent already, and nobody knows what became of it
     busy = true;
     _tell();
     try {
@@ -481,6 +505,7 @@ class Till extends ChangeNotifier {
         unfinished = attempt; // an answer that could not be read is not a refusal
         throw ApiError(0, 'no_answer');
       }
+      if (before && !refused(e)) rethrow; // it stays as it is
       await _settled(); // a clear no: nothing was sold, the cart is free again
       await _keep();
       rethrow;

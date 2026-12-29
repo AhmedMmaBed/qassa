@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -27,6 +28,7 @@ class Server {
   Map<String, dynamic> Function(J sale)? sync;
   int checkoutStatus = 201;
   J checkoutError = {};
+  int? gate; // refused before the sale is even looked at: signed out, too many requests
   List<http.Request> to(String path) => sent.where((r) => r.url.path == '/api/v1$path').toList();
 
   Future<http.Response> call(http.Request r) async {
@@ -42,6 +44,7 @@ class Server {
         final n = (jsonDecode(r.body)['lines'] as List).fold(zero, (BigInt x, l) => x + safe(l['qty']) * BigInt.from(500) ~/ k);
         return ok({'total': fromFils(n), 'subtotal': fromFils(n), 'discount_total': '0.000', 'lines': [], 'age_check': 0});
       case '/pos/checkout':
+        if (gate != null) return ok({'error': {'code': 'forbidden'}}, gate!);
         if (checkoutStatus >= 400) return ok({'error': checkoutError}, checkoutStatus);
         final inv = made.putIfAbsent(r.headers['Idempotency-Key']!, () => {'id': made.length + 1, 'number': 'INV-${made.length + 1}', 'total': jsonDecode(r.body)['expected_total'], 'lines': [], 'payments': []});
         if (!answers) throw const SocketException('cut');
@@ -54,6 +57,24 @@ class Server {
       default: return ok([]);
     }
   }
+}
+
+/// A device whose encrypted storage fails for a moment.
+class _Broken extends FlutterSecureStoragePlatform {
+  _Broken(this.real);
+  final FlutterSecureStoragePlatform real;
+  @override
+  Future<String?> read({required String key, required Map<String, String> options}) => throw Exception('keystore');
+  @override
+  Future<bool> containsKey({required String key, required Map<String, String> options}) => real.containsKey(key: key, options: options);
+  @override
+  Future<void> delete({required String key, required Map<String, String> options}) => real.delete(key: key, options: options);
+  @override
+  Future<void> deleteAll({required Map<String, String> options}) => real.deleteAll(options: options);
+  @override
+  Future<Map<String, String>> readAll({required Map<String, String> options}) => real.readAll(options: options);
+  @override
+  Future<void> write({required String key, required String value, required Map<String, String> options}) => real.write(key: key, value: value, options: options);
 }
 
 Future<(AppState, Till, Server)> start({Map<String, Object> prefs = const {}}) async {
@@ -119,6 +140,75 @@ void main() {
     final last = Till(a);
     await last.open();
     expect(last.unfinished, isNull);
+  });
+
+  for (final gate in [401, 403, 408, 429, 500, 503]) {
+    test('sold without an answer, then $gate to the same request: signing in again and paying makes no second invoice', () async {
+      final (a, t, sv) = await start();
+      await scan(t, '111');
+      await settle_();
+      sv.answers = false;
+      await expectLater(t.checkout(), code('no_answer'));
+      sv..answers = true..gate = gate;
+      await expectLater(t.sendAgain(), throwsA(isA<ApiError>()));
+      final again = Till(a);
+      await again.open();
+      expect([again.unfinished != null, again.canPay], [true, false]);
+      sv.gate = null;
+      expect((await again.sendAgain())['number'], 'INV-1');
+      expect(sv.made, hasLength(1));
+    });
+  }
+
+  test('a cart that was refused keeps its request\'s key when the app is opened again', () async {
+    final (a, t, sv) = await start();
+    await scan(t, '111');
+    await settle_();
+    sv..checkoutStatus = 422..checkoutError = {'code': 'stock_insufficient'};
+    await expectLater(t.checkout(), code('stock_insufficient'));
+    final again = Till(a);
+    await again.open();
+    expect(again.key, t.key);
+    await scan(again, '111');
+    expect(again.key, isNot(t.key), reason: 'other goods are another sale');
+  });
+
+  test('a kept sale that cannot be read is not thrown away, and the cashier is told', () async {
+    final (a, t, sv) = await start();
+    await scan(t, '111');
+    await settle_();
+    sv.answers = false;
+    await expectLater(t.checkout(), code('no_answer'));
+    final good = FlutterSecureStoragePlatform.instance;
+    FlutterSecureStoragePlatform.instance = _Broken(good);
+    final again = Till(a);
+    await again.open();
+    expect([again.unread, again.canPay, again.locked], [true, false, true]);
+    FlutterSecureStoragePlatform.instance = good;
+    await again.open();
+    expect([again.unread, again.unfinished?['key']], [false, t.unfinished!['key']]);
+  });
+
+  test('signing out takes the customer out of the cart on the counter, and leaves an unanswered sale', () async {
+    final (a, t, sv) = await start();
+    await scan(t, '111');
+    t.setCustomer({'id': 5, 'full_name': 'نورة', 'phone': '96550000000'});
+    t.note = 'for Noura';
+    t.changed();
+    await settle_();
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString('till:shop.test:1'), contains('96550000000'));
+    await a.logout();
+    final cart = p.getString('till:shop.test:1')!;
+    expect([cart.contains('96550000000'), cart.contains('Noura'), jsonDecode(cart)['lines'].length], [false, false, 1]);
+    a.branch = {'id': 1};
+    sv.answers = false;
+    final again = Till(a);
+    await again.open();
+    await settle_();
+    await expectLater(again.checkout(), code('no_answer'));
+    await a.logout();
+    expect(await const FlutterSecureStorage().read(key: 'attempt:shop.test:1'), isNotNull);
   });
 
   test('no answer, then kept here: the receipt carries the key of the first request', () async {

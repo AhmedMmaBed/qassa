@@ -357,6 +357,8 @@ const _t = <String, List<String>>{
   'cardFor_close': ['قفل الوردية يحتاج موافقة المسؤول.', 'Closing the shift needs a manager.'],
   'orPin': ['أو بالرقم السري', 'or by PIN'],
   'unansweredTitle': ['لم يصل رد على آخر فاتورة', 'The last sale got no answer'],
+  'unreadSale': ['تعذّر على الجهاز قراءة ما إذا بقيت فاتورة بلا رد. حاول مرة أخرى، أو راجع آخر الفواتير قبل بيع البضاعة نفسها مرة ثانية.', 'This device could not read whether a sale was left without an answer. Try again, or look at the last invoices before selling the same goods a second time.'],
+  'unreadChecked': ['راجعت الفواتير، متابعة', 'I checked the invoices, go on'],
   'unansweredHelp': ['ربما سُجّلت الفاتورة وربما لا. أعد إرسالها: لن تُسجّل مرتين. لا تبدأ فاتورة جديدة لنفس البضاعة.', 'It may or may not have been recorded. Send it again: it will not be recorded twice. Do not start a new sale for the same goods.'],
   'sendAgain': ['إعادة الإرسال', 'Send again'],
   'keepHere': ['حفظها على هذا الجهاز', 'Keep it on this device'],

@@ -30,6 +30,9 @@ class SecretStore {
     }
   }
 
+  /// For what must not be lost: an entry that cannot be read now throws, and stays where it is.
+  static Future<String?> readOrThrow(String key) => _s.read(key: key);
+
   static Future<void> write(String key, String value) => _s.write(key: key, value: value);
 
   static Future<void> delete(String key) async {

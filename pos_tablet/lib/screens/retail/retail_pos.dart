@@ -151,6 +151,12 @@ class _RetailPosState extends State<RetailPos> {
           onCode: scan,
           child: LayoutBuilder(builder: (context, size) {
             if (t.unfinished != null) return Unanswered(till: t);
+            if (t.unread) {
+              return Notice(text: tr('unreadSale'), action: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+                FilledButton(onPressed: t.open, child: Text(tr('retry'))),
+                OutlinedButton(onPressed: t.forgetUnread, child: Text(tr('unreadChecked'))),
+              ]));
+            }
             final wide = size.maxWidth >= 820;
             final left = _Goods(till: t, text: box.text, onPick: pick, wide: wide);
             final cart = _Cart(till: t, onLine: editLine, onQty: setQty, onRemove: remove, onClear: clear, onPay: pay, goShift: widget.goShift);

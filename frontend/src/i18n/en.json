@@ -2145,6 +2145,9 @@
       "cash_over_limit": "Cash sale above the limit, made without internet",
       "drawer_closed_before_sync": "The drawer closed before this receipt arrived — it may explain a drawer difference",
       "training_sale": "Sold during training, not recorded. If it was real, enter it again.",
+      "first_goods_differ": "The goods on the receipt differ from the sale recorded before the connection dropped: check the stock",
+      "first_payment_differs": "The payment on the receipt differs from the sale recorded before the connection dropped: check the drawer",
+      "first_customer_differs": "The customer on the receipt differs from the sale recorded before the connection dropped",
       "first_total_differs": "The sale had gone through before the connection dropped and was recorded once, but its total ({{v}}) differs from the provisional receipt",
       "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got"
     },

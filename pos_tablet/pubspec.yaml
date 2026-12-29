@@ -26,6 +26,7 @@ dependencies:
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 dev_dependencies:
+  flutter_secure_storage_platform_interface: ^2.1.1   # already here with the plugin; a test stands in for a failing device
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

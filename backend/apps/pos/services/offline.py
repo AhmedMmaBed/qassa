@@ -18,8 +18,10 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import secrets
 import uuid as uuidlib
+from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -214,8 +216,6 @@ def _first_attempt(device: PosDevice, payload: dict, *, checked=False):
     key = payload.get("attempt")
     if not key:
         return None
-    if not isinstance(key, str) or len(key) > 128:
-        raise DomainError(code="offline_payload_invalid")
     rec, new = Rec.objects.get_or_create(tenant_id=device.tenant_id, key=key, defaults={
         "method": "POST", "path": "offline", "request_hash": "offline", "state": Rec.State.DONE, "status_code": 409, "response_body": {}})
     if new or rec.path == "offline":
@@ -235,7 +235,23 @@ def _first_attempt(device: PosDevice, payload: dict, *, checked=False):
 
 
 def _joined(inv, payload) -> list[str]:
-    return [] if inv.total == money(payload["total"]) else [f"first_total_differs:{inv.total}"]
+    """How the receipt differs from the invoice it is joined to. Nothing is posted for the difference, so a manager looks at it."""
+    from apps.inventory.models import ProductUnit
+    factors = dict(ProductUnit.objects.filter(id__in=[x["unit_id"] for x in payload["lines"] if x.get("unit_id")]).values_list("id", "factor"))
+    sold, said, paid, claimed = Counter(), Counter(), Counter(), Counter()
+    for x in inv.lines.all():
+        sold[(x.service_id, x.product_id, x.package_plan_id, x.redeemed_package_id, x.unit_factor if x.product_id else 1)] += x.qty
+    for x in payload["lines"]:
+        factor = factors.get(x["unit_id"], 0) if x.get("unit_id") else 1
+        said[(x.get("service_id"), x.get("product_id"), x.get("package_plan_id"), x.get("redeem_package_id"), factor)] += Decimal(str(x.get("qty", 1)))
+    for x in inv.payments.filter(direction="in"):
+        paid[(x.method, x.custom_method_id)] += x.amount
+    for x in payload["payments"]:
+        claimed[(x["method"], x.get("method_id"))] += money(x["amount"])
+    same_total = inv.total == money(payload["total"])
+    flags = [] if same_total else [f"first_total_differs:{inv.total}"]
+    return flags + [f for f, same in (("first_goods_differ", sold == said), ("first_payment_differs", paid == claimed if same_total else set(paid) == set(claimed)),
+                                      ("first_customer_differs", inv.customer_id == payload.get("customer_id"))) if not same]
 
 
 def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
@@ -251,6 +267,8 @@ def receive(device: PosDevice, item: dict, *, user, membership) -> OfflineSale:
     now = timezone.now()
     if at > now + timedelta(minutes=5) or at < now - MAX_AGE:
         raise DomainError(code="offline_time_invalid")
+    if payload.get("attempt") and not (isinstance(payload["attempt"], str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", payload["attempt"])):
+        raise DomainError(code="offline_payload_invalid")      # refused before anything of it is stored
     ref = f"OFF-{device.id}-{seq}"
     # One transaction, device row locked: concurrent syncs of the same receipt wait, then find it posted.
     # If anything below fails, the invoice is rolled back with it — never an invoice without its receipt row.

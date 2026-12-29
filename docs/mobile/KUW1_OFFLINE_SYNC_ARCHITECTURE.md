@@ -21,6 +21,9 @@ Signing a device out, or refusing an old version, does not touch what waits on i
 - **An answer that refuses** (a price changed, stock ran out) frees the cart; nothing was sold.
 - **Refused receipts** stay whole on the device with the reason and can be sent again. The sync screen has no way to delete one.
 - **The connection** is asked for every 30 seconds. Growing pauses are not used: one small question is sent, and receipts only when it is answered.
+- **An unanswered sale is freed only by an answer about that sale:** being signed out, a lost permission, too many requests or a server error leave it waiting. If the device cannot read it, the till says so and sells nothing until it can, or until someone has checked the invoices. A cart keeps its request's key when the app is opened again.
+- **A receipt joined to the first request's invoice is compared with it** (total, goods, payment, customer); any difference goes to a manager for review.
+- **Signing out** removes the customer and the note from the cart on the counter; the goods, the waiting receipts and an unanswered sale stay.
 - **Not encrypted by the app:** the waiting receipts and the saved goods and customers rely on the device's own encryption. The signing secret, the session and an unanswered sale are in the system's encrypted storage.
 - Needs internet: returns, exchanges, gift cards, store credit, on account, serial numbers, changing a price. The rules are in the [offline document](../retail/OFFLINE_ARCHITECTURE.md).
 
