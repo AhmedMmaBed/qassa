@@ -394,6 +394,7 @@
     "offline_payload_invalid": "بيانات الإيصال ناقصة",
     "tendered_short": "المبلغ المدفوع أقل من الإجمالي",
     "points_zero": "يجب أن يكون عدد النقاط أكبر أو أقل من صفر",
+    "feedback_closed": "التقييم غير متاح لهذه الزيارة",
     "feedback_already_rated": "أُرسل هذا التقييم من قبل. شكرًا!",
     "feedback_not_found": "هذا الرابط لا يعمل.",
     "import_bad_file": "يجب أن يكون الملف Excel (xlsx) أو CSV.",

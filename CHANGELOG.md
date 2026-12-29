@@ -9,6 +9,14 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The privacy and account deletion pages have a description, a canonical address, sharing tags, structured data and one main heading. Their text is the same.
 - Blog category pages have a full description and a short text of their own, and eleven long article titles were cut to 60 characters, so Google shows them whole. A test keeps it so.
 
+### Added — the customers' app beyond booking (`mobile/`)
+- A wallet: loyalty and stamp cards, joining a programme, points and their history, gift cards, coupons, offers, store credit and what is still owed. Gift card codes are never sent to the app.
+- Past visits with what was bought, and one rating per visit when the company asks for ratings.
+- Notices inside the app, and the customer's own details and consent to messages.
+- Shops without bookings get an app without booking screens.
+- KUW1's own app has KUW1's look in light and dark. Apps in a company's name, and the web version, keep the company's colours, name and icon.
+- Six new addresses under `/api/v1/app/`; nothing in the database changes. The server is updated before the app.
+
 ### Added — the till for shops in the KUW1 POS app (`pos_tablet/` 1.10.0)
 - A shop that signs in gets a native till for phones and tablets: scanning, search, variants, units, serials, discounts, customer, held carts, split payment, returns and exchanges, with the server's prices. Salons keep their till, in KUW1's look.
 - It sells without internet by the web till's rules. A sale whose answer never came is settled first and is never posted twice; `POST /pos/offline/sync` accepts `attempt` for that.

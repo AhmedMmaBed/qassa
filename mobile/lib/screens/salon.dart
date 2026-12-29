@@ -47,10 +47,10 @@ class _SalonScreenState extends State<SalonScreen> {
     return Scaffold(
       body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: ListView(
         shrinkWrap: true, padding: const EdgeInsets.all(24), children: [
-          const Center(child: LogoMark(biz: 'kids', size: 72)),
+          const Center(child: CompanyMark(biz: 'kids', size: 72)),
           const SizedBox(height: 12),
           Text(t('salon_title'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-          Text(t('salon_body'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Tokens.muted)),
+          Text(t('salon_body'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Look.of(context).muted)),
           const SizedBox(height: 22),
           TextField(key: const Key('salon'), controller: code, textDirection: TextDirection.ltr, autocorrect: false,
               keyboardType: TextInputType.url, onSubmitted: (_) => go(), decoration: InputDecoration(labelText: t('salon_code'))),
