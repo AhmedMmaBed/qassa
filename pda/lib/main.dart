@@ -8,6 +8,7 @@ import 'core/app.dart';
 import 'core/l10n.dart';
 import 'package:kuw1_hardware/kuw1_hardware.dart';
 import 'manage/approvals.dart';
+import 'manage/insights.dart';
 import 'manage/bookings.dart';
 import 'manage/customers.dart';
 import 'manage/day.dart';
@@ -324,6 +325,7 @@ class _HomeState extends State<Home> {
                 'day' => [('manage', Icons.insights, DayScreen(app: a, approvals: () => setState(() => tab = 'approvals')))],
                 'approvals' => [('approvals', Icons.rule, ApprovalsScreen(app: a))],
                 'shifts' => [('shiftsTab', Icons.point_of_sale, ShiftsScreen(app: a))],
+                'insights' => [('insights', Icons.lightbulb_outline, InsightsScreen(app: a))],
                 'reports' => [('reports', Icons.bar_chart, ReportsScreen(app: a))],
                 'invoices' => [('invoices', Icons.receipt_long_outlined, InvoicesScreen(app: a))],
                 'appointments' => [('appointments', Icons.event_outlined, AppointmentsScreen(app: a))],
