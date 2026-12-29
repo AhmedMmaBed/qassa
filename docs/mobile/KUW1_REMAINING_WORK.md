@@ -16,16 +16,15 @@
 Unlocking with fingerprint or face; the app's part of push; the sync centre; notifications for upcoming appointments, failed devices and failed sending.
 
 ## Phase 3, not built
-- **On the web till only:** selling new gift cards, quotations, weighing scales on a cable, the customer's screen, "bought together", keyboard shortcuts.
+- **On the web till only:** quotations, weighing scales on a cable, the customer's screen, "bought together", keyboard shortcuts.
 - **Removing an item without internet** is not recorded; with "the card for removing" switched on it needs internet.
 - **Dark mode in the till.** The salon screens still have fixed light colours.
 - **Phones in the store.** The store build still leaves phones out (`docs/POS_ANDROID_RELEASE.md`). The phone layout exists now; opening it is decided after a test on a real phone.
-- **Putting cash in or out of the drawer** during a shift: the server has no address for the till, so it stays on the dashboard.
 - **The web till** can still repeat a sale when the answer is lost and the page is closed. The server is ready for it (`attempt`).
 - Restaurant, wholesale and self-checkout: no approved need and no server behind them.
 
 ## Follow-ups of phases 3 and 4
-- "I checked the invoices, go on" in the till should also be recorded on the server.
+- A cash move waiting for a manager is taken back in the KUW1 app or on the dashboard, not at the till.
 - A money form that got no answer is remembered only while it is open. It should survive closing the app, as in the till.
 
 ## Later phases

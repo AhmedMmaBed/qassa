@@ -8,6 +8,7 @@ import '../receipts.dart';
 import '../state.dart';
 import '../numpad.dart';
 import '../retail/money.dart' show safe, zero;
+import 'cash_move.dart';
 import 'retail/dialogs.dart' show withBoss;
 
 const notes = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250'];
@@ -30,7 +31,7 @@ class ShiftScreen extends StatefulWidget {
 
 class _ShiftScreenState extends State<ShiftScreen> {
   AppState get a => widget.app;
-  List<J> history = [];
+  List<J> history = [], moves = [];
   bool busy = false;
 
   @override
@@ -48,6 +49,29 @@ class _ShiftScreenState extends State<ShiftScreen> {
     } catch (e) {
       _toast(errText(e));
     }
+    await _loadMoves();
+  }
+
+  /// The cash moves of this drawer since the shift was opened.
+  Future<void> _loadMoves() async {
+    final s = a.shift, b = a.branch;
+    var rows = <J>[];
+    if (s != null && b?['legal_entity'] != null && a.can('cash.session.open')) {
+      try {
+        final since = DateTime.parse('${s['opened_at']}'), all = asList((await a.api.get('/accounting/treasury?legal_entity_id=${b!['legal_entity']}'))['transfers']);
+        bool here(J x, String side) => x['${side}_kind'] == 'drawer' && x['${side}_branch'] == b['id'] && x['${side}_register'] == s['register'];
+        rows = all.where((x) => x['status'] != 'cancelled' && (here(x, 'from') || here(x, 'to')) && !DateTime.parse('${x['created_at']}').isBefore(since)).toList();
+      } catch (_) {/* the shift works without the list */}
+    }
+    if (mounted) setState(() => moves = rows);
+  }
+
+  Future<void> _move() async {
+    final r = await moveCash(context, a);
+    if (r == null) return;
+    _toast(tr(r['status'] == 'pending' ? 'moveAsked' : 'moveDone'));
+    await a.refreshShift();
+    await _loadMoves();
   }
 
   void _toast(String t) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t))); }
@@ -183,9 +207,12 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     if (may && !narrow) button,
                   ]),
                   if (may && narrow) Padding(padding: const EdgeInsets.only(top: 14), child: button),
+                  if (may && s != null && a.branch?['legal_entity'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(
+                      onPressed: busy || a.offline || a.training ? null : _move, icon: const Icon(Icons.swap_horiz), label: Text(tr('moveCash')))),
                 ])));
               }),
               const SizedBox(height: 12),
+              for (final m in moves) MoveRow(m),
               for (final h in history.where((h) => h['status'] == 'closed').take(30))
                 Card(child: ListTile(
                   title: Text('${'${h['register_name'] ?? ''}'.isEmpty ? '' : '${h['register_name']} · '}${when(h['opened_at'] as String?)} → ${when(h['closed_at'] as String?)}'),

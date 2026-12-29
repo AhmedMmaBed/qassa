@@ -12,6 +12,7 @@ import 'package:qassa_pos/retail/snapshot.dart';
 import 'package:qassa_pos/retail/till.dart';
 import 'package:qassa_pos/screens/retail/back.dart';
 import 'package:qassa_pos/screens/retail/retail_pos.dart';
+import 'package:qassa_pos/screens/shift.dart';
 import 'package:qassa_pos/screens/sync.dart';
 import 'package:qassa_pos/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -136,6 +137,61 @@ void main() {
     expect(find.textContaining('OFF-'), findsOneWidget);
     expect(find.byIcon(Icons.delete), findsNothing);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  for (final e in sizes.entries) {
+    testWidgets('sells a gift card and hands its number over on a ${e.key}', (t) async {
+      lang.value = 'ar';
+      final (a, till, sv) = await show(t, e.value);
+      a..features = {...a.features, 'gift_cards'}..notify();
+      till.touch();
+      await t.pump();
+      await t.tap(find.byTooltip(tr('sellCard')));
+      await wait(t);
+      await t.tap(find.widgetWithText(ChoiceChip, '10.000 د.ك'));
+      await t.pump();
+      await t.tap(find.text(tr('cardAdd')));
+      await wait(t);
+      expect(till.total, BigInt.from(10000));
+      await t.tap(find.text(tr('toPay')));
+      await wait(t);
+      await t.ensureVisible(find.text(tr('sellNow')));
+      await t.tap(find.text(tr('sellNow')));
+      await wait(t);
+      await t.tap(find.text(tr('done')));
+      await wait(t);
+      expect(find.text('ABCD-EFGH-JKLM-WXYZ'), findsOneWidget);
+      expect(sv.made, hasLength(1));
+      await t.tap(find.text(tr('done')));
+      await wait(t);
+      expect(till.empty, isTrue);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('cash goes to the safe from the shift screen on a small phone', (t) async {
+    lang.value = 'en';
+    final (a, _, sv) = await show(t, const Size(360, 640), page: (a, _) {
+      a..membership = {...a.membership!, 'permissions': ['pos.sell', 'cash.session.open']}..branch = {'id': 1, 'legal_entity': 3}
+        ..shift = {'id': 1, 'status': 'open', 'opened_at': '2026-12-29T08:00:00Z', 'opening_float': '5.000', 'expected_now': '40.000'};
+      return ShiftScreen(app: a);
+    });
+    expect(a.branch!['legal_entity'], 3);
+    // the made-up server knows no shifts: the one above is put back after the screen has asked
+    a..shift = {'id': 1, 'status': 'open', 'opened_at': '2026-12-29T08:00:00Z', 'opening_float': '5.000', 'expected_now': '40.000'}..notify();
+    await t.pump();
+    await t.tap(find.text(tr('moveCash')));
+    await wait(t);
+    await t.tap(find.text(tr('amount')));
+    await wait(t);
+    for (final k in ['2', '0']) { await t.ensureVisible(find.widgetWithText(FilledButton, k)); await t.tap(find.widgetWithText(FilledButton, k)); await t.pump(); }
+    await t.ensureVisible(find.text(tr('done')));
+    await t.tap(find.text(tr('done')));
+    await wait(t);
+    await t.tap(find.widgetWithText(FilledButton, tr('moveCash')));
+    await wait(t);
+    expect([sv.moves.length, sv.moves.values.single['amount']], [1, '20.000']);
     await t.pumpWidget(const SizedBox());
   });
 }

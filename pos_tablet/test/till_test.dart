@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:qassa_pos/api.dart';
+import 'package:qassa_pos/retail/cash_move.dart';
+import 'package:qassa_pos/retail/gift.dart';
 import 'package:qassa_pos/retail/money.dart';
 import 'package:qassa_pos/retail/snapshot.dart';
 import 'package:qassa_pos/retail/till.dart';
@@ -28,6 +30,8 @@ class Server {
   Map<String, dynamic> Function(J sale)? sync;
   int checkoutStatus = 201;
   J checkoutError = {};
+  final moves = <String, J>{};
+  String gateCode = 'forbidden';
   int? gate; // refused before the sale is even looked at: signed out, too many requests
   List<http.Request> to(String path) => sent.where((r) => r.url.path == '/api/v1$path').toList();
 
@@ -41,14 +45,20 @@ class Server {
       case '/retail/scan': return r.url.queryParameters['code'] == '111' ? ok({'product': milk, 'unit_id': null, 'qty': null, 'label_price': null, 'serial': null}) : ok({'error': {'code': 'barcode_unknown'}}, 422);
       case '/retail/products': return ok({'results': [], 'count': 0});
       case '/pos/quote':
-        final n = (jsonDecode(r.body)['lines'] as List).fold(zero, (BigInt x, l) => x + safe(l['qty']) * BigInt.from(500) ~/ k);
+        final n = (jsonDecode(r.body)['lines'] as List).fold(zero, (BigInt x, l) => x + (l['gift_card'] != null ? safe(l['gift_card']['amount']) : safe(l['qty']) * BigInt.from(500) ~/ k));
         return ok({'total': fromFils(n), 'subtotal': fromFils(n), 'discount_total': '0.000', 'lines': [], 'age_check': 0});
       case '/pos/checkout':
         if (gate != null) return ok({'error': {'code': 'forbidden'}}, gate!);
         if (checkoutStatus >= 400) return ok({'error': checkoutError}, checkoutStatus);
-        final inv = made.putIfAbsent(r.headers['Idempotency-Key']!, () => {'id': made.length + 1, 'number': 'INV-${made.length + 1}', 'total': jsonDecode(r.body)['expected_total'], 'lines': [], 'payments': []});
+        final inv = made.putIfAbsent(r.headers['Idempotency-Key']!, () => {'id': made.length + 1, 'number': 'INV-${made.length + 1}', 'total': jsonDecode(r.body)['expected_total'], 'lines': [for (final l in (jsonDecode(r.body)['lines'] as List? ?? [])) if (l['gift_card'] != null) {'kind': 'giftcard', 'name_ar': 'بطاقة هدية', 'name_en': 'Gift card', 'qty': 1, 'line_total': l['gift_card']['amount']}], 'payments': []});
         if (!answers) throw const SocketException('cut');
         return ok(inv, 201);
+      case '/pos/invoices/1/gift-cards': return ok([{'id': 1, 'last4': 'WXYZ', 'code': 'ABCD-EFGH-JKLM-WXYZ', 'balance': '10.000', 'expires_on': null, 'recipient': '', 'message': ''}]);
+      case '/accounting/transfers':
+        if (gate != null) return ok({'error': {'code': gateCode}}, gate!);
+        final t = moves.putIfAbsent(r.headers['Idempotency-Key']!, () => {'id': moves.length + 1, 'status': 'pending', ...jsonDecode(r.body)});
+        if (!answers) throw const SocketException('cut');
+        return ok(t, 201);
       case '/pos/offline/sync':
         final sales = (jsonDecode(r.body)['sales'] as List).map((x) => asJ(x['payload'])).toList();
         synced.addAll(sales);
@@ -313,5 +323,77 @@ void main() {
     await again.hold('x');
     expect(jsonDecode(sv.to('/pos/held').single.body)['cart']['lines'][0]['product']['id'], 1);
     expect(again.lines, isEmpty);
+  });
+
+  test('a gift card is sold beside goods, never paid with a gift card or on account, and never without internet', () async {
+    final (a, t, sv) = await start();
+    a.features = {...a.features, 'gift_cards'};
+    a.membership = {...a.membership!, 'permissions': ['pos.sell', 'pos.credit_sale']};
+    await scan(t, '111');
+    t.payBy('gift');
+    t.addCard(NewCard(amount: '10.000', name: 'نورة'));
+    await settle_();
+    expect([t.total, t.methods.contains('gift'), t.methods.contains('credit'), t.pays.single.method, t.canPay], [BigInt.from(10500), false, false, 'cash', true]);
+    final kept = jsonDecode((await SharedPreferences.getInstance()).getString('till:shop.test:1')!);
+    expect([kept.containsKey('key'), jsonEncode(kept).contains('10.000')], [false, false], reason: 'the card is not kept, and without it this is another sale');
+    a..offline = true..notify();
+    expect(t.blocker, 'gift_card_offline');
+    a..offline = false..notify();
+    await settle_();
+    await t.checkout();
+    expect(jsonDecode(sv.to('/pos/checkout').single.body)['lines'].last, {'gift_card': {'amount': '10.000', 'code': '', 'expires_on': null, 'recipient': 'نورة', 'message': ''}});
+    expect(t.empty, isTrue);
+  });
+
+  test('a gift card sold without an answer is sold once, and is not kept here', () async {
+    final (a, t, sv) = await start();
+    t.addCard(NewCard(amount: '10.000'));
+    await settle_();
+    sv.answers = false;
+    await expectLater(t.checkout(), code('no_answer'));
+    final again = Till(a);
+    await again.open();
+    expect([again.unfinished != null, again.canKeepHere], [true, false]);
+    sv.answers = true;
+    expect(asList((await again.sendAgain())['lines']).single['kind'], 'giftcard');
+    expect(sv.made, hasLength(1));
+  });
+
+  test('going on after a sale that could not be read is written down on the server first', () async {
+    final (_, t, sv) = await start();
+    t.unread = true;
+    sv.up = false;
+    await expectLater(t.forgetUnread(), throwsA(isA<ApiError>()));
+    expect(t.unread, isTrue);
+    sv.up = true;
+    await t.forgetUnread();
+    expect([t.unread, jsonDecode(sv.to('/pos/voids').single.body)['kind']], [false, 'cart']);
+  });
+
+  test('cash moved without an answer is moved once, even after the app was closed', () async {
+    final (a, _, sv) = await start();
+    a.branch = {'id': 1, 'legal_entity': 3};
+    a.shift = {'id': 1, 'status': 'open', 'register': 7};
+    final m = CashMoves(a), q = m.request(out: true, amount: '20.000', note: ' x ');
+    expect(q['body'], {'legal_entity_id': 3, 'from_kind': 'drawer', 'from_branch_id': 1, 'from_register': 7, 'to_kind': 'safe', 'to_branch_id': 1, 'amount': '20.000', 'note': 'x'});
+    sv.answers = false;
+    await expectLater(m.send(q), code('no_answer'));
+    final left = await CashMoves(a).waiting();
+    expect(left!['key'], q['key']);
+    sv..answers = true..gate = 403;
+    await expectLater(m.send(left), code('forbidden'));
+    expect(await m.waiting(), isNotNull, reason: 'a refusal at the door says nothing about the first one');
+    sv.gate = null;
+    expect((await m.send(left))['status'], 'pending');
+    expect([sv.moves.length, await m.waiting()], [1, null]);
+  });
+
+  test('a move that is refused is not left waiting', () async {
+    final (a, _, sv) = await start();
+    a.branch = {'id': 1, 'legal_entity': 3};
+    final m = CashMoves(a);
+    sv..gate = 422..gateCode = 'drawer_not_enough';
+    await expectLater(m.send(m.request(out: false, amount: '1.000', note: '')), code('drawer_not_enough'));
+    expect(await m.waiting(), isNull);
   });
 }
