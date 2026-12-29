@@ -456,7 +456,7 @@ cd mobile && flutter analyze && flutter test
 | `QASSA_WHATSAPP_URL` و`QASSA_WHATSAPP_TOKEN` | البوابة ومفتاحها العام | `<secret>` |
 | `QASSA_PLATFORM_WA_INSTANCE` | رقم المنصة (أكواد الموظفين والدعوات) | `<instance>` |
 | `QASSA_SMTP_HOST`، `_PORT`، `_USER`، `_PASSWORD`، `QASSA_MAIL_FROM` | البريد (غير مضبوط حالياً) | |
-| `COOLIFY_API_URL`، `COOLIFY_API_TOKEN`، `COOLIFY_APP_UUID`، `COOLIFY_WEB_SERVICE` | مزامنة النطاقات (D-016) | |
+| `COOLIFY_API_URL`، `COOLIFY_API_TOKEN`، `COOLIFY_APP_UUID`، `COOLIFY_WEB_SERVICE`، `COOLIFY_WILDCARD` | مزامنة النطاقات (D-016) | |
 | `TRUSTED_PROXY_COUNT` | عدد البروكسيات قبل Django (2 في الإنتاج) | `2` |
 | `THROTTLE_LOGIN`، `THROTTLE_PUBLIC`، `THROTTLE_LEAD` | حدود الطلبات | `10/min` |
 | `QASSA_TRUSTED_DEVICE_DAYS` | مدة تذكّر الجهاز | |

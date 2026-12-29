@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Fixed — a new company's address works at once
+- Every address right under `kuw1.com` reaches KUW1 without adding it to the server and without a redeploy. A company's own domain still needs both.
+
 ### Changed — public site: new screenshots and search details
 - The shop screens on the site, in five articles and in the cash drawer films show the app's new blue look. Salon screens stay as they are.
 - The privacy and account deletion pages have a description, a canonical address, sharing tags, structured data and one main heading. Their text is the same.
