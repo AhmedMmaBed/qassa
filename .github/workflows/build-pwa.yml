@@ -3,7 +3,7 @@
 name: Build PWA
 on:
   workflow_dispatch: {}
-  push: { branches: [main], paths: ["mobile/**", ".github/workflows/build-pwa.yml"] }
+  push: { branches: [main], paths: ["mobile/**", "packages/kuw1_ui/**", ".github/workflows/build-pwa.yml"] }
 jobs:
   pwa:
     runs-on: ubuntu-latest

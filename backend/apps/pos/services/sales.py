@@ -540,20 +540,30 @@ def _coupon(code, customer, today, with_offers):
     """The coupon, locked so its uses cannot be passed by two tills together."""
     from apps.loyalty.models import Coupon
     coupon = Coupon.objects.select_for_update().filter(code__iexact=code, is_active=True).first()
-    if coupon is None or not (coupon.valid_from <= today <= coupon.valid_to) or (coupon.kind == Coupon.Kind.PROMO and not with_offers):
+    if coupon is None:
         raise DomainError(code="coupon_invalid")
+    if refused := coupon_refusal(coupon, customer, today, with_offers):
+        raise refused
+    return coupon
+
+
+def coupon_refusal(coupon, customer, today, with_offers) -> DomainError | None:
+    """Why this customer cannot use this coupon today; None when they can. The customer app asks the same question."""
+    from apps.loyalty.models import Coupon
+    if not (coupon.valid_from <= today <= coupon.valid_to) or (coupon.kind == Coupon.Kind.PROMO and not with_offers):
+        return DomainError(code="coupon_invalid")
     if coupon.max_uses is not None and coupon.used_count >= coupon.max_uses:
-        raise DomainError(code="coupon_used_up")
+        return DomainError(code="coupon_used_up")
     if (coupon.customer_id or coupon.per_customer) and customer is None:
-        raise DomainError(code="coupon_needs_customer")
+        return DomainError(code="coupon_needs_customer")
     if coupon.customer_id and coupon.customer_id not in customer.all_ids:
-        raise DomainError(code="coupon_other_customer")
+        return DomainError(code="coupon_other_customer")
     if coupon.per_customer:
         used = (Invoice.objects.filter(coupon=coupon, customer_id__in=customer.all_ids).annotate(back=Coalesce(Sum("credit_notes__total"), ZERO, output_field=DecimalField()))
                 .exclude(total__gt=0, back__gte=F("total")).count())
         if used >= coupon.per_customer:
-            raise DomainError(code="coupon_used_by_customer", details={"max": coupon.per_customer})
-    return coupon
+            return DomainError(code="coupon_used_by_customer", details={"max": coupon.per_customer})
+    return None
 
 
 def _apply_promotions(planned, data, customer, today, *, lock=False, offline=None) -> Benefits:

@@ -40,6 +40,7 @@ from apps.notifications.api.views import (InvoiceWhatsAppView, MessagingSettings
                                           WhatsAppView)
 from apps.pos.api import views as pos
 from apps.customers.api import app as capp
+from apps.customers.api import app_more as cmore
 from apps.platform.api import console as con
 from apps.platform.api import books
 from apps.pos.api import manage
@@ -462,6 +463,12 @@ urlpatterns = [
     path(api + "app/register", capp.RegisterView.as_view()),
     path(api + "app/me", capp.MeView.as_view()),
     path(api + "app/me/delete", capp.MeDeleteView.as_view()),
+    path(api + "app/me/profile", cmore.ProfileView.as_view()),
+    path(api + "app/wallet", cmore.WalletView.as_view()),
+    path(api + "app/programs/<int:pk>/join", cmore.JoinProgramView.as_view()),
+    path(api + "app/visits", cmore.VisitsView.as_view()),
+    path(api + "app/visits/<int:pk>/rate", cmore.RateVisitView.as_view()),
+    path(api + "app/notices", cmore.NoticesView.as_view()),
     path(api + "app/me/beneficiaries", capp.MyBeneficiariesView.as_view()),
     path(api + "app/catalog", capp.CatalogView.as_view()),
     path(api + "app/slots", capp.SlotsView.as_view()),

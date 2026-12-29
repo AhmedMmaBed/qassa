@@ -68,6 +68,16 @@ def _matches(rows, it: Item) -> bool:
     return matches(rows, it.product, it.cats)
 
 
+def room(p, customer) -> Decimal | None:
+    """None: no budget. Otherwise what the budget still has; 0 also when its uses are finished."""
+    uses = p.uses.all()
+    if p.max_uses is not None and (uses.aggregate(s=Sum("uses"))["s"] or 0) >= p.max_uses:
+        return ZERO
+    if p.max_uses_per_customer is not None and (uses.filter(customer_id__in=customer.all_ids).aggregate(s=Sum("uses"))["s"] or 0) >= p.max_uses_per_customer:
+        return ZERO
+    return None if p.budget is None else money(p.budget - (uses.aggregate(s=Sum("discount"))["s"] or ZERO))
+
+
 class Offers:
     """The offers open to this customer, here and now."""
 
@@ -93,10 +103,10 @@ class Offers:
         if lock and limited:    # two tills cannot both take the last use: one row lock per limited offer, always in id order
             list(Promotion.objects.select_for_update().filter(id__in=limited).order_by("id").values_list("id", flat=True))
         for p in found:
-            room = self._room(p) if p.limited else None
-            if room is not None and room <= 0:
+            left = room(p, self.customer) if p.limited else None
+            if left is not None and left <= 0:
                 continue
-            self.left[p.id] = room
+            self.left[p.id] = left
             self.rows[p.id] = {r: [x for x in p.items.all() if x.role == r] for r in ("in", "get", "out")}
             self.offers.append(p)
 
@@ -113,15 +123,6 @@ class Offers:
                 return False
         return ((p.valid_from is None or p.valid_from <= day) and (p.valid_to is None or day <= p.valid_to)
                 and (not p.weekdays or day.weekday() in p.weekdays))
-
-    def _room(self, p) -> Decimal | None:
-        """None: no budget. Otherwise what the budget still has; 0 also when its uses are finished."""
-        uses = p.uses.all()
-        if p.max_uses is not None and (uses.aggregate(s=Sum("uses"))["s"] or 0) >= p.max_uses:
-            return ZERO
-        if p.max_uses_per_customer is not None and (uses.filter(customer_id__in=self.customer.all_ids).aggregate(s=Sum("uses"))["s"] or 0) >= p.max_uses_per_customer:
-            return ZERO
-        return None if p.budget is None else money(p.budget - (uses.aggregate(s=Sum("discount"))["s"] or ZERO))
 
     # ---------- choosing ----------
     def apply(self, items: list[Item]) -> list[dict]:
