@@ -6,7 +6,7 @@ import { esc, postPath } from './posts.mjs'
 
 const T = {
   ar: {
-    dir: 'rtl', brand: 'KUW1', team: 'فريق KUW1', blog: 'المدونة', title: 'مدونة KUW1', home: 'الرئيسية',
+    dir: 'rtl', brand: 'KUW1', team: 'فريق KUW1', blog: 'المدونة', title: 'مدونة KUW1', tag: 'نصائح لإدارة الصالونات والمحلات', home: 'الرئيسية',
     sub: 'أفكار وأدلة عملية لأصحاب المحلات والصالونات في الكويت: الكاشير والمخزون والحجوزات والموظفون والحسابات.',
     features: 'المنتجات', prices: 'الأسعار', login: 'تسجيل الدخول', try: 'احجز عرضًا', other: 'English', all: 'كل المقالات', cats: 'التصنيفات',
     toc: 'محتويات المقال', related: 'مقالات مرتبطة', sources: 'المصادر', by: 'بقلم', published: 'نُشر في', updated: 'آخر تحديث', tags: 'الوسوم',
@@ -16,7 +16,7 @@ const T = {
     privacy: 'سياسة الخصوصية', nfTitle: 'الصفحة غير موجودة', nfSub: 'ربما تغيّر رابط المقال أو حُذف.', crumbs: 'مسار الصفحة', skip: 'انتقل إلى المحتوى', nav: 'القائمة الرئيسية',
   },
   en: {
-    dir: 'ltr', brand: 'KUW1', team: 'KUW1 team', blog: 'Blog', title: 'KUW1 blog', home: 'Home',
+    dir: 'ltr', brand: 'KUW1', team: 'KUW1 team', blog: 'Blog', title: 'KUW1 blog', tag: 'Running a salon or a shop', home: 'Home',
     sub: 'Practical ideas and guides for shop and salon owners in Kuwait: checkout, stock, bookings, staff and accounts.',
     features: 'Products', prices: 'Pricing', login: 'Log in', try: 'Book a demo', other: 'العربية', all: 'All articles', cats: 'Categories',
     toc: 'In this article', related: 'Related articles', sources: 'Sources', by: 'By', published: 'Published', updated: 'Updated', tags: 'Tags',
@@ -123,7 +123,7 @@ export function listPage(ctx, { lang, posts, category }) {
   const title = cat ? cat.name : t.title
   const description = cat ? cat.description : t.sub
   return layout(ctx, {
-    lang, path, alternates, description, title: cat ? `${cat.name} | ${t.title}` : `${t.title} | ${t.brand} — ${t.tag}`,
+    lang, path, alternates, description, title: cat ? `${cat.name} | ${t.title}` : `${t.title} | ${t.tag}`,
     noindex: posts.length === 0 || posts.every((p) => p.draft), langHref: alternates.find(([l]) => l !== lang)?.[1], waText: t.waText(t.title),
     ld: [{ '@context': 'https://schema.org', '@type': cat ? 'CollectionPage' : 'Blog', name: title, description, url: ctx.site + path, inLanguage: lang, publisher: publisher(ctx.site),
       [cat ? 'hasPart' : 'blogPost']: posts.map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: ctx.site + p.path, datePublished: stamp(p.date) })) }, crumbsLd(ctx.site, trail)],
