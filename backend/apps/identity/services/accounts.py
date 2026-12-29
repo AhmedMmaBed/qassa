@@ -31,14 +31,19 @@ def refuse_platform(user) -> None:
         raise DomainError(code="email_not_available")
 
 
+def message(user, purpose: str) -> tuple[str, str]:
+    """(link, the text to send with it)"""
+    link = link_for(user, purpose)
+    return link, (f"اضغط الرابط لتعيين كلمة المرور (صالح مرة واحدة):\n{link}" if user.preferred_language == "ar"
+                  else f"Open this link to set your password (single use):\n{link}")
+
+
 def deliver(user, purpose: str, *, tenant_whatsapp: bool = False) -> dict:
     """Send an invitation / reset link. Returns how it went out; includes the link only when nothing could send it."""
-    link = link_for(user, purpose)
+    link, body = message(user, purpose)
     ar = user.preferred_language == "ar"
     subject = ("دعوة إلى KUW1" if purpose == "invite" else "تغيير كلمة المرور — KUW1") if ar else \
         ("Your KUW1 invitation" if purpose == "invite" else "Reset your KUW1 password")
-    body = (f"اضغط الرابط لتعيين كلمة المرور (صالح مرة واحدة):\n{link}" if ar
-            else f"Open this link to set your password (single use):\n{link}")
     if settings.QASSA["EMAIL_CONFIGURED"]:
         send_mail(subject, body, None, [user.email])
         return {"channel": "email"}

@@ -2837,7 +2837,14 @@ paths:
   /api/v1/commissions:
     get:
       operationId: v1_commissions_retrieve
-      description: Commission balance per staff member and recent entries.
+      description: |-
+        Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
+        beginning (all branches together), and recent entries.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
       tags:
       - v1
       security:
@@ -12829,6 +12836,30 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/users/{id}/invite-link:
+    post:
+      operationId: v1_users_invite_link_create
+      description: |-
+        The invitation link itself, to hand over in person: the gateway accepting a WhatsApp message does not mean it arrived.
+        Only for someone who has no password yet and belongs to this company alone, and only by who could give them that access.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/users/{id}/resend:
     post:
       operationId: v1_users_resend_create
@@ -19210,13 +19241,17 @@ components:
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
+          default: ''
           maxLength: 60
         branch_id:
           type: integer
+        method:
+          allOf:
+          - $ref: '#/components/schemas/StaffPayoutMethodEnum'
+          default: bank
       required:
       - amount
       - branch_id
-      - reference
     PeriodActionIn:
       type: object
       properties:
@@ -21397,6 +21432,16 @@ components:
       description: |-
         * `line` - line
         * `invoice` - invoice
+    StaffPayoutMethodEnum:
+      enum:
+      - cash
+      - bank
+      - payroll
+      type: string
+      description: |-
+        * `cash` - cash
+        * `bank` - bank
+        * `payroll` - payroll
     StatusIn:
       type: object
       properties:
@@ -22108,7 +22153,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         method:
-          $ref: '#/components/schemas/TipPayoutInMethodEnum'
+          $ref: '#/components/schemas/StaffPayoutMethodEnum'
         reference:
           type: string
           default: ''
@@ -22117,16 +22162,6 @@ components:
       - amount
       - branch_id
       - method
-    TipPayoutInMethodEnum:
-      enum:
-      - cash
-      - bank
-      - payroll
-      type: string
-      description: |-
-        * `cash` - cash
-        * `bank` - bank
-        * `payroll` - payroll
     ToneEnum:
       enum:
       - friendly

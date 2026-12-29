@@ -182,6 +182,7 @@ SPECTACULAR_SETTINGS = {
                             "StockTaskKindEnum": "apps.inventory.models.StockTask.Kind", "StockTaskStatusEnum": "apps.inventory.models.StockTask.Status",
                             "DeviceKindEnum": "apps.pos.models.HardwareDevice.Kind",
                             "WarehouseKindEnum": "apps.inventory.models.Warehouse.Kind",
+                            "StaffPayoutMethodEnum": [(m, m) for m in ("cash", "bank", "payroll")],
                             "SupplierRefundMethodEnum": [("transfer", "transfer"), ("cash", "cash")],
                             "SalePaymentInMethodEnum": [(m, m) for m in ("cash", "knet", "transfer", "custom", "store", "gift")],
                             "CustomerKindEnum": "apps.customers.models.Customer.Kind",
