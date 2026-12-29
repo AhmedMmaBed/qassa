@@ -21,7 +21,7 @@ class ApprovalsScreen extends StatelessWidget {
             for (final r in rows)
               Card(
                   child: ListTile(
-                      title: Row(children: [Pill(tr('ap_${r['kind']}'), color: green), const SizedBox(width: 8), Ltr('${r['number']}', style: const TextStyle(fontWeight: FontWeight.w800))]),
+                      title: Row(children: [Pill(tr('ap_${r['kind']}'), color: accent), const SizedBox(width: 8), Ltr('${r['number']}', style: const TextStyle(fontWeight: FontWeight.w800))]),
                       subtitle: Text([
                         [nameOf(r, 'branch_name'), if (r['party'] != null) r['party'], if (r['to'] != null) '${tr('to')} ${nameOf(asJ(r['to']), 'branch_name')}'].join(' · '),
                         [r['by'], when(r['at']), if (r['lines'] != null) tr('itemsN', {'n': r['lines']})].where((x) => '$x'.isNotEmpty).join(' · '),
@@ -99,10 +99,10 @@ class DecisionScreen extends StatelessWidget {
               Text(nameOf(item, 'branch_name'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
               if (item['party'] != null) Text('${tr('supplier')}: ${item['party']}'),
               if (item['to'] != null) Text('${tr('to')}: ${nameOf(asJ(item['to']), 'branch_name')} · ${app.place(asJ(item['to']))}'),
-              Text('${item['by']} · ${when(item['at'])}', style: const TextStyle(color: muted)),
+              Text('${item['by']} · ${when(item['at'])}', style: TextStyle(color: muted)),
               if ('${item['note'] ?? ''}'.isNotEmpty) Text('${item['note']}'),
               if (kind == 'count') Text(tr('countedOf', {'a': d['counted'], 'b': d['lines']})),
-              if (item['own'] == true) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('ownDoc'), style: const TextStyle(color: amber, fontWeight: FontWeight.w700))),
+              if (item['own'] == true) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('ownDoc'), style: TextStyle(color: amber, fontWeight: FontWeight.w700))),
               if (item['total'] != null) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Ltr(amount(item['total']), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
               const SizedBox(height: 8),
               for (final l in lines)

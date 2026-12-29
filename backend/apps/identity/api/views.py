@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services.log import record as audit
+from apps.identity.services import app_devices
 from apps.identity.services import second_factor as f2
 from apps.tenancy.models import Membership
 
@@ -264,6 +265,50 @@ class SetPasswordView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class JoinTokenIn(serializers.Serializer):
+    token = serializers.CharField(max_length=500)
+
+
+class JoinIn(JoinTokenIn):
+    current = serializers.CharField(trim_whitespace=False, max_length=128, required=False, allow_blank=True, default="")
+    password = serializers.CharField(trim_whitespace=False, min_length=10, max_length=128)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")   # replaces the one saved before
+
+
+class JoinInfoView(APIView):
+    """Who invites, and what accepting needs. A POST, so the link does not stay in the server's access log."""
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+    from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+    throttle_classes = [ScopedRateThrottle]
+
+    @extend_schema(request=JoinTokenIn, responses=dict)
+    def post(self, request):
+        from apps.identity.services import joining
+        s = JoinTokenIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(joining.info(s.validated_data["token"]))
+
+
+class JoinView(APIView):
+    """The person accepts the invitation of another company. Every session ends; they sign in with the new password."""
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+    from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+    throttle_classes = [ScopedRateThrottle]
+
+    @extend_schema(request=JoinIn, responses={204: None})
+    def post(self, request):
+        from apps.identity.services import joining
+        from apps.tenancy.api.base import pin_scope
+        s = JoinIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        full = request.user if request.user.is_authenticated and not pin_scope(request) else None
+        joining.accept(signed_in=full, **s.validated_data)
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ChangePasswordIn(serializers.Serializer):
     current = serializers.CharField(trim_whitespace=False)
     new = serializers.CharField(trim_whitespace=False, max_length=128)
@@ -293,7 +338,10 @@ class ChangePasswordView(APIView):
             return Response({"error": {"code": "password_weak", "message": "", "details": {"reasons": e.messages}}}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(s.validated_data["new"])
         user.save(update_fields=["password"])
+        before = request.session.session_key or ""
         update_session_auth_hash(request, user)
+        app_devices.moved(user, before, request.session.session_key or "")
+        app_devices.sign_out(user.app_devices.exclude(session_key=request.session.session_key or ""))
         f2.revoke_all(user)
         audit("auth.password_changed", actor=user, ip=request.META.get("REMOTE_ADDR"))
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -327,6 +375,7 @@ class ForgotPasswordView(APIView):
 class LogoutView(APIView):
     @extend_schema(request=None, responses={204: None})
     def post(self, request):
+        app_devices.left(request)
         logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

@@ -1,10 +1,10 @@
-# A trial APK of the handheld app (pda/), to install by hand on a shop's PDA. Not for a store and not for customers:
+# A trial APK of KUW1, the management and stock app (pda/), to install by hand on a phone or a shop's PDA. Not for a store and not for customers:
 # it is signed with a throwaway debug key and uses no secrets, so each new build needs the old one removed first.
 # The second job starts it on an Android emulator, because the tests of the app do not run on Android itself.
 name: Build PDA trial app
 on:
   workflow_dispatch: {}
-  push: { branches: [feature/multi-industry-retail], paths: ["pda/**", "scripts/try_apk.sh", ".github/workflows/build-pda.yml"] }
+  push: { branches: [feature/kuw1-management-app], paths: ["pda/**", "packages/**", "scripts/try_apk.sh", ".github/workflows/build-pda.yml"] }
 permissions: { contents: read }
 jobs:
   android:

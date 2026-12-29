@@ -385,7 +385,7 @@ def handle_installment(ev):
         on = date.fromisoformat(ev.payload["on"]) if ev.payload.get("on") else None
         row = next((r for r in schedule(it.plan, on) if r.id == it.id), None)
         c = it.plan.customer
-        if row is None or row.status == "paid" or not (c.whatsapp_opt_in and c.is_active):
-            return   # paid meanwhile: nothing to remind
+        if row is None or row.left <= 0 or not (c.whatsapp_opt_in and c.is_active):
+            return   # paid or written off meanwhile: nothing to remind
         text, kind = installment_text(it.plan, row, today=on)
         _send(ev.tenant_id, c, kind, text, f"installment {it.plan.invoice.number} #{row.seq}")

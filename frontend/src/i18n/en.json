@@ -213,6 +213,10 @@
     "lineDesc": "Line description"
   },
   "errors": {
+    "member_waiting": "This user can't be activated before they accept the invitation themselves",
+    "join_sign_in": "Sign in to the invited account first, with its email and password",
+    "join_other_first": "This account has an unfinished invitation from another company. Finish it first, or ask for an invitation to another email.",
+    "password_same": "Choose a password different from the current one",
     "invalid_credentials": "Wrong email or password",
     "invalid_mfa_token": "Invalid code",
     "mfa_throttled": "Too many attempts — wait a moment and try again",
@@ -263,6 +267,8 @@
     "appointment_locked": "The booking can no longer be changed",
     "reason_required": "Please enter a reason",
     "staff_unknown": "Unknown staff member",
+    "staff_login_taken": "This login already belongs to another staff member",
+    "user_unknown": "This login is not one of the company's users",
     "price_changed": "Prices changed — review the cart",
     "service_has_no_price": "The service has no price",
     "discount_over_limit": "The discount exceeds your limit",
@@ -728,7 +734,11 @@
     "social_off": "The social media service is switched off for your company.",
     "social_ai_failed": "Writing failed. Try again.",
     "social_stopped": "The social media service has stopped because your subscription stopped. Scheduled posts were cancelled.",
-    "social_connect_again": "The time to connect ran out, or it began in another session. Connect the account again."
+    "social_connect_again": "The time to connect ran out, or it began in another session. Connect the account again.",
+    "bad_debt_more_than_owed": "More than is owed on the invoice ({{balance}})",
+    "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
+    "bad_debt_cancelled": "This write-off was already cancelled",
+    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1108,7 +1118,18 @@
     "noRefundOnline": "No refund now (goes back online)",
     "noRefundHelp": "Nothing is handed over now. {{amount}} will show on the invoice as owed to the customer until you record it.",
     "refundMissing": "Enter what the customer took, or choose “No refund now”.",
-    "nothingBack": "Nothing to give back: the return comes off what the customer still owes."
+    "nothingBack": "Nothing to give back: the return comes off what the customer still owes.",
+    "writeOff": "Write off debt",
+    "writtenOff": "Written off",
+    "writeOffDoc": "Debt written off",
+    "writeOffCancelled": "Write-off cancelled",
+    "stillWrittenOff": "Still written off",
+    "writeOffCancel": "Cancel write-off",
+    "writeOffAmount": "Amount that will not be paid",
+    "writeOffHelp": "The amount leaves the customer's account and becomes an expense dated today. The invoice itself does not change, and if the customer pays later you can collect it here.",
+    "writeOffCancelHelp": "The customer will owe {{amount}} again.",
+    "collectWrittenOff": "Collect written-off debt",
+    "collectWrittenOffHelp": "The customer is paying a debt that was written off. The amount is taken off the bad debts expense."
   },
   "cash": {
     "sub": "Open with a float and count the drawer at close to find shortages or overages",
@@ -1418,6 +1439,10 @@
     }
   },
   "usr": {
+    "waiting": "Waiting for acceptance",
+    "withdraw": "Stop invitation",
+    "withdrawn": "The invitation was stopped and its link no longer works",
+    "linkJoin": "Send this link to the account's owner only. It works for 7 days, and they accept from it:",
     "sub": "Who can sign in and what they can do",
     "invite": "Invite user",
     "role": "Role",
@@ -1431,7 +1456,7 @@
     "notArrived": "Not there within a minute? Check the number, or show the link and send it yourself.",
     "showLink": "Show the link",
     "linkOnce": "Send this link to this person only. It works once, and whoever opens it sets the password:",
-    "existing": "This person already has an account and was added.",
+    "existing": "This person already has an account and joins your company only after accepting from the link.",
     "manual": "No email or connected salon number — send the link yourself on WhatsApp or copy it:",
     "copy": "Copy link",
     "copied": "Copied",
@@ -1476,6 +1501,16 @@
     "placesHelp": "Leave empty for every place in their branches"
   },
   "pw": {
+    "joinTitle": "Join {{company}}",
+    "joinSub": "As {{role}}, with your account",
+    "joinSignIn": "Sign in to your account first to accept the invitation.",
+    "joinOther": "You are signed in as {{email}}. Sign out, then sign in with the invited account.",
+    "joinWhy": "Choose a new password that nobody else knows. You will use it for all your companies.",
+    "current": "Current password",
+    "phone": "Your WhatsApp number",
+    "phoneHelp": "Replaces the number saved in your account and is used to sign in and to recover the password. Leave it empty to remove the saved number.",
+    "joinAccept": "Accept and join",
+    "joinDone": "You joined {{company}}",
     "inviteTitle": "Set your password",
     "resetTitle": "New password",
     "rules": "At least 10 characters",
@@ -2429,6 +2464,7 @@
     "inventory_adjust": "Adjust stock",
     "marketing_manage": "Manage packages, coupons and points",
     "commission_view_all": "See every employee's commission",
+    "commission_view_own": "See their own commission in the app",
     "commission_pay": "Pay out commissions",
     "report_view_cost_profit": "See cost and profit",
     "data_export": "Export data",
@@ -2453,7 +2489,8 @@
     "inventory_count": "Count stock",
     "inventory_count_approve": "Approve counts and correct stock",
     "inventory_order": "Write purchase requests and orders",
-    "inventory_order_approve": "Approve purchase requests and orders"
+    "inventory_order_approve": "Approve purchase requests and orders",
+    "customers_writeoff": "Write off customers' debts"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -2655,7 +2692,8 @@
       "paid": "Paid",
       "partial": "Part paid",
       "due": "Upcoming",
-      "late": "Late"
+      "late": "Late",
+      "written_off": "Written off"
     }
   },
   "loy2": {
@@ -3883,7 +3921,11 @@
       "invoice": "Invoice",
       "credit_note": "Return",
       "payment": "Payment on",
-      "refund": "Refund on"
+      "refund": "Refund on",
+      "bad_debt": "Debt written off",
+      "bad_debt_recovered": "Written-off debt collected",
+      "bad_debt_returned": "Goods returned on a written-off debt",
+      "bad_debt_cancelled": "Write-off cancelled"
     },
     "visits": "Invoices",
     "last": "Last {{d}}",
@@ -3933,7 +3975,8 @@
     "tags": "Tags (separated by commas)",
     "companyName": "Company name",
     "taxNumber": "Tax number",
-    "forCustomer": "For one customer (instead of a group)"
+    "forCustomer": "For one customer (instead of a group)",
+    "writtenOff": "Written off for this customer:"
   },
   "acr": {
     "title": "Retail accounting",
@@ -4060,6 +4103,7 @@
     "event": "Event",
     "change": "Change",
     "fallback": {
+      "BAD_DEBTS": "Goes to other expenses",
       "EXPIRY_LOSSES": "Goes to inventory losses",
       "COUNT_DIFFERENCES": "Goes to cost of goods sold",
       "TRANSIT_LOSSES": "Goes to inventory losses",

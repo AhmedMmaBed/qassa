@@ -94,16 +94,17 @@ def confirm(op) -> OnlinePayment:
 def _apply_paid(op, amount, method="") -> OnlinePayment:
     from apps.loyalty.services import points as pts
     from apps.pos.models import Invoice, Payment
-    from apps.pos.services import ledger
-    from apps.pos.services.sales import invoice_state
+    from apps.pos.services import bad_debts, ledger
+    from apps.pos.services.sales import fully_paid, invoice_state
     with transaction.atomic():
         op = OnlinePayment.objects.select_for_update().get(id=op.id)
         if op.status != OnlinePayment.Status.CREATED:
             return op
         inv = Invoice.objects.select_for_update().get(id=op.invoice_id)
-        balance = invoice_state(inv)["balance"]
+        state = invoice_state(inv)
+        balance = state["balance"]
         op.settled_at, op.method = timezone.now(), method
-        if amount != op.amount or amount > balance:
+        if amount != op.amount or amount > balance + state["written_off"]:      # a link sent before the debt was written off can still be paid
             # never invent a receipt: someone must look (refund or record by hand)
             op.status = OnlinePayment.Status.NEEDS_REVIEW
             op.detail = f"paid {amount} at KlickPay; asked {op.amount}; invoice balance {balance}"
@@ -114,9 +115,10 @@ def _apply_paid(op, amount, method="") -> OnlinePayment:
                                      amount=amount, reference=op.gateway_id[:60], business_date=timezone.localdate(),
                                      received_by=op.created_by)
         ledger.post_payment(pay, inv, op.created_by)
+        bad_debts.recovered(inv, [pay], balance, user=op.created_by)
         op.status, op.payment = OnlinePayment.Status.PAID, pay
         op.save(update_fields=["status", "payment", "method", "settled_at"])
-        if inv.customer_id and invoice_state(inv)["balance"] == 0:
+        if inv.customer_id and fully_paid(inv):
             pts.earn(inv.customer, inv)
         audit("payments.paid", tenant_id=op.tenant_id, obj=op, data={"invoice": inv.number, "amount": str(amount), "method": op.method})
     return op

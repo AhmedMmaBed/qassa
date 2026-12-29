@@ -134,6 +134,30 @@ def post_credit_note(cn, inv, cn_lines, user, restock):
     return entry
 
 
+def post_bad_debt(doc, inv, user):
+    """A debt that will not be paid: Dr BAD_DEBTS (other expenses until the company has that account) / Cr AR_CUSTOMERS.
+    An operating expense, outside cost of sales. Output tax is not reduced."""
+    from apps.finance.services.chart import role_or
+    return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=inv.branch_id,
+                      source_type="pos.bad_debt", source_id=str(doc.id), event_type="debt.written_off", memo=f"Bad debt {doc.number} for {inv.number}",
+                      lines=[Line(role_or(inv.legal_entity_id, "BAD_DEBTS", "OTHER_EXPENSES"), debit=doc.amount, branch_id=inv.branch_id, description=doc.number),
+                             Line("AR_CUSTOMERS", credit=doc.amount, branch_id=inv.branch_id, description=doc.number)])
+
+
+def post_bad_debt_back(back, inv, user):
+    """Part of a write-off is owed again, dated today: Dr AR_CUSTOMERS / Cr the account the write-off went to."""
+    from apps.accounting.models import JournalLine
+    from apps.finance.services.chart import role_or
+    doc = back.bad_debt
+    account = JournalLine.objects.select_related("account").get(entry__source_type="pos.bad_debt", entry__source_id=str(doc.id), entry__event_type="debt.written_off", debit__gt=0).account
+    if not account.is_active or not account.is_postable:
+        account = role_or(inv.legal_entity_id, "BAD_DEBTS", "OTHER_EXPENSES")
+    return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=inv.branch_id,
+                      source_type="pos.bad_debt_back", source_id=str(back.id), event_type="debt.restored", memo=f"Bad debt {doc.number}: {back.kind}",
+                      lines=[Line("AR_CUSTOMERS", debit=back.amount, branch_id=inv.branch_id, description=doc.number),
+                             Line(account, credit=back.amount, branch_id=inv.branch_id, description=doc.number)])
+
+
 def post_cash_variance(session, legal_entity_id, user):
     return post_cash_difference(session, session.variance, session.closed_at, "cash.variance", legal_entity_id, user)
 

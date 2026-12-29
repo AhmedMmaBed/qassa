@@ -202,7 +202,7 @@ class _CountFormState extends State<_CountForm> {
           body: RefreshIndicator(
               onRefresh: _head,
               child: ListView(padding: const EdgeInsets.all(12), children: [
-                Text('${nameOf(c, 'branch_name')} · ${widget.app.place(c)}', style: const TextStyle(color: muted)),
+                Text('${nameOf(c, 'branch_name')} · ${widget.app.place(c)}', style: TextStyle(color: muted)),
                 const SizedBox(height: 6),
                 Text(tr('countedOf', {'a': c['counted'], 'b': c['lines']}), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 6),
@@ -217,8 +217,8 @@ class _CountFormState extends State<_CountForm> {
                     Align(alignment: AlignmentDirectional.centerStart, child: InputChip(label: Text('${nameOf(e.value.$1)} · ${tr('batchNo')} \u2066${e.value.$2}\u2069'), onDeleted: () => setState(() => batchOf.remove(e.key)))),
                 ] else
                   Align(alignment: AlignmentDirectional.centerStart, child: Pill(tr('st_${c['status']}'))),
-                if (queue.waiting.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('scansWaiting', {'n': queue.waiting.length}), style: const TextStyle(color: amber, fontWeight: FontWeight.w700))),
-                for (final r in refused.take(5)) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r, style: const TextStyle(color: red))),
+                if (queue.waiting.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('scansWaiting', {'n': queue.waiting.length}), style: TextStyle(color: amber, fontWeight: FontWeight.w700))),
+                for (final r in refused.take(5)) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r, style: TextStyle(color: red))),
                 Title2(tr('lastScans')),
                 if (last.isEmpty) const Empty(),
                 for (final l in last)

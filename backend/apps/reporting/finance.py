@@ -159,6 +159,30 @@ def receivables(ctx, compare=""):
                  rows, total(rows, "invoices", "amount", *(k for k, *_ in AGES)))
 
 
+BACK = {"recovered": ("تحصيل دين معدوم", "Recovered"), "returned": ("مرتجع", "Goods returned"), "cancelled": ("إلغاء إعدام", "Write-off cancelled")}
+
+
+@report("bad_debts", FINANCE, "الديون المعدومة", "Bad debts", perms=("customers.writeoff", BOOKS), filters=("period", "branch"), feature="bad_debts",
+        note=("ما أُعدم من ديون العملاء في الفترة، وما رجع منه بتاريخ رجوعه.", "Customers' debts written off in the period, and what came back, by the date it came back."))
+def bad_debts(ctx, compare=""):
+    from apps.pos.models import BadDebt, BadDebtBack
+    span = {"business_date__gte": ctx.d_from, "business_date__lte": ctx.d_to}
+    rows = []
+
+    def add(doc, day, at, kind, lost, back, reason):
+        c = doc.invoice.customer.merged_into or doc.invoice.customer
+        rows.append({"at": at, "day": day, "number": doc.number, "invoice": doc.invoice.number, "customer": c.company_name or c.full_name, "kind": kind, "lost": lost, "back": back, "reason": reason})
+    for d in BadDebt.objects.filter(ctx.branch("invoice__branch"), **span).select_related("invoice__customer__merged_into"):
+        add(d, d.business_date, d.created_at, ("إعدام دين", "Written off"), d.amount, ZERO, d.reason)
+    for b in BadDebtBack.objects.filter(ctx.branch("bad_debt__invoice__branch"), **span).select_related("bad_debt__invoice__customer__merged_into"):
+        add(b.bad_debt, b.business_date, b.created_at, BACK[b.kind], ZERO, b.amount, b.reason)
+    rows.sort(key=lambda r: (r["day"], r["at"]))
+    t = total(rows, "lost", "back")
+    return Table([Col("day", "date", "التاريخ", "Date"), Col("number", "text", "المستند", "Document"), Col("invoice", "text", "الفاتورة", "Invoice"), Col("customer", "text", "العميل", "Customer"),
+                  Col("kind", "name", "الحركة", "Movement"), Col("lost", "money", "أُعدم", "Written off"), Col("back", "money", "رجع", "Came back"), Col("reason", "text", "السبب", "Reason")],
+                 [{k: v for k, v in r.items() if k != "at"} for r in rows], t, [(Col("net", "money", "الصافي", "Net"), t["lost"] - t["back"])])
+
+
 @report("payables", FINANCE, "المستحق للموردين", "Supplier payables", perms=(BOOKS, *BUY), whole_company=True,
         note=("المتبقي من فواتير الموردين اليوم، حسب التأخير عن تاريخ الاستحقاق.", "What is still owed on supplier bills today, by how late it is against the due date."))
 def payables(ctx, compare=""):
