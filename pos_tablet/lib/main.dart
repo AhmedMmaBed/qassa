@@ -35,7 +35,7 @@ class PosApp extends StatelessWidget {
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
           theme: kuw1Theme(Brightness.light), // the salon's screens are drawn for light only so far
-          home: const StartOverlay(child: Start()),
+          home: const StartOverlay(ground: Brand.night, child: Start()),
         ),
       );
 }

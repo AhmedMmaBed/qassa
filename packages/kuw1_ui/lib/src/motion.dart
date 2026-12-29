@@ -31,8 +31,9 @@ class CalmPages extends PageTransitionsBuilder {
 /// The logo and the falcon over the first screen for less than a second. The app underneath starts at once and never waits for it;
 /// a touch ends it, and it does not run when movement is turned off.
 class StartOverlay extends StatefulWidget {
-  const StartOverlay({super.key, required this.child, this.falcon});
+  const StartOverlay({super.key, required this.child, this.falcon, this.ground = Brand.blue});
   final Widget child;
+  final Color ground; // the same as the app's icon and its still start picture
   final Falcon? falcon; // null in an app under a customer's own brand
   @override
   State<StartOverlay> createState() => _StartOverlayState();
@@ -80,7 +81,7 @@ class _StartOverlayState extends State<StartOverlay> with SingleTickerProviderSt
                         return Opacity(
                             opacity: 1 - ((v - .85) / .15).clamp(0, 1).toDouble(),
                             child: ColoredBox(
-                                color: Brand.blue,
+                                color: widget.ground,
                                 child: Center(
                                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                                   Mark(size: 92, color: Colors.white, progress: Curves.easeOut.transform((v / .45).clamp(0, 1).toDouble())),
