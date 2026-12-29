@@ -394,6 +394,7 @@
     "offline_payload_invalid": "Receipt data is incomplete",
     "tendered_short": "Amount tendered is below the total",
     "points_zero": "Points must not be zero",
+    "feedback_closed": "This visit cannot be rated",
     "feedback_already_rated": "This rating was already sent. Thank you!",
     "feedback_not_found": "This link is not valid.",
     "import_bad_file": "The file must be Excel (xlsx) or CSV.",

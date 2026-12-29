@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:kuw1_ui/kuw1_ui.dart' show Falcon, StartOverlay;
+import 'package:kuw1_ui/kuw1_ui.dart' as k show Brand;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
@@ -42,8 +44,43 @@ class AppController extends ChangeNotifier {
   bool booting = true;
   bool locationDenied = false;
   double? lat, lng;
+  /// What the customer should know now, and which of it they have opened (remembered on this phone).
+  List<Json> notices = [];
+  late Set<String> seen = {...?prefs.getStringList('notices.seen')};
 
-  String t(String key, [Map<String, String> args = const {}]) => tr(lang, key, args);
+  /// KUW1's own app wears KUW1's look. A company's own app, and its web page, keep the company's.
+  bool get kuw1 => canPickSalon;
+  /// Light unless the person asks: a company's app must not change its look by itself. KUW1's own follows the phone.
+  ThemeMode get mode => ThemeMode.values.asNameMap()[prefs.getString('mode')] ?? (kuw1 ? ThemeMode.system : ThemeMode.light);
+  void setMode(ThemeMode m) {
+    prefs.setString('mode', m.name);
+    notifyListeners();
+  }
+
+  int get unseen => notices.where((n) => !seen.contains(n['key'])).length;
+
+  /// Never in the way: without an answer the bell just shows nothing new.
+  Future<void> loadNotices() async {
+    final who = api.token;
+    if (who == null) return;
+    try {
+      final r = await api.notices();
+      if (api.token != who) return;   // signed out, or another company, meanwhile
+      notices = r;
+      notifyListeners();
+    } on ApiError catch (_) {}
+  }
+
+  void markSeen() {
+    seen = {...seen, for (final n in notices) n['key'] as String};
+    if (seen.length > 200) seen = seen.skip(seen.length - 200).toSet();
+    prefs.setStringList('notices.seen', [...seen]);
+    notifyListeners();
+  }
+
+  /// A shop's wording where a salon's would be wrong: `key_shop`, when there is one.
+  String t(String key, [Map<String, String> args = const {}]) => tr(lang, biz == 'retail' && strings['ar']!.containsKey('${key}_shop') ? '${key}_shop' : key, args);
+  bool get bookable => catalog?.services.isNotEmpty ?? false;
   String get biz => catalog?.businessType ?? 'kids';
   String _tokenKey() => 'token:${api.salonSlug ?? Uri.base.host}';
 
@@ -73,13 +110,17 @@ class AppController extends ChangeNotifier {
     }
     booting = false;
     notifyListeners();
-    if (me != null) findNearest();
+    if (me != null) {
+      findNearest();
+      loadNotices();
+    }
   }
 
   Future<void> pickSalon(String slug) async {
     api.salonSlug = slug;
     api.token = null;
     me = null;
+    notices = [];
     lat = lng = null;
     await boot();
     if (fatal == null) await prefs.setString(salonKey, slug);
@@ -92,6 +133,7 @@ class AppController extends ChangeNotifier {
     api.token = null;
     me = null;
     catalog = null;
+    notices = [];
     lat = lng = null;
     fatal = 'no_salon';
     notifyListeners();
@@ -131,6 +173,7 @@ class AppController extends ChangeNotifier {
     me = await api.me();
     notifyListeners();
     findNearest();
+    loadNotices();
   }
 
   Future<void> refreshMe() async {
@@ -141,6 +184,7 @@ class AppController extends ChangeNotifier {
   Future<void> signOut({bool notify = true}) async {
     api.token = null;
     me = null;
+    notices = [];
     await secrets.delete(_tokenKey());
     if (notify) notifyListeners();
   }
@@ -149,6 +193,7 @@ class AppController extends ChangeNotifier {
     lang = lang == 'ar' ? 'en' : 'ar';
     prefs.setString('lang', lang);
     notifyListeners();
+    if (me != null) api.saveProfile({'preferred_language': lang}).then((_) {}, onError: (_) {});   // the company's messages follow
   }
 }
 
@@ -177,7 +222,10 @@ class _QassaAppState extends State<QassaApp> {
         locale: Locale(c.lang),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: themeFor(c.biz, Brightness.light),
+        theme: themeFor(look(c, Brightness.light), Brightness.light),
+        darkTheme: themeFor(look(c, Brightness.dark), Brightness.dark),
+        themeMode: c.mode,
+        builder: (_, child) => c.kuw1 ? StartOverlay(ground: Colors.white, mark: k.Brand.blue, falcon: Falcon.success, child: child!) : child!,
         home: c.booting
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
             : c.fatal != null
@@ -190,6 +238,8 @@ class _QassaAppState extends State<QassaApp> {
   }
 }
 
+Look look(AppController c, Brightness b) => c.kuw1 ? Look.kuw1(b) : Look.company(c.biz, b);
+
 class FatalScreen extends StatelessWidget {
   const FatalScreen({super.key, required this.c});
   final AppController c;
@@ -198,13 +248,13 @@ class FatalScreen extends StatelessWidget {
     final noSalon = c.fatal == 'no_salon';
     return Scaffold(
       body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const LogoMark(biz: 'kids', size: 56),
+        const CompanyMark(biz: 'kids', size: 56),
         const SizedBox(height: 16),
         Text(noSalon ? c.t('no_salon_title') : c.t(c.fatal!), style: title18, textAlign: TextAlign.center),
-        if (noSalon) ...[const SizedBox(height: 8), Text(c.t('no_salon_body'), style: const TextStyle(color: Tokens.muted), textAlign: TextAlign.center)],
+        if (noSalon) ...[const SizedBox(height: 8), Text(c.t('no_salon_body'), style: TextStyle(color: Look.of(context).muted), textAlign: TextAlign.center)],
         if (!noSalon) ...[const SizedBox(height: 16), OutlinedButton(onPressed: c.boot, child: Text(c.t('retry')))],
         const SizedBox(height: 24),
-        Text('${c.t('version')} \u2066${Config.version}\u2069', style: cap),
+        Text('${c.t('version')} \u2066${Config.version}\u2069', style: Look.of(context).cap),
       ]))),
     );
   }

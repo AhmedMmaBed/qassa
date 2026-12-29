@@ -14,7 +14,7 @@ Roles: **O** owner, **M** manager, **C** cashier, **A** accountant, **S** stock 
 | Sales reports | O M A | Yes | Yes | `pda` | Yes | Deployed | 2 |
 | Shop reports, alerts and suggestions | O M A | No | Yes | Alerts, in part; `pda` | Yes | Deployed; by plan | 2 |
 | Staff, schedules, commissions, tips | O M | Yes | Yes | `pda` | Yes | Deployed | 2 |
-| Loyalty, stamp cards, coupons, gift cards | M C E | Yes | Yes | Points for customers; `pda` | Yes | Deployed | 2 |
+| Loyalty, stamp cards, coupons, gift cards | M C E | Yes | Yes | `mobile` (Phase 5); `pda` | Yes | Deployed | 2 |
 | Ratings from customers | O M E | Yes | Yes | `pda` | Yes | Deployed; needs WhatsApp | 2 |
 | Expenses, safe and petty cash, bank deposits | O A M | Yes | Yes | `pda`, in review | Yes | Deployed | 4 |
 | Suppliers, purchase orders, bills, statements | O A S | Yes | Yes | Till and `pda`, in part | Yes | Deployed | 4 |
@@ -55,3 +55,17 @@ The shop till uses what the web till uses: `/retail/scan`, `/retail/products`, `
 
 ## Phase 4
 No address was added or changed. `GET /workspaces` may offer five more screens: `treasury`, `expenses`, `buying`, `settlements`, `statements`. An app from before ignores them.
+
+## Added in Phase 5
+All need the customer's own sign-in, answer for that customer in that company only, and add nothing to the database's structure.
+
+| Address | For |
+|---|---|
+| `GET /app/wallet` | Cards, programmes to join, gift cards, coupons, offers, store credit, debts, points |
+| `POST /app/programs/{id}/join` | Joining a published programme |
+| `GET /app/visits` | Past invoices, 20 at a time |
+| `POST /app/visits/{id}/rate` | One rating, within 60 days, when the company asks for ratings |
+| `GET /app/notices` | Bookings, rewards, things about to end, gifts, coupons, visits to rate |
+| `GET`, `POST /app/me/profile` | Own details and consent to messages; the mobile number is read only |
+
+An older server has none of them: the app then shows an error with "try again" on those screens, and booking works as before. So the server is updated first.

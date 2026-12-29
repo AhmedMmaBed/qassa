@@ -93,15 +93,15 @@ class _BookFlowState extends State<BookFlow> {
     final titles = [t('step_service'), t('step_branch'), t('step_time'), t('step_who'), t('step_confirm')];
     if (done != null) {
       return Column(children: [
-        PhHead(biz: c.biz, title: t('booked_title')),
+        PhHead(biz: c.biz, name: c.catalog!.salonName, title: t('booked_title')),
         Expanded(child: ListView(padding: const EdgeInsets.all(30), children: [
-          CircleAvatar(radius: 36, backgroundColor: Brand.of(c.biz).base, child: const Icon(Icons.check, size: 36, color: Tokens.ink)),
+          CircleAvatar(radius: 36, backgroundColor: Look.of(context).accent, child: Icon(Icons.check, size: 36, color: Look.of(context).onAccent)),
           const SizedBox(height: 12),
           Text(t('booked_title'), textAlign: TextAlign.center, style: title18),
           const SizedBox(height: 8),
           Text(t('booked_body', {'who': done!['beneficiary_name'] as String, 'service': service!.name(c.lang),
             'when': whenLabel(c, done!['starts_at'] as String), 'branch': branch!.name(c.lang)}),
-              textAlign: TextAlign.center, style: const TextStyle(color: Tokens.muted, height: 1.8)),
+              textAlign: TextAlign.center, style: TextStyle(color: Look.of(context).muted, height: 1.8)),
           if (done!['deposit'] != null && (done!['pay_url'] ?? '') != '') ...[
             const SizedBox(height: 14),
             Notice(t('deposit_due', {'amount': (done!['deposit'] as Json)['amount'] as String,
@@ -170,7 +170,7 @@ class _BookFlowState extends State<BookFlow> {
         for (final b in c.me!.beneficiaries) {
           body.add(SCard(
             selected: who == b['id'], onTap: () => setState(() { who = b['id'] as int; step = 4; }),
-            leading: CircleAvatar(radius: 18, backgroundColor: Brand.of(c.biz).soft, child: Text((b['full_name'] as String).characters.first, style: TextStyle(color: Brand.of(c.biz).dark, fontWeight: FontWeight.w700))),
+            leading: CircleAvatar(radius: 18, backgroundColor: Look.of(context).soft, child: Text((b['full_name'] as String).characters.first, style: TextStyle(color: Look.of(context).link, fontWeight: FontWeight.w700))),
             child: Text(b['relation'] == 'self' ? '${b['full_name']} (${t('me')})' : b['full_name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
           ));
         }
@@ -184,13 +184,13 @@ class _BookFlowState extends State<BookFlow> {
         body.addAll([
           SCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(service!.name(c.lang), style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(whoName, style: cap),
+            Text(whoName, style: Look.of(context).cap),
           ])),
           Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
             for (final (k, v) in [(t('branch'), branch!.name(c.lang)), (t('when'), whenLabel(c, slot!)),
               (t('pay_at_salon'), service!.openPrice ? t('price_at_salon') : kwd((slots?['price'] as String?)?.isNotEmpty == true ? slots!['price'] as String : service!.price, c.lang))])
               Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text(k, style: const TextStyle(color: Tokens.muted, fontSize: 14)), Text(v, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))])),
+                Text(k, style: TextStyle(color: Look.of(context).muted, fontSize: 14)), Text(v, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))])),
           ]))),
           const SizedBox(height: 10),
           TextField(controller: notes, decoration: InputDecoration(hintText: t('notes'))),
@@ -200,7 +200,7 @@ class _BookFlowState extends State<BookFlow> {
     }
     if (error != null) body.add(Notice(t(error!), bad: true));
     return Column(children: [
-      PhHead(biz: c.biz, title: titles[step], onBack: step == 0 ? null : () => setState(() { step--; error = null; })),
+      PhHead(biz: c.biz, name: c.catalog!.salonName, title: titles[step], onBack: step == 0 ? null : () => setState(() { step--; error = null; })),
       Expanded(child: ListView(padding: const EdgeInsets.all(14), children: body)),
     ]);
   }

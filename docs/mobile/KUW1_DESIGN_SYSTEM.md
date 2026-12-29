@@ -17,8 +17,8 @@ The till uses the light look only: its salon screens still have fixed colours. N
 
 No motion when the device asks for less. No falcon or start motion in selling, paying, scanning, printing or counting.
 
-**Icons:** KUW1 has white bars on blue. The till has them on navy. The customer app gets blue bars on white with its own redesign (Phase 5). `scripts/app_icons.mjs` draws all sizes.
+**Icons:** KUW1 has white bars on blue. The till has them on navy. The customer app has blue bars on white. `scripts/app_icons.mjs` draws all sizes.
 
-**Branded builds** keep the salon's name, icon and colours, and get no falcon.
+**Branded builds** keep the salon's name, icon and colours, and get no falcon. In the customer app `Look` decides it: `Look.kuw1` only where the customer can choose the company, `Look.company` in branded builds and on the web, which stay light unless the customer chooses dark. `mobile/tool/salon_app.py` also removes KUW1's layered icon and start picture; without that, Android 8 and later would show KUW1's icon on a salon's app.
 
 **Printed labels** keep the font Alexandria, so labels already on shelves do not change.

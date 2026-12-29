@@ -65,6 +65,7 @@ class Me {
         packages = [for (final p in (j['packages'] as List?) ?? const []) p as Json];
   final String fullName, phone;
   final List<Json> beneficiaries;
+  String get firstName => fullName.split(' ').first;
   final int? points;            // null when the salon has no loyalty programme
   final List<Json> packages;    // active session packages
 }
@@ -99,7 +100,12 @@ class Api {
       throw ApiError(0, 'network');
     }
     final text = utf8.decode(res.bodyBytes);
-    final data = text.isEmpty ? null : jsonDecode(text);
+    final dynamic data;
+    try {
+      data = text.isEmpty ? null : jsonDecode(text);
+    } on FormatException {   // a web page instead of an answer: the server is being updated, or has no such address yet
+      throw ApiError(res.statusCode, 'unknown');
+    }
     if (res.statusCode >= 400) {
       final e = (data is Map ? data['error'] : null) as Map?;
       if (res.statusCode == 401 || res.statusCode == 403) throw ApiError(res.statusCode, 'auth');
@@ -123,4 +129,14 @@ class Api {
   Future<List<Json>> bookings() async => [for (final b in await _send('GET', '/bookings') as List) b as Json];
   Future<Json> cancel(int id) async => await _send('POST', '/bookings/$id/cancel') as Json;
   Future<Json> payDeposit(int id) async => await _send('POST', '/bookings/$id/pay') as Json;
+
+  /// Cards, gift cards, coupons, offers, credit and debt.
+  Future<Json> wallet() async => await _send('GET', '/wallet') as Json;
+  Future<void> joinProgram(int id) async => _send('POST', '/programs/$id/join');
+  /// Past invoices, newest first; [before] is the `next` of the page above.
+  Future<Json> visits([int? before]) async => await _send('GET', '/visits${before == null ? '' : '?before=$before'}') as Json;
+  Future<Json> rate(int visit, int rating, String comment) async => await _send('POST', '/visits/$visit/rate', body: {'rating': rating, 'comment': comment}) as Json;
+  Future<List<Json>> notices() async => [for (final n in (await _send('GET', '/notices') as Json)['items'] as List) n as Json];
+  Future<Json> profile() async => await _send('GET', '/me/profile') as Json;
+  Future<Json> saveProfile(Json body) async => await _send('POST', '/me/profile', body: body) as Json;
 }

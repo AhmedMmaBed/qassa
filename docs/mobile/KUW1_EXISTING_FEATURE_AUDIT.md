@@ -33,7 +33,7 @@ Read from the code at `main` `ad71d26` on 28 December 2026. Later changes are in
 | Booking, deposits, children, points, packages, deleting the account | `mobile` | Implemented; 10 tests |
 | Online payment of a deposit | `mobile` | Disabled by configuration: no live merchant account |
 | Sign-in code and messages by WhatsApp | `mobile` | Blocked by the company's own connected number |
-| Stamp cards, gift cards, coupons, ratings in the app | — | Missing in the app; the server has them |
+| Stamp cards, gift cards, coupons, ratings in the app | — | Missing in the app at the time of the audit; built in Phase 5 |
 | Salon-branded builds | `mobile/tool/salon_app.py` | Implemented but untested here |
 
 Services and their API are in the [capability matrix](KUW1_API_CAPABILITY_MATRIX.md).

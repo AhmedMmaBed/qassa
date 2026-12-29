@@ -147,6 +147,7 @@ const serverErrors = <String, List<String>>{
   "feature_not_available": ["الميزة مش ضمن باقتك. تواصل معنا لإضافتها", "This feature isn't in your plan. Contact us to add it"],
   "feature_unknown": ["ميزة غير معروفة", "Unknown feature"],
   "feedback_already_rated": ["أُرسل هذا التقييم من قبل. شكرًا!", "This rating was already sent. Thank you!"],
+  "feedback_closed": ["التقييم غير متاح لهذه الزيارة", "This visit cannot be rated"],
   "feedback_not_found": ["هذا الرابط لا يعمل.", "This link is not valid."],
   "filter_invalid": ["اختيار غير صحيح في الفلاتر.", "One of the filters is not valid."],
   "float_mismatch": ["مبلغ الفتح مختلف عن الموجود في الدرج منذ آخر عدّ. حدّد مصدر الفرق أو أين ذهب", "The opening cash differs from what the drawer held at the last count. Say where the difference came from or went to"],

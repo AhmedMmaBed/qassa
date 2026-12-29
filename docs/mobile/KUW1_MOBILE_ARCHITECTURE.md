@@ -36,3 +36,6 @@ owner's decision on plans ── KUW1 for salons and small shops
 | The app for every plan | `management_app` only in "Shop Chains" | Proposal only, until the owner approves |
 | Snapshots of the dashboard without a connection | Money figures are not kept on the phone | Stays so: a lost phone should not show them. The app says that it is offline |
 | Reception and Employee workspaces | Their screens are Phase 2 | A workspace appears with its first screen, never empty |
+
+## Where later services of the customer app will fit
+A tab appears when the server says the company has it: `bookable` does this for bookings today. A product catalogue, online orders, delivery tracking and support each need their server part first. Until then nothing about them is shown, not even as "coming soon".
