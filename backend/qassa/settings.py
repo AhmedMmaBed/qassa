@@ -257,6 +257,7 @@ QASSA["COOLIFY_API_URL"] = env("COOLIFY_API_URL", "")
 QASSA["COOLIFY_API_TOKEN"] = env("COOLIFY_API_TOKEN", "")
 QASSA["COOLIFY_APP_UUID"] = env("COOLIFY_APP_UUID", "")
 QASSA["COOLIFY_WEB_SERVICE"] = env("COOLIFY_WEB_SERVICE", "web")
+QASSA["COOLIFY_WILDCARD"] = env("COOLIFY_WILDCARD", "")   # names right under this domain are routed already
 # D-017 KlickPay. Production URL is not published by KlickPay yet: keep staging until they confirm in writing.
 QASSA["KLICKPAY_URLS"] = {"staging": env("KLICKPAY_STAGING_URL", "https://api.staging.klick-pay.com/v3"),
                           "production": env("KLICKPAY_PRODUCTION_URL", "")}
