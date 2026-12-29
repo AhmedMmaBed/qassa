@@ -76,6 +76,6 @@ An older server has none of them: the app then shows an error with "try again" o
 | `GET /insights` | Existed. Each finding now also has `nature`: `fact`, `indicator`, `prediction` or `suggestion`. New findings: `branches`, `products`, `margin`, `staff` |
 | `GET /alerts` | Each alert now also has `branch_id`. New kinds: `insight.expiry`, `insight.cost_up`, `insight.margin`, `insight.returns`, `insight.drawer` |
 | `GET /workspaces` | May offer one more screen, `insights`. An app from before ignores it |
-| Every address under `/app/` that writes | A view-only company answers `salon_read_only`; signing in, deleting the account and withdrawing consent still work |
+| Every address under `/app/` that writes | A view-only company answers `salon_read_only`; signing in, cancelling a booking, deleting the account and withdrawing consent still work |
 
 Nothing in the database changes.

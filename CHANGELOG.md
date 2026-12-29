@@ -17,7 +17,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Nothing is sent to an outside service, and nothing is ordered or changed by itself.
 
 ### Fixed — the customers' app of a company whose account is view-only
-- It takes no new bookings, changes or registrations. Deleting the account and withdrawing consent still work.
+- It takes no new bookings, changes or registrations. Cancelling a booking, deleting the account and withdrawing consent still work.
 
 ### Added — the customers' app beyond booking (`mobile/`)
 - A wallet: loyalty and stamp cards, joining a programme, points and their history, gift cards, coupons, offers, store credit and what is still owed. Gift card codes are never sent to the app.

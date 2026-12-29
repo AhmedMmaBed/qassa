@@ -41,7 +41,7 @@ class AppView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "public"
     customer_required = True
-    when_read_only = False        # may still write when the company itself may not: signing in, leaving, withdrawing consent
+    when_read_only = False        # may still write when the company itself may not: signing in, leaving, cancelling, withdrawing consent
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -357,6 +357,8 @@ class MyBookingPayView(AppView):
 
 
 class MyBookingCancelView(AppView):
+    when_read_only = True          # the shop must not wait for someone who is not coming
+
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):
         a = Appointment.objects.filter(id=pk, customer=request.customer).first()
