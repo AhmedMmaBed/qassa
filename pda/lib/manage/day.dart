@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/app.dart';
 import '../core/l10n.dart';
 import '../core/qty.dart';
+import '../money/suppliers.dart';
 import '../ui/kit.dart';
 
 /// "1234567.500" → 1,234,567.500; the amount itself is never recalculated here.
@@ -170,38 +171,6 @@ class _Table extends StatelessWidget {
         Title2(title),
         Card(child: rows.isEmpty ? const Empty() : Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: Column(children: [for (final (a, b) in rows) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [Expanded(child: Text(a)), Ltr(b, style: const TextStyle(fontWeight: FontWeight.w700))]))]))),
       ]);
-}
-
-class SuppliersOwed extends StatelessWidget {
-  const SuppliersOwed({super.key, required this.app});
-  final App app;
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(tr('suppliersOwed'))), body: SuppliersOwedList(app: app));
-}
-
-class SuppliersOwedList extends StatelessWidget {
-  const SuppliersOwedList({super.key, required this.app});
-  final App app;
-  @override
-  Widget build(BuildContext context) => Loaded<J>(
-          load: () async => asJ(await app.api.get('/inventory/payables')),
-          builder: (_, d, reload) {
-            final rows = asList(d['suppliers']);
-            return RefreshIndicator(
-                onRefresh: reload,
-                child: ListView(padding: const EdgeInsets.all(12), children: [
-                  Card(child: ListTile(title: Text(tr('total')), trailing: Ltr(amount(d['grand_total']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)))),
-                  if (rows.isEmpty) const Empty(),
-                  for (final s in rows)
-                    Card(
-                        child: Builder(builder: (_) {
-                      final late = asJ(s['buckets']).entries.where((e) => e.key != 'not_due').fold<int>(0, (n, e) => n + (milli('${e.value}') ?? 0));
-                      return ListTile(
-                          title: Text('${s['supplier']}'), trailing: Ltr(amount(s['total']), style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: late > 0 ? Text(tr('overdueN', {'n': '\u2066${amount((late / 1000).toStringAsFixed(3))}\u2069'}), style: TextStyle(color: red)) : null);
-                    })),
-                ]));
-          });
 }
 
 List<Widget> _shifts(List<J> rows) => [

@@ -9,6 +9,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The privacy and account deletion pages have a description, a canonical address, sharing tags, structured data and one main heading. Their text is the same.
 - Blog category pages have a full description and a short text of their own, and eleven long article titles were cut to 60 characters, so Google shows them whole. A test keeps it so.
 
+### Added — the till for shops in the KUW1 POS app (`pos_tablet/` 1.10.0)
+- A shop that signs in gets a native till for phones and tablets: scanning, search, variants, units, serials, discounts, customer, held carts, split payment, returns and exchanges, with the server's prices. Salons keep their till, in KUW1's look.
+- It sells without internet by the web till's rules. A sale whose answer never came is settled first and is never posted twice; `POST /pos/offline/sync` accepts `attempt` for that.
+- A sync screen shows what waits, what was refused and why. Nothing can be deleted there.
+- The manager's card, choosing the till, built-in scanners, the camera and the cash drawer. No physical device has been tested yet.
+- The session is kept in the system's encrypted storage. The package id, signing and the tablets' update channel are unchanged.
+
 ### Added — writing off debts (off until the platform grants it to a company)
 - What a customer will not pay of an invoice, all or part, can be written off with a reason. It leaves what the customer owes and becomes an expense dated that day; the sale, its cost, its tax and the stock do not change.
 - Money that comes in later is collected from the same invoice and taken off that expense, also after the year was closed. Goods that come back first undo the written-off part. A mistake is cancelled with a reason while nothing came back.
@@ -27,6 +34,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Working inside one branch, a person's schedule and time off open only for that branch's staff.
 - Saving someone who also works at another branch leaves that branch's hours and link as they were, unless the person saving works there too.
 - Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
+- Money in the app, on the dashboard's own addresses: expenses, cash and safe, KNET and other settlements, suppliers and paying their invoices, purchase orders, and the statements with the movements of an account. An entry that got no answer is sent again as it was and recorded once; nothing is kept for later without a connection. No accountant has compared the figures yet.
 
 ### Added — Meta Pixel on the public site
 - The pages and blog of kuw1.com load the owner's Meta Pixel. The dashboard, booking, payment and app pages do not. The privacy page says so.

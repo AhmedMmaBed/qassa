@@ -15,10 +15,23 @@
 ## Phase 1, not built
 Unlocking with fingerprint or face; the app's part of push; the sync centre; notifications for upcoming appointments, failed devices and failed sending.
 
+## Phase 3, not built
+- **On the web till only:** selling new gift cards, quotations, weighing scales on a cable, the customer's screen, "bought together", keyboard shortcuts.
+- **Removing an item without internet** is not recorded; with "the card for removing" switched on it needs internet.
+- **Dark mode in the till.** The salon screens still have fixed light colours.
+- **Phones in the store.** The store build still leaves phones out (`docs/POS_ANDROID_RELEASE.md`). The phone layout exists now; opening it is decided after a test on a real phone.
+- **Putting cash in or out of the drawer** during a shift: the server has no address for the till, so it stays on the dashboard.
+- **The web till** can still repeat a sale when the answer is lost and the page is closed. The server is ready for it (`attempt`).
+- Restaurant, wholesale and self-checkout: no approved need and no server behind them.
+
+## Follow-ups of phases 3 and 4
+- "I checked the invoices, go on" in the till should also be recorded on the server.
+- A money form that got no answer is remembered only while it is open. It should survive closing the app, as in the till.
+
 ## Later phases
-2. Built, in review. On the dashboard only: calendar view, joining customers, setting working hours, paying commissions out, exporting reports.
-3. The till for shops, on phones and tablets, with its offline sales and hardware.
-4. Expenses, safe, suppliers, purchasing, statements, KNET.
+2. Merged. On the dashboard only: calendar view, joining customers, setting working hours, paying commissions out, exporting reports.
+3. Merged; what is left of it is above.
+4. Merged. On the dashboard only: chart of accounts, manual entries, closing, tax, larger units and discounts on an order, quotes, returns to suppliers, landed cost, exporting. Waits for an accountant.
 5. Customer app: stamp cards, gift cards, coupons, ratings, notifications, the look.
 6. Insights by fixed rules. No company data goes to an outside AI service without an approved policy.
 7. Whole regression, devices, security, stores.

@@ -105,7 +105,8 @@ class _NumPadState extends State<_NumPad> {
   Widget _btn(String k, {Color? bg, Color? fg, VoidCallback? onTap}) => Padding(
         padding: const EdgeInsets.all(4),
         child: SizedBox(
-          height: 62,
+          height: ((MediaQuery.sizeOf(context).height - 210) / 5).clamp(44, 62), // a phone on its side is short
+
           child: FilledButton.tonal(
             style: FilledButton.styleFrom(
               backgroundColor: bg,
@@ -133,7 +134,7 @@ class _NumPadState extends State<_NumPad> {
         constraints: const BoxConstraints(maxWidth: 340),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (widget.title != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -168,7 +169,7 @@ class _NumPadState extends State<_NumPad> {
                     onTap: () => Navigator.pop(context, v)),
               ),
             ]),
-          ]),
+          ])),
         ),
       ),
     );

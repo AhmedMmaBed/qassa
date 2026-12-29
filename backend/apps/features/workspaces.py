@@ -30,10 +30,15 @@ ITEMS = {i.code: i for i in (
     Item("ratings", "management_app", ("customers.view",)),
     Item("my_work", "management_app", (), linked=True),
     Item("suppliers_owed", "management_app", ("report.view.cost_profit",), ("pos.invoices.view",)),
+    Item("treasury", "management_app", ("cash.variance.approve", "accounting.view", "accounting.journal.post")),
+    Item("expenses", "management_app", ("accounting.view",)),
+    Item("buying", "management_app", ("inventory.order", "inventory.order.approve", "report.view.cost_profit")),
+    Item("settlements", "management_app", ("accounting.view",)),
+    Item("statements", "management_app", ("accounting.view",)),
     Item("stock_work", "pda", ("inventory.view",), at_branch=True),
     Item("stock_history", "pda", ("inventory.view",), at_branch=True),
 )}
-NEEDS = {"suppliers_owed": ("purchasing",)}         # features beside the item's own, anywhere in the company
+NEEDS = {"suppliers_owed": ("purchasing",), "buying": ("purchase_orders",)}         # features beside the item's own, anywhere in the company
 NEEDS_HERE = {"appointments": ("appointments",)}    # and at the branch in use
 
 
@@ -47,9 +52,9 @@ class Workspace:
 
 # in the order they are offered; the first is where someone starts
 WORKSPACES = (
-    Workspace("owner", ("org.manage", "pos.invoices.view", "report.view.cost_profit"), ("day", "approvals", "reports", "invoices", "appointments", "customers", "team", "shifts", "ratings", "suppliers_owed")),
-    Workspace("accounting", ("accounting.view",), ("day", "approvals", "reports", "invoices", "customers", "team", "suppliers_owed")),
-    Workspace("manager", (), ("day", "approvals", "appointments", "customers", "invoices", "shifts", "team", "reports", "ratings"), DECIDES),
+    Workspace("owner", ("org.manage", "pos.invoices.view", "report.view.cost_profit"), ("day", "approvals", "reports", "invoices", "appointments", "customers", "team", "shifts", "ratings", "treasury", "expenses", "suppliers_owed", "buying", "settlements", "statements")),
+    Workspace("accounting", ("accounting.view",), ("day", "approvals", "expenses", "treasury", "statements", "settlements", "suppliers_owed", "buying", "reports", "invoices", "customers", "team")),
+    Workspace("manager", (), ("day", "approvals", "appointments", "customers", "invoices", "shifts", "team", "reports", "ratings", "treasury", "buying"), DECIDES),
     Workspace("reception", (), ("appointments", "customers", "invoices", "shifts", "day")),
     Workspace("inventory", ("inventory.view",), ("stock_work", "stock_history")),
     Workspace("employee", (), ("my_work",)),

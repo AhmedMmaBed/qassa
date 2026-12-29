@@ -1,8 +1,10 @@
-// KUW1 POS for tablets: a native till (Flutter) for the salon — sell, shifts, invoices — that prints receipts and
+// KUW1 POS: a native till (Flutter) for the salon and the shop — sell, shifts, invoices — that prints receipts and
 // shift reports straight to the receipt printer over Bluetooth, the network or USB.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
+import 'package:kuw1_ui/kuw1_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
@@ -17,11 +19,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadLang();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  ScanHub.it.start(); // not waited for: the till opens without it
   runApp(const PosApp());
 }
-
-const green = Color(0xFF0CD273);
-const ink = Color(0xFF081510);
 
 class PosApp extends StatelessWidget {
   const PosApp({super.key});
@@ -34,14 +34,8 @@ class PosApp extends StatelessWidget {
           locale: Locale(l),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: green, primary: const Color(0xFF067C44)),
-            fontFamily: 'Alexandria',
-            useMaterial3: true,
-            scaffoldBackgroundColor: const Color(0xFFF4F7F5),
-            inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true),
-          ),
-          home: const Start(),
+          theme: kuw1Theme(Brightness.light), // the salon's screens are drawn for light only so far
+          home: const StartOverlay(ground: Brand.night, child: Start()),
         ),
       );
 }
@@ -131,7 +125,7 @@ class _SalonSetupState extends State<SalonSetup> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Image.asset('assets/logo.png', height: 96),
+                const Center(child: Mark(size: 84)),
                 const SizedBox(height: 12),
                 const Text('KUW1 POS', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800), textAlign: TextAlign.center),
                 const SizedBox(height: 8),

@@ -29,7 +29,7 @@ final summary = {
 J alert(int id, String kind, {bool read = false, bool settled = false}) => {
       'id': id, 'kind': kind, 'severity': 'action', 'object_id': 4, 'data': {'number': 'PR-$id'}, 'created_at': '2026-12-28T08:00:00Z', 'read': read, 'settled': settled, 'branch_name': 'الرئيسي', 'branch_name_en': 'Main'};
 Map<String, dynamic> server([Map<String, dynamic> more = const {}]) => {
-      '/workspaces': both, '/manage/summary': summary, '/alerts/unread': {'unread': 2}, '/auth/app-devices': {'id': 1, 'supported': true, 'devices': []},
+      '/workspaces': both, '/manage/summary': summary, '/alerts/unread': {'unread': 2}, '/inventory/payables': {'suppliers': [], 'totals': {}, 'grand_total': '0.000'}, '/auth/app-devices': {'id': 1, 'supported': true, 'devices': []},
       '/alerts': {'count': 2, 'unread': 2, 'results': [alert(1, 'approval.request'), alert(2, 'approval.order', read: true, settled: true)]}, '/alerts/read': {'unread': 1}, ...more};
 typedef J = Map<String, dynamic>;
 const on = ['pda', 'management_app'];

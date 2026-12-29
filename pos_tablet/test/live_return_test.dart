@@ -60,5 +60,6 @@ void main() {
     expect(invoiceRows(a, result!).any((r) => r.left.startsWith('مرتجع')), isTrue);
     // ignore: avoid_print
     print('return ${cn['number']} on ${inv['number']}');
+    await tester.pump(const Duration(seconds: 20)); // the kept-open connection's own timer
   }, skip: url == null);
 }

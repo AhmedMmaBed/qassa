@@ -62,6 +62,19 @@ def test_workspaces_follow_permissions_and_features():
         assert ("stock_work" in items) == ("inventory.view" in perms)
 
 
+def test_money_screens_follow_the_books():
+    def items(perms, company=("management_app", "purchasing", "purchase_orders")):
+        return {i for w in offered(set(perms), company=set(company), branch=set(company)) for i in w["items"]}
+    money = {"treasury", "expenses", "settlements", "statements"}
+    t = {k: v["permissions"] for k, v in ROLE_TEMPLATES.items()}
+    assert money | {"buying"} <= items(t["owner"]) and money <= items(t["accountant"])
+    assert not (money | {"buying"}) & items(t["cashier"]) and not money & items(t["inventory_officer"])
+    for perms in t.values():
+        assert not {"expenses", "settlements", "statements"} & items(perms) or "accounting.view" in perms
+    assert "buying" not in items(ALL, ("management_app", "purchasing"))           # orders are not in the plan
+    assert not money & items(ALL, ("pda",))
+
+
 def test_the_registry_only_names_real_permissions_and_features(db):
     from apps.features.catalogue import FEATURES
     features = {f[0] if isinstance(f, tuple) else f for f in FEATURES} | set(Feature.objects.values_list("code", flat=True))

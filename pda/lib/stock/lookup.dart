@@ -8,7 +8,7 @@ import '../core/app.dart';
 import '../core/catalog.dart';
 import '../core/l10n.dart';
 import '../core/label.dart';
-import '../core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import '../core/net_none.dart' if (dart.library.io) '../core/net_io.dart';
 import '../ui/kit.dart';
 import 'transfers.dart' show WriteOffScreen;

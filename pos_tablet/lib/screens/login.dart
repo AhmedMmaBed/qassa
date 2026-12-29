@@ -1,5 +1,6 @@
 // Sign in with the email or mobile number and the password; two-step code when the account asks for it.
 import 'package:flutter/material.dart';
+import 'package:kuw1_ui/kuw1_ui.dart';
 
 import '../l10n.dart';
 import '../state.dart';
@@ -45,7 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: () async { await setLang(lang.value == 'ar' ? 'en' : 'ar'); setState(() {}); }, child: Text(lang.value == 'ar' ? 'English' : 'عربي', style: const TextStyle(fontWeight: FontWeight.w800)))),
-                Image.asset('assets/logo.png', height: 72),
+                const Center(child: Mark(size: 72)),
                 const SizedBox(height: 8),
                 Text(mfa == null ? tr('login') : tr('mfaTitle'), textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
