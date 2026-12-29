@@ -29,8 +29,14 @@ class StaffSerializer(serializers.ModelSerializer):
         return data
 
 
-def _save_links(staff, branch_ids, service_ids):
+def _save_links(staff, branch_ids, service_ids, mine=None):
+    """mine: the branches of whoever saves (None: all). Links to other branches stay as they are, and none can be added."""
     if branch_ids is not None:
+        if mine is not None:
+            away = set(staff.branch_links.exclude(branch_id__in=mine).values_list("branch_id", flat=True))
+            if set(branch_ids) - set(mine) - away:
+                raise DomainError(code="branch_unknown")
+            branch_ids = set(branch_ids) | away
         if Branch.objects.filter(id__in=branch_ids).count() != len(set(branch_ids)):
             raise DomainError(code="branch_unknown")
         StaffBranch.objects.filter(staff=staff).exclude(branch_id__in=branch_ids).delete()
@@ -70,7 +76,7 @@ class StaffListView(TenantAPIView):
             branch_ids = s.validated_data.pop("branch_ids", [])
             service_ids = s.validated_data.pop("service_ids", [])
             staff = StaffMember.objects.create(**s.validated_data)
-            _save_links(staff, branch_ids, service_ids)
+            _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
         return Response(StaffSerializer(_staff_qs().get(id=staff.id)).data, status=status.HTTP_201_CREATED)
 
 
@@ -90,7 +96,7 @@ class StaffDetailView(TenantAPIView):
             for k, v in s.validated_data.items():
                 setattr(staff, k, v)
             staff.save()
-            _save_links(staff, branch_ids, service_ids)
+            _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
         return Response(StaffSerializer(_staff_qs().get(id=pk)).data)
 
 
@@ -190,7 +196,7 @@ class ScheduleIn(serializers.Serializer):
 
 
 class StaffScheduleView(TenantAPIView):
-    """Weekly hours (replaced as a whole) and time off of one staff member."""
+    """Weekly hours (replaced as a whole, within the branches of whoever saves) and time off of one staff member."""
     required_permissions = {"GET": "staff.view", "PUT": "staff.manage"}
 
     def _out(self, staff):
@@ -212,8 +218,16 @@ class StaffScheduleView(TenantAPIView):
         s.is_valid(raise_exception=True)
         linked = set(staff.branch_links.values_list("branch_id", flat=True))
         with transaction.atomic():
-            WorkingHours.objects.filter(staff=staff).delete()
+            mine, hours = request.membership.branch_ids(), WorkingHours.objects.filter(staff=staff)
+            key = lambda b, d, a, z: (b, d, a.strftime("%H:%M"), z.strftime("%H:%M"))  # noqa: E731
+            away = set() if mine is None else {key(h.branch_id, h.weekday, h.starts_at, h.ends_at) for h in hours.exclude(branch_id__in=mine)}
+            (hours if mine is None else hours.filter(branch_id__in=mine)).delete()
             for h in s.validated_data["hours"]:
+                if mine is not None and h["branch_id"] not in mine:
+                    # the page sends back all it was shown: another branch's hours pass unchanged, and only so
+                    if key(h["branch_id"], h["weekday"], h["starts_at"], h["ends_at"]) in away:
+                        continue
+                    raise DomainError(code="staff_not_in_branch")
                 if h["branch_id"] not in linked:
                     raise DomainError(code="staff_not_in_branch")
                 if h["ends_at"] <= h["starts_at"]:

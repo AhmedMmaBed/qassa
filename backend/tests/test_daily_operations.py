@@ -33,7 +33,7 @@ def work(salon):  # noqa: F811
         StaffBranch.objects.create(staff=nora, branch=salon["b"])
         StaffSkill.objects.create(staff=nora, service=salon["cut"])
         now = timezone.now().replace(second=0, microsecond=0) + timedelta(minutes=5)
-        visits = [create_appointment(branch=salon["b"], starts_at=now, items=[ItemSpec(salon["cut"].id, p.id)], customer_id=c, walk_in_name=w, notes=w)
+        visits = [create_appointment(branch=salon["b"], starts_at=now, items=[ItemSpec(salon["cut"].id, p.id)], customer_id=c, walk_in_name=w, notes="Private remark")
                   for p, c, w in ((salon["mona"], salon["cust"].id, ""), (nora, None, "Nora only"))]
         CommissionEntry.objects.create(staff=salon["mona"], kind="payout", amount="-1.500", reference="MONA")
         CommissionEntry.objects.create(staff=nora, kind="payout", amount="-7.777", reference="NORA")
@@ -70,6 +70,7 @@ def test_my_work_is_mine_alone(work, company_b):
     d = r.json()
     assert r.status_code == 200, d
     assert [(a["who"], a["service_name_en"]) for a in d["appointments"]] == [("سارة علي", "Cut")]
+    assert "Private remark" not in str(d)  # notes hold numbers and remarks meant for the desk
     assert "Nora only" not in r.content.decode() and "96555551111" not in r.content.decode()
     assert d["commission"] is None                                          # the company has not allowed it
     Membership.objects.filter(user=w["user"], tenant=w["t"]).update(extra_permissions=["commission.view.own"])
@@ -137,3 +138,31 @@ def test_schedules_stay_inside_the_branches_someone_manages(work):
     hers = client_for(w["owner"], w["t"]).post(API + f"staff/{far.id}/time-off", off, format="json").json()["time_off"][0]["id"]
     assert c.delete(API + f"staff/{far.id}/time-off/{hers}").status_code == 404
     assert c.delete(API + f"staff/{w['mona'].id}/time-off/{made.json()['time_off'][0]['id']}").status_code == 204
+
+
+def test_a_branch_manager_leaves_the_other_branches_of_a_shared_person_alone(work):
+    w = work
+    with tenant_context(w["t"].id):
+        from apps.staff.models import WorkingHours
+        from apps.tenancy.models import Branch
+        other, third = list(Branch.objects.exclude(id=w["b"].id).order_by("id")[:2])
+        StaffBranch.objects.create(staff=w["mona"], branch=other)
+        WorkingHours.objects.filter(staff=w["mona"]).delete()
+        WorkingHours.objects.create(staff=w["mona"], branch=other, weekday=1, starts_at="10:00", ends_at="14:00")
+    m = add_member(w["t"], "bm2@staff.test", "branch_manager", w["b"])
+    Membership.objects.filter(user=m, tenant=w["t"]).update(extra_permissions=["staff.manage"])
+    c, card, plan = client_for(m, w["t"]), API + f"staff/{w['mona'].id}", API + f"staff/{w['mona'].id}/schedule"
+    there = {"branch_id": other.id, "weekday": 1, "starts_at": "10:00", "ends_at": "14:00"}
+    here = {"branch_id": w["b"].id, "weekday": 2, "starts_at": "09:00", "ends_at": "12:00"}
+    for sent in ([here], [there, here]):  # with or without what the page was shown
+        r = c.put(plan, {"hours": sent}, format="json")
+        assert r.status_code == 200 and r.json()["hours"] == [there, here]
+    assert c.put(plan, {"hours": [{**there, "ends_at": "15:00"}]}, format="json").status_code == 422
+    assert c.get(plan).json()["hours"] == [there, here]  # refused as a whole
+    assert c.patch(card, {"branch_ids": [w["b"].id]}, format="json").json()["branch_ids"] == sorted([w["b"].id, other.id])
+    assert c.patch(card, {"branch_ids": [w["b"].id, third.id]}, format="json").status_code == 422
+    new = {"full_name_ar": "جديدة", "service_ids": []}
+    assert c.post(API + "staff", {**new, "branch_ids": [third.id]}, format="json").status_code == 422
+    assert c.post(API + "staff", {**new, "branch_ids": [w["b"].id]}, format="json").status_code == 201
+    boss = client_for(w["owner"], w["t"])
+    assert boss.patch(card, {"branch_ids": [w["b"].id]}, format="json").json()["branch_ids"] == [w["b"].id]

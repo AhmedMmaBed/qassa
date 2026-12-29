@@ -13,6 +13,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The day-to-day work: appointments and the queue (new, walk-in, move, next step), customers with their family, points and debts, invoices to read, sales and shop reports as cards or a table, staff with hours, time off and commission, and ratings. Reception and employees have a workspace of their own.
 - An employee whose name is tied to a login (staff page in the app) sees their own hours and visits, and their commission when the owner gives `commission.view.own`. Nobody has it by default except the owner and the operations manager.
 - Working inside one branch, a person's schedule and time off open only for that branch's staff.
+- Saving someone who also works at another branch leaves that branch's hours and link as they were, unless the person saving works there too.
 - Salon-branded apps, package ids and signing are unchanged. No plan or price is changed.
 
 ### Changed — staff commissions

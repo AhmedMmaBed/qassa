@@ -11488,7 +11488,8 @@ paths:
   /api/v1/staff/{id}/schedule:
     get:
       operationId: v1_staff_schedule_retrieve
-      description: Weekly hours (replaced as a whole) and time off of one staff member.
+      description: Weekly hours (replaced as a whole, within the branches of whoever
+        saves) and time off of one staff member.
       parameters:
       - in: path
         name: id
@@ -11509,7 +11510,8 @@ paths:
           description: ''
     put:
       operationId: v1_staff_schedule_update
-      description: Weekly hours (replaced as a whole) and time off of one staff member.
+      description: Weekly hours (replaced as a whole, within the branches of whoever
+        saves) and time off of one staff member.
       parameters:
       - in: path
         name: id

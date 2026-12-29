@@ -107,5 +107,5 @@ class MyWorkView(TenantAPIView):
             a = i.appointment
             who = a.beneficiary.full_name if a.beneficiary_id else a.customer.full_name if a.customer_id else a.walk_in_name
             out.append({"id": i.id, "starts_at": i.starts_at, "ends_at": i.ends_at, "service_name_ar": i.service.name_ar, "service_name_en": i.service.name_en,
-                        "who": who, "status": a.status, "notes": a.notes, "branch_name": a.branch.name_ar, "branch_name_en": a.branch.name_en})
+                        "who": who, "status": a.status, "branch_name": a.branch.name_ar, "branch_name_en": a.branch.name_en})
         return out

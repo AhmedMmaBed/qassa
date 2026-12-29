@@ -200,7 +200,7 @@ void main() {
 
   final mine = {'today': '2026-12-29', 'date': '2026-12-29', 'name_ar': 'منى', 'name_en': 'Mona', 'hours': [for (var d = 0; d < 7; d++) {'weekday': d, 'starts_at': '10:00', 'ends_at': '22:00', 'branch_name': 'الرئيسي', 'branch_name_en': 'Main'}],
     'time_off': [{'starts_at': '2027-01-02T21:00:00Z', 'ends_at': '2027-01-04T21:00:00Z', 'reason': ''}], 'commission': null,
-    'appointments': [{'id': 1, 'starts_at': '2026-12-29T07:00:00Z', 'ends_at': '2026-12-29T07:30:00Z', 'service_name_ar': 'قص', 'service_name_en': 'Cut', 'who': 'Little Omar', 'status': 'booked', 'notes': '', 'branch_name': 'الرئيسي', 'branch_name_en': 'Main'}]};
+    'appointments': [{'id': 1, 'starts_at': '2026-12-29T07:00:00Z', 'ends_at': '2026-12-29T07:30:00Z', 'service_name_ar': 'قص', 'service_name_en': 'Cut', 'who': 'Little Omar', 'status': 'booked', 'branch_name': 'الرئيسي', 'branch_name_en': 'Main'}]};
   testWidgets('an employee’s own page sends no name, and shows a commission only when allowed', (t) async {
     await open(t, me([]), on, server(['my_work'], {'/staff/me': mine}));
     expect(find.textContaining('Little Omar'), findsOneWidget);

@@ -246,7 +246,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
                   Card(
                       child: ListTile(
                           title: Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.spaceBetween, children: [Ltr('${clock(v['starts_at'])} – ${clock(v['ends_at'])}', style: const TextStyle(fontWeight: FontWeight.w800)), Pill(tr('bk_${v['status']}'), color: bookingColor('${v['status']}'))]),
-                          subtitle: Text(['${v['who']}', nameOf(v, 'service_name'), if (widget.app.branches.length > 1) nameOf(v, 'branch_name'), '${v['notes'] ?? ''}'].where((x) => x.isNotEmpty).join(' · ')))),
+                          subtitle: Text(['${v['who']}', nameOf(v, 'service_name'), if (widget.app.branches.length > 1) nameOf(v, 'branch_name')].where((x) => x.isNotEmpty).join(' · ')))),
               ],
               if (own != null) ...[
                 Figures([(tr('monthCommission'), amount(own['month'])), (tr('unpaidCommission'), amount(own['balance']))], title: tr('myCommission')),
