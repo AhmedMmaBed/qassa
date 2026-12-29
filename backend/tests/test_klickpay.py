@@ -338,8 +338,10 @@ def test_deposit_cancel_in_time_refunds_late_keeps(salon, kpr):
     assert app.get("/api/v1/app/bookings").json()[0]["deposit"]["status"] == "refunded"
     assert balance(s, "CUSTOMER_DEPOSITS") == 0 and balance(s, "GATEWAY_CLEARING") == 0
     # a later booking, then a no-show: the salon keeps the deposit
+    from apps.accounting.tasks import open_next_years
     from apps.booking.models import Appointment
     from apps.booking.services.appointments import set_status
+    open_next_years()   # as every night: in the last days of a year the booking falls in the next one
     with tenant_context(s["t"].id):
         a = Appointment.objects.get(id=b["id"])
         a2 = Appointment.objects.create(branch=a.branch, customer=a.customer, beneficiary=a.beneficiary, starts_at=a.starts_at,
