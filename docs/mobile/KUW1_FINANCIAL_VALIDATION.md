@@ -1,6 +1,6 @@
 # Figures of money in the apps
 
-The server is the only ledger. The apps add, round or estimate nothing; they show text the server sent, with three decimals for the dinar.
+The server is the only ledger. The apps add, round or estimate nothing; they show text the server sent, with three decimals for the dinar. The one exception is the till without internet, described below.
 
 | Figure | Source | Compared in tests with | Accountant |
 |---|---|---|---|
@@ -9,6 +9,9 @@ The server is the only ledger. The apps add, round or estimate nothing; they sho
 | Previous period | Invoices less returns by business day | The same | Not asked |
 | Profit of the period | `reports.sales`, from posted entries | Existing report tests | Not asked |
 | Cash in open drawers | The shift's own calculation | Existing shift tests | Not asked |
+| Total of a sale in the shop till | `/pos/quote`; the server refuses a sale whose total differs | A live sale and `check_books` | Not asked |
+| Total of a sale without internet | Worked out on the device in whole fils (`BigInt`), checked again by the server; a difference goes to review | 60 carts with the server's numbers | Not asked |
+| Worth of returned goods, money given back | The web's rule in whole fils, checked again by the server | The web's own cases; a live return and exchange | Not asked |
 | Owed to suppliers and by customers | Existing balances | Existing tests | Not asked |
 
 Sales are not receipts, and profit is shown only with the permission for it and named "in the books".

@@ -4,6 +4,13 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the till for shops in the KUW1 POS app (`pos_tablet/` 1.10.0)
+- A shop that signs in gets a native till for phones and tablets: scanning, search, variants, units, serials, discounts, customer, held carts, split payment, returns and exchanges, with the server's prices. Salons keep their till, in KUW1's look.
+- It sells without internet by the web till's rules. A sale whose answer never came is settled first and is never posted twice; `POST /pos/offline/sync` accepts `attempt` for that.
+- A sync screen shows what waits, what was refused and why. Nothing can be deleted there.
+- The manager's card, choosing the till, built-in scanners, the camera and the cash drawer. No physical device has been tested yet.
+- The session is kept in the system's encrypted storage. The package id, signing and the tablets' update channel are unchanged.
+
 ### Added — KUW1, the management app (`pda/`, was "KUW1 Retail")
 - KUW1's look in light and dark, a new icon, and a short start that never makes anyone wait. The look is one package for the three apps (`packages/kuw1_ui`).
 - Workspaces: the server says which screens a person is offered, and the app changes between them without signing out. With an older server the app shows what it showed before.

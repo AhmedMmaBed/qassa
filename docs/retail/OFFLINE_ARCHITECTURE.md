@@ -48,5 +48,9 @@ The calculation is tested against the server: `backend/tests/test_retail_offline
 * The browser is asked to keep the data when space runs low. It may refuse; clearing the browser's data before sending loses unsent receipts.
 * The saved data is not encrypted beyond what the computer's own disk encryption gives. Use a locked account on each till.
 
+## The KUW1 POS app
+From version 1.10 the app sells for shops too, by these same rules (`pos_tablet/lib/retail/shop.dart`), and must reach the same 60 totals. What is different on a phone or tablet is in the
+[mobile document](../mobile/KUW1_OFFLINE_SYNC_ARCHITECTURE.md).
+
 ## Not covered
 Stock counts keep working offline on the web (phase 4). Purchasing, transfers, reports and settings need internet.
