@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — public site and blog: the till's new settings and units
+- The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
+- Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
+
 ### Fixed — title of the blog's first page
 - It ended in "undefined" in browser tabs and search results, in both languages.
 ### Fixed — a new company's address works at once

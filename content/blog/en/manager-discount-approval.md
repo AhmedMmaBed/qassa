@@ -6,7 +6,7 @@ lang: en
 category: operations
 tags: ["discounts", "cashier permissions", "manager approval", "shop till"]
 date: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-29
 author: "KUW1 team"
 image: manager-approval-en.webp
 image_alt: "Manager approval window for a discount on the KUW1 till, using sample data"
@@ -56,7 +56,7 @@ A spoken “yes, give him something off” fixes neither the amount nor the item
 
 The system works out the total itself at that moment and does not rely on what the screen shows. The manager, the cashier, the total and the discount go into the audit log.
 
-**What you need first:** the device must be registered as a till for the branch, and the manager must choose a quick PIN in their account. Accounts that must use two-step sign-in cannot use a quick PIN. This approval is available on the shop till, not the salon till.
+**What you need first:** the device must be registered as a till for the branch, and the manager must choose a quick PIN in their account. Accounts that must use two-step sign-in cannot use a quick PIN. This approval is available on the shop till, not the salon till. Shops have a second way too: [a card the manager scans at the till](/blog/en/manager-approval-card), which also covers returns.
 
 ## Review discounts every week
 
