@@ -8,6 +8,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from apps.accounting.api.banks import BankIn
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
@@ -193,7 +194,7 @@ class PurchaseLineIn(serializers.Serializer):
     serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)
 
 
-class PurchaseIn(serializers.Serializer):
+class PurchaseIn(BankIn):
     branch_id = serializers.IntegerField()
     warehouse_id = serializers.IntegerField(required=False, allow_null=True)
     supplier_id = serializers.IntegerField(required=False, allow_null=True)
@@ -279,7 +280,7 @@ class PurchasesView(TenantAPIView):
         branch = branch_for(request, v["branch_id"])
         grn = purchasing.purchase(
             branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
-            supplier_ref=v["supplier_ref"], pay=v["pay"], paid_amount=v.get("paid_amount"), tax=v["tax"], reference=v["reference"], notes=v["notes"],
+            supplier_ref=v["supplier_ref"], pay=v["pay"], bank_id=v["bank_id"], paid_amount=v.get("paid_amount"), tax=v["tax"], reference=v["reference"], notes=v["notes"],
             lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), qty=x["qty"], unit_cost=x["unit_cost"],
                                              batches=x["batches"], serials=x["serials"]) for x in _tracked(v["lines"])])
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
@@ -310,7 +311,7 @@ class ReceiptBillView(TenantAPIView):
         return Response(GrnOut(_grns().get(id=pk)).data, status=status.HTTP_201_CREATED)
 
 
-class BillPayIn(serializers.Serializer):
+class BillPayIn(BankIn):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
     method = serializers.ChoiceField(choices=["transfer", "cash"], default="transfer")
     reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")

@@ -744,7 +744,8 @@
     "bad_debt_more_than_owed": "More than is owed on the invoice ({{balance}})",
     "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
     "bad_debt_cancelled": "This write-off was already cancelled",
-    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods"
+    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods",
+    "bank_unknown": "This bank does not exist or is stopped. Choose another one"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -4548,7 +4549,7 @@
   },
   "trs": {
     "sub": "What each drawer and safe holds, and cash moved between them and the bank",
-    "move": "Move cash",
+    "move": "Move money",
     "from": "From",
     "to": "To",
     "mainSafe": "Main safe",
@@ -4578,7 +4579,8 @@
     "opening": "Shift opening",
     "log": "Moves",
     "help": "Moving cash is neither a sale nor an expense. What leaves the drawer lowers what is expected in it, so the cashier is not short.",
-    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled."
+    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled.",
+    "oneBank": "{{a}} (by the books)"
   },
   "mod": {
     "open": "Open pages",
@@ -4709,5 +4711,14 @@
     "stops": "If your subscription stops, scheduled posts are cancelled and do not come back by themselves when you renew.",
     "connected": "Account connected",
     "notConnected": "The account was not connected. Try again."
+  },
+  "bank": {
+    "which": "Bank",
+    "choose": "Choose the bank",
+    "main": "general account",
+    "takes": "Customer transfers",
+    "takesHere": "Customer transfers arrive in this bank",
+    "takesHelp": "What customers pay by transfer is entered here, and what is paid back to them by transfer leaves from here. One bank only, for new payments.",
+    "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   }
 }

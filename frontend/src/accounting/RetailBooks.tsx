@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
@@ -130,12 +131,13 @@ function BooksCheck({ q }: { q: string }) {
 }
 
 function Settle({ q }: { q: string }) {
+  const { e } = useEntity()
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
   const toast = useToast()
   const r = useQuery({ queryKey: ['method-settlements', q], queryFn: () => api<Methods>(`/accounting/method-settlements${q}`) })
-  const [form, setForm] = useState<{ method_id: number; settled_on: string; gross: string; fees: string; reference: string } | null>(null)
+  const [form, setForm] = useState<{ method_id: number; settled_on: string; gross: string; fees: string; reference: string; bank_id?: number | null } | null>(null)
   const [undo, setUndo] = useState<{ id: number; reason: string } | null>(null)
   const s = useSave<Methods>([['method-settlements'], ['cash-flow'], ['account-ledger']], () => { setForm(null); setUndo(null); toast(t('common.saved')) })
   const d = r.data
@@ -152,7 +154,7 @@ function Settle({ q }: { q: string }) {
       {form && <><div className="two"><label className="field">{t('fin.gross')}<input className="input" dir="ltr" inputMode="decimal" required value={form.gross} onChange={(e) => setForm({ ...form, gross: e.target.value })} /></label>
         <label className="field">{t('fin.fees')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={form.fees} onChange={(e) => setForm({ ...form, fees: e.target.value })} /></label></div>
         <div className="two"><label className="field">{t('acc.date')}<input className="input" type="date" required max={today()} value={form.settled_on} onChange={(e) => setForm({ ...form, settled_on: e.target.value })} /></label>
-          <label className="field">{t('fin.providerRef')}<input className="input" dir="ltr" required maxLength={80} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label></div><ErrorText error={s.error} /></>}</Dialog>
+          <label className="field">{t('fin.providerRef')}<input className="input" dir="ltr" required maxLength={80} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label></div><BankPick entity={e?.id} value={form.bank_id} onChange={(bank_id) => setForm({ ...form, bank_id })} /><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!undo} title={t('acr.undo')} onClose={() => setUndo(null)} busy={s.busy} submitLabel={t('acr.undo')} onSubmit={() => s.save({ path: `/accounting/method-settlements/${undo!.id}/cancel${q}`, body: { reason: undo!.reason } })}>
       {undo && <><p className="small muted">{t('acr.undoHelp')}</p><label className="field">{t('book.reason')}<input className="input" required value={undo.reason} onChange={(e) => setUndo({ ...undo, reason: e.target.value })} /></label><ErrorText error={s.error} /></>}</Dialog></>
 }

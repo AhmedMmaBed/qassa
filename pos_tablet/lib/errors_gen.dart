@@ -42,6 +42,7 @@ const serverErrors = <String, List<String>>{
   "bad_debt_has_recovery": ["ما ينفعش يتلغي: العميل دفع جزء منه أو رجّع بضاعة", "It cannot be cancelled: the customer has paid part of it or returned goods"],
   "bad_debt_more_than_owed": ["المبلغ أكبر من اللي على الفاتورة ({{balance}})", "More than is owed on the invoice ({{balance}})"],
   "bad_debt_no_customer": ["الفاتورة دي من غير عميل، فما ينفعش يتعدم دينها", "This invoice has no customer, so its debt cannot be written off"],
+  "bank_unknown": ["هذا البنك غير موجود أو موقوف. اختر بنكًا آخر", "This bank does not exist or is stopped. Choose another one"],
   "barcode_exists": ["هذا الباركود مستخدم لمنتج آخر", "This barcode is already used by another product"],
   "barcode_invalid": ["الباركود غير صحيح، راجع الأرقام", "The barcode is not valid, check the digits"],
   "barcode_unknown": ["لا يوجد منتج بهذا الباركود", "No product has this barcode"],

@@ -9,10 +9,12 @@ from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.api.banks import BankIn
 from apps.accounting.api.finance_views import _branch, _date, _entity
 from apps.accounting.api.views import company_wide
 from apps.accounting.coa_template import SALON_COA
 from apps.accounting.models import DEBIT_NORMAL, Account, AccountRoleMapping, JournalLine
+from apps.accounting.services import banks
 from apps.accounting.services.finance import _balances, balance_of
 from apps.accounting.services.posting import resolve_role
 from apps.core.dates import accounting_date
@@ -70,12 +72,13 @@ def setup_out(entity):
         while a is not None:
             total[a] += v
             a = up[a]
+    in_bank = {a.id for a in banks.options(entity.id)[1:]}
     roles = {}
     for role, acc in AccountRoleMapping.objects.filter(legal_entity=entity).values_list("role", "account_id"):
         roles[role] = acc
     names = {a.name_en for a in accounts}
     return {"accounts": [{"id": a.id, "code": a.code, "name_ar": a.name_ar, "name_en": a.name_en, "type": a.type, "parent": a.parent_id, "is_postable": a.is_postable,
-                          "is_control": a.is_control, "is_active": a.is_active, "used": a.id in used, "own": str(own[a.id]), "total": str(total[a.id])} for a in accounts],
+                          "is_control": a.is_control, "is_active": a.is_active, "bank": a.id in in_bank, "takes_transfers": a.takes_transfers, "used": a.id in used, "own": str(own[a.id]), "total": str(total[a.id])} for a in accounts],
             "roles": [{"role": r, "account_id": roles.get(r), "name_ar": ar, "name_en": en} for r, (ar, en) in ROLE_NAMES.items() if r in roles or r in [x[-1] for x in [*LOSSES, *WARRANTY]]],
             "templates": [{"code": k, "name_ar": ar, "name_en": en, "accounts": [{"code": c, "name_ar": a, "name_en": e, "added": role in roles if role else e in names}
                                                                                  for c, a, e, _, _, _, role in rows]} for k, (ar, en, rows) in TEMPLATES.items()]}
@@ -115,6 +118,7 @@ class AccountEditIn(serializers.Serializer):
     name_ar = serializers.CharField(max_length=150, required=False)
     name_en = serializers.CharField(max_length=150, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+    takes_transfers = serializers.BooleanField(required=False)      # a bank: customers' transfers arrive in it
 
 
 class PostingRoleIn(serializers.Serializer):
@@ -215,7 +219,7 @@ class BooksCheckView(_Report):
 
 
 # ---------- settling the company's own payment methods ----------
-class MethodSettleIn(serializers.Serializer):
+class MethodSettleIn(BankIn):
     method_id = serializers.IntegerField()
     settled_on = serializers.DateField()
     gross = serializers.DecimalField(**MONEY)
@@ -292,7 +296,7 @@ class FilingIn(serializers.Serializer):
     reference = _text(80)
 
 
-class TaxPayIn(serializers.Serializer):
+class TaxPayIn(BankIn):
     paid_on = serializers.DateField()
     reference = serializers.CharField(max_length=80)
 

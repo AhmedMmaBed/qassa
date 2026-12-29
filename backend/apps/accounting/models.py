@@ -26,10 +26,12 @@ class Account(TenantScopedModel):
     is_postable = models.BooleanField(default=True)   # header accounts are not postable
     is_control = models.BooleanField(default=False)   # AR/AP/inventory: only subledger events may post
     is_active = models.BooleanField(default=True)
+    takes_transfers = models.BooleanField(default=False)   # the bank customers' transfers arrive in (services/banks.py)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "id"], name="uniq_account_tenant_id"),
+            models.UniqueConstraint(fields=["legal_entity"], condition=models.Q(takes_transfers=True), name="uniq_account_transfers"),
             models.UniqueConstraint(fields=["legal_entity", "code"], name="uniq_account_code"),
         ]
         ordering = ["code"]
@@ -200,6 +202,9 @@ class CashTransfer(TenantScopedModel):
     # which drawer of the branch, when it has several (pos.Register); empty: the branch's single drawer
     from_register = models.ForeignKey("pos.Register", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     to_register = models.ForeignKey("pos.Register", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # which bank, when the company has several (services/banks.py); empty: "Bank" itself
+    from_bank = models.ForeignKey(Account, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    to_bank = models.ForeignKey(Account, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     amount = models.DecimalField(**MONEY)
     currency = models.CharField(max_length=3, default="KWD")
     moved_on = models.DateField()          # accounting date

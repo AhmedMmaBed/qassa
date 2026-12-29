@@ -2,6 +2,7 @@
 from django.db import IntegrityError, transaction
 
 from apps.accounting.models import Account, AccountRoleMapping, AccountType, JournalLine
+from apps.accounting.services import banks
 from apps.accounting.services.finance import balance_of
 from apps.accounting.services.tree import free_code, home
 from apps.audit.services.log import record as audit
@@ -108,7 +109,7 @@ def _renumber(entity, acc, codes: dict, user):
         audit("accounting.accounts_renumbered", tenant_id=entity.tenant_id, actor=user, obj=acc, data={"codes": [[rows[pk].code, c] for pk, c in changed.items()]})
 
 
-def edit_account(acc, *, user, code=None, name_ar=None, name_en=None, is_active=None, parent_id=KEEP, subs=()) -> Account:
+def edit_account(acc, *, user, code=None, name_ar=None, name_en=None, is_active=None, parent_id=KEEP, subs=(), takes_transfers=None) -> Account:
     """subs: the numbers approved for accounts under this one, [{id, code}].
     The number, the names and the place in the tree are labels: entries point at the account itself, so they stay as they are."""
     entity = acc.legal_entity
@@ -131,11 +132,17 @@ def edit_account(acc, *, user, code=None, name_ar=None, name_en=None, is_active=
             for field, v in (("code", code), ("name_ar", name_ar), ("name_en", name_en), ("is_active", is_active)):
                 if v is not None:
                     setattr(acc, field, v.strip() if isinstance(v, str) else v)
+            if takes_transfers is not None or is_active is False:
+                acc.takes_transfers = bool(takes_transfers) and acc.is_active
+            if acc.takes_transfers:      # one bank at a time
+                Account.objects.filter(legal_entity=entity, takes_transfers=True).exclude(id=acc.id).update(takes_transfers=False)
             Account.objects.filter(id=acc.id).update(code=f"~{acc.id}")
             _renumber(entity, acc, {x["id"]: x["code"] for x in subs}, user)
-            acc.save(update_fields=["code", "name_ar", "name_en", "is_active", "parent"])
+            acc.save(update_fields=["code", "name_ar", "name_en", "is_active", "parent", "takes_transfers"])
+            if acc.takes_transfers and (takes_transfers or parent_id is not KEEP):      # still one of the banks where it is now
+                banks.named(entity.id, acc.id)
             audit("accounting.account_changed", tenant_id=acc.tenant_id, actor=user, obj=acc,
-                  data={"code": acc.code, "name_ar": acc.name_ar, "parent": acc.parent and acc.parent.code, "active": acc.is_active, "before": before})
+                  data={"code": acc.code, "name_ar": acc.name_ar, "parent": acc.parent and acc.parent.code, "active": acc.is_active, "takes_transfers": acc.takes_transfers, "before": before})
     except IntegrityError:
         raise DomainError(code="account_code_taken")
     return acc

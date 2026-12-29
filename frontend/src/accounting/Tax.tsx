@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
@@ -28,7 +29,7 @@ export default function Tax() {
   const [reg, setReg] = useState<Reg | null>(null)
   const [rate, setRate] = useState<NewRate | null>(null)
   const [file, setFile] = useState<{ date_to: string; reference: string } | null>(null)
-  const [pay, setPay] = useState<{ f: Filing; paid_on: string; reference: string } | null>(null)
+  const [pay, setPay] = useState<{ f: Filing; paid_on: string; reference: string; bank_id?: number | null } | null>(null)
   const [undo, setUndo] = useState<{ f: Filing; reason: string } | null>(null)
   const [view, setView] = useState<Filing | null>(null)
   const s = useSave<State>([['tax'], ['tax-return'], ['tax-codes']], () => { setReg(null); setRate(null); setFile(null); setPay(null); setUndo(null); toast(t('common.saved')) })
@@ -71,9 +72,9 @@ export default function Tax() {
       {file && d && <><p className="small muted">{t('tax.fileHelp')}</p><div className="two"><label className="field">{t('acc.from')}<input className="input" type="date" disabled value={d.next_from ?? ''} readOnly /></label>
         <label className="field">{t('acc.to')}<input className="input" type="date" required min={d.next_from ?? undefined} max={d.latest_to} value={file.date_to} onChange={(ev) => setFile({ ...file, date_to: ev.target.value })} /></label></div>
         <label className="field">{t('fin.reference')}<input className="input" dir="ltr" maxLength={80} value={file.reference} onChange={(ev) => setFile({ ...file, reference: ev.target.value })} /></label><ErrorText error={s.error} /></>}</Dialog>
-    <Dialog open={!!pay} title={pay ? t(Number(pay.f.due) < 0 ? 'tax.received' : 'inv2.pay') : ''} onClose={() => setPay(null)} busy={s.busy} onSubmit={() => s.save({ path: `/accounting/tax/filings/${pay!.f.id}/pay${q}`, body: { paid_on: pay!.paid_on, reference: pay!.reference } })}>
+    <Dialog open={!!pay} title={pay ? t(Number(pay.f.due) < 0 ? 'tax.received' : 'inv2.pay') : ''} onClose={() => setPay(null)} busy={s.busy} onSubmit={() => s.save({ path: `/accounting/tax/filings/${pay!.f.id}/pay${q}`, body: { paid_on: pay!.paid_on, reference: pay!.reference, bank_id: pay!.bank_id } })}>
       {pay && <><div className="tot big"><span>{t('tax.due')}</span><span className="money">{formatKWD(pay.f.due, lang)}</span></div><div className="two"><label className="field">{t('acc.date')}<input className="input" type="date" required min={pay.f.to} value={pay.paid_on} onChange={(ev) => setPay({ ...pay, paid_on: ev.target.value })} /></label>
-        <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" required maxLength={80} value={pay.reference} onChange={(ev) => setPay({ ...pay, reference: ev.target.value })} /></label></div><ErrorText error={s.error} /></>}</Dialog>
+        <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" required maxLength={80} value={pay.reference} onChange={(ev) => setPay({ ...pay, reference: ev.target.value })} /></label></div><BankPick entity={e?.id} value={pay.bank_id} onChange={(bank_id) => setPay({ ...pay, bank_id })} /><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!undo} title={t('acr.undo')} onClose={() => setUndo(null)} busy={s.busy} submitLabel={t('acr.undo')} onSubmit={() => s.save({ path: `/accounting/tax/filings/${undo!.f.id}/cancel${q}`, body: { reason: undo!.reason } })}>
       {undo && <><p className="small muted">{t('acr.undoHelp')}</p><label className="field">{t('book.reason')}<input className="input" required value={undo.reason} onChange={(ev) => setUndo({ ...undo, reason: ev.target.value })} /></label><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!view} wide title={view ? `${view.from} – ${view.to}` : ''} onClose={() => setView(null)}>{view && <Figures d={view.figures} />}</Dialog>

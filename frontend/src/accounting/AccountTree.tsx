@@ -7,8 +7,8 @@ import { Dialog, Icon, nameOf, useToast } from '../components/ui'
 import { formatKWD } from '../money'
 import type { Named } from './common'
 
-export type Acc = Named & { id: number; code: string; type: string; parent: number | null; is_postable: boolean; is_control: boolean; is_active: boolean; used: boolean; own: string; total: string }
-type Form = { id: number | null; code: string; name_ar: string; name_en: string; parent_id: string; type: string; is_postable: boolean; is_active: boolean; follow: '' | 'yes' | 'no' }
+export type Acc = Named & { id: number; code: string; type: string; parent: number | null; is_postable: boolean; is_control: boolean; is_active: boolean; bank: boolean; takes_transfers: boolean; used: boolean; own: string; total: string }
+type Form = { id: number | null; code: string; name_ar: string; name_en: string; parent_id: string; type: string; is_postable: boolean; is_active: boolean; follow: '' | 'yes' | 'no'; takes_transfers: boolean }
 
 const TYPES = ['asset', 'liability', 'equity', 'revenue', 'expense']
 const CODE = '[0-9][0-9.\\-]*'
@@ -35,7 +35,7 @@ export function AccountTree({ q, accounts, roles, edit, onRules }: { q: string; 
   const [shut, setShut] = useState<Set<number>>(new Set())
   const [find, setFind] = useState('')
   const [form, setForm] = useState<Form | null>(null)
-  const s = useSave<unknown>([['acc-setup'], ['accounts']], () => { setForm(null); toast(t('common.saved')) })
+  const s = useSave<unknown>([['acc-setup'], ['accounts'], ['banks'], ['treasury']], () => { setForm(null); toast(t('common.saved')) })
   const of = new Map(accounts.map((a) => [a.id, a]))
   const kids = new Map<number | null, Acc[]>()
   for (const a of accounts) kids.set(a.parent, [...(kids.get(a.parent) ?? []), a])
@@ -50,8 +50,8 @@ export function AccountTree({ q, accounts, roles, edit, onRules }: { q: string; 
 
   const groups = accounts.filter((a) => (kids.get(a.id)?.length ?? 0) > 0)
   const toggle = (id: number) => setShut((x) => { const y = new Set(x); if (!y.delete(id)) y.add(id); return y })
-  const add = (p: Acc | null) => { s.reset(); setForm({ id: null, code: nextCode(accounts, p?.id ?? null), name_ar: '', name_en: '', parent_id: p ? String(p.id) : '', type: p?.type ?? 'asset', is_postable: !!p, is_active: true, follow: '' }) }
-  const open = (a: Acc) => { s.reset(); setForm({ id: a.id, code: a.code, name_ar: a.name_ar, name_en: a.name_en, parent_id: a.parent ? String(a.parent) : '', type: a.type, is_postable: a.is_postable, is_active: a.is_active, follow: '' }) }
+  const add = (p: Acc | null) => { s.reset(); setForm({ id: null, code: nextCode(accounts, p?.id ?? null), name_ar: '', name_en: '', parent_id: p ? String(p.id) : '', type: p?.type ?? 'asset', is_postable: !!p, is_active: true, follow: '', takes_transfers: false }) }
+  const open = (a: Acc) => { s.reset(); setForm({ id: a.id, code: a.code, name_ar: a.name_ar, name_en: a.name_en, parent_id: a.parent ? String(a.parent) : '', type: a.type, is_postable: a.is_postable, is_active: a.is_active, follow: '', takes_transfers: a.takes_transfers }) }
   const places = form ? accounts.filter((a) => a.is_active && !a.is_control && (form.id === null || (a.type === form.type && a.id !== form.id && !above(a).some((x) => x.id === form.id)))) : []
   const parent = form?.parent_id ? of.get(Number(form.parent_id)) : undefined
   const was = form?.id ? of.get(form.id) : undefined
@@ -63,7 +63,7 @@ export function AccountTree({ q, accounts, roles, edit, onRules }: { q: string; 
   const save = () => { if (!form) return
     const body = { code: form.code, name_ar: form.name_ar, name_en: form.name_en, parent_id: form.parent_id ? Number(form.parent_id) : null }
     s.save(form.id === null ? { path: `/accounting/setup/accounts${q}`, body: { ...body, type: parent?.type ?? form.type, is_postable: form.is_postable } }
-      : { path: `/accounting/setup/accounts/${form.id}${q}`, method: 'PATCH', body: { ...body, is_active: form.is_active, ...(form.follow === 'yes' ? { subs: moving.map((x) => ({ id: x.a.id, code: x.code })) } : {}) } }) }
+      : { path: `/accounting/setup/accounts/${form.id}${q}`, method: 'PATCH', body: { ...body, is_active: form.is_active, ...(was?.bank && form.takes_transfers !== was.takes_transfers ? { takes_transfers: form.takes_transfers } : {}), ...(form.follow === 'yes' ? { subs: moving.map((x) => ({ id: x.a.id, code: x.code })) } : {}) } }) }
 
   return <><div className="row" style={{ marginBottom: 12 }}><input className="input" type="search" style={{ maxWidth: 260 }} placeholder={t('acr.find')} aria-label={t('acr.find')} value={find} onChange={(e) => setFind(e.target.value)} />
     <button type="button" className="btn sm" onClick={() => setShut(new Set())}>{t('acr.openAll')}</button><button type="button" className="btn sm" onClick={() => setShut(new Set(groups.map((a) => a.id)))}>{t('acr.closeAll')}</button><span className="grow" />
@@ -71,7 +71,7 @@ export function AccountTree({ q, accounts, roles, edit, onRules }: { q: string; 
     <div className="tw"><table><thead><tr><th>{t('acr.name')}</th><th>{t('acr.type')}</th><th className="n">{t('acr.balance')}</th><th /></tr></thead><tbody>{rows.map(({ a, depth, subs }) => <tr key={a.id}>
       <td style={{ paddingInlineStart: 8 + depth * 22 }}>{subs > 0 ? <button type="button" className="btn ghost sm" style={{ minWidth: 30, padding: 2 }} aria-expanded={!!hits || !shut.has(a.id)} aria-label={nameOf(a, lang)} onClick={() => toggle(a.id)}>{hits || !shut.has(a.id) ? '−' : '+'}</button> : <span style={{ display: 'inline-block', width: 30 }} />}
         {' '}<bdi className="num muted">{a.code}</bdi> {subs > 0 || !a.is_postable ? <b>{nameOf(a, lang)}</b> : nameOf(a, lang)} {subs > 0 && <span className="cap muted">({subs})</span>}
-        {a.is_control && <span className="pill info">{t('acr.control')}</span>}{!a.is_active && <span className="pill mute">{t('acr.stopped')}</span>}</td>
+        {a.is_control && <span className="pill info">{t('acr.control')}</span>}{!a.is_active && <span className="pill mute">{t('acr.stopped')}</span>}{a.bank && a.takes_transfers && <span className="pill info">{t('bank.takes')}</span>}</td>
       <td>{t(`acr.ty.${a.type}`)}</td><td className="n money">{formatKWD(a.total, lang)}{subs > 0 && a.own !== '0.000' && <div className="cap muted">{t('acr.onItself', { a: formatKWD(a.own, lang) })}</div>}</td>
       <td className="n" style={{ whiteSpace: 'nowrap' }}>{edit && <>{a.is_active && !a.is_control && <button type="button" className="btn ghost sm" onClick={() => add(a)}><Icon name="plus" />{t('acr.addUnder')}</button>}<button type="button" className="btn ghost sm" onClick={() => open(a)}>{t('common.edit')}</button></>}</td></tr>)}
       {!rows.length && <tr><td colSpan={4} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>
@@ -88,6 +88,8 @@ export function AccountTree({ q, accounts, roles, edit, onRules }: { q: string; 
         <div className="two"><label className="field">{t('acr.nameAr')}<input className="input" required maxLength={150} value={form.name_ar} onChange={(e) => set({ name_ar: e.target.value })} /></label><label className="field">{t('acr.nameEn')}<input className="input" dir="ltr" maxLength={150} value={form.name_en} onChange={(e) => set({ name_en: e.target.value })} /></label></div>
         {form.id === null ? <label className="chk"><span>{t('acr.heading')}<small>{t('acr.headingHelp')}</small></span><input type="checkbox" className="sw" checked={!form.is_postable} onChange={(e) => set({ is_postable: !e.target.checked })} /></label>
           : <label className="chk"><span>{t('common.active')}<small>{t('acr.activeHelp')}</small></span><input type="checkbox" className="sw" checked={form.is_active} onChange={(e) => set({ is_active: e.target.checked })} /></label>}
-        {form.id === null && parent && roles.has(parent.id) && <div className="notice info"><Icon name="info" /><span>{t('acr.stillAbove', { a: nameOf(parent, lang) })} <button type="button" className="lnk" onClick={() => { setForm(null); onRules() }}>{t('acr.part.roles')}</button></span></div>}
+        {was?.bank && form.is_active && <label className="chk"><span>{t('bank.takesHere')}<small>{t('bank.takesHelp')}</small></span><input type="checkbox" className="sw" checked={form.takes_transfers} onChange={(e) => set({ takes_transfers: e.target.checked })} /></label>}
+        {form.id === null && parent && roles.get(parent.id)?.includes('BANK') && <div className="notice info"><Icon name="info" /><span>{t('bank.newHelp')}</span></div>}
+        {form.id === null && parent && roles.has(parent.id) && !roles.get(parent.id)?.includes('BANK') && <div className="notice info"><Icon name="info" /><span>{t('acr.stillAbove', { a: nameOf(parent, lang) })} <button type="button" className="lnk" onClick={() => { setForm(null); onRules() }}>{t('acr.part.roles')}</button></span></div>}
         <ErrorText error={s.error} /></>}</Dialog></>
 }

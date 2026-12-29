@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, useToast } from '../components/ui'
@@ -20,10 +21,10 @@ export default function Commissions() {
   const toast = useToast()
   const q = useQuery({ queryKey: ['commissions'], queryFn: () => api<Row[]>('/commissions') })
   const [open, setOpen] = useState<Row | null>(null)
-  const [pay, setPay] = useState<{ row: Row; amount: string; method: string; reference: string; key: string } | null>(null)
+  const [pay, setPay] = useState<{ row: Row; amount: string; method: string; reference: string; key: string; bank_id?: number | null } | null>(null)
   const { save, busy, error, reset } = useSave<unknown>([['commissions']], () => { toast(t('common.saved')); setPay(null) })
   const tips = useQuery({ queryKey: ['tips'], queryFn: () => api<Tip[]>('/staff/tips') })
-  const [tip, setTip] = useState<{ row: Tip; amount: string; method: string; reference: string; key: string } | null>(null)
+  const [tip, setTip] = useState<{ row: Tip; amount: string; method: string; reference: string; key: string; bank_id?: number | null } | null>(null)
   const tSave = useSave<unknown>([['tips']], () => { toast(t('common.saved')); setTip(null) })
   const owing = tips.data?.filter((r) => Number(r.owed) > 0) ?? []
   const name = (r: { name_ar: string; name_en: string }) => (lang === 'en' && r.name_en) || r.name_ar
@@ -48,7 +49,7 @@ export default function Commissions() {
           {tips.data && owing.length === 0 && <tr><td colSpan={3} className="empty">{t('tips.none')}</td></tr>}</tbody></table></div>
 
       <Dialog open={!!tip} title={tip ? `${t('tips.pay')}: ${name(tip.row)}` : ''} onClose={() => setTip(null)} busy={tSave.busy}
-        onSubmit={() => tSave.save({ path: `/staff/${tip!.row.staff_id}/tips/payout`, idempotencyKey: tip!.key, body: { amount: tip!.amount, method: tip!.method, reference: tip!.reference, branch_id: branch?.id } })}>
+        onSubmit={() => tSave.save({ path: `/staff/${tip!.row.staff_id}/tips/payout`, idempotencyKey: tip!.key, body: { amount: tip!.amount, method: tip!.method, reference: tip!.reference, bank_id: tip!.bank_id, branch_id: branch?.id } })}>
         {tip && <>
           <div className="two">
             <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={tip.amount} onChange={(e) => setTip({ ...tip, amount: e.target.value })} required /></label>
@@ -56,6 +57,7 @@ export default function Commissions() {
               {['cash', 'bank', 'payroll'].map((m) => <option key={m} value={m}>{t(`tips.m.${m}`)}</option>)}</select></label>
           </div>
           {tip.method !== 'cash' && <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={tip.reference} onChange={(e) => setTip({ ...tip, reference: e.target.value })} required={tip.method === 'bank'} /></label>}
+          {tip.method === 'bank' && <BankPick entity={branch?.legal_entity} value={tip.bank_id} onChange={(bank_id) => setTip({ ...tip, bank_id })} />}
           <div className="cap muted">{t(`tips.h.${tip.method}`)}</div>
           <ErrorText error={tSave.error} />
         </>}
@@ -70,7 +72,7 @@ export default function Commissions() {
       </Dialog>
 
       <Dialog open={!!pay} title={pay ? `${t('com.pay')}: ${name(pay.row)}` : ''} onClose={() => setPay(null)} busy={busy}
-        onSubmit={() => save({ path: `/staff/${pay!.row.staff_id}/payout`, idempotencyKey: pay!.key, body: { amount: pay!.amount, method: pay!.method, reference: pay!.reference, branch_id: branch?.id } })}>
+        onSubmit={() => save({ path: `/staff/${pay!.row.staff_id}/payout`, idempotencyKey: pay!.key, body: { amount: pay!.amount, method: pay!.method, reference: pay!.reference, bank_id: pay!.bank_id, branch_id: branch?.id } })}>
         {pay && <>
           <div className="small muted">{t('com.payHelp', { month: formatKWD(pay.row.month, lang), balance: formatKWD(pay.row.balance, lang) })}</div>
           <div className="two">
@@ -79,6 +81,7 @@ export default function Commissions() {
               {['cash', 'bank', 'payroll'].map((m) => <option key={m} value={m}>{t(`tips.m.${m}`)}</option>)}</select></label>
           </div>
           {pay.method !== 'cash' && <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required={pay.method === 'bank'} /></label>}
+          {pay.method === 'bank' && <BankPick entity={branch?.legal_entity} value={pay.bank_id} onChange={(bank_id) => setPay({ ...pay, bank_id })} />}
           <div className="cap muted">{t(`tips.h.${pay.method}`)}</div>
           <ErrorText error={error} />
         </>}

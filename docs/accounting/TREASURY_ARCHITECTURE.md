@@ -11,7 +11,7 @@ Decisions 02 and 07 of the owner's brief. Code: `apps/accounting/services/treasu
 | Safe | 1106 `CASH_SAFE` | branch; the main safe is the balance without a branch |
 | Petty cash | 1107 `PETTY_CASH` | branch |
 | On its way to the bank | 1108 `CASH_IN_TRANSIT` | company |
-| Bank | 1102 `BANK` | company |
+| Bank | 1102 `BANK`, or one bank under it (CHART_OF_ACCOUNTS.md) | company |
 | Owner | 3301 `OWNER_CURRENT` | company |
 
 The three new accounts are added to a company the first time one is used. KNET and gateway clearing stay as they were (settlements).
