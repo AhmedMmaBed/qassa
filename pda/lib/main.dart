@@ -15,6 +15,13 @@ import 'manage/invoices.dart';
 import 'manage/notices.dart';
 import 'manage/reports.dart';
 import 'manage/team.dart';
+import 'money/buying.dart';
+import 'money/entry.dart' show allBranches;
+import 'money/expenses.dart';
+import 'money/settlements.dart';
+import 'money/statements.dart';
+import 'money/suppliers.dart';
+import 'money/treasury.dart';
 import 'settings.dart';
 import 'stock/work.dart';
 import 'ui/kit.dart';
@@ -325,6 +332,11 @@ class _HomeState extends State<Home> {
                 'ratings' => [('ratings', Icons.star_outline, RatingsScreen(app: a))],
                 'my_work' => [('my_work', Icons.today, MyWorkScreen(app: a))],
                 'suppliers_owed' => [('suppliers_owed', Icons.local_shipping_outlined, SuppliersOwedList(app: a))],
+                'treasury' => [('treasury', Icons.savings_outlined, TreasuryScreen(app: a))],
+                'expenses' => [('expenses', Icons.payments_outlined, ExpensesScreen(app: a))],
+                'buying' => [('buying', Icons.shopping_bag_outlined, BuyingScreen(app: a))],
+                'settlements' when allBranches(a) => [('settlements', Icons.account_balance_outlined, SettlementsScreen(app: a))],
+                'statements' => [('statements', Icons.menu_book_outlined, StatementsScreen(app: a))],
                 'stock_work' => [('work', Icons.inventory_2_outlined, WorkScreen(app: a))],
                 'stock_history' => [('history', Icons.history, HistoryScreen(app: a))],
                 _ => <(String, IconData, Widget)>[],

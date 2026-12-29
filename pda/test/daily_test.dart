@@ -39,12 +39,12 @@ Map<String, dynamic> server(List<String> items, [Map<String, dynamic> more = con
       '/customers': [huda], '/customers/4': huda, '/customers/4/wallet': {'points': 120, 'packages': [], 'history': []}, '/staff': staff, '/catalog/services': services, '/pos/invoices': [bill, {...bill, 'id': 32, 'number': 'INV-32', 'customer': 77}], '/pos/invoices/31': bill, ...more};
 
 /// The screens at the narrowest phone, in both languages and dark: nothing may run over.
-Future<void> everywhere(WidgetTester t, J who, Map<String, dynamic> s, [Future<void> Function()? inside]) async {
+Future<void> everywhere(WidgetTester t, J who, Map<String, dynamic> s, [Future<void> Function()? inside, List<String> features = on]) async {
   for (final (l, m) in [('ar', ThemeMode.dark), ('en', ThemeMode.light)]) {
     lang.value = l;
     look.value = m;
     await t.pumpWidget(const SizedBox());
-    await open(t, who, on, s);
+    await open(t, who, features, s);
     expect(t.takeException(), isNull);
     if (inside != null) await inside();
     expect(t.takeException(), isNull);
