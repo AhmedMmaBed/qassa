@@ -222,6 +222,7 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 
 ### Changed — privacy and account deletion pages
 - Both pages say KUW1 instead of Qassa, in Arabic and English, and call the apps KUW1 Booking and KUW1 POS. The line that called KUW1 a trading name of Qassa is gone. What the pages promise is unchanged.
+- The privacy page names the company that operates KUW1, and its address.
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)
