@@ -41,18 +41,28 @@ class CommissionEntry(TenantScopedModel):
         ACCRUAL = "accrual"
         REVERSAL = "reversal"   # after a return
         PAYOUT = "payout"
+        CANCEL = "cancel"       # a payout recorded by mistake, undone in full; the payout itself never changes
+        RECOVERY = "recovery"   # a commission paid out before its sale was returned, settled by the employee or waived
 
     staff = models.ForeignKey(StaffMember, on_delete=models.PROTECT, related_name="commissions")
     kind = models.CharField(max_length=8, choices=Kind.choices)
     invoice_line = models.ForeignKey("pos.InvoiceLine", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     base = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
-    amount = models.DecimalField(max_digits=18, decimal_places=3)  # + accrual, − reversal/payout
+    amount = models.DecimalField(max_digits=18, decimal_places=3)  # + accrual/cancel/recovery, − reversal/payout
     reference = models.CharField(max_length=60, blank=True)
-    # a payout only: where the money came from (blank on payouts recorded before this was asked: the bank)
+    # where the money came from or went back to (blank on payouts recorded before this was asked: the bank); "waived": no money
     method = models.CharField(max_length=8, blank=True, default="", db_default="")
     cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="commission_payouts")
+    payout = models.OneToOneField("self", on_delete=models.PROTECT, null=True, blank=True, related_name="cancelled_by")  # a cancel only: what it undoes
+    reason = models.CharField(max_length=300, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_commission_tenant_id"),
+                       models.CheckConstraint(condition=models.Q(kind="cancel", payout__isnull=False) | (~models.Q(kind="cancel") & models.Q(payout__isnull=True)),
+                                              name="commission_cancel_payout"),
+                       models.CheckConstraint(condition=~models.Q(kind__in=("cancel", "recovery")) | models.Q(amount__gt=0), name="commission_back_positive")]
 
 
 class WorkingHours(TenantScopedModel):

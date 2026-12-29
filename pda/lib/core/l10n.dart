@@ -675,6 +675,8 @@ const _t = <String, List<String>>{
   'ck_accrual': ['عمولة', 'Commission'],
   'ck_reversal': ['خصم بسبب مرتجع', 'Taken back for a return'],
   'ck_payout': ['صرف', 'Paid out'],
+  'ck_cancel': ['إلغاء صرف', 'Payout cancelled'],
+  'ck_recovery': ['تسوية', 'Settled'],
   'schedule': ['مواعيد العمل', 'Working hours'],
   'noSchedule': ['لم تُحدَّد مواعيد', 'No hours were set'],
   'timeOff': ['الإجازات', 'Time off'],

@@ -1,11 +1,14 @@
 """Staff commissions: accrued when the invoice is issued, on the service line's net amount (after discount);
-package sessions count at their fixed session value. Returns reverse in proportion. Paid out from the open drawer, by bank or with the salary, like tips."""
+package sessions count at their fixed session value. Returns reverse in proportion. Paid out from the open drawer, by bank or with the salary, like tips.
+A payout recorded by mistake is cancelled in full; what an employee owes after a return is taken from the next commission,
+or recovered: repaid, taken with the salary, or waived."""
 from collections import defaultdict
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Sum
 
+from apps.accounting.models import JournalEntry
 from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date, day_bounds
@@ -112,4 +115,78 @@ def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, metho
                    memo=f"Commission payout {staff.full_name_ar} {reference}",
                    lines=[Line("COMMISSIONS_PAYABLE", debit=amount, branch_id=branch_id), Line(CREDIT[method], credit=amount, branch_id=branch_id)])
         audit("staff.commission_paid", tenant_id=staff.tenant_id, actor=user, obj=entry, data={"amount": str(amount), "method": method})
+    return entry
+
+
+def _paid_net(staff) -> Decimal:
+    """What the employee kept of the payouts: less the cancelled ones and what was repaid or waived."""
+    q = CommissionEntry.objects.filter(staff=staff, kind__in=("payout", "cancel", "recovery"))
+    return money(-(q.aggregate(s=Sum("amount"))["s"] or 0))
+
+
+def _drawer_in(branch_id):
+    """The drawer open now, which the money goes into. A closed shift is never touched."""
+    from apps.pos.services.sales import open_session_for
+    session = open_session_for(branch_id, lock=True)
+    if session is None:
+        raise DomainError(code="no_open_session")
+    return session
+
+
+def payout_entry(payout) -> JournalEntry:
+    return JournalEntry.objects.get(source_type="staff.commission_payout", source_id=str(payout.id), event_type="commission.paid")
+
+
+def cancel_payout(*, payout, reason, user) -> CommissionEntry:
+    """The payout's exact opposite, dated today, at the payout's branch. Once, and in full."""
+    reason = reason.strip()
+    if not reason:
+        raise DomainError(code="reason_required")
+    if payout.kind != "payout":
+        raise DomainError(code="commission_not_payout")
+    method, amount = payout.method or "bank", -payout.amount
+    with transaction.atomic():
+        staff = StaffMember.objects.select_for_update().get(id=payout.staff_id)
+        if CommissionEntry.objects.filter(payout=payout).exists():
+            raise DomainError(code="commission_already_cancelled")
+        if amount > _paid_net(staff):   # it was repaid or waived already: undoing it as well would owe the employee money nobody earned
+            raise DomainError(code="commission_already_recovered")
+        old = payout_entry(payout)
+        entry = CommissionEntry.objects.create(staff=staff, kind="cancel", amount=amount, reference=payout.reference, method=method, payout=payout,
+                                               cash_session=_drawer_in(old.branch_id) if method == "cash" else None, reason=reason)
+        post_entry(legal_entity_id=old.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=old.branch_id,
+                   source_type="staff.commission_cancel", source_id=str(entry.id), event_type="commission.payout_cancelled",
+                   memo=f"Commission payout cancelled {staff.full_name_ar} {old.number}: {reason}",
+                   lines=[Line(CREDIT[method], debit=amount, branch_id=old.branch_id), Line("COMMISSIONS_PAYABLE", credit=amount, branch_id=old.branch_id)])
+        audit("staff.commission_payout_cancelled", tenant_id=staff.tenant_id, actor=user, obj=entry, reason=reason,
+              data={"amount": str(amount), "method": method, "payout": payout.id})
+    return entry
+
+
+RECOVER = {**CREDIT, "waived": "COMMISSION_EXPENSE"}
+
+
+def recover(*, staff, amount, method, reference, reason, legal_entity_id, branch_id, user) -> CommissionEntry:
+    """Settles what the employee owes after a return took back a commission already paid. Never more than that."""
+    amount, reference, reason = money(amount), reference.strip(), reason.strip()
+    if method not in RECOVER:
+        raise DomainError(code="tip_method_unknown")
+    if method == "bank" and not reference:
+        raise DomainError(code="payment_reference_required")
+    if method == "waived" and not reason:
+        raise DomainError(code="reason_required")
+    with transaction.atomic():
+        StaffMember.objects.select_for_update().get(id=staff.id)
+        owes = -balance(staff)
+        if owes <= 0:
+            raise DomainError(code="commission_nothing_owed")
+        if amount <= 0 or amount > owes:
+            raise DomainError(code="overpayment", details={"balance": str(owes)})
+        entry = CommissionEntry.objects.create(staff=staff, kind="recovery", amount=amount, reference=reference, method=method, reason=reason,
+                                               cash_session=_drawer_in(branch_id) if method == "cash" else None)
+        post_entry(legal_entity_id=legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch_id,
+                   source_type="staff.commission_recovery", source_id=str(entry.id), event_type="commission.recovered",
+                   memo=f"Commission recovered {staff.full_name_ar} {method} {reference or reason}".strip(),
+                   lines=[Line(RECOVER[method], debit=amount, branch_id=branch_id), Line("COMMISSIONS_PAYABLE", credit=amount, branch_id=branch_id)])
+        audit("staff.commission_recovered", tenant_id=staff.tenant_id, actor=user, obj=entry, reason=reason, data={"amount": str(amount), "method": method})
     return entry

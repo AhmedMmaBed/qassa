@@ -27,6 +27,7 @@ PERMISSIONS = {
     "pos.giftcards.manage": "Block, reopen and replace gift cards",
     "marketing.manage": "Manage packages, coupons and loyalty settings",
     "commission.pay": "Pay out staff commissions",
+    "commission.correct": "Cancel a commission payout and waive what an employee owes",   # not with commission.pay: a finance manager gets it by choice
     # POS & operations (implemented in phase 3)
     "pos.sell": "Sell at the POS",
     "pos.discount.line": "Apply discounts within the role limit",

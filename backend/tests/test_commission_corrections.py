@@ -1,0 +1,219 @@
+"""A commission payout recorded by mistake is cancelled; a commission paid before its sale was returned is settled."""
+from decimal import Decimal
+
+import pytest
+from django.db import IntegrityError, connection, transaction
+
+from apps.accounting.models import FiscalPeriod
+from apps.accounting.services.integrity import check_books
+from apps.audit.models import AuditLog
+from apps.pos.models import CashSession
+from apps.pos.services.sales import close_session, expected_cash
+from apps.staff.models import CommissionEntry
+from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Membership
+from tests.conftest import client_for
+from tests.test_commission_payout import earned, pay, row  # noqa: F401
+from tests.test_phase3_operations import balance, open_drawer, salon  # noqa: F401
+from tests.test_phase4 import manager, owner
+
+pytestmark = pytest.mark.django_db
+D = Decimal
+
+
+def post(s, path, key, who=None, **body):
+    return (who or owner(s)).post(f"/api/v1/staff/{path}", body, format="json", HTTP_IDEMPOTENCY_KEY=key)
+
+
+def cancel(s, st, key, entry=None, reason="صرف بالغلط", who=None):
+    entry = entry or next(e["id"] for e in row(s, st)["recent"] if e["kind"] == "payout")
+    return post(s, f"{st.id}/payout/{entry}/cancel", key, who, reason=reason)
+
+
+def recover(s, st, key, who=None, **body):
+    return post(s, f"{st.id}/commission-recovery", key, who, branch_id=s["b"]["HAW"].id, **body)
+
+
+def give_back(s, inv, amount="15.000"):
+    r = manager(s).post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {"lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": amount}], "reason": "مرتجع"},
+                        format="json", HTTP_IDEMPOTENCY_KEY="back" + amount)
+    assert r.status_code == 201, r.content
+
+
+def books(s):
+    with tenant_context(s["t"].id):
+        return check_books(s["b"]["HAW"].legal_entity)
+
+
+def code(r):
+    return r.json()["error"]["code"]
+
+
+def drawer(s):
+    with tenant_context(s["t"].id):
+        return expected_cash(CashSession.objects.get(status="open"))
+
+
+@pytest.mark.parametrize("method,role", [("cash", "CASH_DRAWER"), ("bank", "BANK"), ("payroll", "SALARIES_PAYABLE")])
+def test_cancelled_payout_returns_everything_once(earned, method, role):  # noqa: F811
+    s, st, _ = earned
+    before, till = balance(s, role), drawer(s)
+    assert pay(s, st, "p", amount="1.500", method=method, reference="TR1").status_code == 201
+    assert balance(s, role) == before - D("1.500")
+    entry = next(e["id"] for e in row(s, st)["recent"] if e["kind"] == "payout")
+    assert cancel(s, st, "c0", reason="  ").status_code == 400
+    r = cancel(s, st, "c")
+    assert r.status_code == 201 and r.json()["balance"] == "1.500"
+    assert cancel(s, st, "c").status_code == 201                      # the same request again changes nothing
+    assert code(cancel(s, st, "c2", entry)) == "commission_already_cancelled"
+    assert balance(s, role) == before and balance(s, "COMMISSIONS_PAYABLE") == D("-1.500") and drawer(s) == till
+    got = row(s, st)
+    assert got["month"] == "1.500" and [(e["kind"], e["cancelled"]) for e in got["recent"]] == [("cancel", False), ("payout", True), ("accrual", False)]
+    assert books(s) == []
+    with tenant_context(s["t"].id):
+        assert AuditLog.objects.filter(action="staff.commission_payout_cancelled").count() == 1
+    assert pay(s, st, "again", amount="1.500", method="payroll").status_code == 201   # and it can be paid out properly
+
+
+def test_old_payout_without_a_method_goes_back_to_the_bank(earned):  # noqa: F811
+    s, st, _ = earned
+    bank = balance(s, "BANK")
+    pay(s, st, "p", amount="1.000", reference="TR")
+    with tenant_context(s["t"].id), connection.cursor() as c:   # as recorded before the method was asked for
+        c.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        c.execute("ALTER TABLE staff_commissionentry DISABLE TRIGGER staff_commissionentry_immutable")
+        c.execute("UPDATE staff_commissionentry SET method='' WHERE kind='payout'")
+        c.execute("ALTER TABLE staff_commissionentry ENABLE TRIGGER staff_commissionentry_immutable")
+    assert cancel(s, st, "c").status_code == 201
+    assert balance(s, "BANK") == bank and books(s) == []
+
+
+def test_cash_comes_back_to_the_drawer_open_now(earned):  # noqa: F811
+    s, st, _ = earned
+    pay(s, st, "p", amount="1.500", method="cash")
+    with tenant_context(s["t"].id):
+        old = CashSession.objects.get(status="open")
+        close_session(old, "33.500", s["cashier"])
+    assert code(cancel(s, st, "c")) == "no_open_session"
+    open_drawer(s)
+    start = drawer(s)
+    assert cancel(s, st, "c2").status_code == 201
+    assert drawer(s) == start + D("1.500")
+    with tenant_context(s["t"].id):
+        old.refresh_from_db()
+        assert old.expected_cash == D("33.500") == expected_cash(old)   # the closed shift did not move
+    assert [d for d in books(s) if d["check"] not in ("CASH_DRAWER", "cash_opening_without_entry")] == []
+
+
+def test_cancel_after_the_payout_period_was_closed_is_dated_today(earned):  # noqa: F811
+    s, st, _ = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    with tenant_context(s["t"].id):
+        FiscalPeriod.objects.update(status="closed")
+    assert code(cancel(s, st, "c")) == "period_closed"
+    with tenant_context(s["t"].id):
+        assert CommissionEntry.objects.filter(kind="cancel").count() == 0
+        FiscalPeriod.objects.update(status="open")
+    assert cancel(s, st, "c2").status_code == 201
+    from apps.accounting.models import JournalEntry
+    from apps.core.dates import accounting_date
+    with tenant_context(s["t"].id):
+        assert JournalEntry.objects.get(source_type="staff.commission_cancel").entry_date == accounting_date()
+
+
+@pytest.mark.parametrize("method,role,extra", [("cash", "CASH_DRAWER", {}), ("bank", "BANK", {"reference": "TR9"}), ("payroll", "SALARIES_PAYABLE", {}),
+                                               ("waived", "COMMISSION_EXPENSE", {"reason": "ترك العمل"})])
+def test_returned_commission_is_settled_up_to_what_is_owed(earned, method, role, extra):  # noqa: F811
+    s, st, inv = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    assert code(recover(s, st, "r0", amount="1.000", method="payroll")) == "commission_nothing_owed"
+    give_back(s, inv)
+    assert row(s, st)["balance"] == "-1.500"
+    before = balance(s, role)
+    assert code(recover(s, st, "r1", amount="1.501", method=method, **extra)) == "overpayment"
+    assert code(recover(s, st, "r2", amount="0", method=method, **extra)) == "overpayment"
+    assert recover(s, st, "r3", amount="0.500", method=method, **extra).json()["balance"] == "-1.000"
+    assert recover(s, st, "r4", amount="1.000", method=method, **extra).json()["balance"] == "0.000"
+    assert balance(s, role) == before + D("1.500") and balance(s, "COMMISSIONS_PAYABLE") == 0
+    assert row(s, st)["month"] == "0.000" and books(s) == []
+    assert code(recover(s, st, "r5", amount="0.001", method=method, **extra)) == "commission_nothing_owed"
+    assert code(cancel(s, st, "c")) == "commission_already_recovered"   # the same money cannot come back twice
+    assert row(s, st)["balance"] == "0.000"
+
+
+def test_what_each_way_needs(earned):  # noqa: F811
+    s, st, inv = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    give_back(s, inv)
+    assert code(recover(s, st, "a", amount="1.000", method="bank")) == "payment_reference_required"
+    assert code(recover(s, st, "b", amount="1.000", method="waived")) == "reason_required"
+    assert recover(s, st, "c", amount="1.000", method="gift").status_code == 400
+    with tenant_context(s["t"].id):
+        CashSession.objects.filter(status="open").update(status="closed")
+    assert code(recover(s, st, "d", amount="1.000", method="cash")) == "no_open_session"
+
+
+def test_cancel_after_the_sale_was_returned_ends_at_zero(earned):  # noqa: F811
+    s, st, inv = earned
+    pay(s, st, "p", amount="1.500", method="cash")
+    give_back(s, inv)
+    assert cancel(s, st, "c").json()["balance"] == "0.000"
+    assert balance(s, "COMMISSIONS_PAYABLE") == 0 and books(s) == []
+
+
+def test_who_may_cancel_and_waive(earned):  # noqa: F811
+    s, st, inv = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    entry = row(s, st)["recent"][0]["id"]
+    with tenant_context(s["t"].id):
+        m = Membership.objects.get(user=s["cashier"])
+        m.extra_permissions = ["commission.pay", "commission.view.all"]
+        m.save()
+    payer = client_for(s["cashier"], s["t"])
+    assert cancel(s, st, "c", entry, who=payer).status_code == 403
+    give_back(s, inv)
+    assert recover(s, st, "w", payer, amount="1.000", method="waived", reason="x").status_code == 403
+    assert recover(s, st, "r", payer, amount="1.000", method="payroll").status_code == 201
+    accrual = next(e["id"] for e in row(s, st)["recent"] if e["kind"] == "accrual")
+    assert cancel(s, st, "x", accrual).status_code == 404   # only a payout
+    from apps.tenancy.permissions_catalog import ROLE_TEMPLATES
+    has = {k for k, r in ROLE_TEMPLATES.items() if "commission.correct" in r["permissions"]}
+    assert has == {"owner", "operations_manager"}
+
+
+def test_a_payout_of_another_branch_is_not_theirs(earned):  # noqa: F811
+    s, st, _ = earned
+    other = next(b for c, b in s["b"].items() if c != "HAW")
+    pay(s, st, "p", amount="1.500", method="payroll")
+    entry = row(s, st)["recent"][0]["id"]
+    from apps.staff.models import StaffBranch
+    from apps.tenancy.models import MembershipBranch
+    with tenant_context(s["t"].id):
+        StaffBranch.objects.get_or_create(staff=st, branch=other)
+        m = Membership.objects.get(user=s["cashier"])
+        m.extra_permissions, m.all_branches = ["commission.correct"], False
+        m.save()
+        MembershipBranch.objects.filter(membership=m).delete()
+        MembershipBranch.objects.create(tenant=s["t"], membership=m, branch=other)
+    assert cancel(s, st, "c", entry, who=client_for(s["cashier"], s["t"])).status_code in (403, 404)
+    with tenant_context(s["t"].id):
+        assert not CommissionEntry.objects.filter(kind="cancel").exists()
+
+
+def test_the_database_keeps_one_cancel_per_payout(earned):  # noqa: F811
+    s, st, _ = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    cancel(s, st, "c")
+    with tenant_context(s["t"].id):
+        p = CommissionEntry.objects.get(kind="payout")
+        for bad in ({"kind": "cancel", "payout": p, "amount": D("1.500")}, {"kind": "cancel", "amount": D("1.000")},
+                    {"kind": "recovery", "amount": D("-1.000")}, {"kind": "recovery", "payout": p, "amount": D("1.000")}):
+            with pytest.raises(IntegrityError), transaction.atomic():
+                CommissionEntry.objects.create(staff=st, **bad)
+
+
+def test_a_payout_without_its_entry_is_found(earned):  # noqa: F811
+    s, st, _ = earned
+    with tenant_context(s["t"].id):
+        CommissionEntry.objects.create(staff=st, kind="payout", amount=D("-1.000"), method="bank")
+    assert "commission_payout_without_entry" in {d["check"] for d in books(s)}

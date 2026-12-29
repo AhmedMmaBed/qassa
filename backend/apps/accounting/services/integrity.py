@@ -28,6 +28,8 @@ def _documents(entity):
     from apps.inventory.models import GoodsReceipt, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.pos.models import BadDebt, BadDebtBack, CashSession, CreditNote, Invoice, LateCash, Payment
     from apps.staff.models import CommissionEntry, TipPayout
+    from apps.tenancy.models import LegalEntity
+    paid = CommissionEntry.objects.all() if LegalEntity.objects.count() == 1 else CommissionEntry.objects.none()   # kept per employee, not per legal entity
     return [
         ("invoice", Invoice.objects.filter(legal_entity=entity, total__gt=0), "pos.invoice", "invoice.issued"),
         ("invoice_tip", Invoice.objects.filter(legal_entity=entity, tip__gt=0), "pos.invoice", "invoice.tip"),
@@ -51,6 +53,9 @@ def _documents(entity):
         ("tip_payout", TipPayout.objects.filter(branch__legal_entity=entity), "staff.tip_payout", "tip.paid"),
         ("commission_accrual", Invoice.objects.filter(legal_entity=entity).filter(
             Exists(CommissionEntry.objects.filter(invoice_line__invoice=OuterRef("pk"), kind="accrual"))), "pos.invoice", "commission.accrued"),
+        ("commission_payout", paid.filter(kind="payout"), "staff.commission_payout", "commission.paid"),
+        ("commission_cancel", paid.filter(kind="cancel"), "staff.commission_cancel", "commission.payout_cancelled"),
+        ("commission_recovery", paid.filter(kind="recovery"), "staff.commission_recovery", "commission.recovered"),
     ]
 
 
