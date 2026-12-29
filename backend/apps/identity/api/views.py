@@ -264,6 +264,50 @@ class SetPasswordView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class JoinTokenIn(serializers.Serializer):
+    token = serializers.CharField(max_length=500)
+
+
+class JoinIn(JoinTokenIn):
+    current = serializers.CharField(trim_whitespace=False, max_length=128, required=False, allow_blank=True, default="")
+    password = serializers.CharField(trim_whitespace=False, min_length=10, max_length=128)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")   # replaces the one saved before
+
+
+class JoinInfoView(APIView):
+    """Who invites, and what accepting needs. A POST, so the link does not stay in the server's access log."""
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+    from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+    throttle_classes = [ScopedRateThrottle]
+
+    @extend_schema(request=JoinTokenIn, responses=dict)
+    def post(self, request):
+        from apps.identity.services import joining
+        s = JoinTokenIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(joining.info(s.validated_data["token"]))
+
+
+class JoinView(APIView):
+    """The person accepts the invitation of another company. Every session ends; they sign in with the new password."""
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+    from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+    throttle_classes = [ScopedRateThrottle]
+
+    @extend_schema(request=JoinIn, responses={204: None})
+    def post(self, request):
+        from apps.identity.services import joining
+        from apps.tenancy.api.base import pin_scope
+        s = JoinIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        full = request.user if request.user.is_authenticated and not pin_scope(request) else None
+        joining.accept(signed_in=full, **s.validated_data)
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ChangePasswordIn(serializers.Serializer):
     current = serializers.CharField(trim_whitespace=False)
     new = serializers.CharField(trim_whitespace=False, max_length=128)

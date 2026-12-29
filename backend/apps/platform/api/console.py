@@ -259,7 +259,7 @@ class PlatformTicketReplyView(APIView):
 def _notify_owner(ticket, body):
     from apps.notifications import whatsapp
     from apps.identity.models import User
-    owner = User.objects.filter(memberships__tenant=ticket.tenant, memberships__role__key="owner").exclude(phone="").first()
+    owner = User.objects.filter(memberships__tenant=ticket.tenant, memberships__role__key="owner", memberships__join__isnull=True).exclude(phone="").first()
     if owner and whatsapp.platform_available():
         try:
             whatsapp.send_platform_text(owner.phone, f"KUW1 — ردّ على التذكرة #{ticket.id} ({ticket.subject}):\n\n{body[:900]}")

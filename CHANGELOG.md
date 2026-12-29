@@ -4,9 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
-### Changed — browser headers
-- The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
-
+### Changed — inviting someone who already has an account
+- They join after accepting from the link themselves, with a new password, instead of being added at once. The Users page shows who has not accepted yet, and can send the link again or stop it. The same holds for the owner of a new company. People already added stay as they are.
 ### Changed — staff commissions
 - The staff and commissions pages show this month's commission apart from everything not paid out yet since the beginning.
 - A commission payout says where the money came from: the open drawer (counted in its expected cash and shift report), the bank, or with the salary. Before, it always left the bank.
@@ -155,6 +154,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Depreciation preview names the right first month; saved statements show the period in the right order.
 
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
+### Changed — browser headers
+- The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)

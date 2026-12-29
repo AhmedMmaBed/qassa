@@ -71,14 +71,19 @@ def owner_link(tenant, actor) -> dict:
     the link itself for the platform team to hand over; never silently dropped."""
     from apps.audit.services.log import record as audit
     from apps.identity.services import accounts
+    from django.db.models import Q
+
+    from apps.identity.services import joining
     from apps.tenancy.models import Membership
-    m = Membership.objects.select_related("user").filter(tenant=tenant, role__key="owner", is_active=True).order_by("id").first()
+    m = (Membership.objects.select_related("user").filter(Q(is_active=True) | Q(join__isnull=False), tenant=tenant, role__key="owner")
+         .order_by("-is_active", "id").first())
     if m is None:
         return {"channel": "none"}
-    purpose = "reset" if m.user.has_usable_password() else "invite"
+    waits = joining.waiting(m)
+    purpose = "join" if waits else "reset" if m.user.has_usable_password() else "invite"
     from apps.tenancy.context import tenant_context
     with tenant_context(tenant.id):   # falls back to the salon's own WhatsApp number when it is connected
-        out = accounts.deliver(m.user, purpose, tenant_whatsapp=True)
+        out = joining.deliver(m) if waits else accounts.deliver(m.user, purpose, tenant_whatsapp=True)
     audit(f"platform.owner_{purpose}", tenant_id=tenant.id, actor=actor, data={"email": m.user.email, "channel": out["channel"]})
     return {**out, "email": m.user.email, "purpose": purpose}
 
@@ -113,7 +118,9 @@ class TenantOut(serializers.ModelSerializer):
 
     def get_owner_phone(self, obj) -> str:
         m = obj.memberships.filter(role__key="owner").select_related("user").first()
-        return m.user.phone if m else ""
+        if m is None:
+            return ""
+        return m.join.phone if hasattr(m, "join") else m.user.phone
 
     def get_hosts(self, obj) -> list[str]:
         return [d.host for d in obj.domains.all() if d.is_active]
@@ -169,9 +176,11 @@ class TenantAdminView(APIView):
             if "owner_phone" in v:
                 from apps.identity.models import User
                 from apps.identity.services.accounts import owner_phone_for
-                owners = User.objects.filter(memberships__tenant=tenant, memberships__role__key="owner")
+                owners = User.objects.filter(memberships__tenant=tenant, memberships__role__key="owner", memberships__join__isnull=True)
+                from apps.identity.models import Join   # an owner who has not accepted yet: where to send it, not their account
                 phone = owner_phone_for(v["owner_phone"], except_user_id=owners.first().id if owners.exists() else None)
                 owners.update(phone=phone)
+                Join.objects.filter(membership__tenant=tenant, membership__role__key="owner").update(phone=phone)
             audit("platform.tenant.changed", tenant_id=tenant.id, actor=request.user, obj=tenant, reason=v["reason"],
                   data={k: v[k] for k in ("status", "plan_code", "owner_phone") if k in v})
         tenant.branch_count = Branch.unscoped.filter(tenant_id=tenant.id).count()
