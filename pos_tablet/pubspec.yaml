@@ -1,7 +1,7 @@
 name: qassa_pos
 description: "KUW1 POS for tablets: the till with direct receipt printing."
 publish_to: 'none'
-version: 1.8.7+24
+version: 1.9.0+25
 
 environment:
   sdk: ^3.13.7
@@ -15,6 +15,10 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0
   intl: ^0.20.3
+  kuw1_hardware:
+    path: ../packages/kuw1_hardware
+  kuw1_ui:
+    path: ../packages/kuw1_ui
   package_info_plus: ^10.2.2
   permission_handler: ^13.1.1
   print_bluetooth_thermal: ^1.2.5

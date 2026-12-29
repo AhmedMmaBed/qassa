@@ -7,7 +7,7 @@ import '../core/app.dart';
 import '../core/count_queue.dart';
 import '../core/l10n.dart';
 import '../core/qty.dart';
-import '../core/scan.dart';
+import 'package:kuw1_hardware/kuw1_hardware.dart';
 import '../ui/kit.dart';
 import 'transfers.dart' show stateColor;
 
