@@ -3,7 +3,7 @@
 جوجل وآبل لازم يدخلوا التطبيق ويجرّبوه. استخدم **صالون تجريبي في وضع التدريب** بس: ما فيهوش عملاء حقيقيين وما بيبعتش رسايل. ما تستخدمش صالون شغّال.
 
 ## التجهيز (مرة واحدة)
-1. من لوحة المنصة اعمل صالون جديد باسم «Qassa Demo». سيبه في وضع التدريب.
+1. من لوحة المنصة اعمل صالون جديد باسم «KUW1 Demo». سيبه في وضع التدريب.
 2. ضيف فرع مفتوح للحجز أونلاين، وموظفين، و 5 خدمات بأسعار، بأسماء من عندك.
 3. اعمل مستخدم **كاشير** بإيميل وكلمة مرور قوية خاصة بيه. ما تديش المراجع حساب المالك، لأنه بيطلب كود واتساب.
 4. افتح وردية وسيبها مفتوحة.
@@ -17,9 +17,9 @@
 
 ## النص اللي يتحط في خانة المراجعة
 
-### Qassa (booking app)
+### KUW1 Booking (booking app)
 ```
-Qassa is a booking app for customers of hair salons in Kuwait.
+KUW1 Booking is a booking app for customers of hair salons in Kuwait.
 1. On the first screen enter the salon code: <DEMO SALON CODE>
 2. Mobile number: <REVIEW PHONE>. Tap send.
 3. Code: <REVIEW CODE>. This number always takes this code; no WhatsApp message is sent.
@@ -29,9 +29,9 @@ Payments are for services given in person at the salon. Location is optional and
 The demo salon has no real customers.
 ```
 
-### Qassa POS (till)
+### KUW1 POS (till)
 ```
-Qassa POS is the till used by salon staff, on tablets only. Staff accounts are created by the salon, not in the app.
+KUW1 POS is the till used by salon staff, on tablets only. Staff accounts are created by the salon, not in the app.
 1. Salon code: <DEMO SALON CODE>
 2. Email: <CASHIER EMAIL>   Password: <CASHIER PASSWORD>
 3. Tap a service, open the invoice, choose cash and complete the sale.
