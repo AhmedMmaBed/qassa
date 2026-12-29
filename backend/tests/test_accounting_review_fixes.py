@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.accounting.models import Expense, FiscalPeriod, FiscalYear, JournalEntry
 from apps.accounting.services import finance
+from apps.accounting.services.ledger import create_fiscal_year
 from apps.accounting.services.posting import Line, post_entry, resolve_role
 from apps.catalog.models import ServicePrice
 from apps.core.errors import DomainError
@@ -92,7 +93,9 @@ def test_cash_expense_lowers_the_expected_cash(salon):
         expense(s, "5")
         expense(s, "3", paid_from="bank")
         wrong = expense(s, "2")
-        expense(s, "1", on=date(timezone.localdate().year, 1, 1))   # paid long before this drawer was opened
+        last = timezone.localdate().year - 1
+        create_fiscal_year(s["entity"], last)
+        expense(s, "1", on=date(last, 6, 1))   # paid long before this drawer was opened
         assert sales.expected_cash(drawer(s)) == D("13.000")
         finance.cancel_expense(wrong, reason="typo", user=s["owner"])
         assert sales.expected_cash(drawer(s)) == D("15.000")
