@@ -16,7 +16,7 @@
 Unlocking with fingerprint or face; the app's part of push; the sync centre; notifications for upcoming appointments, failed devices and failed sending.
 
 ## Later phases
-2. Customers, appointments, invoices, reports, staff and commissions, loyalty, ratings; Reception and Employee workspaces.
+2. Built, in review. On the dashboard only: calendar view, joining customers, setting working hours, paying commissions out, exporting reports.
 3. The till for shops, on phones and tablets, with its offline sales and hardware.
 4. Expenses, safe, suppliers, purchasing, statements, KNET.
 5. Customer app: stamp cards, gift cards, coupons, ratings, notifications, the look.

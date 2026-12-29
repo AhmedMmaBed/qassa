@@ -6,7 +6,7 @@ The only place that holds the current state of a feature. "In review" means buil
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Audit and documents | In review | — | — | all | — | — | Low | — | — | No | — |
 | Shared look | In review | Three separate looks | `packages/kuw1_ui` | KUW1 now; till in 3, customers in 5 | — | — | Low | 6 automated | Not tested | No | — |
-| Workspaces | In review | Tabs worked out in the app | Server list, switcher | KUW1 | features | Look | Medium | Automated | Not tested | No | Reception and Employee in 2 |
+| Workspaces | In review | Tabs worked out in the app | Server list, switcher | KUW1 | features | Look | Medium | Automated | Not tested | No | — |
 | The day: periods, comparison, time | In review | One day | `days`, `from`, `as_of` | KUW1 | pos, reporting | — | Medium: money | Automated | Not tested | No | Accountant has not compared |
 | Open shifts | In review | Inside the day | Own screen | KUW1 | pos | Workspaces | Low | Automated | Not tested | No | — |
 | Approvals | In review | Complete | New look, opened from notifications | KUW1 | pos, inventory | — | Low | Automated | Not tested | No | — |
@@ -17,12 +17,14 @@ The only place that holds the current state of a feature. "In review" means buil
 | Plans for the app | Waits for the owner | Shop Chains only | Proposal | KUW1 | platform | Owner | High: commercial | — | — | No | — |
 | Fingerprint or face | Missing | None | Local unlock | KUW1 | — | Devices | Low | — | — | No | — |
 | Sync centre | Partially implemented | History and strip | One screen for all queues | KUW1 | — | — | Medium | Automated in part | Not tested | No | — |
-| Customers (2) | Missing in the app | Dashboard | Screens | KUW1 | customers | Phase 1 | Medium: personal data | — | — | No | — |
-| Appointments, waiting queue (2) | Missing in the app | Dashboard | Screens | KUW1 | booking | Phase 1 | Medium | — | — | No | — |
-| Invoices, reading (2) | Missing in the app | Dashboard | Screens | KUW1 | pos | Phase 1 | Medium: money | — | — | No | — |
-| Reports (2) | Missing in the app | Dashboard | Screens | KUW1 | reporting | Phase 1 | Medium: money | — | — | No | — |
-| Staff, commissions (2) | Missing in the app | Dashboard | Screens | KUW1 | staff | Phase 1 | Medium: personal data | — | — | No | — |
-| Loyalty, ratings (2) | Missing in the app | Dashboard | Screens | KUW1 | loyalty | Phase 1 | Low | — | — | No | — |
+| Customers, family, debts, statement (2) | In review | Dashboard | Search, file, add and edit | KUW1 | customers | Phase 1 | Medium: personal data | Automated | Not tested | No | Joining two files, groups and limits stay on the dashboard |
+| Appointments, waiting queue (2) | In review | Dashboard | Day, next step, new, move | KUW1 | booking | Phase 1 | Medium | Automated | Not tested | No | No calendar view; the invoice is issued at the till |
+| Invoices, reading (2) | In review | Dashboard | List and one invoice | KUW1 | pos | Phase 1 | Medium: money | Automated | Not tested | No | Returns stay at the till |
+| Reports (2) | In review | Dashboard | Sales; a shop's reports as cards or table | KUW1 | pos, reporting | Phase 1 | Medium: money | Automated | Not tested | No | No export; accountant has not compared |
+| Staff, hours, time off, commissions (2) | In review | Dashboard | Screens; a person tied to a login | KUW1 | staff | Phase 1 | Medium: personal data | Automated | Not tested | No | Hours are set, and commissions paid out, on the dashboard |
+| Loyalty of a customer, ratings (2) | In review | Dashboard | Points and packages in the file; ratings | KUW1 | loyalty, notifications | Phase 1 | Low | Automated | Not tested | No | Rules stay on the dashboard; stamp cards and gift cards in 5 |
+| Employee's own page (2) | In review | None | `GET /staff/me` | KUW1 | staff | Phase 1 | Medium: personal data | Automated | Not tested | No | Own commission needs a permission the owner gives |
+| Stock in 2 | In review | Complete | Stock reports of a shop open in the app | KUW1 | inventory | Phase 1 | Low | Automated | Not tested | No | Nothing else was changed |
 | Till for shops (3) | Missing in the app | `RetailPOS.tsx` | Native till, offline, hardware | KUW1 POS | pos | Look | High: money | — | — | No | Needs hardware |
 | Expenses, safe, petty cash (4) | Missing in the app | Dashboard | Screens | KUW1 | finance | Phase 1 | High: money | — | — | No | Accountant |
 | Suppliers, purchasing (4) | Missing in the app | Dashboard | Screens | KUW1 | inventory | Phase 1 | High: money | — | — | No | Accountant |

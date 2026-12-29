@@ -8,14 +8,14 @@ Roles: **O** owner, **M** manager, **C** cashier, **A** accountant, **S** stock 
 | Approvals: orders, transfers, counts, drawer differences | O M | Drawer | Yes | `pda` | Yes | Deployed; by plan | 1 |
 | Open shifts and cash in drawers | O M | Yes | Yes | `pda` (view), till (own shift) | Yes | Deployed | 1 |
 | Stock lookup, receiving, counting, transfers, labels, tasks | S M | Lookup | Yes | `pda` | Yes | Deployed; never on a handheld | 1 (as it is) |
-| Appointments and queue | M C | Yes | No | Customers' side only | Yes | Deployed | 2 |
-| Customers, children, debts, statements | M C | Yes | Yes | Till, in part | Yes | Deployed | 2 |
-| Invoices and returns | O M C | Yes | Yes | Till | Yes | Deployed | 2, reading |
-| Sales reports | O M A | Yes | Yes | No | Yes | Deployed | 2 |
-| Shop reports, alerts and suggestions | O M A | No | Yes | Alerts, in part | Yes | Deployed; by plan | 2 |
-| Staff, schedules, commissions, tips | O M | Yes | Yes | No | Yes | Deployed | 2 |
-| Loyalty, stamp cards, coupons, gift cards | M C E | Yes | Yes | Points for customers | Yes | Deployed | 2 |
-| Ratings from customers | O M E | Yes | Yes | No | Yes | Deployed; needs WhatsApp | 2 |
+| Appointments and queue | M C | Yes | No | Customers' side only; `pda` | Yes | Deployed | 2 |
+| Customers, children, debts, statements | M C | Yes | Yes | Till, in part; `pda` | Yes | Deployed | 2 |
+| Invoices and returns | O M C | Yes | Yes | Till; `pda` | Yes | Deployed | 2, reading |
+| Sales reports | O M A | Yes | Yes | `pda` | Yes | Deployed | 2 |
+| Shop reports, alerts and suggestions | O M A | No | Yes | Alerts, in part; `pda` | Yes | Deployed; by plan | 2 |
+| Staff, schedules, commissions, tips | O M | Yes | Yes | `pda` | Yes | Deployed | 2 |
+| Loyalty, stamp cards, coupons, gift cards | M C E | Yes | Yes | Points for customers; `pda` | Yes | Deployed | 2 |
+| Ratings from customers | O M E | Yes | Yes | `pda` | Yes | Deployed; needs WhatsApp | 2 |
 | Expenses, safe and petty cash, bank deposits | O A M | Yes | Yes | No | Yes | Deployed | 4 |
 | Suppliers, purchase orders, bills, statements | O A S | Yes | Yes | Till and `pda`, in part | Yes | Deployed | 4 |
 | Income statement, balance sheet, trial balance, KNET settlement | O A | Yes | Yes | No | Yes | Deployed | 4, reading |
@@ -40,4 +40,10 @@ WhatsApp messages and the customers' sign-in code need the company's own connect
 | `GET /alerts`, `/alerts/unread`, `POST /alerts/read`, `GET`/`PATCH /alerts/preferences` | Notification centre |
 | `GET`/`POST`/`DELETE /auth/app-devices`, `DELETE /auth/app-devices/{id}` | Devices of the person's own account |
 
-Nothing was removed or renamed.
+## Added in Phase 2
+| Address | For |
+|---|---|
+| `GET /staff/me?date=` | The signed-in employee's own hours, visits and, if allowed, commission |
+| `GET`/`PUT /staff/{id}/login` | Tying a person of the staff to a login of the company; needs `users.manage` |
+
+Everything else in Phase 2 uses the addresses the dashboard uses. Nothing was removed or renamed.

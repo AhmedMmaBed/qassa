@@ -47,6 +47,7 @@ from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
 from apps.reporting import api as rrep
 from apps.customers.api import views as cust
+from apps.staff.api import mine as stf_me
 from apps.staff.api import views as stf
 from apps.features.api import views as feat
 from apps.social.api import views as soc
@@ -447,6 +448,8 @@ urlpatterns = [
     path(api + "commissions", stf.CommissionsView.as_view()),
     path(api + "staff/<int:pk>/payout", stf.CommissionPayoutView.as_view()),
     path(api + "staff/tips", stf.TipsView.as_view()),
+    path(api + "staff/me", stf_me.MyWorkView.as_view()),
+    path(api + "staff/<int:pk>/login", stf_me.StaffLoginView.as_view()),
     path(api + "staff/<int:pk>/tips/payout", stf.TipPayoutView.as_view()),
     path(api + "staff/<int:pk>/schedule", stf.StaffScheduleView.as_view()),
     path(api + "staff/<int:pk>/time-off", stf.StaffTimeOffView.as_view()),

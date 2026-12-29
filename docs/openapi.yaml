@@ -11450,6 +11450,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/Staff'
           description: ''
+  /api/v1/staff/{id}/login:
+    get:
+      operationId: v1_staff_login_retrieve
+      description: Ties a staff member to one of the company's logins, so that they
+        see their own work in the app. It gives no permission.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: v1_staff_login_update
+      description: Ties a staff member to one of the company's logins, so that they
+        see their own work in the app. It gives no permission.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff/{id}/payout:
     post:
       operationId: v1_staff_payout_create
@@ -11486,7 +11543,8 @@ paths:
   /api/v1/staff/{id}/schedule:
     get:
       operationId: v1_staff_schedule_retrieve
-      description: Weekly hours (replaced as a whole) and time off of one staff member.
+      description: Weekly hours (replaced as a whole, within the branches of whoever
+        saves) and time off of one staff member.
       parameters:
       - in: path
         name: id
@@ -11507,7 +11565,8 @@ paths:
           description: ''
     put:
       operationId: v1_staff_schedule_update
-      description: Weekly hours (replaced as a whole) and time off of one staff member.
+      description: Weekly hours (replaced as a whole, within the branches of whoever
+        saves) and time off of one staff member.
       parameters:
       - in: path
         name: id
@@ -11619,6 +11678,28 @@ paths:
       - cookieAuth: []
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/staff/me:
+    get:
+      operationId: v1_staff_me_retrieve
+      description: 'One day of the signed-in person''s own work: hours, time off,
+        their appointments, and their commission when allowed.'
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -16728,6 +16809,14 @@ components:
       required:
       - email
       - password
+    LoginIn:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          nullable: true
+      required:
+      - user_id
     ManagerCard:
       type: object
       properties:
