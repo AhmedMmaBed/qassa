@@ -1,8 +1,10 @@
 """The platform's own WhatsApp numbers: codes and notices leave from each in turn, and a lost number never stops them."""
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
@@ -37,7 +39,7 @@ def gate(db, settings, monkeypatch):
             return {"instance": {"state": g.state.get(name, "open")}}
         if path.startswith("/instance/fetchInstances"):
             name = path.split("=")[-1]
-            return [{"ownerJid": g.phone.get(name, "96555500009") + ":7@s.whatsapp.net"}]
+            return [{"ownerJid": g.phone[name] and g.phone[name] + ":7@s.whatsapp.net"}] if name in g.phone else [{"ownerJid": "96555500009:7@s.whatsapp.net"}]
         if path.startswith("/instance/connect"):
             return {"base64": "data:image/png;base64,AA"}
         if method == "DELETE":
@@ -262,3 +264,46 @@ def test_a_number_the_gateway_would_not_let_go_stays_on_the_list(gate, staff, mo
         return before(method, path, body)
     monkeypatch.setattr(whatsapp, "_call", call)
     assert staff.delete(f"{URL}/{c.id}").status_code >= 400 and PlatformNumber.objects.filter(pk=c.pk).exists()
+
+
+def test_the_only_number_tells_of_its_own_new_phone(gate, staff):
+    """The first day: there is just the server's number. It stays in use, so the team must hear of it."""
+    PlatformSettings.get()
+    PlatformSettings.objects.update(sales_whatsapp="96555500001")
+    numbers.check_all()
+    process_outbox()
+    assert not gate.texts                                                   # the phone it always had: nothing to tell
+    gate.phone["first"] = "96599999999"
+    numbers.check_all()
+    process_outbox()
+    assert [(name, to) for name, to, text in gate.texts if "+96599999999" in text] == [("first", "96555500001")]
+    assert staff.get(URL).json()[0]["wrong_phone"] and send() == "evolution"
+
+
+def test_a_code_scanned_too_late_approves_nobody(gate, staff):
+    b = number("b")
+    gate.phone["b"] = "96599999999"
+    gate.state["b"] = "close"
+    for name in ("b", "first"):
+        n = PlatformNumber.objects.get(instance_name=name)
+        gate.state[name] = "close"
+        assert staff.post(f"{URL}/{n.id}/link").status_code == 200
+    PlatformNumber.objects.update(link_until=timezone.now() - timedelta(seconds=1))
+    gate.state.clear()
+    gate.phone["first"] = "96588888888"
+    numbers.check_all()
+    assert all(x["wrong_phone"] for x in staff.get(URL).json())
+    b.refresh_from_db()
+    assert not numbers.usable(b)
+
+
+def test_a_number_connected_to_an_unknown_phone_waits(gate):
+    b = number("b")
+    gate.phone["b"] = ""
+    numbers.check_all()
+    b.refresh_from_db()
+    assert not numbers.usable(b) and b.approved_phone                       # used again as soon as the gateway names the approved phone
+    gate.phone.clear()
+    numbers.check_all()
+    b.refresh_from_db()
+    assert numbers.usable(b)

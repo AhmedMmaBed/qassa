@@ -6,8 +6,10 @@ Whoever holds a number's phone can read what it sends, sign-in codes included. S
 their password; the team is told; and if another phone turns up behind a number, that number is not used until a superuser links it again.
 
 Using them in turn spreads the load and keeps the codes going. It is no protection for unwanted messages: nothing here is for marketing."""
+import logging
 import secrets
 import time
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.cache import cache
@@ -22,6 +24,8 @@ from apps.notifications.models import PlatformNumber, WhatsAppChannel
 OPEN = WhatsAppChannel.State.OPEN
 CODES, CHAT = PlatformNumber.Purpose.CODES, PlatformNumber.Purpose.CHAT
 MOST = 20
+LINK_TIME = timedelta(minutes=10)      # to scan the QR; a phone that comes later is not the one that was approved
+log = logging.getLogger(__name__)
 
 
 def first_number() -> str:
@@ -73,8 +77,10 @@ def in_turn() -> list[PlatformNumber]:
     return sorted(for_codes(), key=lambda n: (n.state != OPEN, sent_today(n) >= n.per_day, cache.get(f"wa.number.{n.id}.last") or 0, n.id))
 
 
-def send(phone: str, text: str, *, kind: str, never: int = 0) -> str:
-    for n in [n for n in in_turn() if n.id != never][:3]:
+def send(phone: str, text: str, *, kind: str, last: int = 0) -> str:
+    """`last`: a number to use only if no other can send."""
+    turn = in_turn()
+    for n in [n for n in turn if n.id != last][:3] + [n for n in turn if n.id == last]:
         try:
             whatsapp.send_from(n, phone, text, kind=kind)
             return whatsapp.adapter()
@@ -99,19 +105,22 @@ def check(n: PlatformNumber) -> PlatformNumber:
     found = whatsapp._call("GET", f"/instance/fetchInstances?instanceName={n.instance_name}") or []
     jid = next((i.get("ownerJid") or (i.get("instance") or {}).get("owner") or "" for i in found if isinstance(i, dict)), "")
     phone = str(jid).split("@")[0].split(":")[0]
-    if not phone:
+    if not phone and n.instance_name == first_number():
         return n
+    if not phone:           # connected to nobody knows whom: not used until the gateway says
+        log.warning("platform number %s is connected, but the gateway does not say to which phone", n.id)
     with transaction.atomic():
         now = PlatformNumber.objects.select_for_update().get(pk=n.pk)
-        trusted = now.instance_name == first_number() and not now.approved_phone and not now.linking      # chosen on the server
-        approve, news = now.linking or trusted, phone != now.approved_phone and not trusted
+        trusted = now.instance_name == first_number() and not now.approved_phone and not now.link_until      # chosen on the server
+        approve = bool(phone) and (trusted or bool(now.link_until and timezone.now() < now.link_until))
+        news = bool(phone) and phone != now.approved_phone and not trusted
         now.phone = phone
         if approve:
-            now.approved_phone, now.linking = phone, False
-        now.save(update_fields=["phone", "approved_phone", "linking"])
+            now.approved_phone, now.link_until = phone, None
+        now.save(update_fields=["phone", "approved_phone", "link_until"])
         if news and now.purpose == CODES:
             _tell(now)
-    n.phone, n.approved_phone, n.linking = now.phone, now.approved_phone, now.linking
+    n.phone, n.approved_phone, n.link_until = now.phone, now.approved_phone, now.link_until
     return n
 
 
@@ -125,8 +134,8 @@ def _tell(n: PlatformNumber) -> None:
 
 @outbox_handler("platform.number_linked")
 def tell_team(ev):
-    """From a number that was already working, never from the one it is about."""
-    send(ev.payload["to"], ev.payload["text"], kind="number_linked", never=ev.payload["number"])
+    """From a number that was already working. From the one it is about only when there is no other: better that than silence."""
+    send(ev.payload["to"], ev.payload["text"], kind="number_linked", last=ev.payload["number"])
 
 
 # ---------- managing them ----------
@@ -151,8 +160,8 @@ def link(n: PlatformNumber) -> dict:
             pass            # nobody on it; if somebody is, the next line sees them
         if whatsapp.refresh(n).state == OPEN:
             raise whatsapp.ChannelUnavailable(message="The gateway did not unlink the phone that is on this number")
-    PlatformNumber.objects.filter(pk=n.pk).update(linking=True, approved_phone="", phone="")
-    n.linking, n.approved_phone, n.phone = True, "", ""
+    n.link_until, n.approved_phone, n.phone = timezone.now() + LINK_TIME, "", ""
+    n.save(update_fields=["link_until", "approved_phone", "phone"])
     return whatsapp.link(n)
 
 

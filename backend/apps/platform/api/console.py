@@ -527,7 +527,7 @@ class PlatformNumberOut(serializers.ModelSerializer):
         return sent_today(n)
 
     def get_wrong_phone(self, n) -> bool:
-        return bool(n.phone) and n.phone != n.approved_phone
+        return n.state == "open" and n.phone != n.approved_phone
 
     def get_first(self, n) -> bool:
         from apps.notifications.numbers import first_number
