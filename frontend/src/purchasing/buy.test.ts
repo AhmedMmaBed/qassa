@@ -26,11 +26,11 @@ it('works out the piece from the carton, and loses nothing in the total', () => 
   expect(totalOf([l, { ...l, unit_id: '', qty: '3', unit_cost: '0.0605' }], '0.100')).toBe('7.532')      // 0.1815 rounds up, as on the server
   expect(pieceCost({ ...l, unit_cost: '' })).toBe('')
 })
-it('moves the suggested price with the packing and keeps a typed one', () => {
+it('moves the suggested price with the packing and clears a typed one', () => {
   const l = packed(p)
   expect(inUnit(l, '5').unit_cost).toBe('0.720')
   expect(inUnit(inUnit(l, '5'), '').unit_cost).toBe('0.060')
-  expect(inUnit({ ...l, unit_cost: '0.900' }, '5').unit_cost).toBe('0.900')
+  expect(inUnit({ ...l, unit_cost: '0.900' }, '5').unit_cost).toBe('')
   expect(costFor('', carton)).toBe('')
 })
 it('adds quantities exactly', () => { expect(plus('0.1', '0.2')).toBe('0.3'); expect(plus('9', '1')).toBe('10'); expect(plus('', '100')).toBe('100') })

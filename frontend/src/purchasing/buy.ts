@@ -26,10 +26,11 @@ export function pieceCost(l: Packed): string {
 
 /** The last known piece price for this packing: a carton of 12 at 0.060 a piece is 0.720. */
 export const costFor = (piece: string, unit?: Unit) => (piece && unit ? timesQty(piece, unit.factor, 6) : piece)
-/** Another packing was chosen. A price somebody typed stays; the suggested one follows the packing. */
+/** Another packing was chosen. The suggested price follows it. A typed one was for the old packing, so it is cleared: a piece's price
+ *  left on a carton would record the goods many times too cheap. */
 export function inUnit<T extends Packed>(l: T, unit_id: string): T {
   const to = l.units.find((u) => String(u.id) === unit_id), same = !l.unit_cost.trim() || l.unit_cost === costFor(l.piece_cost, unitOf(l))
-  return { ...l, unit_id, unit_cost: same ? costFor(l.piece_cost, to) : l.unit_cost }
+  return { ...l, unit_id, unit_cost: same ? costFor(l.piece_cost, to) : '' }
 }
 /** How a product that was picked or scanned starts on the page: a carton's code is one carton. */
 export function packed(p: RProduct, scan?: Scan): Packed {
