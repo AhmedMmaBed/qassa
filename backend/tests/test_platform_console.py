@@ -273,6 +273,23 @@ def test_each_listed_number_gets_the_request_once(db, monkeypatch):
     assert sent[4:] == ["96599990000"]                                      # taken off the list before it was sent
 
 
+def test_a_long_list_gets_the_notice_sooner(db, monkeypatch):
+    from django.core.cache import cache
+    from rest_framework.test import APIClient
+
+    from apps.core.models import OutboxEvent
+    from apps.platform.models import PlatformSettings
+    monkeypatch.setattr("apps.notifications.whatsapp.platform_available", lambda: True)
+    PlatformSettings.get()
+    PlatformSettings.objects.update(sales_whatsapp="96599990000", lead_numbers=[f"9655550000{n}" for n in range(9)])
+    for n in range(1, 7):
+        cache.clear()
+        assert APIClient().post("/api/v1/public/leads", {"salon_name": "نجوم", "contact_name": "سالم", "phone": "55512345", "language": "ar", "branches": n},
+                                format="json").status_code == 201
+    more = list(OutboxEvent.objects.filter(topic="platform.lead").order_by("id").values_list("payload__more", flat=True))
+    assert more == [False] * 30 + [True] * 10                               # three requests to ten numbers, one notice each, then silence
+
+
 def test_requests_from_programs_are_kept_and_message_nobody(db, monkeypatch):
     from django.core.cache import cache
     from rest_framework.test import APIClient

@@ -14,6 +14,7 @@ INDUSTRY = {"salon_men": "صالون رجالي", "salon_women": "صالون ن�
 METHOD = {"phone": "مكالمة", "whatsapp": "واتساب", "email": "بريد إلكتروني"}
 NOTE_MAX = 500                   # the rest of a long note is read in the console
 ALERTS_AN_HOUR = 10              # then one message says that there are more, so nobody can flood the sales number
+MESSAGES_AN_HOUR = 30            # to all the numbers together: with a long list the notice comes after fewer requests
 SAME_FOR = timedelta(hours=24)   # the same form sent again (double click, back button, retry) is one request
 
 
@@ -35,9 +36,10 @@ def save_lead(fields: dict, ip) -> Lead:
         numbers = [] if suspect else _numbers()
         if numbers and whatsapp.platform_available():
             recent = Lead.objects.filter(created_at__gte=timezone.now() - timedelta(hours=1)).exclude(status=Lead.Status.SUSPECT).count()
-            if recent <= ALERTS_AN_HOUR + 1:
+            most = max(1, min(ALERTS_AN_HOUR, MESSAGES_AN_HOUR // len(numbers)))
+            if recent <= most + 1:
                 for to in numbers:   # one event each: a number that fails is tried again without repeating the message to the others
-                    enqueue("platform.lead", {"lead": lead.id, "more": recent > ALERTS_AN_HOUR, "to": to}, dedupe_key=f"lead:{lead.id}:{to}")
+                    enqueue("platform.lead", {"lead": lead.id, "more": recent > most, "to": to}, dedupe_key=f"lead:{lead.id}:{to}")
     return lead
 
 
@@ -64,7 +66,7 @@ def _text(lead: Lead) -> str:
 
 @outbox_handler("platform.lead")
 def notify_sales(ev):
-    """The owner asked for the details in the message. They are read when it is sent: the queue holds the number of the request only,
+    """The owner asked for the details in the message. They are read when it is sent: the queue holds the request's number and who is told,
     and a request deleted meanwhile is not sent, nor to a number taken off the list meanwhile."""
     numbers, lead = _numbers(), Lead.objects.filter(pk=ev.payload["lead"]).first()
     to = ev.payload.get("to") or next(iter(numbers), "")   # events queued before there was a list name no number
