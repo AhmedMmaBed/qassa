@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — shops receive goods by scan and by the carton
+- "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
+- A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.
+- Scanning a carton's barcode counts as a carton in purchase orders, purchase requests, transfers and moves between places. Before, it counted as one piece.
+- A packing that is switched off, or is not for buying, can no longer be ordered or received.
 ### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
 - Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
