@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — groundwork for online shops (docs/ecommerce/, nothing visible yet)
+- A plan for a shop for every retail company, themes, and a marketplace for themes.
+- The theme engine: templates written by strangers are rendered with our own filters, limits, a clean-up of the page and rules for the browser. No address uses it yet.
 ### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
 - Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
