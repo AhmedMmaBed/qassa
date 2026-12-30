@@ -11,8 +11,10 @@ from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date
 from apps.core.errors import ConflictError, DomainError
+from apps.core.money import cost as round_cost
 from apps.core.money import money
 from apps.core.services.infra import next_number
+from apps.features.services import resolve
 from apps.finance.services.chart import role_or
 from apps.finance.services.tax import check_input
 from apps.inventory.models import GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
@@ -332,7 +334,20 @@ class PurchaseLineIn:
     product_id: int | None = None
     batches: list = field(default_factory=list)
     serials: list = field(default_factory=list)
-    new_product: dict | None = None    # {name_ar, name_en?, kind, sale_price?}: added to the catalogue on the way
+    new_product: dict | None = None    # {name_ar, name_en?, kind, sale_price?, barcode?}: added to the catalogue on the way
+    unit_id: int | None = None         # bought by this ProductUnit (a carton): qty and unit_cost are of it. Batches stay in base units
+
+
+def _received(pid, ln: PurchaseLineIn) -> ReceiptLineIn:
+    """Cartons become base units. The value stays what was typed (cartons x price), so the bill matches the supplier's paper."""
+    if not ln.unit_id:
+        return ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials)
+    p = Product.objects.select_related("base_unit").prefetch_related("units__unit").filter(id=pid, is_active=True).first() or _raise("product_unknown")
+    _name, _factor, base = products.bought_in(p, ln.unit_id, Decimal(ln.qty))
+    if base <= 0:
+        raise DomainError(code="stock_qty_invalid")
+    value = money(Decimal(ln.qty) * Decimal(ln.unit_cost))
+    return ReceiptLineIn(product_id=pid, qty=base, unit_cost=round_cost(value / base), value=value, batches=ln.batches, serials=ln.serials)
 
 
 def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, supplier_name="", supplier_ref="",
@@ -357,14 +372,19 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
                 np = ln.new_product or {}
                 name = (np.get("name_ar") or "").strip() or _raise("product_unknown")
                 kind = np.get("kind") if np.get("kind") in Product.Kind.values else Product.Kind.RETAIL
-                p = Product.objects.filter(name_ar=name, is_active=True).first()
+                p, code = Product.objects.filter(name_ar=name, is_active=True).first(), (np.get("barcode") or "").strip()
+                if p is not None and code:             # an unknown code must not end up on a product that is already there
+                    raise DomainError(code="name_exists", details={"product": name})
                 if p is None:
                     products.check_limit(branch.tenant_id)
                     price = np.get("sale_price")
                     p = Product.objects.create(sku=products.next_sku(sup), default_supplier=sup if shop else None, name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
                                                sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None)
+                    if code:
+                        resolve.require(branch.tenant_id, "barcode", branch_id=branch.id)
+                        products.add_barcode(p, code)
                 pid = p.id
-            ins.append(ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials))
+            ins.append(_received(pid, ln))
         grn = receive_goods(branch=branch, supplier_id=supplier_id, lines=ins, user=user, notes=notes, warehouse=warehouse)
         bill = record_bill(receipt=grn, supplier_ref=supplier_ref.strip() or grn.number, amount=grn.total + money(tax or 0), tax=tax, user=user)
         if pay != "later" and bill.amount > 0:
