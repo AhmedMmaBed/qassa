@@ -6,7 +6,7 @@ lang: en
 category: finance
 tags: ["salon commission", "barber commission", "salon payroll", "Kuwait labour law"]
 date: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-29
 author: "KUW1 team"
 image: commissions-en.webp
 image_alt: "KUW1 commissions screen with each staff member's rate and balance in KWD, using sample data"
@@ -86,6 +86,8 @@ From Private Sector Labour Law 6 of 2010:
 You set a rate per staff member and the cashier picks who did each service. Commission is recorded when the invoice is issued, on the net after discount. Returns reverse it in proportion, and package sessions count at their session value. Each person has a statement showing the invoices behind the total:
 
 ![Commission statement listing each invoice, its amount and the commission earned, using sample data](commission-details-en.webp)
+
+When you pay, you choose where the money came from: the open drawer, which lowers its expected cash, a bank transfer with a reference, or the salary. This month’s commission is shown apart from everything not yet paid out.
 
 Current limits: one rate per person, on the net service value. Tiers and material deductions have to be worked out outside the system. More on the [commissions page](/en/salon-commissions).
 
