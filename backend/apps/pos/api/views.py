@@ -86,7 +86,7 @@ class SessionCloseView(TenantAPIView):
         s = CloseIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        with cards.approved(request, branch, "close", needed=cards.on("till_card_close"), obj=session) as boss:
+        with cards.approved(request, branch, "close", needed=cards.on(branch, "till_card_close"), obj=session) as boss:
             done = sales.close_session(session, v.get("counted_cash"), request.user, v["notes"], denominations=v["denominations"],
                                        approved_by=boss.user if boss else None)
         return Response(SessionOut(done).data)
