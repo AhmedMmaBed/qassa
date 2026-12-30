@@ -1167,7 +1167,7 @@
     "linkSent": "The payment link was sent to the customer on WhatsApp from the salon’s number.",
     "linkManual": "The salon’s number isn’t connected — send the customer this link:",
     "onlineRefund": "Online refund",
-    "onlineRefundHelp": "The money goes back to the card or KNET the customer paid with. Issue the return (credit note) first.",
+    "onlineRefundHelp": "The money goes back to the card or KNET the customer paid with. Issue the return (credit note) first. If an earlier try failed, check at KlickPay first.",
     "onlineRefundGo": "Refund",
     "onlineRefunded": "Refunded to the customer ✓",
     "onlineRefundPending": "The refund waits for the salon’s KlickPay wallet balance and runs by itself once funded.",
@@ -2708,6 +2708,8 @@
     },
     "deposit": "Booking deposit",
     "refund": "Refund",
+    "paidTwice": "Refunded twice",
+    "paidTwiceHelp": "Refunds that reached the customer twice: {{n}}. KlickPay’s confirmation came late, after the money was given back another way. Check the marked payments below and contact the customer or KlickPay.",
     "settle": {
       "open": "Record what happened",
       "title": "A refund without an answer",
@@ -2718,6 +2720,7 @@
       "note": "Note",
       "save": "Save",
       "again": "Send again",
+      "againHelp": "Check at KlickPay first that the earlier try did not go through.",
       "saved": "Recorded"
     },
     "rs": {

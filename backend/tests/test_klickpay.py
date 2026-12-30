@@ -727,6 +727,78 @@ def test_deposit_refund_that_never_left_is_kept_for_someone_to_send(salon, kpr, 
     assert _deposit(s, b)[1].deposit_status == "refunded" and balance(s, "CUSTOMER_DEPOSITS") == 0
 
 
+def _failed_refund(s, kpr, ref="OLD1"):
+    """The one refund so far, which KlickPay said had failed."""
+    with tenant_context(s["t"].id):
+        assert OnlineRefund.objects.get().status == "failed"
+        OnlineRefund.objects.update(refund_reference=ref)
+    kpr.refund_code = "REFUND_SUCCESS"
+
+
+def _refund_rows(s):
+    with tenant_context(s["t"].id):
+        return [(r.refund_reference, r.status, r.detail) for r in OnlineRefund.objects.order_by("id")]
+
+
+@pytest.mark.parametrize("meanwhile", ["nothing", "online", "cash"])
+def test_failed_invoice_refund_that_goes_through_after_all(salon, kpr, meanwhile):
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    kpr.refund_code = "REFUND_FAILED"
+    url = f"/api/v1/pos/invoices/{inv['id']}"
+    m.post(f"{url}/online-refund", {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+    _failed_refund(s, kpr)
+    if meanwhile == "online":
+        assert m.post(f"{url}/online-refund", {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k2").json()["refunds"][0]["status"] == "success"
+    if meanwhile == "cash":
+        assert m.post(f"{url}/refunds", {"method": "cash", "amount": "5.000"}, format="json", HTTP_IDEMPOTENCY_KEY="k2").status_code in (200, 201)
+    for _ in range(2):
+        _refund_hook(token, secret, ref="OLD1")
+    twice = meanwhile != "nothing"
+    assert _refund_rows(s)[0] == ("OLD1", "success", "paid_twice" if twice else "")
+    # the money did leave KlickPay, so the books say so; what went out twice is owed by the customer
+    assert balance(s, "GATEWAY_CLEARING") == (D("5.000") if meanwhile == "online" else D("10.000"))
+    assert m.get(url).json()["state"]["balance"] == ("5.000" if twice else "0.000")
+    shown = [r["detail"] for o in m.get("/api/v1/payments/online").json() for r in o["refunds"]]
+    assert shown.count("paid_twice") == (1 if twice else 0)
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_failed_deposit_refund_that_goes_through_after_all(salon, kpr, again):
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    _hook(*_hook_of(s))
+    process_outbox()
+    kpr.refund_code = "REFUND_FAILED"
+    assert app.post(f"/api/v1/app/bookings/{b['id']}/cancel").status_code == 200
+    process_outbox()
+    _failed_refund(s, kpr)
+    if again:
+        with tenant_context(s["t"].id):
+            r = OnlineRefund.objects.get()
+        assert _decide(s, r, "a1", action="again").json()["status"] == "success"
+    _refund_hook(*_hook_of(s), ref="OLD1")
+    assert _refund_rows(s)[0] == ("OLD1", "success", "paid_twice" if again else "")
+    assert _deposit(s, b)[1].deposit_status == "refunded"
+
+
+def test_refund_recorded_as_not_done_that_was_done(salon, kpr, monkeypatch):
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    _losing_answers(monkeypatch, kpr, 1)
+    url = f"/api/v1/pos/invoices/{inv['id']}/online-refund"
+    m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+    assert _decide(s, _old(s), "d1", action="not_done", note="مش في اللوحة").json()["status"] == "failed"
+    m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k2")
+    _refund_hook(token, secret, event="refund.failed", ref="RF7")          # says nothing new, and names nobody
+    assert _refund_rows(s)[0][:2] == ("", "failed")
+    _refund_hook(token, secret, ref="RF7")
+    assert _refund_rows(s) == [("RF7", "success", "paid_twice"), ("RF1", "success", "")]
+
+
 def test_no_deposit_when_policy_off(salon, kpr):
     s = salon
     p, app, b, c = _app_booking(s, kpr, set_policy=False)

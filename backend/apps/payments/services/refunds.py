@@ -65,7 +65,7 @@ def request(op, amount, *, reason, user=None, idempotency_key="") -> OnlineRefun
         # KlickPay may have done it: it stays reserved and is never sent again by itself. Its webhook, or a person, settles it.
         code, d = "", {}
     except klickpay.GatewayUnavailable as e:   # nothing was sent: free to try again
-        _answer(r, OnlineRefund.Status.FAILED, detail=f"not sent: {e}")
+        _answer(r, OnlineRefund.Status.FAILED, detail=f"{NOT_SENT}: {e}")
         raise
     if code == "REFUND_SUCCESS":
         _answer(r, OnlineRefund.Status.REQUESTED, reference=str(d.get("refund_reference") or ""))
@@ -105,6 +105,7 @@ def decide(r, action, *, user, reference="", note="") -> OnlineRefund:
             raise DomainError(code="refund_not_waiting")
         return request(r.online_payment, r.amount, reason=r.reason, user=user)
     with transaction.atomic():
+        OnlinePayment.objects.select_for_update().get(id=r.online_payment_id)   # always the payment first, then its refund
         r = OnlineRefund.objects.select_for_update().get(id=r.id)
         if r.status != S.REQUESTED:
             raise DomainError(code="refund_not_waiting")
@@ -130,6 +131,7 @@ def apply_success(r: OnlineRefund):
     from apps.pos.models import Payment
     from apps.pos.services import ledger
     with transaction.atomic():
+        OnlinePayment.objects.select_for_update().get(id=r.online_payment_id)
         r = OnlineRefund.objects.select_for_update().select_related("online_payment").get(id=r.id)
         if r.status == OnlineRefund.Status.SUCCESS:
             return r
@@ -156,34 +158,70 @@ def apply_success(r: OnlineRefund):
     return r
 
 
-def _named_by(body: dict) -> OnlineRefund | None:
-    """The refund a webhook speaks of: by its reference, else the only one of that payment whose answer never reached us."""
+PAID_TWICE = "paid_twice"   # OnlineRefund.detail: the money went back although it had been given back another way
+NOT_SENT = "not sent"       # how the detail of a refund that never left us begins
+
+
+def _named_by(body: dict, event: str) -> OnlineRefund | None:
+    """The refund a webhook speaks of: by its reference, else the only one of that payment whose answer never reached us, else
+    (it did go through) the only one that someone had recorded as not done."""
+    S = OnlineRefund.Status
     ref = str(body.get("refund_reference") or "")[:80]
     if not ref:
         return None
-    if r := OnlineRefund.objects.select_for_update().filter(refund_reference=ref).first():
+    if r := OnlineRefund.objects.filter(refund_reference=ref).first():
         return r
     ids = {str(body.get(k)) for k in ("invoice_id", "payment_id", "invoice_token") if body.get(k)}
-    waiting = list(OnlineRefund.objects.select_for_update().filter(online_payment__gateway_id__in=ids, status=OnlineRefund.Status.REQUESTED,
-                                                                   refund_reference="")[:2])
-    if len(waiting) != 1:
+    unnamed = OnlineRefund.objects.filter(online_payment__gateway_id__in=ids, refund_reference="")
+    found = list(unnamed.filter(status=S.REQUESTED)[:2])
+    if not found and event == "refund.success":
+        found = list(unnamed.filter(status=S.FAILED).exclude(detail__startswith=NOT_SENT)[:2])
+    if len(found) != 1:
         log.warning("refund webhook %s matches no waiting refund", ref)
         return None
-    _answer(waiting[0], OnlineRefund.Status.REQUESTED, reference=ref)
-    waiting[0].refresh_from_db()
-    return waiting[0]
+    return found[0]
+
+
+def _given_back_already(r, op) -> bool:
+    """A refund that had failed goes through after all: was its money given back another way in the meantime?"""
+    if r.settled_at is None:   # it never failed, so its amount was reserved all along
+        return False
+    if op.purpose == OnlinePayment.Purpose.DEPOSIT:   # a deposit goes back once
+        return op.refunds.exclude(id=r.id).exclude(status=OnlineRefund.Status.FAILED).exists()
+    from apps.pos.services.sales import owed_to_customer
+    reserved = r.amount if r.status in (OnlineRefund.Status.REQUESTED, OnlineRefund.Status.PENDING_BALANCE) else 0
+    return r.amount > owed_to_customer(op.invoice) + reserved
 
 
 def on_webhook(body: dict, event: str):
+    from apps.pos.models import Invoice
+    S = OnlineRefund.Status
     with transaction.atomic():
-        r = _named_by(body)
-        if r is None or r.status == OnlineRefund.Status.SUCCESS:
+        r = _named_by(body, event)
+        if r is None:
             return
+        # the payment first, as in request(), and the invoice, as for cash: nobody gives the same money back while we look
+        op = OnlinePayment.objects.select_for_update().get(id=r.online_payment_id)
+        if op.invoice_id:
+            Invoice.objects.select_for_update().get(id=op.invoice_id)
+        r = OnlineRefund.objects.select_for_update().get(id=r.id)
+        if r.status == S.SUCCESS:
+            return
+        if not r.refund_reference:
+            r.refund_reference = str(body["refund_reference"])[:80]
+            r.save(update_fields=["refund_reference"])
         if event == "refund.success":
+            # the money has gone whatever we think of it, so the books say so; someone has to get the second one back
+            twice = _given_back_already(r, op)
+            r.detail = PAID_TWICE if twice else ""
+            r.save(update_fields=["detail"])
             apply_success(r)
+            if twice:
+                log.warning("refund %s went through after its money had been given back", r.id)
+                audit("payments.refunded_twice", tenant_id=r.tenant_id, obj=r, data={"amount": str(r.amount), "reference": r.refund_reference})
         elif event == "refund.failed":
-            r.status, r.detail, r.settled_at = OnlineRefund.Status.FAILED, str(body.get("gateway_message") or "")[:300], timezone.now()
+            r.status, r.detail, r.settled_at = S.FAILED, str(body.get("gateway_message") or "")[:300], timezone.now()
             r.save(update_fields=["status", "detail", "settled_at"])
         elif event == "refund.pending_balance":
-            r.status = OnlineRefund.Status.PENDING_BALANCE
+            r.status = S.PENDING_BALANCE
             r.save(update_fields=["status"])
