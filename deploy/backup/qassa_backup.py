@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Back up Qassa: database and uploaded files, encrypted before they leave the server, to storage that refuses deletion.
+"""Back up KUW1: database and uploaded files, encrypted before they leave the server, to storage that refuses deletion.
 
   qassa-backup serve            the timetable (what the container runs)
   qassa-backup hourly           database only
@@ -18,7 +18,8 @@ E = os.environ.get
 WORK, MEDIA = Path(E("BACKUP_WORK", "/work")), Path(E("BACKUP_MEDIA", "/media"))
 SHARED = Path(E("BACKUP_SHARED", "/trial"))     # all that the container running check_books can see: a socket, a question and an answer
 KUWAIT = dt.timezone(dt.timedelta(hours=3))
-# folder: (days the storage refuses to delete it). The storage's own lifecycle rules delete later than this.
+# folder: days the storage refuses to delete or overwrite it. These are the bucket's lock rules, set by the owner's account and only repeated
+# here: this server's key cannot read or change them, so every run tries to break one (see lock_holds). Lifecycle rules delete later than this.
 LOCK_DAYS = {"hourly": 3, "daily": 8, "weekly": 32, "monthly": 370, "predeploy": 32}
 LIMIT = 5 * 1000**3          # one upload; larger needs parts, and by then the files need another method
 FILE_COLUMNS = (("payments_kycdocument", "file"), ("payments_gatewayaccount", "contract_file"),
@@ -200,25 +201,54 @@ def room(needed):
 def s3():
     import boto3
     from botocore.config import Config
-    return boto3.client("s3", endpoint_url=E("BACKUP_S3_ENDPOINT") or None, region_name=E("BACKUP_S3_REGION") or "us-east-1",
+    return boto3.client("s3", endpoint_url=E("BACKUP_S3_ENDPOINT") or None, region_name=E("BACKUP_S3_REGION") or "auto",
                         aws_access_key_id=E("BACKUP_S3_KEY_ID"), aws_secret_access_key=E("BACKUP_S3_KEY"),
                         config=Config(retries={"max_attempts": 6, "mode": "standard"}, connect_timeout=20, read_timeout=300,
                                       request_checksum_calculation="when_required", response_checksum_validation="when_required"))
 
 
-def send(path, folder, key):
+def send(path, key):
     if path.stat().st_size > LIMIT:
         raise Failed(f"{path.name} is over 5 GB: the files need another method (see the document)")
     md5 = hashlib.md5()
     with open(path, "rb") as f:
         while b := f.read(1 << 20):
             md5.update(b)
-    until = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=LOCK_DAYS[folder])
-    with open(path, "rb") as f:       # the storage compares the MD5 and refuses a damaged upload
-        got = s3().put_object(Bucket=E("BACKUP_S3_BUCKET"), Key=key, Body=f, ContentMD5=base64.b64encode(md5.digest()).decode(),
-                              ObjectLockMode="COMPLIANCE", ObjectLockRetainUntilDate=until)
-    if not got.get("VersionId"):
-        raise Failed("the storage keeps no versions: it is not set up as the document says")
+    with open(path, "rb") as f:
+        store(key, f, md5)
+
+
+def store(key, body, md5):
+    """The storage compares the MD5 and refuses a damaged upload, and never replaces what is there."""
+    c, b = s3(), E("BACKUP_S3_BUCKET")
+    try:
+        c.put_object(Bucket=b, Key=key, Body=body, ContentMD5=base64.b64encode(md5.digest()).decode(), IfNoneMatch="*")
+    except Exception as e:        # an upload whose answer got lost is tried again by the library, and then finds itself there
+        if error_code(e) not in (LOCKED, "PreconditionFailed") or c.head_object(Bucket=b, Key=key)["ETag"].strip('"') != md5.hexdigest():
+            raise
+
+
+LOCKED = "ObjectLockedByBucketPolicy"
+
+
+def error_code(e):
+    return getattr(e, "response", {}).get("Error", {}).get("Code", "")
+
+
+def lock_holds(folder, stamp):
+    """Store a small object beside the copies and try to destroy it with this server's own key. Returns what went wrong.
+    Only the lock's own refusal counts: a key without the right to delete would say nothing about the lock."""
+    c, bad = s3(), []
+    at = {"Bucket": E("BACKUP_S3_BUCKET"), "Key": f"{folder}/{stamp}/lock-check"}
+    store(at["Key"], b"check", hashlib.md5(b"check"))
+    for name, attempt in (("overwritten", lambda: c.put_object(**at, Body=b"changed")), ("deleted", lambda: c.delete_object(**at))):
+        try:
+            attempt()
+            bad.append(f"{folder}/ IS NOT LOCKED: a stored object was {name}")
+        except Exception as e:
+            if error_code(e) != LOCKED:
+                bad.append(f"{folder}/: unclear whether it is locked ({error_code(e) or type(e).__name__})")
+    return bad
 
 
 # ---- trial restore ----
@@ -380,7 +410,8 @@ def backup(kind, with_trial=False):
                 bad.append(f"{k} is suspiciously small: {n / 1e6:.1f} MB, last time {last[k] / 1e6:.1f} MB")
         stamp = f"{now:%Y-%m-%dT%H%M%S}"
         for k, p in files.items():       # sent before the trial: a copy with a doubt is better than none
-            send(p, folder, f"{folder}/{stamp}/{p.name}")
+            send(p, f"{folder}/{stamp}/{p.name}")
+        bad += lock_holds(folder, stamp)
         text = f"{kind}: " + ", ".join(f"{k} {n / 1e6:.1f} MB" for k, n in sizes.items()) + (f", {count[0]} files" if full else "")
         if with_trial:
             problems, secs = trial(files, secret, expected, late)
@@ -408,7 +439,7 @@ def job(kind, with_trial=False):
         except Failed as e:
             text, ok = f"{kind}: FAILED: {e}", False
         except Exception as e:                     # a library's message may hold an address: name the kind of error only
-            code = e.cmd[0] if isinstance(e, subprocess.CalledProcessError) else getattr(e, "response", {}).get("Error", {}).get("Code", "")
+            code = e.cmd[0] if isinstance(e, subprocess.CalledProcessError) else error_code(e)
             text, ok = f"{kind}: FAILED: {type(e).__name__} {code}", False
     say(text)
     if kind != "predeploy" or not ok:              # a hand-made copy must not hide that the nightly one did not run
@@ -419,22 +450,11 @@ def job(kind, with_trial=False):
 
 
 def check_lock():
-    """Store a small object, then try to destroy it with this server's own key."""
-    c, b, k = s3(), E("BACKUP_S3_BUCKET"), "hourly/lock-check"
-    until = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
-    v = c.put_object(Bucket=b, Key=k, Body=b"check", ContentMD5=base64.b64encode(hashlib.md5(b"check").digest()).decode(),
-                     ObjectLockMode="COMPLIANCE", ObjectLockRetainUntilDate=until).get("VersionId")
-    ok = bool(v)
-    say("keeps versions: " + ("yes" if v else "NO"))
-    for name, extra in (("delete", {}), ("delete with bypass", {"BypassGovernanceRetention": True})):
-        try:
-            c.delete_object(Bucket=b, Key=k, VersionId=v or "null", **extra)
-            ok = False; say(f"{name}: IT WAS DELETED. This storage does not protect the copies")
-        except Exception as e:
-            code = getattr(e, "response", {}).get("Error", {}).get("Code", type(e).__name__)
-            refused = code in ("AccessDenied", "Unauthorized", "InvalidRequest", "ObjectLocked", "ObjectLockedByBucketPolicy")
-            ok = ok and refused
-            say(f"{name}: {'refused' if refused else 'unclear, not counted as safe'} ({code})")
+    stamp, ok = f"{dt.datetime.now(KUWAIT):%Y-%m-%dT%H%M%S}", True
+    for folder, days in LOCK_DAYS.items():
+        bad = lock_holds(folder, stamp)
+        ok = ok and not bad
+        say("; ".join(bad) or f"{folder}/: refuses to overwrite and to delete (its rule should say {days} days)")
     return ok
 
 
