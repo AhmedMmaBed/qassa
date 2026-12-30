@@ -11,6 +11,7 @@ from apps.tenancy.services import training
 class GoLiveView(TenantAPIView):
     """The owner, with their password: erases the training work and starts for real. Works once."""
     required_permissions = {"POST": "org.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request=inline_serializer("GoLiveIn", {"password": serializers.CharField()}),
                    responses=inline_serializer("GoLiveOut", {"training": serializers.BooleanField(), "live_at": serializers.DateTimeField()}))

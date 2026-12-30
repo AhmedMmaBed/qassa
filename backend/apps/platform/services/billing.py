@@ -13,6 +13,7 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
+from apps.core.services.infra import enqueue, outbox_handler
 from apps.platform.models import PlatformInvoice, Subscription
 from apps.tenancy.models import Tenant
 
@@ -184,7 +185,8 @@ def issue_due(today: datetime.date | None = None) -> list[PlatformInvoice]:
     today = today or business_date()
     out = []
     for sub in Subscription.objects.select_related("tenant", "plan").filter(tenant__status__in=BILLABLE,
-                                                                             current_period_end__lte=today):
+                                                                             current_period_end__lte=today).exclude(
+            trial_closes=True, tenant__status=Tenant.Status.TRIAL):      # nobody agreed to pay yet: close_trials
         with transaction.atomic():
             sub = Subscription.objects.select_for_update().select_related("tenant", "plan").get(id=sub.id)
             while sub.current_period_end <= today:
@@ -200,6 +202,72 @@ def issue_due(today: datetime.date | None = None) -> list[PlatformInvoice]:
                     out.append(inv)
             sub.save(update_fields=["current_period_end", "updated_at"])
     return out
+
+
+def trial_closes_on(tenant) -> datetime.date | None:
+    """The last day of a trial that ends by itself. None for a company we opened, or one with a subscription."""
+    sub = getattr(tenant, "subscription", None)
+    return sub.current_period_end if sub and sub.trial_closes else None
+
+
+def close_trials(today: datetime.date | None = None) -> int:
+    """Companies opened on the site whose trial is over: their owner still sees everything and adds nothing. Nothing is erased."""
+    today = today or business_date()
+    n = 0
+    for sub in Subscription.objects.filter(trial_closes=True, tenant__status=Tenant.Status.TRIAL, current_period_end__lt=today):
+        with transaction.atomic():
+            t = Tenant.objects.select_for_update().get(id=sub.tenant_id)
+            if t.status != Tenant.Status.TRIAL or not Subscription.objects.filter(id=sub.id, trial_closes=True, current_period_end__lt=today).exists():
+                continue
+            t.status = Tenant.Status.READ_ONLY
+            t.save(update_fields=["status"])
+            audit("platform.trial_ended", tenant_id=t.id, obj=t, data={"by": "billing", "trial_end": sub.current_period_end.isoformat()})
+            n += 1
+    return n
+
+
+def subscribe(tenant, today: datetime.date | None = None) -> None:
+    """Our team recorded that a company opened on the site subscribed. The days it was closed for are not billed."""
+    sub = Subscription.objects.select_for_update().get(tenant=tenant)
+    if sub.trial_closes:
+        sub.trial_closes = False
+        sub.current_period_end = max(sub.current_period_end, today or business_date())
+        sub.save(update_fields=["trial_closes", "current_period_end", "updated_at"])
+
+
+REMIND_BEFORE = (1, 7)         # days
+
+
+def remind_trials(today: datetime.date | None = None) -> int:
+    """A message to the owner a week before the trial ends and the day before. Each goes out once."""
+    today = today or business_date()
+    n = 0
+    for sub in Subscription.objects.filter(trial_closes=True, tenant__status=Tenant.Status.TRIAL, current_period_end__gt=today,
+                                           current_period_end__lte=today + datetime.timedelta(days=max(REMIND_BEFORE))):
+        left = next(d for d in REMIND_BEFORE if (sub.current_period_end - today).days <= d)
+        enqueue("platform.trial_reminder", {"tenant": sub.tenant_id, "end": sub.current_period_end.isoformat()},
+                dedupe_key=f"trial:{sub.tenant_id}:{sub.current_period_end}:{left}")
+        n += 1
+    return n
+
+
+@outbox_handler("platform.trial_reminder")
+def send_trial_reminder(ev):
+    from apps.notifications import whatsapp
+    from apps.platform.services.leads import _sales_number
+    from apps.platform.services.signup import owner_of
+    sub = Subscription.objects.select_related("tenant").filter(tenant_id=ev.payload["tenant"]).first()
+    if sub is None or not sub.trial_closes or sub.tenant.status != Tenant.Status.TRIAL or sub.current_period_end.isoformat() != ev.payload["end"]:
+        return                         # subscribed, or the date changed, since it was written
+    owner = owner_of(sub.tenant_id)
+    if owner is None or not whatsapp.platform_available():
+        return
+    end = f"{sub.current_period_end:%d/%m/%Y}"
+    whatsapp.send_platform_text(owner.phone, (
+        f"KUW1: تجربتك المجانية تنتهي يوم {end}. بعدها تبقى بياناتك ظاهرة لك، من دون إضافة جديدة عليها حتى تشترك.\nللاشتراك راسلنا: https://wa.me/{_sales_number()}"
+        if owner.preferred_language == "ar" else
+        f"KUW1: your free trial ends on {end}. After that you can still see your data, but nothing new can be added until you subscribe.\nTo subscribe, message us: https://wa.me/{_sales_number()}"),
+        kind="trial")
 
 
 def mark_overdue(today: datetime.date | None = None) -> int:

@@ -6,4 +6,4 @@ class PlatformConfig(AppConfig):
     label = "platform"
 
     def ready(self):
-        from apps.platform.services import coolify, leads  # noqa: F401  register the outbox handlers
+        from apps.platform.services import billing, coolify, leads, signup  # noqa: F401  register the outbox handlers

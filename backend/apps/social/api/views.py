@@ -32,6 +32,7 @@ class SocialAPIView(TenantAPIView):
     throttle_classes = []
     throttle_scope = "social"
     required_permissions = {m: "marketing.manage" for m in ("GET", "POST", "DELETE")}
+    closed_in_review = ("POST", "DELETE")
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)

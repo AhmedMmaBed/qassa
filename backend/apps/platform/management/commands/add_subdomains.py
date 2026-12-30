@@ -14,7 +14,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         base = settings.TENANT_BASE_DOMAIN
-        for t in Tenant.objects.order_by("id"):
+        for t in Tenant.objects.filter(in_review=False).order_by("id"):
             host = f"{t.slug}.{base}"
             if t.slug in settings.RESERVED_SUBDOMAINS:
                 self.stdout.write(self.style.WARNING(f"skip {t.slug}: reserved name — give this company another slug first"))

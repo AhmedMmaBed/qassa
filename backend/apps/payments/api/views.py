@@ -78,6 +78,7 @@ def deposit_out(acc):
 class AccountView(TenantAPIView):
     """The salon's KlickPay account: where the opening stands, the documents checklist, and the booking-deposit policy."""
     required_permissions = {"GET": "org.manage", "PATCH": "org.manage"}
+    closed_in_review = ("PATCH",)
 
     @extend_schema(request=DepositIn, responses=dict)
     def patch(self, request):
@@ -113,6 +114,7 @@ class ContractFileView(TenantAPIView):
 class KycUploadView(TenantAPIView):
     parser_classes = [MultiPartParser]
     required_permissions = {"POST": "org.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses=dict)
     def post(self, request):
@@ -126,6 +128,7 @@ class KycUploadView(TenantAPIView):
 
 class KycSubmitView(TenantAPIView):
     required_permissions = {"POST": "org.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request=None, responses=dict)
     def post(self, request):
@@ -164,6 +167,7 @@ class PayLinkIn(serializers.Serializer):
 class InvoicePayLinkView(TenantAPIView):
     """Issue (or reuse) a KlickPay link for the invoice balance; optionally send it from the salon's WhatsApp number."""
     required_permissions = {"POST": "pos.sell"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request=PayLinkIn, responses=dict)
     def post(self, request, pk):

@@ -86,7 +86,7 @@ function Footer({ path, lang }: { path: string } & P) {
       {col(UI.solutions, ['solutions/salons', ...SLUGS, 'solutions/multi-branch', 'solutions/retail', 'solutions/supermarkets', 'solutions/wholesale'])}
       {col(UI.company, ['about', 'security', 'pricing', 'contact', 'demo'], BLOG_LIVE && <li><a href={BLOG[lang]}>{UI.blog[lang]}</a></li>)}
       {col(UI.support, ['support', 'faq', 'hardware', 'integrations'], <li><a href="/login" data-track="click_login">{UI.login[lang]}</a></li>)}
-      {col(UI.legal, ['terms'], <><li><a href="/privacy">{UI.privacy[lang]}</a></li><li><a href="/delete-account">{UI.del[lang]}</a></li></>)}</div>
+      {col(UI.legal, ['terms', 'trial-terms'], <><li><a href="/privacy">{UI.privacy[lang]}</a></li><li><a href="/delete-account">{UI.del[lang]}</a></li></>)}</div>
     <div className="end"><span>© {new Date().getFullYear()} {BRAND.NAME}. {UI.rights[lang]}.</span><span>{UI.former[lang]}</span><LangLink path={path} lang={lang} /></div>
   </div></footer>
 }
@@ -162,7 +162,7 @@ function Body({ x, lang }: { x: Block } & P) {
       return <li key={p} style={light(s)}><a href={pathOf(lang, p)}><span className="art"><Falcon pose={s.pose} sizes="260px" /></span><b>{c.name[lang]}<Soon r={c.soon} lang={lang} /></b><span>{c.teaser[lang]}</span></a></li> })}</ul></>
     case 'text': return <div className="split"><Head {...x} lang={lang} /><div className="prose">{x.paras.map((p) => <p key={p.en}>{p[lang]}</p>)}</div></div>
     case 'drawer': return <Drawer x={x} lang={lang} />
-    case 'prices': return <><h2 className="vh">{x.h[lang]}</h2><Live part="prices" fallback={UI.pricesDown[lang]} /></>
+    case 'prices': return <><h2 className="vh">{x.h[lang]}</h2><Live part="signup" /><Live part="prices" fallback={UI.pricesDown[lang]} /></>
   }
 }
 const Sec = ({ tone, id, cls, children }: { tone?: string; id?: string; cls?: string; children: ReactNode }) => <section id={id} className={['sec', tone, cls].filter(Boolean).join(' ')}><div className="wrap">{children}</div></section>
@@ -185,12 +185,12 @@ function Std({ path, page, lang }: { path: string; page: SitePage } & P) {
   return <>
     {!stage ? <section className="hero"><div className="wrap">{crumbs}{lead}</div></section>
       : <section className={`hero dark stage${page.shot ? ' withshot' : ''}${page.parent ? '' : ' low'}`} style={light(stage)}><div className="wrap">{crumbs}
-        {formFirst ? <div className="formsplit"><div>{lead}{path === 'contact' && <Live part="contact" />}<Scene path={path} lang={lang} /></div><Form lang={lang} /></div>
+        {formFirst ? <div className="formsplit"><div>{lead}{path === 'contact' ? <Live part="contact" /> : <Live part="signup" />}<Scene path={path} lang={lang} /></div><Form lang={lang} /></div>
           : <div className="duo">{lead}<Scene path={path} lang={lang} /></div>}</div></section>}
     {page.shot && <section className={`peek${page.shot.startsWith('mobile') ? ' mob' : ''}`}><div className="wrap"><Figure shot={page.shot} lang={lang} eager sizes="(min-width: 1100px) 1040px, 94vw" /></div></section>}
     {page.blocks.map((x) => <Sec key={x.h.en} tone={x.tone} id={x.id}><Body x={x} lang={lang} /></Sec>)}
     {page.faq.length > 0 && <Sec cls="qa" tone={formFirst ? 'soft' : undefined}><div className="split"><Head h={path === 'faq' ? COMPANY.faq.name : UI.faq} lang={lang} /><Faq items={page.faq} lang={lang} /></div></Sec>}
-    {formFirst || path === 'terms' ? null : <Closing lang={lang} h={page.cta?.h ?? UI.ctaH} p={page.cta?.p ?? UI.ctaP} href={href} soon={soon} pose={stage?.pose === 'till' ? 'success' : 'till'} form={page.form ? <Form lang={lang} /> : undefined} />}
+    {formFirst || page.legal ? null : <Closing lang={lang} h={page.cta?.h ?? UI.ctaH} p={page.cta?.p ?? UI.ctaP} href={href} soon={soon} pose={stage?.pose === 'till' ? 'success' : 'till'} form={page.form ? <Form lang={lang} /> : undefined} />}
   </>
 }
 
@@ -302,7 +302,7 @@ function Salon({ slug, page, lang }: { slug: Slug; page: Page } & P) {
 /* ---------- structured data ---------- */
 const OFFERS = '@@offers@@'
 function jsonLd(lang: Lang, path: string, faq: [L, L][]) {
-  const url = SITE + pathOf(lang, path), m = meta(path), p = SITE_PAGES[path], software = !isSoon(p?.soon) && path !== 'terms'
+  const url = SITE + pathOf(lang, path), m = meta(path), p = SITE_PAGES[path], software = !isSoon(p?.soon) && !p?.legal
   const graph: object[] = [
     { '@type': 'Organization', '@id': `${SITE}/#organization`, name: BRAND.NAME, alternateName: [BRAND.NAME_EN, BRAND.NAME_AR], url: `${SITE}/`, logo: SITE + file('brand/icon-512.png').url, areaServed: { '@type': 'Country', name: 'Kuwait' }, ...(BRAND.SOCIAL_LINKS.length ? { sameAs: BRAND.SOCIAL_LINKS.map((s) => s.url) } : {}) },
     { '@type': 'WebPage', '@id': url, url, name: m.title[lang], description: m.desc[lang], inLanguage: lang, isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: BRAND.NAME }, ...(software ? { about: { '@id': `${SITE}/#software` } } : {}) }]

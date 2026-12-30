@@ -232,6 +232,29 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/banks:
+    get:
+      operationId: v1_accounting_banks_retrieve
+      description: The names of the banks a payment can be made from or arrive in,
+        without their balances. "Bank" itself is first.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/books-check:
     get:
       operationId: v1_accounting_books_check_retrieve
@@ -6653,6 +6676,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/TenantOut'
           description: ''
+  /api/v1/platform/tenants/{id}/approve:
+    post:
+      operationId: v1_platform_tenants_approve_create
+      description: Our team looked at a company opened on the site.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpApproved'
+          description: ''
   /api/v1/platform/tenants/{id}/billing:
     get:
       operationId: v1_platform_tenants_billing_retrieve
@@ -9200,6 +9255,124 @@ paths:
               schema:
                 type: string
                 format: binary
+          description: ''
+  /api/v1/public/signup:
+    get:
+      operationId: v1_public_signup_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpInfo'
+          description: ''
+  /api/v1/public/signup/finish:
+    post:
+      operationId: v1_public_signup_finish_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpDone'
+          description: ''
+  /api/v1/public/signup/resend:
+    post:
+      operationId: v1_public_signup_resend_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpSent'
+          description: ''
+  /api/v1/public/signup/start:
+    post:
+      operationId: v1_public_signup_start_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpSent'
+          description: ''
+  /api/v1/public/signup/verify:
+    post:
+      operationId: v1_public_signup_verify_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpProven'
           description: ''
   /api/v1/public/site:
     get:
@@ -13496,21 +13669,36 @@ components:
           pattern: ^[0-9][0-9.\-]*$
         name_ar:
           type: string
-          maxLength: 200
+          maxLength: 150
         name_en:
           type: string
           default: ''
-          maxLength: 200
+          maxLength: 150
         type:
           type: string
           maxLength: 10
         parent_id:
           type: integer
+          nullable: true
+        is_postable:
+          type: boolean
+          default: true
       required:
       - code
       - name_ar
-      - parent_id
       - type
+    AccountNumberIn:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          maxLength: 20
+          pattern: ^[0-9][0-9.\-]*$
+      required:
+      - code
+      - id
     AccountPaymentIn:
       type: object
       properties:
@@ -13913,7 +14101,12 @@ components:
         * `quotation` - quotation
     AssetIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
           nullable: true
@@ -14251,7 +14444,12 @@ components:
       - supplier_ref
     BillPayIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -14674,6 +14872,12 @@ components:
           type: integer
           minimum: 0
           nullable: true
+        from_bank_id:
+          type: integer
+          nullable: true
+        to_bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -14888,6 +15092,18 @@ components:
         notes:
           type: string
           default: ''
+    CodeIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+      required:
+      - code
+      - token
     CodesIn:
       type: object
       properties:
@@ -15689,7 +15905,12 @@ components:
       - returns
     ExpenseIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
           nullable: true
@@ -15864,6 +16085,18 @@ components:
           maxLength: 80
       required:
       - date_to
+    FinishIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          maxLength: 128
+      required:
+      - password
+      - token
     FloatSourceEnum:
       enum:
       - safe
@@ -15885,7 +16118,7 @@ components:
       properties:
         email:
           type: string
-          format: email
+          maxLength: 254
       required:
       - email
     FreezeIn:
@@ -16854,6 +17087,33 @@ components:
       description: |-
         * `ar` - ar
         * `en` - en
+    LeadCompany:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        in_review:
+          type: boolean
+        slug:
+          type: string
+        wanted_name:
+          type: string
+        trial_ends:
+          type: string
+          format: date
+          nullable: true
+        data_due:
+          type: boolean
+      required:
+      - data_due
+      - id
+      - in_review
+      - slug
+      - status
+      - trial_ends
+      - wanted_name
     LeadIn:
       type: object
       properties:
@@ -16994,10 +17254,16 @@ components:
           type: string
           format: date-time
           readOnly: true
+        company:
+          allOf:
+          - $ref: '#/components/schemas/LeadCompany'
+          nullable: true
+          readOnly: true
       required:
       - branches
       - business_type
       - city
+      - company
       - contact_method
       - contact_name
       - created_at
@@ -17340,6 +17606,12 @@ components:
           type: string
         training:
           type: boolean
+        in_review:
+          type: boolean
+        trial_ends:
+          type: string
+          format: date
+          nullable: true
         tenant_business_type:
           type: string
         features:
@@ -17373,6 +17645,7 @@ components:
       - all_branches
       - branch_ids
       - features
+      - in_review
       - permissions
       - places
       - role
@@ -17383,6 +17656,7 @@ components:
       - tenant_name
       - tenant_status
       - training
+      - trial_ends
     MergeIn:
       type: object
       properties:
@@ -17479,7 +17753,12 @@ components:
       - receipt_fields
     MethodSettleIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         method_id:
           type: integer
         settled_on:
@@ -17860,7 +18139,12 @@ components:
       - unit_cost
     OrderReceiveIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         warehouse_id:
           type: integer
           nullable: true
@@ -18008,13 +18292,26 @@ components:
     PatchedAccountEditIn:
       type: object
       properties:
+        code:
+          type: string
+          maxLength: 20
+          pattern: ^[0-9][0-9.\-]*$
+        subs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountNumberIn'
+        parent_id:
+          type: integer
+          nullable: true
         name_ar:
           type: string
-          maxLength: 200
+          maxLength: 150
         name_en:
           type: string
-          maxLength: 200
+          maxLength: 150
         is_active:
+          type: boolean
+        takes_transfers:
           type: boolean
     PatchedActivity:
       type: object
@@ -18653,6 +18950,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+        company:
+          allOf:
+          - $ref: '#/components/schemas/LeadCompany'
+          nullable: true
+          readOnly: true
     PatchedLocation:
       type: object
       properties:
@@ -18913,6 +19215,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        signup_open:
+          type: boolean
+        signup_daily_limit:
+          type: integer
+          maximum: 200
+          minimum: 0
     PatchedPriceList:
       type: object
       properties:
@@ -19710,7 +20018,12 @@ components:
         * `transfer` - transfer
     PayIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         paid_on:
           type: string
           format: date
@@ -19792,7 +20105,12 @@ components:
       - reference
     PayoutIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -20019,6 +20337,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        signup_open:
+          type: boolean
+        signup_daily_limit:
+          type: integer
+          maximum: 200
+          minimum: 0
     PointsAdjustIn:
       type: object
       properties:
@@ -20637,7 +20961,12 @@ components:
       - slug
     PurchaseIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
         warehouse_id:
@@ -20936,7 +21265,12 @@ components:
       - reason
     RecoveryIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -21869,7 +22203,12 @@ components:
           minimum: 0
     SettlementIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         channel:
           $ref: '#/components/schemas/ChannelEnum'
         settled_on:
@@ -21991,6 +22330,71 @@ components:
           default: '0.000'
       required:
       - name
+    SignUpApproveIn:
+      type: object
+      properties:
+        address:
+          type: string
+          default: ''
+          maxLength: 40
+    SignUpApproved:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        in_review:
+          type: boolean
+      required:
+      - id
+      - in_review
+      - slug
+    SignUpDone:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
+    SignUpInfo:
+      type: object
+      properties:
+        open:
+          type: boolean
+        trial_days:
+          type: integer
+        activities:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - activities
+      - open
+      - trial_days
+    SignUpProven:
+      type: object
+      properties:
+        proven:
+          type: boolean
+        has_account:
+          type: boolean
+      required:
+      - has_account
+      - proven
+    SignUpSent:
+      type: object
+      properties:
+        token:
+          type: string
+        resend_after:
+          type: integer
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - resend_after
     SiteEnum:
       enum:
       - kiosk
@@ -22053,6 +22457,49 @@ components:
         * `cash` - cash
         * `bank` - bank
         * `payroll` - payroll
+    StartIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        business_name:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          maxLength: 20
+        activity:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        email:
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+          - type: string
+            maxLength: 0
+        wanted_name:
+          type: string
+          default: ''
+          maxLength: 40
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LangEnum'
+          default: ar
+        accept_terms:
+          type: boolean
+        website:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - accept_terms
+      - activity
+      - business_name
+      - full_name
+      - phone
     StatusIn:
       type: object
       properties:
@@ -22296,7 +22743,12 @@ components:
       - supplier
     SupplierRefundIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -22427,7 +22879,12 @@ components:
       - type
     TaxPayIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         paid_on:
           type: string
           format: date
@@ -22624,6 +23081,8 @@ components:
           $ref: '#/components/schemas/TenantStatusEnum'
         training:
           type: boolean
+        in_review:
+          type: boolean
         default_business_type:
           $ref: '#/components/schemas/BusinessTypeEnum'
         plan:
@@ -22756,7 +23215,12 @@ components:
       - starts_at
     TipPayoutIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
         amount:
@@ -22773,6 +23237,14 @@ components:
       - amount
       - branch_id
       - method
+    TokenIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+      required:
+      - token
     ToneEnum:
       enum:
       - friendly
@@ -22834,12 +23306,18 @@ components:
         from_register:
           type: integer
           nullable: true
+        from_bank:
+          type: integer
+          nullable: true
         to_kind:
           $ref: '#/components/schemas/CashPlaceEnum'
         to_branch:
           type: integer
           nullable: true
         to_register:
+          type: integer
+          nullable: true
+        to_bank:
           type: integer
           nullable: true
         amount:

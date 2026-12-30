@@ -28,7 +28,10 @@ ALLOWED_HOSTS = ["*"]
 TENANT_BASE_DOMAIN = env("QASSA_TENANT_BASE_DOMAIN", "localhost")  # company subdomains: <slug>.<base>
 # names a salon can never get as <slug>.<base>: our own, and any the base domain already uses for other services
 RESERVED_SUBDOMAINS = {"www", "api", "app", "admin", "dashboard", "mail", "smtp", "ftp", "static", "cdn", "cool", "status", "help",
-                       "support", "blog", "docs", "qassa", "test", "demo", "fleet", "queue", "postiz"} | {s.strip().lower() for s in env("QASSA_RESERVED_SUBDOMAINS", "").split(",") if s.strip()}
+                       "support", "blog", "docs", "qassa", "test", "demo", "fleet", "queue", "postiz",
+                       "login", "signup", "account", "accounts", "secure", "security", "verify", "pay", "payment", "payments", "billing", "invoice", "bank",
+                       "knet", "klickpay", "kuw1", "team", "sales", "news", "shop", "store", "portal", "auth", "sso", "webhook", "files", "media", "img",
+                       "staging", "dev", "beta", "ns1", "ns2", "imap", "pop", "webmail", "autodiscover", "official", "gov"} | {s.strip().lower() for s in env("QASSA_RESERVED_SUBDOMAINS", "").split(",") if s.strip()}
 CSRF_TRUSTED_ORIGINS = [o for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:5173").split(",") if o]
 
 INSTALLED_APPS = [
@@ -160,6 +163,7 @@ REST_FRAMEWORK = {
     # the address Traefik saw, not on the client-controlled start of the header. Unset (dev): REMOTE_ADDR + whole header.
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
+                                "signup": env("THROTTLE_SIGNUP", "5/hour"), "signup_step": env("THROTTLE_SIGNUP_STEP", "40/hour"),
                                 "send": env("THROTTLE_SEND", "60/hour"),
                                 "gift_check": "30/min", "social": env("THROTTLE_SOCIAL", "12/min"), "social_ai": "4/min", "social_read": "20/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }

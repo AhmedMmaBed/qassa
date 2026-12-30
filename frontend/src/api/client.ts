@@ -94,7 +94,7 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
 }
 
 export type BizType = 'kids' | 'men' | 'women' | 'retail'
-export type Membership = { tenant_id: number; tenant_name: string; tenant_status: string; training?: boolean; tenant_business_type: BizType; features?: string[]; role: string; role_name: { ar: string; en: string }; permissions: string[]; all_branches: boolean; branch_ids: number[]; support?: boolean; expires_at?: string }
+export type Membership = { tenant_id: number; tenant_name: string; tenant_status: string; training?: boolean; in_review?: boolean; trial_ends?: string | null; tenant_business_type: BizType; features?: string[]; role: string; role_name: { ar: string; en: string }; permissions: string[]; all_branches: boolean; branch_ids: number[]; support?: boolean; expires_at?: string }
 export type Me = { id: number; email: string; full_name: string; language: 'ar' | 'en'; is_platform_staff: boolean; is_platform_accountant?: boolean; mfa_required: boolean; memberships: Membership[] }
 export type LoginResult = Me | { mfa: 'setup' | 'verify'; methods: ('totp' | 'whatsapp')[]; phone: string }
 export type Branch = { id: number; legal_entity: number; name_ar: string; name_en: string; code: string; business_type: BizType; timezone: string; address: string; phone: string; latitude: string | null; longitude: string | null; opens_at: string; closes_at: string; online_booking: boolean; is_active: boolean }
@@ -114,7 +114,7 @@ export type BillLine = { kind: 'plan' | Extra; qty: number; price: string; month
 export type Billing = { cycle: 'monthly' | 'yearly'; yearly_months: number; current_period_end: string; extras: Record<Extra, number>; prices: Record<Extra, string | null>
   next_invoice: { amount: string; lines: BillLine[] } }
 export type SubscriptionInfo = { billing?: Billing; plan: { code: string; name_ar: string; name_en: string; monthly_price: string; max_branches: number; max_staff: number } | null; current_period_end: string | null; hosts: string[]; usage: { branches?: number; staff?: number } }
-export type TenantRow = { training?: boolean; id: number; name: string; slug: string; status: string; default_business_type: BizType; plan: string | null; branches: number; hosts: string[]; owner_phone: string; created_at: string }
+export type TenantRow = { training?: boolean; in_review?: boolean; id: number; name: string; slug: string; status: string; default_business_type: BizType; plan: string | null; branches: number; hosts: string[]; owner_phone: string; created_at: string }
 /** The plans offered to a kind of company, and the one it already has. */
 export const plansFor = (plans: Plan[] | undefined, biz: string | undefined, current?: string | null) =>
   (plans ?? []).filter((p) => p.code === current || p.business === (biz === 'retail' ? 'shop' : 'salon'))

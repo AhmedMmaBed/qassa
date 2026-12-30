@@ -1,6 +1,8 @@
 """Staff invitations and password reset. Links use Django's token generator, which stops working as soon as the
 password changes (one use). Delivery: email if SMTP is configured, else the platform WhatsApp number, else the
 link is returned to the administrator to pass on — never silently dropped."""
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
@@ -19,6 +21,18 @@ def link_for(user, purpose: str) -> str:
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
     return f"{settings.QASSA['PUBLIC_ADMIN_URL'].rstrip('/')}/set-password?uid={uid}&token={token}&p={purpose}"
+
+
+NO_EMAIL = "@no-email.invalid"      # ".invalid" is never a real domain (RFC 2606)
+
+
+def placeholder_email() -> str:
+    """Someone who signed up with their phone has proved no email yet. The account needs one, so it gets one nobody can own."""
+    return f"{uuid.uuid4().hex}{NO_EMAIL}"
+
+
+def shown_email(user) -> str:
+    return "" if user.email.endswith(NO_EMAIL) else user.email
 
 
 def of_platform(user) -> bool:
@@ -49,7 +63,7 @@ def deliver(user, purpose: str, *, tenant_whatsapp: bool = False) -> dict:
 
 def send(email: str, phone: str, subject: str, kind: str, compose, *, tenant_whatsapp: bool = False) -> dict:
     """`compose(channel)` gives (link, text): a link may say how it travelled."""
-    if settings.QASSA["EMAIL_CONFIGURED"]:
+    if settings.QASSA["EMAIL_CONFIGURED"] and not email.endswith(NO_EMAIL):
         send_mail(subject, compose("email")[1], None, [email])
         return {"channel": "email"}
     if phone and whatsapp.platform_available():

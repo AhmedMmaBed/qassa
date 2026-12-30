@@ -5,6 +5,7 @@ import uuid
 from django.core.files.base import ContentFile
 
 from apps.core.errors import DomainError
+from apps.tenancy.services.review import check_pictures
 
 MAX_IN = 8 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # ~40 MP: refuse decompression-bomb images (tiny file, enormous dimensions)
@@ -40,6 +41,7 @@ def to_jpeg(f, side=SIDE, quality=82) -> bytes:
 def save_jpeg(obj, f, name=None):
     """Check, resize and attach the picture to obj.image; the caller saves the row."""
     data = to_jpeg(f)
+    check_pictures(obj)
     if obj.image:
         obj.image.delete(save=False)
     obj.image.save(name or f"{obj.tenant_id}-{obj.id}-{uuid.uuid4().hex[:8]}.jpg", ContentFile(data), save=False)

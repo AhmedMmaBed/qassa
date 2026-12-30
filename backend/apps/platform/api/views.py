@@ -113,7 +113,7 @@ class TenantOut(serializers.ModelSerializer):
 
     class Meta:
         model = Tenant
-        fields = ["id", "name", "slug", "status", "training", "default_business_type", "plan", "branches", "hosts", "owner_phone",
+        fields = ["id", "name", "slug", "status", "training", "in_review", "default_business_type", "plan", "branches", "hosts", "owner_phone",
                   "created_at"]
 
     def get_owner_phone(self, obj) -> str:
@@ -173,6 +173,9 @@ class TenantAdminView(APIView):
             if "status" in v:
                 tenant.status = v["status"]
                 tenant.save(update_fields=["status"])
+                if tenant.status == Tenant.Status.ACTIVE:
+                    billing.subscribe(tenant)
+                    tenant.subscription.refresh_from_db()
             if "owner_phone" in v:
                 from apps.identity.models import User
                 from apps.identity.services.accounts import owner_phone_for

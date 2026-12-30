@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
 from apps.platform.models import Plan, PlatformSettings
+from apps.platform.services import signup
 
 UNLIMITED = 99   # same rule as the plans screen: 99 or more is shown as "unlimited"
 CURRENCY = {"ar": "د.ك", "en": "KWD"}
@@ -18,10 +19,12 @@ TEXT = {
     "ar": {"month": "شهر", "branch": "فرع", "branches": "فروع", "no_branch_limit": "فروع بلا حدود", "user": "مستخدم", "users": "مستخدم",
            "no_user_limit": "مستخدمون بلا حدود", "pick": "اطلب تجربة {n} يومًا", "feature": "الميزة", "popular": "ننصح بها",
            "whatsapp": "واتساب", "wa_us": "راسلنا عبر واتساب", "wa_text": "مرحبًا، أرغب في معرفة المزيد عن نظام KUW1 لإدارة أعمالي.", "yes": "متوفر", "no": "غير متوفر", "compare": "مقارنة الباقات", "year": "أو {price} للسنة كاملة، بسعر {n} أشهر",
+           "start": "ابدأ تجربتك الآن", "start_help": "افتح حسابك بنفسك في دقيقتين، دون بطاقة.",
            "till": "كاشير", "tills": "كاشيرات", "no_till_limit": "كاشيرات بلا حدود", "shop": "للمحلات", "salon": "للصالونات"},
     "en": {"month": "month", "branch": "branch", "branches": "branches", "no_branch_limit": "Unlimited branches", "user": "user", "users": "users",
            "no_user_limit": "Unlimited users", "pick": "Request a {n}-day trial", "feature": "Feature", "popular": "Recommended",
            "whatsapp": "WhatsApp", "wa_us": "WhatsApp us", "wa_text": "Hello, I would like to learn more about KUW1 for my business.", "yes": "Included", "no": "Not included", "compare": "Plan comparison", "year": "or {price} for a full year, the price of {n} months",
+           "start": "Start your trial now", "start_help": "Open the account yourself in two minutes, no card.",
            "till": "till", "tills": "tills", "no_till_limit": "Unlimited tills", "shop": "For shops", "salon": "For salons"},
 }
 
@@ -67,6 +70,8 @@ def _render(part, lang):
         return escape(getattr(s, f"sub_{lang}"))
     if part == "trial":
         return str(s.trial_days)
+    if part == "signup":      # nothing at all while owners cannot open a company themselves
+        return render_to_string("platform/site_signup.html", ctx).strip() if signup.is_open(s) else ""
     if part in ("contact", "contact-line"):
         return render_to_string(f"platform/site_{part.replace('-', '_')}.html", ctx).strip()
     plans = _plans(lang)
@@ -93,7 +98,7 @@ def _render(part, lang):
     return f',"offers":{out}'
 
 
-PARTS = {"headline", "sub", "trial", "from", "plans", "prices", "plan-options", "offers", "contact", "contact-line", "plans-text"}
+PARTS = {"headline", "sub", "trial", "from", "plans", "prices", "plan-options", "offers", "contact", "contact-line", "plans-text", "signup"}
 
 
 class PublicSitePartView(APIView):

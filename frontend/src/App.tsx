@@ -67,6 +67,8 @@ import { ModuleShell } from './modules'
 import type { Loc } from './tabs'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
+import SignUp from './signup/SignUp'
+import { TrialNotes } from './signup/TrialNotes'
 import Rate from './pages/Rate'
 import Pay from './pages/Pay'
 import OnlinePayments from './pages/OnlinePayments'
@@ -125,7 +127,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
         {membership?.support && <SupportBanner />}
-        {membership && <TrainingBanner />}
+        {membership && <><TrainingBanner /><TrialNotes /></>}
         {membership && !membership.support && <OfflineBanner />}
         <main>{children}</main>
       </div>
@@ -144,7 +146,7 @@ function ShopFrame({ title, ...m }: Shop & { title: string }) {
   const { me, membership, logout } = useAuth()
   useBizTheme('retail')
   const role = i18n.language === 'en' ? membership!.role_name.en : membership!.role_name.ar
-  return <ModuleShell {...m} key={membership!.tenant_id} tenant={membership!.tenant_id} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner />{!membership!.support && <OfflineBanner />}</>}
+  return <ModuleShell {...m} key={membership!.tenant_id} tenant={membership!.tenant_id} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner /><TrialNotes />{!membership!.support && <OfflineBanner />}</>}
     me={{ name: me!.full_name || me!.email, role, actions: <><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }} />
 }
 
@@ -164,7 +166,7 @@ function TrainingBanner() {
   const nav = useNavigate()
   if (!useTraining()) return null
   return <div className="notice" style={{ margin: '12px 16px 0' }}><Icon name="info" /><span className="grow">{t('train.banner')}</span>
-    {membership?.role === 'owner' && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
+    {membership?.role === 'owner' && !membership.in_review && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
 }
 
 function SupportBanner() {
@@ -222,6 +224,7 @@ export default function App() {
   setShopWords(membership?.tenant_business_type === 'retail')
   if (loading) return <div className="center muted">{t('common.loading')}</div>
   if (here() === '/set-password') return <SetPassword />
+  if (here() === '/signup') return <SignUp />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
   if (/^\/display(\/|$)/.test(here())) return <CustomerDisplay />
