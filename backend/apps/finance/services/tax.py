@@ -11,7 +11,7 @@ from django.db.models import BigIntegerField, Sum
 from django.db.models.functions import Cast
 
 from apps.accounting.models import JournalEntry, JournalLine
-from apps.accounting.services.finance import balance_of
+from apps.accounting.services.finance import balance_of, cancelled
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
@@ -156,13 +156,9 @@ def tax_return(entity, d_from, d_to) -> dict:
             "output": str(ledger_out), "input": str(ledger_in), "due": str(ledger_out - ledger_in)}
 
 
-def reversed_ids(source) -> list[int]:
-    return [int(i) for i in JournalEntry.objects.filter(reversal_of__source_type=source, status="posted").values_list("reversal_of__source_id", flat=True)]
-
-
 def filings(entity):
     """Those in force."""
-    return TaxFiling.objects.filter(legal_entity=entity).exclude(id__in=reversed_ids(FILING))
+    return TaxFiling.objects.filter(legal_entity=entity).exclude(id__in=cancelled(FILING))
 
 
 def next_period(entity):
@@ -206,7 +202,7 @@ def pay_filing(filing, *, paid_on, reference, user) -> TaxPayment:
     with transaction.atomic():
         f = TaxFiling.objects.select_for_update().get(id=filing.id)
         due = f.output - f.input
-        if f.id in reversed_ids(FILING) or not due or TaxPayment.objects.filter(filing=f).exists():
+        if f.id in cancelled(FILING) or not due or TaxPayment.objects.filter(filing=f).exists():
             raise DomainError(code="tax_nothing_due")
         if paid_on > accounting_date():
             raise DomainError(code="bad_dates")
