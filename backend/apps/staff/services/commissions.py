@@ -1,6 +1,6 @@
 """Staff commissions: accrued when the invoice is issued, on the service line's net amount (after discount);
 package sessions count at their fixed session value. Returns reverse in proportion. Paid out from the open drawer, by bank or with the salary, like tips.
-A payout recorded by mistake is cancelled in full; what an employee owes after a return is taken from the next commission,
+A payout or a recovery recorded by mistake is cancelled in full; what an employee owes after a return is taken from the next commission,
 or recovered: repaid, taken with the salary, or waived."""
 from collections import defaultdict
 from decimal import Decimal
@@ -116,12 +116,6 @@ def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, metho
     return entry
 
 
-def _paid_net(staff) -> Decimal:
-    """What the employee kept of the payouts: less the cancelled ones and what was repaid or waived."""
-    q = CommissionEntry.objects.filter(staff=staff, kind__in=("payout", "cancel", "recovery"))
-    return money(-(q.aggregate(s=Sum("amount"))["s"] or 0))
-
-
 def _open_drawer(branch_id):
     """The branch's drawer open now, locked. Money never moves in a closed shift."""
     from apps.pos.services.sales import open_session_for
@@ -131,37 +125,46 @@ def _open_drawer(branch_id):
     return session
 
 
-def payout_entry(payout) -> JournalEntry:
-    return JournalEntry.objects.get(source_type="staff.commission_payout", source_id=str(payout.id), event_type="commission.paid")
+RECOVER = {**CREDIT, "waived": "COMMISSION_EXPENSE"}
+POSTED = {"payout": ("staff.commission_payout", "commission.paid"), "recovery": ("staff.commission_recovery", "commission.recovered")}
 
 
-def cancel_payout(*, payout, reason, user) -> CommissionEntry:
-    """The payout's exact opposite, dated today, at the payout's branch. Once, and in full."""
+def journal_of(entry) -> JournalEntry:
+    source, event = POSTED[entry.kind]
+    return JournalEntry.objects.get(source_type=source, source_id=str(entry.id), event_type=event)
+
+
+def cancel(*, original, reason, user) -> CommissionEntry:
+    """The exact opposite of a payout or a recovery, dated today, at the same branch. Once, and in full."""
+    from apps.pos.services.sales import expected_cash
     reason = reason.strip()
     if not reason:
         raise DomainError(code="reason_required")
-    if payout.kind != "payout":
-        raise DomainError(code="commission_not_payout")
-    method, amount = payout.method or "bank", -payout.amount
+    if original.kind not in POSTED:
+        raise DomainError(code="commission_not_cancellable")
+    method, back = original.method or "bank", -original.amount   # + the company gets a payout back, − it returns what was recovered
     with transaction.atomic():
-        staff = StaffMember.objects.select_for_update().get(id=payout.staff_id)
-        if CommissionEntry.objects.filter(payout=payout).exists():
+        staff = StaffMember.objects.select_for_update().get(id=original.staff_id)
+        if CommissionEntry.objects.filter(cancels=original).exists():
             raise DomainError(code="commission_already_cancelled")
-        if amount > _paid_net(staff):   # it was repaid or waived already: undoing it as well would owe the employee money nobody earned
+        # Money of this payout may have come back in a later recovery: that one is cancelled first, or it would come back twice.
+        # A total per employee cannot tell, since an older payout would hide it.
+        if original.kind == "payout" and CommissionEntry.objects.filter(staff=staff, kind="recovery", id__gt=original.id, cancelled_by__isnull=True).exists():
             raise DomainError(code="commission_already_recovered")
-        old = payout_entry(payout)
-        entry = CommissionEntry.objects.create(staff=staff, kind="cancel", amount=amount, reference=payout.reference, method=method, payout=payout,
-                                               cash_session=_open_drawer(old.branch_id) if method == "cash" else None, reason=reason)
+        old = journal_of(original)
+        session = _open_drawer(old.branch_id) if method == "cash" else None
+        if session and -back > expected_cash(session):
+            raise DomainError(code="transfer_not_enough", details={"available": str(expected_cash(session))})
+        entry = CommissionEntry.objects.create(staff=staff, kind="cancel", amount=back, reference=original.reference, method=method, cancels=original,
+                                               cash_session=session, reason=reason)
+        into, out = (RECOVER[method], "COMMISSIONS_PAYABLE") if back > 0 else ("COMMISSIONS_PAYABLE", RECOVER[method])
         post_entry(legal_entity_id=old.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=old.branch_id,
-                   source_type="staff.commission_cancel", source_id=str(entry.id), event_type="commission.payout_cancelled",
-                   memo=f"Commission payout cancelled {staff.full_name_ar} {old.number}: {reason}",
-                   lines=[Line(CREDIT[method], debit=amount, branch_id=old.branch_id), Line("COMMISSIONS_PAYABLE", credit=amount, branch_id=old.branch_id)])
-        audit("staff.commission_payout_cancelled", tenant_id=staff.tenant_id, actor=user, obj=entry, reason=reason,
-              data={"amount": str(amount), "method": method, "payout": payout.id})
+                   source_type="staff.commission_cancel", source_id=str(entry.id), event_type="commission.cancelled",
+                   memo=f"Commission {original.kind} cancelled {staff.full_name_ar} {old.number}: {reason}",
+                   lines=[Line(into, debit=abs(back), branch_id=old.branch_id), Line(out, credit=abs(back), branch_id=old.branch_id)])
+        audit("staff.commission_cancelled", tenant_id=staff.tenant_id, actor=user, obj=entry, reason=reason,
+              data={"amount": str(abs(back)), "method": method, "kind": original.kind, "original": original.id})
     return entry
-
-
-RECOVER = {**CREDIT, "waived": "COMMISSION_EXPENSE"}
 
 
 def recover(*, staff, amount, method, reference, reason, legal_entity_id, branch_id, user) -> CommissionEntry:

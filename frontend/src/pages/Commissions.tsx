@@ -11,7 +11,7 @@ import { formatKWD } from '../money'
 
 type Tip = { staff_id: number; name_ar: string; name_en: string; owed: string }
 type Entry = { id: number; cancelled: boolean; reason: string; kind: string; amount: string; base: string; reference: string; method: string; created_at: string }
-type Row = { staff_id: number; name_ar: string; name_en: string; rate: string; balance: string; month: string; recent: Entry[] }
+type Row = { staff_id: number; name_ar: string; name_en: string; rate: string; balance: string; month: string; payments: Entry[]; earned: Entry[] }
 
 export default function Commissions() {
   const { t, i18n } = useTranslation()
@@ -24,6 +24,7 @@ export default function Commissions() {
   const [pay, setPay] = useState<{ row: Row; amount: string; method: string; reference: string; key: string } | null>(null)
   const { save, busy, error, reset } = useSave<unknown>([['commissions']], () => { toast(t('common.saved')); setPay(null) })
   const [undo, setUndo] = useState<{ row: Row; entry: Entry; reason: string; key: string } | null>(null)
+  const rec = (u: { entry: Entry } | null) => u?.entry.kind === 'recovery'
   const uSave = useSave<unknown>([['commissions']], () => { toast(t('common.saved')); setUndo(null) })
   const [back, setBack] = useState<{ row: Row; amount: string; method: string; reference: string; reason: string; branch: number | undefined; key: string } | null>(null)
   const bSave = useSave<unknown>([['commissions']], () => { toast(t('common.saved')); setBack(null) })
@@ -68,20 +69,21 @@ export default function Commissions() {
       </Dialog>
 
       <Dialog open={!!open} title={open ? name(open) : ''} onClose={() => setOpen(null)}>
-        {open && <div className="list">{open.recent.map((e, i) => <div className="li" key={i}>
-          <span className={`pill ${e.kind === 'accrual' || e.kind === 'cancel' || e.kind === 'recovery' ? 'good' : e.kind === 'payout' ? 'info' : 'warn'}`}>{t(`com.k.${e.kind}`)}</span>
-          <div className="grow small"><span className="code">{e.reference}</span>{['payout', 'cancel', 'recovery'].includes(e.kind) && <span className="muted"> {t(`${e.kind === 'recovery' ? 'com.r' : 'tips.m'}.${e.method || 'bank'}`)}</span>}{e.reason && <span className="muted"> · {e.reason}</span>}{Number(e.base) > 0 && <span className="muted"> · {t('com.on', { v: formatKWD(e.base, lang) })}</span>}</div>
-          <b className="money">{formatKWD(e.amount, lang)}</b>
-          {e.kind === 'payout' && (e.cancelled ? <span className="pill">{t('com.cancelled')}</span>
-            : can('commission.correct') && <button className="btn sm ghost" onClick={() => { uSave.reset(); setUndo({ row: open, entry: e, reason: '', key: crypto.randomUUID() }); setOpen(null) }}>{t('com.cancel')}</button>)}</div>)}
-          {open.recent.length === 0 && <div className="empty">{t('common.empty')}</div>}</div>}
+        {open && [open.payments, open.earned].map((list, n) => list.length > 0 && <div key={n}><b className="small">{t(n ? 'com.earned' : 'com.payments')}</b>
+          <div className="list">{list.map((e) => <div className="li" key={e.id}>
+            <span className={`pill ${e.kind === 'payout' ? 'info' : e.kind === 'reversal' ? 'warn' : 'good'}`}>{t(`com.k.${e.kind}`)}</span>
+            <div className="grow small">{e.reference && <span className="code">{e.reference}</span>}{!n && <span className="muted"> {t(`${e.kind === 'recovery' || e.method === 'waived' ? 'com.r' : 'tips.m'}.${e.method || 'bank'}`)}</span>}{e.reason && <span className="muted"> · {e.reason}</span>}{Number(e.base) > 0 && <span className="muted"> · {t('com.on', { v: formatKWD(e.base, lang) })}</span>}</div>
+            <b className="money">{formatKWD(e.amount, lang)}</b>
+            {(e.kind === 'payout' || e.kind === 'recovery') && (e.cancelled ? <span className="pill">{t('com.cancelled')}</span>
+              : can('commission.correct') && <button className="btn sm ghost" onClick={() => { uSave.reset(); setUndo({ row: open, entry: e, reason: '', key: crypto.randomUUID() }); setOpen(null) }}>{t(rec({ entry: e }) ? 'com.cancelRec' : 'com.cancel')}</button>)}</div>)}</div></div>)}
+        {open && open.payments.length + open.earned.length === 0 && <div className="empty">{t('common.empty')}</div>}
       </Dialog>
 
-      <Dialog open={!!undo} title={undo ? `${t('com.cancel')}: ${name(undo.row)}` : ''} onClose={() => setUndo(null)} busy={uSave.busy} submitLabel={t('com.cancelYes')}
-        onSubmit={() => uSave.save({ path: `/staff/${undo!.row.staff_id}/payout/${undo!.entry.id}/cancel`, idempotencyKey: undo!.key, body: { reason: undo!.reason } })}>
+      <Dialog open={!!undo} title={undo ? `${t(rec(undo) ? 'com.cancelRec' : 'com.cancel')}: ${name(undo.row)}` : ''} onClose={() => setUndo(null)} busy={uSave.busy} submitLabel={t(rec(undo) ? 'com.cancelRecYes' : 'com.cancelYes')}
+        onSubmit={() => uSave.save({ path: `/staff/${undo!.row.staff_id}/commission-entries/${undo!.entry.id}/cancel`, idempotencyKey: undo!.key, body: { reason: undo!.reason } })}>
         {undo && <>
-          <div>{t('com.cancelWhat', { v: formatKWD(undo.entry.amount.replace('-', ''), lang) })}</div>
-          <div className="cap muted">{t(`com.c.${undo.entry.method || 'bank'}`)}</div>
+          <div>{t(rec(undo) ? 'com.cancelRecWhat' : 'com.cancelWhat', { v: formatKWD(undo.entry.amount.replace('-', ''), lang) })}</div>
+          <div className="cap muted">{t(`com.${rec(undo) ? 'cr' : 'c'}.${undo.entry.method || 'bank'}`)}</div>
           <label className="field">{t('com.reason')}<input className="input" maxLength={300} value={undo.reason} onChange={(e) => setUndo({ ...undo, reason: e.target.value })} required /></label>
           <ErrorText error={uSave.error} />
         </>}

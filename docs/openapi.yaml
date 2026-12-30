@@ -11670,6 +11670,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/Staff'
           description: ''
+  /api/v1/staff/{id}/commission-entries/{entry_id}/cancel:
+    post:
+      operationId: v1_staff_commission_entries_cancel_create
+      description: |-
+        Undoes a payout or a recovery recorded by mistake, in full and once. Its own permission: whoever pays commissions out
+        does not have it by default.
+      parameters:
+      - in: path
+        name: entry_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommissionCancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommissionCancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommissionCancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff/{id}/commission-recovery:
     post:
       operationId: v1_staff_commission_recovery_create
@@ -11784,46 +11825,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PayoutIn'
-        required: true
-      security:
-      - cookieAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
-  /api/v1/staff/{id}/payout/{entry_id}/cancel:
-    post:
-      operationId: v1_staff_payout_cancel_create
-      description: 'Undoes a payout recorded by mistake, in full and once. Its own
-        permission: whoever pays commissions out does not have it by default.'
-      parameters:
-      - in: path
-        name: entry_id
-        schema:
-          type: integer
-        required: true
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PayoutCancelIn'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PayoutCancelIn'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PayoutCancelIn'
         required: true
       security:
       - cookieAuth: []
@@ -14941,6 +14942,14 @@ components:
       - ENQ
       type: string
       description: "* `` - \n* `W` - W\n* `S` - S\n* `SI` - SI\n* `ENQ` - ENQ"
+    CommissionCancelIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
     CommitIn:
       type: object
       properties:
@@ -19781,14 +19790,6 @@ components:
       - name_en
       - received_at
       - reference
-    PayoutCancelIn:
-      type: object
-      properties:
-        reason:
-          type: string
-          maxLength: 300
-      required:
-      - reason
     PayoutIn:
       type: object
       properties:

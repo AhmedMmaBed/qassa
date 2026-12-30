@@ -742,10 +742,10 @@
     "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
     "bad_debt_cancelled": "This write-off was already cancelled",
     "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods",
-    "commission_not_payout": "This entry is not a commission payout",
-    "commission_already_cancelled": "This payout was already cancelled",
-    "commission_already_recovered": "Part of this commission was already settled, so the whole payout cannot be cancelled",
-    "commission_nothing_owed": "The employee owes nothing to settle"
+    "commission_already_cancelled": "This entry was already cancelled",
+    "commission_already_recovered": "A settlement was recorded after this payout. Cancel the settlement first, then the payout",
+    "commission_nothing_owed": "The employee owes nothing to settle",
+    "commission_not_cancellable": "Only a commission payout or settlement can be cancelled"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1443,7 +1443,7 @@
       "accrual": "Accrual",
       "reversal": "Reversal",
       "payout": "Payout",
-      "cancel": "Payout cancelled",
+      "cancel": "Cancelled",
       "recovery": "Settled"
     },
     "cancel": "Cancel payout",
@@ -1471,7 +1471,18 @@
       "waived": "The company bears it as an expense. Write the reason."
     },
     "cancelYes": "Yes, cancel the payout",
-    "branch": "Branch"
+    "branch": "Branch",
+    "payments": "Payouts and settlements",
+    "earned": "Commissions earned",
+    "cancelRec": "Cancel settlement",
+    "cancelRecYes": "Yes, cancel the settlement",
+    "cancelRecWhat": "The settlement of {{v}} will be cancelled in full and the employee owes it again. The original stays on record.",
+    "cr": {
+      "cash": "The money leaves the drawer open now at the branch that took it.",
+      "bank": "The amount is taken off the bank account in the books.",
+      "payroll": "The amount returns to salaries payable.",
+      "waived": "The expense the company bore is undone."
+    }
   },
   "usr": {
     "waiting": "Waiting for acceptance",
@@ -2530,7 +2541,7 @@
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
     "customers_writeoff": "Write off customers' debts",
-    "commission_correct": "Cancel a commission payout or waive its recovery"
+    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -4095,7 +4106,7 @@
       "tax_filing": "Tax returns",
       "method_settlement": "Method settlements",
       "commission_payout": "Commission payouts",
-      "commission_cancel": "Cancelled commission payouts",
+      "commission_cancel": "Cancelled payouts and settlements",
       "commission_recovery": "Commission recoveries"
     },
     "c": {

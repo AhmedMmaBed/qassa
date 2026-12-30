@@ -54,7 +54,7 @@ def _documents(entity):
         ("commission_accrual", Invoice.objects.filter(legal_entity=entity).filter(
             Exists(CommissionEntry.objects.filter(invoice_line__invoice=OuterRef("pk"), kind="accrual"))), "pos.invoice", "commission.accrued"),
         ("commission_payout", paid.filter(kind="payout"), "staff.commission_payout", "commission.paid"),
-        ("commission_cancel", paid.filter(kind="cancel"), "staff.commission_cancel", "commission.payout_cancelled"),
+        ("commission_cancel", paid.filter(kind="cancel"), "staff.commission_cancel", "commission.cancelled"),
         ("commission_recovery", paid.filter(kind="recovery"), "staff.commission_recovery", "commission.recovered"),
     ]
 

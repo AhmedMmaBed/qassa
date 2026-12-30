@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
@@ -102,6 +103,11 @@ class StaffDetailView(TenantAPIView):
 
 
 # ---------- commissions ----------
+def _entry(e):
+    return {"id": e.id, "cancelled": hasattr(e, "cancelled_by"), "reason": e.reason, "kind": e.kind, "amount": str(e.amount), "base": str(e.base),
+            "reference": e.reference, "method": e.method, "created_at": e.created_at}
+
+
 class CommissionsView(TenantAPIView):
     """Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
     beginning (all branches together), and recent entries."""
@@ -118,10 +124,12 @@ class CommissionsView(TenantAPIView):
         rows = []
         for s in people:
             entries = CommissionEntry.objects.filter(staff=s).select_related("cancelled_by").order_by("-id")
+            earned = Q(kind__in=("accrual", "reversal"))
             rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent),
                          "balance": str(commissions.balance(s)), "month": str(money(month[s.id])),
-                         "recent": [{"id": e.id, "cancelled": hasattr(e, "cancelled_by"), "reason": e.reason, "kind": e.kind, "amount": str(e.amount), "base": str(e.base), "reference": e.reference, "method": e.method,
-                                     "created_at": e.created_at} for e in entries[:30]]})
+                         "recent": [_entry(e) for e in entries[:10]],
+                         # apart, or a busy employee's services would push a payout to be cancelled off the list
+                         "payments": [_entry(e) for e in entries.exclude(earned)[:50]], "earned": [_entry(e) for e in entries.filter(earned)[:30]]})
         return Response(rows)
 
 
@@ -149,26 +157,27 @@ class CommissionPayoutView(TenantAPIView):
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
-class PayoutCancelIn(serializers.Serializer):
+class CommissionCancelIn(serializers.Serializer):
     reason = serializers.CharField(max_length=300)
 
 
-class CommissionPayoutCancelView(TenantAPIView):
-    """Undoes a payout recorded by mistake, in full and once. Its own permission: whoever pays commissions out does not have it by default."""
+class CommissionCancelView(TenantAPIView):
+    """Undoes a payout or a recovery recorded by mistake, in full and once. Its own permission: whoever pays commissions out
+    does not have it by default."""
     required_permissions = {"POST": "commission.correct"}
 
-    @extend_schema(request=PayoutCancelIn, responses={201: dict})
+    @extend_schema(request=CommissionCancelIn, responses={201: dict})
     @idempotent
     def post(self, request, pk, entry_id):
         from apps.staff.models import CommissionEntry
         from apps.staff.services import commissions
         from apps.tenancy.api.base import branch_for
         staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
-        payout = get_object_or_404(CommissionEntry, pk=entry_id, staff=staff, kind="payout")
-        s = PayoutCancelIn(data=request.data)
+        original = get_object_or_404(CommissionEntry, pk=entry_id, staff=staff, kind__in=commissions.POSTED)
+        s = CommissionCancelIn(data=request.data)
         s.is_valid(raise_exception=True)
-        branch_for(request, commissions.payout_entry(payout).branch_id)   # paid at another branch: not theirs to undo
-        commissions.cancel_payout(payout=payout, reason=s.validated_data["reason"], user=request.user)
+        branch_for(request, commissions.journal_of(original).branch_id)   # recorded at another branch: not theirs to undo
+        commissions.cancel(original=original, reason=s.validated_data["reason"], user=request.user)
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
