@@ -1,0 +1,72 @@
+[
+ {
+  "id": "noura",
+  "platform": "android",
+  "profile": "أم كويتية، 34 سنة، بتقرا عربي بس، ومستعجلة. Kuwaiti mother, 34, reads Arabic only, in a hurry.",
+  "goal": "Salon code my-kids, phone 50000101. Create the account with one child, book a haircut for the child, find the booking, then cancel it. Check that text, icons and arrows read right to left.",
+  "locale": "ar-KW",
+  "geo": [
+   29.3375,
+   48.0281
+  ],
+  "device": {
+   "name": "Pixel 6, Android 13",
+   "profile": "pixel_6",
+   "android_api": 33,
+   "font_scale": 1.15,
+   "theme": "light"
+  }
+ },
+ {
+  "id": "khaled",
+  "platform": "android",
+  "profile": "Student, 21, taps fast, skips every text, dark mode, small old phone.",
+  "goal": "Salon code gentleman-cut, phone 50000102. Book the first free time as fast as possible, then try to break it: double taps, going back in the middle of a booking, a wrong phone number, a wrong code.",
+  "locale": "en-US",
+  "geo": [
+   29.3375,
+   48.0281
+  ],
+  "device": {
+   "name": "Small phone, Android 11",
+   "profile": "Nexus 5",
+   "android_api": 30,
+   "font_scale": 1.0,
+   "theme": "dark"
+  }
+ },
+ {
+  "id": "amal",
+  "platform": "ios",
+  "profile": "موظفة، 31 سنة، بتقرا عربي وبتهتم بشكل التطبيق. Office worker, 31, reads Arabic, cares how an app looks.",
+  "goal": "Salon code lamsa-salon, phone 50000103. Create the account, book a cut with a chosen staff member, find it under the visits, then open every tab. Check that navigation, icons, prices and dates read right to left.",
+  "locale": "ar-SA",
+  "geo": [
+   29.3375,
+   48.0281
+  ],
+  "device": {
+   "simulator": "iPhone 16 Pro",
+   "ios": 18,
+   "text_size": "large",
+   "theme": "light"
+  }
+ },
+ {
+  "id": "george",
+  "platform": "ios",
+  "profile": "Retired, 72, reads English, large text on a small iPhone, refuses location access.",
+  "goal": "Salon code gentleman-cut, phone 50000104. Create the account and book one service without help, then find how to delete the account and delete it. Every button must stay readable and reachable.",
+  "locale": "en-GB",
+  "geo": [
+   29.3375,
+   48.0281
+  ],
+  "device": {
+   "simulator": "iPhone SE (3rd generation)",
+   "ios": 18,
+   "text_size": "accessibility-large",
+   "theme": "light"
+  }
+ }
+]
