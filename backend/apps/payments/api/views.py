@@ -246,7 +246,7 @@ class PublicPayResultView(APIView):
         if op is None:
             _not_found()
         with tenant_context(op.tenant_id):
-            if op.status == OnlinePayment.Status.CREATED:
+            if op.status in OnlinePayment.PAYABLE:
                 from apps.core.services.infra import enqueue
                 import time
                 enqueue("klickpay.confirm", {"online_payment_id": op.id}, tenant_id=op.tenant_id,

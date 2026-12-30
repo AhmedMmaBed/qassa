@@ -367,6 +367,164 @@ def test_unpaid_deposit_releases_the_slot(salon, kpr):
         assert OnlinePayment.objects.get(purpose="deposit").status == "voided"
 
 
+def _hook(token, secret, event="payment.success"):
+    raw, h = _signed(secret, {"invoice_id": "QI123ABC", "payment_id": "QI123ABC", "event_type": event})
+    assert APIClient().post(f"/api/v1/payments/klickpay/webhook/{token}", raw, content_type="application/json", **h).status_code == 200
+
+
+def _hold_ends():
+    from apps.core.models import OutboxEvent
+    from django.utils import timezone
+    OutboxEvent.objects.filter(topic="deposit.expire").update(available_at=timezone.now())
+    process_outbox()
+
+
+def _deposit(s, b):
+    from apps.booking.models import Appointment
+    with tenant_context(s["t"].id):
+        return OnlinePayment.objects.get(purpose="deposit"), Appointment.objects.get(id=b["id"])
+
+
+def _hook_of(s):
+    from apps.core.secrets import decrypt
+    with tenant_context(s["t"].id):
+        acc = GatewayAccount.objects.get()
+        return acc.webhook_token, decrypt(acc.webhook_secret_enc)
+
+
+def test_deposit_paid_after_the_hold_goes_back_once(salon, kpr):
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    _hold_ends()
+    assert _deposit(s, b)[0].status == "voided"
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    for _ in range(3):   # KlickPay repeats its webhook
+        _hook(*_hook_of(s))
+        process_outbox()
+        process_outbox()
+    op, a = _deposit(s, b)
+    assert op.status == "paid" and a.status == "cancelled" and a.deposit_status == "refunded"
+    with tenant_context(s["t"].id):
+        assert [(r.amount, r.status) for r in op.refunds.all()] == [(D("7.500"), "success")]
+    assert balance(s, "CUSTOMER_DEPOSITS") == 0 and balance(s, "GATEWAY_CLEARING") == 0
+
+
+def test_no_answer_when_the_hold_ends_is_not_unpaid(salon, kpr, monkeypatch):
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}   # paid, but KlickPay is down when we ask
+    real = klickpay.payment_status
+
+    def down(*a, **k):
+        raise klickpay.GatewayUnavailable()
+    monkeypatch.setattr(klickpay, "payment_status", down)
+    _hold_ends()
+    op, a = _deposit(s, b)
+    assert op.status == "created" and a.status == "booked" and a.deposit_status == "pending"
+    monkeypatch.setattr(klickpay, "payment_status", real)
+    _hold_ends()
+    op, a = _deposit(s, b)
+    assert op.status == "paid" and a.status == "booked" and a.deposit_status == "paid"
+    assert balance(s, "CUSTOMER_DEPOSITS") == D("-7.500")
+
+
+def test_slot_is_released_when_klickpay_stays_down_and_the_money_still_goes_back(salon, kpr, monkeypatch):
+    from apps.core.models import OutboxEvent
+    from apps.core.services.infra import MAX_ATTEMPTS
+    from django.utils import timezone
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    real = klickpay.payment_status
+
+    def down(*a, **k):
+        raise klickpay.GatewayUnavailable()
+    monkeypatch.setattr(klickpay, "payment_status", down)
+    for n in range(MAX_ATTEMPTS):
+        assert _deposit(s, b)[1].status == "booked", n
+        _hold_ends()
+    op, a = _deposit(s, b)
+    assert op.status == "voided" and a.status == "cancelled"
+    monkeypatch.setattr(klickpay, "payment_status", real)
+    OutboxEvent.objects.filter(topic="klickpay.confirm").update(available_at=timezone.now())   # no webhook: our own later check
+    process_outbox()
+    process_outbox()
+    op, a = _deposit(s, b)
+    assert op.status == "paid" and a.deposit_status == "refunded" and balance(s, "GATEWAY_CLEARING") == 0
+
+
+@pytest.mark.parametrize("ended,goes_back", [("no_show", True), ("invoiced", True), ("arrived", False)])
+def test_late_deposit_goes_back_only_when_the_visit_can_no_longer_use_it(salon, kpr, ended, goes_back):
+    from apps.booking.models import Appointment
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    with tenant_context(s["t"].id):
+        Appointment.objects.filter(id=b["id"]).update(status=ended)
+    _hold_ends()
+    assert _deposit(s, b)[0].status == "voided"
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    _hook(*_hook_of(s))
+    process_outbox()
+    process_outbox()
+    op, a = _deposit(s, b)
+    assert op.status == "paid" and a.status == ended and a.deposit_status == ("refunded" if goes_back else "paid")
+    assert balance(s, "CUSTOMER_DEPOSITS") == (0 if goes_back else D("-7.500"))
+
+
+def test_failed_deposit_can_be_paid_again_and_releases_the_slot_if_not(salon, kpr):
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "failed", "result": "NOT CAPTURED"}
+    _hook(*_hook_of(s), event="payment.failed")
+    process_outbox()
+    op, a = _deposit(s, b)
+    assert op.status == "failed" and a.status == "booked"      # there is time to try another card
+    _hold_ends()
+    op, a = _deposit(s, b)
+    assert op.status == "voided" and a.status == "cancelled" and a.deposit_status == "expired"
+
+
+@pytest.mark.parametrize("first", ["failed", "declined"])
+def test_invoice_paid_on_a_second_try(salon, kpr, first):
+    s = salon
+    p, token, secret = _activate(s)
+    inv = _credit_invoice(s)
+    m = client_for(s["manager"], s["t"])
+    ref = m.post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {}, format="json").json()["reference"]
+    kpr.status = {"status": first, "result": "NOT CAPTURED"}
+    _hook(token, secret, event="payment.failed")
+    process_outbox()
+    with tenant_context(s["t"].id):
+        assert OnlinePayment.objects.get(reference=ref).status == first
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "15.000"}
+    for _ in range(2):
+        _hook(token, secret)
+        process_outbox()
+    with tenant_context(s["t"].id):
+        op = OnlinePayment.objects.get(reference=ref)
+        assert op.status == "paid" and op.detail == "" and Payment.objects.filter(method="online").count() == 1
+    assert m.get(f"/api/v1/pos/invoices/{inv['id']}").json()["state"]["balance"] == "0.000"
+    assert balance(s, "GATEWAY_CLEARING") == D("15.000")
+
+
+def test_old_failed_link_paid_after_the_invoice_was_settled_waits_for_review(salon, kpr):
+    s = salon
+    p, token, secret = _activate(s)
+    inv = _credit_invoice(s)
+    m = client_for(s["manager"], s["t"])
+    m.post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {}, format="json")
+    kpr.status = {"status": "failed", "result": "NOT CAPTURED"}
+    _hook(token, secret, event="payment.failed")
+    process_outbox()
+    r = m.post(f"/api/v1/pos/invoices/{inv['id']}/payments", {"payments": [{"method": "cash", "amount": "15.000"}]}, format="json", HTTP_IDEMPOTENCY_KEY="pc")
+    assert r.status_code == 201, r.content
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "15.000"}
+    _hook(token, secret)
+    process_outbox()
+    with tenant_context(s["t"].id):
+        assert OnlinePayment.objects.get().status == "review" and not Payment.objects.filter(method="online").exists()
+
+
 def test_no_deposit_when_policy_off(salon, kpr):
     s = salon
     p, app, b, c = _app_booking(s, kpr, set_policy=False)
