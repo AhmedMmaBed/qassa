@@ -10,7 +10,10 @@ from django.db.models import Q, Sum
 
 from apps.accounting.models import (Account, AccountRoleMapping, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
                                     ReportVersion)
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
+from apps.accounting.services.tree import accounts_of
+from apps.accounting.services.tree import roles as tree_roles
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -27,7 +30,7 @@ def _q3(v: Decimal) -> Decimal:
 
 # ---------- expenses ----------
 def record_expense(*, entity, branch, expense_date: date, account: Account, amount, paid_from: str, description: str,
-                   reference: str, user) -> Expense:
+                   reference: str, user, bank_id=None) -> Expense:
     amount = money(amount)
     if amount <= 0:
         raise DomainError(code="amount_invalid")
@@ -53,7 +56,7 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
                                    paid_on=expense_date if paid_from != "accrued" else None, cash_session=session)
         post_entry(legal_entity_id=entity.id, entry_date=expense_date, branch_id=branch.id if branch else None, kind="auto",
                    source_type="expense", source_id=str(e.id), event_type="recorded", user=user, memo=description,
-                   lines=[Line(account, debit=amount, description=description), Line(PAY_ROLE[paid_from], credit=amount)])
+                   lines=[Line(account, debit=amount, description=description), Line(banks.account(entity.id, bank_id) if paid_from == "bank" else PAY_ROLE[paid_from], credit=amount)])
         audit("expense.recorded", tenant_id=e.tenant_id, actor=user, obj=e, data={"amount": str(amount), "paid_from": paid_from})
     return e
 
@@ -103,7 +106,7 @@ def drawer_expenses(session) -> Decimal:
     return session.expenses.exclude(id__in=cancelled("expense", "recorded")).aggregate(s=Sum("amount"))["s"] or ZERO
 
 
-def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Expense:
+def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user, bank_id=None) -> Expense:
     if not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
@@ -116,13 +119,13 @@ def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Exp
         e.save(update_fields=["paid_on", "paid_reference"])
         post_entry(legal_entity_id=e.legal_entity_id, entry_date=paid_on, branch_id=e.branch_id, kind="auto",
                    source_type="expense", source_id=str(e.id), event_type="paid", user=user, memo=f"{e.description} — {reference}",
-                   lines=[Line("ACCRUED_EXPENSES", debit=e.amount), Line("BANK", credit=e.amount)])
+                   lines=[Line("ACCRUED_EXPENSES", debit=e.amount), Line(banks.account(e.legal_entity_id, bank_id), credit=e.amount)])
     return e
 
 
 # ---------- fixed assets (example 12) ----------
 def add_asset(*, entity, branch, name: str, acquired_on: date, cost, residual_value, life_months: int, paid_from: str,
-              reference: str, user, in_service_on: date | None = None) -> FixedAsset:
+              reference: str, user, in_service_on: date | None = None, bank_id=None) -> FixedAsset:
     cost, residual = money(cost), money(residual_value or 0)
     if cost <= 0 or residual < 0 or residual >= cost or life_months <= 0:
         raise DomainError(code="asset_values_invalid")
@@ -136,7 +139,7 @@ def add_asset(*, entity, branch, name: str, acquired_on: date, cost, residual_va
         post_entry(legal_entity_id=entity.id, entry_date=acquired_on, branch_id=branch.id if branch else None, kind="auto",
                    source_type="asset", source_id=str(a.id), event_type="acquired", user=user, memo=name,
                    lines=[Line("FIXED_ASSETS", debit=cost, description=name),
-                          Line("BANK" if paid_from == "bank" else "AP_SUPPLIERS", credit=cost)])
+                          Line(banks.account(entity.id, bank_id) if paid_from == "bank" else "AP_SUPPLIERS", credit=cost)])
         audit("asset.added", tenant_id=a.tenant_id, actor=user, obj=a, data={"cost": str(cost)})
     return a
 
@@ -208,7 +211,7 @@ def balance_of(entity_id, account: Account, upto: date | None = None) -> Decimal
     return (s["d"] or ZERO) - (s["c"] or ZERO)
 
 
-def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, reference: str, user, refunds=0) -> ClearingSettlement:
+def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, reference: str, user, refunds=0, bank_id=None) -> ClearingSettlement:
     """Provider settlement: gross sales cleared, less fees, less refunds it deducted for refunds made after an earlier
     settlement (those sit in PSP_PAYABLE). Bank receives gross - fees - refunds."""
     gross, fees, refunds = money(gross), money(fees or 0), money(refunds or 0)
@@ -226,7 +229,7 @@ def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, refe
             raise DomainError(code="settlement_exceeds_clearing", details={"open": str(open_balance)})
         s = ClearingSettlement.objects.create(legal_entity=entity, channel=channel, settled_on=settled_on, gross=gross,
                                               fees=fees, reference=reference, created_by=user)
-        lines = [Line("BANK", debit=gross - fees - refunds, description=reference)]
+        lines = [Line(banks.account(entity.id, bank_id), debit=gross - fees - refunds, description=reference)]
         if fees:
             lines.append(Line("PAYMENT_FEES", debit=fees))
         if refunds:
@@ -284,7 +287,7 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     accs = list(Account.objects.filter(legal_entity=entity, is_postable=True).order_by("code"))
     revenue, rev_total = _rows([a for a in accs if a.type == "revenue"], act, -1)
     expenses, exp_total = _rows([a for a in accs if a.type == "expense"], act, 1)
-    cogs_codes = set(AccountRoleMapping.objects.filter(legal_entity=entity, role__in=DIRECT_COSTS).values_list("account_id", flat=True))
+    cogs_codes = set(accounts_of(entity.id, *DIRECT_COSTS))
     direct = sum((r["amount"] for r in expenses if r["account_id"] in cogs_codes), ZERO)
     out = {"from": d_from.isoformat(), "to": d_to.isoformat(), "branch_id": branch_id,
            "revenue": revenue, "total_revenue": rev_total, "expenses": expenses, "total_expenses": exp_total,
@@ -306,8 +309,10 @@ def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None
         posted = posted.filter(branch_id__in=branch_ids)
     period = posted.filter(entry__entry_date__gte=d_from)
     roles = {}
-    for role, acc in AccountRoleMapping.objects.values_list("role", "account_id"):
-        roles.setdefault(role, []).append(acc)
+    for entity_id in AccountRoleMapping.objects.order_by().values_list("legal_entity_id", flat=True).distinct():
+        for acc, names in tree_roles(entity_id).items():
+            for role in names:
+                roles.setdefault(role, []).append(acc)
 
     def total(q):   # debit - credit
         a = q.aggregate(d=Sum("debit"), c=Sum("credit"))

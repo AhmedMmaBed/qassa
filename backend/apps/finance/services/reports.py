@@ -4,7 +4,8 @@ from decimal import Decimal
 from django.db import connection
 from django.db.models import F, Q, Sum
 
-from apps.accounting.models import DEBIT_NORMAL, Account, AccountRoleMapping, JournalEntry, JournalLine
+from apps.accounting.models import DEBIT_NORMAL, Account, JournalEntry, JournalLine
+from apps.accounting.services import tree
 from apps.accounting.services.finance import balance_of
 from apps.accounting.services.posting import resolve_role
 from apps.core.money import money
@@ -52,11 +53,9 @@ def account_ledger(entity, account, d_from, d_to, branch_id=None):
 
 def cash_flow(entity, d_from, d_to, branch_id=None) -> dict:
     """Direct method: every entry that touches the drawer or the bank, by what stands against it. KNET and gateway money counts when it reaches the bank."""
-    roles = {}
-    for role, acc in AccountRoleMapping.objects.filter(legal_entity=entity).values_list("role", "account_id"):
-        roles.setdefault(acc, role)
+    roles = tree.roles(entity.id)
     heading = {role: h for h, rs in HEADINGS.items() for role in rs}
-    cash = [resolve_role(entity.id, r).id for r in CASH]
+    cash = tree.accounts_of(entity.id, *CASH)
     q = _lines(entity, branch_id)
     period = q.filter(entry__entry_date__gte=d_from, entry__entry_date__lte=d_to)
     touched = period.filter(account_id__in=cash).values("entry_id")
@@ -64,7 +63,7 @@ def cash_flow(entity, d_from, d_to, branch_id=None) -> dict:
     groups = {}
     for r in period.filter(entry_id__in=touched).exclude(account_id__in=cash).order_by("account__code").values("account_id", "account__code").annotate(c=Sum("credit"), d=Sum("debit")):
         a, v = accounts[r["account_id"]], r["c"] - r["d"]
-        h = heading.get(roles.get(a.id)) or BY_TYPE[a.type]
+        h = next((heading[r] for r in sorted(roles.get(a.id, ())) if r in heading), None) or BY_TYPE[a.type]
         g = groups.setdefault(h, {"key": h, "section": SECTION.get(h, "operating"), "amount": ZERO, "accounts": []})
         if v:
             g["amount"] += v

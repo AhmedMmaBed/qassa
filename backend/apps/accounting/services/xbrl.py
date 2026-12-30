@@ -8,6 +8,7 @@ from pathlib import Path
 from django.db.models import Sum
 
 from apps.accounting.models import Account, AccountRoleMapping, JournalEntry, JournalLine, XbrlMapping
+from apps.accounting.services.tree import nearest
 
 ZERO = Decimal("0.000")
 CATALOG = json.loads((Path(__file__).resolve().parent.parent / "moci_catalog.json").read_text(encoding="utf-8"))
@@ -53,11 +54,11 @@ FP_SECTIONS = [("noncurrent_assets", "ifrs-full:NoncurrentAssets"), ("current_as
 
 
 def mapping(entity_id) -> dict[int, str | None]:
-    """account_id → tag (explicit mapping, else role default, else None = unmapped)."""
-    by_role = {m.account_id: ROLE_DEFAULTS.get(m.role) for m in AccountRoleMapping.objects.filter(legal_entity_id=entity_id)}
-    out = {a: by_role.get(a) for a in Account.objects.filter(legal_entity_id=entity_id, is_postable=True).values_list("id", flat=True)}
-    out.update({m.account_id: m.tag for m in XbrlMapping.objects.filter(legal_entity_id=entity_id)})
-    return out
+    """account_id → tag (explicit mapping, else role default, else that of the account above, else None = unmapped)."""
+    own = {m.account_id: ROLE_DEFAULTS.get(m.role) for m in AccountRoleMapping.objects.filter(legal_entity_id=entity_id)}
+    own.update({m.account_id: m.tag for m in XbrlMapping.objects.filter(legal_entity_id=entity_id)})
+    tags = nearest(entity_id, own)
+    return {a: tags.get(a) for a in Account.objects.filter(legal_entity_id=entity_id, is_postable=True).values_list("id", flat=True)}
 
 
 def _sums(entity_id, **flt):

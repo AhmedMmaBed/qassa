@@ -7,6 +7,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView
 from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
 from apps.accounting.api import treasury_views as trs
+from apps.accounting.api.banks import BanksView
 from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
@@ -113,6 +114,7 @@ urlpatterns = [
     path(api + "accounting/settlements", fin.SettlementsView.as_view()),
     path(api + "accounting/income-statement", fin.IncomeStatementView.as_view()),
     path(api + "accounting/balance-sheet", fin.BalanceSheetView.as_view()),
+    path(api + "accounting/banks", BanksView.as_view()),
     path(api + "accounting/treasury", trs.TreasuryView.as_view()),
     path(api + "accounting/transfers", trs.TransfersView.as_view()),
     path(api + "accounting/transfers/<int:pk>/<str:action>", trs.TransferActionView.as_view()),

@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Sum
 
 from apps.accounting.models import JournalEntry
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date, day_bounds
@@ -90,7 +91,7 @@ def month_earned(staff_ids, branch_ids=None) -> dict:
     return out
 
 
-def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, method="bank") -> CommissionEntry:
+def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, method="bank", bank_id=None) -> CommissionEntry:
     from apps.pos.services.sales import expected_cash
     amount = money(amount)
     if method not in CREDIT:
@@ -111,7 +112,7 @@ def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, metho
         post_entry(legal_entity_id=legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch_id,
                    source_type="staff.commission_payout", source_id=str(entry.id), event_type="commission.paid",
                    memo=f"Commission payout {staff.full_name_ar} {reference}",
-                   lines=[Line("COMMISSIONS_PAYABLE", debit=amount, branch_id=branch_id), Line(CREDIT[method], credit=amount, branch_id=branch_id)])
+                   lines=[Line("COMMISSIONS_PAYABLE", debit=amount, branch_id=branch_id), Line(banks.account(legal_entity_id, bank_id) if method == "bank" else CREDIT[method], credit=amount, branch_id=branch_id)])
         audit("staff.commission_paid", tenant_id=staff.tenant_id, actor=user, obj=entry, data={"amount": str(amount), "method": method})
     return entry
 
@@ -170,7 +171,7 @@ def cancel(*, original, reason, user) -> CommissionEntry:
     return entry
 
 
-def recover(*, staff, amount, method, reference, reason, legal_entity_id, branch_id, user) -> CommissionEntry:
+def recover(*, staff, amount, method, reference, reason, legal_entity_id, branch_id, user, bank_id=None) -> CommissionEntry:
     """Settles what the employee owes after a return took back a commission already paid. Never more than that."""
     amount, reference, reason = money(amount), reference.strip(), reason.strip()
     if method not in RECOVER:
@@ -191,6 +192,6 @@ def recover(*, staff, amount, method, reference, reason, legal_entity_id, branch
         post_entry(legal_entity_id=legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch_id,
                    source_type="staff.commission_recovery", source_id=str(entry.id), event_type="commission.recovered",
                    memo=f"Commission recovered {staff.full_name_ar} {method} {reference or reason}".strip(),
-                   lines=[Line(RECOVER[method], debit=amount, branch_id=branch_id), Line("COMMISSIONS_PAYABLE", credit=amount, branch_id=branch_id)])
+                   lines=[Line(banks.account(legal_entity_id, bank_id) if method == "bank" else RECOVER[method], debit=amount, branch_id=branch_id), Line("COMMISSIONS_PAYABLE", credit=amount, branch_id=branch_id)])
         audit("staff.commission_recovered", tenant_id=staff.tenant_id, actor=user, obj=entry, reason=reason, data={"amount": str(amount), "method": method})
     return entry

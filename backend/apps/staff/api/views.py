@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.api.banks import BankIn
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
 from apps.core.money import money
@@ -133,7 +134,7 @@ class CommissionsView(TenantAPIView):
         return Response(rows)
 
 
-class PayoutIn(serializers.Serializer):
+class PayoutIn(BankIn):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
     reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     branch_id = serializers.IntegerField()
@@ -153,7 +154,7 @@ class CommissionPayoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         branch = branch_for(request, s.validated_data["branch_id"])
         commissions.pay_out(staff=staff, amount=s.validated_data["amount"], reference=s.validated_data["reference"],
-                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, method=s.validated_data["method"])
+                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, method=s.validated_data["method"], bank_id=s.validated_data["bank_id"])
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
@@ -188,7 +189,7 @@ class CommissionCancelView(TenantAPIView):
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
-class RecoveryIn(serializers.Serializer):
+class RecoveryIn(BankIn):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
     method = serializers.ChoiceField(choices=["cash", "bank", "payroll", "waived"])
     reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
@@ -215,11 +216,11 @@ class CommissionRecoveryView(TenantAPIView):
             _not_their_own(request, staff)
         branch = branch_for(request, v["branch_id"])
         commissions.recover(staff=staff, amount=v["amount"], method=v["method"], reference=v["reference"], reason=v["reason"],
-                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user)
+                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, bank_id=v["bank_id"])
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
-class TipPayoutIn(serializers.Serializer):
+class TipPayoutIn(BankIn):
     branch_id = serializers.IntegerField()
     amount = serializers.DecimalField(max_digits=18, decimal_places=3)
     method = serializers.ChoiceField(choices=["cash", "bank", "payroll"])
@@ -250,7 +251,7 @@ class TipPayoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         tips.pay_out(staff=staff, branch=branch_for(request, v["branch_id"]), amount=v["amount"], method=v["method"],
-                     reference=v["reference"], user=request.user)
+                     reference=v["reference"], user=request.user, bank_id=v["bank_id"])
         return Response({"owed": str(tips.owed(staff))}, status=status.HTTP_201_CREATED)
 
 
