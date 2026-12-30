@@ -39,6 +39,14 @@ class GatewayError(DomainError):
     code = "whatsapp_gateway_error"
 
 
+class GatewayUnclear(GatewayError):
+    """No proper answer to a request that had left: it may have been done, so it is not simply repeated."""
+
+
+class DeliveryUnclear(ChannelUnavailable):
+    """The same, for a message: it may have arrived."""
+
+
 class GatewayForbidden(GatewayError):
     """The configured key is valid for one instance only (an instance token), not the gateway's global key."""
     code = "whatsapp_gateway_key"
@@ -75,10 +83,13 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
         if e.code in (401, 403):
             raise GatewayForbidden(message="The WhatsApp gateway key is not allowed to do this (global key needed)",
                                    details={"status": e.code})
-        raise GatewayError(message=f"gateway {e.code}", details={"status": e.code})
-    except OSError as e:
+        raise (GatewayUnclear if e.code in (504, 520, 524) else GatewayError)(message=f"gateway {e.code}", details={"status": e.code})
+    except urllib.error.URLError as e:      # no connection: the request never left
         log.error("Evolution unreachable: %s", e)
         raise GatewayError(message="WhatsApp gateway unreachable")
+    except OSError as e:                    # connected, then too slow or cut off
+        log.error("Evolution gave no answer: %s", e)
+        raise GatewayUnclear(message="WhatsApp gateway unreachable")
 
 
 def _require_gateway():
@@ -211,6 +222,8 @@ def send_platform_message(phone: str, text: str, *, kind: str = "chat") -> str:
     instance = settings.QASSA["PLATFORM_WA_INSTANCE"]
     try:
         sent = _call("POST", f"/message/sendText/{instance}", {"number": phone, "text": text})
+    except GatewayUnclear:
+        raise DeliveryUnclear(message="The WhatsApp gateway did not answer; the message may have been sent")
     except GatewayError:
         raise ChannelUnavailable(message="Sending failed; the platform WhatsApp number may be disconnected")
     log.info("WHATSAPP platform sent to %s [%s]", phone, kind)

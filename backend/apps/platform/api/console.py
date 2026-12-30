@@ -18,7 +18,7 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
-from apps.platform.models import Lead, Plan, PlatformInvoice, SiteChat, Subscription, SupportAccess, SupportTicket, TicketMessage
+from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
 from apps.platform.services.leads import save_lead
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
@@ -384,10 +384,11 @@ class PlatformLeadDetailView(APIView):
     def delete(self, request, pk):
         """For good, when the person asks (the privacy policy promises it). The audit row can never be removed, so it
         holds the request's number only, nothing about the person."""
+        from apps.platform.services.site_chat import forget_person
         with transaction.atomic():
             lead = get_object_or_404(Lead.objects.select_for_update(), pk=pk)
             lead.delete()
-            SiteChat.objects.filter(phone=lead.phone).delete()      # what they wrote on WhatsApp goes with the request
+            forget_person(lead.phone)      # what they wrote on WhatsApp goes with the request
             audit("platform.lead_deleted", actor=request.user, object_type="Lead", object_id=pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -509,6 +510,7 @@ class SiteChatOut(serializers.Serializer):
     available = serializers.BooleanField()
     suggestions = serializers.BooleanField()
     numbers = serializers.IntegerField()
+    gateway_told = serializers.BooleanField(required=False)      # only in the answer to a switch
 
 
 class SiteChatView(APIView):
@@ -527,6 +529,26 @@ class SiteChatView(APIView):
         out = site_chat.switch(s.validated_data["on"])
         audit("platform.site_chat", actor=request.user, data={"on": out["on"]})
         return Response(out)
+
+
+class SiteChatForgetIn(serializers.Serializer):
+    phone = serializers.CharField(max_length=20)
+
+
+class SiteChatForgetView(APIView):
+    """Delete one person's conversation when they ask. The audit row can never be removed, so it does not say whose it was."""
+    permission_classes = [IsPlatformStaff]
+
+    @extend_schema(request=SiteChatForgetIn, responses={200: dict})
+    def post(self, request):
+        from apps.customers.services.phone import normalize_phone
+        from apps.platform.services.site_chat import forget_person
+        s = SiteChatForgetIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            deleted = forget_person(normalize_phone(s.validated_data["phone"]))
+            audit("platform.site_chat_forgotten", actor=request.user, data={"deleted": deleted})
+        return Response({"deleted": deleted})
 
 
 class SiteChatHookView(APIView):

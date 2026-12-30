@@ -246,6 +246,7 @@ class SiteChatMessage(models.Model):
     kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.TEXT)
     body = models.TextField(blank=True)
     draft = models.TextField(blank=True)                            # the suggested reply; sent only when a person says so
+    asked_at = models.DateTimeField(null=True, blank=True, db_index=True)   # when Claude was asked, for the limit on paid calls
     answered = models.BooleanField(default=False)
     by = models.CharField(max_length=20, blank=True)                # the team's number that answered
     created_at = models.DateTimeField(auto_now_add=True)

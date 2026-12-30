@@ -8,6 +8,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A visitor's message to the platform's WhatsApp number reaches the team's numbers. Replying to it in WhatsApp answers the visitor from the platform's number.
 - Claude can suggest a reply with each message. It is sent only when one of the team says so. Needs `ANTHROPIC_API_KEY` on the server.
 - Conversations are deleted 180 days after their last message, and with the person's request when that is deleted. The privacy policy says so.
+- The platform team can delete one person's conversation when they ask.
+- A message that the gateway was too slow to confirm is not sent a second time; the sender is told to check.
 ### Added — requests from the site reach several WhatsApp numbers
 - Platform settings take up to 10 more WhatsApp numbers. Each request from the site's form is sent to the sales number and to each of them. They are not shown on the site.
 ### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)

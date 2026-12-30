@@ -196,6 +196,7 @@ urlpatterns = [
     path(api + "platform/tenants/<int:pk>/books", books.BooksAccessView.as_view()),
     path(api + "platform/settings", con.PlatformSettingsView.as_view()),
     path(api + "platform/site-chat", con.SiteChatView.as_view()),
+    path(api + "platform/site-chat/forget", con.SiteChatForgetView.as_view()),
     path(api + "platform/whatsapp/hook", con.SiteChatHookView.as_view()),
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
     # industries and features

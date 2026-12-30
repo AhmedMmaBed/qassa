@@ -54,7 +54,7 @@ def suggest(chat: SiteChat) -> str:
     last = chat.messages.filter(incoming=True).last()
     if not turns or turns[-1]["role"] != "user" or last.kind != SiteChatMessage.Kind.TEXT:   # a voice note or a picture is not guessed at
         return ""
-    client = anthropic.Anthropic(api_key=settings.QASSA["ANTHROPIC_API_KEY"], timeout=45.0, max_retries=1)
+    client = anthropic.Anthropic(api_key=settings.QASSA["ANTHROPIC_API_KEY"], timeout=18.0, max_retries=0)
     try:
         r = client.beta.messages.create(
             model=MODEL, max_tokens=4000, output_config={"effort": "low"}, system=f"{RULES}\n\n{_facts()}", messages=turns,
@@ -62,8 +62,8 @@ def suggest(chat: SiteChat) -> str:
     except anthropic.APIStatusError as e:
         log.warning("reply suggestion refused by the API: %s %s", e.status_code, e.type)
         return ""
-    except anthropic.APIConnectionError as e:
-        log.warning("reply suggestion: no answer from the API: %s", type(e).__name__)
+    except anthropic.AnthropicError as e:      # no connection, too slow, an answer that cannot be read
+        log.warning("reply suggestion failed: %s", type(e).__name__)
         return ""
     if r.stop_reason != "end_turn":
         log.warning("reply suggestion stopped: %s", r.stop_reason)

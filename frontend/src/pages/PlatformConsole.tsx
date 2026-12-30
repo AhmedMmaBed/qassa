@@ -275,18 +275,27 @@ function SiteChatCard({ facts, onFacts }: { facts: string; onFacts: (v: string) 
   const { t } = useTranslation()
   const toast = useToast()
   const q = useQuery({ queryKey: ['sitechat'], queryFn: () => api<{ on: boolean; available: boolean; suggestions: boolean; numbers: number }>('/platform/site-chat') })
-  const s = useSave<unknown>([['sitechat']], () => toast(t('common.saved')))
+  const s = useSave<{ gateway_told: boolean }>([['sitechat']], (r) => toast(t(r.gateway_told ? 'common.saved' : 'pc.chatOffOnly')))
+  const [phone, setPhone] = useState('')
+  const [asking, setAsking] = useState(false)
+  const del = useSave<{ deleted: number }>([], (r) => { setAsking(false); setPhone(''); toast(t(r.deleted ? 'pc.chatDeleted' : 'pc.chatNone')) })
   const d = q.data
   return (
     <div className="card"><h2>{t('pc.chat')}</h2>
       <p className="small muted">{t('pc.chatHelp')}</p>
       {d && !d.available && <div className="notice warn"><Icon name="info" />{t('pc.chatNoGateway')}</div>}
-      {d?.available && <label className="chk"><span>{t('pc.chatOn')}<small>{t('pc.chatNumbers', { n: d.numbers })}</small></span>
+      {(d?.available || d?.on) && <label className="chk"><span>{t('pc.chatOn')}<small>{t('pc.chatNumbers', { n: d.numbers })}</small></span>
         <input type="checkbox" className="sw" checked={d.on} disabled={s.busy} onChange={(e) => s.save({ path: '/platform/site-chat', body: { on: e.target.checked } })} /></label>}
       {d && <div className="cap muted">{t(d.suggestions ? 'pc.chatClaudeOn' : 'pc.chatClaudeOff')}</div>}
       <label className="field">{t('pc.chatFacts')}<textarea className="input" rows={6} maxLength={6000} value={facts} onChange={(e) => onFacts(e.target.value)} /></label>
       <div className="cap muted">{t('pc.chatFactsHelp')}</div>
-      <ErrorText error={q.error ?? s.error} /></div>
+      <label className="field">{t('pc.chatForget')}<span style={{ display: 'flex', gap: 8 }}>
+        <input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <button type="button" className="btn" disabled={!phone.trim()} onClick={() => { del.reset(); setAsking(true) }}>{t('common.delete')}</button></span></label>
+      <ErrorText error={q.error ?? s.error} />
+      <Dialog open={asking} title={t('pc.chatForget')} onClose={() => setAsking(false)} busy={del.busy} submitLabel={t('pc.deleteForGood')}
+        onSubmit={() => del.save({ path: '/platform/site-chat/forget', body: { phone } })}>
+        <p>{t('pc.chatForgetAsk')} <bdi>{phone}</bdi></p><ErrorText error={del.error} /></Dialog></div>
   )
 }
 
