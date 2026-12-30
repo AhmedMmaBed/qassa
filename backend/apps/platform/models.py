@@ -1,6 +1,7 @@
 """Platform subscription plans. Billing collection waits for the payment provider (deferred, see DECISIONS)."""
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 
 def _price(**kw):
@@ -202,6 +203,10 @@ class PlatformSettings(models.Model):
     support_email = models.EmailField(blank=True)
     sales_whatsapp = models.CharField(max_length=20, blank=True)
     lead_numbers = models.JSONField(default=list, blank=True)   # more WhatsApp numbers told about each request from the site; never shown in public
+    # conversations on the platform's WhatsApp number (services/site_chat.py)
+    chat_on = models.BooleanField(default=False)
+    chat_number = models.CharField(max_length=20, blank=True)       # that number itself, learned from the gateway
+    chat_facts = models.TextField(max_length=6000, blank=True)      # what the suggested replies may say beside the public prices
     headline_ar = models.CharField(max_length=200, blank=True)
     headline_en = models.CharField(max_length=200, blank=True)
     sub_ar = models.CharField(max_length=400, blank=True)
@@ -216,3 +221,39 @@ class PlatformSettings(models.Model):
     def get(cls):
         obj, _ = cls.objects.get_or_create(id=1)
         return obj
+
+
+class SiteChat(models.Model):
+    """One person writing to the platform's own WhatsApp number (not a salon's customer)."""
+    phone = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=80, blank=True)              # as they call themselves on WhatsApp
+    next_at = models.DateTimeField(null=True, blank=True, db_index=True)   # when to tell the team; empty = nothing waiting
+    last_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+
+class SiteChatMessage(models.Model):
+    class Kind(models.TextChoices):
+        TEXT = "text", "نص"
+        AUDIO = "audio", "رسالة صوتية"
+        IMAGE = "image", "صورة"
+        VIDEO = "video", "فيديو"
+        FILE = "file", "ملف"
+        OTHER = "other", "مرفق"
+
+    chat = models.ForeignKey(SiteChat, on_delete=models.CASCADE, related_name="messages")
+    wa_id = models.CharField(max_length=100, unique=True, null=True)
+    incoming = models.BooleanField()
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.TEXT)
+    body = models.TextField(blank=True)
+    draft = models.TextField(blank=True)                            # the suggested reply; sent only when a person says so
+    answered = models.BooleanField(default=False)
+    by = models.CharField(max_length=20, blank=True)                # the team's number that answered
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class SiteChatAlert(models.Model):
+    """A visitor's message as shown to one of the team: replying to it answers that visitor."""
+    message = models.ForeignKey(SiteChatMessage, on_delete=models.CASCADE, related_name="alerts")
+    to = models.CharField(max_length=20)
+    wa_id = models.CharField(max_length=100, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)

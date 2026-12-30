@@ -6583,6 +6583,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformSettings'
           description: ''
+  /api/v1/platform/site-chat:
+    get:
+      operationId: v1_platform_site_chat_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteChatOut'
+          description: ''
+    post:
+      operationId: v1_platform_site_chat_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteChatOut'
+          description: ''
   /api/v1/platform/subdomain-check:
     get:
       operationId: v1_platform_subdomain_check_retrieve
@@ -18978,6 +19017,9 @@ components:
             type: string
             maxLength: 20
           maxItems: 10
+        chat_facts:
+          type: string
+          maxLength: 6000
         headline_ar:
           type: string
           maxLength: 200
@@ -20100,6 +20142,9 @@ components:
             type: string
             maxLength: 20
           maxItems: 10
+        chat_facts:
+          type: string
+          maxLength: 6000
         headline_ar:
           type: string
           maxLength: 200
@@ -22110,6 +22155,29 @@ components:
           default: '0.000'
       required:
       - name
+    SiteChatIn:
+      type: object
+      properties:
+        'on':
+          type: boolean
+      required:
+      - 'on'
+    SiteChatOut:
+      type: object
+      properties:
+        'on':
+          type: boolean
+        available:
+          type: boolean
+        suggestions:
+          type: boolean
+        numbers:
+          type: integer
+      required:
+      - available
+      - numbers
+      - 'on'
+      - suggestions
     SiteEnum:
       enum:
       - kiosk

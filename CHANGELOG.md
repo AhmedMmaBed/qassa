@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — answering the site's WhatsApp from the team's own phones (off until switched on)
+- A visitor's message to the platform's WhatsApp number reaches the team's numbers. Replying to it in WhatsApp answers the visitor from the platform's number.
+- Claude can suggest a reply with each message. It is sent only when one of the team says so. Needs `ANTHROPIC_API_KEY` on the server.
+- Conversations are deleted 180 days after their last message, and with the person's request when that is deleted. The privacy policy says so.
 ### Added — requests from the site reach several WhatsApp numbers
 - Platform settings take up to 10 more WhatsApp numbers. Each request from the site's form is sent to the sales number and to each of them. They are not shown on the site.
 ### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)

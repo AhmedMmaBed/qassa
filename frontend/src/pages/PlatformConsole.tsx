@@ -255,7 +255,7 @@ export function SupportAccessDialog({ tenant, onClose }: { tenant: { id: number;
   )
 }
 
-type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string }
+type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; chat_facts?: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string }
 
 /** More WhatsApp numbers that receive each request from the site, beside the sales number. */
 function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -267,6 +267,26 @@ function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: strin
         <button type="button" className="btn" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t('common.delete')}</button></div>)}
       {value.length < 10 && <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => onChange([...value, ''])}><Icon name="plus" />{t('pc.leadNumberAdd')}</button>}
       <div className="cap muted">{t('pc.leadNumbersHelp')}</div></div>
+  )
+}
+
+/** Conversations on the platform's WhatsApp number: the team answers from their own phones, with a suggested reply. */
+function SiteChatCard({ facts, onFacts }: { facts: string; onFacts: (v: string) => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const q = useQuery({ queryKey: ['sitechat'], queryFn: () => api<{ on: boolean; available: boolean; suggestions: boolean; numbers: number }>('/platform/site-chat') })
+  const s = useSave<unknown>([['sitechat']], () => toast(t('common.saved')))
+  const d = q.data
+  return (
+    <div className="card"><h2>{t('pc.chat')}</h2>
+      <p className="small muted">{t('pc.chatHelp')}</p>
+      {d && !d.available && <div className="notice warn"><Icon name="info" />{t('pc.chatNoGateway')}</div>}
+      {d?.available && <label className="chk"><span>{t('pc.chatOn')}<small>{t('pc.chatNumbers', { n: d.numbers })}</small></span>
+        <input type="checkbox" className="sw" checked={d.on} disabled={s.busy} onChange={(e) => s.save({ path: '/platform/site-chat', body: { on: e.target.checked } })} /></label>}
+      {d && <div className="cap muted">{t(d.suggestions ? 'pc.chatClaudeOn' : 'pc.chatClaudeOff')}</div>}
+      <label className="field">{t('pc.chatFacts')}<textarea className="input" rows={6} maxLength={6000} value={facts} onChange={(e) => onFacts(e.target.value)} /></label>
+      <div className="cap muted">{t('pc.chatFactsHelp')}</div>
+      <ErrorText error={q.error ?? s.error} /></div>
   )
 }
 
@@ -302,6 +322,7 @@ export function PlatformSettingsPage() {
           <div className="notice"><Icon name="info" />{t('pc.gatewaysNote')}</div>
           {['knet', 'myfatoorah', 'tap', 'applepay'].map((g) => <label className="chk" key={g}><span>{t(`pc.gw.${g}`)}<small>{t('pc.gwOff')}</small></span>
             <input type="checkbox" className="sw" checked={false} disabled readOnly /></label>)}</div>
+        <SiteChatCard facts={f.chat_facts ?? ''} onFacts={(chat_facts) => setF({ ...f, chat_facts })} />
         <CashRulesCard />
         <GoodsRulesCard />
       </div>}

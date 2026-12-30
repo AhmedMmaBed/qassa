@@ -196,16 +196,22 @@ def platform_available() -> bool:
 
 def send_platform_text(phone: str, text: str, *, kind: str) -> str:
     """Send from the platform's own number (staff login codes). Never logs the text."""
+    send_platform_message(phone, text, kind=kind)
+    return adapter()
+
+
+def send_platform_message(phone: str, text: str, *, kind: str = "chat") -> str:
+    """The same, and returns the message's WhatsApp id ("" when it is not known)."""
     name = adapter()
     if name == "console" and settings.ENVIRONMENT != "production":
         log.warning("WHATSAPP platform (console, not delivered) to %s [%s]", phone, kind)
-        return name
+        return ""
     if not platform_available():
         raise ChannelUnavailable(message="The platform WhatsApp number is not configured")
     instance = settings.QASSA["PLATFORM_WA_INSTANCE"]
     try:
-        _call("POST", f"/message/sendText/{instance}", {"number": phone, "text": text})
+        sent = _call("POST", f"/message/sendText/{instance}", {"number": phone, "text": text})
     except GatewayError:
         raise ChannelUnavailable(message="Sending failed; the platform WhatsApp number may be disconnected")
     log.info("WHATSAPP platform sent to %s [%s]", phone, kind)
-    return name
+    return str((sent.get("key") or {}).get("id") or "")[:100]
