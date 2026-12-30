@@ -18,7 +18,7 @@ async def main():
     shops = [c["slug"] for c in load()[0] if c["kind"] == "shop"]
     rnd, pages, took, bad, late, inflight = random.Random(3), {}, [], [], 0.0, set()
 
-    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0), timeout=aiohttp.ClientTimeout(total=30), auto_decompress=False) as http:
+    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0), timeout=aiohttp.ClientTimeout(total=30)) as http:
         async def look(shop):
             known = pages.setdefault(shop, ["/"])
             path = known[min(int(rnd.expovariate(1 / 12)), len(known) - 1)]
