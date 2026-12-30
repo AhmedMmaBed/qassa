@@ -20,10 +20,11 @@ from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.files import secure_file_response
 from apps.core.secrets import decrypt, encrypt
+from apps.core.services.infra import idempotent
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
-from apps.payments.models import GatewayAccount, KycDocument, KycDocumentType, OnlinePayment
+from apps.payments.models import GatewayAccount, KycDocument, KycDocumentType, OnlinePayment, OnlineRefund
 from apps.payments.services import kyc, links
-from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
+from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView, branch_for
 from apps.tenancy.context import tenant_context
 
 
@@ -230,6 +231,38 @@ class InvoiceOnlineRefundView(TenantAPIView):
             raise DomainError(code="refund_no_online_payment")
         return Response({"refunds": [{"id": r.id, "amount": str(r.amount), "status": r.status, "detail": r.detail} for r in out],
                          "not_refunded": str(left)})
+
+
+class RefundDecisionIn(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["done", "not_done", "again"])
+    reference = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    note = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+    def validate(self, d):
+        if d["action"] == "done" and not d["reference"]:
+            raise serializers.ValidationError({"reference": "required"})
+        if d["action"] == "not_done" and not d["note"]:
+            raise serializers.ValidationError({"note": "required"})
+        return d
+
+
+class RefundDecisionView(TenantAPIView):
+    """A refund KlickPay never answered: someone checks it at KlickPay and records what happened. It moves money in
+    the books, so it is for whoever manages the KlickPay account, and not for the platform's accountant."""
+    required_permissions = {"POST": "org.manage"}
+
+    @extend_schema(request=RefundDecisionIn, responses=dict)
+    @idempotent
+    def post(self, request, pk):
+        from apps.payments.services import refunds
+        r = get_object_or_404(OnlineRefund.objects.select_related("online_payment__invoice", "online_payment__appointment"), pk=pk)
+        op = r.online_payment
+        branch_for(request, (op.invoice or op.appointment).branch_id)
+        s = RefundDecisionIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        r = refunds.decide(r, v["action"], user=request.user, reference=v["reference"], note=v["note"])
+        return Response({"id": r.id, "status": r.status, "detail": r.detail})
 
 
 # ---------- public ----------

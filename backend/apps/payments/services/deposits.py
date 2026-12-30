@@ -121,7 +121,17 @@ def handle_refund(ev):
     with tenant_context(ev.tenant_id):
         op = OnlinePayment.objects.get(id=ev.payload["online_payment_id"])
         if refunds.refundable(op) > 0:
-            refunds.request(op, refunds.refundable(op), reason=ev.payload.get("reason") or "booking cancelled in time")
+            _send_refund(ev, op, refunds.refundable(op), ev.payload.get("reason") or "booking cancelled in time")
+
+
+def _send_refund(ev, op, amount, reason):
+    """Nothing was sent: the outbox tries again, and the last try leaves a failed refund that someone can send again."""
+    from apps.payments.services import refunds
+    try:
+        refunds.request(op, amount, reason=reason)
+    except klickpay.GatewayUnavailable:
+        if ev.attempts < MAX_ATTEMPTS:
+            raise
 
 
 @outbox_handler("deposit.expire")
@@ -163,4 +173,4 @@ def handle_refund_rest(ev):
         op = OnlinePayment.objects.get(id=ev.payload["online_payment_id"])
         amount = money(Decimal(ev.payload["amount"]))
         if refunds.refundable(op) >= amount > 0 and not op.refunds.filter(reason="deposit above the bill").exists():
-            refunds.request(op, amount, reason="deposit above the bill")
+            _send_refund(ev, op, amount, "deposit above the bill")

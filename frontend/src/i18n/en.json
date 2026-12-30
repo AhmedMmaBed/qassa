@@ -463,6 +463,8 @@
     "pin_not_allowed_with_mfa": "This account uses two-step sign-in; use email and password.",
     "branch_not_yours": "You can’t give access to a branch you don’t have.",
     "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh.",
+    "refund_not_waiting": "This refund is not waiting for a decision.",
+    "refund_reference_used": "This reference already belongs to another refund.",
     "installments_need_customer": "Instalments need a customer on the invoice.",
     "installments_exist": "This invoice already has instalments. Cancel the plan to change it.",
     "installments_nothing_owed": "Nothing is owed on this invoice.",
@@ -1169,6 +1171,7 @@
     "onlineRefundGo": "Refund",
     "onlineRefunded": "Refunded to the customer ✓",
     "onlineRefundPending": "The refund waits for the salon’s KlickPay wallet balance and runs by itself once funded.",
+    "onlineRefundWaiting": "KlickPay has not answered yet. Check “Online payments” before trying again.",
     "onlineRefundFailed": "Refund failed:",
     "refundCashOnly": "The refund is paid to the customer in cash from the drawer.",
     "giveBack": "Refund the customer",
@@ -2705,8 +2708,20 @@
     },
     "deposit": "Booking deposit",
     "refund": "Refund",
+    "settle": {
+      "open": "Record what happened",
+      "title": "A refund without an answer",
+      "help": "Open KlickPay’s dashboard first and check whether the money went to the customer. Your decision is recorded in the books.",
+      "done": "It was refunded",
+      "not_done": "It was not",
+      "reference": "KlickPay’s refund reference",
+      "note": "Note",
+      "save": "Save",
+      "again": "Send again",
+      "saved": "Recorded"
+    },
     "rs": {
-      "requested": "Requested",
+      "requested": "Waiting for KlickPay’s answer",
       "success": "Refunded",
       "pending": "Waiting for wallet balance",
       "failed": "Failed"

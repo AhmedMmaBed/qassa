@@ -410,6 +410,8 @@ const serverErrors = <String, List<String>>{
   "refund_no_gift_card": ["الفاتورة دي مادفعش فيها كارت هدية", "This invoice was not paid with a gift card"],
   "refund_no_online_payment": ["لا يوجد دفع أونلاين في هذه الفاتورة.", "This invoice has no online payment."],
   "refund_not_paid": ["هذه العملية غير مدفوعة.", "This payment is not paid."],
+  "refund_not_waiting": ["هذا الاسترجاع لا ينتظر قرارًا.", "This refund is not waiting for a decision."],
+  "refund_reference_used": ["رقم المرجع هذا مسجل لاسترجاع آخر.", "This reference already belongs to another refund."],
   "refund_too_much": ["المبلغ أكبر من المتاح للاسترداد.", "More than can be refunded."],
   "register_has_open_session": ["أغلق وردية هذا الكاشير أولًا", "Close this register's shift first"],
   "register_needs_beneficiary": ["أضف شخصًا واحدًا على الأقل", "Add at least one person"],

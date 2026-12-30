@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.core.services.infra import process_outbox
 from apps.identity.models import User
-from apps.payments.models import GatewayAccount, KycDocumentType, OnlinePayment
+from apps.payments.models import GatewayAccount, KycDocumentType, OnlinePayment, OnlineRefund
 from apps.payments.services import klickpay
 from apps.pos.models import Payment
 from apps.tenancy.context import tenant_context
@@ -266,6 +266,137 @@ def test_refund_waits_for_wallet_then_webhook_completes_it(salon, kpr):
     APIClient().post(f"/api/v1/payments/klickpay/webhook/{token}", raw, content_type="application/json", **h)
     assert balance(s, "GATEWAY_CLEARING") == 0
     assert m.get(f"/api/v1/pos/invoices/{inv['id']}").json()["state"]["balance"] == "0.000"
+
+
+def _losing_answers(monkeypatch, kpr, lost, before_sending=False):
+    """KlickPay does as told, but its first `lost` answers never reach us (or: it cannot be reached at all)."""
+    sent = []
+
+    def http(method, url, headers, body=None):
+        if before_sending and url.endswith("/auth/token") and lost > 0:
+            raise klickpay.GatewayUnavailable(message="no connection")
+        if "/refunds/" in url:
+            sent.append(body)
+            if not before_sending and len(sent) <= lost:
+                raise klickpay.GatewayUnavailable(message="timed out")
+        return kpr(method, url, headers, body)
+    monkeypatch.setattr(klickpay, "_http", http)
+    return sent
+
+
+def _returned(s, inv, m, amount="5.000"):
+    m.post(f"/api/v1/pos/invoices/{inv['id']}/credit-notes", {"lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": amount}],
+                                                               "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="cn-lost")
+
+
+def _refund_hook(token, secret, event="refund.success", ref="RF1"):
+    raw, h = _signed(secret, {"invoice_id": "QI123ABC", "payment_id": "QI123ABC", "refund_reference": ref, "event_type": event})
+    assert APIClient().post(f"/api/v1/payments/klickpay/webhook/{token}", raw, content_type="application/json", **h).status_code == 200
+
+
+def _old(s, **kw):
+    """Past the time in which the answer may still come."""
+    from datetime import timedelta
+    from django.utils import timezone
+    with tenant_context(s["t"].id):
+        OnlineRefund.objects.filter(**kw).update(created_at=timezone.now() - timedelta(minutes=5))
+        return OnlineRefund.objects.get(**kw)
+
+
+def _decide(s, r, key, who="owner", **body):
+    return client_for(s[who], s["t"]).post(f"/api/v1/payments/refunds/{r.id}/decide", body, format="json", HTTP_IDEMPOTENCY_KEY=key)
+
+
+def test_lost_refund_answer_is_settled_by_its_webhook(salon, kpr, monkeypatch):
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    sent = _losing_answers(monkeypatch, kpr, 1)
+    url = f"/api/v1/pos/invoices/{inv['id']}/online-refund"
+    r = m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+    assert r.status_code == 200 and r.json()["refunds"][0]["status"] == "requested"
+    assert m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k2").json()["error"]["code"] == "refund_more_than_owed"
+    for _ in range(2):
+        _refund_hook(token, secret)
+    assert len(sent) == 1 and balance(s, "GATEWAY_CLEARING") == D("10.000")
+    assert m.get(f"/api/v1/pos/invoices/{inv['id']}").json()["state"]["balance"] == "0.000"
+
+
+def test_refund_webhook_is_not_guessed_between_two(salon, kpr, monkeypatch):
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    _losing_answers(monkeypatch, kpr, 2)
+    for key in ("k1", "k2"):
+        assert m.post(f"/api/v1/pos/invoices/{inv['id']}/online-refund", {"amount": "2.500", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY=key).status_code == 200
+    _refund_hook(token, secret)
+    with tenant_context(s["t"].id):
+        assert [r.status for r in OnlineRefund.objects.all()] == ["requested", "requested"]
+    assert balance(s, "GATEWAY_CLEARING") == D("15.000")
+
+
+def test_refund_that_never_left_can_be_sent_again(salon, kpr, monkeypatch):
+    from django.core.cache import cache
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    cache.clear()
+    sent = _losing_answers(monkeypatch, kpr, 1, before_sending=True)
+    url = f"/api/v1/pos/invoices/{inv['id']}/online-refund"
+    assert m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k1").status_code == 424
+    assert sent == []
+    monkeypatch.setattr(klickpay, "_http", kpr)
+    assert m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k2").json()["refunds"][0]["status"] == "success"
+
+
+def test_someone_decides_a_refund_without_an_answer(salon, kpr, monkeypatch):
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    _losing_answers(monkeypatch, kpr, 2)
+    url = f"/api/v1/pos/invoices/{inv['id']}/online-refund"
+    m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+    with tenant_context(s["t"].id):
+        r = OnlineRefund.objects.get()
+    assert _decide(s, r, "d0", action="done", reference="RF1").json()["error"]["code"] == "refund_in_progress"   # the answer may still come
+    r = _old(s, id=r.id)
+    assert _decide(s, r, "d1", who="cashier", action="done", reference="RF1").status_code == 403
+    assert _decide(s, r, "d2", action="done").status_code == 400 and _decide(s, r, "d3", action="not_done").status_code == 400
+    assert _decide(s, r, "d4", action="again").json()["error"]["code"] == "refund_not_waiting"
+    assert _decide(s, r, "d5", action="not_done", note="مش موجود في اللوحة").json()["status"] == "failed"
+    assert balance(s, "GATEWAY_CLEARING") == D("15.000")
+    # the money is free again: a second refund, and this one did go through
+    m.post(url, {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k2")
+    r = _old(s, status="requested")
+    assert _decide(s, r, "d6", action="done", reference="RF9").json()["status"] == "success"
+    assert _decide(s, r, "d6", action="done", reference="RF9").json()["status"] == "success"          # the same click again
+    assert _decide(s, r, "d7", action="done", reference="RF8").json()["error"]["code"] == "refund_not_waiting"
+    _refund_hook(token, secret, ref="RF9")
+    assert balance(s, "GATEWAY_CLEARING") == D("10.000")
+
+
+def test_refund_decision_is_closed_to_other_companies(salon, kpr, monkeypatch, company_b):
+    from tests.conftest import add_member
+    s = salon
+    p, token, secret, inv, m = _paid_online_invoice(s, kpr)
+    _returned(s, inv, m)
+    _losing_answers(monkeypatch, kpr, 1)
+    m.post(f"/api/v1/pos/invoices/{inv['id']}/online-refund", {"amount": "5.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+    r = _old(s)
+    b_co = company_b[0]
+    stranger = add_member(b_co, "boss@b.test", "owner")
+    with tenant_context(s["t"].id):
+        from apps.tenancy.models import Branch
+        inside = OnlinePayment.objects.get().invoice.branch_id
+        elsewhere = Branch.objects.exclude(id=inside).first()
+    neighbour = add_member(s["t"], "boss@other-branch.test", "owner", branch=elsewhere)
+    body = {"action": "done", "reference": "RF1"}
+    assert client_for(stranger, b_co).post(f"/api/v1/payments/refunds/{r.id}/decide", body, format="json", HTTP_IDEMPOTENCY_KEY="x").status_code == 404
+    assert client_for(neighbour, s["t"]).post(f"/api/v1/payments/refunds/{r.id}/decide", body, format="json", HTTP_IDEMPOTENCY_KEY="y").status_code == 403
+    assert APIClient().post(f"/api/v1/payments/refunds/{r.id}/decide", body, format="json").status_code in (401, 403)
+    with tenant_context(s["t"].id):
+        assert OnlineRefund.objects.get().status == "requested"
+    assert _decide(s, r, "own", **body).json()["status"] == "success"
 
 
 # ---------- booking deposits ----------
@@ -523,6 +654,77 @@ def test_old_failed_link_paid_after_the_invoice_was_settled_waits_for_review(sal
     process_outbox()
     with tenant_context(s["t"].id):
         assert OnlinePayment.objects.get().status == "review" and not Payment.objects.filter(method="online").exists()
+
+
+def test_lost_deposit_refund_is_never_sent_twice(salon, kpr, monkeypatch):
+    from apps.core.models import OutboxEvent
+    from django.utils import timezone
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    _hook(*_hook_of(s))
+    process_outbox()
+    sent = _losing_answers(monkeypatch, kpr, 5)
+    assert app.post(f"/api/v1/app/bookings/{b['id']}/cancel").status_code == 200
+    for _ in range(4):
+        OutboxEvent.objects.filter(status="pending").update(available_at=timezone.now())
+        process_outbox()
+    assert len(sent) == 1 and _deposit(s, b)[1].deposit_status == "refunding"
+    _refund_hook(*_hook_of(s))
+    assert _deposit(s, b)[1].deposit_status == "refunded" and balance(s, "CUSTOMER_DEPOSITS") == 0
+
+
+def test_refund_that_went_through_is_not_sent_again_when_recording_fails(salon, kpr, monkeypatch):
+    from apps.core.models import OutboxEvent
+    from apps.payments.services import refunds
+    from django.utils import timezone
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    _hook(*_hook_of(s))
+    process_outbox()
+    sent, record = _losing_answers(monkeypatch, kpr, 0), refunds.apply_success
+
+    def broken(r):
+        raise RuntimeError("books are closed")
+    monkeypatch.setattr(refunds, "apply_success", broken)
+    assert app.post(f"/api/v1/app/bookings/{b['id']}/cancel").status_code == 200
+    for _ in range(3):
+        OutboxEvent.objects.filter(status="pending").update(available_at=timezone.now())
+        process_outbox()
+    assert len(sent) == 1
+    monkeypatch.setattr(refunds, "apply_success", record)
+    r = _old(s)
+    assert (r.status, r.refund_reference) == ("requested", "RF1")
+    assert _decide(s, r, "r1", action="done", reference="RF1").json()["status"] == "success"
+    assert _deposit(s, b)[1].deposit_status == "refunded" and balance(s, "CUSTOMER_DEPOSITS") == 0
+
+
+def test_deposit_refund_that_never_left_is_kept_for_someone_to_send(salon, kpr, monkeypatch):
+    from apps.core.models import OutboxEvent
+    from apps.core.services.infra import MAX_ATTEMPTS
+    from django.core.cache import cache
+    from django.utils import timezone
+    s = salon
+    p, app, b, c = _app_booking(s, kpr)
+    kpr.status = {"status": "paid", "result": "CAPTURED", "amount": "7.500"}
+    _hook(*_hook_of(s))
+    process_outbox()
+    cache.clear()
+    sent = _losing_answers(monkeypatch, kpr, 1, before_sending=True)
+    assert app.post(f"/api/v1/app/bookings/{b['id']}/cancel").status_code == 200
+    for _ in range(MAX_ATTEMPTS):
+        with tenant_context(s["t"].id):
+            assert not OnlineRefund.objects.exists()
+        OutboxEvent.objects.filter(status="pending").update(available_at=timezone.now())
+        process_outbox()
+    with tenant_context(s["t"].id):
+        r = OnlineRefund.objects.get()
+    assert r.status == "failed" and sent == []
+    monkeypatch.setattr(klickpay, "_http", kpr)
+    assert _decide(s, r, "a1", action="again").json()["status"] == "success" and kpr.calls[-1][0] == "/refunds/full"
+    assert _decide(s, r, "a2", action="again").json()["error"]["code"] == "refund_too_much"
+    assert _deposit(s, b)[1].deposit_status == "refunded" and balance(s, "CUSTOMER_DEPOSITS") == 0
 
 
 def test_no_deposit_when_policy_off(salon, kpr):
