@@ -27,11 +27,12 @@ export function BotCheck({ siteKey, lang, onToken }: { siteKey: string; lang: st
     let id = '', gone = false
     script().then((api) => {
       if (gone || !box.current) return
-      id = api.render(box.current, { sitekey: siteKey, action: 'signup', language: lang, size: 'flexible', theme: 'light',
+      id = api.render(box.current, { sitekey: siteKey, action: 'signup', language: lang, size: window.innerWidth < 350 ? 'compact' : 'flexible', theme: 'light',
         callback: (x: string) => { setFailed(false); tell.current(x) }, 'expired-callback': () => tell.current(''), 'error-callback': () => { tell.current(''); setFailed(true); return true } })
     }, () => { if (!gone) setFailed(true) })
     return () => { gone = true; tell.current(''); if (id) win.turnstile?.remove(id) }
   }, [siteKey, lang, again])
-  return <div><div ref={box} style={{ minHeight: failed ? 0 : 65 }} />
+  return <div>{/* the check is never narrower than 300 px */}
+    <div ref={box} style={{ minHeight: failed ? 0 : 65, margin: '0 min(0px, (100% - 300px) / 2)' }} />
     {failed && <div className="notice bad"><span className="grow">{t('su.checkDown')}</span><button type="button" className="btn sm" onClick={() => { setFailed(false); setAgain(again + 1) }}>{t('common.retry')}</button></div>}</div>
 }
