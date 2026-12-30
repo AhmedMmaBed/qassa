@@ -488,6 +488,11 @@ class PlatformSettingsSerializer(serializers.Serializer):
     cash_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False)
     signup_open = serializers.BooleanField(required=False)
     signup_daily_limit = serializers.IntegerField(min_value=0, max_value=200, required=False)
+    signup_check_ready = serializers.SerializerMethodField()      # without it the switch opens nothing
+
+    def get_signup_check_ready(self, obj) -> bool:
+        from apps.platform.services.signup import check_ready
+        return check_ready()
 
 
 class PlatformSettingsView(APIView):

@@ -275,7 +275,7 @@ export function SupportAccessDialog({ tenant, onClose }: { tenant: { id: number;
   )
 }
 
-type PSettings = { support_email: string; sales_whatsapp: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string; signup_open: boolean; signup_daily_limit: number }
+type PSettings = { support_email: string; sales_whatsapp: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string; signup_open: boolean; signup_daily_limit: number; signup_check_ready: boolean }
 
 /** Platform settings (reference v-p-set): what the public site shows and the trial length. */
 export function PlatformSettingsPage() {
@@ -300,6 +300,7 @@ export function PlatformSettingsPage() {
           <div className="cap muted">{t('pc.officerHelp')}</div></div>
         <div className="card"><h2>{t('pc.signup')}</h2>
           <label className="chk"><span>{t('pc.signupOpen')}<small>{t('pc.signupOpenHelp')}</small></span><input type="checkbox" className="sw" checked={f.signup_open} onChange={(e) => setF({ ...f, signup_open: e.target.checked })} /></label>
+          {!f.signup_check_ready && <div className="notice"><Icon name="info" />{t('pc.signupNoCheck')}</div>}
           <label className="field">{t('pc.signupLimit')}<input className="input" type="number" min={0} max={200} value={f.signup_daily_limit} onChange={(e) => setF({ ...f, signup_daily_limit: Number(e.target.value) })} /></label></div>
         <div className="card"><h2>{t('pc.pricingPage')}</h2>
           <label className="field">{t('pc.headlineAr')}<input className="input" value={f.headline_ar} placeholder={t('site.headline')} onChange={(e) => setF({ ...f, headline_ar: e.target.value })} /></label>

@@ -374,6 +374,61 @@ def test_guesses_sent_together_are_all_counted(site):
     assert sorted(err(r) for r in rs) == ["otp_invalid"] * 5 + ["otp_throttled"] * 3 and SignUpCode.objects.get().attempts == 5
 
 
+# ---------- the check for programs ----------
+KEYS = {"TURNSTILE_SITE_KEY": "site-key", "TURNSTILE_SECRET_KEY": "secret-key"}
+GOOD = {"success": True, "action": "signup", "hostname": "testserver"}
+
+
+def test_without_its_keys_sign_up_stays_closed_where_strangers_can_reach_it(site, staff, settings):
+    settings.QASSA = {**settings.QASSA, "TURNSTILE_REQUIRED": True}
+    for keys in ({}, {"TURNSTILE_SITE_KEY": "site-key"}, {"TURNSTILE_SECRET_KEY": "secret-key"}):
+        settings.QASSA = {**settings.QASSA, "TURNSTILE_SITE_KEY": "", "TURNSTILE_SECRET_KEY": "", **keys}
+        assert APIClient().get(API).json()["open"] is False
+        assert err(post("start", FORM | {"check": "x"})) == "signup_closed"
+        assert staff.get("/api/v1/platform/settings").json()["signup_check_ready"] is False
+    assert not SignUp.objects.exists() and not site
+
+
+def test_only_a_visitor_who_passes_the_check_gets_a_code(site, settings, monkeypatch):
+    from apps.core import turnstile
+    settings.QASSA = {**settings.QASSA, **KEYS, "TURNSTILE_REQUIRED": True}
+    seen = []
+
+    def answers(a):
+        def ask(token):
+            seen.append(token)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        monkeypatch.setattr(turnstile, "_ask", ask)
+    info = APIClient().get(API)
+    assert info.json()["check"] == "site-key" and "secret-key" not in info.content.decode()
+    answers(GOOD)
+    assert err(post("start", FORM)) == "bot_check_failed" and not seen          # nothing to ask about
+    for bad in ({**GOOD, "success": False}, {**GOOD, "success": "yes"}, {**GOOD, "action": "login"}, {**GOOD, "hostname": "evil.example"}, {"success": True},
+                [], TimeoutError(), ValueError()):
+        answers(bad)
+        assert err(post("start", FORM | {"check": "tok"})) == "bot_check_failed", bad
+    assert not SignUp.objects.exists() and not SignUpCode.objects.exists() and not site
+    answers(GOOD)
+    assert post("start", FORM | {"check": "tok"}).status_code == 201 and seen[-1] == "tok" and len(site) == 1
+
+
+def test_the_check_sends_cloudflare_the_token_and_nothing_about_the_visitor(settings, monkeypatch):
+    from urllib.parse import parse_qs
+
+    from apps.core import turnstile
+    settings.QASSA = {**settings.QASSA, **KEYS}
+    asked = []
+
+    def urlopen(req, timeout):
+        asked.append((req.full_url, parse_qs(req.data.decode())))
+        return io.BytesIO(b'{"success": true, "action": "signup", "hostname": "testserver"}')
+    monkeypatch.setattr(turnstile.urllib.request, "urlopen", urlopen)
+    assert turnstile.passed("tok", "signup") and not turnstile.passed("tok", "other") and not turnstile.passed("x" * 3000, "signup")
+    assert asked[0] == ("https://challenges.cloudflare.com/turnstile/v0/siteverify", {"secret": ["secret-key"], "response": ["tok"]}) and len(asked) == 2
+
+
 # ---------- before our team has looked ----------
 def test_a_company_in_review_reaches_nobody(site):
     t = opened()

@@ -272,6 +272,10 @@ QASSA["SOCIAL_MAX_ACCOUNTS"] = int(env("SOCIAL_MAX_ACCOUNTS", "3"))
 QASSA["SOCIAL_MAX_POSTS"] = int(env("SOCIAL_MAX_POSTS", "60"))
 QASSA["SOCIAL_MAX_AI"] = int(env("SOCIAL_MAX_AI", "100"))
 QASSA["PUBLIC_ADMIN_URL"] = env("QASSA_PUBLIC_ADMIN_URL", "http://localhost:5173")
+# Cloudflare Turnstile, in front of online sign-up. Where strangers can reach it, sign-up cannot open without both keys.
+QASSA["TURNSTILE_SITE_KEY"] = env("TURNSTILE_SITE_KEY", "")          # public: the browser gets it
+QASSA["TURNSTILE_SECRET_KEY"] = env("TURNSTILE_SECRET_KEY", "")
+QASSA["TURNSTILE_REQUIRED"] = ENVIRONMENT not in {"development", "test"}
 QASSA["SALES_WHATSAPP"] = env("QASSA_SALES_WHATSAPP", "")
 QASSA["SALES_EMAIL"] = env("QASSA_SALES_EMAIL", "")
 PASSWORD_RESET_TIMEOUT = 72 * 3600  # invitation / reset links

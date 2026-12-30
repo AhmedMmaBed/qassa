@@ -8196,8 +8196,9 @@ paths:
   /api/v1/pos/offline/sync:
     post:
       operationId: v1_pos_offline_sync_create
-      description: Receive offline receipts in order. Each one is answered separately;
-        resending is safe.
+      description: |-
+        Receive offline receipts in order. Each one is answered separately; resending is safe.
+        One without an answer was not taken this time (services/sync_turns.py): the device keeps it and sends it again.
       tags:
       - v1
       requestBody:
@@ -19261,6 +19262,9 @@ components:
           type: integer
           maximum: 200
           minimum: 0
+        signup_check_ready:
+          type: boolean
+          readOnly: true
     PatchedPriceList:
       type: object
       properties:
@@ -20383,6 +20387,11 @@ components:
           type: integer
           maximum: 200
           minimum: 0
+        signup_check_ready:
+          type: boolean
+          readOnly: true
+      required:
+      - signup_check_ready
     PointsAdjustIn:
       type: object
       properties:
@@ -22411,6 +22420,8 @@ components:
           type: boolean
         trial_days:
           type: integer
+        check:
+          type: string
         activities:
           type: array
           items:
@@ -22418,6 +22429,7 @@ components:
             additionalProperties: {}
       required:
       - activities
+      - check
       - open
       - trial_days
     SignUpLive:
@@ -22551,6 +22563,10 @@ components:
           type: string
           default: ''
           maxLength: 300
+        check:
+          type: string
+          default: ''
+          maxLength: 2048
       required:
       - accept_terms
       - activity

@@ -17,6 +17,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit.services.log import record as audit
+from apps.core import turnstile
 from apps.core.errors import DomainError
 from apps.core.services.infra import enqueue, outbox_handler
 from apps.customers.services.phone import normalize_phone
@@ -84,7 +85,12 @@ def _activity(code: str) -> Activity | None:
 
 
 def is_open(s: PlatformSettings | None = None) -> bool:
-    return (s or PlatformSettings.get()).signup_open and whatsapp.platform_available()
+    return (s or PlatformSettings.get()).signup_open and check_ready() and whatsapp.platform_available()
+
+
+def check_ready() -> bool:
+    """The check for programs has its keys. Only a developer's machine does without."""
+    return turnstile.ready() or not settings.QASSA["TURNSTILE_REQUIRED"]
 
 
 def _locked_settings() -> PlatformSettings:
@@ -133,7 +139,7 @@ def pretend() -> dict:
     return {"token": secrets.token_urlsafe(32), "resend_after": int(COOLDOWN.total_seconds()), "expires_in": int(CODE_TTL.total_seconds())}
 
 
-def start(*, full_name, business_name, phone, activity, email="", wanted_name="", language="ar", ip=None) -> dict:
+def start(*, full_name, business_name, phone, activity, email="", wanted_name="", language="ar", ip=None, check="") -> dict:
     phone = normalize_phone(phone)
     if not KUWAIT_MOBILE.fullmatch(phone):
         raise DomainError(code="signup_kuwait_only")
@@ -144,6 +150,10 @@ def start(*, full_name, business_name, phone, activity, email="", wanted_name=""
     act = _activity(activity)
     if act is None:
         raise DomainError(code="activity_unknown")
+    if not is_open():
+        raise DomainError(code="signup_closed")
+    if (turnstile.ready() or settings.QASSA["TURNSTILE_REQUIRED"]) and not turnstile.passed(check, "signup"):    # asked before the lock: it can take seconds
+        raise DomainError(code="bot_check_failed")
     token = secrets.token_urlsafe(32)
     with transaction.atomic():
         _check_open(_locked_settings())

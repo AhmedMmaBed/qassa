@@ -1,5 +1,6 @@
 """Opening a company on the public site. Public because the visitor has no account yet: limits go by the visitor's own address, what is
 sent is counted in services/signup.py, and a sign-up is found only by the secret its browser holds."""
+from django.conf import settings
 from django.http import Http404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -7,6 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core import turnstile
 from apps.core.errors import DomainError
 from apps.core.throttling import AtomicScopedRateThrottle
 from apps.core.visitor import VisitorRateThrottle, visitor_ip
@@ -25,6 +27,8 @@ class StartIn(serializers.Serializer):
     language = serializers.ChoiceField(choices=["ar", "en"], default="ar")
     accept_terms = serializers.BooleanField()
     website = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)   # people never see it, so only programs fill it in
+
+    check = serializers.CharField(required=False, allow_blank=True, default="", max_length=turnstile.MAX_TOKEN)      # Cloudflare's answer about this visitor
 
     def validate_accept_terms(self, v):
         if not v:
@@ -67,13 +71,13 @@ class SignUpView(APIView):
 class SignUpInfoView(SignUpView):
     throttle_scope = "public"
 
-    @extend_schema(responses=inline_serializer("SignUpInfo", {"open": serializers.BooleanField(), "trial_days": serializers.IntegerField(),
+    @extend_schema(responses=inline_serializer("SignUpInfo", {"open": serializers.BooleanField(), "trial_days": serializers.IntegerField(), "check": serializers.CharField(),
                                                               "activities": serializers.ListField(child=serializers.DictField())}))
     def get(self, request):
         s = PlatformSettings.get()
         if not signup.is_open(s):
-            return Response({"open": False, "trial_days": s.trial_days or 30, "activities": []})
-        return Response({"open": True, "trial_days": s.trial_days or 30, "activities": [
+            return Response({"open": False, "trial_days": s.trial_days or 30, "check": "", "activities": []})
+        return Response({"open": True, "trial_days": s.trial_days or 30, "check": settings.QASSA["TURNSTILE_SITE_KEY"] if turnstile.ready() else "", "activities": [
             {"code": a.code, "name_ar": a.name_ar, "name_en": a.name_en, "group_ar": a.industry.name_ar, "group_en": a.industry.name_en}
             for a in signup.activities()]})
 

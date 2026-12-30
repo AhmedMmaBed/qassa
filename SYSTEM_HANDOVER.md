@@ -461,6 +461,7 @@ cd mobile && flutter analyze && flutter test
 | `THROTTLE_LOGIN`، `THROTTLE_PUBLIC`، `THROTTLE_LEAD` | حدود الطلبات | `10/min` |
 | `QASSA_TRUSTED_DEVICE_DAYS` | مدة تذكّر الجهاز | |
 | `QASSA_SALES_WHATSAPP`، `QASSA_SALES_EMAIL` | تواصل المبيعات | |
+| `TURNSTILE_SITE_KEY`، `TURNSTILE_SECRET_KEY` | فحص Cloudflare قبل التسجيل من الموقع. من غيرهما يبقى التسجيل مقفولاً | `<secret>` |
 | `SEED_PASSWORD`، `SEED_STAFF_PHONE` | بيانات تجريبية على السيرفر التجريبي | `<secret>` |
 | `E2E_PASSWORD` | حسابات الاختبار `e2e-owner@qassa.test` و`e2e-ops@qassa.test`. حذفه يعطّل الحسابين عند النشر التالي | `<secret>` |
 | `QASSA_OTP_ECHO` | للتجربة فقط | `0` |

@@ -9,8 +9,12 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.
 - Each sign-up appears on the leads page. Until our team approves it there, the company has a temporary address and cannot invite staff, send messages, or take payments online. Our team, and not the owner, takes it out of training, from the companies page. Companies opened by the team go live as before.
 - A company opened this way is reminded 7 days and 1 day before its trial ends, then becomes read-only until it subscribes. Nothing is deleted automatically: after 90 days the leads page asks the team to decide. Other companies' trials work as before.
+- Cloudflare's check (Turnstile) stands in front of the form. On the live site sign-up stays closed until its two keys, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, are set.
 - A guide to the first steps while in training, a draft of the trial terms (not indexed), and a section about sign-up in the privacy policy.
 - A forgotten password can be reset with the mobile number as well as the email.
+### Added — public site and blog: the till's new settings and units
+- The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
+- Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
 ### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
 - Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.

@@ -5,10 +5,11 @@ import { api, ApiError, type LoginResult } from '../api/client'
 import { ErrorText, LangToggle } from '../components/ErrorText'
 import { Icon, useBizTheme } from '../components/ui'
 import { Kuw1Logo } from '../falcon'
+import { BotCheck } from './BotCheck'
 import { load, save, suggest, type Draft } from './steps'
 
 type Act = { code: string; name_ar: string; name_en: string; group_ar: string; group_en: string }
-type Info = { open: boolean; trial_days: number; activities: Act[] }
+type Info = { open: boolean; trial_days: number; check: string; activities: Act[] }
 type Sent = { token?: string; resend_after: number; expires_in: number; debug_code?: string }
 
 /** An owner opens a trial company alone: details, a WhatsApp code, a password. Everything that matters is decided by the server. */
@@ -20,6 +21,8 @@ export default function SignUp() {
   const [draft, setDraft] = useState<Draft | null>(load)
   const [f, setF] = useState({ full_name: '', business_name: '', phone: '', activity: '', email: '', wanted_name: '', website: '', accept_terms: false })
   const [named, setNamed] = useState(false)      // they typed the address themselves
+  const [check, setCheck] = useState('')         // Cloudflare's answer; good for one try
+  const [tries, setTries] = useState(0)
   const [code, setCode] = useState('')
   const [pw, setPw] = useState('')
   const [known, setKnown] = useState(false)
@@ -46,7 +49,7 @@ export default function SignUp() {
   }
   const sent = (r: Sent) => { setWait(r.resend_after); setHint(r.debug_code ?? '') }
   const start = run(async () => {
-    const r = await api<Sent>('/public/signup/start', { method: 'POST', body: { ...f, language: en ? 'en' : 'ar' } })
+    const r = await api<Sent>('/public/signup/start', { method: 'POST', body: { ...f, check, language: en ? 'en' : 'ar' } }).catch((x) => { setTries(tries + 1); throw x })
     go({ token: r.token!, phone: f.phone, step: 'code' }); setCode(''); sent(r)
   })
   const resend = run(async () => sent(await api<Sent>('/public/signup/resend', { method: 'POST', body: { token: draft!.token } })))
@@ -90,8 +93,9 @@ export default function SignUp() {
           <input name="website" value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
           <label className="row small" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}><input type="checkbox" checked={f.accept_terms} onChange={(e) => setF({ ...f, accept_terms: e.target.checked })} required />
             <span>{t('su.agree')} <a href={en ? '/en/trial-terms' : '/ar/trial-terms'} target="_blank" rel="noreferrer">{t('su.terms')}</a> {t('su.and')} <a href="/privacy" target="_blank" rel="noreferrer">{t('su.privacy')}</a></span></label>
+          {info.data.check && <BotCheck key={tries} siteKey={info.data.check} lang={en ? 'en' : 'ar'} onToken={setCheck} />}
           <ErrorText error={err} />
-          <button className="btn primary lg" disabled={busy}>{t('su.send')}</button>
+          <button className="btn primary lg" disabled={busy || (!!info.data.check && !check)}>{t('su.send')}</button>
           <div className="small muted" style={{ textAlign: 'center' }}>{t('su.have')} <a href="/login">{t('auth.submit')}</a></div>
         </form>
         : step === 2 ? <form onSubmit={verify} style={form}>

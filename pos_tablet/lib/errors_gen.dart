@@ -59,6 +59,7 @@ const serverErrors = <String, List<String>>{
   "bill_amount_mismatch": ["يجب أن يساوي مبلغ فاتورة المورد قيمة الاستلام", "The supplier bill must equal the receipt value"],
   "bill_exists": ["سُجّلت فاتورة لهذا الاستلام من قبل", "This receipt already has a bill"],
   "bill_ref_required": ["اكتب رقم فاتورة المورد", "Type the supplier's invoice number"],
+  "bot_check_failed": ["لم يكتمل فحص الأمان. انتظر لحظة ثم حاول مرة أخرى.", "The security check was not completed. Wait a moment and try again."],
   "branch_code_exists": ["رمز الفرع مستخدم", "Branch code already used"],
   "branch_forbidden": ["ليس لديك صلاحية على هذا الفرع", "No access to this branch"],
   "branch_not_yours": ["لا يمكنك منح فرع لا تملكه أنت.", "You can’t give access to a branch you don’t have."],
