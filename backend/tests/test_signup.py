@@ -171,7 +171,7 @@ def test_nothing_works_while_the_switch_is_off(site):
     token = proven()
     s = begin(phone="55512399")
     PlatformSettings.objects.update(signup_open=False)
-    assert APIClient().get(API).json() == {"open": False, "trial_days": 30, "activities": []}
+    assert APIClient().get(API).json() == {"open": False, "trial_days": 30, "check": "", "activities": []}
     assert err(post("start", FORM | {"phone": "55512377"})) == err(post("resend", {"token": s["token"]})) == err(post("finish", {"token": token, "password": PW})) == "signup_closed"
     assert not Tenant.objects.exists()
 
