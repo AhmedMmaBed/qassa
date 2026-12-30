@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — one page for buying, stock and product settings (shops)
+- In the purchases module. Categories, brands, units, scale barcodes, warehouses and shelves moved there from the products and stock pages; customer groups stay beside the price lists.
+- New choices, each starting at what the system did before: payment method shown first, supplier's invoice number required, the place new goods go to in each branch, days of the expiry alert, how a count starts, and the unit and reorder level of a new product.
+- Rules are changed by the owner's side only, and every change is on record. The handheld and the reports still use 30 days for expiry.
 ### Changed — shops receive goods by scan and by the carton
 - "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
 - A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.
