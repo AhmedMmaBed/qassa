@@ -32,15 +32,20 @@ def save_lead(fields: dict, ip) -> Lead:
             return old
         suspect = looks_automatic(fields)
         lead = Lead.objects.create(ip=ip, status=Lead.Status.SUSPECT if suspect else Lead.Status.NEW, **fields)
-        if not suspect and _sales_number() and whatsapp.platform_available():
+        numbers = [] if suspect else _numbers()
+        if numbers and whatsapp.platform_available():
             recent = Lead.objects.filter(created_at__gte=timezone.now() - timedelta(hours=1)).exclude(status=Lead.Status.SUSPECT).count()
             if recent <= ALERTS_AN_HOUR + 1:
-                enqueue("platform.lead", {"lead": lead.id, "more": recent > ALERTS_AN_HOUR}, dedupe_key=f"lead:{lead.id}")
+                for to in numbers:   # one event each: a number that fails is tried again without repeating the message to the others
+                    enqueue("platform.lead", {"lead": lead.id, "more": recent > ALERTS_AN_HOUR, "to": to}, dedupe_key=f"lead:{lead.id}:{to}")
     return lead
 
 
-def _sales_number() -> str:
-    return "".join(c for c in (PlatformSettings.get().sales_whatsapp or settings.QASSA["SALES_WHATSAPP"]) if c.isdigit())
+def _numbers() -> list[str]:
+    """Who is told: the sales number and the others the owner listed, each once."""
+    s = PlatformSettings.get()
+    numbers = ["".join(c for c in n if c.isdigit()) for n in [s.sales_whatsapp or settings.QASSA["SALES_WHATSAPP"], *s.lead_numbers]]
+    return list(dict.fromkeys(n for n in numbers if n))
 
 
 def _text(lead: Lead) -> str:
@@ -60,8 +65,9 @@ def _text(lead: Lead) -> str:
 @outbox_handler("platform.lead")
 def notify_sales(ev):
     """The owner asked for the details in the message. They are read when it is sent: the queue holds the number of the request only,
-    and a request deleted meanwhile is not sent."""
-    to, lead = _sales_number(), Lead.objects.filter(pk=ev.payload["lead"]).first()
-    if to and lead:
+    and a request deleted meanwhile is not sent, nor to a number taken off the list meanwhile."""
+    numbers, lead = _numbers(), Lead.objects.filter(pk=ev.payload["lead"]).first()
+    to = ev.payload.get("to") or next(iter(numbers), "")   # events queued before there was a list name no number
+    if to in numbers and lead:
         more = "KUW1: وصلت طلبات كثيرة من الموقع خلال ساعة. الباقي في لوحة المنصة، صفحة طلبات التواصل."
         whatsapp.send_platform_text(to, more if ev.payload.get("more") else _text(lead), kind="lead")

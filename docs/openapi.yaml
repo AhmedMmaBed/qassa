@@ -232,6 +232,29 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/banks:
+    get:
+      operationId: v1_accounting_banks_retrieve
+      description: The names of the banks a payment can be made from or arrive in,
+        without their balances. "Bank" itself is first.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/books-check:
     get:
       operationId: v1_accounting_books_check_retrieve
@@ -13496,21 +13519,36 @@ components:
           pattern: ^[0-9][0-9.\-]*$
         name_ar:
           type: string
-          maxLength: 200
+          maxLength: 150
         name_en:
           type: string
           default: ''
-          maxLength: 200
+          maxLength: 150
         type:
           type: string
           maxLength: 10
         parent_id:
           type: integer
+          nullable: true
+        is_postable:
+          type: boolean
+          default: true
       required:
       - code
       - name_ar
-      - parent_id
       - type
+    AccountNumberIn:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          maxLength: 20
+          pattern: ^[0-9][0-9.\-]*$
+      required:
+      - code
+      - id
     AccountPaymentIn:
       type: object
       properties:
@@ -13913,7 +13951,12 @@ components:
         * `quotation` - quotation
     AssetIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
           nullable: true
@@ -14251,7 +14294,12 @@ components:
       - supplier_ref
     BillPayIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -14673,6 +14721,12 @@ components:
         to_register:
           type: integer
           minimum: 0
+          nullable: true
+        from_bank_id:
+          type: integer
+          nullable: true
+        to_bank_id:
+          type: integer
           nullable: true
         amount:
           type: string
@@ -15689,7 +15743,12 @@ components:
       - returns
     ExpenseIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
           nullable: true
@@ -17479,7 +17538,12 @@ components:
       - receipt_fields
     MethodSettleIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         method_id:
           type: integer
         settled_on:
@@ -17860,7 +17924,12 @@ components:
       - unit_cost
     OrderReceiveIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         warehouse_id:
           type: integer
           nullable: true
@@ -18008,13 +18077,26 @@ components:
     PatchedAccountEditIn:
       type: object
       properties:
+        code:
+          type: string
+          maxLength: 20
+          pattern: ^[0-9][0-9.\-]*$
+        subs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountNumberIn'
+        parent_id:
+          type: integer
+          nullable: true
         name_ar:
           type: string
-          maxLength: 200
+          maxLength: 150
         name_en:
           type: string
-          maxLength: 200
+          maxLength: 150
         is_active:
+          type: boolean
+        takes_transfers:
           type: boolean
     PatchedActivity:
       type: object
@@ -18890,6 +18972,12 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         headline_ar:
           type: string
           maxLength: 200
@@ -19710,7 +19798,12 @@ components:
         * `transfer` - transfer
     PayIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         paid_on:
           type: string
           format: date
@@ -19792,7 +19885,12 @@ components:
       - reference
     PayoutIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -19996,6 +20094,12 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         headline_ar:
           type: string
           maxLength: 200
@@ -20637,7 +20741,12 @@ components:
       - slug
     PurchaseIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
         warehouse_id:
@@ -20936,7 +21045,12 @@ components:
       - reason
     RecoveryIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -21869,7 +21983,12 @@ components:
           minimum: 0
     SettlementIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         channel:
           $ref: '#/components/schemas/ChannelEnum'
         settled_on:
@@ -22296,7 +22415,12 @@ components:
       - supplier
     SupplierRefundIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         amount:
           type: string
           format: decimal
@@ -22427,7 +22551,12 @@ components:
       - type
     TaxPayIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         paid_on:
           type: string
           format: date
@@ -22756,7 +22885,12 @@ components:
       - starts_at
     TipPayoutIn:
       type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
       properties:
+        bank_id:
+          type: integer
+          nullable: true
         branch_id:
           type: integer
         amount:
@@ -22834,12 +22968,18 @@ components:
         from_register:
           type: integer
           nullable: true
+        from_bank:
+          type: integer
+          nullable: true
         to_kind:
           $ref: '#/components/schemas/CashPlaceEnum'
         to_branch:
           type: integer
           nullable: true
         to_register:
+          type: integer
+          nullable: true
+        to_bank:
           type: integer
           nullable: true
         amount:
