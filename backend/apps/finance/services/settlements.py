@@ -6,6 +6,7 @@ from django.db.models import CharField, Exists, OuterRef, Q, Sum
 from django.db.models.functions import Cast
 
 from apps.accounting.models import JournalEntry
+from apps.accounting.services import banks
 from apps.accounting.services.finance import balance_of, cancelled
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
 from apps.audit.services.log import record as audit
@@ -46,7 +47,7 @@ def _open_on(entity, method, day) -> Decimal:
     return (r["i"] or ZERO) - (r["o"] or ZERO) - (done or ZERO)
 
 
-def settle(entity, *, method_id, settled_on, gross, fees, reference, user) -> MethodSettlement:
+def settle(entity, *, method_id, settled_on, gross, fees, reference, user, bank_id=None) -> MethodSettlement:
     gross, fees = money(gross), money(fees or 0)
     if gross <= 0 or fees < 0 or fees >= gross or settled_on > accounting_date():
         raise DomainError(code="settlement_values_invalid")
@@ -67,7 +68,7 @@ def settle(entity, *, method_id, settled_on, gross, fees, reference, user) -> Me
         if gross > left:
             raise DomainError(code="settlement_exceeds_clearing", details={"open": str(left)})
         s = MethodSettlement.objects.create(legal_entity=entity, method=method, settled_on=settled_on, gross=gross, fees=fees, reference=reference.strip(), created_by=user)
-        lines = [Line("BANK", debit=gross - fees, description=s.reference)] + ([Line("PAYMENT_FEES", debit=fees, description=method.name_ar)] if fees else [])
+        lines = [Line(banks.account(entity.id, bank_id), debit=gross - fees, description=s.reference)] + ([Line("PAYMENT_FEES", debit=fees, description=method.name_ar)] if fees else [])
         post_entry(legal_entity_id=entity.id, entry_date=settled_on, user=user, kind="auto", source_type=SOURCE, source_id=str(s.id), event_type="settled",
                    memo=f"{method.name_ar} {s.reference}", lines=[*lines, Line("OTHER_PAYMENTS_CLEARING", credit=gross, description=method.name_ar)])
         audit("finance.method_settled", tenant_id=entity.tenant_id, actor=user, obj=s, data={"gross": str(gross), "fees": str(fees)})

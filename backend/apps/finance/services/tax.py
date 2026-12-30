@@ -11,6 +11,7 @@ from django.db.models import BigIntegerField, Sum
 from django.db.models.functions import Cast
 
 from apps.accounting.models import JournalEntry, JournalLine
+from apps.accounting.services import banks
 from apps.accounting.services.finance import balance_of, cancelled
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
 from apps.audit.services.log import record as audit
@@ -196,7 +197,7 @@ def _line(role, v):
     return Line(role, **({"debit": v} if v > 0 else {"credit": -v})) if v else None
 
 
-def pay_filing(filing, *, paid_on, reference, user) -> TaxPayment:
+def pay_filing(filing, *, paid_on, reference, user, bank_id=None) -> TaxPayment:
     if not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
@@ -209,7 +210,7 @@ def pay_filing(filing, *, paid_on, reference, user) -> TaxPayment:
         if paid_on < f.date_to:
             raise DomainError(code="tax_period_invalid", details={"from": str(f.date_to)})
         p = TaxPayment.objects.create(filing=f, paid_on=paid_on, reference=reference.strip(), created_by=user)
-        post_entry(legal_entity_id=f.legal_entity_id, entry_date=paid_on, lines=[_line("TAX_PAYABLE", due), _line("BANK", -due)], user=user, kind="auto", source_type=PAYMENT,
+        post_entry(legal_entity_id=f.legal_entity_id, entry_date=paid_on, lines=[_line("TAX_PAYABLE", due), _line(banks.account(f.legal_entity_id, bank_id), -due)], user=user, kind="auto", source_type=PAYMENT,
                    source_id=str(p.id), event_type="paid", memo=f"Tax {f.date_from} – {f.date_to} {reference.strip()}")
         audit("tax.paid", tenant_id=f.tenant_id, actor=user, obj=p, data={"amount": str(due)})
     return p

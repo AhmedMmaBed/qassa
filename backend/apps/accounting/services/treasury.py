@@ -10,7 +10,8 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounting.models import CashTransfer, Expense, JournalEntry, JournalLine
-from apps.accounting.services.finance import _take_back, cancelled
+from apps.accounting.services import banks
+from apps.accounting.services.finance import _take_back, balance_of, cancelled
 from apps.accounting.services.posting import Line, post_entry, resolve_role
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date
@@ -118,6 +119,17 @@ def balance(entity_id, kind: str, branch_id=None) -> Decimal:
     return (s["d"] or ZERO) - (s["c"] or ZERO)
 
 
+def in_banks(entity_id) -> list[tuple]:
+    """(account, what the books have in it) for each bank; "Bank" itself first."""
+    return [(a, balance_of(entity_id, a)) for a in banks.options(entity_id)]
+
+
+def _account(t, side):
+    """The posting account of one side of a move."""
+    kind = getattr(t, f"{side}_kind")
+    return banks.account(t.legal_entity_id, getattr(t, f"{side}_bank_id")) if kind == "bank" else ROLE[kind]
+
+
 def _require_cash(entity_id, kind, branch_id, amount, register_id=None):
     if kind not in CASH:   # the bank and the owner are not counted here
         return
@@ -213,9 +225,9 @@ def _post(t: CashTransfer, user) -> None:
     on_the_way = waits or (t.confirmed_on is not None and t.confirmed_on > t.moved_on)   # it reached the bank on a later day
     t.status, t.posted_at = (CashTransfer.Status.TRANSIT if waits else CashTransfer.Status.DONE), timezone.now()
     _save(t)
-    _entry(t, "moved", t.moved_on, ("CASH_IN_TRANSIT" if on_the_way else ROLE[t.to_kind], t.to_branch_id), (ROLE[t.from_kind], t.from_branch_id), user)
+    _entry(t, "moved", t.moved_on, ("CASH_IN_TRANSIT" if on_the_way else _account(t, "to"), t.to_branch_id), (_account(t, "from"), t.from_branch_id), user)
     if on_the_way and not waits:
-        _entry(t, "banked", t.confirmed_on, ("BANK", None), ("CASH_IN_TRANSIT", None), user)
+        _entry(t, "banked", t.confirmed_on, (_account(t, "to"), None), ("CASH_IN_TRANSIT", None), user)
 
 
 def _save(t):
@@ -235,8 +247,12 @@ def _check_confirmation(t, confirmed_on: date, reference: str):
         raise DomainError(code="transfer_date_invalid")
 
 
+def _bank(entity, named):
+    return named.id if named else resolve_role(entity.id, "BANK").id
+
+
 def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branch=None, to_branch=None, from_register=None, to_register=None,
-             reference="", note="", moved_on: date | None = None, confirmed_on: date | None = None) -> CashTransfer:
+             from_bank_id=None, to_bank_id=None, reference="", note="", moved_on: date | None = None, confirmed_on: date | None = None) -> CashTransfer:
     """Record a move. It is posted at once, or waits for a second person (`_needs_second_person`). Cash sent to the bank
     stays in transit until the bank's slip is recorded; with the slip in hand (confirmed_on), it reaches the bank at once."""
     amount, today = money(amount), accounting_date()
@@ -246,7 +262,10 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
     sides = ((from_kind, from_branch), (to_kind, to_branch))
     from_till = till(from_branch, from_register) if from_kind == "drawer" and from_branch else None
     to_till = till(to_branch, to_register) if to_kind == "drawer" and to_branch else None
-    if (from_kind, from_branch, from_till) == (to_kind, to_branch, to_till) or not any(k in CASH for k, _ in sides):
+    from_bank = banks.named(entity.id, from_bank_id) if from_kind == "bank" else None
+    to_bank = banks.named(entity.id, to_bank_id) if to_kind == "bank" else None
+    between_banks = from_kind == to_kind == "bank" and _bank(entity, from_bank) != _bank(entity, to_bank)
+    if (from_kind, from_branch, from_till) == (to_kind, to_branch, to_till) and not between_banks or not (between_banks or any(k in CASH for k, _ in sides)):
         raise DomainError(code="transfer_places_invalid")
     for kind, branch in sides:
         if (kind in ("drawer", "petty") and branch is None) or (kind in ("bank", "owner") and branch is not None):
@@ -256,7 +275,7 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
     if moved_on > today or (moved_on != today and "drawer" in (from_kind, to_kind)):   # a drawer is counted, never changed backwards
         raise DomainError(code="transfer_date_invalid")
     t = CashTransfer(legal_entity=entity, from_kind=from_kind, from_branch=from_branch, to_kind=to_kind, to_branch=to_branch, amount=amount,
-                     from_register_id=from_till, to_register_id=to_till, moved_on=moved_on, business_date=business_date() if moved_on == today else moved_on, reference=reference.strip(),
+                     from_register_id=from_till, to_register_id=to_till, from_bank=from_bank, to_bank=to_bank, moved_on=moved_on, business_date=business_date() if moved_on == today else moved_on, reference=reference.strip(),
                      note=note.strip(), created_by=user, status=CashTransfer.Status.PENDING)
     if to_kind == "bank" and confirmed_on:
         _check_confirmation(t, confirmed_on, reference)
@@ -275,7 +294,8 @@ def transfer(*, entity, from_kind, to_kind, amount, user, membership, from_branc
             _save(t)
             _post(t, user)
         audit("cash.transfer.recorded", tenant_id=t.tenant_id, actor=user, obj=t,
-              data={"amount": str(amount), "from": [from_kind, t.from_branch_id, from_till], "to": [to_kind, t.to_branch_id, to_till], "status": t.status})
+              data={"amount": str(amount), "from": [from_kind, t.from_branch_id, from_till], "to": [to_kind, t.to_branch_id, to_till],
+                    "banks": [t.from_bank_id, t.to_bank_id], "status": t.status})
     return t
 
 
@@ -307,7 +327,7 @@ def confirm(t: CashTransfer, *, confirmed_on: date, reference: str, user) -> Cas
         _check_confirmation(t, confirmed_on, reference)
         t.reference, t.confirmed_on, t.confirmed_by, t.status = reference.strip(), confirmed_on, user, CashTransfer.Status.DONE
         _save(t)
-        _entry(t, "banked", confirmed_on, ("BANK", None), ("CASH_IN_TRANSIT", None), user)
+        _entry(t, "banked", confirmed_on, (_account(t, "to"), None), ("CASH_IN_TRANSIT", None), user)
         audit("cash.transfer.confirmed", tenant_id=t.tenant_id, actor=user, obj=t, data={"reference": t.reference, "on": str(confirmed_on)})
     return t
 

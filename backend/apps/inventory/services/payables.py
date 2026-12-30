@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
@@ -263,7 +264,7 @@ def use_credit(*, doc: SupplierReturn, bill: SupplierBill, amount, user) -> Supp
     return pay
 
 
-def refund(*, doc: SupplierReturn, amount, method, user, reference="") -> SupplierRefund:
+def refund(*, doc: SupplierReturn, amount, method, user, reference="", bank_id=None) -> SupplierRefund:
     from apps.pos.services.sales import open_session_for
     amount = money(amount)
     if method not in SupplierRefund.Method.values:
@@ -280,7 +281,7 @@ def refund(*, doc: SupplierReturn, amount, method, user, reference="") -> Suppli
                                           reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=r.received_on, user=user, kind="auto", branch_id=br.id, source_type="inventory.supplier_refund",
                    source_id=str(r.id), event_type="supplier.refunded", memo=f"{doc.number} {doc.receipt.supplier.name} {reference or 'cash'}",
-                   lines=[Line("CASH_DRAWER" if method == "cash" else "BANK", debit=amount, branch_id=br.id), Line("AP_SUPPLIERS", credit=amount, branch_id=br.id)])
+                   lines=[Line("CASH_DRAWER" if method == "cash" else banks.account(br.legal_entity_id, bank_id), debit=amount, branch_id=br.id), Line("AP_SUPPLIERS", credit=amount, branch_id=br.id)])
         audit("inventory.supplier_refund", tenant_id=doc.tenant_id, actor=user, obj=doc, data={"amount": str(amount), "method": method})
     return r
 

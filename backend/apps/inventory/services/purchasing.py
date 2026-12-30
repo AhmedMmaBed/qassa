@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date, business_date
@@ -293,7 +294,7 @@ def payables(as_of=None, branch_ids=None) -> dict:
             "totals": {b: str(money(v)) for b, v in totals.items()}, "grand_total": str(money(grand))}
 
 
-def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer") -> SupplierPayment:
+def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer", bank_id=None) -> SupplierPayment:
     """Pay a supplier bill: by transfer (with a reference) or in cash from the branch's open drawer
     (the drawer's expected cash goes down by the same amount, so the count still balances)."""
     from apps.pos.services.sales import open_session_for
@@ -320,7 +321,7 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
                    source_type="inventory.supplier_payment", source_id=str(pay.id), event_type="supplier.paid",
                    memo=f"{bill.party.name} {reference or 'cash'}",
                    lines=[Line("AP_SUPPLIERS", debit=amount, branch_id=br.id),
-                          Line("CASH_DRAWER" if method == "cash" else "BANK", credit=amount, branch_id=br.id)])
+                          Line("CASH_DRAWER" if method == "cash" else banks.account(br.legal_entity_id, bank_id), credit=amount, branch_id=br.id)])
     return pay
 
 
@@ -335,7 +336,7 @@ class PurchaseLineIn:
 
 
 def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, supplier_name="", supplier_ref="",
-             pay="later", paid_amount=None, reference="", notes="", warehouse=None, tax=0) -> GoodsReceipt:
+             pay="later", paid_amount=None, reference="", notes="", warehouse=None, tax=0, bank_id=None) -> GoodsReceipt:
     """Everything a salon does when stock arrives, in one step: the goods go on the shelf, the supplier's invoice is
     recorded at the same amount, and (optionally) it is paid now in cash from the drawer or by transfer.
     pay: later | cash | transfer. Same entries as receiving, billing and paying one after the other."""
@@ -369,7 +370,7 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
         if pay != "later" and bill.amount > 0:
             amount = money(paid_amount) if paid_amount not in (None, "") else bill.amount
             if amount > 0:
-                pay_bill(bill=bill, amount=amount, reference=reference, user=user, method=pay)
+                pay_bill(bill=bill, amount=amount, reference=reference, user=user, method=pay, bank_id=bank_id)
         audit("inventory.purchase", tenant_id=branch.tenant_id, actor=user, obj=grn, data={"total": str(grn.total), "pay": pay})
     return grn
 

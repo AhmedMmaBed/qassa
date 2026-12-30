@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
@@ -21,7 +22,7 @@ def owed(staff) -> Decimal:
     return money(got - paid)
 
 
-def pay_out(*, staff, branch, amount, method, reference, user) -> TipPayout:
+def pay_out(*, staff, branch, amount, method, reference, user, bank_id=None) -> TipPayout:
     from apps.pos.services.sales import open_session_for
     amount = money(amount)
     if method not in CREDIT:
@@ -41,6 +42,6 @@ def pay_out(*, staff, branch, amount, method, reference, user) -> TipPayout:
                                      reference=reference.strip(), created_by=user)
         post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
                    source_type="staff.tip_payout", source_id=str(t.id), event_type="tip.paid", memo=f"Tips {staff.full_name_ar} {method}",
-                   lines=[Line("TIPS_PAYABLE", debit=amount, branch_id=branch.id), Line(CREDIT[method], credit=amount, branch_id=branch.id)])
+                   lines=[Line("TIPS_PAYABLE", debit=amount, branch_id=branch.id), Line(banks.account(branch.legal_entity_id, bank_id) if method == "bank" else CREDIT[method], credit=amount, branch_id=branch.id)])
         audit("staff.tips_paid", tenant_id=staff.tenant_id, actor=user, obj=t, data={"amount": str(amount), "method": method})
     return t

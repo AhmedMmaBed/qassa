@@ -11671,6 +11671,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/Staff'
           description: ''
+  /api/v1/staff/{id}/commission-entries/{entry_id}/cancel:
+    post:
+      operationId: v1_staff_commission_entries_cancel_create
+      description: |-
+        Undoes a payout or a recovery recorded by mistake, in full and once. Its own permission: whoever pays commissions out
+        does not have it by default.
+      parameters:
+      - in: path
+        name: entry_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommissionCancelIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommissionCancelIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommissionCancelIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/staff/{id}/commission-recovery:
+    post:
+      operationId: v1_staff_commission_recovery_create
+      description: An employee settles a commission that was paid out before its sale
+        was returned. Waiving it needs commission.correct.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecoveryIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecoveryIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/staff/{id}/login:
     get:
       operationId: v1_staff_login_retrieve
@@ -14867,6 +14943,14 @@ components:
       - ENQ
       type: string
       description: "* `` - \n* `W` - W\n* `S` - S\n* `SI` - SI\n* `ENQ` - ENQ"
+    CommissionCancelIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
     CommitIn:
       type: object
       properties:
@@ -20851,6 +20935,41 @@ components:
           maxLength: 200
       required:
       - reason
+    RecoveryIn:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        method:
+          $ref: '#/components/schemas/RecoveryInMethodEnum'
+        reference:
+          type: string
+          default: ''
+          maxLength: 60
+        reason:
+          type: string
+          default: ''
+          maxLength: 300
+        branch_id:
+          type: integer
+      required:
+      - amount
+      - branch_id
+      - method
+    RecoveryInMethodEnum:
+      enum:
+      - cash
+      - bank
+      - payroll
+      - waived
+      type: string
+      description: |-
+        * `cash` - cash
+        * `bank` - bank
+        * `payroll` - payroll
+        * `waived` - waived
     RefundIn:
       type: object
       properties:
