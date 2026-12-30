@@ -285,7 +285,7 @@ export const COMPANY: Record<string, SitePage> = {
   'trial-terms': {
     name: b('شروط التجربة', 'Trial terms'), teaser: b('الحساب التجريبي الذي تفتحه بنفسك', 'The trial account you open yourself'), noindex: true, legal: true,
     title: b('شروط التجربة المجانية لنظام KUW1', 'KUW1 Free Trial Terms'),
-    desc: b('شروط الحساب التجريبي الذي يفتحه صاحب العمل بنفسه في KUW1: المدة، وما يتاح خلالها، وما يحدث لبياناتك بعدها، ومسؤوليات الطرفين.', 'Terms of the trial account a business owner opens on KUW1: how long it lasts, what it includes, what happens to your data afterwards, and who is responsible for what.'),
+    desc: b('شروط الحساب التجريبي الذي يفتحه صاحب العمل بنفسه في KUW1: المدة، وما يتاح خلالها، وما يحدث لبياناتك بعدها، ومسؤوليات الطرفين.', 'Terms of the trial account you open on KUW1: how long it lasts, what it includes, what happens to your data afterwards, and who is responsible for what.'),
     h1: b('شروط التجربة المجانية', 'Free trial terms'),
     sub: b('توافق على هذه الشروط عندما تفتح حسابًا تجريبيًا بنفسك من الموقع.', 'You accept these terms when you open a trial account yourself on the site.'),
     blocks: [
