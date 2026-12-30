@@ -8,6 +8,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.accounting.api.views import company_wide, own_branch
+from apps.accounting.api.banks import BankIn
 from apps.accounting.models import Account, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, ReportVersion
 from apps.accounting.services import finance
 from apps.core.errors import DomainError
@@ -51,7 +52,7 @@ class ExpenseOut(serializers.ModelSerializer):
                   "amount", "paid_from", "reference", "paid_on", "paid_reference", "created_at"]
 
 
-class ExpenseIn(serializers.Serializer):
+class ExpenseIn(BankIn):
     branch_id = serializers.IntegerField(required=False, allow_null=True)
     expense_date = serializers.DateField()
     account_id = serializers.IntegerField()
@@ -83,7 +84,7 @@ class ExpensesView(TenantAPIView):
         e = finance.record_expense(entity=entity, branch=_branch(request, v.get("branch_id")), expense_date=v["expense_date"],
                                    account=get_object_or_404(Account.objects.filter(legal_entity=entity), pk=v["account_id"]),
                                    amount=v["amount"], paid_from=v["paid_from"], description=v["description"],
-                                   reference=v["reference"], user=request.user)
+                                   reference=v["reference"], user=request.user, bank_id=v["bank_id"])
         return Response(ExpenseOut(e).data, status=status.HTTP_201_CREATED)
 
 
@@ -109,7 +110,7 @@ class CancelView(TenantAPIView):
         return Response({"id": doc.id, "cancelled": True})
 
 
-class PayIn(serializers.Serializer):
+class PayIn(BankIn):
     paid_on = serializers.DateField()
     reference = serializers.CharField(max_length=80)
 
@@ -129,7 +130,7 @@ class ExpensePayView(TenantAPIView):
 
 
 # ---------- fixed assets ----------
-class AssetIn(serializers.Serializer):
+class AssetIn(BankIn):
     branch_id = serializers.IntegerField(required=False, allow_null=True)
     name = serializers.CharField(max_length=150)
     acquired_on = serializers.DateField()
@@ -190,7 +191,7 @@ class DepreciationView(TenantAPIView):
 
 
 # ---------- clearing settlements ----------
-class SettlementIn(serializers.Serializer):
+class SettlementIn(BankIn):
     channel = serializers.ChoiceField(choices=["knet", "gateway"])
     settled_on = serializers.DateField()
     gross = serializers.DecimalField(max_digits=18, decimal_places=3)

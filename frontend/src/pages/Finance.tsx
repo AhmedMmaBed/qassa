@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { PrintSheet } from '../components/PrintSheet'
@@ -78,8 +79,8 @@ export function Expenses() {
   const { e, q } = useEntity()
   const list = useQuery({ enabled: !!e, queryKey: ['expenses', e?.id], queryFn: () => api<Expense[]>(`/accounting/expenses${q}`) })
   const accs = useQuery({ enabled: !!e, queryKey: ['accounts', e?.id], queryFn: () => api<Acc[]>(`/accounting/accounts${q}`) })
-  const [form, setForm] = useState<{ expense_date: string; account_id: string; description: string; amount: string; paid_from: string; reference: string; branch: boolean } | null>(null)
-  const [pay, setPay] = useState<{ x: Expense; paid_on: string; reference: string } | null>(null)
+  const [form, setForm] = useState<{ expense_date: string; account_id: string; description: string; amount: string; paid_from: string; reference: string; branch: boolean; bank_id?: number | null } | null>(null)
+  const [pay, setPay] = useState<{ x: Expense; paid_on: string; reference: string; bank_id?: number | null } | null>(null)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const done = () => { setForm(null); setPay(null); setKey(crypto.randomUUID()); toast(t('common.saved')) }
   const s = useSave<Expense>([['expenses']], done)
@@ -133,19 +134,21 @@ export function Expenses() {
               {['bank', 'cash', 'petty', 'accrued'].map((x) => <option key={x} value={x}>{t(`fin.pf.${x}`)}</option>)}</select></label>
             <label className="field">{t('fin.reference')}<input className="input" dir="ltr" value={form.reference} onChange={(ev) => setForm({ ...form, reference: ev.target.value })} /></label>
           </div>
+          {form.paid_from === 'bank' && <BankPick entity={e?.id} value={form.bank_id} onChange={(bank_id) => setForm({ ...form, bank_id })} />}
           {['cash', 'petty'].includes(form.paid_from) ? <div className="cap muted">{t('fin.cashBranch', { b: branch ? nameOf(branch, lang) : '' })}</div> :
             <label className="chk">{t('fin.forBranch', { b: branch ? nameOf(branch, lang) : '' })}<input type="checkbox" className="sw" checked={form.branch} onChange={(ev) => setForm({ ...form, branch: ev.target.checked })} /></label>}
           <ErrorText error={s.error} />
         </>}
       </Dialog>
       <Dialog open={!!pay} title={t('inv2.pay')} onClose={() => setPay(null)} busy={s.busy}
-        onSubmit={() => s.save({ path: `/accounting/expenses/${pay!.x.id}/pay`, idempotencyKey: key, body: { paid_on: pay!.paid_on, reference: pay!.reference } })}>
+        onSubmit={() => s.save({ path: `/accounting/expenses/${pay!.x.id}/pay`, idempotencyKey: key, body: { paid_on: pay!.paid_on, reference: pay!.reference, bank_id: pay!.bank_id } })}>
         {pay && <>
           <div className="small muted">{pay.x.description} · {formatKWD(pay.x.amount, lang)}</div>
           <div className="two">
             <label className="field">{t('acc.date')}<input className="input" type="date" value={pay.paid_on} onChange={(ev) => setPay({ ...pay, paid_on: ev.target.value })} required /></label>
             <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(ev) => setPay({ ...pay, reference: ev.target.value })} required /></label>
           </div>
+          <BankPick entity={e?.id} value={pay.bank_id} onChange={(bank_id) => setPay({ ...pay, bank_id })} />
           <ErrorText error={s.error} />
         </>}
       </Dialog>
@@ -161,7 +164,7 @@ export function Assets() {
   const toast = useToast()
   const { e, q } = useEntity()
   const list = useQuery({ enabled: !!e, queryKey: ['assets', e?.id], queryFn: () => api<Asset[]>(`/accounting/assets${q}`) })
-  const [form, setForm] = useState<{ name: string; acquired_on: string; in_service_on: string; cost: string; residual_value: string; life_months: number; paid_from: string; reference: string } | null>(null)
+  const [form, setForm] = useState<{ name: string; acquired_on: string; in_service_on: string; cost: string; residual_value: string; life_months: number; paid_from: string; reference: string; bank_id?: number | null } | null>(null)
   const [month, setMonth] = useState(today().slice(0, 7))
   const [key, setKey] = useState(() => crypto.randomUUID())
   const s = useSave<Asset>([['assets']], () => { setForm(null); setKey(crypto.randomUUID()); toast(t('common.saved')) })
@@ -213,6 +216,7 @@ export function Assets() {
               <option value="bank">{t('fin.pf.bank')}</option><option value="payable">{t('fin.pf.payable')}</option></select></label>
             <label className="field">{t('fin.reference')}<input className="input" dir="ltr" value={form.reference} onChange={(ev) => setForm({ ...form, reference: ev.target.value })} /></label>
           </div>
+          {form.paid_from === 'bank' && <BankPick entity={e?.id} value={form.bank_id} onChange={(bank_id) => setForm({ ...form, bank_id })} />}
           {form.cost && form.life_months > 0 && <div className="small muted">{t('fin.preview', { v: formatKWD(((Number(form.cost) - Number(form.residual_value || 0)) / form.life_months).toFixed(3), lang) })}</div>}
           <div className="cap muted">{t('fin.capPolicy')}</div>
           <ErrorText error={s.error} />
@@ -231,7 +235,7 @@ export function Settlements() {
   const data = useQuery({ enabled: !!e, queryKey: ['settlements', e?.id], queryFn: () => api<{ status: { channel: string; account: string; open_balance: string; last_settlement: string | null }[]
     settlements: { id: number; channel: string; settled_on: string; gross: string; fees: string; net: string; reference: string; cancelled: boolean }[] }>(`/accounting/settlements${q}`) })
   const [cancel, setCancel] = useState<{ id: number; label: string } | null>(null)
-  const [form, setForm] = useState<{ channel: string; settled_on: string; gross: string; fees: string; refunds: string; reference: string } | null>(null)
+  const [form, setForm] = useState<{ channel: string; settled_on: string; gross: string; fees: string; refunds: string; reference: string; bank_id?: number | null } | null>(null)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const s = useSave<unknown>([['settlements']], () => { setForm(null); setKey(crypto.randomUUID()); toast(t('common.saved')) })
   return (
@@ -264,6 +268,7 @@ export function Settlements() {
           <label className="field">{t('fin.refundsDeducted')}<input className="input" dir="ltr" inputMode="decimal" value={form.refunds} onChange={(ev) => setForm({ ...form, refunds: ev.target.value })} /></label>
           <div className="cap muted">{t('fin.refundsHelp')}</div>
           <label className="field">{t('fin.providerRef')}<input className="input" dir="ltr" value={form.reference} onChange={(ev) => setForm({ ...form, reference: ev.target.value })} required /></label>
+          <BankPick entity={e?.id} value={form.bank_id} onChange={(bank_id) => setForm({ ...form, bank_id })} />
           {form.gross && <div className="small muted">{t('fin.bankGets', { v: formatKWD((Number(form.gross) - Number(form.fees || 0) - Number(form.refunds || 0)).toFixed(3), lang) })}</div>}
           <ErrorText error={s.error} />
         </>}

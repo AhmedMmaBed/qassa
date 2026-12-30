@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Branch } from '../api/client'
 import { useAuth } from '../auth'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, useToast } from '../components/ui'
@@ -96,7 +97,7 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
   const [got, setGot] = useState<Record<number, Partial<Got>>>({})
   const [place, setPlace] = useState<string | null>(null)
   const { has } = useFeatures()
-  const [bill, setBill] = useState({ ref: '', pay: 'later', reference: '', tax: '' })
+  const [bill, setBill] = useState<{ ref: string; pay: string; reference: string; tax: string; bank_id?: number | null }>({ ref: '', pay: 'later', reference: '', tax: '' })
   const [reason, setReason] = useState('')
   const [idem, setIdem] = useState(() => crypto.randomUUID())
   const [printing, setPrinting] = useState(false)
@@ -114,7 +115,7 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
   const g = (l: FullOrder['lines'][number]): Got => ({ qty: l.left, batches: [], serials: [], ...got[l.id] })
   const canGet = can('inventory.purchase') && (o.status === 'approved' || o.status === 'partial')
   const into = place ?? String(o.warehouse_id ?? '')
-  const receive = () => step('receive', { warehouse_id: Number(into) || null, supplier_ref: bill.ref, tax: (bill.ref.trim() && bill.tax) || '0', pay: bill.pay, reference: bill.reference,
+  const receive = () => step('receive', { warehouse_id: Number(into) || null, supplier_ref: bill.ref, tax: (bill.ref.trim() && bill.tax) || '0', pay: bill.pay, reference: bill.reference, bank_id: bill.bank_id,
     lines: o.lines.filter((l) => Number(g(l).qty) > 0).map((l) => { const x = g(l); return { line_id: l.id, qty: x.qty, batches: batchBody(l, x.batches, x.qty), serials: x.serials.map((serial) => ({ serial })) } }) })
   const main = mode === 'receive' ? { label: t('pur.do.receive'), run: receive } : mode ? { label: t(`pur.do.${mode}`), run: () => step(mode, { reason }) }
     : o.status === 'draft' && write ? { label: t('pur.do.submit'), run: () => step('submit') } : o.status === 'submitted' && boss ? { label: t('pur.do.approve'), run: () => step('approve') } : null
@@ -140,7 +141,8 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
       <div className="two"><label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={bill.ref} onChange={(e) => setBill({ ...bill, ref: e.target.value })} /></label>
         {bill.ref.trim() && <label className="field">{t('inv2.howPaid')}<select className="input" value={bill.pay} onChange={(e) => setBill({ ...bill, pay: e.target.value })}>{['later', 'cash', 'transfer'].map((p) => <option key={p} value={p}>{t(`inv2.pay_${p}`)}</option>)}</select></label>}</div>
       {has('tax') && bill.ref.trim() && <label className="field" style={{ maxWidth: 220 }}>{t('tax.onBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={bill.tax} onChange={(e) => setBill({ ...bill, tax: e.target.value })} /></label>}
-      {bill.pay === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={bill.reference} onChange={(e) => setBill({ ...bill, reference: e.target.value })} required /></label>}</>}
+      {bill.pay === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={bill.reference} onChange={(e) => setBill({ ...bill, reference: e.target.value })} required /></label>}
+      {bill.pay === 'transfer' && <BankPick entity={branch.legal_entity} value={bill.bank_id} onChange={(bank_id) => setBill({ ...bill, bank_id })} />}</>}
     {(mode === 'close' || mode === 'send-back') && <label className="field">{t('book.reason')}<input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} required /></label>}
     <ErrorText error={save.error} />
     {mode ? <button type="button" className="btn sm ghost" onClick={() => { setMode(''); save.reset() }}>{t('common.back')}</button> : <div className="row">

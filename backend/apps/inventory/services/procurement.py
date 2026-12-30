@@ -297,7 +297,7 @@ def close(o, *, user, reason) -> PurchaseOrder:
     return o
 
 
-def receive(o, *, user, lines, warehouse=None, notes="", supplier_ref="", pay="later", reference="", tax=0):
+def receive(o, *, user, lines, warehouse=None, notes="", supplier_ref="", pay="later", reference="", tax=0, bank_id=None):
     """What arrived of an order: lines [{line_id, qty (own unit), batches, serials}]. More than was ordered is refused: that needs a
     new order. The value is the order's price after discounts; parts of a line add up to exactly its net amount."""
     if not lines:
@@ -326,7 +326,7 @@ def receive(o, *, user, lines, warehouse=None, notes="", supplier_ref="", pay="l
         if supplier_ref.strip() and grn.total > 0:
             bill = purchasing.record_bill(receipt=grn, supplier_ref=supplier_ref, amount=grn.total + money(tax or 0), tax=tax, user=user)
             if pay != "later":
-                purchasing.pay_bill(bill=bill, amount=bill.amount, reference=reference, user=user, method=pay)
+                purchasing.pay_bill(bill=bill, amount=bill.amount, reference=reference, user=user, method=pay, bank_id=bank_id)
         elif pay != "later" or tax:
             raise DomainError(code="bill_ref_required")
     return grn

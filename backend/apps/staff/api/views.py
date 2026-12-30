@@ -1,9 +1,12 @@
 from django.db import transaction
+from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.api.banks import BankIn
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
 from apps.core.money import money
@@ -101,6 +104,11 @@ class StaffDetailView(TenantAPIView):
 
 
 # ---------- commissions ----------
+def _entry(e):
+    return {"id": e.id, "cancelled": hasattr(e, "cancelled_by"), "reason": e.reason, "kind": e.kind, "amount": str(e.amount), "base": str(e.base),
+            "reference": e.reference, "method": e.method, "created_at": e.created_at}
+
+
 class CommissionsView(TenantAPIView):
     """Per staff member: this month's commission (at one branch when asked), everything not paid out yet since the
     beginning (all branches together), and recent entries."""
@@ -116,15 +124,17 @@ class CommissionsView(TenantAPIView):
         month = commissions.month_earned([s.id for s in people], [branch_for(request, asked).id] if asked else request.membership.branch_ids())
         rows = []
         for s in people:
-            entries = CommissionEntry.objects.filter(staff=s).order_by("-id")
+            entries = CommissionEntry.objects.filter(staff=s).select_related("cancelled_by").order_by("-id")
+            earned = Q(kind__in=("accrual", "reversal"))
             rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent),
                          "balance": str(commissions.balance(s)), "month": str(money(month[s.id])),
-                         "recent": [{"kind": e.kind, "amount": str(e.amount), "base": str(e.base), "reference": e.reference, "method": e.method,
-                                     "created_at": e.created_at} for e in entries[:10]]})
+                         "recent": [_entry(e) for e in entries[:10]],
+                         # apart, or a busy employee's services would push a payout to be cancelled off the list
+                         "payments": [_entry(e) for e in entries.exclude(earned)[:50]], "earned": [_entry(e) for e in entries.filter(earned)[:30]]})
         return Response(rows)
 
 
-class PayoutIn(serializers.Serializer):
+class PayoutIn(BankIn):
     amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
     reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     branch_id = serializers.IntegerField()
@@ -144,11 +154,73 @@ class CommissionPayoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         branch = branch_for(request, s.validated_data["branch_id"])
         commissions.pay_out(staff=staff, amount=s.validated_data["amount"], reference=s.validated_data["reference"],
-                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, method=s.validated_data["method"])
+                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, method=s.validated_data["method"], bank_id=s.validated_data["bank_id"])
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
-class TipPayoutIn(serializers.Serializer):
+def _not_their_own(request, staff):
+    """Nobody forgives or undoes money of their own, except the company's owner."""
+    if staff.user_id == request.user.id and request.membership.role.key != "owner":
+        raise DomainError(code="commission_own")
+
+
+class CommissionCancelIn(serializers.Serializer):
+    reason = serializers.CharField(max_length=300)
+
+
+class CommissionCancelView(TenantAPIView):
+    """Undoes a payout or a recovery recorded by mistake, in full and once. Its own permission: whoever pays commissions out
+    does not have it by default."""
+    required_permissions = {"POST": "commission.correct"}
+
+    @extend_schema(request=CommissionCancelIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk, entry_id):
+        from apps.staff.models import CommissionEntry
+        from apps.staff.services import commissions
+        from apps.tenancy.api.base import branch_for
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
+        _not_their_own(request, staff)
+        original = get_object_or_404(CommissionEntry, pk=entry_id, staff=staff, kind__in=commissions.POSTED)
+        s = CommissionCancelIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        branch_for(request, commissions.journal_of(original).branch_id)   # recorded at another branch: not theirs to undo
+        commissions.cancel(original=original, reason=s.validated_data["reason"], user=request.user)
+        return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
+
+
+class RecoveryIn(BankIn):
+    amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0)
+    method = serializers.ChoiceField(choices=["cash", "bank", "payroll", "waived"])
+    reference = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    reason = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+    branch_id = serializers.IntegerField()
+
+
+class CommissionRecoveryView(TenantAPIView):
+    """An employee settles a commission that was paid out before its sale was returned. Waiving it needs commission.correct."""
+    required_permissions = {"POST": "commission.pay"}
+
+    @extend_schema(request=RecoveryIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk):
+        from apps.staff.services import commissions
+        from apps.tenancy.api.base import branch_for
+        staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
+        s = RecoveryIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        if v["method"] == "waived":
+            if not request.membership.has_perm("commission.correct"):
+                raise PermissionDenied()
+            _not_their_own(request, staff)
+        branch = branch_for(request, v["branch_id"])
+        commissions.recover(staff=staff, amount=v["amount"], method=v["method"], reference=v["reference"], reason=v["reason"],
+                            legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user, bank_id=v["bank_id"])
+        return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
+
+
+class TipPayoutIn(BankIn):
     branch_id = serializers.IntegerField()
     amount = serializers.DecimalField(max_digits=18, decimal_places=3)
     method = serializers.ChoiceField(choices=["cash", "bank", "payroll"])
@@ -179,7 +251,7 @@ class TipPayoutView(TenantAPIView):
         s.is_valid(raise_exception=True)
         v = s.validated_data
         tips.pay_out(staff=staff, branch=branch_for(request, v["branch_id"]), amount=v["amount"], method=v["method"],
-                     reference=v["reference"], user=request.user)
+                     reference=v["reference"], user=request.user, bank_id=v["bank_id"])
         return Response({"owed": str(tips.owed(staff))}, status=status.HTTP_201_CREATED)
 
 

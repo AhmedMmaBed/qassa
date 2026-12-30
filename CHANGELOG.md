@@ -7,6 +7,16 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — public site and blog: the till's new settings and units
 - The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
 - Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
+### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
+- Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
+- Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
+- With several banks, each payment names its bank: transfers (also between banks), expenses, assets, suppliers, settlements, commissions, tips and sales tax. One bank is marked to receive customers' transfers.
+### Fixed
+- An account whose number was changed can no longer be created a second time by the starter chart.
+### Added — correcting commissions
+- A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
+- When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.
+- New permission "Cancel a commission payout or waive its recovery": owner and operations manager only, and only the owner may do it for their own commission. The books check now covers commission payouts, cancellations and recoveries.
 
 ### Fixed — title of the blog's first page
 - It ended in "undefined" in browser tabs and search results, in both languages.
@@ -226,6 +236,8 @@ Releases: bump `VERSION` on `main` (and add its section here); the Release workf
 
 ### Changed — privacy and account deletion pages
 - Both pages say KUW1 instead of Qassa, in Arabic and English, and call the apps KUW1 Booking and KUW1 POS. The line that called KUW1 a trading name of Qassa is gone. What the pages promise is unchanged.
+- The privacy page names the company that operates KUW1, and its address.
+- The privacy page and the store answers cover the till's camera: it reads barcodes on the device, and Google's reader sends Google technical data on Android.
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)

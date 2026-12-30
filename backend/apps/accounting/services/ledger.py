@@ -18,13 +18,19 @@ ZERO = Decimal("0.000")
 
 
 def install_chart(legal_entity) -> int:
-    """Create the starter salon chart and role mappings for a legal entity (idempotent)."""
+    """Create the starter salon chart and role mappings for a legal entity (idempotent). In a company that has its chart, only
+    kinds of entry without an account get one: its accounts may have been renumbered, so a missing number means nothing."""
+    from apps.accounting.services.tree import free_code, home
     by_code = {a.code: a for a in Account.objects.filter(legal_entity=legal_entity)}
+    fresh, roles = not by_code, set(AccountRoleMapping.objects.filter(legal_entity=legal_entity).values_list("role", flat=True))
     for code, ar, en, typ, parent, postable, control, role in SALON_COA:
+        if (role in roles) if role else not fresh:
+            continue
         acc = by_code.get(code)
-        if acc is None:
+        if acc is None or acc.name_en != en or acc.type != typ or not acc.is_postable:
+            code = free_code(by_code, code)
             acc = Account.objects.create(legal_entity=legal_entity, code=code, name_ar=ar, name_en=en, type=typ,
-                                         parent=by_code.get(parent), is_postable=postable, is_control=control)
+                                         parent=home(by_code, parent, typ) if parent else None, is_postable=postable, is_control=control)
             by_code[code] = acc
         if role:
             AccountRoleMapping.objects.get_or_create(legal_entity=legal_entity, role=role, defaults={"account": acc})

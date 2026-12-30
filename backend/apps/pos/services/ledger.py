@@ -3,6 +3,7 @@ These are the proposed postings pending the accountant's approval of the matrix;
 AccountRoleMapping, never hard-coded numbers. Each event posts at most once (source_type/source_id/event_type)."""
 from decimal import Decimal
 
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry
 from apps.core.money import money
 from apps.core.dates import accounting_date, business_date
@@ -105,12 +106,13 @@ def post_payment(p, inv, user, on=None):
     label = p.custom_method.name_ar if p.method == "custom" else p.method
     desc = f"{inv.number} {label}{(' ' + p.reference) if p.reference else ''}"
     day = on or accounting_date()
+    role = banks.for_transfers(inv.legal_entity_id) if p.method == "transfer" else METHOD_ROLE[p.method]
     if p.direction == "in":
-        lines = [Line(METHOD_ROLE[p.method], debit=p.amount, branch_id=p.branch_id, description=desc),
+        lines = [Line(role, debit=p.amount, branch_id=p.branch_id, description=desc),
                  Line("AR_CUSTOMERS", credit=p.amount, branch_id=p.branch_id, description=desc)]
     else:
         lines = [Line("AR_CUSTOMERS", debit=p.amount, branch_id=p.branch_id, description=desc),
-                 *refund_lines(inv.legal_entity_id, METHOD_ROLE[p.method], p.amount, day, p.branch_id, desc)]
+                 *refund_lines(inv.legal_entity_id, role, p.amount, day, p.branch_id, desc)]
     return post_entry(legal_entity_id=inv.legal_entity_id, entry_date=day, user=user, kind="auto",
                       branch_id=p.branch_id, source_type="pos.payment", source_id=str(p.id),
                       event_type="payment.received" if p.direction == "in" else "refund.paid", memo=desc, lines=lines)

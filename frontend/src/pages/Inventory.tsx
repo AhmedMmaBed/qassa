@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { api, type Product, type Receipt, type Supplier } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
@@ -37,11 +38,11 @@ export default function Inventory() {
   const [pForm, setPForm] = useState<PForm | null>(null)
   const [adj, setAdj] = useState<{ product: Product; qty: string; reason: string; cause: string } | null>(null)
   type PLine = { name: string; kind: 'retail' | 'supply'; qty: string; unit_cost: string; batches?: BatchRow[]; serials?: string[] }
-  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; notes: string; tax?: string; warehouse?: string; lines: PLine[] } | null>(null)
+  const [grn, setGrn] = useState<{ supplier: string; supplier_ref: string; pay: 'later' | 'cash' | 'transfer'; reference: string; bank_id?: number | null; notes: string; tax?: string; warehouse?: string; lines: PLine[] } | null>(null)
   const [grnKey, setGrnKey] = useState(() => crypto.randomUUID())
   const [bill, setBill] = useState<{ receipt: Receipt; supplier_ref: string; amount: string; tax?: string; due_date: string; accept_difference: boolean; note: string } | null>(null)
   const billGap = bill ? (Number(bill.amount) - (Number(bill.tax) || 0) - Number(bill.receipt.total)).toFixed(3).replace('-0.000', '0.000') : '0.000'
-  const [pay, setPay] = useState<{ receipt: Receipt; amount: string; method: 'cash' | 'transfer'; reference: string } | null>(null)
+  const [pay, setPay] = useState<{ receipt: Receipt; amount: string; method: 'cash' | 'transfer'; reference: string; bank_id?: number | null } | null>(null)
   const [sup, setSup] = useState<{ id?: number; name: string; phone: string; code: string } | null>(null)
   const done = () => { toast(t('common.saved')); setPForm(null); setAdj(null); setGrn(null); setBill(null); setPay(null); setSup(null); setGrnKey(crypto.randomUUID()) }
   const pSave = useSave<Product>([['products']], done)
@@ -155,7 +156,7 @@ export default function Inventory() {
       <Dialog open={!!grn} wide title={t('inv2.newPurchase')} onClose={() => setGrn(null)} busy={gSave.busy} submitLabel={t('inv2.savePurchase')}
         onSubmit={() => { const g = grn!; const sup = suppliers.data?.find((x) => x.name.trim() === g.supplier.trim())
           gSave.save({ path: '/inventory/purchases', idempotencyKey: grnKey, body: { branch_id: branch.id, supplier_id: sup?.id ?? null, supplier_name: g.supplier,
-            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, notes: g.notes, tax: g.tax || '0', warehouse_id: Number(g.warehouse) || null,
+            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, bank_id: g.bank_id, notes: g.notes, tax: g.tax || '0', warehouse_id: Number(g.warehouse) || null,
             lines: g.lines.filter((l) => l.name.trim() && Number(l.qty) > 0).map((l) => { const p = products.data?.find((x) => x.name_ar === l.name.trim() || x.name_en === l.name.trim())
               return { ...(p ? { product_id: p.id } : { new_product: { name_ar: l.name.trim(), kind: l.kind } }), qty: l.qty, unit_cost: l.unit_cost || '0', ...(p?.track_batch ? { batches: batchBody(p, l.batches ?? [], l.qty) } : {}), ...(p?.track_serial ? { serials: l.serials ?? [] } : {}) } }) } }) }}>
         {grn && (() => { const known = (n: string) => products.data?.some((x) => x.name_ar === n.trim() || x.name_en === n.trim())
@@ -190,6 +191,7 @@ export default function Inventory() {
             <button type="button" key={m} className={grn.pay === m ? 'on' : ''} onClick={() => setGrn({ ...grn, pay: m })}>{t(`inv2.pay_${m}`)}</button>)}</div>
             <span className="cap muted">{t(`inv2.pay_${grn.pay}_help`)}</span></div>
           {grn.pay === 'transfer' && <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={grn.reference} onChange={(e) => setGrn({ ...grn, reference: e.target.value })} required /></label>}
+          {grn.pay === 'transfer' && <BankPick entity={branch?.legal_entity} value={grn.bank_id} onChange={(bank_id) => setGrn({ ...grn, bank_id })} />}
           <label className="field">{t('cust.notes')}<input className="input" value={grn.notes} onChange={(e) => setGrn({ ...grn, notes: e.target.value })} /></label>
           <ErrorText error={gSave.error} />
         </> })()}
@@ -217,7 +219,7 @@ export default function Inventory() {
       </Dialog>
 
       <Dialog open={!!pay} title={t('inv2.pay')} onClose={() => setPay(null)} busy={gSave.busy}
-        onSubmit={() => gSave.save({ path: `/inventory/bills/${pay!.receipt.bill!.id}/payments`, idempotencyKey: grnKey, body: { amount: pay!.amount, method: pay!.method, reference: pay!.reference } })}>
+        onSubmit={() => gSave.save({ path: `/inventory/bills/${pay!.receipt.bill!.id}/payments`, idempotencyKey: grnKey, body: { amount: pay!.amount, method: pay!.method, reference: pay!.reference, bank_id: pay!.bank_id } })}>
         {pay && <>
           <div className="seg">{(['cash', 'transfer'] as const).map((m) => <button type="button" key={m} className={pay.method === m ? 'on' : ''} onClick={() => setPay({ ...pay, method: m })}>{t(`inv2.pay_${m}`)}</button>)}</div>
           <div className="small muted">{t(`inv2.pay_${pay.method}_help`)}</div>
@@ -225,6 +227,7 @@ export default function Inventory() {
             <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required /></label>
             {pay.method === 'transfer' && <label className="field">{t('pos.transferRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
           </div>
+          {pay.method === 'transfer' && <BankPick entity={branch?.legal_entity} value={pay.bank_id} onChange={(bank_id) => setPay({ ...pay, bank_id })} />}
           <ErrorText error={gSave.error} />
         </>}
       </Dialog>

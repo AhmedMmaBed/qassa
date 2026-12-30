@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.api.banks import BankIn
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -268,7 +269,7 @@ class OrderArrivedIn(serializers.Serializer):
     serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)
 
 
-class OrderReceiveIn(serializers.Serializer):
+class OrderReceiveIn(BankIn):
     warehouse_id = serializers.IntegerField(required=False, allow_null=True)
     lines = OrderArrivedIn(many=True)
     notes = _text(max_length=300)
@@ -395,7 +396,7 @@ class OrderReceiveView(TenantAPIView):
     def post(self, request, pk):
         o, v = _one(request, _orders(), pk), _valid(OrderReceiveIn, request)
         grn = procurement.receive(o, user=request.user, warehouse=warehouse_for(request, o.branch, v.get("warehouse_id")), notes=v["notes"], supplier_ref=v["supplier_ref"],
-                                  pay=v["pay"], reference=v["reference"], tax=v["tax"], lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]])
+                                  pay=v["pay"], bank_id=v["bank_id"], reference=v["reference"], tax=v["tax"], lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]])
         return Response({**order_out(_orders().get(id=pk)), "receipt": {"id": grn.id, "number": grn.number, "total": str(grn.total)}}, status=status.HTTP_201_CREATED)
 
 
@@ -490,7 +491,7 @@ class ReturnApplyView(TenantAPIView):
         return Response(return_out(_returns().get(id=pk)))
 
 
-class SupplierRefundIn(serializers.Serializer):
+class SupplierRefundIn(BankIn):
     amount = serializers.DecimalField(**MONEY)
     method = serializers.ChoiceField(choices=["transfer", "cash"], default="transfer")
     reference = _text(max_length=60)

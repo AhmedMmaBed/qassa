@@ -634,7 +634,10 @@
     "account_has_balance": "The account has a balance, so it cannot be stopped",
     "account_has_role": "The system posts to this account. Change the posting rule first",
     "account_parent_type": "The account type does not match its group",
-    "account_parent_used": "This account has entries, so it cannot be a group",
+    "account_parent_control": "This account is the total of customers, suppliers or stock, so no account can be added under it",
+    "account_parent_stopped": "The account above is stopped. Start it first",
+    "account_parent_loop": "An account cannot be under itself or under one of its own accounts",
+    "account_has_subs": "There are active accounts under this one. Stop or move them first",
     "role_account_unfit": "This account does not fit this kind of entry",
     "template_unknown": "Template not found",
     "settlement_exists": "A settlement with this reference is already recorded for this method",
@@ -741,7 +744,15 @@
     "bad_debt_more_than_owed": "More than is owed on the invoice ({{balance}})",
     "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
     "bad_debt_cancelled": "This write-off was already cancelled",
-    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods"
+    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods",
+    "bank_unknown": "This bank does not exist or is stopped. Choose another one",
+    "commission_already_cancelled": "This entry was already cancelled",
+    "commission_already_recovered": "A settlement was recorded after this payout. Cancel the settlement first, then the payout",
+    "commission_nothing_owed": "The employee owes nothing to settle",
+    "commission_not_cancellable": "Only a commission payout or settlement can be cancelled",
+    "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
+    "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
+    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1438,7 +1449,46 @@
     "k": {
       "accrual": "Accrual",
       "reversal": "Reversal",
-      "payout": "Payout"
+      "payout": "Payout",
+      "cancel": "Cancelled",
+      "recovery": "Settled"
+    },
+    "cancel": "Cancel payout",
+    "cancelled": "Cancelled",
+    "reason": "Reason",
+    "cancelWhat": "The payout of {{v}} will be cancelled in full and returns to the employee's balance. The original payout stays on record.",
+    "c": {
+      "cash": "The money goes into the drawer open now at the branch that paid. Make sure the cash really came back.",
+      "bank": "The amount returns to the bank account in the books. Make sure the transfer did not leave, or came back.",
+      "payroll": "The amount is taken off salaries payable. If that salary was already paid, it shows as owed by the employee in the salaries account and needs settling."
+    },
+    "recover": "Settle what they owe",
+    "recoverHelp": "A sale was returned after its commission was paid, so the employee owes {{v}}. If you record nothing, the next commission covers it by itself.",
+    "how": "How was it settled?",
+    "r": {
+      "cash": "Repaid in cash",
+      "bank": "Repaid by bank transfer",
+      "payroll": "Settled with the salary",
+      "waived": "Waived by the company"
+    },
+    "rh": {
+      "cash": "The money goes into the drawer open now.",
+      "bank": "A transfer reference is required.",
+      "payroll": "This is a bookkeeping record only. It does not mean a salary deduction is allowed: check the contract and a lawyer first.",
+      "waived": "The company bears it as an expense. Write the reason."
+    },
+    "cancelYes": "Yes, cancel the payout",
+    "branch": "Branch",
+    "payments": "Payouts and settlements",
+    "earned": "Commissions earned",
+    "cancelRec": "Cancel settlement",
+    "cancelRecYes": "Yes, cancel the settlement",
+    "cancelRecWhat": "The settlement of {{v}} will be cancelled in full and the employee owes it again. The original stays on record.",
+    "cr": {
+      "cash": "The money leaves the drawer open now at the branch that took it.",
+      "bank": "The amount is taken off the bank account in the books.",
+      "payroll": "The amount returns to salaries payable.",
+      "waived": "The expense the company bore is undone."
     }
   },
   "usr": {
@@ -2497,7 +2547,8 @@
     "inventory_count_approve": "Approve counts and correct stock",
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
-    "customers_writeoff": "Write off customers' debts"
+    "customers_writeoff": "Write off customers' debts",
+    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -3986,6 +4037,26 @@
     "writtenOff": "Written off for this customer:"
   },
   "acr": {
+    "followTitle": "Accounts under it whose number can change with it: {{n}}",
+    "oldCode": "Number now",
+    "newCode": "New number",
+    "same": "No change",
+    "clash": "Number used or too long",
+    "followYes": "Approve: change their numbers too",
+    "followNo": "No, change only number {{a}}",
+    "find": "Search by number or name",
+    "openAll": "Open all",
+    "closeAll": "Close all",
+    "addTop": "New top-level account",
+    "addUnder": "Add under",
+    "newUnder": "New account under {{a}}",
+    "top": "Top level (not under another account)",
+    "typeHelp": "The type decides the statement: assets, liabilities and equity are on the balance sheet, revenue and expenses on the income statement.",
+    "codeHelp": "A new number does not change earlier entries; they are shown with the new number.",
+    "heading": "Heading only",
+    "headingHelp": "Nothing is entered on it; its balance is the total of what is under it",
+    "onItself": "Entered on it directly: {{a}}",
+    "stillAbove": "The system keeps posting to “{{a}}” itself, not to the accounts under it. To change that:",
     "title": "Retail accounting",
     "sub": "Account movements, cash flow and books review",
     "tab": {
@@ -4060,7 +4131,10 @@
       "commission_accrual": "Commissions",
       "tax_payment": "Tax payments",
       "tax_filing": "Tax returns",
-      "method_settlement": "Method settlements"
+      "method_settlement": "Method settlements",
+      "commission_payout": "Commission payouts",
+      "commission_cancel": "Cancelled payouts and settlements",
+      "commission_recovery": "Commission recoveries"
     },
     "c": {
       "unbalanced_entries": "Unbalanced entries",
@@ -4126,7 +4200,8 @@
     "nameEn": "English name",
     "activeHelp": "An account can be stopped when it is empty and has no posting rule",
     "postTo": "Post to",
-    "newOnly": "Applies to new entries only."
+    "newOnly": "Applies to new entries only.",
+    "moveHelp": "Entries stay as they are, but this account may appear under another line of the reports, for earlier periods too. Reports saved at closing stay as they were."
   },
   "tax": {
     "title": "Sales tax",
@@ -4525,7 +4600,7 @@
   },
   "trs": {
     "sub": "What each drawer and safe holds, and cash moved between them and the bank",
-    "move": "Move cash",
+    "move": "Move money",
     "from": "From",
     "to": "To",
     "mainSafe": "Main safe",
@@ -4555,7 +4630,8 @@
     "opening": "Shift opening",
     "log": "Moves",
     "help": "Moving cash is neither a sale nor an expense. What leaves the drawer lowers what is expected in it, so the cashier is not short.",
-    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled."
+    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled.",
+    "oneBank": "{{a}} (by the books)"
   },
   "mod": {
     "open": "Open pages",
@@ -4686,5 +4762,14 @@
     "stops": "If your subscription stops, scheduled posts are cancelled and do not come back by themselves when you renew.",
     "connected": "Account connected",
     "notConnected": "The account was not connected. Try again."
+  },
+  "bank": {
+    "which": "Bank",
+    "choose": "Choose the bank",
+    "main": "general account",
+    "takes": "Customer transfers",
+    "takesHere": "Customer transfers arrive in this bank",
+    "takesHelp": "What customers pay by transfer is entered here, and what is paid back to them by transfer leaves from here. One bank only, for new payments.",
+    "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   }
 }
