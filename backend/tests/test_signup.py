@@ -398,6 +398,38 @@ def test_a_company_in_review_is_not_shown_to_the_public(site):
     assert APIClient().get(url).status_code == 200
 
 
+def test_pictures_are_only_for_its_own_people_until_approval(site, company_a, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    from apps.catalog.models import Service, ServiceCategory
+    from apps.catalog.services import images
+    from apps.inventory.models import Product
+    from apps.inventory.services import products
+    settings.MEDIA_ROOT = str(tmp_path)
+    b = io.BytesIO()
+    Image.new("RGB", (40, 40), "red").save(b, "JPEG")
+    t = opened()
+    me = owner(t)
+    with tenant_context(t.id):
+        s = Service.objects.create(category=ServiceCategory.objects.create(name_ar="ص"), name_ar="خ", duration_minutes=30)
+        p = Product.objects.create(sku="P1", name_ar="م", sale_price=1)
+        images.store(s, SimpleUploadedFile("a.jpg", b.getvalue(), content_type="image/jpeg"))
+        products.store_image(p, SimpleUploadedFile("a.jpg", b.getvalue(), content_type="image/jpeg"))
+    other = client_for(User.objects.get(email="owner@mykids.test"), company_a[0])
+    for url in (f"/api/v1/public/services/{s.pk}/image", f"/api/v1/public/product-images/{p.image_key}"):
+        r = client_for(me, t).get(url)
+        assert r.status_code == 200 and r["Cache-Control"] == "private, no-store", url
+        assert APIClient().get(url).status_code == other.get(url).status_code == 404, url
+        Membership.objects.filter(tenant=t).update(is_active=False)
+        assert client_for(me, t).get(url).status_code == 404
+        Membership.objects.filter(tenant=t).update(is_active=True)
+        Tenant.objects.filter(id=t.id).update(in_review=False)
+        r = APIClient().get(url)
+        assert r.status_code == 200 and "public" in r["Cache-Control"], url
+        Tenant.objects.filter(id=t.id).update(in_review=True)
+
+
 def test_little_room_for_files_before_approval(site, monkeypatch):
     from apps.imports.services import jobs
     from apps.inventory.models import Product

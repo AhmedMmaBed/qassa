@@ -5,10 +5,10 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.errors import DomainError
+from apps.core.throttling import AtomicScopedRateThrottle
 from apps.core.visitor import VisitorRateThrottle, visitor_ip
 from apps.platform.models import PlatformSettings
 from apps.platform.services import signup
@@ -132,7 +132,7 @@ class SignUpApproveView(APIView):
 class SignUpGoLiveView(APIView):
     """Our team, with the password of whoever does it: ends the training of a company opened on the site. There is no way back."""
     permission_classes = [IsPlatformStaff]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [AtomicScopedRateThrottle]
     throttle_scope = "mfa"      # a password is checked here
 
     @extend_schema(request=inline_serializer("SignUpGoLiveIn", {"password": serializers.CharField()}),

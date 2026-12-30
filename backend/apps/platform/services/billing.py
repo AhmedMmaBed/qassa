@@ -6,6 +6,7 @@ import calendar
 import datetime
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -14,7 +15,7 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.core.services.infra import enqueue, outbox_handler
-from apps.platform.models import PlatformInvoice, Subscription
+from apps.platform.models import PlatformInvoice, PlatformSettings, Subscription
 from apps.tenancy.models import Tenant
 
 GRACE_DAYS = 7
@@ -254,7 +255,6 @@ def remind_trials(today: datetime.date | None = None) -> int:
 @outbox_handler("platform.trial_reminder")
 def send_trial_reminder(ev):
     from apps.notifications import whatsapp
-    from apps.platform.services.leads import _sales_number
     from apps.platform.services.signup import owner_of
     sub = Subscription.objects.select_related("tenant").filter(tenant_id=ev.payload["tenant"]).first()
     if sub is None or not sub.trial_closes or sub.tenant.status != Tenant.Status.TRIAL or sub.current_period_end.isoformat() != ev.payload["end"]:
@@ -263,10 +263,11 @@ def send_trial_reminder(ev):
     if owner is None or not whatsapp.platform_available():
         return
     end = f"{sub.current_period_end:%d/%m/%Y}"
+    sales = "".join(c for c in (PlatformSettings.get().sales_whatsapp or settings.QASSA["SALES_WHATSAPP"]) if c.isdigit())
     whatsapp.send_platform_text(owner.phone, (
-        f"KUW1: تجربتك المجانية تنتهي يوم {end}. بعدها تبقى بياناتك ظاهرة لك، من دون إضافة جديدة عليها حتى تشترك.\nللاشتراك راسلنا: https://wa.me/{_sales_number()}"
+        f"KUW1: تجربتك المجانية تنتهي يوم {end}. بعدها تبقى بياناتك ظاهرة لك، من دون إضافة جديدة عليها حتى تشترك.\nللاشتراك راسلنا: https://wa.me/{sales}"
         if owner.preferred_language == "ar" else
-        f"KUW1: your free trial ends on {end}. After that you can still see your data, but nothing new can be added until you subscribe.\nTo subscribe, message us: https://wa.me/{_sales_number()}"),
+        f"KUW1: your free trial ends on {end}. After that you can still see your data, but nothing new can be added until you subscribe.\nTo subscribe, message us: https://wa.me/{sales}"),
         kind="trial")
 
 

@@ -9214,6 +9214,7 @@ paths:
       tags:
       - v1
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -9281,6 +9282,7 @@ paths:
       tags:
       - v1
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
