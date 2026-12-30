@@ -9,7 +9,9 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, Stat, useToast } from '../components/ui'
 import { useFeatures } from '../features'
-import { formatKWD } from '../money'
+import { formatKWD, fromFils, safeFils } from '../money'
+import { Rounding } from '../till/Rounding'
+import { cashExtra } from '../till/rounding'
 import { useSalonSettings } from '../pages/Settings'
 import { usePayMethods } from '../payMethods'
 import { CustomerBox } from '../till/dialogs'
@@ -44,8 +46,9 @@ function AccountTab({ c }: { c: Customer }) {
   const { branch } = useBranch()
   const toast = useToast()
   const q = useQuery({ queryKey: ['account', c.id], queryFn: () => api<Account>(`/customers/${c.id}/account`) })
+  const set = useSalonSettings().data
   const own = (usePayMethods().data ?? []).filter((m) => m.is_active)
-  const knetRef = useSalonSettings().data?.knet_reference !== false
+  const knetRef = set?.knet_reference !== false
   const [pay, setPay] = useState<{ method: string; amount: string; reference: string; key: string } | null>(null)
   const [terms, setTerms] = useState<{ credit_limit: string; payment_days: string } | null>(null)
   const [statement, setStatement] = useState(false)
@@ -54,6 +57,7 @@ function AccountTab({ c }: { c: Customer }) {
   const a = q.data
   if (!a) return <><ErrorText error={q.error} />{q.isPending && <p className="muted">{t('common.loading')}</p>}</>
   const needsRef = pay && (pay.method === 'transfer' || (pay.method === 'knet' && knetRef) || own.some((m) => pay.method === `custom:${m.id}` && m.needs_reference))
+  const extra = pay ? cashExtra([pay], safeFils(a.owed), set?.cash_rounding) : 0n
   return <>
     <div className="grid stats"><Stat label={t('crm.owes')} value={formatKWD(a.owed, lang)} sub={t('crm.openInvoices', { n: a.invoices.length })} />
       <Stat label={t('crm.limit')} value={a.limit === null ? t('crm.noLimit') : formatKWD(a.limit, lang)} sub={a.left === null ? t('crm.dueIn', { n: a.days }) : `${t('crm.left')} ${formatKWD(a.left, lang)} · ${t('crm.dueIn', { n: a.days })}`} /></div>
@@ -64,11 +68,12 @@ function AccountTab({ c }: { c: Customer }) {
     {Number(a.owed) > 0 && <><Aging aging={a.aging} />
       <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('crm.date')}</th><th>{t('crm.dueOn')}</th><th className="n">{t('pos.total')}</th><th className="n">{t('crm.rest')}</th></tr></thead><tbody>
         {a.invoices.map((i) => <tr key={i.id}><td><bdi>{i.number}</bdi></td><td className="num">{i.date}</td><td className="num">{i.due_on} {i.due_on < today() && <span className="pill bad">{t('crm.late')}</span>}</td><td className="n money">{formatKWD(i.total, lang)}</td><td className="n money"><b>{formatKWD(i.due, lang)}</b></td></tr>)}</tbody></table></div></>}
-    {pay && <Dialog open title={t('crm.pay')} onClose={() => setPay(null)} busy={paySave.busy} onSubmit={() => paySave.save({ path: `/customers/${c.id}/payments`, idempotencyKey: pay.key, body: { branch_id: branch!.id, amount: pay.amount, reference: pay.reference,
+    {pay && <Dialog open title={t('crm.pay')} onClose={() => setPay(null)} busy={paySave.busy} onSubmit={() => paySave.save({ path: `/customers/${c.id}/payments`, idempotencyKey: pay.key, body: { branch_id: branch!.id, amount: fromFils(safeFils(pay.amount) + extra), reference: pay.reference, ...(extra ? { rounding: fromFils(extra) } : {}),
       ...(pay.method.startsWith('custom:') ? { method: 'custom', method_id: Number(pay.method.slice(7)) } : { method: pay.method }) } })}>
       <div className="two"><label className="field">{t('inv.method')}<select className="input" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value, key: crypto.randomUUID() })}>{['cash', 'knet', 'transfer'].map((m) => <option key={m} value={m}>{t(`pos.m.${m}`)}</option>)}{own.map((m) => <option key={m.id} value={`custom:${m.id}`}>{nameOf(m, lang)}</option>)}</select></label>
         <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" required autoFocus value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value, key: crypto.randomUUID() })} /></label></div>
       {needsRef && <label className="field">{t('pos.txRef')}<input className="input" dir="ltr" required value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value, key: crypto.randomUUID() })} /></label>}
+      <Rounding extra={extra} cash={safeFils(pay.amount) + extra} />
       <div className="small muted">{t('crm.payHelp')}</div><ErrorText error={paySave.error} /></Dialog>}
     {terms && <Dialog open title={t('crm.terms')} onClose={() => setTerms(null)} busy={termSave.busy} onSubmit={() => termSave.save({ path: `/customers/${c.id}/account`, method: 'PATCH', body: { credit_limit: terms.credit_limit || null, payment_days: terms.payment_days === '' ? null : Number(terms.payment_days) } })}>
       <div className="two"><label className="field">{t('crm.limit')}<input className="input" dir="ltr" inputMode="decimal" autoFocus value={terms.credit_limit} onChange={(e) => setTerms({ ...terms, credit_limit: e.target.value })} /></label>

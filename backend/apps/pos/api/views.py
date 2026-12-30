@@ -175,6 +175,8 @@ class SalePaymentIn(serializers.Serializer):
     method_id = serializers.IntegerField(required=False, allow_null=True)   # custom: the salon's own method
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
+    # cash that finishes the invoice, where the company rounds cash: how much of `amount` is rounding (1.005 for 1.003 = 0.002)
+    rounding = serializers.DecimalField(**AMOUNT, min_value=Decimal("-0.002"), max_value=Decimal("0.002"), required=False, default="0")
 
 
 class CheckoutIn(serializers.Serializer):
@@ -260,6 +262,7 @@ class PaymentOut(serializers.Serializer):
     direction = serializers.CharField()
     method = serializers.CharField()
     amount = serializers.DecimalField(**AMOUNT)
+    rounding = serializers.DecimalField(**AMOUNT)
     reference = serializers.CharField()
     received_at = serializers.DateTimeField()
     credit_note_id = serializers.IntegerField(allow_null=True)

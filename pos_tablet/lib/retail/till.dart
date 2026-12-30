@@ -12,6 +12,7 @@ import '../state.dart';
 import 'cart.dart';
 import 'gift.dart';
 import 'money.dart';
+import 'rounding.dart';
 import 'shop.dart';
 
 /// What a manager may allow at this till, when the cashier may not.
@@ -404,7 +405,14 @@ class Till extends ChangeNotifier {
   BigInt get giveBack => worth > total ? worth - total : zero;
   List<BigInt> get shares => settle(pays, due);
   BigInt get cashDue => [for (final (i, p) in pays.indexed) if (p.method == 'cash') shares[i]].fold(zero, (x, y) => x + y);
-  BigInt get change => tendered.isEmpty ? zero : safe(tendered) - cashDue;
+  /// What rounding adds to the cash, and the cash to take.
+  BigInt get extra => cashExtra(paymentsBody(pays, due), due, rounds(a));
+  BigInt get cashIn => cashDue + extra;
+
+  /// What is left of a return goes back in cash as the server will round it; the new goods took their part of it first.
+  BigInt get backCash => exchange == null || leftover != 'cash' ? giveBack
+      : cashBack([...asList(exchange!.invoice['payments']), if (total > zero) {'method': 'store', 'direction': 'out', 'amount': fromFils(total)}], giveBack, exchange!.invoice['tip'], rounds(a));
+  BigInt get change => tendered.isEmpty ? zero : safe(tendered) - cashIn;
   int get age => (quote?['age_check'] ?? 0) as int;
   J? get _settings => a.salonSettings;
 
@@ -507,7 +515,7 @@ class Till extends ChangeNotifier {
   // ---------- selling ----------
   String get _token => approval != null && approval!.total == '${quote?['total']}' ? approval!.token : '';
 
-  J saleBody() => {...cart, 'expected_total': quote!['total'], 'note': note.trim(), 'approval': _token, 'payments': paymentsBody(pays, due), 'age_checked': age > 0 && ageOk >= age};
+  J saleBody() => {...cart, 'expected_total': quote!['total'], 'note': note.trim(), 'approval': _token, 'payments': roundCash(paymentsBody(pays, due), due, rounds(a)), 'age_checked': age > 0 && ageOk >= age};
 
   /// Sells the cart. Returns the invoice, or throws the server's refusal. When no answer comes, [unfinished] is set and the
   /// refusal is `no_answer`: the same request is sent again, never a new one.
@@ -604,7 +612,7 @@ class Till extends ChangeNotifier {
         attempt: '${u['key']}');
   }
 
-  Future<J> _saleHere() => _store(lines.toList(), bill!, paymentsBody(pays, due), customer, coupon);
+  Future<J> _saleHere() => _store(lines.toList(), bill!, roundCash(paymentsBody(pays, due), due, rounds(a)), customer, coupon);
 
   Future<J> _store(List<CartLine> cart, Bill b, List<J> payments, J? who, String code, {String? attempt}) async {
     busy = true;

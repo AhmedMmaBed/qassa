@@ -13,6 +13,7 @@ import '../receipts.dart';
 import '../state.dart';
 import '../whatsapp.dart';
 import '../numpad.dart';
+import '../retail/rounding.dart';
 
 class Line {
   Line({required this.kind, required this.item, this.staffId, this.openPrice = false});
@@ -125,6 +126,9 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
+  /// What rounding adds to the cash (or takes from it).
+  int get extra => cashExtra(payments(), BigInt.from(total), rounds(a)).toInt();
+
   bool get cashOverLimit => a.overCashLimit(quote?['total']) && payments().any((p) => p['method'] == 'cash');
   bool get knetRef => a.salonSettings?['knet_reference'] != false;
   bool get customNeedsRef => mode.startsWith('custom:') && a.activePayMethods.any((m) => 'custom:${m['id']}' == mode && m['needs_reference'] == true);
@@ -226,7 +230,7 @@ class _PosScreenState extends State<PosScreen> {
         'expected_total': quote?['total'],
         'tip': tipF > 0 ? kd(tipF) : '0',
         'tip_staff_id': tipF > 0 ? (tipStaff ?? invStaff) : null,
-        'payments': payments(),
+        'payments': roundCash(payments(), BigInt.from(total), rounds(a)),
       };
       J inv;
       try {
@@ -235,7 +239,7 @@ class _PosScreenState extends State<PosScreen> {
         if (e.status != 0) rethrow;
         inv = await _saveOffline(body);
       }
-      final changeDue = mode == 'cash' && fils(tendered.text) > total ? fils(tendered.text) - total : 0;
+      final changeDue = mode == 'cash' && fils(tendered.text) > total + extra ? fils(tendered.text) - total - extra : 0;
       final wa = customer == null ? fullNumber(a.countryCode, waPhone.text) : '';
       reset();
       a.refreshBranch();
@@ -433,7 +437,7 @@ class _PosScreenState extends State<PosScreen> {
                   key: ValueKey('one-$m'),
                   style: FilledButton.styleFrom(backgroundColor: Brand.blue, foregroundColor: Colors.white, minimumSize: const Size(0, 58), padding: const EdgeInsets.symmetric(horizontal: 10)),
                   onPressed: mayPress(m) ? () => payWhole(m) : null,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(tr(m == 'cash' ? 'oneCash' : 'm_knet'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))])),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(m == 'cash' ? oneCashText(BigInt.from(total), rounds(a)) : tr('m_knet'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))])),
                 )),
               ],
             ])),
@@ -531,7 +535,7 @@ class _PosScreenState extends State<PosScreen> {
 
   Widget _payment() {
     const modes = ['cash', 'knet'];
-    final changeDue = fils(tendered.text) - total;
+    final changeDue = fils(tendered.text) - total - extra;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(tr('payBy'), style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
@@ -541,6 +545,7 @@ class _PosScreenState extends State<PosScreen> {
             selected: mode == 'custom:${m['id']}', onSelected: (_) => setState(() => mode = 'custom:${m['id']}')),
       ]),
       const SizedBox(height: 8),
+      if (roundingText(BigInt.from(extra), BigInt.from((mode == 'split' ? fils(cashPart.text) : total) + extra)) case final r?) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(r, style: const TextStyle(fontWeight: FontWeight.w700))),
       if (mode == 'cash') ...[
         NumField(controller: tendered, textDirection: TextDirection.ltr, keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('tendered'))),

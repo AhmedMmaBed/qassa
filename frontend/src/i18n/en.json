@@ -753,7 +753,9 @@
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
     "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
-    "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch"
+    "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
+    "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
+    "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -2217,7 +2219,8 @@
       "first_payment_differs": "The payment on the receipt differs from the sale recorded before the connection dropped: check the drawer",
       "first_customer_differs": "The customer on the receipt differs from the sale recorded before the connection dropped",
       "first_total_differs": "The sale had gone through before the connection dropped and was recorded once, but its total ({{v}}) differs from the provisional receipt",
-      "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got"
+      "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got",
+      "cash_rounding_off": "Cash rounding was off when this receipt arrived: it is recorded as the customer paid it, check the amount"
     },
     "howItWorks": "How it works: each offline receipt gets the device's next number and a signature, and stays in the browser until the server has it. If a coupon, points or a package session were used meanwhile on another device, the receipt is posted at the amount paid and comes here for review.",
     "askManager": "Offline selling isn't on for this device. A manager turns it on by signing in here once.",
@@ -2393,7 +2396,9 @@
       "acct": "Accounting: the amounts go to “Other payment methods clearing” until the provider pays the bank."
     },
     "moveLimit": "Cash moved without approval, up to (KWD)",
-    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does."
+    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does.",
+    "rounding": "Round cash to the nearest 5 fils",
+    "roundingHelp": "In every branch, and for cash only: 1.003 becomes 1.005 and 1.002 becomes 1.000. The invoice does not change; the difference is on the receipt and the shift report, in an account of its own. Turn it on only after your licensed accountant has approved it and every tablet is updated."
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",
@@ -3383,7 +3388,10 @@
     "lineTotal": "Total",
     "pickPieces": "Choose the piece",
     "useThem": "Done",
-    "piecesFirst": "Choose the serial numbers before taking payment"
+    "piecesFirst": "Choose the serial numbers before taking payment",
+    "rounding": "Cash rounding",
+    "cashIn": "Cash to take",
+    "cashOut": "Cash to give back"
   },
   "stk": {
     "title": "Stock control",

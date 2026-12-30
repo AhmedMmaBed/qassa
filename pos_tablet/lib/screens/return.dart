@@ -8,6 +8,8 @@ import '../printer.dart';
 import '../receipts.dart';
 import '../state.dart';
 import '../numpad.dart';
+import '../retail/money.dart' show safe;
+import '../retail/rounding.dart';
 
 /// Returns the updated invoice when a return was made, else null.
 Future<J?> showReturn(BuildContext context, AppState a, J inv) =>
@@ -34,6 +36,8 @@ class _ReturnScreenState extends State<ReturnScreen> {
   final key = newKey();
   String? error;
 
+  /// The cash that leaves the drawer.
+  BigInt get handed => cashBack(asList(widget.inv['payments']), safe(refundAmt.text), widget.inv['tip'], rounds(a));
   int left(J l) => fils('${l['line_total']}') - fils('${l['returned'] ?? '0'}');
   int get total => lines.fold(0, (s, l) => s + fils(amt[l['id']]!.text));
   String name(J l) => a.lang == 'en' && '${l['name_en'] ?? ''}'.isNotEmpty ? '${l['name_en']}' : '${l['name_ar']}';
@@ -136,12 +140,13 @@ class _ReturnScreenState extends State<ReturnScreen> {
         if (how != 'none') ...[
           const SizedBox(height: 12),
           Row(children: [
-            SizedBox(width: 200, child: NumField(controller: refundAmt, onChanged: (_) => refundTouched = true,
+            SizedBox(width: 200, child: NumField(controller: refundAmt, onChanged: (_) => setState(() => refundTouched = true),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
                 decoration: InputDecoration(border: const OutlineInputBorder(), labelText: tr('refundAmt')))),
             const SizedBox(width: 12),
             Expanded(child: Text(tr('refundCashOnly'), style: const TextStyle(fontSize: 13, color: Colors.black54))),
           ]),
+          if (roundingText(handed - safe(refundAmt.text), handed, back: true) case final r?) Padding(padding: const EdgeInsets.only(top: 8), child: Text(r, style: const TextStyle(fontWeight: FontWeight.w700))),
         ],
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),
         const SizedBox(height: 20),

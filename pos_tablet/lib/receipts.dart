@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'l10n.dart';
 import 'printer.dart';
 import 'state.dart';
+import 'retail/money.dart' show fromFils;
+import 'retail/rounding.dart';
 
 String kwd(dynamic v) => '${NumberFormat('#,##0.000').format(double.tryParse('$v') ?? 0)} ${isAr ? 'د.ك' : 'KWD'}';
 
@@ -60,6 +62,7 @@ List<PRow> invoiceRows(AppState s, J inv) {
     final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
     rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${methodOf(s, p)}$ref', right: kwd(p['amount'])));
   }
+  if (roundingOf(asList(inv['payments'])) != BigInt.zero) rows.add(PRow('r', left: tr('rounding'), right: kwd(fromFils(roundingOf(asList(inv['payments'])))), small: true));
   for (final c in asList(inv['credit_notes'])) {
     rows.add(PRow('r', left: '${tr('returnWord')} ${c['number']}', right: '-${kwd(c['total'])}'));
   }
@@ -93,6 +96,7 @@ List<PRow> shiftRows(AppState s, J r) => [
       PRow('hr'),
       PRow('c', text: tr('byMethod'), bold: true, small: true),
       for (final p in asList(r['payments'])) PRow('r', left: '${methodOf(s, p)} (${p['count']})', right: kwd(p['net'])),
+      if (r['cash_rounding'] != null && r['cash_rounding'] != '0.000') PRow('r', left: tr('rounding'), right: kwd(r['cash_rounding'])),
       PRow('hr'),
       PRow('r', left: tr('float'), right: kwd(r['opening_float'])),
       if (r['expected_cash'] != null) PRow('r', left: tr('expected'), right: kwd(r['expected_cash'])),

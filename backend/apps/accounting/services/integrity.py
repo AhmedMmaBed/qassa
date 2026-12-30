@@ -63,10 +63,11 @@ def _control_accounts(entity, single_entity):
     """(role, what the documents say its balance is) — debit balances positive."""
     from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.pos.models import BadDebt, BadDebtBack, CreditNote, GiftCardEntry, Invoice, Payment, StoreCreditEntry
+    from apps.pos.services.rounding import SETTLED
     from apps.staff.models import CommissionEntry, TipPayout
     inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
     yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
-                           - _sum(pay.filter(direction="in")) + _sum(pay.filter(direction="out"))
+                           - _sum(pay.filter(direction="in"), SETTLED) + _sum(pay.filter(direction="out"), SETTLED)
                            - _sum(BadDebt.objects.filter(invoice__legal_entity=entity)) + _sum(BadDebtBack.objects.filter(bad_debt__invoice__legal_entity=entity)))
     for kind, role in (("retail", "INVENTORY_RETAIL"), ("supply", "INVENTORY_SUPPLIES")):
         yield role, _sum(StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind), "value")
@@ -115,4 +116,12 @@ def check_books(entity) -> list[dict]:
         actual = balances.get(accounts.get(role), ZERO)
         if actual != expected:
             out.append({"check": role, "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
+    # rounding is an expense account, emptied at the year's end: only what the payments posted is compared
+    from apps.pos.models import Payment
+    pay = Payment.objects.filter(invoice__legal_entity=entity)
+    expected = _sum(pay.filter(direction="out"), "rounding") - _sum(pay.filter(direction="in"), "rounding")
+    r = JournalLine.objects.filter(entry__in=posted.filter(source_type="pos.payment"), account_id=accounts.get("CASH_ROUNDING")).aggregate(d=Sum("debit"), c=Sum("credit"))
+    actual = (r["d"] or ZERO) - (r["c"] or ZERO)
+    if actual != expected:
+        out.append({"check": "CASH_ROUNDING", "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
     return out

@@ -16,6 +16,7 @@ import '../../state.dart';
 import 'dialogs.dart';
 import 'gift.dart';
 import 'pay.dart';
+import '../../retail/rounding.dart';
 
 class RetailPos extends StatefulWidget {
   const RetailPos({super.key, required this.app, required this.till, required this.goShift});
@@ -396,7 +397,7 @@ class _Cart extends StatelessWidget {
                     key: ValueKey('one-$m'),
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 58), padding: const EdgeInsets.symmetric(horizontal: 10)),
                     onPressed: may && !t.quoting && q != null && !(m == 'cash' && noCash.contains(t.blockerFor(m))) ? () => onWhole(m) : null,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(tr(m == 'cash' ? 'oneCash' : 'm_knet'))])))),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(m == 'cash' ? oneCashText(t.due, rounds(a)) : tr('m_knet'))])))),
               ],
             ])),
             Row(children: [
