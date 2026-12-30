@@ -383,6 +383,8 @@ class Till(Bot):
                         self.desk.bugs.write(f"{self.desk.phase} {self.me['email']} offline receipt rejected {x}\n")
                 if not left:
                     break
+                if not r["results"]:
+                    await asyncio.sleep(30 if go else self.rnd.uniform(1, 30))          # not our turn: the till asks again on its own clock
             for s in said:
                 self.desk.sale(**s, ok=s["uuid"] not in left)
 
