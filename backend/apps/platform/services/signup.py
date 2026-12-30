@@ -28,6 +28,7 @@ from apps.platform.models import Lead, Plan, PlatformSettings, SignUp, SignUpCod
 from apps.platform.services.leads import save_lead
 from apps.platform.services.onboarding import BranchSpec, OnboardingSpec, check_subdomain, onboard_tenant
 from apps.tenancy.models import Tenant
+from apps.tenancy.services import training
 
 TERMS_VERSION = "2026-12"
 CODE_TTL = timedelta(minutes=10)
@@ -240,7 +241,8 @@ def _tell_sales(signup, act, tenant):
 
 
 def approve(tenant_id: int, address: str, *, actor) -> Tenant:
-    """Our team looked at the company: its address opens, with the name they give it, and its owner may invite people and go live."""
+    """Our team looked at the company: its address opens, with the name they give it, and its owner may invite people. Training goes on
+    until our team ends it (go_live)."""
     try:
         with transaction.atomic():
             tenant = Tenant.objects.select_for_update().get(pk=tenant_id)
@@ -266,9 +268,33 @@ def approve(tenant_id: int, address: str, *, actor) -> Tenant:
     return tenant
 
 
+def go_live(tenant_id: int, *, actor) -> Tenant:
+    """Our team ends the training of a company opened on the site: the practice work is erased for good. The owner cannot do it alone."""
+    with transaction.atomic():
+        tenant = Tenant.objects.select_for_update().get(pk=tenant_id)
+        if not tenant.self_opened:
+            raise DomainError(code="owner_only")       # one our team opened: its owner decides
+        if tenant.in_review:
+            raise DomainError(code="in_review")
+        if tenant.status == Tenant.Status.SUSPENDED:
+            raise DomainError(code="tenant_suspended")
+        tenant = training.go_live(tenant.id, actor=actor)
+        enqueue("platform.signup_live", {"tenant": tenant.id}, dedupe_key=f"live:{tenant.id}")
+    return tenant
+
+
 def owner_of(tenant_id) -> User | None:
     return User.objects.filter(memberships__tenant_id=tenant_id, memberships__role__key="owner", memberships__is_active=True, is_active=True).exclude(
         phone="").order_by("id").first()
+
+
+@outbox_handler("platform.signup_live")
+def _tell_owner_live(ev):
+    owner = owner_of(ev.payload["tenant"])
+    if owner and whatsapp.platform_available():
+        whatsapp.send_platform_text(owner.phone, "KUW1: بدأ العمل الفعلي في شركتك. مُسحت بيانات التدريب، وكل ما تسجّله الآن حقيقي."
+                                    if owner.preferred_language == "ar" else
+                                    "KUW1: your company is live. The practice data was erased, and everything you record now is real.", kind="signup")
 
 
 @outbox_handler("platform.signup_approved")
@@ -276,9 +302,9 @@ def _tell_owner(ev):
     owner = owner_of(ev.payload["tenant"])
     if owner and whatsapp.platform_available():
         host = ev.payload["host"]
-        whatsapp.send_platform_text(owner.phone, f"KUW1: راجعنا شركتك وأصبحت جاهزة. عنوانها: https://{host}\nيمكنك الآن دعوة موظفيك وبدء العمل الفعلي من الإعدادات."
+        whatsapp.send_platform_text(owner.phone, f"KUW1: راجعنا شركتك وأصبحت جاهزة. عنوانها: https://{host}\nيمكنك الآن دعوة موظفيك وربط واتساب. عندما تصبح مستعدًا لبدء العمل الفعلي راسلنا."
                                     if owner.preferred_language == "ar" else
-                                    f"KUW1: we have reviewed your company and it is ready. Its address: https://{host}\nYou can now invite your staff, and go live from Settings.",
+                                    f"KUW1: we have reviewed your company and it is ready. Its address: https://{host}\nYou can now invite your staff and connect WhatsApp. Message us when you are ready to go live.",
                                     kind="signup")
 
 

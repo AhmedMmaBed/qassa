@@ -5,8 +5,10 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.errors import DomainError
 from apps.core.visitor import VisitorRateThrottle, visitor_ip
 from apps.platform.models import PlatformSettings
 from apps.platform.services import signup
@@ -125,3 +127,22 @@ class SignUpApproveView(APIView):
         s.is_valid(raise_exception=True)
         t = signup.approve(get_object_or_404(Tenant, pk=pk).id, s.validated_data["address"], actor=request.user)
         return Response({"id": t.id, "slug": t.slug, "in_review": t.in_review})
+
+
+class SignUpGoLiveView(APIView):
+    """Our team, with the password of whoever does it: ends the training of a company opened on the site. There is no way back."""
+    permission_classes = [IsPlatformStaff]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "mfa"      # a password is checked here
+
+    @extend_schema(request=inline_serializer("SignUpGoLiveIn", {"password": serializers.CharField()}),
+                   responses=inline_serializer("SignUpLive", {"id": serializers.IntegerField(), "training": serializers.BooleanField()}))
+    def post(self, request, pk):
+        from rest_framework.generics import get_object_or_404
+
+        from apps.tenancy.models import Tenant
+        tenant = get_object_or_404(Tenant, pk=pk)
+        if not request.user.check_password(str(request.data.get("password") or "")):
+            raise DomainError(code="invalid_credentials")
+        t = signup.go_live(tenant.id, actor=request.user)
+        return Response({"id": t.id, "training": t.training})

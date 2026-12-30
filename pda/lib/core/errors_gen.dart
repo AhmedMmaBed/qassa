@@ -259,6 +259,7 @@ const serverErrors = <String, List<String>>{
   "late_cash_waiting": ["نقد هذه الفاتورة ينتظر موافقة على فرق الدرج أولًا", "Approve this receipt's cash against the drawer difference first"],
   "limit_unknown": ["حد غير معروف", "Unknown limit"],
   "link_invalid": ["الرابط غير صالح أو منتهٍ", "The link is invalid or expired"],
+  "live_by_team": ["يبدأ فريقنا الوضع الفعلي لشركتك. راسلنا عندما تصبح مستعدًا.", "Our team goes live for your company. Message us when you are ready."],
   "loyalty_adjust_empty": ["لا يوجد تعديل", "Nothing to adjust"],
   "loyalty_bad_entry_type": ["نوع حركة ولاء غير صحيح", "Invalid loyalty entry type"],
   "loyalty_disabled": ["النقاط غير مفعّلة", "Loyalty points are disabled"],

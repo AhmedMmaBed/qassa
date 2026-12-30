@@ -15,4 +15,9 @@ class Migration(migrations.Migration):
             name="in_review",
             field=models.BooleanField(default=False),
         ),
+        migrations.AddField(
+            model_name="tenant",
+            name="self_opened",
+            field=models.BooleanField(default=False),
+        ),
     ]

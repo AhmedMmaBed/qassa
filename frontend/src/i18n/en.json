@@ -764,6 +764,7 @@
     "signup_code_first": "Confirm your number with the WhatsApp code first.",
     "signup_has_account": "This number already has an account. Sign in with it.",
     "name_invalid": "Write the name only, without links or symbols.",
+    "live_by_team": "Our team goes live for your company. Message us when you are ready.",
     "in_review": "This opens once our team has reviewed your account.",
     "in_review_limit": "You have reached what is available before your account is reviewed.",
     "not_in_review": "This company was already reviewed.",
@@ -1841,10 +1842,14 @@
     "trialEnds": "Trial ends",
     "dataDue": "90 days have passed since the trial ended: decide about the data with its owner.",
     "approve": "Approve the company",
-    "approveHelp": "Check the name and address first: do not approve the name of a bank, an authority or a brand that is not theirs. After approval the address works, and the owner can invite staff, connect WhatsApp and go live.",
+    "approveHelp": "Check the name and address first: do not approve the name of a bank, an authority or a brand that is not theirs. After approval the address works, and the owner can invite staff and connect WhatsApp. Training goes on until you end it from Companies.",
     "approveAddress": "Address",
     "approveKeep": "Leave it empty to keep the temporary address.",
-    "approved": "Company approved"
+    "approved": "Company approved",
+    "liveReview": "Approve the company first, from the leads page.",
+    "liveHelp": "This company was opened by its owner, so our team goes live for it once agreed with them.",
+    "liveSure": "I agreed this with the owner of {{name}}, and I understand the practice data is erased for good",
+    "yourPassword": "Your own password"
   },
   "pbk": {
     "title": "Finance department",
@@ -4840,8 +4845,9 @@
     "over": "Your free trial has ended. You still see all your data, and nothing new can be added until you subscribe.",
     "ends": "Your free trial ends on {{date}}. After that you still see your data, but add nothing new until you subscribe.",
     "subscribe": "Message us to subscribe",
-    "review": "Your account is ready to try. Our team will review it soon; then your web address works and you can invite staff, connect WhatsApp and go live.",
-    "liveLater": "You can go live once our team has reviewed your account.",
+    "review": "Your account is ready to try. Our team will review it soon; then your web address works and you can invite staff and connect WhatsApp.",
+    "liveLater": "Our team goes live with you once it has reviewed your account.",
+    "liveAsk": "Message us when you are ready, and our team will go live with you.",
     "steps": "Start here",
     "hide": "Hide",
     "go": "Open",
@@ -4856,6 +4862,6 @@
     "sale": "Make a first sale",
     "saleHelp": "You are in training mode, so mistakes do not matter.",
     "live": "Go live",
-    "liveHelp": "After our review, from Settings. Practice sales are erased and your setup stays."
+    "liveHelp": "Message us when you are ready and we do it with you. Practice sales are erased and your setup stays."
   }
 }

@@ -455,9 +455,36 @@ def test_approval_gives_the_address_and_opens_the_rest(site, staff, company_a):
     assert [p for p, text, k in site if k == "signup" and "coffee-house" in text] == ["96555512345"]
     c = client_for(owner(t), t)
     assert c.post("/api/v1/users", {"email": "x@example.com", "full_name": "X", "role": "cashier", "all_branches": True}, format="json").status_code == 201
-    r = c.post("/api/v1/training/go-live", {"password": PW}, format="json")
-    assert r.status_code == 200, r.content
     assert SignUp.objects.filter(tenant=t).exists() and Lead.objects.filter(tenant=t).exists()
+
+
+def test_only_our_team_ends_its_training(site, staff, company_a):
+    t = opened()
+    url, own = f"/api/v1/platform/tenants/{t.id}/go-live", "/api/v1/training/go-live"
+    c, mine = client_for(owner(t), t), {"password": "Staff-Pass-2026!"}
+    assert err(staff.post(url, mine, format="json")) == "in_review"
+    staff.post(f"/api/v1/platform/tenants/{t.id}/approve", {}, format="json")
+    assert err(c.post(own, {"password": PW}, format="json")) == "live_by_team"
+    assert APIClient().post(url, mine).status_code in (401, 403) and c.post(url, {"password": PW}, format="json").status_code == 403
+    assert err(staff.post(url, {"password": "wrong"}, format="json")) == "invalid_credentials"
+    Tenant.objects.filter(id=t.id).update(status="suspended")
+    assert err(staff.post(url, mine, format="json")) == "tenant_suspended"
+    Tenant.objects.filter(id=t.id).update(status="active")
+    t.refresh_from_db()
+    assert t.training
+    made = c.post("/api/v1/customers", {"full_name": "Practice", "phone": "55557777"}, format="json").json()
+    assert c.get(f"/api/v1/customers/{made['id']}").status_code == 200
+    process_outbox()
+    site.clear()
+    r = staff.post(url, mine, format="json")
+    assert r.status_code == 200 and r.json() == {"id": t.id, "training": False}, r.content
+    assert c.get(f"/api/v1/customers/{made['id']}").status_code == 404
+    assert c.get("/api/v1/auth/me").json()["memberships"][0]["self_opened"] is True
+    process_outbox()
+    assert [p for p, text, k in site if k == "signup"] == ["96555512345"]
+    assert err(staff.post(url, mine, format="json")) == "already_live"
+    # one our team opened: its owner's own step, as before (test_training.py)
+    assert err(staff.post(f"/api/v1/platform/tenants/{company_a[0].id}/go-live", mine, format="json")) == "owner_only"
 
 
 def test_the_new_address_command_leaves_companies_in_review_alone(site):

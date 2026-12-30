@@ -86,7 +86,7 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
             n += 1
             slug = f"{base}-{n}"
         tenant = Tenant.objects.create(name=spec.tenant_name, slug=slug, default_business_type=spec.business_type,
-                                       training=spec.training, in_review=spec.in_review)
+                                       training=spec.training, in_review=spec.in_review, self_opened=spec.in_review)
         TenantDomain.objects.create(tenant=tenant, host=f"{slug}.{settings.TENANT_BASE_DOMAIN}",
                                     kind=TenantDomain.Kind.SUBDOMAIN, is_active=not spec.in_review,
                                     activated_at=None if spec.in_review else timezone.now())

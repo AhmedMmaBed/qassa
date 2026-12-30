@@ -51,7 +51,7 @@ def me_payload(user, request=None):
         "is_platform_staff": user.is_platform_staff and not domain,
         "is_platform_accountant": user.is_platform_accountant and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,
         "memberships": [{"tenant_id": m.tenant_id, "tenant_name": m.tenant.name, "tenant_status": m.tenant.status, "training": m.tenant.training,
-                         "in_review": m.tenant.in_review, "trial_ends": trial_closes_on(m.tenant),
+                         "in_review": m.tenant.in_review, "self_opened": m.tenant.self_opened, "trial_ends": trial_closes_on(m.tenant),
                          "tenant_business_type": m.tenant.default_business_type, "features": sorted(anywhere(m.tenant_id)),
                          "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                          "permissions": sorted(m.permissions()), "all_branches": m.all_branches,
@@ -69,7 +69,7 @@ def _support(user):
         m = support_membership(user, acc.tenant_id)
         if m:
             out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status, "training": acc.tenant.training,
-                        "in_review": acc.tenant.in_review, "trial_ends": trial_closes_on(acc.tenant),
+                        "in_review": acc.tenant.in_review, "self_opened": acc.tenant.self_opened, "trial_ends": trial_closes_on(acc.tenant),
                         "tenant_business_type": acc.tenant.default_business_type, "features": sorted(anywhere(acc.tenant_id)), "role": m.role.key,
                         "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                         "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [], "places": [],
@@ -79,7 +79,7 @@ def _support(user):
 
 MembershipOut = inline_serializer("MembershipOut", {
     "tenant_id": serializers.IntegerField(), "tenant_name": serializers.CharField(), "tenant_status": serializers.CharField(), "training": serializers.BooleanField(),
-    "in_review": serializers.BooleanField(), "trial_ends": serializers.DateField(allow_null=True),
+    "in_review": serializers.BooleanField(), "self_opened": serializers.BooleanField(), "trial_ends": serializers.DateField(allow_null=True),
     "tenant_business_type": serializers.CharField(), "features": serializers.ListField(child=serializers.CharField()),
     "role": serializers.CharField(), "role_name": serializers.DictField(), "permissions": serializers.ListField(child=serializers.CharField()),
     "all_branches": serializers.BooleanField(), "branch_ids": serializers.ListField(child=serializers.IntegerField()), "places": serializers.ListField(child=serializers.IntegerField()),

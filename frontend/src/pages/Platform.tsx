@@ -62,6 +62,7 @@ function ManageDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => v
         <span className="small muted">{t('platform.ownerLinkHelp')}</span></div>
       {inv && <InviteResult r={inv} />}
       <ErrorText error={invite.error} />
+      {tenant.training && tenant.self_opened && <EndTraining tenant={tenant} />}
       <h3>{t('platform.domains')}</h3>
       <div className="small muted">{t('platform.domainsHelp')}</div>
       <div className="list">{domains.data?.map((d) => <div className="li" key={d.id}>
@@ -79,6 +80,30 @@ function ManageDialog({ tenant, onClose }: { tenant: TenantRow; onClose: () => v
       <ErrorText error={addDomain.error} />
     </Dialog>
   )
+}
+
+/** A company opened on the site leaves training by our hand only. It erases the practice work, so it asks for a yes and a password. */
+function EndTraining({ tenant }: { tenant: TenantRow }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [sure, setSure] = useState(false)
+  const [pw, setPw] = useState('')
+  const [done, setDone] = useState(false)
+  const s = useSave<unknown>([['tenants'], ['leads']], () => { setDone(true); toast(t('train.done')) })
+  return <><h3>{t('train.title')}</h3>
+    {tenant.in_review ? <div className="notice"><Icon name="info" />{t('pc.liveReview')}</div>
+      : done ? <div className="notice good"><Icon name="check" />{t('train.done')}</div>
+      : !open ? <div className="row" style={{ gap: 8 }}><button type="button" className="btn" onClick={() => setOpen(true)}>{t('train.start')}</button><span className="small muted">{t('pc.liveHelp')}</span></div>
+      : <div style={{ display: 'grid', gap: 8 }}>
+        <div className="notice bad"><Icon name="alert" /><span>{t('train.erased')}</span></div>
+        <div className="notice"><Icon name="info" /><span>{t('train.kept')}</span></div>
+        <label className="chk"><span>{t('pc.liveSure', { name: tenant.name })}</span><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /></label>
+        <label className="field">{t('pc.yourPassword')}<input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} /></label>
+        <ErrorText error={s.error} />
+        <div className="row"><button type="button" className="btn primary" disabled={!sure || !pw || s.busy} onClick={() => s.save({ path: `/platform/tenants/${tenant.id}/go-live`, body: { password: pw } })}>{t('train.confirm')}</button>
+          <button type="button" className="btn ghost" disabled={s.busy} onClick={() => { setOpen(false); setPw(''); setSure(false) }}>{t('common.cancel')}</button></div></div>}
+  </>
 }
 
 export function PlatformTenants() {

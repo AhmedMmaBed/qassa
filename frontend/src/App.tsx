@@ -166,7 +166,7 @@ function TrainingBanner() {
   const nav = useNavigate()
   if (!useTraining()) return null
   return <div className="notice" style={{ margin: '12px 16px 0' }}><Icon name="info" /><span className="grow">{t('train.banner')}</span>
-    {membership?.role === 'owner' && !membership.in_review && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
+    {membership?.role === 'owner' && !membership.self_opened && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
 }
 
 function SupportBanner() {

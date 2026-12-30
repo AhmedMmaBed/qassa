@@ -113,7 +113,7 @@ class TenantOut(serializers.ModelSerializer):
 
     class Meta:
         model = Tenant
-        fields = ["id", "name", "slug", "status", "training", "in_review", "default_business_type", "plan", "branches", "hosts", "owner_phone",
+        fields = ["id", "name", "slug", "status", "training", "in_review", "self_opened", "default_business_type", "plan", "branches", "hosts", "owner_phone",
                   "created_at"]
 
     def get_owner_phone(self, obj) -> str:

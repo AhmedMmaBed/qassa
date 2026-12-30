@@ -194,6 +194,7 @@ urlpatterns = [
     path(api + "public/signup/verify", sgn.SignUpVerifyView.as_view()),
     path(api + "public/signup/finish", sgn.SignUpFinishView.as_view()),
     path(api + "platform/tenants/<int:pk>/approve", sgn.SignUpApproveView.as_view()),
+    path(api + "platform/tenants/<int:pk>/go-live", sgn.SignUpGoLiveView.as_view()),
     path(api + "public/leads", con.PublicLeadView.as_view()),
     path(api + "public/site", con.PublicSiteView.as_view()),
     path(api + "public/site/<str:lang>/<str:part>", PublicSitePartView.as_view()),

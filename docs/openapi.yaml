@@ -6923,6 +6923,40 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/platform/tenants/{id}/go-live:
+    post:
+      operationId: v1_platform_tenants_go_live_create
+      description: 'Our team, with the password of whoever does it: ends the training
+        of a company opened on the site. There is no way back.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpLive'
+          description: ''
   /api/v1/platform/tenants/{id}/grants:
     post:
       operationId: v1_platform_tenants_grants_create
@@ -13343,8 +13377,9 @@ paths:
   /api/v1/training/go-live:
     post:
       operationId: v1_training_go_live_create
-      description: 'The owner, with their password: erases the training work and starts
-        for real. Works once.'
+      description: |-
+        The owner, with their password: erases the training work and starts for real. Works once. For a company opened on the site our team does it
+        (SignUpGoLiveView).
       tags:
       - v1
       requestBody:
@@ -17608,6 +17643,8 @@ components:
           type: boolean
         in_review:
           type: boolean
+        self_opened:
+          type: boolean
         trial_ends:
           type: string
           format: date
@@ -17650,6 +17687,7 @@ components:
       - places
       - role
       - role_name
+      - self_opened
       - support
       - tenant_business_type
       - tenant_id
@@ -22357,6 +22395,13 @@ components:
           type: boolean
       required:
       - ok
+    SignUpGoLiveIn:
+      type: object
+      properties:
+        password:
+          type: string
+      required:
+      - password
     SignUpInfo:
       type: object
       properties:
@@ -22373,6 +22418,16 @@ components:
       - activities
       - open
       - trial_days
+    SignUpLive:
+      type: object
+      properties:
+        id:
+          type: integer
+        training:
+          type: boolean
+      required:
+      - id
+      - training
     SignUpProven:
       type: object
       properties:
@@ -23082,6 +23137,8 @@ components:
         training:
           type: boolean
         in_review:
+          type: boolean
+        self_opened:
           type: boolean
         default_business_type:
           $ref: '#/components/schemas/BusinessTypeEnum'

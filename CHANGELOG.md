@@ -7,7 +7,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.
-- Each sign-up appears on the leads page. Until our team approves it there, the company has a temporary address and cannot invite staff, send messages, take payments online or go live.
+- Each sign-up appears on the leads page. Until our team approves it there, the company has a temporary address and cannot invite staff, send messages, or take payments online. Our team, and not the owner, takes it out of training, from the companies page. Companies opened by the team go live as before.
 - A company opened this way is reminded 7 days and 1 day before its trial ends, then becomes read-only until it subscribes. Nothing is deleted automatically: after 90 days the leads page asks the team to decide. Other companies' trials work as before.
 - A guide to the first steps while in training, a draft of the trial terms (not indexed), and a section about sign-up in the privacy policy.
 - A forgotten password can be reset with the mobile number as well as the email.
