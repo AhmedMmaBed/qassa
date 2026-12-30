@@ -91,7 +91,7 @@ def month_earned(staff_ids, branch_ids=None) -> dict:
 
 
 def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, method="bank") -> CommissionEntry:
-    from apps.pos.services.sales import expected_cash, open_session_for
+    from apps.pos.services.sales import expected_cash
     amount = money(amount)
     if method not in CREDIT:
         raise DomainError(code="tip_method_unknown")
@@ -103,9 +103,7 @@ def pay_out(*, staff, amount, reference, legal_entity_id, branch_id, user, metho
             raise DomainError(code="overpayment", details={"balance": str(balance(staff))})
         session = None
         if method == "cash":
-            session = open_session_for(branch_id, lock=True)
-            if session is None:
-                raise DomainError(code="no_open_session")
+            session = _open_drawer(branch_id)
             if amount > expected_cash(session):   # commissions are large: more than the drawer holds was paid from elsewhere
                 raise DomainError(code="transfer_not_enough", details={"available": str(expected_cash(session))})
         entry = CommissionEntry.objects.create(staff=staff, kind="payout", amount=-amount, reference=reference.strip(), method=method,
@@ -124,8 +122,8 @@ def _paid_net(staff) -> Decimal:
     return money(-(q.aggregate(s=Sum("amount"))["s"] or 0))
 
 
-def _drawer_in(branch_id):
-    """The drawer open now, which the money goes into. A closed shift is never touched."""
+def _open_drawer(branch_id):
+    """The branch's drawer open now, locked. Money never moves in a closed shift."""
     from apps.pos.services.sales import open_session_for
     session = open_session_for(branch_id, lock=True)
     if session is None:
@@ -153,7 +151,7 @@ def cancel_payout(*, payout, reason, user) -> CommissionEntry:
             raise DomainError(code="commission_already_recovered")
         old = payout_entry(payout)
         entry = CommissionEntry.objects.create(staff=staff, kind="cancel", amount=amount, reference=payout.reference, method=method, payout=payout,
-                                               cash_session=_drawer_in(old.branch_id) if method == "cash" else None, reason=reason)
+                                               cash_session=_open_drawer(old.branch_id) if method == "cash" else None, reason=reason)
         post_entry(legal_entity_id=old.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=old.branch_id,
                    source_type="staff.commission_cancel", source_id=str(entry.id), event_type="commission.payout_cancelled",
                    memo=f"Commission payout cancelled {staff.full_name_ar} {old.number}: {reason}",
@@ -183,7 +181,7 @@ def recover(*, staff, amount, method, reference, reason, legal_entity_id, branch
         if amount <= 0 or amount > owes:
             raise DomainError(code="overpayment", details={"balance": str(owes)})
         entry = CommissionEntry.objects.create(staff=staff, kind="recovery", amount=amount, reference=reference, method=method, reason=reason,
-                                               cash_session=_drawer_in(branch_id) if method == "cash" else None)
+                                               cash_session=_open_drawer(branch_id) if method == "cash" else None)
         post_entry(legal_entity_id=legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch_id,
                    source_type="staff.commission_recovery", source_id=str(entry.id), event_type="commission.recovered",
                    memo=f"Commission recovered {staff.full_name_ar} {method} {reference or reason}".strip(),

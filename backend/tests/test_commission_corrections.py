@@ -12,7 +12,8 @@ from apps.pos.services.sales import close_session, expected_cash
 from apps.staff.models import CommissionEntry
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import Membership
-from tests.conftest import client_for
+from tests.conftest import client_for, make_company
+from tests.test_concurrency import run_parallel
 from tests.test_commission_payout import earned, pay, row  # noqa: F401
 from tests.test_phase3_operations import balance, open_drawer, salon  # noqa: F401
 from tests.test_phase4 import manager, owner
@@ -132,6 +133,7 @@ def test_returned_commission_is_settled_up_to_what_is_owed(earned, method, role,
     before = balance(s, role)
     assert code(recover(s, st, "r1", amount="1.501", method=method, **extra)) == "overpayment"
     assert code(recover(s, st, "r2", amount="0", method=method, **extra)) == "overpayment"
+    assert recover(s, st, "neg", amount="-1.000", method=method, **extra).status_code == 400
     assert recover(s, st, "r3", amount="0.500", method=method, **extra).json()["balance"] == "-1.000"
     assert recover(s, st, "r4", amount="1.000", method=method, **extra).json()["balance"] == "0.000"
     assert balance(s, role) == before + D("1.500") and balance(s, "COMMISSIONS_PAYABLE") == 0
@@ -171,6 +173,12 @@ def test_who_may_cancel_and_waive(earned):  # noqa: F811
         m.save()
     payer = client_for(s["cashier"], s["t"])
     assert cancel(s, st, "c", entry, who=payer).status_code == 403
+    plain = client_for(s["cashier"], s["t"])
+    with tenant_context(s["t"].id):
+        Membership.objects.filter(user=s["cashier"]).update(extra_permissions=[])
+    assert recover(s, st, "n", plain, amount="1.000", method="payroll").status_code == 403
+    with tenant_context(s["t"].id):
+        Membership.objects.filter(user=s["cashier"]).update(extra_permissions=["commission.pay", "commission.view.all"])
     give_back(s, inv)
     assert recover(s, st, "w", payer, amount="1.000", method="waived", reason="x").status_code == 403
     assert recover(s, st, "r", payer, amount="1.000", method="payroll").status_code == 201
@@ -195,9 +203,14 @@ def test_a_payout_of_another_branch_is_not_theirs(earned):  # noqa: F811
         m.save()
         MembershipBranch.objects.filter(membership=m).delete()
         MembershipBranch.objects.create(tenant=s["t"], membership=m, branch=other)
-    assert cancel(s, st, "c", entry, who=client_for(s["cashier"], s["t"])).status_code in (403, 404)
+    elsewhere = client_for(s["cashier"], s["t"])
+    assert cancel(s, st, "c", entry, who=elsewhere).status_code in (403, 404)
     with tenant_context(s["t"].id):
-        assert not CommissionEntry.objects.filter(kind="cancel").exists()
+        Membership.objects.filter(user=s["cashier"]).update(extra_permissions=["commission.pay"])
+    assert recover(s, st, "r", elsewhere, amount="1.000", method="payroll").status_code in (403, 404)
+    with tenant_context(s["t"].id):
+        assert not CommissionEntry.objects.filter(kind__in=("cancel", "recovery")).exists()
+    assert cancel(s, st, "own", entry).status_code == 201   # the same payout, by who may
 
 
 def test_the_database_keeps_one_cancel_per_payout(earned):  # noqa: F811
@@ -217,3 +230,55 @@ def test_a_payout_without_its_entry_is_found(earned):  # noqa: F811
     with tenant_context(s["t"].id):
         CommissionEntry.objects.create(staff=st, kind="payout", amount=D("-1.000"), method="bank")
     assert "commission_payout_without_entry" in {d["check"] for d in books(s)}
+
+
+def test_signed_out_and_other_companies_are_refused(earned):  # noqa: F811
+    from rest_framework.test import APIClient
+
+    from apps.identity.models import User
+    s, st, inv = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    entry = row(s, st)["recent"][0]["id"]
+    out = APIClient()
+    assert cancel(s, st, "o1", entry, who=out).status_code in (401, 403)
+    assert recover(s, st, "o2", out, amount="1.000", method="payroll").status_code in (401, 403)
+    other, _, _ = make_company("Other", "owner@other-commission.test")
+    stranger = client_for(User.objects.get(email="owner@other-commission.test"), other)
+    assert stranger.get("/api/v1/commissions").status_code == 200   # signed in, with every permission, in their own company
+    assert cancel(s, st, "x1", entry, who=stranger).status_code == 404
+    give_back(s, inv)
+    assert recover(s, st, "x2", stranger, amount="1.000", method="payroll").status_code == 404
+    assert row(s, st)["balance"] == "-1.500"
+    assert recover(s, st, "x3", amount="1.500", method="payroll").status_code == 201
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_at_once_move_the_money_once():
+    from apps.identity.models import User
+    from apps.staff.models import StaffMember
+    from apps.staff.services import commissions
+    t, entity, branches = make_company("Race", "owner@race-commission.test")
+    user, b = User.objects.get(email="owner@race-commission.test"), branches["HAW"]
+    with tenant_context(t.id):
+        st = StaffMember.objects.create(full_name_ar="منى")
+        CommissionEntry.objects.create(staff=st, kind="accrual", amount=D("5.000"), base=D("50.000"), rate=10)
+        where = {"legal_entity_id": entity.id, "branch_id": b.id, "user": user}
+        payout = commissions.pay_out(staff=st, amount=D("5.000"), reference="", method="payroll", **where)
+
+    def undo(_):
+        with tenant_context(t.id):
+            return commissions.cancel_payout(payout=payout, reason="مرتين", user=user)
+    done, errors = run_parallel(4, undo)
+    assert len(done) == 1 and {e.code for e in errors} == {"commission_already_cancelled"}
+    with tenant_context(t.id):
+        assert commissions.balance(st) == D("5.000")
+        commissions.pay_out(staff=st, amount=D("5.000"), reference="", method="payroll", **where)
+        CommissionEntry.objects.create(staff=st, kind="reversal", amount=D("-5.000"), base=D("50.000"), rate=10)
+
+    def settle(_):
+        with tenant_context(t.id):
+            return commissions.recover(staff=st, amount=D("5.000"), method="payroll", reference="", reason="", **where)
+    done, errors = run_parallel(4, settle)
+    assert len(done) == 1 and {e.code for e in errors} == {"commission_nothing_owed"}
+    with tenant_context(t.id):
+        assert commissions.balance(st) == 0
