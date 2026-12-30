@@ -19,6 +19,7 @@ from apps.finance import policy_text
 from apps.finance.models import AccountingPolicy, PolicyApproval
 from apps.finance.services import chart, policies
 from apps.identity.models import User
+from apps.inventory.services import purchasing
 from apps.payments.models import OnlinePayment
 from apps.reporting.core import REPORTS, Ctx
 from apps.tenancy.context import tenant_context
@@ -30,7 +31,7 @@ from tests.test_concurrency import run_parallel
 from tests.test_features import make_shop
 from tests.test_klickpay import _app_booking, kpr  # noqa: F401 -- fixture
 from tests.test_phase3_operations import salon  # noqa: F401 -- fixture
-from tests.test_retail_products import balance, code, shop  # noqa: F401 -- fixture
+from tests.test_retail_products import balance, code, product, shop  # noqa: F401 -- fixture
 from tests.test_retail_stock import client_for
 
 URL = "/api/v1/accounting/policies"
@@ -115,6 +116,25 @@ def test_stock_losses_move_into_cost_of_sales(b):
     assert JournalEntry.objects.count() == entries                # presentation only
     assert b.choose("count_only").status_code == 201              # chosen by mistake: replaced the same day
     assert gross(b.e) == 58 and cost_on_form(b.e) == [COST, COST, GENERAL, GENERAL]
+
+
+def test_goods_lost_in_transit_are_a_stock_loss_with_or_without_an_account_of_their_own(b):
+    owner, branch = User.objects.get(email="owner@shop.test"), Branch.objects.first()
+    p = product(owner, qty=10, cost="2.000", branch=branch)
+    b.choose()
+
+    def lost():
+        purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="on the road", user=owner, cause="shrinkage", role="TRANSIT_LOSSES")
+        chosen = {c["id"]: c["ok"] for c in xbrl.report(b.e, today())["checks"]}["COST_OF_SALES_AS_CHOSEN"]
+        return finance.income_statement(b.e, today(), today())["gross_profit"], REPORTS["cogs"].fn(Ctx(today(), today(), cost=True), "").totals["cost"], chosen
+    assert lost() == ("-2.000", 2, True)                          # no account of its own yet: with the other losses
+    chart.apply_template(b.e, "electronics", owner)
+    assert lost() == ("-4.000", 4, True) and balance("TRANSIT_LOSSES") == 2
+    assert xbrl.mapping(b.e.id, today())[resolve_role(b.e.id, "TRANSIT_LOSSES").id] == COST
+    purchasing.adjust(branch=branch, product_id=p.id, qty_delta=-1, reason="replaced", user=owner, cause="damaged", role="WARRANTY_COSTS")
+    assert finance.income_statement(b.e, today(), today())["gross_profit"] == "-4.000"      # a promise to the customer, not a loss of stock
+    b.choose("count_only")
+    assert finance.income_statement(b.e, today(), today())["gross_profit"] == "0.000"
 
 
 def test_a_statement_follows_the_choice_of_its_last_day(b):
@@ -346,8 +366,8 @@ def test_statements_and_closing_say_so(b):
     assert line("income-statement", **{"from": today(), "to": today()})["state"] == "never"
     b.approve()
     assert level(False) == [] == level(True)
-    want = {"state": "approved", "name": "سارة", "capacity": "company", "on": str(today())}
-    assert line("balance-sheet", as_of=today()) == want == line("xbrl", year_end=today()) == line("income-statement", **{"from": today(), "to": today()})
+    want = {"state": "approved", "name": "سارة", "capacity": "company", "on": str(today()), "by": policies.person(User.objects.get(email="owner@shop.test"))}
+    assert want["by"] and line("balance-sheet", as_of=today()) == want == line("xbrl", year_end=today()) == line("income-statement", **{"from": today(), "to": today()})
     r = b.api.post(f"/api/v1/accounting/report-versions?legal_entity_id={b.e.id}", {"kind": "balance_sheet", "params": {"as_of": str(today())}}, format="json")
     assert b.api.get(f"/api/v1/accounting/report-versions/{r.json()['id']}").json()["data"]["policies"] == want
     b.choose()

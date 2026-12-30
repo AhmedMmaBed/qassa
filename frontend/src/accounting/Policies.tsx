@@ -28,14 +28,14 @@ type State = { sheet: Sheet; seen: string; state: PolicyState; changes: { code: 
 const PILL: Record<PolicyState, string> = { never: 'warn', approved: 'good', remarks: 'info', changed: 'warn' }
 const when = (at: string, lang: string) => new Date(at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 
-export type OnSheet = { policies?: { state: PolicyState; name: string; capacity: string; on: string | null }; policy_choices?: { name: Text; value: Text }[] }
+export type OnSheet = { policies?: { state: PolicyState; name: string; capacity: string; on: string | null; by: string }; policy_choices?: { name: Text; value: Text }[] }
 
 /** Under a statement: the company's choices that shape its figures, and whether its accountant approved the policies. */
 export function PolicyLine({ x }: { x: OnSheet }) {
   const { t, i18n } = useTranslation()
   const p = x.policies, l = i18n.language === 'ar' ? 0 : 1
   return <>{x.policy_choices?.map((c) => <div className="cap muted" key={c.name[1]}>{c.name[l]}: {c.value[l]}</div>)}
-    {p && <div className="cap muted">{t(`pol.line.${p.state}`, { name: p.name, as: p.capacity && t(`pol.as.${p.capacity}`), on: p.on })}</div>}</>
+    {p && <div className="cap muted">{t(`pol.line.${p.state}`, { name: p.name, as: p.capacity && t(`pol.as.${p.capacity}`), on: p.on, by: p.by })}</div>}</>
 }
 
 /** For the accounting screens: the sheet waits for the accountant. Shows nothing once it is approved, or when the company does not use it. */

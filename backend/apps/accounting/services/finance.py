@@ -297,7 +297,7 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
 
 # count differences are part of the cost of sales whether or not the company has given them an account of their own
 DIRECT_COSTS = ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES", "COUNT_DIFFERENCES")
-STOCK_LOSSES = ("INVENTORY_LOSSES", "EXPIRY_LOSSES")
+STOCK_LOSSES = ("INVENTORY_LOSSES", "EXPIRY_LOSSES", "TRANSIT_LOSSES")
 
 
 def direct_accounts(entity_id, on: date) -> set[int]:

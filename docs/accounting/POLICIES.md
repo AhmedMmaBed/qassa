@@ -9,7 +9,7 @@ A line is a **choice** only if choosing it changes something. Everything else is
 ## Choices
 | Key | Values (first = without a choice) | Reaches |
 |---|---|---|
-| `inventory_losses` | `count_only`, `all` | Presentation only. A statement follows the choice in force on its last day, also for the period beside it: income statement, profit reports, dashboards, ministry form |
+| `inventory_losses` | `count_only`, `all` | Presentation only. A statement follows the choice in force on its last day, also for the period beside it: income statement, profit reports, dashboards, ministry form. Losses are damaged, expired and written-down goods and goods lost in transit, each on its own account or not. Warranty costs with an account of their own are not among them |
 | `kept_deposit` | `other_income`, `service_revenue` | The entry of a deposit kept from that day on |
 
 - A choice starts today or later, never in a closed month. One that has not begun can be withdrawn; one that has is followed by another. Rows are never edited or deleted (database triggers).
@@ -22,6 +22,7 @@ A line is a **choice** only if choosing it changes something. Everything else is
 - Needs `accounting.policies.approve` (owner, finance manager, accountant). Choosing needs `accounting.setup`. Members limited to branches, platform staff and platform accountants can do neither.
 - An approval keeps the whole sheet word for word with its SHA-256. The approver sends the digest of the sheet on the screen; if it changed meanwhile, the approval is refused.
 - States: never, approved, approved with remarks, changed since approval. A choice that was on the approved sheet and has begun since is not a change.
+- The line under a statement names who reviewed the sheet, as typed, and the user of the company who entered it.
 - Without an approval nothing stops. The month's closing checks show it; closing the year needs a written reason.
 - The sheet says that the person reviewed the policies. It says nothing about the platform's responsibility or about a licensed accountant having approved the defaults.
 

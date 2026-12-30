@@ -4802,9 +4802,9 @@
     },
     "line": {
       "never": "Accounting policies: not yet approved by the company's accountant",
-      "approved": "Accounting policies: approved by {{name}} ({{as}}) on {{on}}",
-      "remarks": "Accounting policies: approved with remarks by {{name}} ({{as}}) on {{on}}",
-      "changed": "Accounting policies: changed since the approval by {{name}} on {{on}}"
+      "approved": "Accounting policies: approved by {{name}} ({{as}}) on {{on}}, entered by {{by}} for the company",
+      "remarks": "Accounting policies: approved with remarks by {{name}} ({{as}}) on {{on}}, entered by {{by}} for the company",
+      "changed": "Accounting policies: changed since the approval by {{name}} on {{on}}, entered by {{by}} for the company"
     },
     "as": {
       "company": "The company's accountant",

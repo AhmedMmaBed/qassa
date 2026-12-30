@@ -11,9 +11,9 @@ STATEMENT = ("راجعت السياسات المحاسبية المكتوبة ف
 CHOICES = {
     "inventory_losses": (
         ("خسائر المخزون في قائمة الدخل", "Stock losses in the income statement"),
-        ("تحدد هل التالف والمنتهي والمخفّض من البضاعة يقلل مجمل الربح. صافي الربح لا يتغير، ولا يتغير أي قيد. كل قائمة تتبع الاختيار الساري في آخر يوم فيها. وقبل "
+        ("تحدد هل التالف والمنتهي والمخفّض من البضاعة، والمفقود في النقل، يقلل مجمل الربح. تكلفة الضمان ليست منها إذا كان لها حساب خاص. صافي الربح لا يتغير، ولا يتغير أي قيد. كل قائمة تتبع الاختيار الساري في آخر يوم فيها. وقبل "
          "أول اختيار، يضع نموذج وزارة التجارة خسائر المخزون ضمن تكلفة المبيعات، وبعده يتبع النموذج الاختيار.",
-         "Decides whether damaged, expired and written-down goods reduce gross profit. Net profit and the entries stay the same. A statement follows the choice in "
+         "Decides whether damaged, expired and written-down goods, and goods lost in transit, reduce gross profit. Warranty costs are not among them when they have an account of their own. Net profit and the entries stay the same. A statement follows the choice in "
          "force on its last day. Before a first choice the Ministry of Commerce form puts stock losses in cost of sales; after it, the form follows the choice."),
         {"count_only": ("فروق الجرد فقط ضمن تكلفة المبيعات", "Only count differences are in cost of sales"),
          "all": ("كل خسائر المخزون ضمن تكلفة المبيعات", "All stock losses are in cost of sales")}),

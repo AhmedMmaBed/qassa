@@ -50,13 +50,9 @@ def _by_the_company(request):
         raise PermissionDenied("The company chooses and approves its own accounting policies")
 
 
-def _person(u):
-    return u.full_name or u.email
-
-
 def approval_out(a, full=False):
     return {"id": a.id, "name": a.name, "capacity": a.capacity, "licence": a.licence, "with_remarks": a.with_remarks, "remarks": a.remarks, "created_at": a.created_at,
-            "by": _person(a.created_by)} | ({"sheet": a.sheet, "sha256": a.sha256, "intact": policies.digest(a.sheet) == a.sha256} if full else {})
+            "by": policies.person(a.created_by)} | ({"sheet": a.sheet, "sha256": a.sha256, "intact": policies.digest(a.sheet) == a.sha256} if full else {})
 
 
 def out(request, e):
@@ -65,7 +61,7 @@ def out(request, e):
     rows = AccountingPolicy.objects.filter(legal_entity=e).select_related("created_by", "withdrawn_by")
     return {"sheet": now, "seen": policies.digest(now), "state": s["state"], "changes": s["changes"], "today": today, "year": policies.year_of(e, today),
             "approvals": [approval_out(a) for a in PolicyApproval.objects.filter(legal_entity=e).select_related("created_by")[:50]],
-            "history": [{"id": p.id, "key": p.key, "value": p.value, "valid_from": p.valid_from, "reason": p.reason, "withdraws": p.withdraws_id, "by": _person(p.created_by),
+            "history": [{"id": p.id, "key": p.key, "value": p.value, "valid_from": p.valid_from, "reason": p.reason, "withdraws": p.withdraws_id, "by": policies.person(p.created_by),
                          "created_at": p.created_at, "can_withdraw": p.withdraws_id is None and not hasattr(p, "withdrawn_by") and p.valid_from > today} for p in rows[:100]],
             "may": {"choose": _theirs(request) and request.membership.has_perm("accounting.setup"),
                     "approve": _theirs(request) and request.membership.has_perm("accounting.policies.approve"),

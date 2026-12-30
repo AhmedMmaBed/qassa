@@ -155,6 +155,10 @@ def state(entity, now: dict | None = None) -> dict:
     return {"state": CHANGED if diff else REMARKS if last.with_remarks else APPROVED_AS_IS, "approval": last, "changes": diff}
 
 
+def person(u) -> str:
+    return u.full_name or u.email
+
+
 def on_statement(entity, day: date | None = None) -> dict:
     """What is printed under a statement: whether the sheet was approved, for a company that uses it; and the choices in force on the
     statement's last day (`day`), always: they shape its figures even after the feature was switched off."""
@@ -165,7 +169,8 @@ def on_statement(entity, day: date | None = None) -> dict:
         return out
     s = state(entity)
     a = s["approval"]
-    return out | {"policies": {"state": s["state"], "name": a.name if a else "", "capacity": a.capacity if a else "", "on": accounting_date(a.created_at).isoformat() if a else None}}
+    return out | {"policies": {"state": s["state"], "name": a.name if a else "", "capacity": a.capacity if a else "", "on": accounting_date(a.created_at).isoformat() if a else None,
+                                "by": person(a.created_by) if a else ""}}
 
 
 def year_of(entity, day: date) -> dict:
