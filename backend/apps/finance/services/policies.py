@@ -161,7 +161,8 @@ def person(u) -> str:
 
 def on_statement(entity, day: date | None = None) -> dict:
     """What is printed under a statement: whether the sheet was approved, for a company that uses it; and the choices in force on the
-    statement's last day (`day`), always: they shape its figures even after the feature was switched off."""
+    statement's last day (`day`), always: they shape its figures even after the feature was switched off. Statements leave the company, so
+    a user without a name stays unnamed: never the email."""
     made = {key: chosen(entity.id, key, day) for key in CHOICES} if day else {}
     named = [{"name": list(CHOICES[k][0]), "value": list(CHOICES[k][2][v])} for k, v in made.items() if v]
     out = {"policy_choices": named} if named else {}
@@ -170,7 +171,7 @@ def on_statement(entity, day: date | None = None) -> dict:
     s = state(entity)
     a = s["approval"]
     return out | {"policies": {"state": s["state"], "name": a.name if a else "", "capacity": a.capacity if a else "", "on": accounting_date(a.created_at).isoformat() if a else None,
-                                "by": person(a.created_by) if a else ""}}
+                                "by": a.created_by.full_name if a else ""}}
 
 
 def year_of(entity, day: date) -> dict:

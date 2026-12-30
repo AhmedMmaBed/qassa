@@ -365,9 +365,12 @@ def test_statements_and_closing_say_so(b):
     assert level(False) == [("policies_never", "info")] and level(True) == [("policies_never", "reason")]
     assert line("income-statement", **{"from": today(), "to": today()})["state"] == "never"
     b.approve()
+    User.objects.filter(email="owner@shop.test").update(full_name="")
+    assert line("balance-sheet", as_of=today())["by"] == ""       # no name: not the email, a statement leaves the company
+    User.objects.filter(email="owner@shop.test").update(full_name="منى")
     assert level(False) == [] == level(True)
-    want = {"state": "approved", "name": "سارة", "capacity": "company", "on": str(today()), "by": policies.person(User.objects.get(email="owner@shop.test"))}
-    assert want["by"] and line("balance-sheet", as_of=today()) == want == line("xbrl", year_end=today()) == line("income-statement", **{"from": today(), "to": today()})
+    want = {"state": "approved", "name": "سارة", "capacity": "company", "on": str(today()), "by": "منى"}
+    assert line("balance-sheet", as_of=today()) == want == line("xbrl", year_end=today()) == line("income-statement", **{"from": today(), "to": today()})
     r = b.api.post(f"/api/v1/accounting/report-versions?legal_entity_id={b.e.id}", {"kind": "balance_sheet", "params": {"as_of": str(today())}}, format="json")
     assert b.api.get(f"/api/v1/accounting/report-versions/{r.json()['id']}").json()["data"]["policies"] == want
     b.choose()

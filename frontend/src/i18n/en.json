@@ -4843,6 +4843,7 @@
     "opinion": "Opinion",
     "entered": "Entered in the system by {{by}}, {{at}}",
     "signature": "Signature",
-    "who": "Entered by"
+    "who": "Entered by",
+    "aUser": "a user of the system"
   }
 }

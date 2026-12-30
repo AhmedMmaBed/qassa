@@ -35,7 +35,7 @@ export function PolicyLine({ x }: { x: OnSheet }) {
   const { t, i18n } = useTranslation()
   const p = x.policies, l = i18n.language === 'ar' ? 0 : 1
   return <>{x.policy_choices?.map((c) => <div className="cap muted" key={c.name[1]}>{c.name[l]}: {c.value[l]}</div>)}
-    {p && <div className="cap muted">{t(`pol.line.${p.state}`, { name: p.name, as: p.capacity && t(`pol.as.${p.capacity}`), on: p.on, by: p.by })}</div>}</>
+    {p && <div className="cap muted">{t(`pol.line.${p.state}`, { name: p.name, as: p.capacity && t(`pol.as.${p.capacity}`), on: p.on, by: p.by || t('pol.aUser') })}</div>}</>
 }
 
 /** For the accounting screens: the sheet waits for the accountant. Shows nothing once it is approved, or when the company does not use it. */
