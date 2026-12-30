@@ -130,7 +130,7 @@ class SalonSettingsView(TenantAPIView):
             whole_company(request)          # these hold in every branch (a till switch: in each that did not decide for itself)
         for k, v in s.validated_data.items():
             setattr(obj, k, v)
-        obj.save()
+        obj.save(update_fields=list(s.validated_data))      # only what was sent: someone else may be changing another setting now
         audit("org.salon_settings", tenant_id=request.tenant_id, actor=request.user, obj=obj,
               data={k: str(v) if isinstance(v, Decimal) else v for k, v in s.validated_data.items()})
         return Response(SalonSettingsSerializer(obj, context=_shop(request)).data)
