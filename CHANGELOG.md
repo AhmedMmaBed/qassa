@@ -10,6 +10,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - With several banks, each payment names its bank: transfers (also between banks), expenses, assets, suppliers, settlements, commissions, tips and sales tax. One bank is marked to receive customers' transfers.
 ### Fixed
 - An account whose number was changed can no longer be created a second time by the starter chart.
+### Fixed — for every company
+- Reports with accounts opened under a cost-of-sales account: net profit by branch, cost of goods sold and the expenses report now count them in cost of sales, like the income statement. Gross profit by branch and total expenses may change for a company that added such accounts; net profit does not.
 ### Added — correcting commissions
 - A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
 - When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.

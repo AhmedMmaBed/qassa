@@ -11,6 +11,7 @@ from apps.accounting.services.posting import Line, post_entry, resolve_role
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.finance.services import chart, reports
+from apps.reporting.core import REPORTS, Ctx
 from tests.conftest import add_member
 from tests.test_retail_products import code, shop  # noqa: F401 -- fixture
 from tests.test_retail_stock import client_for
@@ -64,10 +65,16 @@ def test_costs_under_a_cost_account_are_in_the_gross_profit(shop):  # noqa: F811
     _, owner, branch = shop
     e, today = branch.legal_entity, accounting_date()
     mine = new(e, owner, "510101", resolve_role(e.id, "COGS_PRODUCTS"), "expense")
-    entry(e, owner, mine, resolve_role(e.id, "CAPITAL"), "4")
+    post_entry(legal_entity_id=e.id, entry_date=today, user=owner, kind="auto", branch_id=branch.id,
+               lines=[Line(mine, debit=D(4), branch_id=branch.id), Line("CAPITAL", credit=D(4), branch_id=branch.id)])
     assert finance.income_statement(e, today, today)["gross_profit"] == "-4.000"
     p = finance.profit_summary(today, today)["profit"]
     assert (p["cogs"], p["gross"], p["net"]) == ("4.000", "-4.000", "-4.000")
+    ctx = Ctx(today, today, cost=True)
+    by_branch = REPORTS["profit_net"].fn(ctx, "")
+    assert [[r[k] for k in ("cogs", "gross", "expenses", "net")] for r in by_branch.rows if r["net"]] == [[4, -4, 0, -4]]
+    assert (by_branch.totals["gross"], REPORTS["cogs"].fn(ctx, "").totals["cost"], REPORTS["expenses"].fn(ctx, "").totals["amount"]) == (-4, 4, 0)
+    assert xbrl.mapping(e.id)[mine.id] == "ifrs-full:CostOfSales"
 
 
 def test_renumbering_keeps_the_books_and_never_doubles_an_account(shop):  # noqa: F811

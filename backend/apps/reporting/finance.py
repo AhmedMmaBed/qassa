@@ -26,9 +26,11 @@ def _entries(ctx: Ctx):
 
 
 def _direct() -> set[int]:
-    from apps.accounting.models import AccountRoleMapping
+    """Cost of sales as the income statement shows it: with the accounts opened under it."""
     from apps.accounting.services.finance import DIRECT_COSTS
-    return set(AccountRoleMapping.objects.filter(role__in=DIRECT_COSTS).values_list("account_id", flat=True))
+    from apps.accounting.services.tree import accounts_of
+    from apps.tenancy.models import LegalEntity
+    return {a for e in LegalEntity.objects.values_list("id", flat=True) for a in accounts_of(e, *DIRECT_COSTS)}
 
 
 @report("profit_net", FINANCE, "صافي الربح", "Net profit", perms=COST, filters=("period", "compare", "branch"),
