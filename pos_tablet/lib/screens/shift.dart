@@ -98,7 +98,9 @@ class _ShiftScreenState extends State<ShiftScreen> {
 
   Future<void> _close() async {
     final shift = a.shift!;
+    final blind = shift['expected_now'] == null;   // counts without being told what it should hold (D-025)
     final expected = safe(shift['expected_now']);
+    var empty = false;
     final counts = {for (final d in [...notes, ...coins]) d: TextEditingController()};
     final notesC = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (d) => StatefulBuilder(builder: (d, set) {
@@ -106,8 +108,8 @@ class _ShiftScreenState extends State<ShiftScreen> {
       return AlertDialog(
         title: Text(tr('closeShift')),
         content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (expected == zero) Text(tr('noCashToCount')) else ...[
-            Text(tr('countHelp')),
+          if (!blind && expected == zero) Text(tr('noCashToCount')) else ...[
+            Text(tr(blind ? 'blindHelp' : 'countHelp')),
             const SizedBox(height: 8),
             for (final den in [...notes, ...coins])
               Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
@@ -120,12 +122,13 @@ class _ShiftScreenState extends State<ShiftScreen> {
               ])),
             const Divider(),
             Row(children: [Text(tr('counted'), style: const TextStyle(fontWeight: FontWeight.w800)), const Spacer(), Text(kwd((counted / 1000).toStringAsFixed(3)), textDirection: TextDirection.ltr)]),
-            Row(children: [Text(tr('expected')), const Spacer(), Text(kwd(shift['expected_now'] ?? '0'), textDirection: TextDirection.ltr)]),
+            if (blind && counted == 0) SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('emptyDrawer')), value: empty, onChanged: (v) => set(() => empty = v)),
+            if (!blind) Row(children: [Text(tr('expected')), const Spacer(), Text(kwd(shift['expected_now'] ?? '0'), textDirection: TextDirection.ltr)]),
           ],
           const SizedBox(height: 8),
           TextField(controller: notesC, decoration: InputDecoration(labelText: isAr ? 'ملاحظات' : 'Notes')),
         ]))),
-        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('cancel'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('save')))],
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('cancel'))), FilledButton(onPressed: blind && counted == 0 && !empty ? null : () => Navigator.pop(d, true), child: Text(tr('save')))],
       );
     }));
     if (ok != true) return;
@@ -133,7 +136,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
     try {
       final den = {for (final e in counts.entries) if ((int.tryParse(e.value.text) ?? 0) > 0) e.key: int.parse(e.value.text)};
       if (!mounted) return;
-      final done = await withBoss(context, a, 'close', (h) => a.api.post('/pos/sessions/${shift['id']}/close', {'denominations': den, 'notes': notesC.text}, null, h));
+      final done = await withBoss(context, a, 'close', (h) => a.api.post('/pos/sessions/${shift['id']}/close', {'denominations': den, 'notes': notesC.text, if (blind && den.isEmpty) 'counted_cash': '0'}, null, h));
       if (!done) return;
       await _load();
       await _report(shift['id'] as int, print: true);
@@ -181,6 +184,8 @@ class _ShiftScreenState extends State<ShiftScreen> {
     }
   }
 
+  bool _due(J? s) => s?['close_due_at'] != null && !DateTime.parse('${s!['close_due_at']}').isAfter(DateTime.now());
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: a,
@@ -202,7 +207,8 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     const SizedBox(width: 16),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${s == null ? tr('shiftClosed') : tr('shiftOpen')}${a.register == null ? '' : ' · ${a.registers.where((r) => r['id'] == a.register).firstOrNull?['name'] ?? ''}'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      if (s != null) Text(['${tr('openedAt')}: ${when(s['opened_at'] as String?)}', '${tr('float')}: ${kwd(s['opening_float'])}', '${tr('expected')}: ${kwd(s['expected_now'] ?? '0')}'].join(narrow ? '\n' : ' · ')),
+                      if (s != null) Text(['${tr('openedAt')}: ${when(s['opened_at'] as String?)}', '${tr('float')}: ${kwd(s['opening_float'])}', if (s['expected_now'] != null) '${tr('expected')}: ${kwd(s['expected_now'])}', if (s['close_due_at'] != null) '${tr('closeAt')}: ${when(s['close_due_at'] as String?)}'].join(narrow ? '\n' : ' · ')),
+                      if (_due(s)) Text(tr('closeDue'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w800)),
                     ])),
                     if (may && !narrow) button,
                   ]),

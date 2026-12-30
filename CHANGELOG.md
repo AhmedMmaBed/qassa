@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — closing shifts (D-025), each off until turned on, for all branches or one
+- A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
+- Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
+- An allowed drawer difference: up to it, the difference is posted by itself. A larger one waits for a manager, as before.
 ### Added — cash to the nearest 5 fils (D-024)
 - For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
 - Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.

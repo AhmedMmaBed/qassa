@@ -15,7 +15,7 @@ from apps.inventory.api.stock import my_places
 from apps.inventory.models import BatchLevel, PurchaseOrder, PurchaseRequest, StockCount, StockTransfer
 from apps.pos.api.report_views import _scope
 from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine
-from apps.pos.services import reports, sales
+from apps.pos.services import reports, sales, shift_rules
 from apps.pos.services.stock_levels import low_stock
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import Branch
@@ -85,8 +85,9 @@ class SummaryView(TenantAPIView):
             out["profit"] = full["profit"]
         if me.has_perm("cash.session.open") or me.has_perm("cash.variance.approve"):
             ss = CashSession.objects.filter(status="open", branch__in=branches).select_related("branch", "register", "opened_by").order_by("opened_at")
+            hidden = {b.id for b in branches if shift_rules.hidden_from(me, b.id)}
             out["shifts"] = [{"id": s.id, "branch_name": s.branch.name_ar, "branch_name_en": s.branch.name_en, "register": s.register.name if s.register_id else "",
-                              "cashier": s.opened_by.full_name, "opened_at": s.opened_at, "cash": str(sales.expected_cash(s))} for s in ss[:100]]
+                              "cashier": s.opened_by.full_name, "opened_at": s.opened_at, "cash": None if s.branch_id in hidden else str(sales.expected_cash(s))} for s in ss[:100]]
         if me.has_perm("inventory.view") and "product_catalogue" in usable:
             out["stock"] = stock_alerts(request, scope, usable)
         if me.has_perm("customers.view"):

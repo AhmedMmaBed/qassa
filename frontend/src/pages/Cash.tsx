@@ -16,6 +16,7 @@ import { useFeatures } from '../features'
 import { RegisterPicker, useRegister, type Register } from '../register'
 import { MoveCash } from './Treasury'
 import { useManagerCard } from '../till/ManagerCard'
+import { ShiftDueNotice } from '../till/ShiftDueNotice'
 
 // Kuwaiti notes and coins (same list as the server)
 const NOTES = ['20.000', '10.000', '5.000', '1.000', '0.500', '0.250']
@@ -188,7 +189,7 @@ export default function Cash() {
   const toast = useToast()
   const list = useQuery({ queryKey: ['session', branch?.id, 'all'], enabled: !!branch, queryFn: () => api<CashSession[]>(`/pos/sessions?branch_id=${branch!.id}`) })
   const [opening, setOpening] = useState(false)
-  const [closing, setClosing] = useState<{ counts: Record<string, string>; notes: string } | null>(null)
+  const [closing, setClosing] = useState<{ counts: Record<string, string>; notes: string; empty?: boolean } | null>(null)
   const [report, setReport] = useState<number | null>(null)
   const { membership } = useAuth()
   // the offline till sells only while the shift is open: refresh its snapshot when the shift opens or closes
@@ -206,23 +207,26 @@ export default function Cash() {
   const open = list.data?.find((s) => s.status === 'open' && (!reg.id || s.register === reg.id))
   const [counters, setCounters] = useState(false)
   const noCash = !!open && Number(open.expected_now ?? '1') === 0   // no float and no cash taken: nothing to count
+  const blind = !!open && open.expected_now === null      // counts without being told what it should hold (D-025)
+  const nothing = !!closing && !Object.keys(counts(closing.counts)).length
   const vPill = (s: CashSession) => s.variance_status === 'pending' ? <span className="pill warn">{t('cash.pending')}</span>
-    : s.variance_status === 'approved' ? <span className="pill info">{t('cash.approved')}</span> : s.status === 'closed' ? <span className="pill good">{t('cash.balanced')}</span> : <span className="pill good">{t('cash.open')}</span>
+    : s.variance_status === 'approved' ? <span className="pill info">{t(s.variance_approved_by ? 'cash.approved' : 'cash.withinLimit')}</span> : s.status === 'closed' ? <span className="pill good">{t('cash.balanced')}</span> : <span className="pill good">{t('cash.open')}</span>
   return (
     <>
       <Head title={t('nav.cash')} sub={t('cash.sub')}>
         <RegisterPicker />
         {has('registers') && can('org.manage') && <button className="btn" onClick={() => setCounters(true)}><Icon name="settings" />{t('till.registers')}</button>}
-        {retail && open && can('cash.session.open') && <button className="btn" onClick={() => setReport(open.id)}><Icon name="printer" />{t('till.xReport')}</button>}
+        {retail && open && !blind && can('cash.session.open') && <button className="btn" onClick={() => setReport(open.id)}><Icon name="printer" />{t('till.xReport')}</button>}
         {branch && <button className="btn" onClick={() => setMoving(true)}><Icon name="bank" />{t('trs.move')}</button>}
         {!open && can('cash.session.open') && <button className="btn primary" onClick={() => setOpening(true)}><Icon name="key" />{t('cash.openBtn')}</button>}
         {open && can('cash.session.open') && <button className="btn primary" onClick={() => { closeS.reset(); setClosing({ counts: {}, notes: '' }) }}><Icon name="shield" />{t('cash.closeBtn')}</button>}
       </Head>
       <ErrorText error={list.error || approve.error} />
+      <ShiftDueNotice shift={open} link={false} />
       {open && <div className="grid stats" style={{ marginBottom: 14 }}>
         <Stat label={t('cash.openedAt')} value={<bdi className="num" style={{ fontSize: 16 }}>{dt(open.opened_at, lang)}</bdi>} />
         <Stat label={t('cash.float')} value={formatKWD(open.opening_float, lang)} />
-        <Stat label={t('cash.expected')} value={formatKWD(open.expected_now ?? '0', lang)} />
+        <Stat label={t('cash.expected')} value={blind ? t('cash.hidden') : formatKWD(open.expected_now ?? '0', lang)} />
         <Stat label={t('cash.status')} value={<span className="pill good">{t('cash.open')}</span>} />
       </div>}
       {!open && !list.isPending && can('cash.session.open') && <div className="notice"><Icon name="info" />{t('cash.closedNotice')}</div>}
@@ -251,16 +255,17 @@ export default function Cash() {
           <ErrorText error={approveOpen.error} />
         </>}
       </Dialog>
-      <Dialog open={!!closing} title={t('cash.closeBtn')} onClose={() => setClosing(null)} busy={closeS.busy || (!!closing && !noCash && card.rule('close') === 'card' && !Object.keys(counts(closing.counts)).length)}
-        onSubmit={() => card.ask('close', (headers) => closeS.saveAsync({ path: `/pos/sessions/${open!.id}/close`, headers, body: { denominations: counts(closing!.counts), notes: closing!.notes } }).catch((e) => { if (Object.keys(headers).length) throw e }))}>
+      <Dialog open={!!closing} title={t('cash.closeBtn')} onClose={() => setClosing(null)} busy={closeS.busy || (nothing && !noCash && !closing?.empty && (blind || card.rule('close') === 'card'))}
+        onSubmit={() => card.ask('close', (headers) => closeS.saveAsync({ path: `/pos/sessions/${open!.id}/close`, headers, body: { denominations: counts(closing!.counts), notes: closing!.notes, ...(nothing && closing!.empty ? { counted_cash: '0' } : {}) } }).catch((e) => { if (Object.keys(headers).length) throw e }))}>
         {closing && noCash && <>
           <div className="notice info"><Icon name="info" />{t('cash.noCashToCount')}</div>
           <label className="field">{t('cust.notes')}<textarea className="input" value={closing.notes} onChange={(e) => setClosing({ ...closing, notes: e.target.value })} /></label>
           <ErrorText error={closeS.error} />
         </>}
         {closing && !noCash && <>
-          <div className="notice info"><Icon name="info" />{t('cash.countHelp')}</div>
+          <div className="notice info"><Icon name="info" />{t(blind ? 'cash.blindHelp' : 'cash.countHelp')}</div>
           <CountTable value={closing.counts} onChange={(c) => setClosing({ ...closing, counts: c })} />
+          {blind && nothing && <label className="chk">{t('cash.emptyDrawer')}<input type="checkbox" className="sw" checked={!!closing.empty} onChange={(e) => setClosing({ ...closing, empty: e.target.checked })} /></label>}
           {open?.expected_now && <div className="tot"><span className="muted">{t('cash.expected')}</span><span className="money">{formatKWD(open.expected_now, lang)}</span></div>}
           <label className="field">{t('cust.notes')}<textarea className="input" value={closing.notes} onChange={(e) => setClosing({ ...closing, notes: e.target.value })} /></label>
           <ErrorText error={closeS.error} />

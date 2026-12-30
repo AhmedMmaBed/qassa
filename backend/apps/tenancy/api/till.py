@@ -1,5 +1,5 @@
 """The till settings of the company and of each branch: one screen for the owner or whoever manages every branch (D-022)."""
-from django.db import transaction
+from django.db import models, transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.tenancy.api.base import TenantAPIView, branch_for
-from apps.tenancy.models import Branch, BranchTillSettings
+from apps.tenancy.models import Branch, BranchTillSettings, SalonSettings
 from apps.tenancy.services import till
 
 
@@ -17,19 +17,29 @@ def whole_company(request):
         raise DomainError(code="till_settings_company")
 
 
+def till_field(name, **kw):
+    """The input of one till setting, the same for the company and for a branch."""
+    f = SalonSettings._meta.get_field(name)
+    if f.choices:
+        return serializers.ChoiceField(choices=[c for c in f.choices if c[0]], allow_blank=True, required=False, **kw)
+    if isinstance(f, models.DecimalField):
+        return serializers.DecimalField(max_digits=f.max_digits, decimal_places=f.decimal_places, min_value=0, max_value=100, required=False, **kw)
+    return serializers.BooleanField(required=False, **kw)
+
+
 # null: as the company
-BranchTillIn = type("BranchTillIn", (serializers.Serializer,), {k: serializers.BooleanField(required=False, allow_null=True) for k in till.SWITCHES})
+BranchTillIn = type("BranchTillIn", (serializers.Serializer,), {k: till_field(k, allow_null=True) for k in till.SWITCHES})
 
 
 class BranchTillOut(serializers.Serializer):
     id = serializers.IntegerField()
     name_ar = serializers.CharField()
     name_en = serializers.CharField()
-    own = serializers.DictField(child=serializers.BooleanField())      # only what differs from following the company
+    own = serializers.DictField()      # only what differs from following the company
 
 
 class TillSettingsOut(serializers.Serializer):
-    company = serializers.DictField(child=serializers.BooleanField())
+    company = serializers.DictField()
     branches = BranchTillOut(many=True)
 
 
@@ -58,7 +68,7 @@ class BranchTillSettingsView(TenantAPIView):
         whole_company(request)
         s = BranchTillIn(data=request.data)
         s.is_valid(raise_exception=True)
-        said = dict(s.validated_data)
+        said = {k: till.plain(v) for k, v in s.validated_data.items()}
         with transaction.atomic():
             BranchTillSettings.objects.get_or_create(tenant_id=request.tenant_id, branch=branch)
             row = BranchTillSettings.objects.select_for_update().get(branch=branch)     # two switches pressed at once: both are kept

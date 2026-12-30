@@ -11,4 +11,6 @@ test('back to what the company has is not a decision of the branch', () => {
   expect(branchValue({ till_card: true }, 'till_card', false)).toBe(false)
   expect(branchValue({ till_card: true }, 'till_card', true)).toBe(null)
   expect(branchValue({}, 'till_card', false)).toBe(null)
+  expect(branchValue({ till_shift_end: '8' }, 'till_shift_end', '')).toBe('')
+  expect(branchValue({ till_variance_limit: '0.500' }, 'till_variance_limit', '0.500')).toBe(null)
 })

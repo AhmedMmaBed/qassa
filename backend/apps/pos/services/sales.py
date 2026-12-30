@@ -208,6 +208,7 @@ def count_denominations(counts: dict) -> tuple[Decimal, dict]:
 
 def close_session(session: CashSession, counted, user, notes="", denominations=None, approved_by=None) -> CashSession:
     from apps.accounting.services.treasury import refuse_if_waiting
+    from apps.pos.services import late_cash, shift_rules
     with transaction.atomic():
         s = CashSession.objects.select_for_update().get(id=session.id)
         if s.status != CashSession.Status.OPEN:
@@ -224,12 +225,18 @@ def close_session(session: CashSession, counted, user, notes="", denominations=N
         s.variance = money(s.counted_cash - s.expected_cash)
         s.status, s.closed_by, s.closed_at, s.notes = CashSession.Status.CLOSED, user, timezone.now(), notes
         s.variance_status = CashSession.Variance.NONE if s.variance == 0 else CashSession.Variance.PENDING
+        # up to the branch's limit it goes to the books at once, with nobody's approval on it; in a closed month a person decides
+        small = shift_rules.allowed(s) and late_cash.month_open(s, accounting_date(s.closed_at))
+        if small:
+            s.variance_status = CashSession.Variance.APPROVED
         s.close_approved_by = approved_by
         s.z_number = next_number(s.tenant_id, f"z:{s.branch_id}:{s.register_id or 0}")
         s.save()
+        if small:
+            ledger.post_cash_variance(s, s.branch.legal_entity_id, user)
         audit("cash.session.closed", tenant_id=s.tenant_id, actor=user, obj=s,
               data={"expected": str(s.expected_cash), "counted": str(s.counted_cash), "variance": str(s.variance),
-                    "denominations": s.denominations})
+                    "denominations": s.denominations, "within_limit": small})
     return s
 
 

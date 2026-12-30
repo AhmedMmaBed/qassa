@@ -11,6 +11,7 @@ from apps.accounting.services import treasury
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.pos.models import CashSession, Register
+from apps.pos.services import shift_rules
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.models import Branch, LegalEntity
 
@@ -90,13 +91,15 @@ class TreasuryView(TenantAPIView):
         places = []
         for b in branches:
             tills = treasury.drawers(b.id)
+            # an open drawer's cash is not shown to whoever counts it without being told (D-025)
+            hidden = set(CashSession.objects.filter(branch=b, status=CashSession.Status.OPEN).values_list("register_id", flat=True)) if shift_rules.hidden_from(m, b.id) else set()
             names = dict(Register.objects.filter(id__in=[x for x in tills if x]).values_list("id", "name"))
             if not CashSession.objects.filter(branch=b).exists():   # nothing says yet which drawer holds the opening balance
                 places.append({"kind": "drawer", "branch": b.id, "register": None, "name": "", "amount": str(treasury.drawer_holds(b.id))})
                 tills = [x for x in tills if x]
                 places += [{"kind": "drawer", "branch": b.id, "register": x, "name": names[x], "amount": "0.000"} for x in tills]
             else:
-                places += [{"kind": "drawer", "branch": b.id, "register": x, "name": names.get(x, ""), "amount": str(treasury.drawer_holds(b.id, x))} for x in tills]
+                places += [{"kind": "drawer", "branch": b.id, "register": x, "name": names.get(x, ""), "amount": None if x in hidden else str(treasury.drawer_holds(b.id, x))} for x in tills]
             if safes:
                 places += [{"kind": k, "branch": b.id, "amount": str(treasury.balance(entity.id, k, b.id))} for k in ("safe", "petty")]
         if safes and allowed is None:
@@ -122,7 +125,12 @@ class TransfersView(TenantAPIView):
         sides = {side: branch_for(request, v.pop(f"{side}_id")) if v.get(f"{side}_id") is not None else v.pop(f"{side}_id") for side in ("from_branch", "to_branch")}
         if not any(sides.values()) and request.membership.branch_ids() is not None:
             raise DomainError(code="all_branches_required")
-        t = treasury.transfer(entity=entity, user=request.user, membership=request.membership, **sides, **v)
+        try:
+            t = treasury.transfer(entity=entity, user=request.user, membership=request.membership, **sides, **v)
+        except DomainError as e:
+            if e.code == "transfer_not_enough" and any(b and shift_rules.hidden_from(request.membership, b.id) for b in sides.values()):
+                raise DomainError(code=e.code)       # without how much there is
+            raise
         return Response(TransferOut(t).data, status=status.HTTP_201_CREATED)
 
 
