@@ -33,7 +33,16 @@ def _missing_depreciation(entity_id, end) -> list[str]:
     return sorted(missing)
 
 
-def checklist(period: FiscalPeriod, books=None) -> list[dict]:
+def policy_findings(entity, year=False) -> list[dict]:
+    """The policy sheet is not approved as it stands. It never holds up a month; closing a year over it needs a reason."""
+    from apps.finance.services import policies
+    if not policies.in_use(entity.tenant_id):
+        return []
+    state = policies.state(entity)["state"]
+    return [] if state in policies.APPROVED else [{"code": f"policies_{state}", "level": REASON if year else INFO, "count": None}]
+
+
+def checklist(period: FiscalPeriod, books=None, year=False) -> list[dict]:
     """The findings for this period, most serious first. `books`: a check_books() result already at hand (closing a year)."""
     from apps.accounting.services.finance import balance_of, cancelled
     from apps.accounting.services.integrity import check_books
@@ -77,6 +86,7 @@ def checklist(period: FiscalPeriod, books=None) -> list[dict]:
         Q(paid_on__isnull=True) | Q(paid_on__gt=end)).exclude(id__in=cancelled("expense", "recorded"))
     add(INFO, "expenses_unpaid", owed.count(), amount=str(owed.aggregate(s=Sum("amount"))["s"] or 0))
     add(INFO, "earlier_periods_open", FiscalPeriod.objects.filter(legal_entity_id=entity_id, end_date__lt=period.start_date, status="open").count())
+    out += policy_findings(period.legal_entity, year)
     return sorted(out, key=lambda f: (BLOCK, REASON, INFO).index(f["level"]))
 
 

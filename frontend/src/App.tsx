@@ -74,6 +74,7 @@ import PlatformPayments from './pages/PlatformPayments'
 import Feedback from './pages/Feedback'
 import RetailBooks from './accounting/RetailBooks'
 import Tax from './accounting/Tax'
+import Policies from './accounting/Policies'
 import XbrlReport from './pages/XbrlReport'
 import Treasury from './pages/Treasury'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
@@ -297,6 +298,7 @@ function TenantApp() {
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/retail', label: t('acr.title'), icon: 'layers', show: has('retail_accounting') && can('accounting.view') },
+    { path: '/accounting/policies', label: t('pol.title'), icon: 'shield', show: has('accounting_policies') && can('accounting.view') && wholeCompany },
     { path: '/accounting/tax', label: t('tax.title'), icon: 'percent', show: has('tax') && can('accounting.view') && wholeCompany },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
   ]
@@ -440,6 +442,7 @@ function TenantApp() {
     <Route path="/accounting/payables" element={<Payables />} />
     <Route path="/accounting/trial-balance" element={<TrialBalance />} />
     <Route path="/accounting/retail" element={<RetailBooks />} />
+    <Route path="/accounting/policies" element={<Policies />} />
     <Route path="/accounting/tax" element={<Tax />} />
     <Route path="/accounting/xbrl" element={<XbrlReport />} />
     <Route path="/accounting/statements" element={<Statements />} />

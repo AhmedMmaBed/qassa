@@ -25,12 +25,11 @@ def _entries(ctx: Ctx):
             .exclude(entry__source_type=CLOSING).exclude(entry__reversal_of__source_type=CLOSING))
 
 
-def _direct() -> set[int]:
-    """Cost of sales as the income statement shows it: with the accounts opened under it."""
-    from apps.accounting.services.finance import DIRECT_COSTS
-    from apps.accounting.services.tree import accounts_of
+def _direct(ctx: Ctx) -> set[int]:
+    """Cost of sales as the income statement of this period shows it; the period it is compared with is shown the same way."""
+    from apps.accounting.services.finance import direct_accounts
     from apps.tenancy.models import LegalEntity
-    return {a for e in LegalEntity.objects.values_list("id", flat=True) for a in accounts_of(e, *DIRECT_COSTS)}
+    return {a for e in LegalEntity.objects.values_list("id", flat=True) for a in direct_accounts(e, ctx.d_to)}
 
 
 @report("profit_net", FINANCE, "صافي الربح", "Net profit", perms=COST, filters=("period", "compare", "branch"),
@@ -46,7 +45,7 @@ def profit_net(ctx, compare=""):
     def get(c, branches):
         p = profit_summary(c.d_from, c.d_to, branches)["profit"]
         return {k: Decimal(p[k]) for k in keys}
-    direct = _direct()
+    direct = _direct(ctx)
     pay = set(AccountRoleMapping.objects.filter(role="COMMISSION_EXPENSE").values_list("account_id", flat=True))
     per = defaultdict(lambda: dict.fromkeys(keys, ZERO))
     for b, kind, acc, d, c in (_entries(ctx).filter(account__type__in=["revenue", "expense"]).order_by().values_list("branch_id", "account__type", "account_id")
@@ -80,10 +79,10 @@ def profit_net(ctx, compare=""):
 
 
 @report("cogs", FINANCE, "تكلفة البضاعة المباعة", "Cost of goods sold", perms=COST, filters=("period", "branch"),
-        note=("كل ما قُيّد على حسابات تكلفة المبيعات: تكلفة المبيع ناقص المرتجع، ونصيب ما بيع من الشحن والجمارك، وفروق الجرد إن لم يكن لها حساب خاص.",
-              "Everything posted to the cost of sales accounts: goods sold less goods returned, the sold share of freight and customs, and count differences unless they have an account of their own."))
+        note=("كل ما قُيّد على حسابات تكلفة المبيعات: تكلفة المبيع ناقص المرتجع، ونصيب ما بيع من الشحن والجمارك، وفروق الجرد، وباقي خسائر المخزون إن اختارت الشركة ذلك في سياساتها المحاسبية.",
+              "Everything posted to the cost of sales accounts: goods sold less goods returned, the sold share of freight and customs, count differences, and the other stock losses if the company chose so in its accounting policies."))
 def cogs(ctx, compare=""):
-    direct, out = _direct(), defaultdict(lambda: {"cost": ZERO, "revenue": ZERO})
+    direct, out = _direct(ctx), defaultdict(lambda: {"cost": ZERO, "revenue": ZERO})
     q = _entries(ctx).filter(Q(account_id__in=direct) | Q(account__type="revenue")).order_by().annotate(m=TruncMonth("entry__entry_date"))
     for m, kind, d, c in q.values_list("m", "account__type").annotate(d=Sum("debit"), c=Sum("credit")):
         out[m]["revenue" if kind == "revenue" else "cost"] += c - d if kind == "revenue" else d - c
@@ -96,7 +95,7 @@ def cogs(ctx, compare=""):
 
 @report("expenses", FINANCE, "المصروفات", "Expenses", perms=BOOKS, filters=("period", "compare", "branch"), note=LEDGER_NOTE)
 def expenses(ctx, compare=""):
-    direct = _direct()
+    direct = _direct(ctx)
 
     def get(c):
         q = _entries(c).filter(account__type="expense").exclude(account_id__in=direct).order_by().values("account_id", "account__code", "account__name_ar", "account__name_en")

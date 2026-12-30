@@ -12,6 +12,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - An account whose number was changed can no longer be created a second time by the starter chart.
 ### Fixed — for every company
 - Reports with accounts opened under a cost-of-sales account: net profit by branch, cost of goods sold and the expenses report now count them in cost of sales, like the income statement. Gross profit by branch and total expenses may change for a company that added such accounts; net profit does not.
+### Added — the company's accounting policies and their approval (docs/accounting/POLICIES.md; off until the platform grants it)
+- One sheet shows what the company can choose and what the system does the same way for everyone. A choice has a first day and a reason, reaches new entries and statements only, and is replaced by a later one, never edited.
+- Two choices: which stock losses count in cost of sales (statements, reports and the ministry form follow it), and the account of a booking deposit that is kept. Without a choice nothing changes.
+- The company's accountant approves the sheet with a name, a capacity and notes. A later change of a choice or of the wording shows as "changed since approval". Statements and the closing checks say which it is; closing a year without an approval needs a written reason. The income statement and the ministry form name the choices in force, also when the feature is switched off later. Nobody of the platform can choose or approve for a company.
 ### Added — correcting commissions
 - A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
 - When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.

@@ -752,7 +752,17 @@
     "commission_not_cancellable": "Only a commission payout or settlement can be cancelled",
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
-    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first"
+    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "policy_unknown": "This policy or choice does not exist",
+    "policy_date_past": "A choice cannot start on a past day",
+    "policy_date_closed": "That day is in a closed month",
+    "policy_same": "This choice is already in force on that day",
+    "policy_withdrawn": "This choice was already withdrawn",
+    "policy_started": "This choice has already begun. Enter a new choice instead.",
+    "policy_licence_required": "Enter the accountant's licence number",
+    "policy_note_required": "Write a note for each line you disagree with",
+    "policy_sheet_changed": "The sheet changed while you were reviewing it. Close this window and review it again.",
+    "policy_owner_only": "Only the owner can approve in this capacity"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1581,7 +1591,8 @@
     "chk": {
       "bs": "Assets = liabilities + equity",
       "mapped": "All accounts mapped",
-      "cf": "Cash flows = change in cash"
+      "cf": "Cash flows = change in cash",
+      "chosen": "Cost of sales as the company chose"
     },
     "tab": {
       "fp": "Financial position",
@@ -2103,7 +2114,9 @@
       "not_settled": "Money not yet received by the bank",
       "expenses_unpaid": "Accrued expenses not paid: {{n}}",
       "earlier_periods_open": "Earlier months still open: {{n}}",
-      "transfers_waiting": "Cash moves waiting for approval: {{n}}"
+      "transfers_waiting": "Cash moves waiting for approval: {{n}}",
+      "policies_never": "The company's accountant has not approved the accounting policies yet",
+      "policies_changed": "The accounting policies changed after the last approval"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -2548,7 +2561,8 @@
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
     "customers_writeoff": "Write off customers' debts",
-    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery"
+    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery",
+    "accounting_policies_approve": "Approve the accounting policies"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -4771,5 +4785,64 @@
     "takesHere": "Customer transfers arrive in this bank",
     "takesHelp": "What customers pay by transfer is entered here, and what is paid back to them by transfer leaves from here. One bank only, for new payments.",
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
+  },
+  "pol": {
+    "title": "Accounting policies",
+    "sub": "What the company chose, what the system does, and the accountant's approval",
+    "open": "Open the sheet",
+    "notice": {
+      "never": "The company's accountant has not approved the accounting policies yet",
+      "changed": "The accounting policies changed after the last approval"
+    },
+    "state": {
+      "never": "Not approved yet",
+      "approved": "Approved",
+      "remarks": "Approved with remarks",
+      "changed": "Changed since approval"
+    },
+    "line": {
+      "never": "Accounting policies: not yet approved by the company's accountant",
+      "approved": "Accounting policies: approved by {{name}} ({{as}}) on {{on}}",
+      "remarks": "Accounting policies: approved with remarks by {{name}} ({{as}}) on {{on}}",
+      "changed": "Accounting policies: changed since the approval by {{name}} on {{on}}"
+    },
+    "as": {
+      "company": "The company's accountant",
+      "licensed": "Licensed external accountant",
+      "owner": "The owner, without an accountant"
+    },
+    "by": "Last approval: {{name}}, {{as}}, {{at}}",
+    "neverHelp": "Without an approval, selling, purchasing and entries all carry on",
+    "approve": "Approve the policies",
+    "changes": "What changed since the approval",
+    "was": "Was",
+    "now": "Now",
+    "gone": "No longer on the sheet",
+    "statement": "The statement",
+    "choices": "The company's choices",
+    "since": "Since {{d}}",
+    "default": "What the system does; the company has not chosen yet",
+    "from": "From {{d}}",
+    "facts": "What the system does for every company",
+    "factsHelp": "These cannot be changed here. You can write a note on them when approving.",
+    "history": "History of choices",
+    "policy": "Policy",
+    "choice": "Choice",
+    "start": "Starts on",
+    "withdrawal": "Withdrawal",
+    "withdraw": "Withdraw the choice",
+    "approvals": "Approvals",
+    "capacity": "Capacity",
+    "midYear": "Changing a policy during the financial year may mean restating and disclosing earlier figures. The usual date is the first day of the next year: {{d}}.",
+    "note": "Note on this line",
+    "agree": "Agree",
+    "disagree": "Disagree",
+    "name": "Name of the person who reviewed the sheet",
+    "licence": "Licence number",
+    "approvedSheet": "The sheet as approved",
+    "opinion": "Opinion",
+    "entered": "Entered in the system by {{by}}, {{at}}",
+    "signature": "Signature",
+    "who": "Entered by"
   }
 }

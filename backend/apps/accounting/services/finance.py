@@ -287,8 +287,8 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     accs = list(Account.objects.filter(legal_entity=entity, is_postable=True).order_by("code"))
     revenue, rev_total = _rows([a for a in accs if a.type == "revenue"], act, -1)
     expenses, exp_total = _rows([a for a in accs if a.type == "expense"], act, 1)
-    cogs_codes = set(accounts_of(entity.id, *DIRECT_COSTS))
-    direct = sum((r["amount"] for r in expenses if r["account_id"] in cogs_codes), ZERO)
+    in_direct = direct_accounts(entity.id, d_to)
+    direct = sum((r["amount"] for r in expenses if r["account_id"] in in_direct), ZERO)
     out = {"from": d_from.isoformat(), "to": d_to.isoformat(), "branch_id": branch_id,
            "revenue": revenue, "total_revenue": rev_total, "expenses": expenses, "total_expenses": exp_total,
            "gross_profit": rev_total - direct, "net_profit": rev_total - exp_total}
@@ -297,6 +297,16 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
 
 # count differences are part of the cost of sales whether or not the company has given them an account of their own
 DIRECT_COSTS = ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES", "COUNT_DIFFERENCES")
+STOCK_LOSSES = ("INVENTORY_LOSSES", "EXPIRY_LOSSES")
+
+
+def direct_accounts(entity_id, on: date) -> set[int]:
+    """The accounts of cost of sales in a statement that ends on this day: other stock losses belong there if the company chose so."""
+    from apps.finance.services import policies
+    losses = STOCK_LOSSES if policies.value(entity_id, "inventory_losses", on) == "all" else ()
+    return set(accounts_of(entity_id, *DIRECT_COSTS, *losses))
+
+
 MONEY_IN, MONEY_OUT = ("payment.received", "deposit.received"), ("refund.paid", "deposit.refunded")
 
 
@@ -308,8 +318,9 @@ def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None
     if branch_ids is not None:
         posted = posted.filter(branch_id__in=branch_ids)
     period = posted.filter(entry__entry_date__gte=d_from)
-    roles = {}
+    roles, in_direct = {}, set()
     for entity_id in AccountRoleMapping.objects.order_by().values_list("legal_entity_id", flat=True).distinct():
+        in_direct |= direct_accounts(entity_id, d_to)
         for acc, names in tree_roles(entity_id).items():
             for role in names:
                 roles.setdefault(role, []).append(acc)
@@ -326,7 +337,7 @@ def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None
 
     act = period.exclude(entry__source_type=CLOSING).exclude(entry__reversal_of__source_type=CLOSING)
     revenue, costs = -total(act.filter(account__type="revenue")), total(act.filter(account__type="expense"))
-    direct, commissions = total(of(act, *DIRECT_COSTS)), total(of(act, "COMMISSION_EXPENSE"))
+    direct, commissions = total(act.filter(account_id__in=in_direct)), total(of(act, "COMMISSION_EXPENSE"))
     packages, deposits = of(period, "CONTRACT_LIABILITY_PACKAGES"), of(posted, "CUSTOMER_DEPOSITS")
     received = total(event(period, *MONEY_IN).filter(account__type="asset").exclude(account_id__in=roles.get("AR_CUSTOMERS", [])))
     refunded = total(event(period, *MONEY_OUT).filter(account_id__in=roles.get("AR_CUSTOMERS", []) + roles.get("CUSTOMER_DEPOSITS", [])))
@@ -394,7 +405,7 @@ def closing_preview(fy: FiscalYear) -> dict:
     """What closing would post, without posting: each P&L account, and the profit (or loss) going to retained earnings."""
     from apps.accounting.services.closing import checklist
     lines, net, preview = _closing_lines(fy)
-    return {"year": fy.name, "checks": checklist(fy.periods.order_by("-number").first()), "date": fy.end_date.isoformat(), "lines": preview, "result": str(-net),
+    return {"year": fy.name, "checks": checklist(fy.periods.order_by("-number").first(), year=True), "date": fy.end_date.isoformat(), "lines": preview, "result": str(-net),
             "outcome": "profit" if net < 0 else "loss" if net > 0 else "nil", "closed": active_closing(fy) is not None, "ended": accounting_date() > fy.end_date,
             "open_periods": fy.periods.filter(status="open").count()}
 
@@ -404,6 +415,7 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
     the year in the same transaction — so nothing can be posted into a closed year afterwards. Reopening the year
     reverses the closing entry (reopen_year)."""
     from apps.accounting.services.integrity import check_books
+    from apps.accounting.services.closing import policy_findings, require_closable
     from apps.accounting.services.ledger import close_period
     if accounting_date() <= fy.end_date:   # closed early, every sale left in the year would be refused
         raise DomainError(code="year_not_ended", details={"end": fy.end_date.isoformat()})
@@ -411,6 +423,8 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
         FiscalYear.objects.select_for_update().get(id=fy.id)
         if active_closing(fy) is not None:
             raise DomainError(code="year_already_closed")
+        unapproved = policy_findings(fy.legal_entity, year=True)
+        require_closable(unapproved, reason)       # also when every month was closed before
         lines, net, _ = _closing_lines(fy)
         if not lines:
             raise DomainError(code="nothing_to_close")
@@ -421,7 +435,8 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
         books = check_books(fy.legal_entity)
         for p in fy.periods.filter(status="open").order_by("number"):
             close_period(p, user, reason=reason, books=books)   # a blocked period undoes the whole close
-    audit("fiscal_year.closed", tenant_id=fy.tenant_id, actor=user, obj=fy, data={"entry": je.number, "result": str(-net)})
+    audit("fiscal_year.closed", tenant_id=fy.tenant_id, actor=user, obj=fy, reason=reason.strip(),
+          data={"entry": je.number, "result": str(-net)} | ({"accepted": [f["code"] for f in unapproved]} if unapproved else {}))
     return je
 
 
