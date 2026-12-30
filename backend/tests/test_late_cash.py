@@ -242,7 +242,11 @@ def test_the_database_keeps_a_settled_match(base):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_two_devices_at_once_share_one_overage(base):
+def test_two_devices_at_once_share_one_overage(base, monkeypatch):
+    from contextlib import nullcontext
+
+    from apps.pos.services import sync_turns
+    monkeypatch.setattr(sync_turns, "turn", lambda tenant: nullcontext(lambda: True))    # both at once: the locks alone must keep this right, not the turns
     s = base
     count(s, str(s["float"] + 5))
     devs = [s["dev"], device(s)]
