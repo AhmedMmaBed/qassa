@@ -349,3 +349,49 @@ def test_a_payout_stays_on_the_list_behind_many_services(earned):  # noqa: F811
     got = row(s, st)
     assert "payout" not in {e["kind"] for e in got["recent"]} and [e["kind"] for e in got["payments"]] == ["payout"]
     assert {e["kind"] for e in got["earned"]} == {"accrual"}
+
+
+def test_the_money_returns_to_the_account_it_left(earned):  # noqa: F811
+    from apps.accounting.models import Account, AccountRoleMapping, JournalEntry
+    s, st, _ = earned
+    pay(s, st, "p", amount="1.500", reference="TR1")
+    with tenant_context(s["t"].id):   # the company moves to another bank between the payout and its cancellation
+        m = AccountRoleMapping.objects.select_related("account").get(role="BANK")
+        old = m.account
+        new = Account.objects.create(legal_entity=old.legal_entity, code="1199", name_ar="بنك ثان", name_en="Second bank", type=old.type, parent=old.parent,
+                                     is_postable=True)
+        AccountRoleMapping.objects.filter(id=m.id).update(account=new)
+    assert cancel(s, st, "c").status_code == 201
+    with tenant_context(s["t"].id):
+        lines = {k: sorted((x.account_id, x.debit, x.credit) for x in JournalEntry.objects.get(source_type=k).lines.all())
+                 for k in ("staff.commission_payout", "staff.commission_cancel")}
+    assert lines["staff.commission_cancel"] == sorted((a, c, d) for a, d, c in lines["staff.commission_payout"])
+    assert old.id in {x[0] for x in lines["staff.commission_cancel"]}
+
+
+def test_nobody_but_the_owner_corrects_their_own(earned):  # noqa: F811
+    from apps.identity.models import User
+    from apps.staff.models import StaffMember
+    s, st, inv = earned
+    pay(s, st, "p", amount="1.500", method="payroll")
+    entry = row(s, st)["payments"][0]["id"]
+    with tenant_context(s["t"].id):
+        Membership.objects.filter(user=s["cashier"]).update(extra_permissions=["commission.pay", "commission.correct"])
+        StaffMember.objects.filter(id=st.id).update(user=s["cashier"])
+    own = client_for(s["cashier"], s["t"])
+    assert code(cancel(s, st, "c", entry, who=own)) == "commission_own"
+    give_back(s, inv)
+    assert code(recover(s, st, "w", own, amount="1.500", method="waived", reason="x")) == "commission_own"
+    assert recover(s, st, "r", own, amount="0.500", method="payroll").status_code == 201   # paying it back is no favour
+    with tenant_context(s["t"].id):
+        boss = Membership.objects.get(role__key="owner").user_id
+        StaffMember.objects.filter(id=st.id).update(user=User.objects.get(id=boss))
+    assert recover(s, st, "o", amount="1.000", method="waived", reason="x").status_code == 201
+
+
+def test_an_entry_missing_from_the_books_is_refused_plainly(earned):  # noqa: F811
+    s, st, _ = earned
+    with tenant_context(s["t"].id):
+        e = CommissionEntry.objects.create(staff=st, kind="payout", amount=D("-1.000"), method="bank")
+    r = cancel(s, st, "c", e.id)
+    assert r.status_code == 422 and code(r) == "commission_entry_missing"

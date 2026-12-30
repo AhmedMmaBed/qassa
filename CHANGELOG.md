@@ -7,7 +7,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — correcting commissions
 - A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
 - When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.
-- New permission "Cancel a commission payout or waive its recovery": owner and operations manager only. The books check now covers commission payouts, cancellations and recoveries.
+- New permission "Cancel a commission payout or waive its recovery": owner and operations manager only, and only the owner may do it for their own commission. The books check now covers commission payouts, cancellations and recoveries.
 
 ### Fixed — title of the blog's first page
 - It ended in "undefined" in browser tabs and search results, in both languages.

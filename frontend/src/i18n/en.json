@@ -745,7 +745,9 @@
     "commission_already_cancelled": "This entry was already cancelled",
     "commission_already_recovered": "A settlement was recorded after this payout. Cancel the settlement first, then the payout",
     "commission_nothing_owed": "The employee owes nothing to settle",
-    "commission_not_cancellable": "Only a commission payout or settlement can be cancelled"
+    "commission_not_cancellable": "Only a commission payout or settlement can be cancelled",
+    "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
+    "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

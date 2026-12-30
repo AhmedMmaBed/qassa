@@ -157,6 +157,12 @@ class CommissionPayoutView(TenantAPIView):
         return Response({"balance": str(commissions.balance(staff))}, status=status.HTTP_201_CREATED)
 
 
+def _not_their_own(request, staff):
+    """Nobody forgives or undoes money of their own, except the company's owner."""
+    if staff.user_id == request.user.id and request.membership.role.key != "owner":
+        raise DomainError(code="commission_own")
+
+
 class CommissionCancelIn(serializers.Serializer):
     reason = serializers.CharField(max_length=300)
 
@@ -173,6 +179,7 @@ class CommissionCancelView(TenantAPIView):
         from apps.staff.services import commissions
         from apps.tenancy.api.base import branch_for
         staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
+        _not_their_own(request, staff)
         original = get_object_or_404(CommissionEntry, pk=entry_id, staff=staff, kind__in=commissions.POSTED)
         s = CommissionCancelIn(data=request.data)
         s.is_valid(raise_exception=True)
@@ -202,8 +209,10 @@ class CommissionRecoveryView(TenantAPIView):
         s = RecoveryIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        if v["method"] == "waived" and not request.membership.has_perm("commission.correct"):
-            raise PermissionDenied()
+        if v["method"] == "waived":
+            if not request.membership.has_perm("commission.correct"):
+                raise PermissionDenied()
+            _not_their_own(request, staff)
         branch = branch_for(request, v["branch_id"])
         commissions.recover(staff=staff, amount=v["amount"], method=v["method"], reference=v["reference"], reason=v["reason"],
                             legal_entity_id=branch.legal_entity_id, branch_id=branch.id, user=request.user)

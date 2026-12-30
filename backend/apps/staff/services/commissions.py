@@ -131,7 +131,10 @@ POSTED = {"payout": ("staff.commission_payout", "commission.paid"), "recovery": 
 
 def journal_of(entry) -> JournalEntry:
     source, event = POSTED[entry.kind]
-    return JournalEntry.objects.get(source_type=source, source_id=str(entry.id), event_type=event)
+    found = JournalEntry.objects.filter(source_type=source, source_id=str(entry.id), event_type=event).first()
+    if found is None:   # the books check reports it; there is nothing to reverse
+        raise DomainError(code="commission_entry_missing")
+    return found
 
 
 def cancel(*, original, reason, user) -> CommissionEntry:
@@ -157,11 +160,11 @@ def cancel(*, original, reason, user) -> CommissionEntry:
             raise DomainError(code="transfer_not_enough", details={"available": str(expected_cash(session))})
         entry = CommissionEntry.objects.create(staff=staff, kind="cancel", amount=back, reference=original.reference, method=method, cancels=original,
                                                cash_session=session, reason=reason)
-        into, out = (RECOVER[method], "COMMISSIONS_PAYABLE") if back > 0 else ("COMMISSIONS_PAYABLE", RECOVER[method])
         post_entry(legal_entity_id=old.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=old.branch_id,
                    source_type="staff.commission_cancel", source_id=str(entry.id), event_type="commission.cancelled",
                    memo=f"Commission {original.kind} cancelled {staff.full_name_ar} {old.number}: {reason}",
-                   lines=[Line(into, debit=abs(back), branch_id=old.branch_id), Line(out, credit=abs(back), branch_id=old.branch_id)])
+                   # the accounts of the original entry, not today's mapping: the money returns to the very bank account it left
+                   lines=[Line(x.account, debit=x.credit, credit=x.debit, branch_id=x.branch_id) for x in old.lines.select_related("account").order_by("line_no")])
         audit("staff.commission_cancelled", tenant_id=staff.tenant_id, actor=user, obj=entry, reason=reason,
               data={"amount": str(abs(back)), "method": method, "kind": original.kind, "original": original.id})
     return entry
