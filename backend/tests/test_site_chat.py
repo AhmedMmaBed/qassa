@@ -1,5 +1,9 @@
 """Conversations on the platform's WhatsApp number: visitor → team, team → visitor, and the suggested reply."""
+import http.client
+import json
 import time
+import urllib.error
+import urllib.request
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -22,6 +26,8 @@ from .conftest import client_for
 
 ALI, SARA, VISITOR, OWN = "96555500001", "96555500002", "96599912345", "96598000000"
 HOOK, SWITCH = "/api/v1/platform/whatsapp/hook", "/api/v1/platform/site-chat"
+
+REAL_CALL = whatsapp._call
 
 
 @pytest.fixture
@@ -351,8 +357,6 @@ def test_the_team_is_told_even_if_the_suggestion_breaks_and_paid_calls_are_limit
 
 
 def test_a_slow_gateway_is_told_apart_from_an_absent_one(settings, monkeypatch):
-    import urllib.error
-    import urllib.request
     settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "PLATFORM_WA_INSTANCE": "kuw1", "WHATSAPP_URL": "https://x.test", "WHATSAPP_TOKEN": "k"}
     for fault, unclear in ((TimeoutError(), True), (ConnectionResetError(), True), (urllib.error.URLError("refused"), False),
                            (urllib.error.HTTPError("u", 504, "x", {}, None), True), (urllib.error.HTTPError("u", 500, "x", {}, None), False)):
@@ -362,3 +366,32 @@ def test_a_slow_gateway_is_told_apart_from_an_absent_one(settings, monkeypatch):
         with pytest.raises(whatsapp.ChannelUnavailable) as e:
             whatsapp.send_platform_message(VISITOR, "x")
         assert isinstance(e.value, whatsapp.DeliveryUnclear) is unclear, fault
+
+
+@pytest.mark.parametrize("answer", [b"<html>ok</html>", b"[1]", b'{"key": "x"}', b'{"key": ["x"]}', http.client.IncompleteRead(b"{")])
+def test_an_odd_answer_from_the_gateway_never_repeats_a_reply(gate, settings, monkeypatch, answer):
+    settings.QASSA = {**settings.QASSA, "WHATSAPP_URL": "https://x.test", "WHATSAPP_TOKEN": "k"}
+    hook(VISITOR, "مرحبا", id="Q1")
+    settle()
+    sent = []
+
+    class Answer:
+        __enter__ = lambda self: self
+        __exit__ = lambda self, *a: None
+
+        def read(self):
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    def send(req, **k):
+        sent.append(json.loads(req.data)["number"])
+        return Answer()
+    monkeypatch.setattr(whatsapp, "_call", REAL_CALL)
+    monkeypatch.setattr(urllib.request, "urlopen", send)
+    hook(ALI, "أهلًا", id="Q2", quoted=alert_for(ALI).wa_id)
+    for _ in range(3):
+        OutboxEvent.objects.filter(status="pending").update(available_at=timezone.now())
+        settle()
+    assert sent.count(VISITOR) == 1 and SiteChatMessage.objects.filter(incoming=False).count() == 1
+    assert not OutboxEvent.objects.filter(status="pending").exists()

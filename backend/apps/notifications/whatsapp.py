@@ -6,6 +6,7 @@ QASSA_WHATSAPP_ADAPTER:
   console   — development/staging only: the message is written to the log, never delivered
   evolution — Evolution API v2 gateway (QASSA_WHATSAPP_URL + QASSA_WHATSAPP_TOKEN)
 """
+import http.client
 import json
 import logging
 import urllib.error
@@ -87,8 +88,8 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
     except urllib.error.URLError as e:      # no connection: the request never left
         log.error("Evolution unreachable: %s", e)
         raise GatewayError(message="WhatsApp gateway unreachable")
-    except OSError as e:                    # connected, then too slow or cut off
-        log.error("Evolution gave no answer: %s", e)
+    except (OSError, http.client.HTTPException, ValueError) as e:   # connected, then too slow, cut off, or an answer that cannot be read
+        log.error("Evolution gave no proper answer: %s", type(e).__name__)
         raise GatewayUnclear(message="WhatsApp gateway unreachable")
 
 
@@ -227,4 +228,5 @@ def send_platform_message(phone: str, text: str, *, kind: str = "chat") -> str:
     except GatewayError:
         raise ChannelUnavailable(message="Sending failed; the platform WhatsApp number may be disconnected")
     log.info("WHATSAPP platform sent to %s [%s]", phone, kind)
-    return str((sent.get("key") or {}).get("id") or "")[:100]
+    key = sent.get("key") if isinstance(sent, dict) else None       # it was accepted: an odd answer only means the id is not known
+    return str((key.get("id") if isinstance(key, dict) else "") or "")[:100]
