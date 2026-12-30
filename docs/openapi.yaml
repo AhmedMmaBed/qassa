@@ -7150,7 +7150,9 @@ paths:
   /api/v1/platform/whatsapp/numbers:
     get:
       operationId: v1_platform_whatsapp_numbers_list
-      description: The platform's own WhatsApp numbers (notifications/numbers.py).
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
       tags:
       - v1
       security:
@@ -7166,7 +7168,9 @@ paths:
           description: ''
     post:
       operationId: v1_platform_whatsapp_numbers_create
-      description: The platform's own WhatsApp numbers (notifications/numbers.py).
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
       tags:
       - v1
       requestBody:
@@ -7214,6 +7218,9 @@ paths:
           description: ''
     patch:
       operationId: v1_platform_whatsapp_numbers_partial_update
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
       parameters:
       - in: path
         name: id
@@ -7244,6 +7251,9 @@ paths:
           description: ''
     delete:
       operationId: v1_platform_whatsapp_numbers_destroy
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
       parameters:
       - in: path
         name: id
@@ -7260,8 +7270,8 @@ paths:
   /api/v1/platform/whatsapp/numbers/{id}/link:
     post:
       operationId: v1_platform_whatsapp_numbers_link_create
-      description: A QR to scan from the number's own phone. Whoever scans it links
-        that phone, so it is only for the platform's staff.
+      description: 'A QR to scan from the number''s own phone: whoever scans it links
+        that phone. It is in this answer only.'
       parameters:
       - in: path
         name: id
@@ -7270,6 +7280,18 @@ paths:
         required: true
       tags:
       - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -18244,6 +18266,15 @@ components:
       description: |-
         * `58` - 58
         * `80` - 80
+    PasswordIn:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+      required:
+      - password
     PatchedAccountAdminIn:
       type: object
       properties:
@@ -19164,6 +19195,10 @@ components:
     PatchedPlatformNumberPatch:
       type: object
       properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
         label:
           type: string
           maxLength: 60
@@ -20301,6 +20336,10 @@ components:
     PlatformNumberIn:
       type: object
       properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
         label:
           type: string
           maxLength: 60
@@ -20313,6 +20352,7 @@ components:
           default: 200
       required:
       - label
+      - password
       - purpose
     PlatformNumberInPurposeEnum:
       enum:
@@ -20354,11 +20394,15 @@ components:
         first:
           type: boolean
           readOnly: true
+        wrong_phone:
+          type: boolean
+          readOnly: true
       required:
       - first
       - id
       - label
       - sent_today
+      - wrong_phone
     PlatformNumberOutPurposeEnum:
       enum:
       - codes

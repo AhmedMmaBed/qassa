@@ -534,6 +534,7 @@ const serverErrors = <String, List<String>>{
   "wa_number_first": ["هذا الرقم محدد في إعدادات السيرفر، فلا يُحذف من هنا. يمكن إيقافه", "This number is set on the server and cannot be deleted here. You can pause it"],
   "wa_number_last": ["هذا آخر رقم متصل لأكواد الدخول. اربط رقمًا آخر أولًا", "This is the last connected number for sign-in codes. Link another one first"],
   "wa_number_one_chat": ["يوجد رقم لمحادثات العملاء. احذفه أولًا لتضيف غيره", "There is already a number for the visitors. Delete it before adding another"],
+  "wa_number_open": ["هذا الرقم متصل بالفعل", "This number is already connected"],
   "wa_number_too_many": ["وصلت للحد الأقصى من الأرقام", "You have reached the most numbers allowed"],
   "warehouse_in_use": ["المخزن عليه تحويل أو جرد مفتوح", "The warehouse has an open transfer or count"],
   "warehouse_not_empty": ["المخزن فيه بضاعة، انقلها أولًا", "The warehouse still holds stock; move it first"],

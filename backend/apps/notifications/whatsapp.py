@@ -221,20 +221,7 @@ def send_platform_text(phone: str, text: str, *, kind: str) -> str:
     if adapter() != "evolution":
         send_from(None, phone, text, kind=kind)
         return adapter()
-    for n in numbers.in_turn()[:3]:
-        try:
-            send_from(n, phone, text, kind=kind)
-            return adapter()
-        except DeliveryUnclear:        # it may have arrived: not sent again from another number
-            raise
-        except ChannelUnavailable as e:
-            if isinstance(e.__cause__, GatewayDown):
-                raise
-            try:                       # disconnected on the phone? then the next message passes it over
-                refresh(n)
-            except DomainError:
-                pass
-    raise ChannelUnavailable(message="No platform WhatsApp number could send this")
+    return numbers.send(phone, text, kind=kind)
 
 
 def send_from(number, phone: str, text: str, *, kind: str) -> str:

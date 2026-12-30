@@ -62,7 +62,7 @@ def _team(s: PlatformSettings | None = None) -> list[str]:
 
 def state() -> dict:
     s, n = PlatformSettings.get(), numbers.for_chat()
-    return {"on": s.chat_on, "available": whatsapp.adapter() == "evolution" and n is not None and n.state == numbers.OPEN, "suggestions": drafts.available(),
+    return {"on": s.chat_on, "available": whatsapp.adapter() == "evolution" and n is not None and n.state == numbers.OPEN and numbers.usable(n), "suggestions": drafts.available(),
             "numbers": len(_team(s))}
 
 
@@ -244,7 +244,8 @@ def _alert_text(m: SiteChatMessage) -> str:
 def _send(to: str, text: str) -> tuple[str, bool]:
     """The message's id and whether it surely left. A slow gateway may have sent it, so it is not sent again."""
     try:
-        return whatsapp.send_from(numbers.for_chat(), to, text, kind="chat"), True
+        n = numbers.for_chat()
+        return whatsapp.send_from(n if n and numbers.usable(n) else None, to, text, kind="chat"), True
     except whatsapp.DeliveryUnclear:
         return "", False
 

@@ -5,7 +5,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ## [Unreleased]
 ### Added — several WhatsApp numbers for the platform
-- Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings.
+- Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
+- A number is used only with the phone it was linked to, and the team is told when one is linked.
 - The site's visitors have a number of their own, apart from the one that sends sign-in codes.
 
 ### Added — answering the site's WhatsApp from the team's own phones (off until switched on)

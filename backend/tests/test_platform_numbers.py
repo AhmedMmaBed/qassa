@@ -6,6 +6,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
+from apps.core.services.infra import process_outbox
 from apps.identity.models import User
 from apps.notifications import numbers, whatsapp
 from apps.notifications.models import PlatformNumber
@@ -13,14 +14,14 @@ from apps.platform.models import PlatformSettings
 
 from .conftest import client_for
 
-URL = "/api/v1/platform/whatsapp/numbers"
+URL, PW = "/api/v1/platform/whatsapp/numbers", "Ops-Pass-2026!!"
 
 
 @pytest.fixture
 def gate(db, settings, monkeypatch):
     settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "PLATFORM_WA_INSTANCE": "first"}
     cache.clear()
-    g = SimpleNamespace(sent=[], fault={}, state={}, deleted=[], down=False)
+    g = SimpleNamespace(sent=[], fault={}, state={}, deleted=[], down=False, phone={}, texts=[], stuck=False)
 
     def call(method, path, body=None):
         name = path.rsplit("/", 1)[-1]
@@ -28,17 +29,21 @@ def gate(db, settings, monkeypatch):
             raise whatsapp.GatewayDown(message="down")
         if path.startswith("/message/sendText"):
             g.sent.append(name)
+            g.texts.append((name, body["number"], body["text"]))
             if name in g.fault:
                 raise g.fault[name](message="x")
             return {"key": {"id": "1"}}
         if path.startswith("/instance/connectionState"):
             return {"instance": {"state": g.state.get(name, "open")}}
         if path.startswith("/instance/fetchInstances"):
-            return [{"ownerJid": "96555500009@s.whatsapp.net"}]
+            name = path.split("=")[-1]
+            return [{"ownerJid": g.phone.get(name, "96555500009") + ":7@s.whatsapp.net"}]
         if path.startswith("/instance/connect"):
             return {"base64": "data:image/png;base64,AA"}
         if method == "DELETE":
             g.deleted.append(path)
+            if "/logout/" in path and not g.stuck:
+                g.state[name] = "close"
         return {}
     monkeypatch.setattr(whatsapp, "_call", call)
     numbers.every()        # the server's number is the first of them
@@ -46,7 +51,7 @@ def gate(db, settings, monkeypatch):
 
 
 def number(name, **kw):
-    return PlatformNumber.objects.create(label=name, instance_name=name, **{"state": "open", **kw})
+    return PlatformNumber.objects.create(label=name, instance_name=name, **{"state": "open", "phone": "96555500009", "approved_phone": "96555500009", **kw})
 
 
 def send():
@@ -55,7 +60,14 @@ def send():
 
 @pytest.fixture
 def staff(db):
-    return client_for(User.objects.create_user("ops@qassa.test", "Ops-Pass-2026!!", is_platform_staff=True))
+    """The main account. Every change carries its password."""
+    cache.clear()
+    c = client_for(User.objects.create_user("main@qassa.test", PW, is_platform_staff=True, is_superuser=True))
+    for m in ("post", "patch", "delete"):
+        def call(url, data=None, _do=getattr(c, m), **kw):
+            return _do(url, {"password": PW, **(data or {})}, format="json")
+        setattr(c, m, call)
+    return c
 
 
 def test_the_servers_number_works_alone_as_before(gate, settings):
@@ -69,7 +81,8 @@ def test_the_servers_number_works_alone_as_before(gate, settings):
 
 def test_each_number_takes_its_turn(gate):
     number("b"), number("c")
-    number("paused", is_active=False), number("chat", purpose="chat"), number("fresh", state="new")
+    number("paused", is_active=False), number("chat", purpose="chat"), number("fresh", state="new", phone="", approved_phone="")
+    number("scanning", state="connecting", phone="", approved_phone=""), number("other", phone="96555511111")
     for _ in range(6):
         send()
     assert sorted(gate.sent[:3]) == ["b", "c", "first"] and gate.sent[:3] == gate.sent[3:]
@@ -119,19 +132,79 @@ def test_no_gateway_no_second_try_and_a_dead_pool_says_so(gate):
     assert len(gate.sent) == 3                                              # a wrong phone number is not tried from all of them
 
 
-def test_who_may_manage_them(gate, company_a):
+def test_who_may_change_them(gate, staff, company_a):
+    """The phone behind a number shows every sign-in code it sends: ordinary staff, or a session without the password, must not link one."""
     n = number("b")
     owner = client_for(User.objects.get(memberships__tenant=company_a[0], memberships__role__key="owner"))
-    for c, codes in ((APIClient(), (401, 403)), (owner, (403,))):
-        for r in (c.get(URL), c.post(URL, {"label": "x", "purpose": "codes"}, format="json"), c.get(f"{URL}/{n.id}"),
-                  c.patch(f"{URL}/{n.id}", {"is_active": False}, format="json"), c.delete(f"{URL}/{n.id}"), c.post(f"{URL}/{n.id}/link")):
-            assert r.status_code in codes
+    ops = client_for(User.objects.create_user("ops@qassa.test", PW, is_platform_staff=True))
+    main = client_for(User.objects.get(email="main@qassa.test"))
+    plain = {"password": PW}
+
+    def tries(c, body):
+        return [c.post(URL, {"label": "x", "purpose": "codes", **body}, format="json"), c.patch(f"{URL}/{n.id}", {"is_active": False, **body}, format="json"),
+                c.delete(f"{URL}/{n.id}", body, format="json"), c.post(f"{URL}/{n.id}/link", body, format="json")]
+    assert ops.get(URL).status_code == 200 and owner.get(URL).status_code == 403 and APIClient().get(URL).status_code in (401, 403)
+    assert all(r.status_code in (401, 403) for r in tries(APIClient(), plain))
+    for c in (owner, ops):
+        cache.clear()
+        assert [r.status_code for r in tries(c, plain)] == [403] * 4
+    cache.clear()
+    assert all(r.json()["error"]["code"] == "invalid_credentials" for r in tries(main, {"password": "wrong"}))
+    assert [r.status_code for r in tries(main, {})] == [400] * 4
+    assert 429 in [r.status_code for r in tries(main, {"password": "wrong"}) + tries(main, {"password": "wrong"})]
     n.refresh_from_db()
-    assert n.is_active and PlatformNumber.objects.filter(label="x").count() == 0
+    assert n.is_active and not gate.deleted and not PlatformNumber.objects.filter(label="x").exists()
+
+
+def test_a_number_that_was_never_scanned_is_no_number(gate, settings, staff):
+    settings.QASSA = {**settings.QASSA, "PLATFORM_WA_INSTANCE": ""}
+    PlatformNumber.objects.all().delete()
+    n = staff.post(URL, {"label": "x", "purpose": "codes"}).json()["id"]
+    gate.state[PlatformNumber.objects.get().instance_name] = "connecting"
+    assert staff.post(f"{URL}/{n}/link").json()["state"] == "connecting" and not whatsapp.platform_available()
+
+
+def test_another_phone_behind_a_number_is_not_used_until_linked_again(gate, staff):
+    PlatformSettings.get()
+    PlatformSettings.objects.update(sales_whatsapp="96555500001")
+    b = number("b")
+    gate.phone["b"] = "96599999999"
+    numbers.check_all(), numbers.check_all()
+    process_outbox()
+    told = [(name, to) for name, to, text in gate.texts if "تنبيه أمان" in text and "+96599999999" in text]
+    assert told == [("first", "96555500001")]                               # once, and from the number that was already working
+    gate.sent.clear()
+    send(), send()
+    assert gate.sent == ["first", "first"]
+    assert next(x for x in staff.get(URL).json() if x["id"] == b.id)["wrong_phone"]
+    gate.stuck = True                                                       # asking for the QR must not approve the phone that is on it
+    assert staff.post(f"{URL}/{b.id}/link").status_code == 503
+    numbers.check_all(), send()
+    assert "b" not in gate.sent
+    gate.stuck = False
+    assert staff.post(f"{URL}/{b.id}/link").json()["qr"] and "/instance/logout/b" in gate.deleted
+    gate.state.clear()
+    gate.phone["b"] = "96555500009"
+    assert not staff.get(f"{URL}/{b.id}").json()["wrong_phone"]
+    gate.sent.clear()
+    send(), send()
+    assert "b" in gate.sent
+    assert staff.post(f"{URL}/{b.id}/link").json()["error"]["code"] == "wa_number_open"      # working: not cut off by mistake
+
+
+def test_the_team_hears_of_a_newly_linked_number(gate, staff):
+    PlatformSettings.get()
+    PlatformSettings.objects.update(sales_whatsapp="96555500001")
+    n = staff.post(URL, {"label": "رقم ٢", "purpose": "codes"}).json()["id"]
+    staff.post(f"{URL}/{n}/link")
+    gate.phone[PlatformNumber.objects.get(pk=n).instance_name] = "96555522222"
+    staff.get(f"{URL}/{n}")
+    process_outbox()
+    assert [(name, to) for name, to, text in gate.texts if "+96555522222" in text] == [("first", "96555500001")]
 
 
 def test_adding_and_linking_a_number(gate, staff):
-    r = staff.post(URL, {"label": "رقم ٢", "purpose": "codes", "per_day": 50, "instance_name": "first", "state": "open"}, format="json")
+    r = staff.post(URL, {"label": "رقم ٢", "purpose": "codes", "per_day": 50, "instance_name": "first", "state": "open"})
     assert r.status_code == 201 and r.json()["state"] == "new"
     n = PlatformNumber.objects.get(label="رقم ٢")
     assert n.instance_name.startswith("kuw1-")                              # the client does not choose it
@@ -146,8 +219,8 @@ def test_adding_and_linking_a_number(gate, staff):
     send()
     assert gate.sent[-1] == n.instance_name
     assert [x["first"] for x in staff.get(URL).json()] == [False, True] or [x["first"] for x in staff.get(URL).json()] == [True, False]
-    assert staff.post(URL, {"label": "x", "purpose": "marketing"}, format="json").status_code == 400
-    assert staff.post(URL, {"label": "x", "purpose": "codes", "per_day": 0}, format="json").status_code == 400
+    assert staff.post(URL, {"label": "x", "purpose": "marketing"}).status_code == 400
+    assert staff.post(URL, {"label": "x", "purpose": "codes", "per_day": 0}).status_code == 400
     assert AuditLog.objects.filter(action="platform.wa_number_added").exists()
 
 
@@ -155,22 +228,22 @@ def test_the_last_connected_number_for_codes_stays(gate, staff):
     first = numbers.every()[0]
     b = number("b", state="close")
     code = lambda r: r.json()["error"]["code"]  # noqa: E731
-    assert code(staff.patch(f"{URL}/{first.id}", {"is_active": False}, format="json")) == "wa_number_last"
+    assert code(staff.patch(f"{URL}/{first.id}", {"is_active": False})) == "wa_number_last"
     PlatformNumber.objects.filter(pk=b.pk).update(state="open")
-    assert staff.patch(f"{URL}/{first.id}", {"is_active": False}, format="json").status_code == 200
+    assert staff.patch(f"{URL}/{first.id}", {"is_active": False}).status_code == 200
     assert code(staff.delete(f"{URL}/{b.id}")) == "wa_number_last"
     assert code(staff.delete(f"{URL}/{first.id}")) == "wa_number_first"
-    assert staff.patch(f"{URL}/{first.id}", {"is_active": True, "label": "أ"}, format="json").json()["label"] == "أ"
+    assert staff.patch(f"{URL}/{first.id}", {"is_active": True, "label": "أ"}).json()["label"] == "أ"
     assert staff.delete(f"{URL}/{b.id}").status_code == 204
     assert gate.deleted == ["/instance/logout/b", "/instance/delete/b"] and not PlatformNumber.objects.filter(pk=b.pk).exists()
 
 
 def test_the_visitors_number_is_one_and_stays_while_in_use(gate, staff):
-    r = staff.post(URL, {"label": "الموقع", "purpose": "chat"}, format="json")
+    r = staff.post(URL, {"label": "الموقع", "purpose": "chat"})
     n = r.json()["id"]
     code = lambda r: r.json()["error"]["code"]  # noqa: E731
-    assert code(staff.post(URL, {"label": "ثاني", "purpose": "chat"}, format="json")) == "wa_number_one_chat"
-    assert code(staff.patch(f"{URL}/{n}", {"is_active": False}, format="json")) == "wa_number_chat_switch"
+    assert code(staff.post(URL, {"label": "ثاني", "purpose": "chat"})) == "wa_number_one_chat"
+    assert code(staff.patch(f"{URL}/{n}", {"is_active": False})) == "wa_number_chat_switch"
     PlatformSettings.get()
     PlatformSettings.objects.update(chat_on=True)
     assert code(staff.delete(f"{URL}/{n}")) == "wa_number_chat_on"

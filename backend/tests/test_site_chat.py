@@ -50,7 +50,7 @@ def gate(db, settings, monkeypatch):
             return {"key": {"id": f"OUT{len(g.sent)}"}}
         return {}
     monkeypatch.setattr(whatsapp, "_call", call)
-    PlatformNumber.objects.create(label="الموقع", purpose="chat", instance_name="kuw1", state="open")
+    PlatformNumber.objects.create(label="الموقع", purpose="chat", instance_name="kuw1", state="open", phone=OWN, approved_phone=OWN)
     PlatformSettings.get()
     PlatformSettings.objects.update(sales_whatsapp=ALI, lead_numbers=[SARA], chat_on=True)
     return g

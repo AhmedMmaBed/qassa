@@ -37,6 +37,8 @@ class PlatformNumber(models.Model):
     instance_name = models.CharField(max_length=80, unique=True)
     state = models.CharField(max_length=12, choices=WhatsAppChannel.State.choices, default=WhatsAppChannel.State.NEW)
     phone = models.CharField(max_length=20, blank=True)
+    approved_phone = models.CharField(max_length=20, blank=True)    # the one linked on a superuser's word: any other is not used
+    linking = models.BooleanField(default=False)                    # a superuser has just asked to link: the next phone is the approved one
     checked_at = models.DateTimeField(null=True, blank=True)
     connected_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
