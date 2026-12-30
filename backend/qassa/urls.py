@@ -452,6 +452,8 @@ urlpatterns = [
     path(api + "public/loyalty/<slug:merchant_slug>/<slug:program_slug>/join", rew.PublicJoinView.as_view()),
     path(api + "commissions", stf.CommissionsView.as_view()),
     path(api + "staff/<int:pk>/payout", stf.CommissionPayoutView.as_view()),
+    path(api + "staff/<int:pk>/commission-entries/<int:entry_id>/cancel", stf.CommissionCancelView.as_view()),
+    path(api + "staff/<int:pk>/commission-recovery", stf.CommissionRecoveryView.as_view()),
     path(api + "staff/tips", stf.TipsView.as_view()),
     path(api + "staff/me", stf_me.MyWorkView.as_view()),
     path(api + "staff/<int:pk>/login", stf_me.StaffLoginView.as_view()),

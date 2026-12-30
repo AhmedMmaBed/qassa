@@ -142,6 +142,8 @@ def edit_account(acc, *, user, code=None, name_ar=None, name_en=None, is_active=
             acc.save(update_fields=["code", "name_ar", "name_en", "is_active", "parent", "takes_transfers"])
             if acc.takes_transfers and (takes_transfers or parent_id is not KEEP):      # still one of the banks where it is now
                 banks.named(entity.id, acc.id)
+            if is_active is False or parent_id is not KEEP:
+                banks.keep_arrivals(entity.id)
             audit("accounting.account_changed", tenant_id=acc.tenant_id, actor=user, obj=acc,
                   data={"code": acc.code, "name_ar": acc.name_ar, "parent": acc.parent and acc.parent.code, "active": acc.is_active, "takes_transfers": acc.takes_transfers, "before": before})
     except IntegrityError:
@@ -167,6 +169,8 @@ def set_role(entity, role, account_id, user) -> AccountRoleMapping:
                 raise DomainError(code="role_in_use")
         m.account = new
         m.save(update_fields=["account"])
+        if role == "BANK":
+            banks.keep_arrivals(entity.id)
         audit("accounting.role_changed", tenant_id=entity.tenant_id, actor=user, obj=m, data={"role": role, "from": old.code, "to": new.code})
     return m
 

@@ -45,6 +45,6 @@ and own-method settlements, commissions, tips, and sales tax.
 - **Taking back** a payment returns the money to the bank it left.
 - **From bank to bank**: the money is in transit until the receiving bank's slip is recorded. The balance "Bank" had before the banks were
   added is moved to each bank this way. The system never moves it by itself.
-- **A stopped bank** cannot be chosen. A deposit on its way to it cannot be confirmed: start the bank again or cancel the deposit.
+- **A stopped bank** cannot be chosen. It cannot be stopped, or taken out of the banks, while a deposit is on its way to it.
 - A request without a bank (an older screen or app) goes to "Bank" itself, as before. So does opening cash taken from the bank.
 - The list of banks has names only. Balances need the permissions of the treasury screen.

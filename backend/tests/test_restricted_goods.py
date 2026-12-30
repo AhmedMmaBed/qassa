@@ -25,7 +25,9 @@ from tests.test_retail_stock import client_for, stocked
 
 
 def rule(goods="tobacco", age=21, days=0, **kw):
-    return GoodsRule.objects.create(goods=goods, min_age=age, starts_on=business_date() + timedelta(days=days), is_active=True, **kw)
+    day = business_date() + timedelta(days=days)
+    GoodsRule.objects.filter(goods=goods, starts_on=day, is_active=False).delete()   # one rule a day: a draft may start on this one
+    return GoodsRule.objects.create(goods=goods, min_age=age, starts_on=day, is_active=True, **kw)
 
 
 @pytest.fixture

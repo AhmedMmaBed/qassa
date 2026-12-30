@@ -16,8 +16,12 @@ from apps.finance.templates import TAX
 from apps.pos.services import sales
 from apps.staff.models import StaffMember
 from apps.staff.services import commissions, tips
+from apps.tenancy.context import tenant_context
 from tests.conftest import add_member
 from tests.test_account_tree import at, entry, new, refused
+from tests.test_commission_corrections import books, cancel, cancel_recovery, code, give_back, recover
+from tests.test_commission_payout import earned, pay, row  # noqa: F401 -- fixture
+from tests.test_phase3_operations import salon  # noqa: F401 -- fixture
 from tests.test_retail_products import product, sell, shop  # noqa: F401 -- fixture
 from tests.test_retail_stock import client_for
 
@@ -172,3 +176,44 @@ def test_who_sees_the_names_of_the_banks(two):
     buyer = add_member(s.t, "buyer@shop.test", "cashier")
     got = client_for(buyer, s.t).get(f"{API}accounting/banks{s.q}")
     assert got.status_code == 200 and all(set(b) == {"id", "name_ar", "name_en"} for b in got.json()["banks"])      # no balances
+
+
+def test_a_bank_stays_while_money_is_on_its_way_to_it(two):
+    s = two
+    t = move(s, "bank", "bank", "10", to_bank_id=s.warba.id).json()
+    assert t["status"] == "in_transit"
+    refused("account_in_transit", chart.edit_account, s.warba, user=s.owner, is_active=False)
+    refused("account_in_transit", chart.edit_account, s.warba, user=s.owner, parent_id=at(s.e, "11").id)     # no longer one of the banks
+    s.warba.refresh_from_db()
+    assert s.warba.is_active and s.warba.parent_id == s.bank.id
+    chart.edit_account(s.cbk, user=s.owner, is_active=False)                 # nothing on its way to this one
+    s.c.post(f"{API}accounting/transfers/{t['id']}/cancel", {"reason": "not sent"})
+    chart.edit_account(s.warba, user=s.owner, is_active=False)
+    assert held(s) == ["1000.000"]
+
+
+def test_commission_money_returns_to_the_bank_it_left(earned):  # noqa: F811
+    """Paid from the second bank and cancelled; then repaid by the employee into it, and that cancelled too."""
+    s, st, inv = earned
+    with tenant_context(s["t"].id):
+        e = s["b"]["HAW"].legal_entity
+        second = new(e, s["owner"], "110202", at(e, "1102"))
+
+    def bank():
+        with tenant_context(s["t"].id):
+            return [str(v) for _, v in treasury.in_banks(e.id)]
+    main, zero = bank()
+    paid = str(D(row(s, st)["balance"]))
+    assert pay(s, st, "p1", amount=paid, method="bank", reference="C1", bank_id=second.id).status_code == 201
+    assert bank() == [main, f"-{paid}"]
+    assert cancel(s, st, "c1").status_code == 201
+    assert bank() == [main, zero]
+    assert pay(s, st, "p2", amount=paid, method="bank", reference="C2", bank_id=second.id).status_code == 201
+    give_back(s, inv)
+    body = {"amount": "1.000", "method": "bank", "reference": "R1"}
+    assert code(recover(s, st, "r0", bank_id=10**9, **body)) == "bank_unknown"
+    assert recover(s, st, "r1", bank_id=second.id, **body).status_code == 201
+    assert bank() == [main, str(D("1.000") - D(paid))]
+    assert cancel_recovery(s, st, "c2").status_code == 201
+    assert bank() == [main, f"-{paid}"]
+    assert books(s) == []

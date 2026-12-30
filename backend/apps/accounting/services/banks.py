@@ -1,6 +1,6 @@
 """The company's banks: the account of the "Bank" posting rule, and the accounts opened under it, one for each bank.
 A payment names the bank it leaves or reaches; without a name it is entered on "Bank" itself, as before there were several."""
-from apps.accounting.models import Account, AccountRoleMapping
+from apps.accounting.models import Account, AccountRoleMapping, CashTransfer
 from apps.accounting.services import tree
 from apps.core.errors import DomainError
 
@@ -26,6 +26,13 @@ def _unknown():
 def account(entity_id, bank_id) -> Account | str:
     """What a posting line takes: the named bank, or the posting rule."""
     return named(entity_id, bank_id) or "BANK"
+
+
+def keep_arrivals(entity_id):
+    """After a change to the accounts: every bank with money on its way to it can still receive it."""
+    waiting = CashTransfer.objects.filter(legal_entity_id=entity_id, status=CashTransfer.Status.TRANSIT, to_bank__isnull=False).values_list("to_bank_id", flat=True)
+    if set(waiting) - {a.id for a in options(entity_id)}:
+        raise DomainError(code="account_in_transit")
 
 
 def for_transfers(entity_id) -> Account | str:

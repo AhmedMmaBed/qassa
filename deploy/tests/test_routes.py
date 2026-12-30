@@ -68,7 +68,7 @@ for host in (PLATFORM, SALON):
         check(f"{host}{path} reaches the backend", s == 200 and '"stub": true' in b and host in b, (s, b[:80]))
     for path in ["/privacy", "/delete-account"]:
         s, b, _ = get(host, path)
-        check(f"{host}{path} is the policy page", s == 200 and "Qassa" in b and "contact" in b and not is_react(b), s)
+        check(f"{host}{path} is the policy page", s == 200 and "KUW1" in b and "Qassa" not in b and "contact" in b and not is_react(b), s)
     s, b, h = get(host, "/_q/sw.js")
     check(f"{host}/_q/sw.js works and skips the blog", s == 200 and h.get("service-worker-allowed") == "/" and "blog" in b, s)
     check(f"{host}/_q/icons/sprite.svg", get(host, "/_q/icons/sprite.svg")[0] == 200)

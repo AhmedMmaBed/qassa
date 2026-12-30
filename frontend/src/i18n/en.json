@@ -745,7 +745,14 @@
     "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
     "bad_debt_cancelled": "This write-off was already cancelled",
     "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods",
-    "bank_unknown": "This bank does not exist or is stopped. Choose another one"
+    "bank_unknown": "This bank does not exist or is stopped. Choose another one",
+    "commission_already_cancelled": "This entry was already cancelled",
+    "commission_already_recovered": "A settlement was recorded after this payout. Cancel the settlement first, then the payout",
+    "commission_nothing_owed": "The employee owes nothing to settle",
+    "commission_not_cancellable": "Only a commission payout or settlement can be cancelled",
+    "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
+    "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
+    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1442,7 +1449,46 @@
     "k": {
       "accrual": "Accrual",
       "reversal": "Reversal",
-      "payout": "Payout"
+      "payout": "Payout",
+      "cancel": "Cancelled",
+      "recovery": "Settled"
+    },
+    "cancel": "Cancel payout",
+    "cancelled": "Cancelled",
+    "reason": "Reason",
+    "cancelWhat": "The payout of {{v}} will be cancelled in full and returns to the employee's balance. The original payout stays on record.",
+    "c": {
+      "cash": "The money goes into the drawer open now at the branch that paid. Make sure the cash really came back.",
+      "bank": "The amount returns to the bank account in the books. Make sure the transfer did not leave, or came back.",
+      "payroll": "The amount is taken off salaries payable. If that salary was already paid, it shows as owed by the employee in the salaries account and needs settling."
+    },
+    "recover": "Settle what they owe",
+    "recoverHelp": "A sale was returned after its commission was paid, so the employee owes {{v}}. If you record nothing, the next commission covers it by itself.",
+    "how": "How was it settled?",
+    "r": {
+      "cash": "Repaid in cash",
+      "bank": "Repaid by bank transfer",
+      "payroll": "Settled with the salary",
+      "waived": "Waived by the company"
+    },
+    "rh": {
+      "cash": "The money goes into the drawer open now.",
+      "bank": "A transfer reference is required.",
+      "payroll": "This is a bookkeeping record only. It does not mean a salary deduction is allowed: check the contract and a lawyer first.",
+      "waived": "The company bears it as an expense. Write the reason."
+    },
+    "cancelYes": "Yes, cancel the payout",
+    "branch": "Branch",
+    "payments": "Payouts and settlements",
+    "earned": "Commissions earned",
+    "cancelRec": "Cancel settlement",
+    "cancelRecYes": "Yes, cancel the settlement",
+    "cancelRecWhat": "The settlement of {{v}} will be cancelled in full and the employee owes it again. The original stays on record.",
+    "cr": {
+      "cash": "The money leaves the drawer open now at the branch that took it.",
+      "bank": "The amount is taken off the bank account in the books.",
+      "payroll": "The amount returns to salaries payable.",
+      "waived": "The expense the company bore is undone."
     }
   },
   "usr": {
@@ -2501,7 +2547,8 @@
     "inventory_count_approve": "Approve counts and correct stock",
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
-    "customers_writeoff": "Write off customers' debts"
+    "customers_writeoff": "Write off customers' debts",
+    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -4084,7 +4131,10 @@
       "commission_accrual": "Commissions",
       "tax_payment": "Tax payments",
       "tax_filing": "Tax returns",
-      "method_settlement": "Method settlements"
+      "method_settlement": "Method settlements",
+      "commission_payout": "Commission payouts",
+      "commission_cancel": "Cancelled payouts and settlements",
+      "commission_recovery": "Commission recoveries"
     },
     "c": {
       "unbalanced_entries": "Unbalanced entries",
