@@ -1,5 +1,8 @@
 // The same cases as the web dashboard's frontend/src/till/rounding.test.ts, so both take and give back the same cash.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qassa_pos/api.dart';
+import 'package:qassa_pos/l10n.dart';
+import 'package:qassa_pos/receipts.dart';
 import 'package:qassa_pos/retail/money.dart';
 import 'package:qassa_pos/retail/refund.dart';
 import 'package:qassa_pos/retail/rounding.dart';
@@ -42,8 +45,17 @@ void main() {
     expect(back([paid('in', '1.003')], '1.003', true), '1.003');
   });
 
+  test('the return slip shows the cash that was handed over, and why it can be nothing', () {
+    final a = AppState(Api('salon.test'))..membership = {'tenant_name': 'x'};
+    final inv = {'number': 'INV-1', 'payments': [paid('in', '1.000', '-0.002'), {...paid('out', '1.000'), 'credit_note_id': 1}, {...paid('out', '0.000', '-0.002'), 'credit_note_id': 2}]};
+    List<String> slip(int id, String total) => [for (final r in returnRows(a, inv, {'id': id, 'number': 'CN-$id', 'total': total}, [])) '${r.left}=${r.right}'];
+    final back = '${tr('refund')} · ${method('cash')}', fils = tr('rounding');
+    expect(slip(1, '1.000').where((r) => r.startsWith(back) || r.startsWith(fils)), ['$back=${kwd('1.000')}']);
+    expect(slip(2, '0.002').where((r) => r.startsWith(back) || r.startsWith(fils)), ['$back=${kwd('0.000')}', '$fils=${kwd('-0.002')}']);
+  });
+
   test('what a receipt shows', () {
     expect(fromFils(roundingOf([paid('in', '1.005', '0.002')])), '0.002');
-    expect(roundingOf([paid('in', '1.005', '0.002'), paid('out', '1.005', '0.002')]), zero);
+    expect(roundingOf([paid('in', '1.005', '0.002'), paid('out', '1.005', '0.002')]), f('0.002'));
   });
 }

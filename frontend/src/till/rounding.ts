@@ -23,8 +23,8 @@ export function roundCash<T extends Row>(rows: T[], due: bigint, on?: boolean): 
 export type Paid = { method: string; direction: string; amount: string; rounding?: string }
 /** What a payment settles of its invoice. */
 export const settled = (p: Paid) => safeFils(p.amount) - safeFils(p.rounding ?? '0')
-/** The cash rounding of an invoice as its receipt shows it. */
-export const roundingOf = (payments: Paid[]) => payments.reduce((a, p) => a + (p.direction === 'in' ? 1n : -1n) * safeFils(p.rounding ?? '0'), 0n)
+/** The rounding of what was paid, one line of a receipt. A refund shows its own, next to the cash given back. */
+export const roundingOf = (payments: Paid[]) => payments.reduce((a, p) => a + (p.direction === 'in' ? safeFils(p.rounding ?? '0') : 0n), 0n)
 
 /** The cash to hand over when `due` goes back in cash: the server's own rule, so that the cashier sees it before pressing. */
 export function cashBack(payments: Paid[], due: bigint, tip: string, on?: boolean): bigint {

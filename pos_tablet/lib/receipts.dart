@@ -59,8 +59,9 @@ List<PRow> invoiceRows(AppState s, J inv) {
   if (inv['tax_total'] != null && inv['tax_total'] != '0.000') rows.add(PRow('r', left: tr('taxIncluded'), right: kwd(inv['tax_total']), small: true));
   if (inv['tip'] != null && inv['tip'] != '0.000') rows.add(PRow('r', left: tr('tip'), right: kwd(inv['tip'])));
   for (final p in set['show_payments_on_receipt'] == false ? <J>[] : asList(inv['payments'])) {
+    if (p['direction'] == 'out') { rows.addAll(_refund(s, p)); continue; }
     final ref = '${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})';
-    rows.add(PRow('r', left: '${p['direction'] == 'out' ? '${tr('refund')} · ' : ''}${methodOf(s, p)}$ref', right: kwd(p['amount'])));
+    rows.add(PRow('r', left: '${methodOf(s, p)}$ref', right: kwd(p['amount'])));
   }
   if (roundingOf(asList(inv['payments'])) != BigInt.zero) rows.add(PRow('r', left: tr('rounding'), right: kwd(fromFils(roundingOf(asList(inv['payments'])))), small: true));
   for (final c in asList(inv['credit_notes'])) {
@@ -115,8 +116,14 @@ List<PRow> shiftRows(AppState s, J r) => [
       PRow('c', text: '${tr('printedAt')} ${when(DateTime.now().toUtc().toIso8601String())}', small: true),
     ];
 
+/// What was given back, as the server recorded it: the cash that really moved, and its rounding.
+List<PRow> _refund(AppState s, J p) => [
+      PRow('r', left: '${tr('refund')} · ${methodOf(s, p)}${'${p['reference'] ?? ''}'.isEmpty ? '' : ' (${p['reference']})'}', right: kwd(p['amount'])),
+      if (p['rounding'] != null && p['rounding'] != '0.000') PRow('r', left: tr('rounding'), right: kwd(p['rounding']), small: true),
+    ];
+
 /// The paper slip for a return (credit note): same top and bottom text as the salon's receipt.
-List<PRow> returnRows(AppState s, J inv, J cn, List<(String, String)> lines, J? refund) {
+List<PRow> returnRows(AppState s, J inv, J cn, List<(String, String)> lines) {
   final set = s.salonSettings ?? {};
   final en = s.lang == 'en';
   final v = {'salon': s.salonName, 'branch': s.name(s.branch ?? {}), 'customer': '${inv['beneficiary_name'] ?? inv['customer_name'] ?? ''}',
@@ -135,7 +142,7 @@ List<PRow> returnRows(AppState s, J inv, J cn, List<(String, String)> lines, J? 
     for (final l in lines) PRow('r', left: l.$1, right: '-${kwd(l.$2)}'),
     PRow('hr'),
     PRow('r', left: tr('returnTotal'), right: '-${kwd(cn['total'])}', bold: true),
-    if (refund != null) PRow('r', left: '${tr('refund')} · ${method('${refund['method']}')}', right: kwd(refund['amount'])),
+    for (final p in asList(inv['payments'])) if (p['direction'] == 'out' && p['credit_note_id'] == cn['id']) ..._refund(s, p),
     PRow('c', text: '${tr('reason')}: ${cn['reason']}', small: true),
     if ('${set['commercial_registration'] ?? ''}'.isNotEmpty) PRow('c', text: '${tr('cr')} ${set['commercial_registration']}', small: true),
     for (final l in footer.split('\n').where((x) => x.trim().isNotEmpty)) PRow('c', text: l, small: true),

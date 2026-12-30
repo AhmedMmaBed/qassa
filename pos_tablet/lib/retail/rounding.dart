@@ -28,8 +28,8 @@ List<J> roundCash(List<J> rows, BigInt due, bool on) {
 /// What a payment settles of its invoice.
 BigInt settled(J p) => _amount(p) - safe(p['rounding']);
 
-/// The cash rounding of an invoice as its receipt shows it.
-BigInt roundingOf(List<J> payments) => _sum(payments, (p) => p['direction'] == 'out' ? -safe(p['rounding']) : safe(p['rounding']));
+/// The rounding of what was paid, one line of a receipt. A refund shows its own, next to the cash given back.
+BigInt roundingOf(List<J> payments) => _sum(payments.where((p) => p['direction'] != 'out'), (p) => safe(p['rounding']));
 
 /// The cash to hand over when [due] goes back in cash: the server's own rule, so that the cashier sees it before pressing.
 BigInt cashBack(List<J> payments, BigInt due, Object? tip, bool on) {

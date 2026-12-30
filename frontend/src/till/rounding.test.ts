@@ -40,6 +40,6 @@ describe('cash to the nearest 5 fils', () => {
   })
   it('what a receipt shows', () => {
     expect(fromFils(roundingOf([paid('in', '1.005', '0.002')]))).toBe('0.002')
-    expect(roundingOf([paid('in', '1.005', '0.002'), paid('out', '1.005', '0.002')])).toBe(0n)
+    expect(roundingOf([paid('in', '1.005', '0.002'), paid('out', '1.005', '0.002')])).toBe(2n)
   })
 })

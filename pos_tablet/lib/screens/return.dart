@@ -73,7 +73,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
         'refund': refund,
       }, key));
       final cn = asList(inv['credit_notes']).last;
-      final slip = returnRows(a, inv, cn, [for (final l in picked) (name(l), kd(fils(amt[l['id']]!.text)))], refund);
+      final slip = returnRows(a, inv, cn, [for (final l in picked) (name(l), kd(fils(amt[l['id']]!.text)))]);
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (d) => AlertDialog(
         title: Text('${tr('returnDone')} · ${cn['number']}'),

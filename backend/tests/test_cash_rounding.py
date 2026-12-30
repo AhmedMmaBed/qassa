@@ -273,6 +273,18 @@ def test_books_agree_after_the_year_is_closed(till):
     assert [x for x in check_books(e) if x["check"] == "CASH_ROUNDING"] == []
 
 
+def test_books_agree_after_rounding_moves_to_another_account(till):
+    from apps.accounting.models import Account
+    from apps.finance.services import chart
+    e = till[2].legal_entity
+    inv = buy(till, "1.003")
+    other = Account.objects.filter(legal_entity=e, type="expense", is_postable=True, is_active=True, is_control=False).exclude(code="5317").first()
+    chart.set_role(e, "CASH_ROUNDING", other.id, till[1])
+    right(till, "1.005")
+    give(till, inv, "1.003")        # the way back is on the new account
+    right(till, 0)
+
+
 def test_over_the_api(till):
     t, owner, branch = till
     c = client_for(owner, t)

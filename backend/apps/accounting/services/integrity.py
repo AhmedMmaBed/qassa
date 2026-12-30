@@ -116,11 +116,12 @@ def check_books(entity) -> list[dict]:
         actual = balances.get(accounts.get(role), ZERO)
         if actual != expected:
             out.append({"check": role, "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
-    # rounding is an expense account, emptied at the year's end: only what the payments posted is compared
+    # rounding is an expense account, emptied at the year's end: only what the payments posted is compared. Read by the kind of account, not
+    # through the role: the role may move to another expense account while old entries stay, and rounding is the only expense a payment posts
     from apps.pos.models import Payment
     pay = Payment.objects.filter(invoice__legal_entity=entity)
     expected = _sum(pay.filter(direction="out"), "rounding") - _sum(pay.filter(direction="in"), "rounding")
-    r = JournalLine.objects.filter(entry__in=posted.filter(source_type="pos.payment"), account_id=accounts.get("CASH_ROUNDING")).aggregate(d=Sum("debit"), c=Sum("credit"))
+    r = JournalLine.objects.filter(entry__in=posted.filter(source_type="pos.payment"), account__type="expense").aggregate(d=Sum("debit"), c=Sum("credit"))
     actual = (r["d"] or ZERO) - (r["c"] or ZERO)
     if actual != expected:
         out.append({"check": "CASH_ROUNDING", "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})

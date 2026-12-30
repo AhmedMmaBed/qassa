@@ -94,7 +94,7 @@ class _GoodsBackState extends State<GoodsBack> {
     setState(() => busy = false);
     if (inv == null) return;
     a.refreshShift();
-    final cn = asList(inv!['credit_notes']).last, slip = returnRows(a, inv!, cn, lines, refund);
+    final cn = asList(inv!['credit_notes']).last, slip = returnRows(a, inv!, cn, lines);
     await showDialog<void>(context: context, builder: (d) => AlertDialog(
         title: Text('${tr('returnDone')} · ${cn['number']}'), content: Text('${tr('returnTotal')}: ${show(cn['total'])}'),
         actions: [
