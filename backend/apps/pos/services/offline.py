@@ -36,6 +36,7 @@ from apps.features.services import cash
 from apps.platform.services.limits import check_limit
 from apps.pos.models import LateCash, OfflineSale, PosDevice
 from apps.pos.services import late_cash, sales
+from apps.tenancy.services.till import switches
 
 PROMO_ERRORS = {"coupon_invalid", "coupon_used_up", "coupon_min_total", "points_insufficient", "points_below_minimum",
                 "loyalty_disabled", "points_need_customer", "package_used_up", "package_expired", "package_unknown"}
@@ -133,7 +134,8 @@ def bundle(branch, membership) -> dict:
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
             "discount_limit_percent": str(membership.discount_limit_percent),
-            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt(), "cash_rules": cash.describe(branch),
+            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt(),
+            "till_one_press": switches(branch.id)["till_one_press"], "cash_rules": cash.describe(branch),
             **({"cash_limit": "0.000"} if branch.business_type == "retail" else {})}
 
 

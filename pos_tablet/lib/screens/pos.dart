@@ -53,10 +53,14 @@ class _PosScreenState extends State<PosScreen> {
   String? quoteError;
   bool quoting = false, busy = false;
   Timer? _debounce;
+  int _asked = 0;
+  final refFocus = FocusNode(), cartScroll = ScrollController();
   String saleKey = newKey();
 
   void changed() {
-    setState(() {});
+    _asked++;
+    // the old total is no longer this cart's: nothing is sold until the new one is here
+    setState(() => quoting = lines.isNotEmpty && !pricesMissing);
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), _quote);
   }
@@ -82,11 +86,14 @@ class _PosScreenState extends State<PosScreen> {
   Future<void> _quote() async {
     if (lines.isEmpty) { setState(() { quote = null; quoteError = null; }); return; }
     if (pricesMissing) { setState(() { quote = null; quoteError = 'price_required'; }); return; }
+    final mine = _asked;
     setState(() => quoting = true);
     try {
       final r = asJ(await a.api.post('/pos/quote', cart));
+      if (!mounted || mine != _asked) return; // the cart has changed since
       setState(() { quote = r; quoteError = null; });
     } catch (e) {
+      if (!mounted || mine != _asked) return;
       // no internet: price the cart from the catalogue kept on the tablet
       if (e is ApiError && e.status == 0) {
         setState(() { quote = _localQuote(); quoteError = null; });
@@ -94,7 +101,7 @@ class _PosScreenState extends State<PosScreen> {
         setState(() { quote = null; quoteError = '$e'; });
       }
     } finally {
-      if (mounted) setState(() => quoting = false);
+      if (mounted && mine == _asked) setState(() => quoting = false);
     }
   }
 
@@ -152,6 +159,7 @@ class _PosScreenState extends State<PosScreen> {
     customer = null; beneficiary = null; invStaff = null; tipStaff = null;
     for (final c in [coupon, tip, ref, tendered, cashPart, knetPart, waPhone]) { c.clear(); }
     mode = 'cash'; quote = null; quoteError = null; saleKey = newKey();
+    _debounce?.cancel(); _asked++; quoting = false;
     setState(() {});
   }
 
@@ -183,7 +191,34 @@ class _PosScreenState extends State<PosScreen> {
     };
   }
 
+  // ---------- one press (D-023) ----------
+  bool get onePress => a.salonSettings?['till_one_press'] == true && total > 0 && mode != 'split';
+
+  /// Whether the button of [m] may be pressed: only a missing approval number is asked for after the press.
+  bool mayPress(String m) {
+    final was = mode;
+    mode = m;
+    final why = blocker;
+    mode = was;
+    return !busy && (why == null || why == 'payment_reference_required');
+  }
+
+  Future<void> payWhole(String m) async {
+    if (!mayPress(m)) return;
+    setState(() {
+      if (mode != 'knet') ref.clear(); // a number typed for another method is not KNET's
+      mode = m;
+      tendered.clear();
+    });
+    if (blocker == null) return checkout();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (cartScroll.hasClients) cartScroll.jumpTo(cartScroll.position.maxScrollExtent);
+      refFocus.requestFocus();
+    });
+  }
+
   Future<void> checkout() async {
+    if (busy) return;
     setState(() => busy = true);
     try {
       final body = {
@@ -359,7 +394,7 @@ class _PosScreenState extends State<PosScreen> {
           ]),
         ),
         Expanded(
-          child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+          child: ListView(controller: cartScroll, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
             _customerBox(),
             if (a.perInvoiceStaff && lines.any((l) => l.kind == 'service')) ...[
               const SizedBox(height: 8),
@@ -391,6 +426,17 @@ class _PosScreenState extends State<PosScreen> {
               ])),
             if (b != null && b.isNotEmpty && b != 'no_open_session' && b != 'split' && b != 'tip')
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(errText(b), style: const TextStyle(color: Colors.red, fontSize: 13))),
+            if (onePress) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+              for (final (m, icon) in const [('cash', Icons.payments_outlined), ('knet', Icons.credit_card)]) ...[
+                if (m == 'knet') const SizedBox(width: 8),
+                Expanded(child: FilledButton(
+                  key: ValueKey('one-$m'),
+                  style: FilledButton.styleFrom(backgroundColor: Brand.blue, foregroundColor: Colors.white, minimumSize: const Size(0, 58), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  onPressed: mayPress(m) ? () => payWhole(m) : null,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(tr(m == 'cash' ? 'oneCash' : 'm_knet'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))])),
+                )),
+              ],
+            ])),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Brand.blue, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(58)),
               onPressed: b == null && !busy ? checkout : null,
@@ -510,7 +556,7 @@ class _PosScreenState extends State<PosScreen> {
         ]),
       if (mode == 'transfer' || (knetRef && (mode == 'knet' || mode == 'split')) || customNeedsRef) ...[
         const SizedBox(height: 8),
-        TextField(controller: ref, textDirection: TextDirection.ltr, onChanged: (_) => setState(() {}),
+        TextField(controller: ref, focusNode: refFocus, textDirection: TextDirection.ltr, onChanged: (_) => setState(() {}),
             decoration: InputDecoration(labelText: mode == 'transfer' ? tr('transferRef') : mode.startsWith('custom:') ? tr('txRef') : tr('approval'))),
       ],
       if (cashOverLimit && a.offline)

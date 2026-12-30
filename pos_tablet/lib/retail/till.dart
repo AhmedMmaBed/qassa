@@ -454,6 +454,31 @@ class Till extends ChangeNotifier {
     _tell();
   }
 
+  // ---------- one press (D-023) ----------
+  /// All of it in cash, exactly, or on KNET. A number typed for another method is never taken for KNET's.
+  List<Payment> _whole(String m) => [Payment(m)..reference = m == 'knet' && pays.length == 1 && pays.first.method == 'knet' ? pays.first.reference : ''];
+
+  bool get onePress => _settings?['till_one_press'] == true && exchange == null && pays.length == 1 && due > zero;
+
+  /// What [blocker] would say if it were paid this way.
+  String? blockerFor(String m) {
+    final (paid, given) = (pays, tendered);
+    pays = _whole(m);
+    tendered = '';
+    try {
+      return blocker;
+    } finally {
+      pays = paid;
+      tendered = given;
+    }
+  }
+
+  void payWhole(String m) {
+    pays = _whole(m);
+    tendered = '';
+    _tell();
+  }
+
   void split() {
     pays = [pays.first..amount = '', Payment(pays.first.method == 'cash' ? 'knet' : 'cash')];
     _tell();

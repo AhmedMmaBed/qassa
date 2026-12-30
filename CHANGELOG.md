@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — one-press paying (D-023)
+- Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
+- Off until switched on in the till settings, for all branches or for one. Tablets need the next version.
+- Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
+### Fixed — the salon tablet waits for the new total
+- After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
 ### Added — till management, with settings for each branch (D-022)
 - A section of its own for the till: its settings, drawer, offline receipts and devices. Open drawers moved there from the sales summary.
 - Every till switch can be set for all branches or for one branch. A branch keeps only what differs and can go back to following the company.
