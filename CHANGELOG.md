@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — several WhatsApp numbers for the platform
+- Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings.
+- The site's visitors have a number of their own, apart from the one that sends sign-in codes.
+
 ### Added — answering the site's WhatsApp from the team's own phones (off until switched on)
 - A visitor's message to the platform's WhatsApp number reaches the team's numbers. Replying to it in WhatsApp answers the visitor from the platform's number.
 - Claude can suggest a reply with each message. It is sent only when one of the team says so. Needs `ANTHROPIC_API_KEY` on the server.

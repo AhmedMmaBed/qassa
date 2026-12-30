@@ -270,6 +270,70 @@ function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: strin
   )
 }
 
+type WaNumber = { id: number; label: string; purpose: 'codes' | 'chat'; is_active: boolean; per_day: number; state: 'new' | 'connecting' | 'open' | 'close'; phone: string; sent_today: number; first: boolean }
+const WA_PILL = { open: 'good', connecting: 'warn', close: 'bad', new: 'mute' } as const
+
+/** The platform's own WhatsApp numbers: several take turns with codes and notices, one is for the site's visitors. */
+function NumbersCard() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [form, setForm] = useState<{ id?: number; label: string; purpose: 'codes' | 'chat'; per_day: string } | null>(null)
+  const [scan, setScan] = useState<{ id: number; qr: string | null } | null>(null)
+  const [gone, setGone] = useState<WaNumber | null>(null)
+  const q = useQuery({ queryKey: ['wanumbers'], queryFn: () => api<WaNumber[]>('/platform/whatsapp/numbers') })
+  const live = useQuery({ queryKey: ['wanumber', scan?.id], enabled: !!scan, queryFn: () => api<WaNumber>(`/platform/whatsapp/numbers/${scan!.id}`), refetchInterval: 3000 })
+  const link = useSave<WaNumber & { qr: string | null }>([['wanumbers']], (r) => setScan({ id: r.id, qr: r.qr }))
+  const save = useSave<WaNumber>([['wanumbers'], ['sitechat']], () => { setForm(null); toast(t('common.saved')) })
+  const del = useSave<unknown>([['wanumbers'], ['sitechat']], () => { setGone(null); toast(t('common.saved')) })
+  const linked = !!scan && live.data?.id === scan.id && live.data.state === 'open'
+  const close = () => { setScan(null); q.refetch() }
+  const base = '/platform/whatsapp/numbers'
+  const row = (n: WaNumber) => (
+    <div key={n.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
+      <div className="row" style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <b>{n.label}</b>{n.phone && <bdi className="num small" dir="ltr">+{n.phone}</bdi>}
+        <span className={`pill ${n.is_active ? WA_PILL[n.state] : 'mute'}`}>{n.is_active ? t(`wa.st.${n.state}`) : t('pc.numPaused')}</span>
+      </div>
+      {n.purpose === 'codes' && <div className="cap muted">{t('pc.numSent', { n: n.sent_today, of: n.per_day })}</div>}
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+        {n.state !== 'open' && <button type="button" className="btn sm primary" disabled={link.busy} onClick={() => link.save({ path: `${base}/${n.id}/link` })}>{t('pc.numLink')}</button>}
+        <button type="button" className="btn sm" onClick={() => { save.reset(); setForm({ id: n.id, label: n.label, purpose: n.purpose, per_day: String(n.per_day) }) }}>{t('common.edit')}</button>
+        {n.purpose === 'codes' && <button type="button" className="btn sm" disabled={save.busy} onClick={() => save.save({ path: `${base}/${n.id}`, method: 'PATCH', body: { is_active: !n.is_active } })}>{t(n.is_active ? 'pc.numPause' : 'pc.numResume')}</button>}
+        {!n.first && <button type="button" className="btn sm danger" onClick={() => { del.reset(); setGone(n) }}>{t('common.delete')}</button>}
+      </div>
+    </div>
+  )
+  const part = (p: 'codes' | 'chat') => q.data?.filter((n) => n.purpose === p) ?? []
+  const add = (purpose: 'codes' | 'chat') => <button type="button" className="btn sm" onClick={() => { save.reset(); setForm({ label: '', purpose, per_day: '200' }) }}><Icon name="plus" />{t('pc.numAdd')}</button>
+  return (
+    <div className="card"><h2>{t('pc.nums')}</h2>
+      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between' }}><b>{t('pc.numCodes')}</b>{add('codes')}</div>
+      <p className="small muted">{t('pc.numCodesHelp')}</p>
+      {part('codes').map(row)}
+      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}><b>{t('pc.numChat')}</b>{q.data && part('chat').length === 0 && add('chat')}</div>
+      <p className="small muted">{t('pc.numChatHelp')}</p>
+      {part('chat').map(row)}
+      <ErrorText error={q.error ?? link.error ?? (form ? null : save.error)} />
+      <Dialog open={!!form} title={t(form?.id ? 'common.edit' : 'pc.numAdd')} onClose={() => setForm(null)} busy={save.busy} submitLabel={t('common.save')}
+        onSubmit={() => form && save.save(form.id ? { path: `${base}/${form.id}`, method: 'PATCH', body: { label: form.label, per_day: Number(form.per_day) } }
+          : { path: base, body: { label: form.label, purpose: form.purpose, per_day: Number(form.per_day) } })}>
+        {form && <><label className="field">{t('pc.numName')}<input className="input" required maxLength={60} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+          {form.purpose === 'codes' && <label className="field">{t('pc.numPerDay')}<input className="input" type="number" min={1} max={5000} required value={form.per_day} onChange={(e) => setForm({ ...form, per_day: e.target.value })} />
+            <span className="cap muted">{t('pc.numPerDayHelp')}</span></label>}</>}
+        <ErrorText error={save.error} /></Dialog>
+      <Dialog open={!!scan} title={t('pc.numScan')} onClose={close} submitLabel={t(linked ? 'common.close' : 'pc.numNewCode')} busy={link.busy}
+        onSubmit={() => (linked ? close() : scan && link.save({ path: `${base}/${scan.id}/link` }))}>
+        {linked ? <div className="notice good"><Icon name="check" />{t('pc.numLinked')}</div> : <>
+          {scan?.qr ? <img src={scan.qr} alt="QR" width={240} height={240} style={{ borderRadius: 12, border: '1px solid var(--line)', display: 'block', margin: '0 auto' }} /> : <p>{t('pc.numNoCode')}</p>}
+          <ol className="small" style={{ lineHeight: 2 }}><li>{t('pc.numStep1')}</li><li>{t('wa.step2')}</li><li>{t('wa.step3')}</li></ol>
+          <div className="small muted">{t('pc.numExpires')}</div></>}
+        <ErrorText error={link.error ?? live.error} /></Dialog>
+      <Dialog open={!!gone} title={t('common.delete')} onClose={() => setGone(null)} busy={del.busy} submitLabel={t('common.delete')}
+        onSubmit={() => gone && del.save({ path: `${base}/${gone.id}`, method: 'DELETE' })}>
+        <p>{t('pc.numDelete')} <b>{gone?.label}</b></p><ErrorText error={del.error} /></Dialog></div>
+  )
+}
+
 /** Conversations on the platform's WhatsApp number: the team answers from their own phones, with a suggested reply. */
 function SiteChatCard({ facts, onFacts }: { facts: string; onFacts: (v: string) => void }) {
   const { t } = useTranslation()
@@ -331,6 +395,7 @@ export function PlatformSettingsPage() {
           <div className="notice"><Icon name="info" />{t('pc.gatewaysNote')}</div>
           {['knet', 'myfatoorah', 'tap', 'applepay'].map((g) => <label className="chk" key={g}><span>{t(`pc.gw.${g}`)}<small>{t('pc.gwOff')}</small></span>
             <input type="checkbox" className="sw" checked={false} disabled readOnly /></label>)}</div>
+        <NumbersCard />
         <SiteChatCard facts={f.chat_facts ?? ''} onFacts={(chat_facts) => setF({ ...f, chat_facts })} />
         <CashRulesCard />
         <GoodsRulesCard />

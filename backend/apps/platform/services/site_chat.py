@@ -4,7 +4,8 @@ them replies to that message (WhatsApp's own "reply") answers the visitor from t
 Incoming: gateway webhook → receive(). A few seconds later prepare_waiting() (every 5 s) suggests a reply and queues one alert per number.
 A message can be delivered twice and out of order, so each is kept once by its WhatsApp id.
 
-The same number sends sign-in codes and other notices, and the gateway reports our own messages too: those are never read or kept."""
+The conversations have a number of their own (notifications/numbers.py), apart from the one that sends sign-in codes. The gateway reports
+our own messages too: those are never read or kept."""
 import logging
 import re
 from datetime import timedelta
@@ -18,7 +19,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from apps.core.errors import DomainError
 from apps.core.models import OutboxEvent
 from apps.core.services.infra import enqueue, outbox_handler
-from apps.notifications import whatsapp
+from apps.notifications import numbers, whatsapp
 from apps.platform.models import PlatformSettings, SiteChat, SiteChatAlert, SiteChatMessage
 from apps.platform.services import drafts
 from apps.platform.services.leads import team_numbers
@@ -41,12 +42,17 @@ KINDS = {"audioMessage": "audio", "imageMessage": "image", "videoMessage": "vide
 
 
 # ---------- switching it on ----------
+def _instance() -> str:
+    n = numbers.for_chat()
+    return n.instance_name if n else ""
+
+
 def hook_secret() -> str:
-    return salted_hmac("platform.site-chat", settings.QASSA["PLATFORM_WA_INSTANCE"], algorithm="sha256").hexdigest()
+    return salted_hmac("platform.site-chat", _instance(), algorithm="sha256").hexdigest()
 
 
 def is_ours(header: str) -> bool:
-    return bool(settings.QASSA["PLATFORM_WA_INSTANCE"]) and constant_time_compare(header.encode(), hook_secret().encode())
+    return bool(_instance()) and constant_time_compare(header.encode(), hook_secret().encode())
 
 
 def _team(s: PlatformSettings | None = None) -> list[str]:
@@ -55,8 +61,8 @@ def _team(s: PlatformSettings | None = None) -> list[str]:
 
 
 def state() -> dict:
-    s = PlatformSettings.get()
-    return {"on": s.chat_on, "available": whatsapp.adapter() == "evolution" and whatsapp.platform_available(), "suggestions": drafts.available(),
+    s, n = PlatformSettings.get(), numbers.for_chat()
+    return {"on": s.chat_on, "available": whatsapp.adapter() == "evolution" and n is not None and n.state == numbers.OPEN, "suggestions": drafts.available(),
             "numbers": len(_team(s))}
 
 
@@ -80,7 +86,7 @@ def switch(on: bool) -> dict:
 
 
 def _register(on: bool) -> bool:
-    instance, url = settings.QASSA["PLATFORM_WA_INSTANCE"], settings.QASSA["PUBLIC_ADMIN_URL"].rstrip("/") + HOOK_PATH
+    instance, url = _instance(), settings.QASSA["PUBLIC_ADMIN_URL"].rstrip("/") + HOOK_PATH
     now = whatsapp._call("GET", f"/webhook/find/{instance}") or {}
     if now.get("enabled") and now.get("url") and now["url"] != url:      # someone else's connection: never replaced without a person
         raise DomainError(code="site_chat_hook_taken")
@@ -128,7 +134,7 @@ def receive(body: dict) -> str:
     """Keep one delivery. Returns what was done with it, for the tests and the log."""
     s, data = PlatformSettings.get(), _dict(body.get("data"))
     key = _dict(data.get("key"))
-    if not s.chat_on or body.get("event") != "messages.upsert" or body.get("instance") != settings.QASSA["PLATFORM_WA_INSTANCE"]:
+    if not s.chat_on or body.get("event") != "messages.upsert" or body.get("instance") != _instance():
         return "ignored"
     if key.get("fromMe"):       # our own: replies, but also sign-in codes and invitations. Never looked into
         return "ignored"
@@ -238,7 +244,7 @@ def _alert_text(m: SiteChatMessage) -> str:
 def _send(to: str, text: str) -> tuple[str, bool]:
     """The message's id and whether it surely left. A slow gateway may have sent it, so it is not sent again."""
     try:
-        return whatsapp.send_platform_message(to, text), True
+        return whatsapp.send_from(numbers.for_chat(), to, text, kind="chat"), True
     except whatsapp.DeliveryUnclear:
         return "", False
 

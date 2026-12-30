@@ -7147,6 +7147,139 @@ paths:
               schema:
                 $ref: '#/components/schemas/TicketOut'
           description: ''
+  /api/v1/platform/whatsapp/numbers:
+    get:
+      operationId: v1_platform_whatsapp_numbers_list
+      description: The platform's own WhatsApp numbers (notifications/numbers.py).
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    post:
+      operationId: v1_platform_whatsapp_numbers_create
+      description: The platform's own WhatsApp numbers (notifications/numbers.py).
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+  /api/v1/platform/whatsapp/numbers/{id}:
+    get:
+      operationId: v1_platform_whatsapp_numbers_retrieve
+      description: 'With its state as the gateway sees it now: the screen asks while
+        the code is being scanned.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    patch:
+      operationId: v1_platform_whatsapp_numbers_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    delete:
+      operationId: v1_platform_whatsapp_numbers_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/whatsapp/numbers/{id}/link:
+    post:
+      operationId: v1_platform_whatsapp_numbers_link_create
+      description: A QR to scan from the number's own phone. Whoever scans it links
+        that phone, so it is only for the platform's staff.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/pos/approvals:
     get:
       operationId: v1_pos_approvals_retrieve
@@ -19028,6 +19161,18 @@ components:
           type: boolean
         features_ar: {}
         features_en: {}
+    PatchedPlatformNumberPatch:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 60
+        per_day:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        is_active:
+          type: boolean
     PatchedPlatformSettings:
       type: object
       properties:
@@ -20153,6 +20298,75 @@ components:
         * `android` - android
         * `ios` - ios
         * `other` - other
+    PlatformNumberIn:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 60
+        purpose:
+          $ref: '#/components/schemas/PlatformNumberInPurposeEnum'
+        per_day:
+          type: integer
+          maximum: 5000
+          minimum: 1
+          default: 200
+      required:
+      - label
+      - purpose
+    PlatformNumberInPurposeEnum:
+      enum:
+      - codes
+      - chat
+      type: string
+      description: |-
+        * `codes` - codes
+        * `chat` - chat
+    PlatformNumberOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 60
+        purpose:
+          $ref: '#/components/schemas/PlatformNumberOutPurposeEnum'
+        is_active:
+          type: boolean
+        per_day:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        phone:
+          type: string
+          maxLength: 20
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        sent_today:
+          type: integer
+          readOnly: true
+        first:
+          type: boolean
+          readOnly: true
+      required:
+      - first
+      - id
+      - label
+      - sent_today
+    PlatformNumberOutPurposeEnum:
+      enum:
+      - codes
+      - chat
+      type: string
+      description: |-
+        * `codes` - Codes
+        * `chat` - Chat
     PlatformSettings:
       type: object
       properties:
@@ -22279,6 +22493,18 @@ components:
         * `cash` - cash
         * `bank` - bank
         * `payroll` - payroll
+    StateEnum:
+      enum:
+      - new
+      - connecting
+      - open
+      - close
+      type: string
+      description: |-
+        * `new` - New
+        * `connecting` - Connecting
+        * `open` - Open
+        * `close` - Close
     StatusIn:
       type: object
       properties:

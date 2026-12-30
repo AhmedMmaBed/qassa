@@ -24,6 +24,27 @@ class WhatsAppChannel(TenantScopedModel):
         constraints = [models.UniqueConstraint(fields=["tenant"], name="one_whatsapp_channel_per_tenant")]
 
 
+class PlatformNumber(models.Model):
+    """One of the platform's own numbers (notifications/numbers.py). No company owns it, so it is not tenant data."""
+    class Purpose(models.TextChoices):
+        CODES = "codes"      # sign-in codes, invitations, notices to the team: used in turn
+        CHAT = "chat"        # the site's visitors: only one
+
+    label = models.CharField(max_length=60)
+    purpose = models.CharField(max_length=8, choices=Purpose.choices, default=Purpose.CODES)
+    is_active = models.BooleanField(default=True)
+    per_day = models.PositiveIntegerField(default=200)
+    instance_name = models.CharField(max_length=80, unique=True)
+    state = models.CharField(max_length=12, choices=WhatsAppChannel.State.choices, default=WhatsAppChannel.State.NEW)
+    phone = models.CharField(max_length=20, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    connected_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["purpose"], condition=models.Q(purpose="chat"), name="one_platform_chat_number")]
+
+
 class WhatsAppMessage(TenantScopedModel):
     class Status(models.TextChoices):
         SENT = "sent"

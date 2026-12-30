@@ -35,3 +35,9 @@ def queue_rebook():
 def queue_installments():
     from apps.notifications.auto import queue_installments as run
     return run()
+
+
+@shared_task
+def check_platform_numbers():
+    from apps.notifications import numbers, whatsapp
+    return numbers.check_all() if whatsapp.adapter() == "evolution" else 0
