@@ -14,7 +14,8 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
-from apps.tenancy.models import Membership, SalonSettings
+from apps.tenancy.models import Membership
+from apps.tenancy.services import till
 
 # what is allowed → the permission its owner must have
 NEEDS = {"return": "pos.return", "void": "pos.return", "close": "cash.variance.approve", "discount": "pos.discount.override"}
@@ -45,9 +46,9 @@ def out_of_reach(actor: Membership, m: Membership) -> str:
     return "permission_not_yours" if any(m.has_perm(p) and not actor.has_perm(p) for p in NEEDS.values()) else ""
 
 
-def on(switch: str = "till_card") -> bool:
-    s = SalonSettings.objects.first()
-    return bool(s and s.till_card and getattr(s, switch))
+def on(branch, switch: str = "till_card") -> bool:
+    s = till.switches(branch.id)
+    return s["till_card"] and s[switch]
 
 
 def _wrong(request, reason, data=None):
@@ -80,7 +81,7 @@ def check(request, branch, action: str) -> Membership:
     if not m.has_perm(NEEDS[action]) or (branches is not None and branch.id not in branches):
         _wrong(request, "not_allowed", {"membership": m.id, "branch": branch.id})
         raise DomainError(code="approval_not_allowed")
-    if action in WITH_PIN and on("till_card_pin"):
+    if action in WITH_PIN and on(branch, "till_card_pin"):
         _check_pin(request, m)
     return m
 
@@ -106,7 +107,7 @@ def approved(request, branch, action: str, *, needed: bool, obj=None, data=None)
     someone without the permission needs a card (True) or may go on as before (False). What was done is written down once it is done."""
     m = None
     if needed and not request.membership.has_perm(NEEDS[action]):
-        if not on():
+        if not on(branch):
             raise PermissionDenied(f"Missing permission: {NEEDS[action]}")
         m = check(request, branch, action)
     yield m

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 
 from apps.accounting.models import (Account, AccountRoleMapping, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
                                     ReportVersion)
@@ -61,10 +61,12 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
     return e
 
 
-def cancelled(source_type: str, event_type: str) -> list[int]:
-    """Documents taken back: the entry that recorded them was reversed. The document itself is kept."""
-    return [int(i) for i in JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__source_type=source_type,
-                                                        reversal_of__event_type=event_type).values_list("reversal_of__source_id", flat=True)]
+def cancelled(source_type: str, event_type: str | None = None) -> list[int]:
+    """Documents taken back: the entry that recorded them was reversed. The document itself is kept.
+    The reversed entry is of the same company, and saying so lets uniq_je_source_event find it: without it the whole journal is read."""
+    which = {"reversal_of__event_type": event_type} if event_type else {}
+    return [int(i) for i in JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__tenant_id=F("tenant_id"), reversal_of__source_type=source_type,
+                                                        **which).values_list("reversal_of__source_id", flat=True)]
 
 
 def live_events(entity_id, source_type: str) -> dict[str, set[str]]:
