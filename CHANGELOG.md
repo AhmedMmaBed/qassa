@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — cash to the nearest 5 fils (D-024)
+- For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
+- Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.
+- The difference is on the receipt and the shift report, and in an account of its own (5317). The drawer is counted with the money that really moved.
+- An invoice paid in cash and returned in full gives back exactly the cash that was paid, also over several returns and after the switch is turned off.
+- Works without internet. Older tablets keep taking the exact amount.
 ### Added — one-press paying (D-023)
 - Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
 - Off until switched on in the till settings, for all branches or for one. Tablets need the next version.

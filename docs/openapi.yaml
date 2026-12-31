@@ -13623,6 +13623,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         branch_id:
           type: integer
       required:
@@ -19570,6 +19575,8 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
@@ -19963,6 +19970,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
         received_at:
@@ -19991,6 +20002,7 @@ components:
       - name_en
       - received_at
       - reference
+      - rounding
     PayoutIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -21678,6 +21690,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
       required:
       - amount
       - method
@@ -21727,6 +21744,8 @@ components:
         staff_assignment:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
+          type: boolean
+        cash_rounding:
           type: boolean
         till_keep_cart:
           type: boolean

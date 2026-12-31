@@ -12,6 +12,8 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
 import { formatKWD, fromFils, toFils, safeFils } from '../money'
+import { Rounding } from '../till/Rounding'
+import { cashExtra, roundCash } from '../till/rounding'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
@@ -192,7 +194,8 @@ export default function POS() {
   const deposit = toFils(quote.data?.deposit ?? '0')   // paid online at booking; the server applies it first
   const total = toFils(quote.data?.total ?? '0') - deposit + safeFils(tip)
   const totalStr = fromFils(total)
-  const payments = (mode: Mode, ref: string): { method: string; amount: string; reference?: string; method_id?: number }[] => {
+  type PayRow = { method: string; amount: string; reference?: string; method_id?: number }
+  const payments = (mode: Mode, ref: string): PayRow[] => {
     if (total === 0n) return []
     if (mode === 'cash') return [{ method: 'cash', amount: totalStr }]
     if (mode === 'knet' || mode === 'transfer') return [{ method: mode, amount: totalStr, reference: ref }]
@@ -203,7 +206,8 @@ export default function POS() {
   // the limit is on the sale itself: deposit included, tip left out
   const noCash = overCashLimit(quote.data?.total, salonSet?.cash_limit) && payments(mode, ref).some((p) => p.method === 'cash')
   const splitOk = mode !== 'split' || safeFils(split.cash) + safeFils(split.card) === total
-  const change = mode === 'cash' && tendered ? safeFils(tendered) - total : null
+  const extra = cashExtra(payments(mode, ref), total, salonSet?.cash_rounding)
+  const change = mode === 'cash' && tendered ? safeFils(tendered) - total - extra : null
   const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
   const { save, busy, error } = useSave<Invoice>([['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
     setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset()
@@ -212,7 +216,7 @@ export default function POS() {
   const finished = useAutoPrint(salonSet?.till_auto_print ? printer : null)
   const checkout = (how: Mode = mode, number = ref) => save({ path: '/pos/checkout', idempotencyKey: key, body: {
     ...cartBody, appointment_id: appointment?.id ?? null, beneficiary_id: beneficiary, expected_total: quote.data!.total,
-    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: payments(how, number) } })
+    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: roundCash(payments(how, number), total, salonSet?.cash_rounding) } })
   const ready = lines.length > 0 && !busy && fresh && !lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) && !needsDrawer && !(safeFils(tip) > 0n && !tipStaff)
   const onePress = (m: Quick) => {
     const number = m === 'knet' ? knetNumber(mode, ref) : ''
@@ -346,7 +350,7 @@ export default function POS() {
           </div>
           <div className="tot big"><span>{t('pos.total')}</span><span className="money">{quote.data ? formatKWD(totalStr, lang) : '—'}</span></div>
 
-          {salonSet?.till_one_press && mode !== 'split' && mode !== 'credit' && <OnePress due={total} ready={ready} noCash={overCashLimit(quote.data?.total, salonSet.cash_limit) ? t('errors.cash_over_limit') : undefined} onPay={onePress} />}
+          {salonSet?.till_one_press && mode !== 'split' && mode !== 'credit' && <OnePress due={total} round={salonSet.cash_rounding} ready={ready} noCash={overCashLimit(quote.data?.total, salonSet.cash_limit) ? t('errors.cash_over_limit') : undefined} onPay={onePress} />}
           {total > 0n && <div className="pay">
             {(['cash', 'knet', 'transfer', 'split'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(`pos.m.${m}`)}</button>)}
             {ownMethods.map((m) => <button key={m.id} className={mode === `custom:${m.id}` ? 'on' : ''} onClick={() => setMode(`custom:${m.id}`)}>{(i18n.language === 'en' && m.name_en) || m.name_ar}</button>)}
@@ -354,13 +358,14 @@ export default function POS() {
           </div>}
           {total > 0n && mode === 'cash' && <>
             <label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
-            {salonSet?.till_quick_cash && <QuickCash due={total} value={tendered ? safeFils(tendered) : null} onPick={setTendered} />}
+            {salonSet?.till_quick_cash && <QuickCash due={total + extra} value={tendered ? safeFils(tendered) : null} onPick={setTendered} />}
             {change !== null && <div className="tot"><span className="muted">{t('pos.change')}</span><b className="money">{change >= 0n ? formatKWD(fromFils(change), lang) : '—'}</b></div>}
           </>}
           {mode === 'split' && <div className="two">
             <label className="field">{t('pos.m.cash')}<input className="input" dir="ltr" inputMode="decimal" value={split.cash} onChange={(e) => setSplit({ ...split, cash: e.target.value })} /></label>
             <label className="field">{t('pos.m.knet')}<input className="input" dir="ltr" inputMode="decimal" value={split.card} onChange={(e) => setSplit({ ...split, card: e.target.value })} /></label>
           </div>}
+          <Rounding extra={extra} cash={(mode === 'split' ? safeFils(split.cash) : total) + extra} />
           {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n))) || ownMethods.some((m) => mode === `custom:${m.id}` && m.needs_reference)) && total > 0n &&
             <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : mode.startsWith('custom:') ? 'pos.txRef' : 'pos.knetRef')}<input id={mode === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
           {mode === 'credit' && <>

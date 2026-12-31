@@ -292,7 +292,8 @@ class Payment(TenantScopedModel):
     direction = models.CharField(max_length=3, choices=Direction.choices)
     method = models.CharField(max_length=8, choices=Method.choices)
     custom_method = models.ForeignKey(PaymentMethod, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
-    amount = models.DecimalField(**MONEY)
+    amount = models.DecimalField(**MONEY)       # the money that moved: for cash, what entered or left the drawer
+    rounding = models.DecimalField(**MONEY, default=Decimal("0"), db_default=Decimal("0"))    # part of `amount` that is cash rounding, signed
     reference = models.CharField(max_length=60, blank=True)
     cash_session = models.ForeignKey(CashSession, on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
     business_date = models.DateField()
@@ -302,13 +303,20 @@ class Payment(TenantScopedModel):
     class Meta(TenantScopedModel.Meta):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "id"], name="uniq_payment_tenant_id"),
-            models.CheckConstraint(condition=Q(amount__gt=0), name="payment_positive"),
+            # zero only for the last fils of a refund that rounding never took: no cash moves, the invoice closes
+            models.CheckConstraint(condition=Q(amount__gt=0) | Q(amount=0, direction="out", rounding__lt=0), name="payment_positive"),
+            models.CheckConstraint(condition=Q(rounding=0) | Q(method="cash", rounding__gt=Decimal("-0.005"), rounding__lt=Decimal("0.005")), name="rounding_cash_only"),
             models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="cash_needs_session"),
             # KNET may come without an approval number when the salon turned it off (SalonSettings.knet_reference)
             models.CheckConstraint(condition=Q(method__in=["cash", "knet", "custom"]) | ~Q(reference=""), name="noncash_needs_reference"),
             models.CheckConstraint(condition=Q(method="custom", custom_method__isnull=False) | Q(~Q(method="custom"), custom_method__isnull=True),
                                    name="custom_method_iff_custom"),
         ]
+
+    @property
+    def settled(self):
+        """What it pays (or gives back) of the invoice."""
+        return self.amount - self.rounding
 
     @property
     def method_key(self) -> str:
