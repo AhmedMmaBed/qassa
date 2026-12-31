@@ -312,6 +312,7 @@ erDiagram
 | `OTHER_INCOME` (عربون مصادر مثلًا) | إيراد |
 | `COGS_PRODUCTS` / `COST_OF_SERVICES_SUPPLIES` | مصروف |
 | `COMMISSION_EXPENSE` / `PAYMENT_FEES` / `DEPRECIATION_EXPENSE` / `CASH_OVER_SHORT` | مصروف |
+| `CASH_ROUNDING` | فرق تقريب الكاش (D-024)، مصروف وقد يكون دائنًا |
 
 ### 6.2 الأمثلة الاثنا عشر
 

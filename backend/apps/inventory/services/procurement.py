@@ -16,7 +16,7 @@ from apps.core.money import allocate, cost, money
 from apps.core.services.infra import next_number
 from apps.inventory.models import (Product, PurchaseOrder, PurchaseOrderLine, PurchaseRequest, PurchaseRequestLine, Rfq, RfqLine, Supplier, SupplierItem,
                                    SupplierQuote, SupplierQuoteLine)
-from apps.inventory.services import purchasing
+from apps.inventory.services import products, purchasing
 from apps.inventory.services.duties import second_person
 
 ZERO = Decimal("0")
@@ -49,11 +49,6 @@ def _products(ids) -> dict:
     return found
 
 
-def _whole(p, qty):
-    if (p.track_serial or (p.base_unit_id and not p.base_unit.decimals)) and qty != qty.to_integral_value():
-        raise DomainError(code="qty_invalid", details={"product": p.name_ar})
-
-
 def _wanted(lines) -> dict:
     """[{product_id, qty}] → product id → quantity, the same product added up."""
     want = {}
@@ -63,7 +58,7 @@ def _wanted(lines) -> dict:
         raise DomainError(code="stock_qty_invalid")
     found = _products(want)
     for pid, q in want.items():
-        _whole(found[pid], q)
+        products.whole(found[pid], q)
     return want
 
 
@@ -197,19 +192,12 @@ def _price(lines, discount) -> tuple[list[_Priced], Decimal]:
     found, out = _products({ln["product_id"] for ln in lines}), []
     for ln in lines:
         p, qty, unit_cost, off = found[ln["product_id"]], Decimal(ln["qty"]), cost(ln["unit_cost"]), money(ln.get("discount") or 0)
-        name, factor = "", Decimal("1")
-        if ln.get("unit_id"):
-            u = next((u for u in p.units.all() if u.id == ln["unit_id"]), None) or _raise("unit_unknown")
-            name, factor = u.unit.name_ar, u.factor
         gross = money(qty * unit_cost)
         if qty <= 0 or unit_cost < 0:
             raise DomainError(code="stock_qty_invalid")
         if off < 0 or off > gross:
             raise DomainError(code="discount_too_big")
-        base = qty * factor
-        if base != base.quantize(Decimal("0.001")):
-            raise DomainError(code="qty_invalid", details={"product": p.name_ar})
-        _whole(p, base)
+        name, factor, _base = products.bought_in(p, ln.get("unit_id"), qty)
         out.append(_Priced(dict(product=p, unit_name=name, unit_factor=factor, qty=qty, unit_cost=unit_cost, discount=off), gross - off))
     total, discount = sum((x.net for x in out), ZERO), money(discount or 0)
     if discount < 0 or discount > total:

@@ -40,6 +40,14 @@ A move between two places of one branch is immediate. A transfer between branche
   counting and approval are not undone. The approver decides whether uncounted products are left alone or taken as zero.
 * Approval needs its own permission (`inventory.count.approve`) and posts ordinary stock adjustments.
 
+## Buying by the carton
+* `POST /inventory/purchases` takes `unit_id` on a line (a packing of that product, active and for buying). `qty` and `unit_cost` are then of the packing;
+  batches and serial numbers stay in base units. Without `unit_id` nothing changes.
+* Stock grows by `qty × factor`. The line's value is `qty × unit_cost` to the fils, and the unit cost kept is that value ÷ base quantity (6 decimals),
+  so receipt, bill and ledger agree even when a carton's price does not divide.
+* `new_product.barcode` is saved on the product it creates (needs the `barcode` feature). It is never linked to a product that already exists: `name_exists`.
+* A scanned packing code means one packing on every screen where goods are chosen. A code of a switched-off packing is refused.
+
 ## Batches and expiry
 * A tracked product cannot be received without a batch number, nor without a date when expiry is tracked.
 * Sales take the batch that expires first (FEFO). Expired, blocked and recalled batches are never picked and cannot be sold.
