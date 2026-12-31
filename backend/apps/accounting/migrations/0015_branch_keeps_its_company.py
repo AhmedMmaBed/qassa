@@ -10,7 +10,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM accounting_journalline WHERE branch_id = OLD.id)
      OR EXISTS (SELECT 1 FROM inventory_stockmove WHERE branch_id = OLD.id)
      OR EXISTS (SELECT 1 FROM pos_invoice WHERE branch_id = OLD.id)
-     OR EXISTS (SELECT 1 FROM pos_cashsession WHERE branch_id = OLD.id) THEN
+     OR EXISTS (SELECT 1 FROM pos_cashsession WHERE branch_id = OLD.id)
+     OR EXISTS (SELECT 1 FROM accounting_cashtransfer WHERE OLD.id IN (from_branch_id, to_branch_id)) THEN   -- also one waiting for approval
     RAISE EXCEPTION 'branch % has records in the books of its legal entity', OLD.id
       USING ERRCODE = 'check_violation', CONSTRAINT = 'branch_keeps_its_company';
   END IF;

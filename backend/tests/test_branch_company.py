@@ -7,7 +7,9 @@ import pytest
 from django.db import IntegrityError, connection, transaction
 from rest_framework.test import APIClient
 
+from apps.accounting.models import CashTransfer
 from apps.accounting.services.integrity import check_books
+from apps.core.dates import accounting_date, business_date
 from apps.identity.models import User
 from apps.inventory.services import stock
 from apps.pos.services import sales
@@ -111,3 +113,13 @@ def test_moving_waits_for_the_first_document(shop):  # noqa: F811
         assert out == []        # waiting
     th.join(20)
     assert out == ["refused"] and entity_of(branch) == branch.legal_entity_id
+
+
+def test_a_transfer_waiting_for_approval_ties_both_its_branches(shop):  # noqa: F811
+    """It is recorded in the first company's books on the day it is approved, though nothing is posted yet."""
+    t, owner, branch = shop
+    other, new = second(), Branch.objects.create(legal_entity=branch.legal_entity, name_ar="ب", code="B2", business_type=branch.business_type)
+    CashTransfer.objects.create(legal_entity=branch.legal_entity, from_kind="bank", to_kind="safe", to_branch=new, amount=5,
+                                moved_on=accounting_date(), business_date=business_date(), created_by=owner, status="pending")
+    assert code(move(client_for(owner, t), new, other)) == "branch_company_fixed"
+    assert entity_of(new) == branch.legal_entity_id
