@@ -17,7 +17,8 @@ type Setup = { accounts: Acc[]; roles: (Named & { role: string; account_id: numb
 type Move = { id: number; number: string; date: string; memo: string; description: string; branch_ar: string; branch_en: string; debit: string; credit: string; balance: string }
 type Ledger = { count: number; page: number; page_size: number; results: Move[]; opening: string; closing: string }
 type Flow = { opening: string; closing: string; net: string; balanced: boolean; groups: { key: string; section: string; amount: string; accounts: (Named & { account_id: number; code: string; amount: string })[] }[] }
-type Cost = { value: string; found: number; ledger?: string; difference?: string
+type Written = Named & { product_id: number; sku: string; branch_ar: string; branch_en: string; warehouse: string; qty: string; value: string; lost: string; to: string | null; above: string }
+type Cost = { value: string; found: number; written_down: Written[]; written_down_found: number; ledger?: string; difference?: string
   rows: (Named & { product_id: number; sku: string; branch_ar: string; branch_en: string; warehouse: string; qty: string; cost: string; last_cost: string | null; price: string | null; reasons: string[] })[] }
 type Problem = { check: string; expected?: string; actual?: string; difference?: string; documents?: (string | number)[] }
 type Methods = { ledger: string; open: string; methods: (Named & { id: number; is_active: boolean; taken: string; settled: string; fees: string; open: string })[]
@@ -113,7 +114,12 @@ function CostCheck({ q }: { q: string }) {
       <tbody>{d.rows.map((x, i) => <tr key={i}><td>{nameOf(x, lang)}<div className="cap muted"><bdi>{x.sku}</bdi></div></td><td>{nameOf({ name_ar: x.branch_ar, name_en: x.branch_en }, lang)}{x.warehouse && ` · ${x.warehouse}`}</td><td className="n"><bdi>{Number(x.qty)}</bdi></td>
         <td className="n money">{v(x.cost)}</td><td className="n money">{v(x.last_cost)}</td><td className="n money">{v(x.price)}</td><td>{x.reasons.map((w) => <span key={w} className="pill warn">{t(`acr.r.${w}`)}</span>)}</td></tr>)}
         {!d.rows.length && <tr><td colSpan={7} className="empty">{t('acr.costOk')}</td></tr>}</tbody></table></div>
-    {d.found > d.rows.length && <p className="cap muted">{t('acr.first', { n: d.rows.length })}</p>}</>}</>
+    {d.found > d.rows.length && <p className="cap muted">{t('acr.first', { n: d.rows.length })}</p>}
+    {d.written_down.length > 0 && <><h2 style={{ marginTop: 20 }}>{t('acr.written')}</h2><p className="small muted">{t('acr.writtenHelp')}</p>
+      <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th>{t('acr.place')}</th><th className="n">{t('inv2.qty')}</th><th className="n">{t('inv2.value')}</th><th className="n">{t('acr.writtenTo')}</th><th className="n">{t('acr.writtenLost')}</th><th className="n">{t('acr.writtenAbove')}</th></tr></thead>
+        <tbody>{d.written_down.map((x, i) => <tr key={i}><td>{nameOf(x, lang)}<div className="cap muted"><bdi>{x.sku}</bdi></div></td><td>{nameOf({ name_ar: x.branch_ar, name_en: x.branch_en }, lang)}{x.warehouse && ` · ${x.warehouse}`}</td><td className="n"><bdi>{Number(x.qty)}</bdi></td>
+          <td className="n money">{v(x.value)}</td><td className="n money">{v(x.to)}</td><td className="n money">{v(x.lost)}</td><td className="n money">{Number(x.above) ? <span className="bad-text">{v(x.above)}</span> : '—'}</td></tr>)}</tbody></table></div>
+      {d.written_down_found > d.written_down.length && <p className="cap muted">{t('acr.first', { n: d.written_down.length })}</p>}</>}</>}</>
 }
 
 function BooksCheck({ q }: { q: string }) {

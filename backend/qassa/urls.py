@@ -449,6 +449,7 @@ urlpatterns = [
     path(api + "inventory/bills/<int:pk>/payments", inv.BillPaymentView.as_view()),
     path(api + "inventory/adjust", inv.AdjustView.as_view()),
     path(api + "inventory/write-down", inv.WriteDownView.as_view()),
+    path(api + "inventory/write-back", inv.WriteBackView.as_view()),
     path(api + "inventory/payables", inv.PayablesView.as_view()),
     path(api + "inventory/moves", inv.MovesView.as_view()),
     path(api + "loyalty/plans", loy.PlansView.as_view()),

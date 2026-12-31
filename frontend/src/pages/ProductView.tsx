@@ -25,7 +25,7 @@ type History = {
 const GROUPS = ['all', 'sales', 'purchases', 'adjustments', 'counts', 'transfers', 'costs'] as const
 const TONE: Record<string, string> = { sale: 'info', return: 'warn', receipt: 'good', supplier: 'warn', damage: 'bad', expiry: 'bad', count: 'mute', adjust: 'warn', price: 'info' }
 const SIZE = 50
-const NAMED = ['count', 'opening', 'price', 'cost_landed', 'cost_bill', 'cost_return', 'cost_writedown']
+const NAMED = ['count', 'opening', 'price', 'cost_landed', 'cost_bill', 'cost_return', 'cost_writedown', 'cost_writeback']
 const fils = (v: string) => Number(v).toFixed(3)      // a cost is kept to six places and shown to the fils
 const signed = (q: string) => (Number(q) > 0 ? `+${q}` : q)
 

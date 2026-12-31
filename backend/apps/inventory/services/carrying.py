@@ -3,20 +3,23 @@
 A write-down leaves the pieces in stock at what they can be sold for. Until they leave, the place holds `lost`: the write-down still
 inside it, and `floor`: what one piece was written down to. A later cost cannot make such goods worth more, so it is a loss at once;
 a later discount, or sending them back at their full price, first gives that loss back. Nothing here is stored: it is read from the
-movements and the value changes, which explain every stock value."""
+movements and the value changes, which explain every stock value. First in, first out, the layers hold it instead.
+
+When prices recover, the loss is given back up to `lost` (purchasing.write_back): a write-down upwards, without a source, that sets the floor anew."""
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Max, Sum
 
-from apps.inventory.models import StockLevel, StockMove, StockValueChange
+from apps.inventory.models import StockLayer, StockLevel, StockMove, StockValueChange
 from apps.inventory.services import stock
 
 ZERO = Decimal("0")
 K = StockMove.Kind
 DOWN = StockValueChange.Kind.WRITE_DOWN
 AT = ("branch_id", "warehouse_id")
+ROUNDING = Decimal("0.010")          # many small sales, each rounded to the fils, may move a place this far
 
 
 @dataclass
@@ -35,11 +38,16 @@ def _arrival(receipt, product_id):
 
 def written_down(receipt, product_id) -> dict:
     """(branch, warehouse) → Down, for the pieces of this receipt."""
+    came = _arrival(receipt, product_id)
+    return _replay(product_id, came.created_at) if came else defaultdict(Down)
+
+
+def _replay(product_id, came=None) -> dict:
+    """came: only the write-downs after that moment set a floor."""
     out = defaultdict(Down)
     changes = StockValueChange.objects.filter(product_id=product_id)
     first = changes.filter(kind=DOWN).order_by("created_at", "id").first()
-    came = _arrival(receipt, product_id)
-    if first is None or came is None:
+    if first is None:
         return out
     moves = StockMove.objects.filter(product_id=product_id)
     qty, value, road = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO), {}
@@ -55,8 +63,8 @@ def written_down(receipt, product_id) -> dict:
             value[at] += x.amount
             if x.kind == DOWN:
                 d.lost = max(d.lost - x.amount, ZERO)
-                if x.amount < 0 and not x.source and x.created_at > came.created_at and qty[at] > 0:
-                    d.floor = value[at] / qty[at]
+                if not x.source and qty[at] > 0 and (came is None or x.created_at > came):
+                    d.floor = value[at] / qty[at] if stock.money(d.lost) else None         # all given back: at cost again
             continue
         doc = (x.source_type, x.source_id)
         if x.qty < 0 and x.kind != K.SUPPLIER and qty[at] > 0:       # pieces that go take their share along; a return to the supplier gave its own back
@@ -72,6 +80,32 @@ def written_down(receipt, product_id) -> dict:
         value[at] += x.value
         if qty[at] <= 0:
             d.lost, d.floor = ZERO, None
+    return out
+
+
+def standing(levels) -> dict:
+    """level id → Down, whatever the receipt: what is still written down in these places, and what a piece there was last written down (or back) to."""
+    out = {x["level_id"]: Down(x["lost"], x["to"]) for x in StockLayer.objects.filter(level__in=[x.id for x in levels if x.layered], qty__gt=0)
+           .order_by().values("level_id").annotate(lost=Sum("written_down"), to=Max("floor"))}
+    replayed = {p: _replay(p) for p in {x.product_id for x in levels if not x.layered}}
+    return out | {x.id: replayed[x.product_id][x.branch_id, x.warehouse_id] for x in levels if not x.layered}
+
+
+def to_test_again(entity, branch_ids=None) -> list[tuple]:
+    """For the closing: (level, Down, above) where goods are still written down, or are worth `above` more than they were written down to, because the
+    cheaper ones left first, dearer ones came, or a customer brought some back. The program cannot know what they sell for: somebody looks again."""
+    downs = StockValueChange.objects.filter(branch__legal_entity=entity, kind=DOWN)
+    levels = StockLevel.objects.filter(branch__legal_entity=entity, qty__gt=0, product__in=downs.values("product_id")).exclude(warehouse__kind="transit")
+    if branch_ids is not None:
+        levels = levels.filter(branch_id__in=branch_ids)
+    levels = list(levels.select_related("product", "branch", "warehouse").order_by("product__name_ar", "id"))
+    found, out = standing(levels), []
+    for x in levels:
+        d = found.get(x.id) or Down()
+        above = x.value - stock.money(x.qty * d.floor) if d.floor is not None else ZERO
+        above = above if above > ROUNDING else ZERO
+        if stock.money(d.lost) > 0 or above:
+            out.append((x, d, above))
     return out
 
 
