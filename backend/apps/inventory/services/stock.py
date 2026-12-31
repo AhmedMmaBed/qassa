@@ -1,7 +1,8 @@
-"""Stock movements at weighted-average cost. All writes lock the level row: one product in one place.
+"""Stock movements, at weighted-average cost or first in, first out (services/layers.py; level.layered says which). All writes lock the level row: one product in one place.
 
 A place is a branch's shop floor (no warehouse) or one of its warehouses. Batches and serial numbers say which pieces moved;
-they never change the value, which is always the average cost of the place.
+they never change the value, which is always the average cost of the place, or that of its oldest layers. With layers, avg_cost is
+the average of what is left: for display and price lists, never for what is posted.
 
 A level keeps its value in fils next to its average cost. Every move changes it by exactly the amount that is posted, so the
 stock account always equals the shelves. Rounding is settled by the next piece that leaves, and the last one takes all that is left."""
@@ -15,7 +16,8 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.features.services import resolve
-from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange
+from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange, Warehouse
+from apps.inventory.services import layers
 
 COST_Q = Decimal("0.000001")
 ZERO = Decimal("0")
@@ -24,8 +26,12 @@ Kind = StockMove.Kind
 
 def _level(branch_id, product_id, warehouse_id=None) -> StockLevel:
     at = dict(branch_id=branch_id, product_id=product_id, warehouse_id=warehouse_id)
-    StockLevel.objects.get_or_create(**at)
-    return StockLevel.objects.select_for_update().get(**at)
+    here = StockLevel.objects.select_for_update()
+    lvl = here.filter(**at).first()
+    if lvl is None:
+        StockLevel.objects.get_or_create(**at)
+        lvl = here.get(**at)
+    return lvl
 
 
 def lock_levels(product_ids, *places) -> None:
@@ -69,10 +75,10 @@ def _write(lvl, *, kind, qty, unit_cost, value, source, user, reason, batches=()
 
 
 def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=("", ""), user=None, reason="",
-            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None) -> StockMove:
+            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None, rows=None) -> StockMove:
     """Stock in at a cost; the average cost is re-weighted. batches: [{batch | number, expires_on, made_on, supplier_ref, qty}];
     serials: Serial rows coming back, or texts / {serial, serial2} for new ones.
-    value: the exact amount, when it is not qty × unit_cost rounded."""
+    value: the exact amount, when it is not qty × unit_cost rounded. rows: the layers these pieces already belong to (layers.New)."""
     qty, unit_cost = Decimal(qty), Decimal(unit_cost)
     value = money(qty * unit_cost if value is None else value)
     if qty <= 0 or unit_cost < 0 or value < 0:
@@ -84,15 +90,29 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         _worth(lvl, lvl.value + value)
         got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
         items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
-        return _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=value, source=source, user=user, reason=reason,
-                      batches=got, serials=items)
+        m = _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=value, source=source, user=user, reason=reason,
+                   batches=got, serials=items)
+        if lvl.layered:
+            layers.add(lvl, m, rows or [layers.New(qty, value)])
+        return m
 
 
 def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", batches=None, serials=None) -> StockMove:
     """Sold pieces back on the shelf at the cost they left with: several partial returns add up to exactly the cost of the sale."""
     from apps.pos.models import CreditNote
     mine = StockMove.objects.filter(product_id=product_id, branch_id=invoice.branch_id)
-    sold = mine.filter(kind=Kind.SALE, source_type="pos.invoice", source_id=str(invoice.id)).aggregate(q=Sum("qty"), v=Sum("value"))
+    sales = mine.filter(kind=Kind.SALE, source_type="pos.invoice", source_id=str(invoice.id))
+    if StockLevel.objects.filter(branch_id=invoice.branch_id, product_id=product_id, warehouse__isnull=True, layered=True).exists():
+        with transaction.atomic():
+            _level(invoice.branch_id, product_id)
+            rows = layers.undo(sales, qty)
+            over = qty - sum(r.qty for r in rows)                # parts of a bundle are rounded: more may come back than left, and it is worth nothing
+            if over:
+                rows.append(layers.New(over, ZERO if sales.exists() else money(over * unit_cost)))
+            value = sum(r.value for r in rows)
+            return receive(branch_id=invoice.branch_id, product_id=product_id, qty=qty, unit_cost=layers.unit(value, qty), kind=Kind.RETURN, source=source,
+                           user=user, reason=reason, batches=batches, serials=serials, value=value, rows=rows)
+    sold = sales.aggregate(q=Sum("qty"), v=Sum("value"))
     notes = [str(pk) for pk in CreditNote.objects.filter(invoice=invoice).values_list("pk", flat=True)]
     back = mine.filter(kind=Kind.RETURN, source_type="pos.credit_note", source_id__in=notes).aggregate(q=Sum("qty"), v=Sum("value"))
     value = None
@@ -105,6 +125,8 @@ def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", b
 
 def revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
     """The pieces stay and their value changes. The caller holds the level's lock, posts the entry, and takes no more than there is."""
+    if lvl.layered:
+        raise DomainError(code="fifo_not_ready")
     _worth(lvl, lvl.value + amount)
     StockValueChange.objects.create(branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id, product_id=lvl.product_id, kind=kind, amount=amount,
                                     source=source, reason=reason, created_by=user)
@@ -112,7 +134,7 @@ def revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
 
 def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=None, reason="",
           warehouse_id=None, batches=None, serials=None, release=ZERO) -> StockMove:
-    """Stock out at the current average cost. Refuses to go below zero, or below what is reserved for somebody else.
+    """Stock out at the current average cost, or that of the oldest layers. Refuses to go below zero, or below what is reserved for somebody else.
     release: how much of the reservation this very issue uses. batches: [{batch, qty}]; left out, the batch that expires
     first goes first, and expired or blocked ones are never picked."""
     qty = Decimal(qty)
@@ -127,6 +149,18 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
                               details={"product": product_id, "name": track["name_ar"], "available": str(lvl.available)})
         taken = _batches_out(lvl, track, qty, batches, selling=kind == Kind.SALE) if track["track_batch"] else []
         items = _serials_out(lvl, track, qty, serials, kind) if track["track_serial"] else []
+        if lvl.layered:
+            uses = layers.take(lvl, qty)         # with the level as it was
+            out = sum(u.value for u in uses)
+            lvl.qty -= qty
+            lvl.value -= out
+            if lvl.qty:
+                lvl.avg_cost = layers.unit(lvl.value, lvl.qty)
+            lvl.save(update_fields=["qty", "reserved", "avg_cost", "value"])
+            m = _write(lvl, kind=kind, qty=-qty, unit_cost=layers.unit(out, qty), value=-out, source=source, user=user, reason=reason, batches=taken, serials=items)
+            layers.record(m, uses)
+            m.took_layers = uses
+            return m
         lvl.qty -= qty
         # the shelf goes down to what is left at the average cost, and the move takes the difference: nothing is lost in rounding
         left = min(money(lvl.qty * lvl.avg_cost), lvl.value) if lvl.qty else ZERO
@@ -142,11 +176,14 @@ def move(*, product_id, qty, src, dst, source, user, reason="", batches=None, se
         raise DomainError(code="transfer_same_place")
     with transaction.atomic():
         for branch_id, wh in sorted((src, dst), key=lambda x: (x[0], x[1] or 0)):     # always the same order: two opposite moves cannot block each other
-            _level(branch_id, product_id, wh)
+            lvl = _level(branch_id, product_id, wh)
+        if lvl.layered and Warehouse.objects.filter(id__in=[wh for _, wh in (src, dst) if wh], kind=Warehouse.Kind.TRANSIT).exists():
+            raise DomainError(code="fifo_not_ready")         # several transfers share one transit warehouse: each needs its own layers back
         out = issue(branch_id=src[0], warehouse_id=src[1], product_id=product_id, qty=qty, kind=Kind.TRANSFER, source=source, user=user, reason=reason,
                     batches=batches, serials=serials, release=release)
         back = receive(branch_id=dst[0], warehouse_id=dst[1], product_id=product_id, qty=qty, unit_cost=out.unit_cost, value=-out.value, kind=Kind.TRANSFER, source=source,
-                       user=user, reason=reason, batches=[{"batch": b, "qty": q} for b, q in out.took_batches], serials=out.took_serials)
+                       user=user, reason=reason, batches=[{"batch": b, "qty": q} for b, q in out.took_batches], serials=out.took_serials,
+                       rows=layers.moved(out.took_layers) if lvl.layered else None)
         return out, back
 
 
