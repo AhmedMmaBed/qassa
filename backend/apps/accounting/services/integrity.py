@@ -116,6 +116,9 @@ def check_books(entity) -> list[dict]:
         actual = balances.get(accounts.get(role), ZERO)
         if actual != expected:
             out.append({"check": role, "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
+    if entity.stock_method == LegalEntity.StockMethod.FIFO:
+        from apps.inventory.services import layers
+        out += [{"check": name, "documents": ids} for name, ids in layers.wrong(entity).items() if ids]
     # rounding is an expense account, emptied at the year's end: only what the payments posted is compared. Read by the kind of account, not
     # through the role: the role may move to another expense account while old entries stay, and rounding is the only expense a payment posts
     from apps.pos.models import Payment

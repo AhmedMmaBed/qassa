@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenancy", "0030_policies_approve"),
+        ("tenancy", "0031_stock_method"),
     ]
 
     operations = [

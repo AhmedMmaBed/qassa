@@ -346,6 +346,7 @@ class StockLevel(TenantScopedModel):
     reserved = models.DecimalField(**QTY, default=0)     # promised to a transfer: still here, not for sale
     avg_cost = models.DecimalField(**COST, default=0)     # what one piece costs when it leaves
     value = models.DecimalField(**MONEY, default=0, db_default=0)   # what the shelf is worth in the ledger, to the fils
+    layered = models.BooleanField(default=False, db_default=False)  # first in, first out: set by the database from the legal entity's stock_method
 
     @property
     def available(self):
@@ -415,6 +416,54 @@ class StockValueChange(TenantScopedModel):
         indexes = [models.Index(fields=["tenant", "product", "created_at"])]
 
 
+class StockLayer(TenantScopedModel):
+    """First in, first out: pieces of one receipt in one place, and what they are worth (docs/accounting/FIFO_COSTING_DESIGN.md).
+    The layers of a level add up to its qty and value. Written by services/layers.py only."""
+    level = models.ForeignKey(StockLevel, on_delete=models.PROTECT, related_name="layers")
+    root = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="+")        # brought the goods in first: their age, kept through transfers and returns
+    entered = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="layers")  # made this row
+    restored = models.ForeignKey("LayerUse", on_delete=models.PROTECT, null=True, blank=True, related_name="restored_by")   # a customer's return: the use it undoes
+    stands_for = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # an exchange put these pieces where that layer's were
+    came_qty = models.DecimalField(**QTY)              # as the row was made; these never change
+    came_value = models.DecimalField(**MONEY)
+    came_written_down = models.DecimalField(**MONEY, default=0)
+    qty = models.DecimalField(**QTY)                   # what is left
+    value = models.DecimalField(**MONEY)
+    unit_cost = models.DecimalField(**COST)            # changes with a change of value, not when pieces leave
+    written_down = models.DecimalField(**MONEY, default=0)     # loss already booked on the pieces left
+    floor = models.DecimalField(**MONEY, null=True, blank=True)   # what a piece was written down to
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "id"], name="uniq_stocklayer_tenant_id"),
+            models.CheckConstraint(condition=Q(came_qty__gt=0, came_value__gte=0, came_written_down__gte=0), name="stocklayer_came_with_something"),
+            models.CheckConstraint(condition=Q(qty__gte=0, value__gte=0, written_down__gte=0, unit_cost__gte=0) & Q(qty__lte=F("came_qty")), name="stocklayer_not_negative"),
+            models.CheckConstraint(condition=Q(qty__gt=0) | Q(value=0, written_down=0), name="stocklayer_empty_is_worth_nothing"),
+        ]
+        indexes = [models.Index(fields=["level", "root", "id"], condition=Q(qty__gt=0), name="stocklayer_open")]
+
+
+class LayerUse(TenantScopedModel):
+    """Pieces a movement took from a layer, and what they cost. Never changed.
+    A return to the supplier can correct an older movement (an exchange): one row takes pieces out of a use (undoes, negative) and
+    others put different pieces in. Both name the supplier return's movement and are no part of the older movement's value."""
+    move = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="layer_uses")
+    layer = models.ForeignKey(StockLayer, on_delete=models.PROTECT, related_name="uses")
+    qty = models.DecimalField(**QTY)
+    value = models.DecimalField(**MONEY)
+    written_down = models.DecimalField(**MONEY, default=0)
+    exchange = models.ForeignKey(StockMove, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    undoes = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="undone_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "id"], name="uniq_layeruse_tenant_id"),
+            models.CheckConstraint(condition=Q(undoes__isnull=True, qty__gt=0, value__gte=0, written_down__gte=0)
+                                   | Q(undoes__isnull=False, exchange__isnull=False, qty__lt=0, value__lte=0, written_down__lte=0), name="layeruse_signs"),
+        ]
+
+
 class Supplier(TenantScopedModel):
     FIRST_CODE = 3001
     name = models.CharField(max_length=150)
@@ -472,6 +521,7 @@ class GoodsReceiptLine(TenantScopedModel):
     qty = models.DecimalField(**QTY)
     unit_cost = models.DecimalField(**COST)
     line_total = models.DecimalField(**MONEY)
+    move = models.ForeignKey(StockMove, on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # its stock movement; empty on older receipts
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_cost__gte=0), name="grnline_positive"),

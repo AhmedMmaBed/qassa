@@ -18,7 +18,7 @@ from apps.features.services import resolve
 from apps.finance.services.chart import role_or
 from apps.finance.services.tax import check_input
 from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
-from apps.inventory.services import products, stock
+from apps.inventory.services import layers, products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
 
@@ -59,10 +59,10 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
         grn = GoodsReceipt.objects.create(number=f"GRN-{today.year}-{seq:06d}", branch=branch, supplier=supplier, warehouse=warehouse, order=order,
                                           received_on=today, total=money(total), notes=notes, created_by=user)
         for p, qty, cost, line_total, ln in planned:
-            GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total, order_line_id=ln.order_line_id)
-            stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user,
-                          warehouse_id=grn.warehouse_id, batches=ln.batches, serials=ln.serials, supplier_id=supplier.id,
-                          value=line_total)
+            move = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user,
+                                 warehouse_id=grn.warehouse_id, batches=ln.batches, serials=ln.serials, supplier_id=supplier.id,
+                                 value=line_total)
+            GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total, order_line_id=ln.order_line_id, move=move)
         if grn.total > 0:   # free goods (samples, bonus) are counted on the shelf at no value: nothing to post
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.grn", source_id=str(grn.id), event_type="goods.received", memo=f"{grn.number} {supplier.name}",
@@ -138,6 +138,8 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     """An amount per receipt line (id → amount, may be negative), split between the pieces still in stock, wherever they are now, and
     those already sold or used. Returns {line, to_stock: [(level, amount)], to_cost}."""
     lines = [ln for ln in receipt.lines.select_related("product") if ln.id in shares]
+    if layers.used(receipt.branch.legal_entity):
+        return _spread_layers(receipt, lines, shares)
     gone, places = returned_qty(lines), _places(receipt, {ln.product_id for ln in lines})
     worth = {lvl.id: lvl.value for rows in places.values() for lvl, _ in rows}
     out = []
@@ -162,18 +164,32 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     return out
 
 
+def _spread_layers(receipt, lines, shares) -> list[dict]:
+    """The same, first in, first out: the layers know which pieces of the receipt are left, so nothing is estimated. to_stock: [(layer, amount)]."""
+    stock.lock_everywhere({ln.product_id for ln in lines}, receipt.branch.legal_entity_id)
+    gone, out = returned_qty(lines), []
+    for ln in lines:
+        share = money(shares[ln.id])
+        parts = layers.spread(ln, share, ln.qty - gone.get(ln.id, Decimal("0"))) if share else []
+        out.append({"line": ln, "to_stock": parts, "to_cost": money(share - sum(v for _, v in parts))})
+    return out
+
+
 def spread_lines(receipt, parts, memo, *, kind, user) -> list:
     """Ledger lines for spread_cost, and the stock cards updated to match them. Goods written down since they came do not become worth
     more: what lands on them is a loss (and part["lost"] says how much)."""
     from apps.inventory.services import carrying
-    out, downs = [], {}
+    out, downs, fifo = [], {}, layers.used(receipt.branch.legal_entity)
     for part in parts:
         p, rows = part["line"].product, []
         goods, text, part["lost"] = p.kind, f"{memo} {p.sku}", Decimal("0")
-        if part["to_stock"] and p.id not in downs:
+        if part["to_stock"] and p.id not in downs and not fifo:
             downs[p.id] = carrying.written_down(receipt, p.id)
         for lvl, v in part["to_stock"]:              # keep the stock card = ledger
-            loss = carrying.change(lvl, v, downs[p.id][lvl.branch_id, lvl.warehouse_id], kind=kind, user=user, source=receipt.number, reason=memo)
+            if fifo:
+                loss, lvl = stock.revalue_layer(lvl, v, kind=kind, user=user, source=receipt.number, reason=memo), lvl.level
+            else:
+                loss = carrying.change(lvl, v, downs[p.id][lvl.branch_id, lvl.warehouse_id], kind=kind, user=user, source=receipt.number, reason=memo)
             part["lost"] += loss
             rows += [(INV_ROLE[goods], v - loss, lvl.branch_id), ("INVENTORY_LOSSES", loss, lvl.branch_id)]
         for role, v, branch_id in [*rows, (COST_ROLE[goods], part["to_cost"], receipt.branch_id)]:
@@ -410,7 +426,7 @@ MOVE_KIND = {"damaged": StockMove.Kind.DAMAGE, "expired": StockMove.Kind.EXPIRY}
 
 
 def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", warehouse=None, batches=None, serials=None,
-           source=("inventory.adjust", ""), role=None) -> StockMove:
+           source=("inventory.adjust", ""), role=None, only=None) -> StockMove:
     """Stock correction. cause: count (stock-take difference), consumed (supplies used in services), damaged,
     shrinkage (missing), expired. The other side follows the item's kind and the cause (ADJUST_ROLE),
     unless the company gave that kind of loss an account of its own (OWN_ROLE, or `role` from the caller)."""
@@ -434,7 +450,7 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
                                  kind=kind, source=source, user=user, reason=reason, warehouse_id=wh, batches=batches, serials=serials)
         else:
             move = stock.issue(branch_id=branch.id, product_id=p.id, qty=-qty, kind=kind, source=source, user=user, reason=reason,
-                               warehouse_id=wh, batches=batches, serials=serials)
+                               warehouse_id=wh, batches=batches, serials=serials, only=only)
         value = abs(move.value)
         if value > 0:
             inv, gain = INV_ROLE[p.kind], qty > 0
@@ -459,7 +475,7 @@ def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) 
         loss = lvl.value - money(lvl.qty * Decimal(unit_value)) if lvl and lvl.qty > 0 else Decimal("0")
         if Decimal(unit_value) < 0 or loss <= 0:
             raise DomainError(code="write_down_not_lower")
-        stock.revalue(lvl, -loss, kind="writedown", user=user, reason=reason.strip())
+        stock.write_down(lvl, Decimal(unit_value), loss, user=user, reason=reason.strip())
         change = lvl.product.value_changes.filter(kind="writedown").order_by("-id").first()
         post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
                    source_type="inventory.write_down", source_id=str(change.id), event_type="stock.written_down", memo=reason.strip(),
