@@ -64,10 +64,10 @@ def add(lvl, move, rows: list[New]) -> None:
     verify(lvl)
 
 
-TAKE = """WITH took (move, layer, qty, value, down, left_qty, left_value, left_down) AS (VALUES {rows}),
+TAKE = """WITH took AS (SELECT * FROM unnest(%s::bigint[], %s::bigint[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[])
+              AS t (move, layer, qty, value, down, left_qty, left_value, left_down)),
      shelf AS (UPDATE inventory_stocklayer s SET qty = left_qty, value = left_value, written_down = left_down FROM took WHERE s.id = took.layer AND s.tenant_id = %s)
 INSERT INTO inventory_layeruse (tenant_id, move_id, layer_id, qty, value, written_down, created_at) SELECT %s, move, layer, qty, value, down, now() FROM took"""
-ROW = "(%s::bigint, %s::bigint, %s::numeric, %s::numeric, %s::numeric, %s::numeric, %s::numeric, %s::numeric)"
 
 
 class Held:
@@ -90,10 +90,10 @@ class Held:
     def write(self) -> None:
         if not self.rows:
             return
-        values = [v for m, u in self.rows for v in (m.pk, u.layer.pk, u.qty, u.value, u.written_down, u.layer.qty, u.layer.value, u.layer.written_down)]
+        columns = zip(*((m.pk, u.layer.pk, u.qty, u.value, u.written_down, u.layer.qty, u.layer.value, u.layer.written_down) for m, u in self.rows), strict=True)
         tenant = self.rows[0][0].tenant_id
         with connection.cursor() as c:
-            c.execute(TAKE.format(rows=", ".join([ROW] * len(self.rows))), [*values, tenant, tenant])
+            c.execute(TAKE, [*map(list, columns), tenant, tenant])
         self.rows = []
 
 
