@@ -73,6 +73,7 @@ const serverErrors = <String, List<String>>{
   "bundle_empty": ["أضف منتجًا واحدًا على الأقل داخل الباقة", "Add at least one product to the bundle"],
   "bundle_only": ["المكونات للمنتجات من نوع باقة فقط", "Only bundles can have items inside"],
   "busy_try_again": ["حد تاني كان بيحفظ نفس الحاجة في نفس اللحظة. حاول مرة أخرى.", "Someone else was saving the same thing at that moment. Try again."],
+  "buying_settings_company": ["إعدادات المشتريات والمخزون يغيّرها المالك أو من يدير كل الفروع فقط", "Buying and stock settings are changed only by the owner or someone who manages every branch"],
   "cancel_too_late": ["الإلغاء متاح حتى ساعة قبل الموعد", "Cancellation is allowed up to 1 hour before"],
   "cannot_edit_self": ["لا يمكنك تعديل صلاحياتك أو دورك بنفسك.", "You can’t change your own role or permissions."],
   "card_locked": ["محاولات خاطئة كثيرة بالكرت. حاول بعد ساعة أو اطلب من المدير الدخول بحسابه.", "Too many wrong cards. Try in an hour, or ask the manager to sign in."],

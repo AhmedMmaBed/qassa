@@ -11,6 +11,7 @@ import { useFeatures } from '../features'
 import { formatKWD } from '../money'
 import { catTree, useCategories, type RProduct } from '../pages/Products'
 import { either, Pager, PlaceSelect, ProductPick, useWarehouses, when, type Page } from './common'
+import { useBuyingSettings } from './settings'
 import { flush, load, store, type CountLine, type Entry, type Result } from './countQueue'
 
 type Count = { id: number; number: string; branch_id: number; place: string; warehouse_id: number | null; scope: string; blind: boolean; note: string; status: 'counting' | 'review' | 'approved' | 'cancelled'
@@ -34,6 +35,7 @@ export function Counts({ branch }: { branch: Branch }) {
   const locs = useQuery({ queryKey: ['locations', branch.id, form?.warehouse ?? ''], enabled: form?.scope === 'location', queryFn: () => api<{ id: number; code: string; name: string }[]>(`/stock/locations?branch_id=${branch.id}&warehouse_id=${form?.warehouse || 0}`) })
   const team = useQuery({ queryKey: ['users'], enabled: !!form && can('org.manage'), queryFn: () => api<Member[]>('/users') })
   const list = useQuery({ queryKey: ['counts', branch.id, status, page], placeholderData: keepPreviousData, queryFn: () => api<Page<Count>>(`/stock/counts?branch_id=${branch.id}&status=${status}&page=${page}`) })
+  const { settings } = useBuyingSettings()
   const start = useSave<Count>([['counts'], ['stock-alerts']], (c) => { setForm(null); setId(c.id) })
   if (id) return <CountScreen id={id} branch={branch} onBack={() => setId(null)} />
   const scopes = ['full', 'category', ...(has('warehouses') ? ['location'] : []), 'products', 'cycle']
@@ -42,7 +44,7 @@ export function Counts({ branch }: { branch: Branch }) {
   const incomplete = !!form && ((form.scope === 'category' && !form.categories.length) || (form.scope === 'location' && !form.locations.length) || (form.scope === 'products' && !form.products.length))
   return <>
     <div className="row" style={{ marginBottom: 12 }}><div className="seg">{['open', 'all'].map((s) => <button key={s} className={status === s ? 'on' : ''} onClick={() => { setStatus(s); setPage(1) }}>{t(`stk.cs.${s}`)}</button>)}</div><span className="grow" />
-      <button className="btn primary" onClick={() => { start.reset(); setForm({ scope: 'full', warehouse: '', blind: true, note: '', categories: [], locations: [], products: [], members: [], size: '50' }) }}><Icon name="plus" />{t('stk.newCount')}</button></div>
+      <button className="btn primary" onClick={() => { start.reset(); setForm({ scope: 'full', warehouse: '', blind: settings.count_blind, note: '', categories: [], locations: [], products: [], members: [], size: '50' }) }}><Icon name="plus" />{t('stk.newCount')}</button></div>
     <ErrorText error={list.error} />
     <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('stk.place')}</th><th>{t('stk.scope')}</th><th className="n">{t('stk.progress')}</th><th>{t('stk.startedBy')}</th><th>{t('org.status')}</th></tr></thead>
       <tbody>{list.data?.results.map((c) => <tr key={c.id} className="click" onClick={() => setId(c.id)}><td className="num">{c.number}</td><td>{c.place || t('stk.floor')}</td><td>{t(`stk.sc.${c.scope}`)}</td><td className="n"><bdi>{c.counted} / {c.lines}</bdi></td>

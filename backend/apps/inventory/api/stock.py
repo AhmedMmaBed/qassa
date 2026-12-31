@@ -17,12 +17,13 @@ from apps.core.errors import DomainError
 from apps.core.money import money, qty_text
 from apps.core.services.infra import idempotent
 from apps.features.services import resolve
-from apps.inventory.api.retail import _page, _sees_cost
-from apps.inventory.models import (Batch, BatchLevel, Product, ProductLocation, Serial, StockCount, StockLevel, StockLocation, StockMove, StockMoveBatch,
-                                   StockTransfer, Warehouse, WarrantyClaim)
+from apps.inventory.api.retail import Ref, _page, _sees_cost
+from apps.inventory.models import (Batch, BatchLevel, BuyingSettings, Product, ProductLocation, Serial, StockCount, StockLevel, StockLocation, StockMove, StockMoveBatch,
+                                   StockTransfer, Unit, Warehouse, WarrantyClaim)
 from apps.inventory.services import counts, stock, transfers, warranty
 from apps.platform.services.limits import check_limit
 from apps.tenancy.api.base import TenantAPIView, branch_for
+from apps.tenancy.api.till import whole_company
 from apps.tenancy.models import Branch, Membership
 
 QTY = dict(max_digits=12, decimal_places=3)
@@ -91,13 +92,27 @@ class WarehouseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Warehouse
-        fields = ["id", "branch", "branch_name", "branch_name_en", "name", "kind", "is_active"]
+        fields = ["id", "branch", "branch_name", "branch_name_en", "name", "kind", "is_active", "receives"]
         read_only_fields = ["branch"]
 
     def validate_kind(self, v):
         if v == Warehouse.Kind.TRANSIT:
             raise serializers.ValidationError("made by the system")
         return v
+
+    def validate(self, d):
+        """Goods arrive in one good, open place of a branch. A place that stops being one stops receiving."""
+        now = lambda k, default: d.get(k, getattr(self.instance, k, default))     # noqa: E731
+        if now("kind", "storage") not in Warehouse.GOOD or not now("is_active", True):
+            if d.get("receives"):
+                raise serializers.ValidationError({"receives": "only an active storage place"})
+            d["receives"] = False
+        return d
+
+
+def _only_receiver(branch_id, but=None):
+    list(Branch.objects.select_for_update().filter(id=branch_id))      # two people choosing at once wait for each other
+    Warehouse.objects.filter(branch_id=branch_id, receives=True).exclude(id=but).update(receives=False)
 
 
 class NewWarehouse(WarehouseSerializer):
@@ -131,6 +146,8 @@ class WarehousesView(TenantAPIView):
         try:
             with transaction.atomic():
                 check_limit(request.tenant_id, "warehouses", _count_warehouses)
+                if v.get("receives"):
+                    _only_receiver(branch.id)
                 w = Warehouse.objects.create(branch=branch, **v)
                 audit("inventory.warehouse_added", tenant_id=w.tenant_id, actor=request.user, obj=w, data={"name": w.name, "kind": w.kind})
         except IntegrityError:
@@ -155,11 +172,53 @@ class WarehouseView(TenantAPIView):
                     transfers.close_warehouse_check(w)
                 if v.get("is_active") and not w.is_active:
                     check_limit(request.tenant_id, "warehouses", _count_warehouses)
+                if v.get("receives"):
+                    _only_receiver(w.branch_id, but=w.id)
                 s.save()
                 audit("inventory.warehouse_changed", tenant_id=w.tenant_id, actor=request.user, obj=w, data=dict(v))
         except IntegrityError:
             raise DomainError(code="name_exists")
         return Response(s.data)
+
+
+class BuyingSettingsSerializer(serializers.ModelSerializer):
+    base_unit = Ref(Unit, required=False, allow_null=True)
+
+    class Meta:
+        model = BuyingSettings
+        fields = ["pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level"]
+        extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}}
+
+    def validate_base_unit(self, v):
+        if v is not None and not v.is_active:
+            raise serializers.ValidationError("switched off")
+        return v
+
+
+class BuyingSettingsView(TenantAPIView):
+    """The shop's choices for buying, stock and new products. Read by the screens that start from them."""
+    required_feature = "product_catalogue"
+    required_permissions = {"GET": "inventory.view", "PATCH": "org.manage"}
+
+    @extend_schema(responses=BuyingSettingsSerializer)
+    def get(self, request):
+        return Response(BuyingSettingsSerializer(BuyingSettings.current()).data)
+
+    @extend_schema(request=BuyingSettingsSerializer, responses=BuyingSettingsSerializer)
+    def patch(self, request):
+        whole_company(request, "buying_settings_company")
+        s = BuyingSettingsSerializer(data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            obj = BuyingSettings.objects.get_or_create(tenant_id=request.tenant_id)[0]
+            obj = BuyingSettings.objects.select_for_update().get(id=obj.id)
+            was = BuyingSettingsSerializer(obj).data
+            for k, v in s.validated_data.items():
+                setattr(obj, k, v)
+            obj.save()
+            now = BuyingSettingsSerializer(obj).data
+            audit("inventory.buying_settings", tenant_id=request.tenant_id, actor=request.user, obj=obj, data={k: [was[k], now[k]] for k in now if was[k] != now[k]})
+        return Response(now)
 
 
 class PlacesView(TenantAPIView):
@@ -698,7 +757,7 @@ class BatchesView(TenantAPIView):
             qs = qs.filter(product_id=q["product_id"])
         if text := q.get("q", "").strip():
             qs = qs.filter(Q(number__icontains=text) | Q(product__name_ar__icontains=text) | Q(product__name_en__icontains=text) | Q(product__sku__icontains=text))
-        show, days = q.get("show", "stock"), int(q["days"]) if q.get("days", "").isdigit() else 30
+        show, days = q.get("show", "stock"), int(q["days"]) if q.get("days", "").isdigit() else BuyingSettings.current().expiry_days
         if show != "all":
             qs = qs.filter(here__gt=0)
         if show == "near":
@@ -948,12 +1007,12 @@ class StockAlertsView(TenantAPIView):
     @extend_schema(parameters=[P("days", int)], responses=dict)
     def get(self, request):
         usable, mine, today = resolve.anywhere(request.tenant_id), request.membership.branch_ids(), business_date()
-        days, out = int(request.query_params["days"]) if request.query_params.get("days", "").isdigit() else 30, {}
+        days, out = int(request.query_params["days"]) if request.query_params.get("days", "").isdigit() else BuyingSettings.current().expiry_days, {}
         at = Q() if mine is None else Q(level__branch__in=mine)
         if "batches" in usable:
             here = BatchLevel.objects.filter(at, qty__gt=0)
             out |= {"expired": here.filter(batch__expires_on__lt=today).values("batch").distinct().count(),
-                    "near": here.filter(batch__expires_on__gte=today, batch__expires_on__lte=today + timedelta(days=min(days, 3650))).values("batch").distinct().count(),
+                    "near_days": days, "near": here.filter(batch__expires_on__gte=today, batch__expires_on__lte=today + timedelta(days=min(days, 3650))).values("batch").distinct().count(),
                     "held": here.exclude(batch__status="active").values("batch").distinct().count()}
         good = StockLevel.objects.filter(Q(warehouse=None) | Q(warehouse__kind__in=Warehouse.GOOD), **({} if mine is None else {"branch__in": mine}))
         have = dict(good.values_list("product_id").annotate(s=Sum("qty")))

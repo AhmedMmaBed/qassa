@@ -278,11 +278,43 @@ class Warehouse(TenantScopedModel):
     name = models.CharField(max_length=80)
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.STORAGE)
     is_active = models.BooleanField(default=True)
+    receives = models.BooleanField(default=False, db_default=False)      # offered first when goods arrive; none = the shop floor
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_warehouse_tenant_id"),
+                       models.UniqueConstraint(fields=["branch"], condition=Q(receives=True), name="uniq_receiving_warehouse"),
                        models.UniqueConstraint(fields=["branch", "name"], name="uniq_warehouse_name"),
                        models.UniqueConstraint(fields=["branch"], condition=Q(kind="transit"), name="uniq_transit_per_branch")]
+
+
+class BuyingSettings(TenantScopedModel):
+    """How a shop buys and keeps stock. Every default is what the system did before there was a choice; no row means the defaults."""
+    class Pay(models.TextChoices):
+        LATER = "later"
+        CASH = "cash"
+        TRANSFER = "transfer"
+
+    pay_first = models.CharField(max_length=8, choices=Pay.choices, default=Pay.LATER)      # chosen when a quick purchase opens
+    ref_required = models.BooleanField(default=False)             # a quick purchase needs the supplier's invoice number
+    expiry_days = models.PositiveSmallIntegerField(default=30)    # how long before its date a batch counts as near expiry
+    count_blind = models.BooleanField(default=True)               # a new count starts with the recorded quantity hidden
+    base_unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # a new product starts with it
+    reorder_level = models.DecimalField(**QTY, null=True, blank=True)                                          # and with this
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def current(cls):
+        """The company's own, or the defaults (not saved)."""
+        return cls.objects.select_related("base_unit").first() or cls()
+
+    def new_product(self) -> dict:
+        """What a product added on the way starts with."""
+        return {"base_unit": self.base_unit if self.base_unit and self.base_unit.is_active else None, "reorder_level": self.reorder_level}
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant"], name="uniq_buying_settings"),
+                       models.CheckConstraint(condition=Q(expiry_days__gte=1) & Q(expiry_days__lte=365), name="buying_expiry_days"),
+                       models.CheckConstraint(condition=Q(reorder_level__isnull=True) | Q(reorder_level__gte=0), name="buying_reorder_non_negative")]
 
 
 class StockLocation(TenantScopedModel):
