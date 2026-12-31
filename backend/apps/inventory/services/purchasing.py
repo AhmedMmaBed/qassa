@@ -17,7 +17,7 @@ from apps.core.services.infra import next_number
 from apps.features.services import resolve
 from apps.finance.services.chart import role_or
 from apps.finance.services.tax import check_input
-from apps.inventory.models import GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
+from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
 from apps.inventory.services import products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
@@ -357,6 +357,8 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
     pay: later | cash | transfer. Same entries as receiving, billing and paying one after the other."""
     if pay not in ("later", "cash", "transfer"):
         raise DomainError(code="payment_method_unknown")
+    if not supplier_ref.strip() and BuyingSettings.current().ref_required:
+        raise DomainError(code="bill_ref_required")
     with transaction.atomic():
         if not supplier_id:
             name = supplier_name.strip() or _raise("supplier_unknown")
@@ -379,7 +381,8 @@ def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, sup
                     products.check_limit(branch.tenant_id)
                     price = np.get("sale_price")
                     p = Product.objects.create(sku=products.next_sku(sup), default_supplier=sup if shop else None, name_ar=name, name_en=(np.get("name_en") or "").strip(), kind=kind,
-                                               sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None)
+                                               sale_price=money(price) if price not in (None, "") and kind == Product.Kind.RETAIL else None,
+                                               **(BuyingSettings.current().new_product() if shop else {}))
                     if code:
                         resolve.require(branch.tenant_id, "barcode", branch_id=branch.id)
                         products.add_barcode(p, code)

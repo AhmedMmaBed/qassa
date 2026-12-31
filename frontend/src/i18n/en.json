@@ -753,6 +753,7 @@
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
     "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "buying_settings_company": "Buying and stock settings are changed only by the owner or someone who manages every branch",
     "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
     "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
     "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount."
@@ -2981,7 +2982,7 @@
     "tab": {
       "products": "Products",
       "prices": "Price lists",
-      "lists": "Categories and units"
+      "groups": "Customer groups"
     },
     "search": "Search by name, code or barcode",
     "allCategories": "All categories",
@@ -3406,12 +3407,11 @@
       "batches": "Batches and expiry",
       "serials": "Serial numbers",
       "warranty": "Warranty",
-      "places": "Warehouses and shelves",
       "tasks": "Tasks"
     },
     "alert": {
       "expired": "{{n}} expired batches",
-      "near": "{{n}} batches expire within 30 days",
+      "near": "{{n}} batches expire within {{days}} days",
       "held": "{{n}} batches on hold"
     },
     "pick": "Search by name or scan a barcode",
@@ -3632,7 +3632,8 @@
     },
     "replacement": "Replacement piece",
     "replacementHelp": "It leaves stock as a loss and keeps the same warranty end.",
-    "whichPieces": "Pieces going back to stock"
+    "whichPieces": "Pieces going back to stock",
+    "receives": "Receives goods"
   },
   "pur": {
     "title": "Purchasing",
@@ -4811,5 +4812,34 @@
     "takesHere": "Customer transfers arrive in this bank",
     "takesHelp": "What customers pay by transfer is entered here, and what is paid back to them by transfer leaves from here. One bank only, for new payments.",
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
+  },
+  "bset": {
+    "title": "Buying and stock settings",
+    "sub": "Everything about products, buying and stock in one place",
+    "open": "Settings",
+    "ownerOnly": "Only the owner, or someone with the management permission, can change these rules.",
+    "tab": {
+      "products": "Products",
+      "buying": "Buying",
+      "stock": "Stock"
+    },
+    "newProduct": "A new product starts with",
+    "newProductHelp": "Filled in when a product is added, and can be changed there. Existing products do not change.",
+    "usualUnit": "Usual (piece)",
+    "reorderHelp": "You are told when stock falls to this number. Leave it empty for no alert.",
+    "uncounted": "Write the usual count of these units in the units list, such as 12 for a carton, so it is filled in by itself: {{names}}",
+    "pay_first": "Payment method shown first",
+    "pay_firstHelp": "When a purchase invoice is recorded. It can be changed on each one.",
+    "ref_required": "Supplier's invoice number is required",
+    "ref_requiredHelp": "“New purchase” is not saved without it. A purchase order can still be received before its invoice arrives.",
+    "receives": "New goods go to",
+    "receivesHelp": "The place chosen first when buying in {{branch}}. It can be changed each time.",
+    "expiry_days": "Expiry alert (days before)",
+    "expiry_daysHelp": "From 1 to 365 days. For the stock screen on the web; the handheld and reports stay at 30 days.",
+    "count_blind": "Hide the recorded quantity from the person counting",
+    "count_blindHelp": "How each new count starts. It can be changed when starting one.",
+    "costing": "Costing method",
+    "average": "Weighted average",
+    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own."
   }
 }
