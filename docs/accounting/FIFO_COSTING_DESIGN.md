@@ -1,6 +1,6 @@
 # FIFO costing: design
 
-Status: **accepted by the finance review; steps 1 and 2 of section 11 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
+Status: **accepted by the finance review; steps 1 and 2 of section 12 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
 Points marked **(A)** need a licensed accountant.
 
 ## 1. Scope of the first version
@@ -69,7 +69,7 @@ All references carry the composite tenant key. Both tables are **erased** by goi
 | Purchase, opening stock | one new layer, worth exactly the line total. Free goods: a layer worth zero |
 | Sale, consumption, damage, expiry, shortage | oldest layers of that place **(A)** |
 | Transfer, move, transit | the layers used arrive as layers, with the same `root`, value and write-down. Nothing is blended |
-| Arrival from transit, loss on the road | only the layers that this transfer put in transit, not the oldest there |
+| Arrival from transit, loss on the road | only the layers that this transfer put in transit, not the oldest there. When a part arrives, the oldest of them arrive first, so a loss is at the cost of the newest |
 | Customer's return | undoes the sale's uses, **last taken first**. Parts are rounded on running totals, so they add up to exactly the cost of the sale **(A)** |
 | Count surplus | a new layer dated today, at the place's average of what is left, or its last known cost. Never stocked: zero, as today **(A)** |
 | Late offline sale | the layers there when it is posted. Earlier sales are never worked out again |
@@ -130,7 +130,10 @@ The prototype also ran 6,000 random sequences of 60 steps, half of them with pri
 in one receipt. It is a check of the rules, not of the system's code.
 
 ## 8. Choosing the method
-- Company settings, for `org.manage` over the whole company; the owner confirms that their accountant agreed. Audited with the person and the time.
+- One choice in the accounting policies sheet (PR #94), not a second setting; the buying settings page only shows it. The sheet's fixed statement that
+  goods are costed at the average must then follow `stock_method`. The method is named with the policies under the statements (IAS 2.36).
+- The owner confirms that their accountant agreed. The screen says: if the company's earlier books used another method, this is a change of policy
+  (IAS 8), refer to your accountant. Our lock only says that nothing was costed differently inside this system.
 - The choice locks the entity and its existing levels, then checks that no movement exists. Making a level locks the entity too, so a first
   receipt and a choice cannot cross.
 - This relies on a branch not being able to change its legal entity once it has movements. That fix comes in its own pull request, before step 4.
@@ -153,7 +156,16 @@ in one receipt. It is a check of the rules, not of the system's code.
 - **Changing the method:** from the first day of a financial year. Layers are rebuilt from the receipts, the difference is shown per product
   and place, and the accountant decides on it. Two people. Nothing is posted by itself.
 
-## 11. Build order
+## 11. Before FIFO is offered
+From the accounting review:
+- **Recovery of a write-down** (IAS 2.33). When selling prices recover, the loss is given back, never above the original write-down and only for pieces
+  still there. `written_down` on the layer gives the limit. There is no document for this today, for average cost either.
+- **Freight and supplier returns depend on their order.** 10 pieces, freight 5.000, 4 sent back: freight first leaves 3.000 on the 6 pieces, return first
+  leaves 5.000. Proposed for both methods: the share of the returned pieces is a cost in both orders. Question 8 below.
+- **Opening stock** bought at several costs needs several rows for one product, oldest first. Today the import refuses a second row unless the product has
+  batches or serial numbers (`stock_already_moved`). It has to accept them for a FIFO company, and its screen has to say that the rows go oldest first.
+
+## 12. Build order
 1. **Built.** Tables, the layer functions and the checks. No screen.
 2. **Built.** Purchases, opening stock, sales, customer returns, adjustments, counts, and moves inside a company that do not pass through transit.
    Until step 3, transit, supplier returns, late costs and write-downs are refused for a FIFO company (`fifo_not_ready`), never costed at the average.
@@ -167,7 +179,7 @@ a supplier return at once, and two supplier returns at once, over the same sale 
 **Speed measured after step 2:** a 30-line sale takes 0.36 s on average cost (0.38 s before) and 0.47 s on FIFO on the development machine: about 30% slower, which is
 over the limit. To be brought down before step 4.
 
-## 12. Questions for the accountant (A)
+## 13. Questions for the accountant (A)
 1. Cost by receipt date, even when the batch taken is known.
 2. Customer's return: the last pieces taken come back first.
 3. Cost of a count surplus: the average of what is left, or the last known cost.
@@ -176,3 +188,6 @@ over the limit. To be brought down before step 4.
    but 5.000 layer by layer.
 6. An exchange corrects a sale before a damage or shortage, so the difference lands in cost of sales rather than in losses.
 7. A customer's return at the old cost where the place holds written-down goods: explained at closing, not written down by itself.
+8. Freight for a whole shipment, part of which goes back to the supplier: is the returned pieces' share a cost whichever document came first?
+9. Giving a write-down back when prices recover: who decides, and on what evidence?
+10. An exchange that corrects a sale of a year whose statements are not issued yet: when is the amount large enough to adjust that year (IAS 10)?
