@@ -64,7 +64,7 @@ class NginxTest(unittest.TestCase):
         (cls.tmp / "cache-shops").mkdir()
         (cls.tmp / "proxy.inc").write_text((ROOT / "deploy/proxy.inc").read_text().replace("backend:8000", f"127.0.0.1:{cls.backend.server_port}"))
         conf = (ROOT / "deploy/nginx.conf.template").read_text().replace("${PLATFORM_HOST}", f"{PLATFORM} www.{PLATFORM}").replace("${SHOP_DOMAIN}", SHOPS)
-        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"), ("/var/cache/nginx/shops", f"{cls.tmp}/cache-shops"), ("storefront:8000", f"127.0.0.1:{cls.backend.server_port}"),
+        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"), ("/var/cache/nginx/shops", f"{cls.tmp}/cache-shops"), ("storefront:8000", f"127.0.0.1:{cls.backend.server_port}"), ("checkout:8000", f"127.0.0.1:{cls.backend.server_port}"),
                      ("/usr/share/nginx/html/admin", str(DIST)), ("/usr/share/nginx/html/site", str(SITE)), ("/usr/share/nginx/html/pwa", str(PWA)),
                      ("proxy_cache_valid 200 1m", "proxy_cache_valid 200 1s")]:
             assert a in conf, a
@@ -357,6 +357,19 @@ class NginxTest(unittest.TestCase):
         self.get("/search?q=b", noor)
         self.assertEqual(len(Backend.seen), 5)
         self.assertEqual(Backend.seen[1][1]["Host"], other)
+
+    def test_the_cart_and_the_checkout_are_a_service_of_their_own(self):
+        noor = f"noor.{SHOPS}"
+        for path in ("/cart", "/en/cart", "/cart/abc.css", "/checkout", "/en/checkout", "/o/Tok_en-1", "/en/o/Tok_en-1"):
+            with self.subTest(path):
+                Backend.seen.clear()
+                for method in ("GET", "GET", "POST"):
+                    self.assertEqual(self.get(path, noor, method=method, Cookie="cart=1-2", X_Forwarded_For="5.5.5.5")[0], 200)
+                self.assertEqual(len(Backend.seen), 3)       # never kept
+                self.assertEqual((Backend.seen[0][1]["Cookie"], Backend.seen[0][1]["X-Forwarded-For"]), ("cart=1-2", "5.5.5.5, 127.0.0.1"))
+                self.assertEqual(self.get(path, noor, method="DELETE")[0], 403)
+        for path in ("/cartoon", "/order", "/p/1", "/en/checkouts"):
+            self.assertEqual(self.get(path, noor, method="POST")[0], 403, path)
 
 
 if __name__ == "__main__":

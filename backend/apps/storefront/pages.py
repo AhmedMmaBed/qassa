@@ -48,18 +48,24 @@ class Page:
         other = "" if self.lang == "en" else "/en"
         logo = f"/m/{shop.logo_key}.jpg" if shop.logo_key else ""
         values = {**data, "t": self.t, "lang": self.lang, "title": title, "home_url": self.base + "/", "products_url": f"{self.base}/products", "search_url": f"{self.base}/search",
-                  "other_language_url": f"{other}{where}", "categories": visit.categories(self.goods),
+                  "other_language_url": f"{other}{where}", "categories": visit.categories(self.goods), "cart_url": f"{self.base}/cart" if visit.selling(shop) else "",
                   "shop": {"name": self.name, "about": self.text("about"), "logo": logo, "whatsapp": visit.whatsapp(shop)}}
         try:
             body = ready.theme.render(template, values)
         except ThemeError as exc:
             log.error("shop %s: theme %s, %s: %s", shop.tenant_id, shop.theme, template, exc)
             return _plain("—", 500)
+        return self.frame(body, title=title, about=about, where=where, image=image, index=index, facts=facts, status=status, css=[ready.css_path])
+
+    def frame(self, body, *, title="", about="", where="/", image="", index=True, facts=None, status=200, css=()):
+        """The document around a body: the head, the seller's legal details and the rules for the browser."""
+        shop = self.shop
+        logo = f"/m/{shop.logo_key}.jpg" if shop.logo_key else ""
         dark = sum(int(shop.colour[i:i + 2], 16) * w for i, w in ((1, 299), (3, 587), (5, 114))) < 150_000
         r = render(self.request, "storefront/page.html", {
             "lang": self.lang, "dir": "ltr" if self.lang == "en" else "rtl", "title": f"{title} | {self.name}" if title else self.name, "about": " ".join((about or self.text("about") or self.name).split())[:170],
             "url": self.origin + self.base + where, "ar_url": self.origin + where, "en_url": f"{self.origin}/en{where}", "image": self.origin + (image or logo) if image or logo else "", "index": index and not shop.tenant.training,
-            "css": ready.css_path, "colour": shop.colour, "ink": "#ffffff" if dark else "#111111", "body": body, "shop": shop, "name": self.name, "t": self.t, "returns_url": f"{self.base}/returns",
+            "css": css, "colour": shop.colour, "ink": "#ffffff" if dark else "#111111", "body": body, "shop": shop, "name": self.name, "t": self.t, "returns_url": f"{self.base}/returns",
             "facts": json.dumps(facts, ensure_ascii=False).replace("<", "\\u003c") if facts else ""}, status=status)
         r["Content-Security-Policy"] = csp(self.origin)
         r["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -79,15 +85,15 @@ class Page:
                                   **(extra or {})}, title=title, where=where if n == 1 else f"{where}{'&' if '?' in where else '?'}page={n}", index=index)
 
 
-def shop_page(view):
+def shop_page(view, allowed=require_safe, kind=Page):
     """Finds the shop by the address. An address with no open shop says so and no more: not whether the company exists."""
-    @require_safe
+    @allowed
     def run(request, lang="ar", **kwargs):
         shop = visit.shop_at(host_of(request))
         if shop is None:
             return _plain("لا يوجد متجر على هذا العنوان\nNo shop at this address")
         with tenant_context(shop.tenant_id):
-            return view(Page(request, shop, lang), **kwargs)
+            return view(kind(request, shop, lang), **kwargs)
     return run
 
 
@@ -167,7 +173,7 @@ def style(request, name, **_):
 
 @shop_page
 def robots(page):
-    body = "User-agent: *\nDisallow: /\n" if page.shop.tenant.training else f"User-agent: *\nDisallow: /search\nDisallow: /en/search\nSitemap: {page.origin}/sitemap.xml\n"
+    body = "User-agent: *\nDisallow: /\n" if page.shop.tenant.training else f"User-agent: *\nDisallow: /search\nDisallow: /en/search\nDisallow: /cart\nDisallow: /en/cart\nDisallow: /checkout\nDisallow: /en/checkout\nSitemap: {page.origin}/sitemap.xml\n"
     return HttpResponse(body, content_type="text/plain; charset=utf-8")
 
 

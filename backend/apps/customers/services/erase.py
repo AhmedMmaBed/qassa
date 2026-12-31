@@ -25,6 +25,8 @@ def owes(customer: Customer) -> bool:
 
 def erase(customer: Customer) -> None:
     from apps.notifications.models import Feedback, WhatsAppMessage
+    from apps.orders.models import Order
+    from apps.orders.services.work import cancel as cancel_order
     from apps.pos.models import GiftCard, InstallmentPlan
     with transaction.atomic():
         c = Customer.objects.select_for_update().get(id=customer.id)
@@ -41,6 +43,10 @@ def erase(customer: Customer) -> None:
         IdempotencyRecord.objects.filter(tenant_id=c.tenant_id, path="/api/v1/app/bookings",
                                          response_body__id__in=list(mine.values_list("id", flat=True))).delete()
         mine.exclude(notes="").update(notes="")
+        phones = [c.phone, *Customer.objects.filter(merged_into=c).values_list("phone", flat=True)]
+        for o in Order.objects.filter(phone__in=phones, status__in=Order.HOLDING):
+            cancel_order(o, by="shop", reason="account deleted by customer (app)")
+        Order.objects.filter(phone__in=phones).update(name=NAME, phone="", area="", block="", street="", building="", note="")
         InstallmentPlan.objects.filter(customer=c).exclude(note="").update(note="")
         Feedback.objects.filter(customer=c).exclude(comment="").update(comment="")
         OtpChallenge.objects.filter(phone=c.phone).delete()

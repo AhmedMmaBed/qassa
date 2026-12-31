@@ -41,7 +41,7 @@ class LineIn:
     unit_price: Decimal | None = None      # offline sync only: the price the customer was charged (D-013)
     unit_id: int | None = None             # products: sold in this packing (ProductUnit), e.g. a carton
     override_price: Decimal | None = None  # products: a price typed over the list price; needs approval
-    fixed_price: Decimal | None = None     # set by the server only: the price promised in a quotation
+    fixed_price: Decimal | None = None     # set by the server only: the price promised in a quotation or an online order
     barcode: str = ""                      # products: what was scanned; a scale's price label fixes the line's total
     gift_card: dict | None = None          # sell a gift card: {amount, code, expires_on, recipient, message}
     offers: list[dict] = field(default_factory=list)   # offline sync only: the offers the till gave on this line [{id, amount}]
@@ -85,6 +85,7 @@ class CheckoutIn:
     quotation_id: int | None = None
     age_checked: bool = False              # the cashier says they saw the Civil ID
     approver: object | None = None         # the Membership that approved at the till (see services/approval.py)
+    with_driver: bool = False              # set by the server only: an online order leaves unpaid and is paid at the door (apps/orders)
 
 
 # ---------- cash drawer ----------
@@ -404,7 +405,7 @@ def _plan_lines(data: CheckoutIn, branch, today, customer, offline=None, need_st
             rule = {"rule": "open_price"} if p.open_price else quoted.rule if quoted.rule.get("rule") != "product_price" else {}
             changed = False
             if ln.fixed_price is not None:
-                price, rule = ln.fixed_price, {"rule": "quotation"}
+                price, rule = ln.fixed_price, {"rule": "quotation" if data.quotation_id else "online_order"}
             elif ln.override_price is not None and not p.open_price:
                 if money(ln.override_price) <= 0:
                     raise DomainError(code="price_required", details={"position": i})
@@ -712,13 +713,14 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
         is_credit = paying < total + tip
         rounding.check(data.payments, closes=not is_credit, offline=offline)
         if is_credit:
-            if not membership.has_perm("pos.credit_sale"):
+            if not membership.has_perm("pos.credit_sale") and not data.with_driver:
                 raise DomainError(code="credit_sale_forbidden")
             if customer is None:
                 raise DomainError(code="credit_sale_needs_customer")
             if tip > 0:
                 raise DomainError(code="tip_needs_full_payment")
-            receivables.check_limit(customer, money(total + tip - paying), branch)
+            if not data.with_driver:
+                receivables.check_limit(customer, money(total + tip - paying), branch)
         if any(p["kind"] == "giftcard" for p in planned):
             if is_credit:
                 raise DomainError(code="gift_card_needs_payment")

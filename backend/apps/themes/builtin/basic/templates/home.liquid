@@ -1,4 +1,4 @@
-{% render 'top', shop: shop, t: t, categories: categories, home_url: home_url, products_url: products_url, search_url: search_url, other_language_url: other_language_url %}
+{% render 'top', shop: shop, cart_url: cart_url, t: t, categories: categories, home_url: home_url, products_url: products_url, search_url: search_url, other_language_url: other_language_url %}
 <main class="wrap"><section class="hello"><h1>{{ shop.name }}</h1>{% if shop.about != "" %}<p>{{ shop.about | newline_to_br }}</p>{% endif %}
 <p class="acts"><a class="go" href="{{ products_url }}">{{ t.all }}</a>{% if shop.whatsapp != "" %}<a class="go plain" href="{{ shop.whatsapp }}">{{ t.contact }}</a>{% endif %}</p></section>
 <h2>{{ t.new }}</h2>{% render 'grid', products: products, t: t %}</main>

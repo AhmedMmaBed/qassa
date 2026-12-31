@@ -120,6 +120,32 @@ services:
     pids_limit: 128
     networks: [default, internal]
     <<: *logging
+  # The shops' cart and checkout (D-026): apart from the shops' pages because it writes orders, so it runs no theme.
+  checkout:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    volumes: [media_staging:/data/media:ro]
+    command: gunicorn qassa.checkout_wsgi:application --bind 0.0.0.0:8000 --workers 2 --worker-class sync --timeout 20 --graceful-timeout 10 --max-requests 2000 --max-requests-jitter 200
+    environment:       # only what an order needs: no key, no token, no address of an outside service
+      QASSA_ENV: staging
+      DJANGO_SECRET_KEY: the-shops-sign-nothing
+      DJANGO_BEHIND_TLS_PROXY: "1"
+      TRUSTED_PROXY_COUNT: "2"      # orders are counted by the visitor\'s own address
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      REDIS_URL: redis://redis:6379/1
+      QASSA_TENANT_BASE_DOMAIN: ${QASSA_TENANT_BASE_DOMAIN:?}
+      QASSA_SHOP_DOMAIN: ${QASSA_SHOP_DOMAIN:-}
+      QASSA_MEDIA_ROOT: /data/media
+    cpus: 0.5
+    cpu_shares: 256
+    mem_limit: 512m
+    depends_on: { backend: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"], interval: 15s, retries: 5, start_period: 30s }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    networks: [default, internal]
+    <<: *logging
   web:
     build: { context: .., dockerfile: deploy/web.Dockerfile }
     environment:

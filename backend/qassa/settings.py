@@ -59,7 +59,7 @@ INSTALLED_APPS = [
     "apps.pos",
     "apps.platform",
     "apps.payments",
-    "apps.features", "apps.imports", "apps.finance", "apps.social", "apps.storefront",
+    "apps.features", "apps.imports", "apps.finance", "apps.social", "apps.storefront", "apps.orders",
 ]
 
 MIDDLEWARE = [
@@ -161,7 +161,7 @@ REST_FRAMEWORK = {
     # the address Traefik saw, not on the client-controlled start of the header. Unset (dev): REMOTE_ADDR + whole header.
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
-                                "send": env("THROTTLE_SEND", "60/hour"),
+                                "send": env("THROTTLE_SEND", "60/hour"), "shop_form": "60/min", "shop_order": env("THROTTLE_SHOP_ORDER", "20/hour"),
                                 "gift_check": "30/min", "social": env("THROTTLE_SOCIAL", "12/min"), "social_ai": "4/min", "social_read": "20/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }
 

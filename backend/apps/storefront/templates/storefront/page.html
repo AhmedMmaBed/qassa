@@ -7,7 +7,7 @@
 {% if index %}<link rel="canonical" href="{{ url }}"><link rel="alternate" hreflang="ar" href="{{ ar_url }}"><link rel="alternate" hreflang="en" href="{{ en_url }}">{% else %}<meta name="robots" content="noindex">{% endif %}
 <meta property="og:title" content="{{ title }}"><meta property="og:description" content="{{ about }}"><meta property="og:url" content="{{ url }}"><meta property="og:type" content="website">{% if image %}<meta property="og:image" content="{{ image }}">{% endif %}
 <meta name="theme-color" content="{{ colour }}">
-<link rel="stylesheet" href="{{ css }}">
+{% for c in css %}<link rel="stylesheet" href="{{ c }}">{% endfor %}
 {% if facts %}<script type="application/ld+json">{{ facts|safe }}</script>{% endif %}
 </head>
 <body style="--accent:{{ colour }};--accent-ink:{{ ink }}">

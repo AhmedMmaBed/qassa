@@ -32,8 +32,8 @@ class ShopSerializer(serializers.ModelSerializer):
     class Meta:
         model = Shop
         fields = ["name_ar", "name_en", "about_ar", "about_en", "branch", "licence_number", "phone", "whatsapp", "email", "address", "returns_ar", "returns_en",
-                  "keep_back", "colour", "is_open"]
-        extra_kwargs = {"keep_back": {"max_value": 100}}
+                  "keep_back", "colour", "is_open", "sells", "pickup", "delivers", "cod_max", "hold_hours"]
+        extra_kwargs = {"keep_back": {"max_value": 100}, "cod_max": {"min_value": 0}}
 
     def validate_branch(self, v):
         return branch_for(self.context["request"], v).id if v is not None else None

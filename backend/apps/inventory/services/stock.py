@@ -151,7 +151,7 @@ def move(*, product_id, qty, src, dst, source, user, reason="", batches=None, se
 
 
 def reserve(*, branch_id, product_id, warehouse_id, qty):
-    """Hold stock for a transfer (a negative qty lets it go)."""
+    """Hold stock for a transfer or an online order (a negative qty lets it go)."""
     lvl = _level(branch_id, product_id, warehouse_id)
     if qty > lvl.available:
         raise DomainError(code="stock_insufficient", details={"product": product_id, "name": tracking(product_id)["name_ar"], "available": str(lvl.available)})

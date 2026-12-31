@@ -1,5 +1,5 @@
 """A company's online shop. Products, prices and stock stay where they are (inventory): only what the shop adds to them is kept here."""
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
 from apps.tenancy.scoping import TenantScopedModel
@@ -28,6 +28,12 @@ class Shop(TenantScopedModel):
     logo = models.FileField(upload_to="shops/", max_length=200, blank=True)
     logo_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     is_open = models.BooleanField(default=False)
+    # orders (apps/orders). Off, the shop only shows its goods
+    sells = models.BooleanField(default=False)
+    pickup = models.BooleanField(default=True)                  # the customer comes to the branch and pays there
+    delivers = models.BooleanField(default=False)               # to the zones of apps/orders, paid at the door
+    cod_max = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)])     # the most a driver may collect for one order; empty = no limit of the shop's own
+    hold_hours = models.PositiveSmallIntegerField(default=48, validators=[MinValueValidator(1), MaxValueValidator(336)])     # how long goods are kept for an order that waits
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(TenantScopedModel.Meta):

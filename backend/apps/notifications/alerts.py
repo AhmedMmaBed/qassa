@@ -35,6 +35,7 @@ KINDS = {
     "approval.transfer": Kind("action", ("inventory.transfer.approve",), ("management_app", "stock_transfers"), "تحويل مخزون ينتظر موافقتك", "A stock transfer waits for you", True),
     "approval.count": Kind("action", ("inventory.count.approve",), ("management_app", "stocktaking"), "جرد ينتظر موافقتك", "A stock count waits for you", True),
     "approval.drawer": Kind("urgent", ("cash.variance.approve",), ("management_app",), "وردية أُغلقت بفرق وتنتظر قرارك", "A shift closed with a difference and waits for you"),
+    "order.new": Kind("urgent", ("orders.manage",), ("management_app", "ecommerce"), "طلب جديد من المتجر الإلكتروني", "A new order from the online shop"),
     "task.mine": Kind("action", ("inventory.view",), ("pda",), "لديك مهمة جديدة في المخزن", "You have a new stock task"),
     "stock.low": Kind("info", ("inventory.view",), ("management_app", "product_catalogue"), "منتجات وصلت إلى حد إعادة الطلب", "Products reached their reorder level"),
     "day.summary": Kind("info", ("cash.variance.approve",), ("management_app",), "ملخص أمس جاهز", "Yesterday's summary is ready"),
@@ -82,6 +83,7 @@ def unread(membership, usable: set[str]):
 def _waiting() -> dict[str, list[dict]]:
     """Everything open in every company, by kind: the same documents, in the same states, as the approvals screen (a test compares them)."""
     from apps.inventory.models import PurchaseOrder, PurchaseRequest, StockCount, StockTask, StockTransfer
+    from apps.orders.models import Order
     from apps.pos.models import CashSession
 
     def row(o, branch_id, at, by, number, place=None, member_id=None):
@@ -92,6 +94,7 @@ def _waiting() -> dict[str, list[dict]]:
         "approval.transfer": [row(o, o.from_branch_id, o.requested_at, [o.requested_by_id], o.number, o.from_warehouse_id or 0) for o in StockTransfer.unscoped.filter(status="requested")],
         "approval.count": [row(o, o.branch_id, o.submitted_at, [o.submitted_by_id], o.number, o.warehouse_id or 0) for o in StockCount.unscoped.filter(status="review")],
         "approval.drawer": [row(o, o.branch_id, o.closed_at, [o.opened_by_id, o.closed_by_id], f"#{o.z_number or o.id}") for o in CashSession.unscoped.filter(variance_status="pending")],
+        "order.new": [row(o, o.branch_id, o.created_at, [], o.number) for o in Order.unscoped.filter(status="new")],
         "task.mine": [row(o, o.branch_id, o.created_at, [o.created_by_id], "", None, o.assigned_to_id) for o in StockTask.unscoped.filter(status="open", assigned_to__isnull=False)],
     }
 
@@ -111,7 +114,7 @@ def scan(now=None) -> int:
     for kind, rows in _waiting().items():
         for r in rows:
             by_tenant.setdefault(r["tenant_id"], []).append((kind, r))
-    open_kinds = [k for k in KINDS if k.startswith("approval.") or k == "task.mine"]
+    open_kinds = [k for k in KINDS if k.startswith("approval.") or k in ("task.mine", "order.new")]
     with_open = set(Alert.unscoped.filter(settled_at=None, kind__in=open_kinds).values_list("tenant_id", flat=True))
     for tenant_id in set(by_tenant) | with_open:
         try:

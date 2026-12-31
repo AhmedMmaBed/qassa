@@ -1,0 +1,29 @@
+"""The words of the cart, the checkout and a customer's order page. Written by the platform: a theme does not reach these pages."""
+TEXTS = {
+    "ar": {
+        "cart": "السلة", "empty": "السلة فارغة", "shop_on": "متابعة التسوق", "update": "تحديث السلة", "remove": "حذف", "qty": "الكمية", "total": "الإجمالي", "goods": "المنتجات", "delivery": "التوصيل",
+        "free": "مجاني", "next": "إتمام الطلب", "currency": "د.ك", "checkout": "إتمام الطلب", "how": "كيف تستلم الطلب؟", "way_delivery": "توصيل إلى العنوان", "way_pickup": "استلام من الفرع", "zone": "منطقة التوصيل", "choose": "اختر",
+        "minimum": "الحد الأدنى", "free_from": "مجاني من", "name": "الاسم", "phone": "رقم الهاتف", "area": "المنطقة", "block": "القطعة", "street": "الشارع", "building": "المبنى والدور والشقة", "note": "ملاحظات للمتجر (اختياري)",
+        "address_for": "العنوان (للتوصيل فقط)", "review": "مراجعة الطلب", "review_help": "راجع الطلب والمبلغ قبل التأكيد. لن يُسجل الطلب قبل الضغط على «تأكيد الطلب».", "confirm": "تأكيد الطلب", "edit": "تعديل البيانات", "pay_door": "الدفع عند الاستلام",
+        "pay_shop": "الدفع في الفرع عند الاستلام", "agree": "بتأكيد الطلب توافق على", "returns": "سياسة الاسترجاع", "order": "الطلب", "thanks": "وصل طلبك إلى المتجر", "keep": "احتفظ برابط هذه الصفحة لمتابعة الطلب.", "status": "حالة الطلب",
+        "cancel": "إلغاء الطلب", "cancel_help": "يمكنك الإلغاء قبل أن يبدأ المتجر في التجهيز.", "pickup_at": "الاستلام من", "contact": "تواصل مع المتجر", "language": "English", "refresh": "تحديث", "invoice": "رقم الفاتورة", "date": "التاريخ", "driver": "المندوب",
+        "s_new": "بانتظار قبول المتجر", "s_preparing": "قيد التجهيز", "s_ready": "جاهز", "s_out": "في الطريق إليك", "s_done": "تم التسليم", "s_cancelled": "ملغي", "s_refused": "لم يتم الاستلام", "by_time": "أُلغي تلقائيًا لانتهاء مدة الحجز.",
+        "p_gone": "هذا المنتج لم يعد متاحًا. احذفه للمتابعة.", "p_qty": "هذه الكمية غير مقبولة لهذا المنتج.", "p_stock": "الكمية المطلوبة غير متوفرة. قللها أو احذف المنتج.", "removed": "منتج غير متاح",
+        "e_fields": "أكمل البيانات الموضحة.", "e_phone": "رقم الهاتف غير صحيح.", "e_order_way": "اختر طريقة الاستلام.", "e_order_zone": "اختر منطقة التوصيل.", "e_order_minimum": "قيمة المنتجات أقل من الحد الأدنى للتوصيل إلى هذه المنطقة.",
+        "e_order_cash": "مبلغ هذا الطلب أكبر من المسموح دفعه عند الباب. اختر الاستلام من الفرع أو قلل الكمية.", "e_order_changed": "تغيّر توفر أحد المنتجات. راجع السلة.", "e_order_price": "تغيّر السعر منذ آخر مراجعة. هذا هو المبلغ الجديد.",
+        "e_order_too_many": "يوجد طلبات سابقة تنتظر قبول المتجر. حاول لاحقًا أو تواصل مع المتجر.", "e_order_shut": "المتجر لا يستقبل طلبات الآن.", "e_order_empty": "السلة فارغة.", "e_order_state": "بدأ المتجر في التجهيز. تواصل معه للإلغاء.",
+        "e_many": "محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.", "e_other": "تعذر إتمام الطلب. حاول مجددًا."},
+    "en": {
+        "cart": "Cart", "empty": "The cart is empty", "shop_on": "Continue shopping", "update": "Update the cart", "remove": "Remove", "qty": "Quantity", "total": "Total", "goods": "Goods", "delivery": "Delivery",
+        "free": "Free", "next": "Checkout", "currency": "KWD", "checkout": "Checkout", "how": "How do you want to get it?", "way_delivery": "Delivery to an address", "way_pickup": "Collect from the branch", "zone": "Delivery zone", "choose": "Choose",
+        "minimum": "Minimum", "free_from": "Free from", "name": "Name", "phone": "Phone", "area": "Area", "block": "Block", "street": "Street", "building": "Building, floor and flat", "note": "Notes for the shop (optional)",
+        "address_for": "Address (for delivery only)", "review": "Review your order", "review_help": "Check the order and the amount. Nothing is ordered until you press “Confirm the order”.", "confirm": "Confirm the order", "edit": "Change the details", "pay_door": "Pay on delivery",
+        "pay_shop": "Pay at the branch when you collect", "agree": "By confirming you accept the", "returns": "Returns policy", "order": "Order", "thanks": "The shop has received your order", "keep": "Keep the link of this page to follow the order.", "status": "Status",
+        "cancel": "Cancel the order", "cancel_help": "You can cancel until the shop starts preparing it.", "pickup_at": "Collect from", "contact": "Contact the shop", "language": "العربية", "refresh": "Refresh", "invoice": "Invoice number", "date": "Date", "driver": "Driver",
+        "s_new": "Waiting for the shop to accept", "s_preparing": "Being prepared", "s_ready": "Ready", "s_out": "On its way to you", "s_done": "Delivered", "s_cancelled": "Cancelled", "s_refused": "Not accepted at the door", "by_time": "Cancelled automatically: the time to keep it ended.",
+        "p_gone": "This product is no longer available. Remove it to go on.", "p_qty": "This quantity is not possible for this product.", "p_stock": "There is not enough of it. Take less, or remove it.", "removed": "Unavailable product",
+        "e_fields": "Fill in what is marked.", "e_phone": "The phone number is not right.", "e_order_way": "Choose how to get the order.", "e_order_zone": "Choose the delivery zone.", "e_order_minimum": "The goods are worth less than the minimum for delivery to this zone.",
+        "e_order_cash": "This order is over the most that may be paid at the door. Collect it from the branch, or order less.", "e_order_changed": "One of the products changed. Check the cart.", "e_order_price": "The price changed since you looked. This is the new amount.",
+        "e_order_too_many": "Earlier orders still wait for the shop. Try later, or contact the shop.", "e_order_shut": "The shop takes no orders right now.", "e_order_empty": "The cart is empty.", "e_order_state": "The shop has started preparing it. Contact them to cancel.",
+        "e_many": "Too many tries. Wait a little and try again.", "e_other": "The order could not be completed. Try again."},
+}

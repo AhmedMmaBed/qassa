@@ -47,6 +47,11 @@ def shop_at(host: str) -> Shop | None:
     return None if reason else shop
 
 
+def selling(shop: Shop) -> bool:
+    """It takes orders now. A company whose subscription ended still shows its goods, but nothing new is written for it."""
+    return shop.sells and shop.tenant.writable
+
+
 # ---------- products ----------
 def sellable():
     """Products that may be listed at all. Tobacco and the like never are."""
@@ -55,6 +60,14 @@ def sellable():
 
 def shown():
     return sellable().filter(listing__isnull=False).filter(Q(category=None) | Q(category__is_active=True)).select_related("category", "brand", "base_unit")
+
+
+def orderable(ids) -> dict[int, Product]:
+    """Which of these may be put in an order: a listed product, or a size of a listed model. Sold out or without a price is for the caller."""
+    rows = (Product.objects.filter(id__in=ids, is_active=True, kind=Product.Kind.RETAIL).exclude(type=Product.Type.VARIABLE)
+            .filter(Q(id__in=shown().values("id")) | Q(parent_id__in=shown().values("id"))).select_related("base_unit", "parent"))
+    barred = kinds_of(rows)
+    return {p.id: p for p in rows if not barred[p.id]}
 
 
 def search(qs, text: str):
@@ -117,7 +130,7 @@ class Goods:
         else:
             price, state, several = self._price(p), self._state(p), False
         return {"id": p.id, "url": f"{self.base}/p/{p.id}", "name": self.name(p), "image": f"/m/{self.first[p.id]}.jpg" if p.id in self.first else "", "price": price, "from": several, "state": state,
-                "unit": self.name(p.base_unit) if p.base_unit_id and p.base_unit.decimals else "", "options": options}
+                "unit": self.name(p.base_unit) if p.base_unit_id and p.base_unit.decimals else "", "options": options, "step": "0.25" if p.base_unit_id and p.base_unit.decimals > 1 else "1"}
 
     def cards(self, rows) -> list[dict]:
         rows = list(rows)

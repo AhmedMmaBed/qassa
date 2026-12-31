@@ -4,6 +4,14 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — orders in online shops, paid on receipt (docs/ecommerce/SHOPS.md; off until the company turns it on)
+- Visitors fill a cart and order for delivery or pickup, without an account. They see the whole price before confirming, follow the order on a page of its own, and may cancel until the shop accepts.
+- Goods are held as soon as an order arrives, and let go if nobody accepts or collects it in time.
+- A new screen, "Shop orders": accept, prepare, hand to the driver, take the money, or record that the customer did not take it. The invoice is issued when the goods leave. A new permission, "See and prepare the online shop's orders".
+- Delivery zones with a price, a smallest order and free delivery from an amount. A limit on what may be paid to the driver.
+- The management app tells the shop about a new order.
+- Do not turn it on for a real shop before a licensed accountant has approved how the driver's money is recorded.
+- One more service to deploy, `checkout`. Its cart and checkout never run a theme.
 ### Added — online shops to look at (docs/ecommerce/SHOPS.md; off until the platform grants the feature)
 - A company chooses products and opens a shop in Arabic and English, with its till's prices and stock, categories, search, more photos and an order button on WhatsApp. No cart or payment yet.
 - The shops run as a service of their own with a processor limit, on a separate domain that never serves the back-office. Needs `QASSA_SHOP_DOMAIN`.

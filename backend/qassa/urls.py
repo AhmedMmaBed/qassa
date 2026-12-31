@@ -20,6 +20,7 @@ from apps.tenancy.api.public import PublicManifestView, PublicSalonView
 from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
+from apps.orders.api import views as orders
 from apps.pos.api import bad_debts, cards, display, hardware
 from apps.pos.api import retail as till
 from apps.pos.api import gift_cards as gift
@@ -466,6 +467,17 @@ urlpatterns = [
     path(api + "staff/<int:pk>/time-off", stf.StaffTimeOffView.as_view()),
     path(api + "staff/<int:pk>/time-off/<int:off_id>", stf.StaffTimeOffDetailView.as_view()),
     # online shop: the company's side. Visitors are served by another service (qassa/shop_settings.py)
+    # orders of the online shop
+    path(api + "orders", orders.OrdersView.as_view()),
+    path(api + "orders/zones", orders.ZonesView.as_view()),
+    path(api + "orders/zones/<int:pk>", orders.ZoneView.as_view()),
+    path(api + "orders/<int:pk>", orders.OrderView.as_view()),
+    path(api + "orders/<int:pk>/accept", orders.OrderAcceptView.as_view()),
+    path(api + "orders/<int:pk>/ready", orders.OrderReadyView.as_view()),
+    path(api + "orders/<int:pk>/cancel", orders.OrderCancelView.as_view()),
+    path(api + "orders/<int:pk>/leave", orders.OrderLeaveView.as_view()),
+    path(api + "orders/<int:pk>/paid", orders.OrderPaidView.as_view()),
+    path(api + "orders/<int:pk>/refused", orders.OrderRefusedView.as_view()),
     path(api + "shop", shop.ShopView.as_view()),
     path(api + "shop/logo", shop.ShopLogoView.as_view()),
     path(api + "shop/products", shop.ShopProductsView.as_view()),

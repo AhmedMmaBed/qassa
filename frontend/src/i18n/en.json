@@ -759,7 +759,14 @@
     "shop_photos_limit": "A product can have up to {{max}} pictures.",
     "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
     "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
-    "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount."
+    "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount.",
+    "order_state": "The order's state has changed. Refresh the page.",
+    "order_driver": "Enter the driver's name",
+    "order_paid_at_door": "A delivery order is paid when the driver returns",
+    "order_not_paid": "The amount does not cover all that is due. If some goods came back, record a return on the invoice first.",
+    "order_partly_paid": "Part of this invoice is paid. Use a return in the invoices screen.",
+    "zones_too_many": "You have reached the most zones allowed",
+    "shop_no_way": "Choose pickup, delivery or both"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -2561,7 +2568,8 @@
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
     "customers_writeoff": "Write off customers' debts",
-    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery"
+    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery",
+    "orders_manage": "See and prepare the online shop's orders"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -4827,7 +4835,7 @@
     "noAddress": "The platform's address for shops is not ready yet. You can fill in the details and choose products now.",
     "needs": "Before opening, fill in:",
     "delay": "Visitors see changes within a minute or two.",
-    "viewOnly": "For now the shop shows products and takes orders on WhatsApp. Online payment is not available yet.",
+    "viewOnly": "The shop now shows goods and takes orders on WhatsApp. Turn on orders under “Selling and delivery”.",
     "tabProducts": "Products",
     "tabDetails": "Shop details",
     "logo": "Logo",
@@ -4872,6 +4880,94 @@
       "keep_back": "Of each product, so nobody asks for a piece the till is selling now",
       "whatsapp": "Leave empty to hide the order button",
       "returns_ar": "Has its own page, linked at the foot of every page"
+    },
+    "tabSelling": "Selling and delivery",
+    "sellsNow": "The shop takes orders, paid on delivery or pickup. Online payment is not available yet.",
+    "s": {
+      "sells": "Take orders",
+      "pickup": "Pickup from the branch",
+      "delivers": "Delivery",
+      "cod_max": "Most that may be paid to the driver",
+      "hold_hours": "Hours the goods are held"
+    },
+    "sh": {
+      "sells": "Shows “Add to cart” in the shop",
+      "pickup": "The customer pays at the branch",
+      "delivers": "To the zones below, paid at the door",
+      "cod_max": "Leave empty for no limit",
+      "hold_hours": "An order not accepted or collected by then is cancelled automatically"
+    },
+    "sellNotes": "Promotions and coupons do not apply to shop orders yet. Goods are held as soon as an order arrives.",
+    "zones": "Delivery zones",
+    "zoneNew": "New zone",
+    "zoneEdit": "Edit the zone",
+    "zoneOn": "Delivery available",
+    "zoneOff": "Off",
+    "noZones": "Add at least one zone for customers to see delivery",
+    "z": {
+      "name_ar": "Zone name in Arabic",
+      "name_en": "Zone name in English",
+      "price": "Delivery price",
+      "minimum": "Smallest order",
+      "free_from": "Free from"
     }
+  },
+  "ord": {
+    "title": "Shop orders",
+    "sub": "Online orders, from arriving to delivery and payment",
+    "g": {
+      "new": "New",
+      "work": "In preparation",
+      "out": "With a driver",
+      "ended": "Ended"
+    },
+    "s": {
+      "new": "New",
+      "preparing": "In preparation",
+      "ready": "Ready",
+      "out": "With a driver",
+      "done": "Delivered",
+      "cancelled": "Cancelled",
+      "refused": "Not accepted"
+    },
+    "how": {
+      "delivery": "Delivery",
+      "pickup": "Pickup"
+    },
+    "search": "Order number, name or phone",
+    "none": "No orders here",
+    "accept": "Accept the order",
+    "ready": "It is ready",
+    "leave": "Give to the driver",
+    "hand": "Hand over and take payment",
+    "paid": "Take the money from the driver",
+    "refused": "Customer did not take it",
+    "cancel": "Cancel the order",
+    "driver": "Driver's name",
+    "reason": "Reason",
+    "reasonSeen": "The customer sees the reason on the order's page.",
+    "leaveHelp": "The invoice is issued now, unpaid, and the goods leave the stock. The money is recorded when the driver brings it.",
+    "handHelp": "The invoice is issued now, paid, and the goods leave the stock.",
+    "paidHelp": "Record the money as the driver gave it. It goes into the open shift's drawer.",
+    "nothingLeft": "The invoice is already settled in full. Press to finish the order.",
+    "refusedHelp": "All the goods go back to stock and a credit note is issued.",
+    "address": "Address",
+    "zone": "Delivery zone",
+    "goods": "Goods",
+    "delivery": "Delivery",
+    "total": "Total",
+    "left": "Due from the driver",
+    "invoice": "Invoice",
+    "page": "Customer's page",
+    "whatsapp": "WhatsApp",
+    "waText": "Hello {{name}}, about your order {{number}}: {{url}}",
+    "holdUntil": "Goods held until",
+    "ended": {
+      "customer": "Cancelled by the customer",
+      "shop": "Cancelled by the shop",
+      "time": "The time to keep it ended"
+    },
+    "pieces": "Choose the pieces",
+    "block": "Block"
   }
 }

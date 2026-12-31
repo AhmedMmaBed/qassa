@@ -1,0 +1,9 @@
+{% include "orders/_top.html" %}<main><h1>{{ w.review }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}<p>{{ w.review_help }}</p>
+<div class="box">{% for r in rows %}<div class="line"><span><b>{{ r.name }}</b>{% if r.options %} <small>{{ r.options }}</small>{% endif %}<br><small><bdi>{{ r.qty }} × {{ r.price }}</bdi></small></span><b><bdi>{{ r.total }}</bdi></b></div>{% endfor %}
+<p class="sum"><span>{{ w.goods }}</span><bdi>{{ goods }}</bdi></p>{% if away %}<p class="sum"><span>{{ w.delivery }} ({{ zone }})</span><bdi>{% if delivery %}{{ delivery }}{% else %}{{ w.free }}{% endif %}</bdi></p>{% endif %}
+<p class="sum all"><span>{{ w.total }}</span><span><bdi>{{ total }}</bdi> {{ w.currency }}</span></p></div>
+<div class="box"><p><b>{{ v.name }}</b> · <bdi>{{ v.phone }}</bdi></p>{% if away %}<p>{{ v.area }}، {{ w.block }} {{ v.block }}، {{ v.street }}، {{ v.building }}</p><p class="soft">{{ w.pay_door }}</p>{% else %}<p>{{ w.pickup_at }}: {{ pickup_at }}</p><p class="soft">{{ w.pay_shop }}</p>{% endif %}{% if v.note %}<p class="soft">{{ v.note }}</p>{% endif %}</div>
+<p class="soft">{{ w.agree }} <a href="{{ base }}/returns">{{ w.returns }}</a>.</p>
+<form method="post" action="{{ base }}/checkout">{% for k, x in v.items %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endfor %}<input type="hidden" name="total" value="{{ total }}"><input type="hidden" name="attempt" value="{{ attempt }}">
+<div class="acts"><button type="submit" name="confirm" value="1">{{ w.confirm }}</button><button class="plain" type="submit" name="edit" value="1">{{ w.edit }}</button></div></form></main>

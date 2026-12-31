@@ -33,6 +33,8 @@ def save(tenant, values: dict, actor) -> Shop:
                 raise DomainError(code="shop_no_address")
             if reason := visit.why_closed(shop):
                 raise DomainError(code=reason)
+    if shop.sells and not (shop.pickup or shop.delivers):
+        raise DomainError(code="shop_no_way")
     shop.save()
     cache.delete(f"shop-closed:{shop.tenant_id}:{shop.branch_id}")
     if was != shop.is_open:

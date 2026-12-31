@@ -54,6 +54,7 @@ import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import OnlineShop from './pages/OnlineShop'
+import Orders, { fetchOrders } from './pages/Orders'
 import Social from './pages/Social'
 import Commissions from './pages/Commissions'
 import Purchasing from './pages/Purchasing'
@@ -284,6 +285,8 @@ function TenantApp() {
   const appts = useQuery({ enabled: !company && !!branch && can('booking.view') && has('appointments'), queryKey: ['appointments', branch?.id, today], refetchInterval: 30000,
     queryFn: () => api<Appointment[]>(`/booking/appointments?branch_id=${branch!.id}&date=${today}`) })
   const waiting = (appts.data ?? []).filter((a) => a.status === 'booked' || a.status === 'arrived' || a.status === 'in_service').length
+  const seesOrders = has('ecommerce') && can('orders.manage')
+  const newOrders = useQuery({ queryKey: ['orders', 'new', '', 1], enabled: seesOrders, refetchInterval: 30000, queryFn: () => fetchOrders('new', '', 1) }).data?.counts.new
   // the bank, the KNET clearing account and manual entries belong to the whole company: the server refuses them to a member of some branches
   const wholeCompany = !!membership.all_branches
   const canCash = can('cash.session.open') || can('cash.variance.approve') || can('accounting.journal.post')
@@ -327,6 +330,7 @@ function TenantApp() {
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
       { path: '/marketing', label: t('nav.offers'), icon: 'tag', show: can('catalog.view') },
       { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/orders', label: t('ord.title'), icon: 'truck', show: seesOrders, badge: newOrders },
       { path: '/shop', label: t('shop.title'), icon: 'store', show: has('ecommerce') && can('inventory.view') },
       { path: '/social', label: t('soc.title'), icon: 'sparkle', show: has('social_marketing') && can('marketing.manage') },
       { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
@@ -355,6 +359,7 @@ function TenantApp() {
     [t('nav.g.customers'), [
       { path: '/customers', label: t('nav.customers'), icon: 'users', show: can('customers.view') },
       { path: '/promotions', label: t('promo.title'), icon: 'tag', show: has('promotions') && can('catalog.view') },
+      { path: '/orders', label: t('ord.title'), icon: 'truck', show: seesOrders, badge: newOrders },
       { path: '/shop', label: t('shop.title'), icon: 'store', show: has('ecommerce') && can('inventory.view') },
       { path: '/social', label: t('soc.title'), icon: 'sparkle', show: has('social_marketing') && can('marketing.manage') },
       { path: '/gift-cards', label: t('gift.title'), icon: 'gift', show: has('gift_cards') && can('pos.giftcards.manage') },
@@ -425,6 +430,7 @@ function TenantApp() {
     <Route path="/supplier-accounts" element={<SupplierAccounts />} />
     <Route path="/imports" element={<Imports />} />
     <Route path="/marketing" element={<Marketing />} />
+    {has('ecommerce') && <Route path="/orders" element={<Orders />} />}
     {has('ecommerce') && <Route path="/shop" element={<OnlineShop />} />}
     {has('social_marketing') && <Route path="/social" element={<Social />} />}
     <Route path="/promotions" element={<Promotions />} />

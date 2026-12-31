@@ -1,0 +1,9 @@
+{% include "orders/_top.html" %}<main><h1>{{ w.cart }}</h1>
+{% if shut %}<p class="error" role="alert">{{ shut }}</p>{% endif %}
+{% if not rows %}<div class="box"><p>{{ w.empty }}</p></div><p><a class="go" href="{{ base }}/products">{{ w.shop_on }}</a></p>{% else %}
+<form method="post" action="{{ base }}/cart"><div class="box">
+{% for r in rows %}<div class="line"><span><b>{{ r.name }}</b>{% if r.options %} <small>{{ r.options }}</small>{% endif %}<br><small><bdi>{{ r.price }}</bdi> {{ w.currency }}</small></span><b><bdi>{{ r.total }}</bdi></b>
+<span class="few"><input type="number" name="q{{ r.id }}" value="{{ r.qty }}" min="0" step="{{ r.step }}" max="99999" inputmode="decimal" aria-label="{{ w.qty }}: {{ r.name }}"><button class="plain small" name="remove" value="{{ r.id }}" aria-label="{{ w.remove }}: {{ r.name }}">{{ w.remove }}</button></span>
+{% if r.problem %}<p class="error">{{ r.problem }}</p>{% endif %}</div>{% endfor %}
+<p class="sum all"><span>{{ w.goods }}</span><span><bdi>{{ total }}</bdi> {{ w.currency }}</span></p></div>
+<div class="acts"><button class="plain" type="submit">{{ w.update }}</button>{% if ready %}<a class="go" href="{{ base }}/checkout">{{ w.next }}</a>{% endif %}<a class="go plain" href="{{ base }}/products">{{ w.shop_on }}</a></div></form>{% endif %}</main>

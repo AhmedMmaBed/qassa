@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 /** Permission groups for display; any code not listed falls under administration. */
 const GROUPS: [string, string[]][] = [
-  ['g_sales', ['pos.sell', 'pos.invoices.view', 'pos.discount.line', 'pos.discount.override', 'pos.credit_sale', 'pos.return', 'cash.session.open', 'cash.variance.approve']],
+  ['g_sales', ['pos.sell', 'pos.invoices.view', 'orders.manage', 'pos.discount.line', 'pos.discount.override', 'pos.credit_sale', 'pos.return', 'cash.session.open', 'cash.variance.approve']],
   ['g_booking', ['booking.view', 'booking.manage', 'customers.view', 'customers.manage']],
   ['g_catalog', ['catalog.view', 'catalog.manage', 'catalog.price.change', 'staff.view', 'staff.manage']],
   ['g_stock', ['inventory.view', 'inventory.purchase', 'inventory.order', 'inventory.order.approve', 'inventory.adjust', 'inventory.transfer', 'inventory.transfer.approve', 'inventory.count', 'inventory.count.approve', 'marketing.manage']],

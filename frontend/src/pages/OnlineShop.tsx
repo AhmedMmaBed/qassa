@@ -6,13 +6,15 @@ import { useAuth } from '../auth'
 import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
+import { Pager } from '../components/Pager'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 
 const TEXT = ['name_ar', 'name_en', 'licence_number', 'phone', 'whatsapp', 'email', 'address'] as const
 const LONG = ['about_ar', 'about_en', 'returns_ar', 'returns_en'] as const
 const MOST: Record<string, number> = { name_ar: 80, name_en: 80, licence_number: 40, phone: 20, whatsapp: 20, email: 254, address: 300, about_ar: 1000, about_en: 1000, returns_ar: 3000, returns_en: 3000 }
 type Details = Record<(typeof TEXT)[number] | (typeof LONG)[number], string> & { branch: number | null; keep_back: number; colour: string }
-type Shop = Details & { is_open: boolean; logo_url: string; address_url: string; missing: string[]; blocked: string; listed: number }
+type Selling = { sells: boolean; pickup: boolean; delivers: boolean; cod_max: string | null; hold_hours: number }
+type Shop = Details & Selling & { is_open: boolean; logo_url: string; address_url: string; missing: string[]; blocked: string; listed: number }
 type Row = { id: number; name_ar: string; name_en: string; category_name: string; image_url: string; sale_price: string | null; listed: boolean; featured: boolean; photos: number }
 type Photo = { id: number; image_url: string }
 const GAP = { display: 'grid', gap: 14 }
@@ -101,7 +103,7 @@ function ProductList({ editor }: { editor: boolean }) {
       </span></div>)}
     {!x && !q.error && <div className="empty">{t('common.loading')}</div>}
     {x && !x.results.length && <div className="empty">{t('shop.none')}</div>}
-    {x && x.count > x.page_size && <div className="row" style={{ gap: 10 }}><button className="btn sm" disabled={f.page < 2} onClick={() => setF({ ...f, page: f.page - 1 })}>{t('shop.previous')}</button><span>{f.page} / {Math.ceil(x.count / x.page_size)}</span><button className="btn sm" disabled={f.page * x.page_size >= x.count} onClick={() => setF({ ...f, page: f.page + 1 })}>{t('shop.next')}</button></div>}
+    {x && <Pager page={f.page} count={x.count} size={x.page_size} onPage={(page) => setF({ ...f, page })} />}
     <Dialog open={sure !== null} title={t('shop.title')} submitLabel={t('common.save')} busy={save.busy || !all.data} onClose={() => setSure(null)} onSubmit={() => save.save({ path: '/shop/products', body: { everything: true, search: f.search, listed: sure } })}>
       <p>{t(sure ? 'shop.sureShow' : 'shop.sureHide', { n: all.data?.count ?? '…' })}</p><ErrorText error={save.error} />
     </Dialog>
@@ -109,11 +111,54 @@ function ProductList({ editor }: { editor: boolean }) {
   </div>
 }
 
+type Zone = { id: number; name_ar: string; name_en: string; price: string; minimum: string; free_from: string | null; is_active: boolean }
+
+function Zones({ owner }: { owner: boolean }) {
+  const { t, i18n } = useTranslation()
+  const q = useQuery({ queryKey: ['shop', 'zones'], queryFn: () => api<Zone[]>('/orders/zones') })
+  const [edit, setEdit] = useState<Omit<Zone, 'id'> & { id?: number } | null>(null)
+  const save = useSave<Zone>(KEY, () => setEdit(null))
+  const drop = useSave(KEY, () => setEdit(null))
+  const open = (z: typeof edit) => { save.reset(); drop.reset(); setEdit(z) }
+  return <div className="card" style={GAP}>
+    <div className="row sb"><b>{t('shop.zones')}</b>{owner && <button className="btn sm" onClick={() => open({ name_ar: '', name_en: '', price: '', minimum: '0', free_from: null, is_active: true })}><Icon name="plus" />{t('shop.zoneNew')}</button>}</div>
+    <ErrorText error={q.error} />
+    {q.data?.map((z) => <div className="row sb" key={z.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 10, flexWrap: 'wrap', gap: 10 }}>
+      <span><b>{nameOf(z, i18n.language)}</b> {!z.is_active && <span className="pill mute">{t('shop.zoneOff')}</span>}<br /><span className="small muted">{t('shop.z.price')} <bdi>{z.price}</bdi> · {t('shop.z.minimum')} <bdi>{z.minimum}</bdi>{z.free_from && <> · {t('shop.z.free_from')} <bdi>{z.free_from}</bdi></>}</span></span>
+      {owner && <button className="btn sm ghost" onClick={() => open(z)}>{t('common.edit')}</button>}</div>)}
+    {q.data?.length === 0 && <div className="empty">{t('shop.noZones')}</div>}
+    {edit && <Dialog open title={t(edit.id ? 'shop.zoneEdit' : 'shop.zoneNew')} submitLabel={t('common.save')} busy={save.busy} onClose={() => setEdit(null)} onSubmit={() => save.save({ path: edit.id ? `/orders/zones/${edit.id}` : '/orders/zones', method: edit.id ? 'PATCH' : 'POST', body: { ...edit, minimum: edit.minimum || '0', free_from: edit.free_from || null } })}>
+      <div className="two">{(['name_ar', 'name_en', 'price', 'minimum', 'free_from'] as const).map((k) => <label className="field" key={k}>{t(`shop.z.${k}`)}<input className="input" dir={k === 'name_ar' ? 'rtl' : 'ltr'} maxLength={60} inputMode={k.startsWith('name') ? 'text' : 'decimal'} required={k === 'name_ar' || k === 'price'} value={edit[k] ?? ''} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label>)}</div>
+      <label className="chk"><span>{t('shop.zoneOn')}</span><input type="checkbox" className="sw" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} /></label>
+      <ErrorText error={save.error ?? drop.error} />
+      {edit.id && <button type="button" className="btn sm ghost" disabled={drop.busy} onClick={() => drop.save({ path: `/orders/zones/${edit.id}`, method: 'DELETE' })}>{t('common.delete')}</button>}
+    </Dialog>}
+  </div>
+}
+
+function SellingForm({ shop, owner }: { shop: Shop; owner: boolean }) {
+  const { t } = useTranslation()
+  const { can } = useAuth()
+  const toast = useToast()
+  const [d, setD] = useState<Selling>({ sells: shop.sells, pickup: shop.pickup, delivers: shop.delivers, cod_max: shop.cod_max, hold_hours: shop.hold_hours })
+  const save = useSave<Shop>(KEY, () => toast(t('common.saved')))
+  const off = !owner || save.busy
+  return <><div className="card" style={GAP}>
+    {(['sells', 'pickup', 'delivers'] as const).map((k) => <label className="chk" key={k}><span>{t(`shop.s.${k}`)}<br /><span className="small muted">{t(`shop.sh.${k}`)}</span></span><input type="checkbox" className="sw" disabled={off} checked={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} /></label>)}
+    <div className="two">
+      <label className="field">{t('shop.s.cod_max')}<input className="input" dir="ltr" inputMode="decimal" disabled={off} value={d.cod_max ?? ''} onChange={(e) => setD({ ...d, cod_max: e.target.value || null })} /><span className="small muted">{t('shop.sh.cod_max')}</span></label>
+      <label className="field">{t('shop.s.hold_hours')}<input className="input" type="number" min={1} max={168} disabled={off} value={d.hold_hours} onChange={(e) => setD({ ...d, hold_hours: Math.trunc(Number(e.target.value)) || 0 })} /><span className="small muted">{t('shop.sh.hold_hours')}</span></label></div>
+    <p className="small muted" style={{ margin: 0 }}>{t('shop.sellNotes')}</p>
+    <ErrorText error={save.error} />
+    {owner && <button className="btn primary" style={{ justifySelf: 'start' }} disabled={save.busy} onClick={() => save.save({ path: '/shop', method: 'PATCH', body: d })}>{t('common.save')}</button>}
+  </div>{can('orders.manage') && <Zones owner={owner} />}</>
+}
+
 export default function OnlineShop() {
   const { t } = useTranslation()
   const { can } = useAuth()
   const owner = can('org.manage')
-  const [tab, setTab] = useState<'products' | 'details'>('products')
+  const [tab, setTab] = useState<'products' | 'details' | 'selling'>('products')
   const q = useQuery({ queryKey: ['shop', 'details'], queryFn: () => api<Shop>('/shop'), refetchOnWindowFocus: false })
   const turn = useSave(KEY)
   const x = q.data
@@ -130,10 +175,10 @@ export default function OnlineShop() {
       {!x.address_url && <div className="notice"><Icon name="info" />{t('shop.noAddress')}</div>}
       {x.blocked && <div className="notice"><Icon name="info" />{t(`errors.${x.blocked}`)}</div>}
       {!!x.missing.length && <p style={{ margin: 0 }}>{t('shop.needs')} {x.missing.map((k) => t(`shop.f.${k}`)).join('، ')}</p>}
-      <p className="small muted" style={{ margin: 0 }}>{t('shop.viewOnly')} {x.is_open && t('shop.delay')}</p>
+      <p className="small muted" style={{ margin: 0 }}>{t(x.sells ? 'shop.sellsNow' : 'shop.viewOnly')} {x.is_open && t('shop.delay')}</p>
       <ErrorText error={turn.error} />
     </div>
-    <div className="row" style={{ gap: 8 }} role="tablist">{(['products', 'details'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn sm ${tab === k ? 'primary' : ''}`} onClick={() => setTab(k)}>{t(k === 'products' ? 'shop.tabProducts' : 'shop.tabDetails')}</button>)}</div>
-    {tab === 'products' ? <ProductList editor={can('inventory.adjust')} /> : <DetailsForm shop={x} owner={owner} />}
+    <div className="row" style={{ gap: 8 }} role="tablist">{(['products', 'details', 'selling'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn sm ${tab === k ? 'primary' : ''}`} onClick={() => setTab(k)}>{t(k === 'products' ? 'shop.tabProducts' : k === 'details' ? 'shop.tabDetails' : 'shop.tabSelling')}</button>)}</div>
+    {tab === 'products' ? <ProductList editor={can('inventory.adjust')} /> : tab === 'details' ? <DetailsForm shop={x} owner={owner} /> : <SellingForm shop={x} owner={owner} />}
   </div>
 }

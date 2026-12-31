@@ -11,6 +11,7 @@ from apps.core.errors import DomainError
 from apps.tenancy.models import Tenant
 
 ERASED = [
+    "orders_orderline", "orders_order",
     "inventory_stocktask", "inventory_stockcountentry", "inventory_stockcountline", "inventory_stockcountmember", "inventory_stockcount",
     "inventory_stocktransferline", "inventory_stocktransfer", "inventory_warrantyevent", "inventory_warrantyclaim",
     "inventory_stockmoveserial", "inventory_serial", "inventory_stockmovebatch", "inventory_batchlevel", "inventory_batch",
@@ -42,7 +43,7 @@ KEPT = [
     "imports_importjob", "pos_paymentmethod", "pos_posdevice", "pos_register", "pos_posdisplay", "pos_hardwaredevice", "pos_deviceevent",
     "loyalty_promotion", "loyalty_promotionitem", "loyalty_earnrule", "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
     "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping", "finance_taxsetup", "finance_taxrate",
-    "notifications_messagingsettings", "notifications_alertpreference", "notifications_whatsappchannel", "social_socialaccount", "storefront_shop", "storefront_listing", "storefront_photo",
+    "notifications_messagingsettings", "notifications_alertpreference", "notifications_whatsappchannel", "social_socialaccount", "storefront_shop", "storefront_listing", "storefront_photo", "orders_deliveryzone",
     "payments_gatewayaccount", "payments_kycaccesslink", "payments_kycdocument",
     "platform_platforminvoice", "platform_subscription", "platform_supportaccess", "platform_supportticket", "platform_tenantdomain",
     "features_tenantprofile", "features_tenantfeature", "features_featuregrant", "features_tenantlimit",
