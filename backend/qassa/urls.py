@@ -8,6 +8,7 @@ from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
 from apps.accounting.api import treasury_views as trs
 from apps.accounting.api.banks import BanksView
+from apps.finance.api import policies as pol
 from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
@@ -143,6 +144,10 @@ urlpatterns = [
     path(api + "accounting/books-check", ret.BooksCheckView.as_view()),
     path(api + "accounting/method-settlements", ret.MethodSettlementsView.as_view()),
     path(api + "accounting/method-settlements/<int:pk>/cancel", ret.MethodSettlementCancelView.as_view()),
+    path(api + "accounting/policies", pol.PoliciesView.as_view()),
+    path(api + "accounting/policies/<int:pk>/withdraw", pol.PolicyWithdrawView.as_view()),
+    path(api + "accounting/policies/approvals", pol.PolicyApprovalsView.as_view()),
+    path(api + "accounting/policies/approvals/<int:pk>", pol.PolicyApprovalView.as_view()),
     path(api + "accounting/tax", ret.TaxView.as_view()),
     path(api + "accounting/tax/codes", ret.TaxCodesView.as_view()),
     path(api + "accounting/tax/rates", ret.TaxRatesView.as_view()),

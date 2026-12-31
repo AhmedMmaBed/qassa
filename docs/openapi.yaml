@@ -807,6 +807,157 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies:
+    get:
+      operationId: v1_accounting_policies_retrieve
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_accounting_policies_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/{id}/withdraw:
+    post:
+      operationId: v1_accounting_policies_withdraw_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/approvals:
+    post:
+      operationId: v1_accounting_policies_approvals_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/approvals/{id}:
+    get:
+      operationId: v1_accounting_policies_approvals_retrieve
+      description: One approval with the sheet exactly as it was approved.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -14933,6 +15084,16 @@ components:
           minLength: 3
       required:
       - reason
+    CapacityEnum:
+      enum:
+      - company
+      - licensed
+      - owner
+      type: string
+      description: |-
+        * `company` - The company's accountant
+        * `licensed` - Licensed external accountant
+        * `owner` - The owner, without an accountant
     CardStepIn:
       type: object
       properties:
@@ -20693,6 +20854,72 @@ components:
       - customer_id
       - note
       - points
+    PolicyApproveIn:
+      type: object
+      properties:
+        seen:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 120
+        capacity:
+          $ref: '#/components/schemas/CapacityEnum'
+        licence:
+          type: string
+          default: ''
+          maxLength: 60
+        remarks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyRemarkIn'
+      required:
+      - capacity
+      - name
+      - seen
+    PolicyChoiceIn:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 30
+        value:
+          type: string
+          maxLength: 30
+        valid_from:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - key
+      - reason
+      - valid_from
+      - value
+    PolicyRemarkIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 30
+        agree:
+          type: boolean
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - agree
+      - code
+    PolicyWithdrawIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
     PosModeEnum:
       enum:
       - salon
