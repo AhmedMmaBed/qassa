@@ -1,0 +1,2 @@
+{% render 'top', shop: shop, t: t, categories: categories, home_url: home_url, products_url: products_url, search_url: search_url, other_language_url: other_language_url %}
+<main class="wrap words"><h1>{{ title }}</h1>{% if message != title %}<p>{{ message | newline_to_br }}</p>{% endif %}<p><a class="go plain" href="{{ home_url }}">{{ t.back }}</a></p></main>

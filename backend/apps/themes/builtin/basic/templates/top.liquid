@@ -1,0 +1,6 @@
+<header class="top"><div class="wrap bar">
+<a class="mark" href="{{ home_url }}">{% if shop.logo != "" %}<img src="{{ shop.logo }}" alt="" width="44" height="44">{% endif %}<span>{{ shop.name }}</span></a>
+<form class="find" action="{{ search_url }}" method="get" role="search"><input type="search" name="q" value="{{ query }}" placeholder="{{ t.search_hint }}" aria-label="{{ t.search_hint }}" maxlength="60"><button type="submit">{{ t.search }}</button></form>
+<a class="tongue" href="{{ other_language_url }}">{{ t.language }}</a>
+</div>
+<nav class="wrap shelf" aria-label="{{ t.categories }}"><a href="{{ products_url }}">{{ t.all }}</a>{% for c in categories %}<a href="{{ c.url }}">{{ c.name }}</a>{% endfor %}</nav></header>

@@ -53,6 +53,7 @@ from apps.staff.api import mine as stf_me
 from apps.staff.api import views as stf
 from apps.features.api import views as feat
 from apps.social.api import views as soc
+from apps.storefront.api import views as shop
 
 api = "api/v1/"
 
@@ -461,6 +462,13 @@ urlpatterns = [
     path(api + "staff/<int:pk>/schedule", stf.StaffScheduleView.as_view()),
     path(api + "staff/<int:pk>/time-off", stf.StaffTimeOffView.as_view()),
     path(api + "staff/<int:pk>/time-off/<int:off_id>", stf.StaffTimeOffDetailView.as_view()),
+    # online shop: the company's side. Visitors are served by another service (qassa/shop_settings.py)
+    path(api + "shop", shop.ShopView.as_view()),
+    path(api + "shop/logo", shop.ShopLogoView.as_view()),
+    path(api + "shop/products", shop.ShopProductsView.as_view()),
+    path(api + "shop/products/<int:pk>/photos", shop.ProductPhotosView.as_view()),
+    path(api + "shop/photos/<int:pk>", shop.PhotoView.as_view()),
+    path(api + "public/shop-pictures/<uuid:key>", shop.PublicPictureView.as_view()),
     # customer app
     path(api + "app/otp/request", capp.OtpRequestView.as_view()),
     path(api + "app/otp/verify", capp.OtpVerifyView.as_view()),

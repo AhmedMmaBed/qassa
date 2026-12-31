@@ -1,0 +1,8 @@
+{% render 'top', shop: shop, t: t, categories: categories, home_url: home_url, products_url: products_url, search_url: search_url, other_language_url: other_language_url %}
+<main class="wrap"><div class="one"><div class="shots">{% for i in product.images %}<img src="{{ i }}" alt="{{ product.name }}" width="900" height="900"{% if forloop.first != true %} loading="lazy"{% endif %}>{% endfor %}{% if product.images.size == 0 %}<span class="blank" aria-hidden="true">{{ product.name | slice: 0 }}</span>{% endif %}</div>
+<div class="facts">{% if product.category %}<a class="crumb" href="{{ product.category.url }}">{{ product.category.name }}</a>{% endif %}<h1>{{ product.name }}</h1>
+{% render 'price', p: product, t: t %}<p class="state {{ product.state }}">{% case product.state %}{% when "out" %}{{ t.out }}{% when "few" %}{{ t.few }}{% else %}{{ t.available }}{% endcase %}</p>
+{% if product.options.size > 0 %}<h2>{{ t.options }}</h2><ul class="options">{% for o in product.options %}<li class="{{ o.state }}"><b>{{ o.name }}</b>{% render 'price', p: o, t: t %}{% if o.state == "out" %}<i>{{ t.out }}</i>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if product.whatsapp != "" %}<p><a class="go" href="{{ product.whatsapp }}">{% if product.state == "out" %}{{ t.contact }}{% else %}{{ t.whatsapp }}{% endif %}</a></p>{% endif %}
+{% if product.brand != "" %}<p>{{ t.brand }}: {{ product.brand }}</p>{% endif %}{% if product.text != "" %}<p class="text">{{ product.text | newline_to_br }}</p>{% endif %}</div></div>
+{% if products.size > 0 %}<h2>{{ t.similar }}</h2>{% render 'grid', products: products, t: t %}{% endif %}</main>

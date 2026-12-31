@@ -1,0 +1,1 @@
+{% if p.price == nil %}<span class="price ask">{{ t.ask_price }}</span>{% else %}<span class="price">{% if p.from %}<small>{{ t.from }}</small> {% endif %}{{ p.price | money }} <small>{{ t.currency }}{% if p.unit != "" and p.unit != nil %} {{ t.per }} {{ p.unit }}{% endif %}</small></span>{% endif %}

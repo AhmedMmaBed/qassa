@@ -1,0 +1,89 @@
+"""What the company does with its shop: fill it in, open it, choose its products and add pictures."""
+import uuid
+
+from django.conf import settings
+from django.core.cache import cache
+from django.core.files.base import ContentFile
+from django.db import transaction
+
+from apps.audit.services.log import record as audit
+from apps.catalog.services.images import to_jpeg
+from apps.core.errors import DomainError
+from apps.inventory.models import Product
+from apps.storefront.models import Listing, Photo, Shop
+from apps.storefront.services import visit
+
+
+def missing(shop: Shop) -> list[str]:
+    return [f for f in Shop.NEEDED if not getattr(shop, f)]
+
+
+@transaction.atomic
+def save(tenant, values: dict, actor) -> Shop:
+    Shop.objects.get_or_create(tenant=tenant)
+    shop = Shop.objects.select_for_update().get(tenant=tenant)
+    was = shop.is_open
+    for k, v in values.items():
+        setattr(shop, k, v)
+    if shop.is_open:        # an open shop cannot lose what the law asks for either
+        if gone := missing(shop):
+            raise DomainError(code="shop_incomplete", details={"missing": gone})
+        if not was:
+            if not settings.SHOP_DOMAIN:
+                raise DomainError(code="shop_no_address")
+            if reason := visit.why_closed(shop):
+                raise DomainError(code=reason)
+    shop.save()
+    cache.delete(f"shop-closed:{shop.tenant_id}:{shop.branch_id}")
+    if was != shop.is_open:
+        audit("shop.opened" if shop.is_open else "shop.closed", tenant_id=tenant.id, actor=actor, obj=shop, data={"licence_number": shop.licence_number})
+    return shop
+
+
+@transaction.atomic
+def list_products(products, *, listed: bool | None, featured: bool | None, actor) -> int:
+    """Puts these products in the shop or takes them out. Returns how many changed; what may not be sold online is never among them."""
+    ids = list(products.values_list("id", flat=True))
+    n = 0
+    if listed is False:
+        n = Listing.objects.filter(product_id__in=ids).delete()[0]
+    else:
+        have = set(Listing.objects.filter(product_id__in=ids).values_list("product_id", flat=True))
+        if listed:
+            new = [Listing(tenant_id=p.tenant_id, product=p) for p in visit.sellable().filter(id__in=set(ids) - have)]
+            Listing.objects.bulk_create(new, ignore_conflicts=True)
+            n = len(new)
+        if featured is not None:
+            n = max(n, Listing.objects.filter(product_id__in=ids).update(featured=featured))
+    if n and listed is not None:
+        audit("shop.products_listed" if listed else "shop.products_unlisted", tenant_id=products.first().tenant_id, actor=actor, data={"count": n, "ids": ids[:50]})
+    return n
+
+
+def add_photo(product: Product, f) -> Photo:
+    data, key = to_jpeg(f), uuid.uuid4()
+    with transaction.atomic():
+        Product.objects.select_for_update().get(id=product.id)      # two uploads at once cannot both be the last allowed
+        if Photo.objects.filter(product=product).count() >= Photo.MOST:
+            raise DomainError(code="shop_photos_limit", details={"max": Photo.MOST})
+        photo = Photo(product=product, key=key)
+        photo.image.save(f"{product.tenant_id}-{key.hex}.jpg", ContentFile(data), save=False)
+        photo.save()
+    return photo
+
+
+def remove_photo(photo: Photo):
+    f = photo.image
+    photo.delete()
+    transaction.on_commit(lambda: f.delete(save=False))
+
+
+def set_logo(shop: Shop, f):
+    old, shop.logo_key = (shop.logo.name, shop.logo.storage), uuid.uuid4() if f else None
+    if f:
+        shop.logo.save(f"{shop.tenant_id}-{shop.logo_key.hex}.jpg", ContentFile(to_jpeg(f, side=400)), save=False)
+    else:
+        shop.logo = ""
+    shop.save(update_fields=["logo", "logo_key", "updated_at"])
+    if old[0]:
+        old[1].delete(old[0])

@@ -34,6 +34,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       REDIS_URL: redis://redis:6379/1
       SEED_PASSWORD: ${SEED_PASSWORD:-}
+      QASSA_SHOP_DOMAIN: ${QASSA_SHOP_DOMAIN:-}   # online shops, a domain of their own; empty = no shops
       QASSA_TENANT_BASE_DOMAIN: ${QASSA_TENANT_BASE_DOMAIN:?}
       QASSA_RESERVED_SUBDOMAINS: ${QASSA_RESERVED_SUBDOMAINS:-}  # names other services on the base domain already use
       QASSA_PUBLIC_ADMIN_URL: ${QASSA_PUBLIC_ADMIN_URL:?}        # invitation / reset / rating links
@@ -68,11 +69,34 @@ services:
     environment: *env
     depends_on: { backend: { condition: service_healthy } }
     <<: *logging
+  # Online shops (docs/ecommerce/SHOPS.md): the same image as another process, with a ceiling on its processor time and the last place in the queue
+  # for it. Measured: without them a busy shop made every till wait seconds (docs/ecommerce/LOAD.md). Sync workers only: the theme engine's clock needs the main thread.
+  storefront:
+    build: { context: ., dockerfile: deploy/backend.Dockerfile }
+    volumes: [media:/data/media:ro]
+    command: gunicorn qassa.shop_wsgi:application --bind 0.0.0.0:8000 --workers 2 --worker-class sync --timeout 20 --graceful-timeout 10 --max-requests 2000 --max-requests-jitter 200
+    environment:       # only what reading needs: no key, no token, no address of an outside service
+      QASSA_ENV: ${QASSA_ENV:-staging}
+      DJANGO_SECRET_KEY: the-shops-sign-nothing
+      DJANGO_BEHIND_TLS_PROXY: "1"
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      REDIS_URL: redis://redis:6379/1
+      QASSA_TENANT_BASE_DOMAIN: ${QASSA_TENANT_BASE_DOMAIN:?}
+      QASSA_SHOP_DOMAIN: ${QASSA_SHOP_DOMAIN:-}
+      QASSA_MEDIA_ROOT: /data/media
+    cpus: 0.5
+    cpu_shares: 128      # and an eighth of what the others get when the processor is busy: tills come first
+    mem_limit: 512m
+    depends_on: { backend: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"], interval: 15s, retries: 5, start_period: 30s }
+    <<: *logging
   web:
     build: { context: ., dockerfile: deploy/web.Dockerfile }
     environment:
       PLATFORM_HOST: ${PLATFORM_HOST:?}  # space-separated names, e.g. "kuw1.com www.kuw1.com"
-      NGINX_ENVSUBST_FILTER: PLATFORM_HOST  # only substitute this; keep nginx's own $variables
+      SHOP_DOMAIN: ${QASSA_SHOP_DOMAIN:-shops.invalid}
+      NGINX_ENVSUBST_FILTER: PLATFORM_HOST|SHOP_DOMAIN   # only substitute these; keep nginx's own $variables
     # Every <name>.kuw1.com no other site on this server has comes here, so a new company needs no redeploy (D-016). The
     # backend refuses names that belong to no company. The certificate is Caddy's own: Cloudflare stands in front and
     # its SSL mode has to stay "Full" ("Full (strict)" would refuse it). No variables here: Coolify escapes "$" in labels.

@@ -267,7 +267,8 @@ class TenantDomainsView(APIView):
         host = s.validated_data["host"]
         base = settings.TENANT_BASE_DOMAIN
         label = host[: -len(base) - 1] if host.endswith("." + base) else None
-        if host in settings.PLATFORM_HOSTS or host == base:
+        from apps.platform.middleware import forget_host, on_shop_domain
+        if host in settings.PLATFORM_HOSTS or host == base or on_shop_domain(host):
             raise DomainError(code="domain_reserved")
         if label is not None:
             # another name on our own base domain (e.g. mykids.<base> next to my-kids.<base>): any plan, active at once
@@ -286,7 +287,6 @@ class TenantDomainsView(APIView):
                                                 activated_at=timezone.now() if active else None)
         except IntegrityError:
             raise DomainError(code="domain_taken")
-        from apps.platform.middleware import forget_host
         forget_host(host)   # an unknown host is cached as unknown for a minute
         if active:
             from apps.platform.services import coolify

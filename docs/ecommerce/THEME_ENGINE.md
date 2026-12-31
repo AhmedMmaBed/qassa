@@ -1,6 +1,6 @@
 # Theme engine
 
-Code: `backend/apps/themes/services/engine.py`. Tests: `backend/tests/test_theme_engine.py`. It has no address and no table yet: nothing on the site uses it.
+Code: `backend/apps/themes/services/engine.py`. Tests: `backend/tests/test_theme_engine.py`. The online shops use it ([SHOPS.md](SHOPS.md)), so far with the platform's own theme only.
 
 A theme can come from a stranger, so the engine is built as if every theme were hostile.
 

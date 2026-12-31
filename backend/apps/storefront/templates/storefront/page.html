@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<meta name="description" content="{{ about }}">
+{% if index %}<link rel="canonical" href="{{ url }}"><link rel="alternate" hreflang="ar" href="{{ ar_url }}"><link rel="alternate" hreflang="en" href="{{ en_url }}">{% else %}<meta name="robots" content="noindex">{% endif %}
+<meta property="og:title" content="{{ title }}"><meta property="og:description" content="{{ about }}"><meta property="og:url" content="{{ url }}"><meta property="og:type" content="website">{% if image %}<meta property="og:image" content="{{ image }}">{% endif %}
+<meta name="theme-color" content="{{ colour }}">
+<link rel="stylesheet" href="{{ css }}">
+{% if facts %}<script type="application/ld+json">{{ facts|safe }}</script>{% endif %}
+</head>
+<body style="--accent:{{ colour }};--accent-ink:{{ ink }}">
+{{ body|safe }}
+<footer class="kw-legal">
+<strong>{{ name }}</strong>
+<span>{{ t.licence }}: <bdi>{{ shop.licence_number }}</bdi></span>
+<span>{{ t.phone }}: <a href="tel:{{ shop.phone }}"><bdi>{{ shop.phone }}</bdi></a></span>
+{% if shop.email %}<span>{{ t.email }}: <a href="mailto:{{ shop.email }}"><bdi>{{ shop.email }}</bdi></a></span>{% endif %}
+<span>{{ t.address }}: {{ shop.address }}</span>
+<a href="{{ returns_url }}">{{ t.returns }}</a>
+</footer>
+</body>
+</html>

@@ -26,6 +26,11 @@ def tenant_for_host(host: str):
     return hit or None
 
 
+def on_shop_domain(host: str) -> bool:
+    """Shops' addresses never serve a back-office, so no company can have one of them as its own domain."""
+    return bool(settings.SHOP_DOMAIN) and is_same_domain(host, f".{settings.SHOP_DOMAIN}")
+
+
 def forget_host(host: str):
     cache.delete(f"tenant-host:{host}")
 
