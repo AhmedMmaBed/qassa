@@ -15,7 +15,7 @@ from apps.accounting.api.views import company_wide
 from apps.accounting.coa_template import SALON_COA
 from apps.accounting.models import DEBIT_NORMAL, Account, AccountRoleMapping, JournalLine
 from apps.accounting.services import banks
-from apps.accounting.services.finance import _balances, balance_of
+from apps.accounting.services.finance import _balances, balance_of, cancelled
 from apps.accounting.services.posting import resolve_role
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -232,7 +232,7 @@ class ReasonIn(serializers.Serializer):
 
 
 def methods_out(e):
-    open_, gone = settlements.owed(e), set(tax.reversed_ids(settlements.SOURCE))
+    open_, gone = settlements.owed(e), set(cancelled(settlements.SOURCE))
     zero = {"taken": settlements.ZERO, "settled": settlements.ZERO, "fees": settlements.ZERO, "open": settlements.ZERO}
     return {"methods": [{"id": m.id, "name_ar": m.name_ar, "name_en": m.name_en, "is_active": m.is_active, **{k: str(open_.get(m.id, zero)[k]) for k in zero}}
                         for m in PaymentMethod.objects.all() if m.is_active or m.id in open_],
@@ -303,7 +303,7 @@ class TaxPayIn(BankIn):
 
 def tax_out(e):
     s, today = TaxSetup.objects.filter(legal_entity=e).first(), accounting_date()
-    gone, rates = set(tax.reversed_ids(tax.FILING)), list(TaxRate.objects.filter(legal_entity=e))
+    gone, rates = set(cancelled(tax.FILING)), list(TaxRate.objects.filter(legal_entity=e))
     current = {}
     for r in sorted(rates, key=lambda r: r.valid_from):
         if r.valid_from <= today:

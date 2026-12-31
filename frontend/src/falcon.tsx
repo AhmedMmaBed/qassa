@@ -22,7 +22,7 @@ const OF_PAGE: Record<string, Pose> = {
   '/home': 'face', '/company': 'face', '/pos': 'till', '/invoices': 'success', '/products': 'grocery', '/customers': 'support', '/gift-cards': 'retail', '/feedback': 'success',
   '/offline-receipts': 'warning', '/devices': 'till', '/till-settings': 'till', '/whatsapp': 'support', '/support': 'support', '/subscription': 'success', '/online-payments': 'till',
 }
-const OF_MODULE: Record<string, Pose> = { sales: 'till', stock: 'stock', buying: 'retail', customers: 'loyalty', staff: 'support', books: 'reports', reports: 'reports', setup: 'face' }
+const OF_MODULE: Record<string, Pose> = { sales: 'till', till: 'till', stock: 'stock', buying: 'retail', customers: 'loyalty', staff: 'support', books: 'reports', reports: 'reports', setup: 'face' }
 export const poseOf = (path: string, module?: string): Pose => OF_PAGE[path] ?? OF_MODULE[module ?? ''] ?? 'face'
 
 export const ENTRANCE_MS = 1150
