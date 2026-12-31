@@ -9,9 +9,11 @@ from django.db import connection
 from django.db.models import Q, Sum, Window
 from django.db.models.functions import RowNumber
 
+from apps.core.dates import business_date
 from apps.core.errors import DomainError
-from apps.core.money import money
+from apps.core.money import money, qty_text
 from apps.inventory.models import LayerUse, StockLayer, StockMove
+from apps.tenancy.models import LegalEntity
 
 COST_Q = Decimal("0.000001")
 ZERO = Decimal("0")
@@ -303,6 +305,21 @@ def verify(lvl) -> None:
 
 def _differ(lvl) -> DomainError:
     return DomainError(code="stock_layers_differ", details={"product": lvl.product_id})
+
+
+def shown(level_ids, most=20) -> dict:
+    """level → its layers for a person to read, the next to be sold first: [{on, qty, unit_cost, value}]."""
+    out = {pk: [] for pk in level_ids}
+    rows = StockLayer.objects.filter(level_id__in=level_ids, qty__gt=0).annotate(nth=Window(RowNumber(), partition_by="level_id", order_by=("root_id", "id")))
+    for x in rows.filter(nth__lte=most).select_related("root").order_by("level_id", "root_id", "id") if level_ids else ():
+        out[x.level_id].append({"on": business_date(x.root.created_at).isoformat(), "qty": qty_text(x.qty), "unit_cost": str(unit(x.value, x.qty)), "value": str(x.value)})
+    return out
+
+
+def costing() -> str:
+    """How this tenant's companies cost their goods: average, fifo or mixed."""
+    found = set(LegalEntity.objects.values_list("stock_method", flat=True).distinct())
+    return found.pop() if len(found) == 1 else "mixed" if found else LegalEntity.StockMethod.AVERAGE.value
 
 
 def used(entity) -> bool:

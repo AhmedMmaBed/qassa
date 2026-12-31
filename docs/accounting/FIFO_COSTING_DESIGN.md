@@ -168,19 +168,23 @@ From the accounting review:
 - **The choice** needs owner-level permission over the whole company, an audit record, and a security review of its screen.
 - **Opening stock** bought at several costs needs several rows for one product, oldest first. Today the import refuses a second row unless the product has
   batches or serial numbers (`stock_already_moved`). It has to accept them for a FIFO company, and its screen has to say that the rows go oldest first.
+  **Built in step 4a.**
 
 ## 12. Build order
 1. **Built.** Tables, the layer functions and the checks. No screen.
 2. **Built.** Purchases, opening stock, sales, customer returns, adjustments, counts, and moves inside a company that do not pass through transit.
 3. **Built.** Transfers and transit; supplier returns; late costs; write-downs. `check_books` also lists receipt lines that break rule 5.
-4. Reports, books check, labels, and the choice on the settings page.
+4. a. **Built.** The time of a sale, what the reports and the product card say, and several rows of opening stock for one product.
+   b. The write-down lists of section 6 and the recovery of a write-down.
+   c. The choice, in the policies sheet, behind a feature that starts switched off.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at
 once, a repeated request, random runs that check every rule of section 4, also with falling prices, and the time of a 30-line sale before and after (limit: 20% slower). For step 3, also: a customer's return and
 a supplier return at once, and two supplier returns at once, over the same sale from different places.
 
-**Speed measured after step 2:** a 30-line sale takes 0.36 s on average cost (0.38 s before) and 0.47 s on FIFO on the development machine: about 30% slower, which is
-over the limit. To be brought down before step 4.
+**Speed** of a 30-line sale on the development machine, 8 receipts per product, median of 20, two rounds: average cost 0.29 and 0.31 s, FIFO 0.32 and 0.32 s,
+so 5 to 9% slower. It was about 30% slower before step 4: an invoice now reads the oldest layers of all its products in one question and writes what it
+took in one statement (`layers.Held`). Every line still checks that the layers add up to the level.
 
 ## 13. Questions for the accountant (A)
 1. Cost by receipt date, even when the batch taken is known.

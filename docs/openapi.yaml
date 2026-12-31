@@ -15244,6 +15244,9 @@ components:
     BuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -15262,6 +15265,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           nullable: true
+      required:
+      - costing
     CancelIn:
       type: object
       properties:
@@ -19122,6 +19127,9 @@ components:
     PatchedBuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:

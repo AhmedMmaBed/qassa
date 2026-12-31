@@ -10,7 +10,7 @@ from django.db.models import CharField, F, Max, Q, Sum, Value
 from apps.core.money import qty_text
 from apps.inventory.models import (GoodsReceipt, PriceChange, Product, StockCountLine, StockLevel, StockMove, StockTransfer, StockValueChange,
                                    SupplierReturn)
-from apps.inventory.services import stock
+from apps.inventory.services import layers, stock
 
 ZERO = Decimal("0")
 K = StockMove.Kind
@@ -164,15 +164,16 @@ class History:
         return out, keys.count()
 
     def costs(self) -> dict | None:
-        """What a piece costs now, over all the places the reader sees and in each of them."""
+        """What a piece costs now, over all the places the reader sees and in each of them. layers: first in, first out, what goes next, first."""
         if not self.stocked:
             return None
         every = list(self.levels.select_related("product", "branch", "warehouse").order_by("product_id", "branch_id", F("warehouse_id").asc(nulls_first=True)))
         rows, avg = [x for x in every if x.qty > 0], stock.average(every)
+        coming = layers.shown([x.id for x in rows if x.layered])
         return {"average": str(avg) if avg is not None else None, "value": str(sum((x.value for x in rows), ZERO)),
                 "places": [{"product_id": x.product_id, "name_ar": x.product.name_ar, "name_en": x.product.name_en, "branch_id": x.branch_id, "branch_name": x.branch.name_ar,
                             "branch_name_en": x.branch.name_en, "place": x.warehouse.name if x.warehouse_id else "", "qty": qty_text(x.qty), "average": str(x.avg_cost),
-                            "value": str(x.value)} for x in rows]}
+                            "value": str(x.value), "layers": coming[x.id] if x.layered else None} for x in rows]}
 
     def totals(self) -> dict:
         """The same period in a few numbers. Sold is after returns, bought is after what went back to the supplier."""
