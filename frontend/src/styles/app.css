@@ -75,6 +75,8 @@ button.notice{border:0;cursor:pointer;font:inherit;text-align:start}
 .chips{flex-wrap:wrap;gap:6px;margin-top:6px}
 button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 .li.top{align-items:flex-start}
+.li.pack{flex-wrap:wrap}.li.pack>label{display:grid}
+@media (max-width:640px){.li.pack>.grow{flex-basis:100%}.li.pack>label{flex:1 1 90px}.li.pack>label>.input{width:100%!important}}
 .trk{display:grid;gap:6px;margin-top:6px}
 .trk .row{flex-wrap:nowrap}
 .stmt details>summary{cursor:pointer;list-style:none}
