@@ -16,6 +16,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
 ### Fixed — the salon tablet waits for the new total
 - After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
+### Changed — shops receive goods by scan and by the carton
+- "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
+- A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.
+- Scanning a carton's barcode counts as a carton in purchase orders, purchase requests, transfers and moves between places. Before, it counted as one piece.
+- A packing that is switched off, or is not for buying, can no longer be ordered or received.
 ### Added — till management, with settings for each branch (D-022)
 - A section of its own for the till: its settings, drawer, offline receipts and devices. Open drawers moved there from the sales summary.
 - Every till switch can be set for all branches or for one branch. A branch keeps only what differs and can go back to following the company.

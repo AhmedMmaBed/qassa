@@ -177,6 +177,31 @@ def set_units(p: Product, rows: list[dict], user):
             cur.save(update_fields=["is_active"])
 
 
+MAX_QTY = Decimal("999999999.999")      # what a quantity column holds
+
+
+def whole(p: Product, qty: Decimal):
+    """Pieces that are not weighed or measured come in whole numbers."""
+    if (p.track_serial or (p.base_unit_id and not p.base_unit.decimals)) and qty != qty.to_integral_value():
+        raise DomainError(code="qty_invalid", details={"product": p.name_ar})
+
+
+def bought_in(p: Product, unit_id, qty: Decimal) -> tuple[str, Decimal, Decimal]:
+    """`qty` of the packing the goods are bought in → its name, how many base units one holds, and the base quantity.
+    unit_id: a ProductUnit of this product; empty = the base unit."""
+    name, factor = "", Decimal("1")
+    if unit_id:
+        u = next((u for u in p.units.all() if u.id == unit_id and u.is_active and u.for_purchase), None)
+        if u is None:
+            raise DomainError(code="unit_unknown")
+        name, factor = u.unit.name_ar, u.factor
+    base = qty * factor
+    if base > MAX_QTY or base != base.quantize(Decimal("0.001")):
+        raise DomainError(code="qty_invalid", details={"product": p.name_ar})
+    whole(p, base)
+    return name, factor, base
+
+
 def add_barcode(p: Product, code=None, kind=None, unit: ProductUnit | None = None, primary=False) -> Barcode:
     if unit is not None and unit.product_id != p.id:
         raise DomainError(code="unit_unknown")
