@@ -12683,6 +12683,48 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/stock/settings:
+    get:
+      operationId: v1_stock_settings_retrieve
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
+    patch:
+      operationId: v1_stock_settings_partial_update
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
   /api/v1/stock/tasks:
     get:
       operationId: stock_tasks_list
@@ -13623,6 +13665,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         branch_id:
           type: integer
       required:
@@ -14633,6 +14680,27 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    BuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     CancelIn:
       type: object
       properties:
@@ -17787,6 +17855,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        barcode:
+          type: string
+          default: ''
+          maxLength: 64
       required:
       - name_ar
     NewProductInKindEnum:
@@ -17847,6 +17919,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
         branch_id:
           type: integer
           writeOnly: true
@@ -18314,6 +18389,9 @@ components:
         till_quick_cash:
           type: boolean
           nullable: true
+        till_one_press:
+          type: boolean
+          nullable: true
         till_auto_print:
           type: boolean
           nullable: true
@@ -18393,6 +18471,27 @@ components:
           maxLength: 120
         is_active:
           type: boolean
+    PatchedBuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     PatchedCashRule:
       type: object
       properties:
@@ -19567,9 +19666,13 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean
@@ -19889,6 +19992,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
     PayEnum:
       enum:
       - later
@@ -19899,6 +20005,16 @@ components:
         * `later` - later
         * `cash` - cash
         * `transfer` - transfer
+    PayFirstEnum:
+      enum:
+      - later
+      - cash
+      - transfer
+      type: string
+      description: |-
+        * `later` - Later
+        * `cash` - Cash
+        * `transfer` - Transfer
     PayIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -19958,6 +20074,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
         received_at:
@@ -19986,6 +20106,7 @@ components:
       - name_en
       - received_at
       - reference
+      - rounding
     PayoutIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -20905,6 +21026,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/NewProductIn'
           nullable: true
+        unit_id:
+          type: integer
+          nullable: true
         qty:
           type: string
           format: decimal
@@ -21673,6 +21797,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
       required:
       - amount
       - method
@@ -21723,9 +21852,13 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean
@@ -23409,6 +23542,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
       required:
       - branch
       - branch_name

@@ -8,6 +8,18 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - In the purchases module. Categories, brands, units, scale barcodes, warehouses and shelves moved there from the products and stock pages; customer groups stay beside the price lists.
 - New choices, each starting at what the system did before: payment method shown first, supplier's invoice number required, the place new goods go to in each branch, days of the expiry alert, how a count starts, and the unit and reorder level of a new product.
 - Rules are changed by the owner's side only, and every change is on record. The handheld and the reports still use 30 days for expiry.
+### Added — cash to the nearest 5 fils (D-024)
+- For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
+- Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.
+- The difference is on the receipt and the shift report, and in an account of its own (5317). The drawer is counted with the money that really moved.
+- An invoice paid in cash and returned in full gives back exactly the cash that was paid, also over several returns and after the switch is turned off.
+- Works without internet. Older tablets keep taking the exact amount.
+### Added — one-press paying (D-023)
+- Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
+- Off until switched on in the till settings, for all branches or for one. Tablets need the next version.
+- Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
+### Fixed — the salon tablet waits for the new total
+- After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
 ### Changed — shops receive goods by scan and by the carton
 - "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
 - A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.

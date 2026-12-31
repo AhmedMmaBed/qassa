@@ -28,7 +28,7 @@ function denomLabel(d: string, t: (k: string, o?: Record<string, unknown>) => st
   return f >= 1000 ? t('cash.kd', { n: f / 1000 }) : f === 500 ? t('cash.halfKd') : f === 250 ? t('cash.quarterKd') : t('cash.fils', { n: f })
 }
 
-type Report = { late_cash: string; late_cash_waiting: boolean; difference_left: string | null; kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; approved_by?: string; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
+type Report = { cash_rounding?: string; late_cash: string; late_cash_waiting: boolean; difference_left: string | null; kind?: 'X' | 'Z'; z_number?: number | null; register?: string; drawer: Record<string, string>; opening_held: string; opening_variance: string; float_source: string; cash_movements?: { kind: 'drop' | 'add'; amount: string; note: string; by: string; at: string }[]; approved_by?: string; branch: string; branch_en: string; status: string; opened_at: string; closed_at: string | null; opened_by: string; closed_by: string
   invoices: number; credit_invoices: number; sales_total: string; discounts: string; tips: string; returns_count: number; returns_total: string; transactions: number
   payments: { method: string; in: string; out: string; net: string; count: number }[]; opening_float: string; expected_cash: string | null; counted_cash: string | null
   variance: string | null; variance_status: string
@@ -86,6 +86,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     <hr /><b className="small">{t('shift.byMethod')}</b>
     {r.payments.map((p) => row(`${methodLabel(p, t, lang)} (${p.count})`, formatKWD(p.net, lang)))}
     {r.payments.length === 0 && <div className="cap muted">—</div>}
+    {(r.cash_rounding ?? '0.000') !== '0.000' && row(t('till.rounding'), formatKWD(r.cash_rounding!, lang))}
     <hr /><b className="small">{t('shift.drawer')}</b>
     {row(t('cash.float'), formatKWD(r.opening_float, lang))}
     {r.opening_variance !== '0.000' && row(`${t('cash.ofFloat')} (${t(`cash.src.${r.float_source}`)})`, formatKWD(r.opening_variance, lang))}

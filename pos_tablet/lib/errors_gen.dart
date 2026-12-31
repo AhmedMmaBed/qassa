@@ -87,6 +87,8 @@ const serverErrors = <String, List<String>>{
   "cash_not_accepted": ["لا يُقبل النقد هنا. خذ المبلغ بكي نت أو بطريقة إلكترونية.", "Cash is not accepted here. Take the amount by KNET or another electronic method."],
   "cash_over_limit": ["الفاتورة أكبر من حد النقد المسموح به قانونًا. خذ المبلغ كله بكي نت أو بطريقة إلكترونية.", "This sale is above the legal cash limit. Take the whole amount by KNET or another electronic method."],
   "cash_part_over_limit": ["أقصى مبلغ نقدًا {{limit}} د.ك للفاتورة، والباقي بكي نت أو بطريقة إلكترونية.", "At most KWD {{limit}} of a sale in cash, the rest by KNET or another electronic method."],
+  "cash_rounding_off": ["تقريب الكاش مقفول. حدّث الصفحة وخذ المبلغ كما هو في الفاتورة.", "Cash rounding is switched off. Refresh the page and take the exact amount."],
+  "cash_rounding_wrong": ["مبلغ الكاش بعد التقريب غير صحيح. حدّث الصفحة وحاول مرة أخرى.", "The rounded cash amount is not right. Refresh the page and try again."],
   "cash_rule_exists": ["توجد قاعدة بنفس تاريخ البداية", "There is already a rule starting that day"],
   "cash_rule_target": ["اختر نشاطًا أو نوع مكان واحدًا", "Choose one activity or one kind of place"],
   "category_name_exists": ["يوجد قسم بالاسم نفسه لهذا النشاط", "A category with this name already exists"],

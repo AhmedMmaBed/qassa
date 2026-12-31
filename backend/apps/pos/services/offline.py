@@ -36,6 +36,7 @@ from apps.features.services import cash
 from apps.platform.services.limits import check_limit
 from apps.pos.models import LateCash, OfflineSale, PosDevice
 from apps.pos.services import late_cash, sales
+from apps.tenancy.services.till import switches
 
 PROMO_ERRORS = {"coupon_invalid", "coupon_used_up", "coupon_min_total", "points_insufficient", "points_below_minimum",
                 "loyalty_disabled", "points_need_customer", "package_used_up", "package_expired", "package_unknown"}
@@ -65,6 +66,7 @@ def _salon_receipt() -> dict:
     s = SalonSettings.objects.first()
     return {"training": in_training(get_tenant_id()), "staff_assignment": s.staff_assignment if s else "line", "show_staff_on_receipt": s.show_staff_on_receipt if s else True,
             "knet_reference": s.knet_reference if s else True, "cash_limit": str(cash_limit()),
+            "cash_rounding": s.cash_rounding if s else False,
             **({k: getattr(s, k) for k in ("receipt_header_ar", "receipt_header_en", "receipt_footer_ar", "receipt_footer_en",
                                            "commercial_registration", "show_customer_on_receipt", "show_payments_on_receipt")} if s else {})}
 
@@ -133,7 +135,8 @@ def bundle(branch, membership) -> dict:
             "loyalty": {"enabled": bool(cfg and cfg.enabled), "point_value": str(cfg.point_value) if cfg else "0",
                         "min_redeem": cfg.min_redeem if cfg else 0},
             "discount_limit_percent": str(membership.discount_limit_percent),
-            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt(), "cash_rules": cash.describe(branch),
+            "shift_open": _shift_open(branch), **({"retail": shop} if shop else {}), **_salon_receipt(),
+            "till_one_press": switches(branch.id)["till_one_press"], "cash_rules": cash.describe(branch),
             **({"cash_limit": "0.000"} if branch.business_type == "retail" else {})}
 
 
@@ -144,7 +147,7 @@ OFFLINE_LINE = {"service_id", "qty", "discount", "staff_id", "product_id", "pack
 def _checkout_in(device, p):
     return sales.CheckoutIn(
         branch=device.branch, lines=[sales.LineIn(**{k: v for k, v in x.items() if k in OFFLINE_LINE}) for x in p["lines"]],
-        payments=[sales.PaymentIn(**{k: x[k] for k in ("method", "amount", "reference", "method_id") if k in x}) for x in p["payments"]], customer_id=p.get("customer_id"), beneficiary_id=p.get("beneficiary_id"),
+        payments=[sales.PaymentIn(**{k: x[k] for k in ("method", "amount", "reference", "method_id", "rounding") if k in x}) for x in p["payments"]], customer_id=p.get("customer_id"), beneficiary_id=p.get("beneficiary_id"),
         coupon_code=p.get("coupon_code", ""), redeem_points=int(p.get("redeem_points") or 0),
         tip=Decimal(str(p.get("tip") or 0)), tip_staff_id=p.get("tip_staff_id"))
 
