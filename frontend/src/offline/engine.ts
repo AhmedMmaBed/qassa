@@ -4,7 +4,7 @@ import { fromFils, toFils } from '../money'
 import { kvGet, kvSet, nextSeq, saleDel, salePut, salesAll, type StoredSale } from './store'
 
 export type Bundle = {
-  generated_at: string; business_date: string; branch_id: number; discount_limit_percent: string; staff_assignment?: 'line' | 'invoice'; show_staff_on_receipt?: boolean; knet_reference?: boolean; cash_limit?: string; cash_rules?: import('../cashLimit').CashRule[]; shift_open?: boolean
+  generated_at: string; business_date: string; branch_id: number; discount_limit_percent: string; staff_assignment?: 'line' | 'invoice'; show_staff_on_receipt?: boolean; knet_reference?: boolean; cash_rounding?: boolean; till_one_press?: boolean; cash_limit?: string; cash_rules?: import('../cashLimit').CashRule[]; shift_open?: boolean
   receipt_header_ar?: string; receipt_header_en?: string; receipt_footer_ar?: string; receipt_footer_en?: string; commercial_registration?: string; show_payments_on_receipt?: boolean
   services: { id: number; name_ar: string; name_en: string; price: string; category: string; open_price?: boolean }[]
   products: { id: number; name_ar: string; name_en: string; price: string; qty: string; open_price?: boolean }[]
@@ -110,7 +110,7 @@ async function hmac(secret: string, text: string): Promise<string> {
 
 /** Save a sale locally (signed, numbered). Returns the stored record, including what to print. */
 export async function recordSale(dev: Device, body: {
-  lines: OLine[]; payments: { method: string; amount: string; reference: string }[]; customer_id: number | null; beneficiary_id: number | null
+  lines: OLine[]; payments: { method: string; amount: string; reference: string; rounding?: string }[]; customer_id: number | null; beneficiary_id: number | null
   coupon_code: string; redeem_points: number; tip: string; tip_staff_id: number | null
 }, t: Totals, printed: Record<string, unknown>): Promise<StoredSale> {
   return saveSale(dev, {

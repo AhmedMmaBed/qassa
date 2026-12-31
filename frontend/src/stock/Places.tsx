@@ -10,7 +10,8 @@ import { Dialog, Icon, nameOf, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import { formatKWD } from '../money'
 import type { RProduct } from '../pages/Products'
-import { batchBody, Pager, PlaceSelect, ProductPick, TrackIn, TrackOut, usable, useWarehouses, type BatchRow, type Page, type Warehouse } from './common'
+import { plus } from '../purchasing/buy'
+import { batchBody, Pager, PlaceSelect, ProductPick, TrackIn, TrackOut, usable, useWarehouses, type BatchRow, type Page, type Warehouse, scanned, type Scan } from './common'
 
 type Level = { id: number; product_id: number; sku: string; name_ar: string; name_en: string; branch_id: number; warehouse_id: number | null; place: string; kind: string; qty: string; reserved: string
   available: string; track_batch: boolean; track_serial: boolean; value?: string }
@@ -41,11 +42,12 @@ export function Levels({ branch, low }: { branch: Branch; low: number }) {
   const save = useSave<unknown>(all, done)
   const cost = list.data?.value !== undefined
   const setLine = (i: number, v: Partial<MoveLine>) => setMove((m) => m && { ...m, lines: m.lines.map((l, j) => (j === i ? { ...l, ...v } : l)) })
-  const pick = (p: RProduct, serial?: string) => setMove((m) => {
+  const pick = (p: RProduct, scan?: Scan) => setMove((m) => {
     if (!m) return m
+    const serial = scan?.serial
     const at = m.lines.findIndex((l) => l.product.id === p.id)
-    if (at < 0) return { ...m, lines: [...m.lines, { product: p, qty: '1', batches: [], serials: serial ? [serial] : [] }] }
-    return { ...m, lines: m.lines.map((l, j) => (j !== at ? l : serial ? (l.serials.includes(serial) ? l : { ...l, serials: [...l.serials, serial], qty: String(l.serials.length + 1) }) : { ...l, qty: String(Number(l.qty || 0) + 1) })) }
+    if (at < 0) return { ...m, lines: [...m.lines, { product: p, qty: scanned(scan), batches: [], serials: serial ? [serial] : [] }] }
+    return { ...m, lines: m.lines.map((l, j) => (j !== at ? l : serial ? (l.serials.includes(serial) ? l : { ...l, serials: [...l.serials, serial], qty: String(l.serials.length + 1) }) : { ...l, qty: plus(l.qty, scanned(scan)) })) }
   })
   const tracked = adj ? { track_batch: adj.level.track_batch, track_serial: adj.level.track_serial } : {}
   const causes = adj?.dir === 'in' ? ['count'] : ['count', 'damaged', ...(has('expiry') ? ['expired'] : []), 'shrinkage', 'consumed']

@@ -54,7 +54,7 @@ void main() {
     final cn = asList(result!['credit_notes']).last;
     expect(cn['total'], inv['total']);
     expect(asJ(result!['state'])['balance'], '0.000');
-    final slip = returnRows(a, result!, cn, [('x', '4.000')], {'method': 'cash', 'amount': '4.000'});
+    final slip = returnRows(a, result!, cn, [('x', '4.000')]);
     expect(slip.any((r) => r.text == 'إيصال مرتجع'), isTrue);
     // the invoice receipt now lists the return
     expect(invoiceRows(a, result!).any((r) => r.left.startsWith('مرتجع')), isTrue);

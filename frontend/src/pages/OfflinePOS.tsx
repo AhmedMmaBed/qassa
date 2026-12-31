@@ -6,9 +6,13 @@ import { useBranch } from '../branch'
 import { overCashLimit } from '../cashLimit'
 import { Head, Icon, nameOf } from '../components/ui'
 import { formatKWD, fromFils, toFils } from '../money'
+import { Rounding } from '../till/Rounding'
+import { cashExtra, roundCash } from '../till/rounding'
 import { applyToBundle, getBundle, recordSale, totals, type Bundle, type OLine } from '../offline/engine'
 import { useOffline } from '../offline/OfflineProvider'
 import { printReceipt } from '../print'
+import { OnePress } from '../till/OnePress'
+import { asksNumber, askNumber, knetNumber, type Quick } from '../till/onePress'
 import OfflineRetailPOS from './OfflineRetailPOS'
 import { useTraining } from './Settings'
 
@@ -50,7 +54,8 @@ export default function OfflinePOS({ onBusy }: { onBusy?: (busy: boolean) => voi
   const tot = totals(lines, b, coupon, Number(points || 0), customer?.points ?? 0)
   const tipF = safeFils(tip)
   const due = tot.total + (tipF > 0n ? tipF : 0n)
-  const change = mode === 'cash' && tendered ? safeFils(tendered) - due : null
+  const extra = mode === 'cash' ? cashExtra([{ method: 'cash', amount: fromFils(due) }], due, b.cash_rounding) : 0n
+  const change = mode === 'cash' && tendered ? safeFils(tendered) - due - extra : null
   const name = (x: { name_ar: string; name_en: string }) => nameOf(x, lang)
   const perInvoice = b.staff_assignment === 'invoice'   // salon setting, saved in the offline snapshot
   const add = (kind: OLine['kind'], id: number, nm: string, price: string) => {
@@ -62,18 +67,26 @@ export default function OfflinePOS({ onBusy }: { onBusy?: (busy: boolean) => voi
   const pkgFor = (serviceId: number) => (customer?.packages ?? []).filter((p) => p.service_id === serviceId)
   const maxDisc = Number(b.discount_limit_percent)
   const overLimit = lines.some((l) => !l.redeem_package_id && safeFils(l.discount) * 100n > toFils(l.unit_price) * BigInt(l.qty) * BigInt(Math.round(maxDisc)))
-  const problems = [...(b.shift_open === false ? ['no_open_session'] : []), ...(lines.some((l) => l.open && !(Number(l.unit_price) > 0)) ? ['price_required'] : []), ...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
-    ...(tipF > 0n && !tipStaff ? ['tip_needs_staff'] : []), ...(lines.some((l) => l.kind === 'package') && !customer ? ['package_needs_customer'] : []),
-    ...(mode === 'knet' && b.knet_reference !== false && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
+  // what stops the sale whatever it is paid with, and what stops this way of paying
+  const stops = [...(b.shift_open === false ? ['no_open_session'] : []), ...(lines.some((l) => l.open && !(Number(l.unit_price) > 0)) ? ['price_required'] : []), ...tot.problems, ...(overLimit && !can('pos.discount.override') ? ['discount_over_limit'] : []),
+    ...(tipF > 0n && !tipStaff ? ['tip_needs_staff'] : []), ...(lines.some((l) => l.kind === 'package') && !customer ? ['package_needs_customer'] : [])]
+  const problems = [...stops, ...(mode === 'knet' && b.knet_reference !== false && !ref.trim() ? ['payment_reference_required'] : []), ...(change !== null && change < 0n ? ['tendered_short'] : [])]
   const reset = () => { setLines([]); setInvStaff(null); setCustId(null); setBenId(null); setCoupon(''); setPoints(''); setTip(''); setTipStaff(null); setRef(''); setTendered(''); setErr('') }
-  const sell = async () => {
+  const canSell = lines.length > 0 && !busy && stops.length === 0 && tot.total >= 0n
+  const onePress = (m: Quick) => {
+    const number = m === 'knet' ? knetNumber(mode, ref) : ''
+    setMode(m); setRef(number); setTendered('')
+    if (asksNumber(m, b.knet_reference !== false, number)) askNumber(); else sell(m, number)
+  }
+  const sell = async (mode: Quick, ref: string) => {
     setBusy(true); setErr('')
+    const row = roundCash([{ method: mode, amount: fromFils(due), reference: mode === 'knet' ? ref.trim() : '' }], due, b.cash_rounding)
     try {
       const staffOf = (id?: number | null) => (id && b.show_staff_on_receipt !== false ? b.staff.find((p) => p.id === id) : undefined)
       const printed = { lines: lines.map((l) => { const s = staffOf(l.staff_id); return { name: l.name, qty: l.qty, price: l.unit_price, staff: s ? name(s) : '' } }), total: fromFils(tot.total), tip: fromFils(tipF > 0n ? tipF : 0n),
-        discount: fromFils(tot.manual + tot.coupon + tot.pointsDisc), customer: customer?.full_name ?? '', method: mode, at: new Date().toISOString() }
+        discount: fromFils(tot.manual + tot.coupon + tot.pointsDisc), customer: customer?.full_name ?? '', method: mode, rounding: row[0].rounding ?? '', paid: row[0].amount, at: new Date().toISOString() }
       const sale = await recordSale(device, {
-        lines, payments: [{ method: mode, amount: fromFils(due), reference: mode === 'knet' ? ref.trim() : '' }], customer_id: custId, beneficiary_id: benId,
+        lines, payments: row, customer_id: custId, beneficiary_id: benId,
         coupon_code: coupon.trim().toUpperCase(), redeem_points: tot.points, tip: tipF > 0n ? fromFils(tipF) : '0', tip_staff_id: tipF > 0n ? tipStaff : null,
       }, tot, printed)
       await applyToBundle(membership!.tenant_id, branch!.id, lines, coupon.trim(), tot.points, custId)
@@ -93,7 +106,8 @@ export default function OfflinePOS({ onBusy }: { onBusy?: (busy: boolean) => voi
         {String(done.discount) !== '0.000' && <div className="r"><span>{t('pos.discount')}</span><span className="money">-{formatKWD(String(done.discount), lang)}</span></div>}
         <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(String(done.total), lang)}</b></div>
         {String(done.tip) !== '0.000' && <div className="r"><span>{t('pos.tip')}</span><span className="money">{formatKWD(String(done.tip), lang)}</span></div>}
-        {b.show_payments_on_receipt !== false && <div className="r"><span>{t(`pos.m.${String(done.method)}`)}</span><span /></div>}
+        {b.show_payments_on_receipt !== false && <div className="r"><span>{t(`pos.m.${String(done.method)}`)}</span>{done.rounding ? <span className="money">{formatKWD(String(done.paid), lang)}</span> : <span />}</div>}
+        {!!done.rounding && <div className="r"><span>{t('till.rounding')}</span><span className="money">{formatKWD(String(done.rounding), lang)}</span></div>}
         <hr />{b.commercial_registration && <div className="rc cap">{t('set.crShort')} <bdi>{b.commercial_registration}</bdi></div>}
         <div className="rc">{textLines(fillReceipt(lang === 'en' ? b.receipt_footer_en : b.receipt_footer_ar, rv) || t('inv.thanks'))}</div>
       </div>
@@ -174,15 +188,17 @@ export default function OfflinePOS({ onBusy }: { onBusy?: (busy: boolean) => voi
               <option value="">—</option>{b.staff.map((p) => <option key={p.id} value={p.id}>{name(p)}</option>)}</select></label> : <span />}
           </div>
           <div className="tot big"><span>{t('pos.total')}</span><span className="money">{formatKWD(fromFils(due), lang)}</span></div>
+          {b.till_one_press && <OnePress due={due} round={b.cash_rounding} ready={canSell} noCash={overCashLimit(fromFils(tot.total), b.cash_limit) ? t('errors.cash_over_limit') : undefined} onPay={onePress} />}
           <div className="pay">{(['cash', 'knet'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(`pos.m.${m}`)}</button>)}</div>
+          <Rounding extra={extra} cash={due + extra} />
           {mode === 'cash' ? <>
             <label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
             {change !== null && change >= 0n && <div className="tot"><span className="muted">{t('pos.change')}</span><b className="money">{formatKWD(fromFils(change), lang)}</b></div>}
-          </> : b.knet_reference === false ? null : <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
+          </> : b.knet_reference === false ? null : <label className="field">{t('pos.knetRef')}<input id="knet-ref" className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
           {mode === 'cash' && overCashLimit(fromFils(tot.total), b.cash_limit) && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
           {problems.map((p) => <div className="notice bad" key={p}>{t(`errors.${p}`)}</div>)}
           {err && <div className="notice bad">{err}</div>}
-          <button className="btn brand lg" disabled={!lines.length || busy || problems.length > 0 || tot.total < 0n} onClick={sell}>{busy ? t('common.loading') : t('off.sell')}</button>
+          <button className="btn brand lg" disabled={!canSell || problems.length > 0} onClick={() => sell(mode, ref)}>{busy ? t('common.loading') : t('off.sell')}</button>
           <div className="cap muted">{t('off.noCredit')}</div>
         </div>
       </div>

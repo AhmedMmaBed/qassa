@@ -12,6 +12,7 @@ from apps.core.money import money
 from apps.customers.models import Customer
 from apps.features.services import resolve
 from apps.pos.models import BadDebt, BadDebtBack, CreditNote, Invoice, Payment
+from apps.pos.services import rounding
 
 ZERO = Decimal("0.000")
 MONEY = DecimalField(max_digits=18, decimal_places=3)
@@ -24,7 +25,8 @@ def _sum(qs, field="amount", to="invoice"):
 
 def with_balance(qs):
     """Adds `due`: what is still owed on each invoice."""
-    return qs.annotate(due=F("total") + F("tip") - _sum(CreditNote.objects.all(), "total") - _sum(Payment.objects.filter(direction="in")) + _sum(Payment.objects.filter(direction="out"))
+    return qs.annotate(due=F("total") + F("tip") - _sum(CreditNote.objects.all(), "total") - _sum(Payment.objects.filter(direction="in"), rounding.SETTLED)
+                       + _sum(Payment.objects.filter(direction="out"), rounding.SETTLED)
                        - _sum(BadDebt.objects.all()) + _sum(BadDebtBack.objects.all(), to="bad_debt__invoice"))
 
 
@@ -95,12 +97,12 @@ def statement(customer, d_from: date, d_to: date, branch_ids=None) -> dict:
     def total(qs, field, before):
         return qs.filter(business_date__lt=before).aggregate(s=Sum(field))["s"] or ZERO
     opening = (inv.filter(business_date__lt=d_from).aggregate(s=Sum(F("total") + F("tip")))["s"] or ZERO) - total(cn, "total", d_from) \
-        - total(pay.filter(direction="in"), "amount", d_from) + total(pay.filter(direction="out"), "amount", d_from) \
+        - total(pay.filter(direction="in"), rounding.SETTLED, d_from) + total(pay.filter(direction="out"), rounding.SETTLED, d_from) \
         - total(lost, "amount", d_from) + total(back, "amount", d_from)
     span = Q(business_date__gte=d_from, business_date__lte=d_to)
     rows = [(i.business_date, i.issued_at, 0, "invoice", i.number, i.id, i.total + i.tip) for i in inv.filter(span)]
     rows += [(c.business_date, c.issued_at, 1, "credit_note", c.number, c.invoice_id, -c.total) for c in cn.filter(span)]
-    rows += [(p.business_date, p.received_at, 2, "payment" if p.direction == "in" else "refund", p.invoice.number, p.invoice_id, -p.amount if p.direction == "in" else p.amount)
+    rows += [(p.business_date, p.received_at, 2, "payment" if p.direction == "in" else "refund", p.invoice.number, p.invoice_id, -p.settled if p.direction == "in" else p.settled)
              for p in pay.filter(span).select_related("invoice")]
     rows += [(b.business_date, b.created_at, 3, "bad_debt", b.number, b.invoice_id, -b.amount) for b in lost.filter(span)]
     rows += [(b.business_date, b.created_at, 1, f"bad_debt_{b.kind}", b.bad_debt.number, b.bad_debt.invoice_id, b.amount) for b in back.filter(span).select_related("bad_debt")]
@@ -115,18 +117,23 @@ def statement(customer, d_from: date, d_to: date, branch_ids=None) -> dict:
 def pay_account(customer, branch, payment, *, user) -> list[dict]:
     """One amount against what the customer owes this company, oldest invoice first. Each invoice gets its own receipt."""
     from apps.pos.services import sales
-    left, out = money(payment.amount), []
+    left, out = payment.settled, []
     if left <= 0:
         raise DomainError(code="payment_empty")
     with transaction.atomic():
         rows = list(open_invoices(customer, branch.legal_entity_id))
         if left > (total := money(sum((i.due for i in rows), ZERO))):
             raise DomainError(code="overpayment", details={"balance": str(total)})
+        rounding.check([payment], closes=left == total)
+        # rounded once, on the whole amount; the largest invoice carries it
+        carries = max(rows, key=lambda i: i.due).id if money(payment.rounding) else None
         for inv in rows:
+            extra = money(payment.rounding) if inv.id == carries else ZERO
             part = min(left, money(inv.due))
             if part <= 0:
                 break
-            sales.collect(Invoice.objects.get(id=inv.id), [sales.PaymentIn(payment.method, part, payment.reference, payment.method_id)], user=user, branch_id=branch.id)
+            sales.collect(Invoice.objects.get(id=inv.id), [sales.PaymentIn(payment.method, money(part + extra), payment.reference, payment.method_id, rounding=extra)],
+                          user=user, branch_id=branch.id, rounding_checked=True)
             out.append({"invoice": inv.number, "amount": str(part), "left": str(money(inv.due - part))})
             left = money(left - part)
     return out

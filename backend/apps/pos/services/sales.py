@@ -21,7 +21,7 @@ from apps.customers.models import Beneficiary, Customer
 from apps.features.services import resolve
 from apps.finance.services import tax as sales_tax
 from apps.pos.models import CashSession, CreditNote, CreditNoteLine, Invoice, InvoiceLine, LateCash, Payment, Register
-from apps.pos.services import bad_debts, gift_cards, ledger, quotations, receivables, store_credit
+from apps.pos.services import bad_debts, gift_cards, ledger, quotations, receivables, rounding, store_credit
 from apps.staff.models import StaffMember
 from apps.tenancy.context import get_register
 from apps.tenancy.models import Branch
@@ -60,6 +60,12 @@ class PaymentIn:
     method_id: int | None = None   # custom: which of the salon's own methods
     exchange: bool = False         # store: goods given back in this very exchange, not the customer's balance; gift: the card that paid for them
     card: object = None            # exchange only: that card
+    rounding: Decimal = ZERO       # cash only: how much of `amount` is rounding (services/rounding.py)
+
+    @property
+    def settled(self) -> Decimal:
+        """What it pays of the invoice."""
+        return money(money(self.amount) - money(self.rounding))
 
 
 @dataclass
@@ -243,7 +249,7 @@ def approve_variance(session: CashSession, user, membership) -> CashSession:
 
 # ---------- invoice balance ----------
 def invoice_state(inv: Invoice) -> dict:
-    agg = {d: inv.payments.filter(direction=d).aggregate(s=Sum("amount"))["s"] or ZERO for d in ("in", "out")}
+    agg = {d: inv.payments.filter(direction=d).aggregate(s=Sum(rounding.SETTLED))["s"] or ZERO for d in ("in", "out")}
     credited = inv.credit_notes.aggregate(s=Sum("total"))["s"] or ZERO
     paid, lost = money(agg["in"] - agg["out"]), bad_debts.written_off(inv)
     return {"paid": paid, "credited": money(credited), "balance": money(inv.total + inv.tip - credited - paid - lost),
@@ -273,13 +279,13 @@ def _check_cash_limit(inv, payments, offline, branch_id):
     not part of the sale. A sale already made without internet is kept, and shown to a manager."""
     from apps.features.services import cash as law
     from apps.tenancy.models import Branch
-    new = money(sum((money(p.amount) for p in payments if p.method == "cash" and money(p.amount) > 0), ZERO))
+    new = money(sum((p.settled for p in payments if p.method == "cash" and money(p.amount) > 0), ZERO))
     if new <= 0:
         return
     found = law.rules(inv.branch) + (law.rules(Branch.objects.get(id=branch_id)) if branch_id != inv.branch_id else [])
     if not found:
         return
-    before = {d: inv.payments.filter(direction=d, method="cash").aggregate(s=Sum("amount"))["s"] or ZERO for d in ("in", "out")}
+    before = {d: inv.payments.filter(direction=d, method="cash").aggregate(s=Sum(rounding.SETTLED))["s"] or ZERO for d in ("in", "out")}
     if bad := law.broken(found, inv.total, before["in"] - before["out"] + new - (money(inv.tip) if inv.tip else ZERO)):
         code, details = bad
         if offline is None:
@@ -325,7 +331,7 @@ def _take_payments(inv, payments: list[PaymentIn], user, session_needed_branch, 
                 raise DomainError(code="no_open_session", message="Open the cash drawer first")
             if offline and session.status != CashSession.Status.OPEN:
                 offline.flags.append("drawer_closed_before_sync")
-        pay = Payment.objects.create(branch_id=session_needed_branch, invoice=inv, direction="in", method=p.method, amount=amount,
+        pay = Payment.objects.create(branch_id=session_needed_branch, invoice=inv, direction="in", method=p.method, amount=amount, rounding=money(p.rounding),
                                      custom_method=custom, reference=reference, cash_session=session,
                                      business_date=inv.business_date if at_checkout else business_date(), received_by=user)
         # writing the row waited for whoever was closing this session, and keeps it from being closed until this commits
@@ -696,7 +702,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
 
         if data.expected_total is not None and money(data.expected_total) != total:
             raise ConflictError(code="price_changed", message="Prices changed; review the cart", details={"total": str(total)})
-        paying = money(sum((money(p.amount) for p in data.payments), ZERO))
+        paying = money(sum((p.settled for p in data.payments), ZERO))
         from apps.payments.services import deposits
         deposit_op = deposits.paid_deposit(appointment)
         deposit = min(deposit_op.amount, total + tip) if deposit_op else ZERO   # paid online at booking, applied first
@@ -704,6 +710,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             raise DomainError(code="overpayment", details={"total": str(total + tip), "paying": str(paying), "deposit": str(deposit)})
         paying = money(paying + deposit)
         is_credit = paying < total + tip
+        rounding.check(data.payments, closes=not is_credit, offline=offline)
         if is_credit:
             if not membership.has_perm("pos.credit_sale"):
                 raise DomainError(code="credit_sale_forbidden")
@@ -807,17 +814,20 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
     return inv
 
 
-def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None, recover=False) -> list[Payment]:
-    """branch_id: where the money is taken, when it is not the invoice's own branch. recover: it may also pay what was written off."""
+def collect(inv: Invoice, payments: list[PaymentIn], *, user, branch_id=None, recover=False, rounding_checked=False) -> list[Payment]:
+    """branch_id: where the money is taken, when it is not the invoice's own branch. recover: it may also pay what was written off.
+    rounding_checked: the cash was rounded once over several invoices (receivables.pay_account)."""
     from apps.loyalty.services import points as pts
     with transaction.atomic():
         inv = Invoice.objects.select_for_update().get(id=inv.id)
         state = invoice_state(inv)
-        paying = money(sum((money(p.amount) for p in payments), ZERO))
+        paying = money(sum((p.settled for p in payments), ZERO))
         if paying <= 0:
             raise DomainError(code="payment_empty")
         if paying > state["balance"] + (state["written_off"] if recover else ZERO):
             raise DomainError(code="overpayment", details={"balance": str(state["balance"])})
+        if not rounding_checked:
+            rounding.check(payments, closes=paying in {state["balance"], money(state["balance"] + state["written_off"])})
         created = _take_payments(inv, payments, user, branch_id or inv.branch_id)
         bad_debts.recovered(inv, created, state["balance"], user=user)
         if inv.customer_id and fully_paid(inv):
@@ -943,14 +953,15 @@ def _goods_of(lines) -> set[int]:
 def _give_back(inv, cn, method, amount, *, user, branch_id, reference="") -> None:
     """Money back for a return. What a gift card paid goes back to that card, never out of the drawer: at most what was paid
     in other ways goes back in cash or as store credit, and the rest returns to the card by itself."""
-    sums = {d: inv.payments.filter(direction=d).exclude(method="gift").aggregate(s=Sum("amount"))["s"] or ZERO for d in ("in", "out")}
+    sums = {d: inv.payments.filter(direction=d).exclude(method="gift").aggregate(s=Sum(rounding.SETTLED))["s"] or ZERO for d in ("in", "out")}
     cards = gift_cards.paid_with(inv) if inv.payments.filter(method="gift").exists() else []
     other = amount if not cards else ZERO if method == "gift" else min(amount, max(money(sums["in"] - sums["out"]), ZERO))
     if method == "gift" and not cards:
         raise DomainError(code="refund_no_gift_card")
 
-    def out(how, value, ref, session=None):
+    def out(how, value, ref, session=None, due=None):
         pay = Payment.objects.create(branch_id=branch_id, invoice=inv, credit_note=cn, direction="out", method=how, amount=value, reference=ref,
+                                     rounding=ZERO if due is None else money(value - due),
                                      cash_session=session, business_date=business_date(), received_by=user)
         ledger.post_payment(pay, inv, user)
         return pay
@@ -958,7 +969,7 @@ def _give_back(inv, cn, method, amount, *, user, branch_id, reference="") -> Non
         store_credit.check(inv.customer and inv.customer.current, inv.legal_entity_id, ZERO)
         store_credit.record(inv.customer.current, other, out("store", other, reference or cn.number), user)
     elif other > 0:
-        out("cash", other, reference, open_session_for(branch_id) or _raise("no_open_session"))
+        out("cash", rounding.cash_back(inv, other), reference, open_session_for(branch_id) or _raise("no_open_session"), due=other)
     rest = money(amount - other)
     for card, left in cards:
         part = min(left, rest)
