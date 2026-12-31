@@ -255,7 +255,20 @@ export function SupportAccessDialog({ tenant, onClose }: { tenant: { id: number;
   )
 }
 
-type PSettings = { support_email: string; sales_whatsapp: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string }
+type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string }
+
+/** More WhatsApp numbers that receive each request from the site, beside the sales number. */
+function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="field">{t('pc.leadNumbers')}
+      {value.map((n, i) => <div key={i} style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+        <input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" aria-label={`${t('pc.leadNumbers')} ${i + 1}`} value={n} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} />
+        <button type="button" className="btn" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t('common.delete')}</button></div>)}
+      {value.length < 10 && <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => onChange([...value, ''])}><Icon name="plus" />{t('pc.leadNumberAdd')}</button>}
+      <div className="cap muted">{t('pc.leadNumbersHelp')}</div></div>
+  )
+}
 
 /** Platform settings (reference v-p-set): what the public site shows and the trial length. */
 export function PlatformSettingsPage() {
@@ -272,6 +285,7 @@ export function PlatformSettingsPage() {
         <div className="card"><h2>{t('pc.identity')}</h2>
           <label className="field">{t('pc.supportEmail')}<input className="input" dir="ltr" type="email" value={f.support_email} onChange={(e) => setF({ ...f, support_email: e.target.value })} /></label>
           <label className="field">{t('pc.salesWa')}<input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={f.sales_whatsapp} onChange={(e) => setF({ ...f, sales_whatsapp: e.target.value })} /></label>
+          <LeadNumbers value={f.lead_numbers ?? []} onChange={(lead_numbers) => setF({ ...f, lead_numbers })} />
           <label className="field">{t('pc.trialDays')}<input className="input" type="number" min={0} max={90} value={f.trial_days} onChange={(e) => setF({ ...f, trial_days: Number(e.target.value) })} /></label>
           <div className="cap muted">{t('pc.trialHelp')}</div>
           <label className="field">{t('pc.cashLimit')}<input className="input" dir="ltr" inputMode="decimal" value={f.cash_limit} onChange={(e) => setF({ ...f, cash_limit: e.target.value })} /></label>

@@ -17,7 +17,7 @@ from apps.reporting.core import BUY, COST, REPORTS, ZERO, Col, Ctx, Table, name
 from apps.reporting.insights import last, once
 from apps.reporting.stock import SELLABLE
 
-SECTIONS = ("sales", "stock", "buying", "customers", "staff", "books", "setup")
+SECTIONS = ("sales", "till", "stock", "buying", "customers", "staff", "books", "setup")
 FIRST = 5
 BOOKS = "accounting.view"
 CASH = ("cash.variance.approve", BOOKS, "accounting.journal.post")      # those who see the safes on the treasury page
@@ -111,15 +111,6 @@ def week(ctx):
     got = sales.figures(replace(ctx, d_from=end - timedelta(days=6), d_to=end), "day")
     days = [end - timedelta(days=n) for n in range(6, -1, -1)]
     return Table([Col("day", "date", "اليوم", "Day"), sales.NET], [{"day": d, "net": got[d]["net"] if d in got else ZERO} for d in days])
-
-
-@listing("sales", "drawers", "الأدراج المفتوحة", "Open drawers", perms=("cash.session.open", "cash.variance.approve", "accounting.journal.post"), to="/cash")
-def drawers(ctx):
-    """Who has one open and since when. Not what it should hold: the shift is counted without knowing that."""
-    from apps.pos.models import CashSession
-    q = CashSession.objects.filter(ctx.branch(), status="open").select_related("branch", "register", "opened_by").order_by("opened_at")
-    return Table([Col("branch", "name", "الفرع", "Branch"), Col("register", "text", "الكاشير", "Register"), Col("by", "text", "فتحه", "Opened by"), Col("at", "time", "منذ", "Since")],
-                 [{"branch": name(s.branch.name_ar, s.branch.name_en), "register": s.register.name if s.register_id else "", "by": s.opened_by.full_name, "at": s.opened_at} for s in q])
 
 
 def _owed(ctx):
@@ -360,6 +351,22 @@ def checks(ctx):
             seen.add(p.legal_entity_id)
             rows += [{"month": p.start_date, "code": f["code"], "role": f.get("role", ""), "count": f["count"], "level": f["level"]} for f in checklist(p) if f["level"] != "info"]
     return Table([Col("month", "date", "الشهر", "Month"), Col("code", "text", "", ""), Col("role", "text", "", ""), Col("count", "int", "العدد", "Count"), Col("level", "text", "", "")], rows)
+
+
+# ---------- the till ----------
+@figure("till", "offline", "إيصالات بدون إنترنت تنتظر المراجعة", "Offline receipts to review", "int", perms=VIEW, to="/offline-receipts")
+def offline_waiting(ctx):
+    from apps.pos.models import OfflineSale
+    return OfflineSale.objects.filter(ctx.branch("device__branch"), status__in=("review", "conflict")).count()
+
+
+@listing("till", "drawers", "الأدراج المفتوحة", "Open drawers", perms=("cash.session.open", "cash.variance.approve", "accounting.journal.post"), to="/cash")
+def drawers(ctx):
+    """Who has one open and since when. Not what it should hold: the shift is counted without knowing that."""
+    from apps.pos.models import CashSession
+    q = CashSession.objects.filter(ctx.branch(), status="open").select_related("branch", "register", "opened_by").order_by("opened_at")
+    return Table([Col("branch", "name", "الفرع", "Branch"), Col("register", "text", "الكاشير", "Register"), Col("by", "text", "فتحه", "Opened by"), Col("at", "time", "منذ", "Since")],
+                 [{"branch": name(s.branch.name_ar, s.branch.name_en), "register": s.register.name if s.register_id else "", "by": s.opened_by.full_name, "at": s.opened_at} for s in q])
 
 
 # ---------- settings ----------

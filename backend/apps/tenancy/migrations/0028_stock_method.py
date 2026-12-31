@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenancy", "0026_commission_correct"),
+        ("tenancy", "0027_branch_till_settings"),
     ]
 
     operations = [

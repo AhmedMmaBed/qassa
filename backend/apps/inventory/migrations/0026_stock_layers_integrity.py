@@ -35,7 +35,7 @@ CREATE TRIGGER legalentity_method_locked BEFORE UPDATE ON tenancy_legalentity
 
 
 class Migration(migrations.Migration):
-    dependencies = [("inventory", "0025_stock_layers"), ("accounting", "0010_integrity_guards"), ("tenancy", "0027_stock_method")]
+    dependencies = [("inventory", "0025_stock_layers"), ("accounting", "0010_integrity_guards"), ("tenancy", "0028_stock_method")]
     operations = [
         *[composite_tenant_fk(t, c, r) for t, c, r in FKS],
         migrations.RunSQL(f"CREATE TRIGGER {USE}_immutable BEFORE UPDATE OR DELETE ON {USE} FOR EACH ROW EXECUTE FUNCTION pos_immutable();",
