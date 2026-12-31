@@ -190,8 +190,8 @@ export const COMPANY: Record<string, SitePage> = {
   about: {
     name: b('عن KUW1', 'About'), teaser: b('من نحن وكيف نبني', 'Who we are and how we build'),
     title: b('عن KUW1: منصة إدارة أعمال من الكويت', 'About KUW1: A Business Platform from Kuwait'),
-    desc: b('KUW1 (كويت ون) منصة لإدارة الأعمال تبدأ من الكويت: بيع ومخزون وحسابات وعملاء في سجل واحد، بالعربية أولًا، وبوعود يمكن التحقق منها.', 'KUW1 (Kuwait One) is a business platform starting in Kuwait: sales, stock, accounts and customers in one record, Arabic first, with claims you can check.'),
-    h1: b('كويت ون: عمل واحد، وسجل واحد', 'Kuwait One: one business, one record'),
+    desc: b('KUW1 منصة لإدارة الأعمال تبدأ من الكويت: بيع ومخزون وحسابات وعملاء في سجل واحد، بالعربية أولًا، وبوعود يمكن التحقق منها.', 'KUW1 is a business platform starting in Kuwait: sales, stock, accounts and customers in one record, Arabic first, with claims you can check.'),
+    h1: b('KUW1: عمل واحد، وسجل واحد', 'KUW1: one business, one record'),
     sub: b('نبني برامج لأصحاب الأعمال الذين تعبوا من نظام للكاشير، وملف للمخزون، ودفتر للحسابات، ومحادثات للعملاء.', 'We build software for owners who are tired of a till here, a stock sheet there, a ledger somewhere else and customers in a chat app.'),
     blocks: [
       { k: 'text', h: b('لماذا بدأنا بالصالونات', 'Why we started with salons'), paras: [
@@ -288,7 +288,7 @@ export const COMPANY: Record<string, SitePage> = {
 
 /** Home shows the first ones; /faq shows them all. Keep the answers in step with the product. */
 export const HOME_FAQ: SitePage['faq'] = [
-  [b('ما هو KUW1؟', 'What is KUW1?'), b('KUW1 (كويت ون) منصة لإدارة الأعمال في الكويت تجمع البيع والمخزون والحسابات والعملاء والتقارير. للمحلات والبقالات وتجار الجملة، وللصالونات ومحلات الحلاقة.', 'KUW1 (Kuwait One) is a business management platform for Kuwait that brings together sales, stock, accounts, customers and reports. It is for shops, groceries and wholesalers, and for salons and barbershops.')],
+  [b('ما هو KUW1؟', 'What is KUW1?'), b('KUW1 منصة لإدارة الأعمال في الكويت تجمع البيع والمخزون والحسابات والعملاء والتقارير. للمحلات والبقالات وتجار الجملة، وللصالونات ومحلات الحلاقة.', 'KUW1 is a business management platform for Kuwait that brings together sales, stock, accounts, customers and reports. It is for shops, groceries and wholesalers, and for salons and barbershops.')],
   [b('كيف أبدأ؟', 'How do I get started?'), b('اطلب عرضًا أو تجربة من الموقع. يتصل بك فريقنا ويفتح الحساب ويستورد بياناتك. لا يوجد تسجيل ذاتي حاليًا.', 'Request a demo or trial on this site. Our team calls you, opens the account and imports your data. There is no self sign-up at the moment.')],
   [b('كم سعر الاشتراك؟', 'How much does it cost?'), b('تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا دون بطاقة. تختلف الباقات في عدد الفروع والمستخدمين والمزايا.', 'Plans start from {from} a month, and the first {trial} days are free with no card. Plans differ in branches, users and features.')],
   [b('ما الأجهزة التي أحتاجها؟', 'What hardware do I need?'), b('جهاز لوحي أو حاسوب بمتصفح حديث. الطابعة الحرارية اختيارية، ويدعم تطبيق أندرويد طابعات 58 و80 مم.', 'A tablet or computer with a modern browser. A thermal printer is optional; the Android app supports 58 and 80 mm printers.')],

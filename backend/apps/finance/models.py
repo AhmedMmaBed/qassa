@@ -90,3 +90,44 @@ class MethodSettlement(TenantScopedModel):
     class Meta(TenantScopedModel.Meta):
         ordering = ["-settled_on", "-id"]
         constraints = [models.CheckConstraint(condition=Q(gross__gt=0, fees__gte=0, fees__lt=models.F("gross")), name="methodsettlement_values")]
+
+
+class AccountingPolicy(TenantScopedModel):
+    """A choice of the company's accountant from a day on (services/policies.py). Never edited: a choice that has begun is followed by
+    another; one that has not is withdrawn by a row that points at it. Without rows the books work as they always did."""
+    legal_entity = _entity()
+    key = models.CharField(max_length=30)
+    value = models.CharField(max_length=30)
+    valid_from = models.DateField()
+    reason = models.CharField(max_length=300)
+    withdraws = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="withdrawn_by")
+    created_by = _by()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_accountingpolicy_tenant_id")]
+        indexes = [models.Index(fields=["legal_entity", "key", "valid_from"], name="policy_entity_key")]
+
+
+class PolicyApproval(TenantScopedModel):
+    """The policy sheet as someone of the company approved it, word for word. Never edited."""
+    class Capacity(models.TextChoices):
+        COMPANY = "company", "The company's accountant"
+        LICENSED = "licensed", "Licensed external accountant"
+        OWNER = "owner", "The owner, without an accountant"
+
+    legal_entity = _entity()
+    sheet = models.JSONField()
+    sha256 = models.CharField(max_length=64)
+    name = models.CharField(max_length=120)
+    capacity = models.CharField(max_length=10, choices=Capacity.choices)
+    licence = models.CharField(max_length=60, blank=True)
+    remarks = models.JSONField(default=list)          # [{code, agree, note}], only the lines with something to say
+    with_remarks = models.BooleanField(default=False)  # disagrees with a line
+    created_by = _by()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["-id"]
+        constraints = [models.CheckConstraint(condition=~Q(capacity="licensed") | ~Q(licence=""), name="policyapproval_licence")]

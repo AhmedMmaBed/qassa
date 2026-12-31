@@ -1,5 +1,6 @@
 // The shop till's screens on a phone, a handheld turned sideways and a tablet, in both languages: nothing runs off the screen, and a
 // sale can be made from start to end.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -78,6 +79,70 @@ void main() {
       });
     }
   }
+
+  for (final e in sizes.entries) {
+    testWidgets('one press sells on a ${e.key}', (t) async {
+      lang.value = 'ar';
+      final (a, till, sv) = await show(t, e.value);
+      a.salonSettings = {'knet_reference': true, 'till_one_press': true};
+      await t.runAsync(() => scan(till, '111'));
+      await wait(t);
+      final cash = find.byKey(const ValueKey('one-cash'));
+      await t.tap(cash);
+      await t.tap(cash, warnIfMissed: false); // pressed twice
+      await wait(t);
+      expect([sv.to('/pos/checkout').length, sv.made.length, till.lines.length], [1, 1, 0]);
+      expect(jsonDecode(sv.to('/pos/checkout').single.body)['payments'], [{'method': 'cash', 'amount': '0.500', 'reference': ''}]);
+      expect(find.textContaining('INV-1'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('one press on KNET asks for the approval number first, and sells at once where the shop wants none', (t) async {
+    lang.value = 'en';
+    final (a, till, sv) = await show(t, const Size(1280, 800));
+    a.salonSettings = {'knet_reference': true, 'till_one_press': true};
+    await t.runAsync(() => scan(till, '111'));
+    await wait(t);
+    await t.tap(find.byKey(const ValueKey('one-knet')));
+    await wait(t);
+    expect([sv.made.length, till.pays.single.method], [0, 'knet']);
+    expect(find.text(tr('approval')), findsOneWidget);
+    await t.tap(find.text(tr('cancel')));
+    await wait(t);
+    a.salonSettings = {'knet_reference': false, 'till_one_press': true};
+    till.touch();
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('one-knet')));
+    await wait(t);
+    expect(jsonDecode(sv.to('/pos/checkout').single.body)['payments'], [{'method': 'knet', 'amount': '0.500', 'reference': ''}]);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('one press without an answer never makes a second invoice, and a refused price opens the window with the reason', (t) async {
+    lang.value = 'en';
+    final (a, till, sv) = await show(t, const Size(1280, 800));
+    a.salonSettings = {'knet_reference': true, 'till_one_press': true};
+    await t.runAsync(() => scan(till, '111'));
+    await wait(t);
+    sv.checkoutStatus = 422;
+    sv.checkoutError = {'code': 'discount_over_limit'};
+    await t.tap(find.byKey(const ValueKey('one-cash')));
+    await wait(t);
+    expect(find.text(tr('askManager')), findsOneWidget);
+    await t.tap(find.text(tr('cancel')));
+    await wait(t);
+    sv.checkoutStatus = 201;
+    sv.answers = false;
+    await t.tap(find.byKey(const ValueKey('one-cash')));
+    await wait(t);
+    expect(find.byKey(const ValueKey('one-cash')), findsNothing);
+    sv.answers = true;
+    await t.tap(find.text(tr('sendAgain')));
+    await wait(t);
+    expect([sv.made.length, till.unfinished], [1, null]);
+    await t.pumpWidget(const SizedBox());
+  });
 
   testWidgets('a sale without an answer takes the whole till until it is settled', (t) async {
     lang.value = 'en';

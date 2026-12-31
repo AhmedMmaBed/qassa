@@ -304,7 +304,7 @@ const OFFERS = '@@offers@@'
 function jsonLd(lang: Lang, path: string, faq: [L, L][]) {
   const url = SITE + pathOf(lang, path), m = meta(path), p = SITE_PAGES[path], software = !isSoon(p?.soon) && path !== 'terms'
   const graph: object[] = [
-    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: BRAND.NAME, alternateName: [BRAND.NAME_EN, BRAND.NAME_AR], url: `${SITE}/`, logo: SITE + file('brand/icon-512.png').url, areaServed: { '@type': 'Country', name: 'Kuwait' }, ...(BRAND.SOCIAL_LINKS.length ? { sameAs: BRAND.SOCIAL_LINKS.map((s) => s.url) } : {}) },
+    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: BRAND.NAME, url: `${SITE}/`, logo: SITE + file('brand/icon-512.png').url, areaServed: { '@type': 'Country', name: 'Kuwait' }, ...(BRAND.SOCIAL_LINKS.length ? { sameAs: BRAND.SOCIAL_LINKS.map((s) => s.url) } : {}) },
     { '@type': 'WebPage', '@id': url, url, name: m.title[lang], description: m.desc[lang], inLanguage: lang, isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: BRAND.NAME }, ...(software ? { about: { '@id': `${SITE}/#software` } } : {}) }]
   if (software) graph.push({ '@type': 'SoftwareApplication', '@id': `${SITE}/#software`, name: BRAND.NAME, alternateName: ['Qassa POS', 'قصّة POS'], applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Android', description: HOME.desc[lang], url: SITE + pathOf(lang), inLanguage: ['ar', 'en'], publisher: { '@id': `${SITE}/#organization` }, offers: OFFERS })
   if (faq.length) graph.push({ '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q[lang], acceptedAnswer: { '@type': 'Answer', text: say(a[lang]) } })) })

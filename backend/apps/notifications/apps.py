@@ -6,4 +6,4 @@ class NotificationsConfig(AppConfig):
     label = "notifications"
 
     def ready(self):
-        from apps.notifications import auto, push  # noqa: F401  registers the outbox handlers
+        from apps.notifications import auto, numbers, push  # noqa: F401  registers the outbox handlers
