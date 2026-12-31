@@ -383,6 +383,7 @@ urlpatterns = [
     path(api + "purchasing/performance", proc.PerformanceView.as_view()),
     path(api + "purchasing/history", proc.HistoryView.as_view()),
     path(api + "stock/levels", stk.StockView.as_view()),
+    path(api + "stock/settings", stk.BuyingSettingsView.as_view()),
     path(api + "stock/alerts", stk.StockAlertsView.as_view()),
     path(api + "stock/warehouses", stk.WarehousesView.as_view()),
     path(api + "stock/warehouses/<int:pk>", stk.WarehouseView.as_view()),

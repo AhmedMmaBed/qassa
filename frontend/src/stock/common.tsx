@@ -8,7 +8,7 @@ import { Icon, nameOf } from '../components/ui'
 import type { RProduct } from '../pages/Products'
 
 export type Page<T> = { count: number; page: number; page_size: number; results: T[] }
-export type Warehouse = { id: number; branch: number; branch_name: string; branch_name_en: string; name: string; kind: string; is_active: boolean }
+export type Warehouse = { id: number; branch: number; branch_name: string; branch_name_en: string; name: string; kind: string; is_active: boolean; receives: boolean }
 export type Tracked = { track_batch?: boolean; track_serial?: boolean; track_expiry?: boolean }
 /** What a scan said besides the product: the packing on the code (a carton), the weight on a scale label, a piece's own number. */
 export type Scan = { unit?: RProduct['units'][number]; qty?: string; serial?: string }
