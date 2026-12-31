@@ -349,6 +349,7 @@ const _t = <String, List<String>>{
   'giftBalance': ['رصيد البطاقة', 'Card balance'],
   'check': ['تحقق', 'Check'],
   'split2': ['تقسيم الدفع', 'Split the payment'],
+  'oneCash': ['كاش بالظبط', 'Exact cash'],
   'exact': ['المبلغ بالضبط', 'Exact'],
   'creditHelp': ['يبقى المبلغ على حساب العميل.', "The amount stays on the customer's account."],
   'ageCheck': ['شفت البطاقة المدنية، وعمر العميل من', 'ID checked, and the customer is at least'],

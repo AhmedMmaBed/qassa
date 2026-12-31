@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — one-press paying (D-023)
+- Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
+- Off until switched on in the till settings, for all branches or for one. Tablets need the next version.
+- Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
+### Fixed — the salon tablet waits for the new total
+- After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
 ### Changed — shops receive goods by scan and by the carton
 - "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
 - A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.

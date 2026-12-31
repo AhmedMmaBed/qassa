@@ -18314,6 +18314,9 @@ components:
         till_quick_cash:
           type: boolean
           nullable: true
+        till_one_press:
+          type: boolean
+          nullable: true
         till_auto_print:
           type: boolean
           nullable: true
@@ -19570,6 +19573,8 @@ components:
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean
@@ -21726,6 +21731,8 @@ components:
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean

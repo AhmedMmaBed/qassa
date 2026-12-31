@@ -19,6 +19,8 @@ import { usePayMethods } from '../payMethods'
 import { useRegister } from '../register'
 import { useHardware } from '../hardware/hardware'
 import { useAutoPrint } from '../till/autoPrint'
+import { OnePress } from '../till/OnePress'
+import { asksNumber, askNumber, knetNumber, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
 import { cartKey, dropCart, loadCart, storeCart, withoutCustomer } from '../till/salonCart'
 
@@ -190,7 +192,7 @@ export default function POS() {
   const deposit = toFils(quote.data?.deposit ?? '0')   // paid online at booking; the server applies it first
   const total = toFils(quote.data?.total ?? '0') - deposit + safeFils(tip)
   const totalStr = fromFils(total)
-  const payments = (): { method: string; amount: string; reference?: string; method_id?: number }[] => {
+  const payments = (mode: Mode, ref: string): { method: string; amount: string; reference?: string; method_id?: number }[] => {
     if (total === 0n) return []
     if (mode === 'cash') return [{ method: 'cash', amount: totalStr }]
     if (mode === 'knet' || mode === 'transfer') return [{ method: mode, amount: totalStr, reference: ref }]
@@ -199,7 +201,7 @@ export default function POS() {
     return paidNow && safeFils(paidNow) > 0n ? [{ method: 'cash', amount: paidNow }] : []
   }
   // the limit is on the sale itself: deposit included, tip left out
-  const noCash = overCashLimit(quote.data?.total, salonSet?.cash_limit) && payments().some((p) => p.method === 'cash')
+  const noCash = overCashLimit(quote.data?.total, salonSet?.cash_limit) && payments(mode, ref).some((p) => p.method === 'cash')
   const splitOk = mode !== 'split' || safeFils(split.cash) + safeFils(split.card) === total
   const change = mode === 'cash' && tendered ? safeFils(tendered) - total : null
   const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
@@ -208,9 +210,15 @@ export default function POS() {
   })
   const printer = useHardware().receipt
   const finished = useAutoPrint(salonSet?.till_auto_print ? printer : null)
-  const checkout = () => save({ path: '/pos/checkout', idempotencyKey: key, body: {
+  const checkout = (how: Mode = mode, number = ref) => save({ path: '/pos/checkout', idempotencyKey: key, body: {
     ...cartBody, appointment_id: appointment?.id ?? null, beneficiary_id: beneficiary, expected_total: quote.data!.total,
-    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: payments() } })
+    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: payments(how, number) } })
+  const ready = lines.length > 0 && !busy && fresh && !lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) && !needsDrawer && !(safeFils(tip) > 0n && !tipStaff)
+  const onePress = (m: Quick) => {
+    const number = m === 'knet' ? knetNumber(mode, ref) : ''
+    setMode(m); setRef(number); setTendered('')      // what the ordinary button would send if this press gets no answer
+    if (asksNumber(m, knetRef, number)) askNumber(); else checkout(m, number)
+  }
 
   if (!branch) return <p className="muted">{t('common.loading')}</p>
   const staffName = (id: number) => { const p = staff.find((x) => x.id === id); return p ? (lang === 'en' && p.full_name_en ? p.full_name_en : p.full_name_ar) : '' }
@@ -338,6 +346,7 @@ export default function POS() {
           </div>
           <div className="tot big"><span>{t('pos.total')}</span><span className="money">{quote.data ? formatKWD(totalStr, lang) : '—'}</span></div>
 
+          {salonSet?.till_one_press && mode !== 'split' && mode !== 'credit' && <OnePress due={total} ready={ready} noCash={overCashLimit(quote.data?.total, salonSet.cash_limit) ? t('errors.cash_over_limit') : undefined} onPay={onePress} />}
           {total > 0n && <div className="pay">
             {(['cash', 'knet', 'transfer', 'split'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(`pos.m.${m}`)}</button>)}
             {ownMethods.map((m) => <button key={m.id} className={mode === `custom:${m.id}` ? 'on' : ''} onClick={() => setMode(`custom:${m.id}`)}>{(i18n.language === 'en' && m.name_en) || m.name_ar}</button>)}
@@ -353,7 +362,7 @@ export default function POS() {
             <label className="field">{t('pos.m.knet')}<input className="input" dir="ltr" inputMode="decimal" value={split.card} onChange={(e) => setSplit({ ...split, card: e.target.value })} /></label>
           </div>}
           {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n))) || ownMethods.some((m) => mode === `custom:${m.id}` && m.needs_reference)) && total > 0n &&
-            <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : mode.startsWith('custom:') ? 'pos.txRef' : 'pos.knetRef')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
+            <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : mode.startsWith('custom:') ? 'pos.txRef' : 'pos.knetRef')}<input id={mode === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
           {mode === 'credit' && <>
             <div className="small muted">{t('pos.creditHelp')}</div>
             <label className="field">{t('pos.paidNow')}<input className="input" dir="ltr" inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} /></label>
@@ -362,8 +371,8 @@ export default function POS() {
           {!splitOk && <div className="notice bad">{t('pos.splitMismatch')}</div>}
           <ErrorText error={error} />
           {keep && error instanceof ApiError && error.code === 'idempotency_key_mismatch' && <div className="notice">{t('pos.cartPaidBefore')}</div>}
-          <button id="checkout" className="btn brand lg" disabled={!lines.length || busy || !fresh || lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) || !splitOk || noCash || needsDrawer || (safeFils(tip) > 0n && !tipStaff)}
-            onClick={checkout}>{busy ? t('common.loading') : t('pos.checkout')}</button>
+          <button id="checkout" className="btn brand lg" disabled={!ready || !splitOk || noCash}
+            onClick={() => checkout()}>{busy ? t('common.loading') : t('pos.checkout')}</button>
         </div>
       </div>
       {receipt && <Receipt invoice={receipt} onOpen={() => finished(receipt)} onClose={() => setReceipt(null)} />}

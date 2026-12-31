@@ -161,6 +161,20 @@ class _RetailPosState extends State<RetailPos> {
     if (mounted) await openPay(context, t);
   }
 
+  /// One press finishes the invoice. What is still missing (an approval number, a card seen, a price) is asked for as always.
+  Future<void> payWhole(String m) async {
+    if (t.locked) return;
+    t.payWhole(m);
+    if (!t.canPay) return pay();
+    try {
+      final inv = await t.checkout();
+      if (mounted) await afterSale(context, a, inv, zero);
+    } catch (e) {
+      if (!mounted || t.unfinished != null) return; // the till shows what to do about a sale without an answer
+      bossCodes.contains('$e') ? await openPay(context, t, error: '$e') : toast(context, errText(e));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: t,
@@ -176,7 +190,7 @@ class _RetailPosState extends State<RetailPos> {
             }
             final wide = size.maxWidth >= 820;
             final left = _Goods(till: t, text: box.text, onPick: pick, wide: wide);
-            final cart = _Cart(till: t, onLine: editLine, onQty: setQty, onRemove: remove, onCard: a.has('gift_cards') ? newCard : null, onCardOff: removeCard, onClear: clear, onPay: pay, goShift: widget.goShift);
+            final cart = _Cart(till: t, onLine: editLine, onQty: setQty, onRemove: remove, onCard: a.has('gift_cards') ? newCard : null, onCardOff: removeCard, onClear: clear, onPay: pay, onWhole: payWhole, goShift: widget.goShift);
             final search = Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                 child: Row(children: [
@@ -322,13 +336,14 @@ class _GoodsState extends State<_Goods> {
 }
 
 class _Cart extends StatelessWidget {
-  const _Cart({required this.till, required this.onLine, required this.onQty, required this.onRemove, required this.onCard, required this.onCardOff, required this.onClear, required this.onPay, required this.goShift});
+  const _Cart({required this.till, required this.onLine, required this.onQty, required this.onRemove, required this.onCard, required this.onCardOff, required this.onClear, required this.onPay, required this.onWhole, required this.goShift});
   final Till till;
   final void Function(CartLine) onLine, onRemove;
   final void Function(CartLine, String) onQty;
   final VoidCallback? onCard;
   final void Function(NewCard) onCardOff;
   final VoidCallback onClear, onPay, goShift;
+  final void Function(String) onWhole;
   Till get t => till;
 
   @override
@@ -339,6 +354,7 @@ class _Cart extends StatelessWidget {
     const later = {'age_check', 'not_balanced', 'payment_reference_required', 'credit_customer', 'tendered_short', 'method_needs_internet', 'cash_not_accepted', 'cash_over_limit', 'cash_part_over_limit', 'serials_required', 'price_required'};
     final boss = bossCodes.contains(why) && !a.can('pos.discount.override');
     final may = !t.locked && !t.empty && (why == null || later.contains(why));
+    const noCash = {'cash_not_accepted', 'cash_over_limit', 'cash_part_over_limit'};
     return ColoredBox(
         color: tone.card,
         child: Column(children: [
@@ -373,6 +389,16 @@ class _Cart extends StatelessWidget {
             if (why == 'no_open_session' && a.can('cash.session.open')) OutlinedButton(onPressed: goShift, child: Text(tr('openShift'))),
             if (boss && !t.offline) OutlinedButton.icon(icon: const Icon(Icons.verified_user_outlined), label: Text(tr('askManager')), onPressed: () => approve(context, t)),
             const SizedBox(height: 4),
+            if (t.onePress) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+              for (final (m, icon) in const [('cash', Icons.payments_outlined), ('knet', Icons.credit_card)]) ...[
+                if (m == 'knet') const SizedBox(width: 8),
+                Expanded(child: FilledButton(
+                    key: ValueKey('one-$m'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 58), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    onPressed: may && !t.quoting && q != null && !(m == 'cash' && noCash.contains(t.blockerFor(m))) ? () => onWhole(m) : null,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(tr(m == 'cash' ? 'oneCash' : 'm_knet'))])))),
+              ],
+            ])),
             Row(children: [
               if (x == null && a.has('held_sales') && !t.offline) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: IconButton.outlined(tooltip: tr('hold'), icon: const Icon(Icons.pause), onPressed: t.lines.isEmpty || t.cards.isNotEmpty || t.locked ? null : () => _hold(context))),
               if (x == null) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: IconButton.outlined(tooltip: tr('moreOptions'), icon: const Icon(Icons.local_offer_outlined), onPressed: t.locked ? null : () => _extras(context))),

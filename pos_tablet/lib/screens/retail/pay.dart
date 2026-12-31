@@ -19,10 +19,10 @@ import 'retail_pos.dart' show approve;
 
 String payName(AppState a, String m) => a.ownMethodName({'method': m}) ?? tr('m_$m');
 
-Future<void> openPay(BuildContext context, Till t) async {
+Future<void> openPay(BuildContext context, Till t, {String? error}) async {
   final out = MediaQuery.sizeOf(context).width < 620
-      ? await Navigator.push<(J, BigInt)>(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => Scaffold(appBar: AppBar(title: Text(tr('toPay'))), body: SafeArea(child: PayPanel(till: t)))))
-      : await showDialog<(J, BigInt)>(context: context, builder: (_) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: PayPanel(till: t))));
+      ? await Navigator.push<(J, BigInt)>(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => Scaffold(appBar: AppBar(title: Text(tr('toPay'))), body: SafeArea(child: PayPanel(till: t, error: error)))))
+      : await showDialog<(J, BigInt)>(context: context, builder: (_) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: PayPanel(till: t, error: error))));
   if (out != null && context.mounted) await afterSale(context, t.a, out.$1, out.$2);
 }
 
@@ -65,8 +65,9 @@ Widget _kv(String l, String v, {double size = 14, Color? color}) => Padding(padd
       Expanded(child: Text(l, style: TextStyle(fontSize: size > 18 ? 18 : size, fontWeight: size > 14 ? FontWeight.w800 : FontWeight.w400, color: color))), Num(v, size: size, color: color)]));
 
 class PayPanel extends StatefulWidget {
-  const PayPanel({super.key, required this.till});
+  const PayPanel({super.key, required this.till, this.error});
   final Till till;
+  final String? error; // why the server refused it a moment ago
   @override
   State<PayPanel> createState() => _PayPanelState();
 }
@@ -74,7 +75,8 @@ class PayPanel extends StatefulWidget {
 class _PayPanelState extends State<PayPanel> {
   Till get t => widget.till;
   AppState get a => t.a;
-  String? error, giftLeft;
+  late String? error = widget.error;
+  String? giftLeft;
   final refs = <Payment, TextEditingController>{};
 
   @override

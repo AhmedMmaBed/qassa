@@ -80,6 +80,7 @@ class SalonSettingsSerializer(serializers.Serializer):
     knet_reference = serializers.BooleanField(required=False)
     till_keep_cart = serializers.BooleanField(required=False)
     till_quick_cash = serializers.BooleanField(required=False)
+    till_one_press = serializers.BooleanField(required=False)
     till_auto_print = serializers.BooleanField(required=False)
     till_together = serializers.BooleanField(required=False)
     till_card = serializers.BooleanField(required=False)

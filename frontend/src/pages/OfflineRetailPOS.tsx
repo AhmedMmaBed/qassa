@@ -14,9 +14,12 @@ import { bill, cartProduct, index, receiptLines, scan as read, search, takeStock
 import { inApp, printReceipt } from '../print'
 import { fillReceipt } from '../receiptText'
 import { addProduct, addQty, balanced, paymentsBody, settle, trimQty, type CartLine, type Payment } from '../till/cart'
+import { OnePress } from '../till/OnePress'
+import { asksNumber, askNumber, knetNumber, oneRow, type Quick } from '../till/onePress'
 import { useTraining } from './Settings'
 
 const fils = (v: string) => { try { return v.trim() ? toFils(v) : 0n } catch { return -1n } }
+const inCash = (rows: { method: string; fils: bigint }[]) => rows.filter((p) => p.method === 'cash').reduce((a, p) => a + p.fils, 0n)
 const cash = (): Payment[] => [{ key: 'first', method: 'cash', amount: null, reference: '' }]
 type Done = { ref: string; at: string; lines: { name: string; qty: string; unit: string; gross: string; off: string }[]; discount: string; total: string; tax: string | null; pays: { name: string; amount: string }[]; change: string; customer: string; cash: boolean }
 
@@ -67,12 +70,16 @@ export default function OfflineRetailPOS({ device, bundle: b, onBundle, onBusy }
   const boss = can('pos.discount.override')
   const got = bill(lines, b, x, { group: customer?.group, coupon, points: Number(points) || 0, customerPoints: customer?.points ?? 0, boss })
   const rows = settle(pays, got.total)
-  const cashDue = rows.filter((p) => p.method === 'cash').reduce((a, p) => a + p.fils, 0n)
+  const cashDue = inCash(rows)
   const back = tendered ? fils(tendered) - cashDue : null
   const own = shop.methods
   const refNeeded = (m: string) => m === 'transfer' || (m === 'knet' && b.knet_reference !== false) || own.some((y) => m === `custom:${y.id}` && y.needs_reference)
   const cashBad = cashProblem(b.cash_rules, got.total, cashDue)
-  const problems = [...(cashBad ? [cashBad.code] : []), ...(b.shift_open === false ? ['no_open_session'] : []), ...got.problems, ...(rows.some((p) => p.fils > 0n && refNeeded(p.method) && !p.reference.trim()) ? ['payment_reference_required'] : []), ...(back !== null && back < 0n ? ['tendered_short'] : [])]
+  const oneCashBad = cashProblem(b.cash_rules, got.total, got.total)
+  // what stops the sale whatever it is paid with, and what stops this way of paying
+  const stops = [...(b.shift_open === false ? ['no_open_session'] : []), ...got.problems]
+  const problems = [...(cashBad ? [cashBad.code] : []), ...stops, ...(rows.some((p) => p.fils > 0n && refNeeded(p.method) && !p.reference.trim()) ? ['payment_reference_required'] : []), ...(back !== null && back < 0n ? ['tendered_short'] : [])]
+  const maySell = lines.length > 0 && !stops.length && !busy
   const canSell = lines.length > 0 && !problems.length && !busy && balanced(pays, got.total)
 
   const shown: Shown = done ? { ...NOTHING, status: 'paid', total: done.total, change: done.change } : lines.length ? { ...NOTHING, status: 'cart', subtotal: fromFils(got.subtotal), discount: fromFils(got.discount), total: fromFils(got.total),
@@ -93,8 +100,15 @@ export default function OfflineRetailPOS({ device, bundle: b, onBundle, onBusy }
   const reset = () => { setLines([]); setCustId(null); setCq(''); setText(''); setCoupon(''); setPoints(''); setPays(cash()); setTendered(''); setErr(''); focus() }
   const methods: [string, string][] = [['cash', t('pos.m.cash')], ['knet', t('pos.m.knet')], ['transfer', t('pos.m.transfer')], ...own.map((m): [string, string] => [`custom:${m.id}`, nameOf(m, lang)])]
 
-  const sell = async () => {
-    if (!canSell) return
+  const sell = async () => { if (canSell) await keep(pays, tendered ? fils(tendered) : null) }
+  const onePress = (m: Quick) => {
+    if (!maySell) return
+    const number = m === 'knet' ? knetNumber(pays[0].method, pays[0].reference) : '', row = oneRow(m, number)
+    setPays(row); setTendered('')
+    if (asksNumber(m, refNeeded('knet'), number)) askNumber(); else keep(row, null)
+  }
+  const keep = async (pays: Payment[], given: bigint | null) => {
+    const rows = settle(pays, got.total), cashDue = inCash(rows), back = given === null ? null : given - cashDue
     setBusy(true); setErr('')
     try {
       const at = new Date().toISOString()
@@ -189,10 +203,11 @@ export default function OfflineRetailPOS({ device, bundle: b, onBundle, onBusy }
         {got.discount > 0n && <><div className="tot"><span className="muted">{t('pos.subtotal')}</span><span className="money">{formatKWD(fromFils(got.subtotal), lang)}</span></div><div className="tot"><span className="muted">{t('pos.discount')}</span><span className="money">-{formatKWD(fromFils(got.discount), lang)}</span></div></>}
         {got.tax !== null && got.total > 0n && <div className="cap muted">{t('tax.included')}: <span className="money">{formatKWD(fromFils(got.tax), lang)}</span></div>}
         <div className="tot big" aria-live="polite"><span>{t('pos.total')}</span><span className="money">{formatKWD(fromFils(got.total), lang)}</span></div>
+        {b.till_one_press && pays.length === 1 && <OnePress due={got.total} ready={maySell} noCash={oneCashBad ? t(`errors.${oneCashBad.code}`, { limit: oneCashBad.limit }) : undefined} onPay={onePress} />}
         <div className="pay">{methods.map(([m, name]) => <button type="button" key={m} className={rows.some((p) => p.method === m) ? 'on' : ''} onClick={() => { if (pays.length === 1) { setPays([{ key: crypto.randomUUID(), method: m, amount: null, reference: '' }]); setTendered('') } else if (!pays.some((p) => p.method === m)) setPays([...pays.filter((p) => p.amount !== null), { key: crypto.randomUUID(), method: m, amount: null, reference: '' }]) }}>{name}</button>)}</div>
         {pays.length > 1 && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span><input className="input mini" dir="ltr" inputMode="decimal" aria-label={t('inv.amount')} value={p.amount ?? fromFils(p.fils)} onChange={(e) => setPays(pays.map((y) => (y.key === p.key ? { ...y, amount: e.target.value } : y)))} />
           <button type="button" className="btn ghost sm" aria-label={t('till.remove')} onClick={() => { const left = pays.filter((y) => y.key !== p.key); setPays(left.length === 1 ? [{ ...left[0], amount: null }] : left) }}><Icon name="close" /></button></div>)}
-        {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}<input className="input" dir="ltr" value={p.reference} onChange={(e) => setPays(pays.map((y) => (y.key === p.key ? { ...y, reference: e.target.value } : y)))} /></label>)}
+        {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}<input id={p.method === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={p.reference} onChange={(e) => setPays(pays.map((y) => (y.key === p.key ? { ...y, reference: e.target.value } : y)))} /></label>)}
         {pays.length === 1 && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}
         {cashDue > 0n && <div className="two"><label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sell() }} /></label><div className="field">{t('pos.change')}<b className="money" style={{ fontSize: 22 }}>{back !== null && back >= 0n ? formatKWD(fromFils(back), lang) : '—'}</b></div></div>}
         {lines.length > 0 && !balanced(pays, got.total) && <div className="notice bad">{t('till.notBalanced')}</div>}

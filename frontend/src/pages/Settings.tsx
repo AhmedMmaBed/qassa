@@ -15,7 +15,7 @@ type Tab = 'gen' | 'rcpt' | 'tax' | 'ntf' | 'sub' | 'data'
 
 export type SalonSettings = { training?: boolean; receipt_header_ar: string; receipt_header_en?: string; receipt_footer_ar: string; show_customer_on_receipt?: boolean; show_payments_on_receipt?: boolean; receipt_footer_en: string; commercial_registration: string; show_staff_on_receipt: boolean; staff_assignment: 'line' | 'invoice'; knet_reference?: boolean; phone_country_code?: string; cash_limit?: string; transfer_limit?: string | null } & Partial<Record<TillSwitch, boolean>>
 /** The switches of the till settings screen. All off until the owner turns them on. */
-export type TillSwitch = 'till_keep_cart' | 'till_quick_cash' | 'till_auto_print' | 'till_together' | 'till_card' | 'till_card_pin' | 'till_card_void' | 'till_card_close'
+export type TillSwitch = 'till_keep_cart' | 'till_quick_cash' | 'till_one_press' | 'till_auto_print' | 'till_together' | 'till_card' | 'till_card_pin' | 'till_card_void' | 'till_card_close'
 /** With a branch: the till switches as they are there. A till always asks for its own branch. */
 export const useSalonSettings = (branchId?: number) => useQuery({ queryKey: ['salon-settings', getTenant(), ...(branchId ? [branchId] : [])], queryFn: () => api<SalonSettings>(`/salon-settings${branchId ? `?branch_id=${branchId}` : ''}`), staleTime: 300000 })
 
