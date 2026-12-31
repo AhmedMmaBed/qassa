@@ -215,3 +215,5 @@ took in one statement (`layers.Held`). Every line still checks that the layers a
 10. An exchange that corrects a sale of a year whose statements are not issued yet: when is the amount large enough to adjust that year (IAS 10)?
 11. Should the year-end closing ask somebody to confirm that written-down goods were looked at again, or is the list enough?
 12. Pieces a customer brings back after a write-down: may their share of the loss be given back too? FIFO allows it, average cost does not.
+13. IAS 2.36(a) asks for the cost formula to be disclosed. Under the statements the program names it for FIFO companies only: should it also name the
+    average for every company whose goods have moved, or are the notes to the statements enough?
