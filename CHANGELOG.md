@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — till management, with settings for each branch (D-022)
+- A section of its own for the till: its settings, drawer, offline receipts and devices. Open drawers moved there from the sales summary.
+- Every till switch can be set for all branches or for one branch. A branch keeps only what differs and can go back to following the company.
+- Only someone who manages every branch changes the till switches. The server applies those of the branch the sale, shift or cart belongs to.
+- The managers' cards can be listed for one branch.
 ### Added — requests from the site reach several WhatsApp numbers
 - Platform settings take up to 10 more WhatsApp numbers. Each request from the site's form is sent to the sales number and to each of them. They are not shown on the site.
 ### Added — public site and blog: the till's new settings and units

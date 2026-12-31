@@ -147,7 +147,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
-  const card = useManagerCard()
+  const card = useManagerCard(q.data?.branch)
   const salonSet = useSalonSettings().data
   const knetRef = salonSet?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)

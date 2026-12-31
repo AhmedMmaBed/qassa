@@ -55,10 +55,11 @@ class _SalonSettingsScreenState extends State<SalonSettingsScreen> {
   Future<void> save() async {
     setState(() => busy = true);
     try {
-      a.salonSettings = asJ(await a.api.patch('/salon-settings', {
+      await a.api.patch('/salon-settings', {
         for (final k in texts) k: c[k]!.text,
         for (final k in flags) k: b[k] ?? true,
-      }));
+      });
+      await a.refreshSettings();
       if (waOk) {
         await a.api.patch('/whatsapp/auto-settings',
             {for (final l in ['ar', 'en']) 'receipt_template_$l': c['receipt_template_$l']!.text});
