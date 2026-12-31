@@ -238,6 +238,7 @@
     "no_subscription": "The company has no plan",
     "plan_unknown": "Unknown plan",
     "branch_code_exists": "Branch code already used",
+    "branch_company_fixed": "This branch already has records in its company's books, so it cannot move to another company",
     "branch_unknown": "Unknown branch",
     "service_unknown": "Unknown service",
     "price_backdated": "Prices cannot be changed retroactively",

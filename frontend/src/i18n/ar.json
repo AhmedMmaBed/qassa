@@ -238,6 +238,7 @@
     "no_subscription": "الشركة بدون باقة",
     "plan_unknown": "باقة غير معروفة",
     "branch_code_exists": "رمز الفرع مستخدم",
+    "branch_company_fixed": "الفرع اشتغل بالفعل وله حركات في دفاتر شركته، فلا يمكن نقله إلى شركة أخرى",
     "branch_unknown": "فرع غير معروف",
     "service_unknown": "خدمة غير معروفة",
     "price_backdated": "لا يمكن تغيير السعر بأثر رجعي",
