@@ -10,7 +10,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Max, Sum
+from django.db.models import Max, Q, Sum
+from django.db.models.functions import Coalesce
 
 from apps.inventory.models import StockLayer, StockLevel, StockMove, StockValueChange
 from apps.inventory.services import stock
@@ -84,9 +85,11 @@ def _replay(product_id, came=None) -> dict:
 
 
 def standing(levels) -> dict:
-    """level id → Down, whatever the receipt: what is still written down in these places, and what a piece there was last written down (or back) to."""
+    """level id → Down, whatever the receipt: what is still written down in these places, and what a piece there was last written down (or back) to.
+    Pieces a customer brought back keep the floor they left with, which a later write-down of the place has replaced: the other layers know it."""
+    last = Coalesce(Max("floor", filter=Q(restored__isnull=True)), Max("floor"))
     out = {x["level_id"]: Down(x["lost"], x["to"]) for x in StockLayer.objects.filter(level__in=[x.id for x in levels if x.layered], qty__gt=0)
-           .order_by().values("level_id").annotate(lost=Sum("written_down"), to=Max("floor"))}
+           .order_by().values("level_id").annotate(lost=Sum("written_down"), to=last)}
     replayed = {p: _replay(p) for p in {x.product_id for x in levels if not x.layered}}
     return out | {x.id: replayed[x.product_id][x.branch_id, x.warehouse_id] for x in levels if not x.layered}
 
