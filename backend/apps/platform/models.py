@@ -51,7 +51,7 @@ class Subscription(models.Model):
     extra_registers = models.PositiveSmallIntegerField(default=0)
     extra_pda = models.PositiveSmallIntegerField(default=0)
     # opened on the site by its owner: without a subscription it is read-only after the trial. Companies we open ourselves are never closed
-    trial_closes = models.BooleanField(default=False)
+    trial_closes = models.BooleanField(default=False, db_default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
 
@@ -205,11 +205,11 @@ class PlatformSettings(models.Model):
     """Single row: what the public site shows and the trial length (reference v-p-set). Edited by platform staff."""
     support_email = models.EmailField(blank=True)
     sales_whatsapp = models.CharField(max_length=20, blank=True)
-    lead_numbers = models.JSONField(default=list, blank=True)   # more WhatsApp numbers told about each request from the site; never shown in public
+    lead_numbers = models.JSONField(default=list, db_default=[], blank=True)   # more WhatsApp numbers told about each request from the site; never shown in public
     # conversations on the platform's WhatsApp number (services/site_chat.py)
-    chat_on = models.BooleanField(default=False)
-    chat_number = models.CharField(max_length=20, blank=True)       # that number itself, learned from the gateway
-    chat_facts = models.TextField(max_length=6000, blank=True)      # what the suggested replies may say beside the public prices
+    chat_on = models.BooleanField(default=False, db_default=False)
+    chat_number = models.CharField(max_length=20, blank=True, db_default="")       # that number itself, learned from the gateway
+    chat_facts = models.TextField(max_length=6000, blank=True, db_default="")      # what the suggested replies may say beside the public prices
     headline_ar = models.CharField(max_length=200, blank=True)
     headline_en = models.CharField(max_length=200, blank=True)
     sub_ar = models.CharField(max_length=400, blank=True)
@@ -218,8 +218,8 @@ class PlatformSettings(models.Model):
     klickpay_officer_whatsapp = models.CharField(max_length=20, blank=True)   # KlickPay's accounts officer: receives salons' documents
     # sales above this take no cash at all, not even part of it (Kuwait: KWD 10 for salons, decisions 32 and 220 of 2026). 0 = no limit
     cash_limit = models.DecimalField(max_digits=18, decimal_places=3, default=0)
-    signup_open = models.BooleanField(default=False)          # owners may open a company themselves on the site
-    signup_daily_limit = models.PositiveSmallIntegerField(default=20)
+    signup_open = models.BooleanField(default=False, db_default=False)          # owners may open a company themselves on the site
+    signup_daily_limit = models.PositiveSmallIntegerField(default=20, db_default=20)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod

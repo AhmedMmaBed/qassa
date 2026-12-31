@@ -30,9 +30,9 @@ class Tenant(models.Model):
     live_at = models.DateTimeField(null=True, blank=True)
     # opened by its owner on the site and not looked at by our team yet: not shown to the public, and nothing reaches other people
     # from it (services/review.py)
-    in_review = models.BooleanField(default=False)
+    in_review = models.BooleanField(default=False, db_default=False)
     # opened by its owner on the site; stays after the review. Our team, and not the owner, ends its training (services/signup.py)
-    self_opened = models.BooleanField(default=False)
+    self_opened = models.BooleanField(default=False, db_default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
