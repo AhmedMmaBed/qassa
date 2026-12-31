@@ -32,6 +32,8 @@ def shift_report(session: CashSession) -> dict:
         m = methods.setdefault(p.method_key, {"method": p.method_key, "in": ZERO, "out": ZERO, "count": 0, **method_names(p)})
         m["in" if p.direction == "in" else "out"] += p.amount
         m["count"] += 1
+    # what the drawer holds over (+) or under (-) the invoices because cash is taken to the nearest 5 fils
+    rounded = sum((p.rounding if p.direction == "in" else -p.rounding for p in pays if p.cash_session_id == session.id), ZERO)
     window = Q(issued_at__gte=session.opened_at) & (Q(issued_at__lte=session.closed_at) if session.closed_at else Q())
     returns = CreditNote.objects.filter(Q(cash_session=session) | (window & Q(cash_session__isnull=True)), invoice__branch_id=session.branch_id).aggregate(n=Count("id"), total=Sum("total"))
     staff = (InvoiceLine.objects.filter(invoice__cash_session=session, staff__isnull=False)
@@ -63,6 +65,7 @@ def shift_report(session: CashSession) -> dict:
         "sales_total": _s(agg["total"]), "discounts": _s((agg["disc"] or ZERO) - prepaid), "tips": _s(agg["tip"]),
         "gift_cards": _s(InvoiceLine.objects.filter(invoice__cash_session=session, kind="giftcard").aggregate(s=Sum("line_total"))["s"]),   # inside sales_total
         "returns_count": returns["n"] or 0, "returns_total": _s(returns["total"]),
+        "cash_rounding": _s(rounded),
         "transactions": sum(m["count"] for m in methods.values()),
         "payments": [{"method": m["method"], "name_ar": m["name_ar"], "name_en": m["name_en"],
                       "in": _s(m["in"]), "out": _s(m["out"]), "net": _s(m["in"] - m["out"]), "count": m["count"]}

@@ -27,8 +27,8 @@ export default function TillSettings() {
   const at = several ? branches.find((b) => b.id === picked) ?? (all ? undefined : branches[0]) : undefined
   const { has } = useFeatures(at?.id ?? (several ? undefined : branch?.id))
   const shop = membership?.tenant_business_type === 'retail'
-  const rows: TillSwitch[] = shop ? ['till_quick_cash', 'till_together', 'till_card', 'till_card_void', 'till_card_close', 'till_card_pin']
-    : ['till_keep_cart', 'till_quick_cash', 'till_auto_print', 'till_card', 'till_card_close', 'till_card_pin']
+  const rows: TillSwitch[] = shop ? ['till_quick_cash', 'till_one_press', 'till_together', 'till_card', 'till_card_void', 'till_card_close', 'till_card_pin']
+    : ['till_keep_cart', 'till_quick_cash', 'till_one_press', 'till_auto_print', 'till_card', 'till_card_close', 'till_card_pin']
   const now = q.data && inForce(q.data.company, at)
   const set = (k: TillSwitch, on: boolean) => s.save(at ? { path: `/till-settings/${at.id}`, method: 'PATCH', body: { [k]: branchValue(q.data!.company, k, on) } } : { path: '/salon-settings', method: 'PATCH', body: { [k]: on } })
   const go = (id: number | null) => { s.reset(); setPicked(id) }

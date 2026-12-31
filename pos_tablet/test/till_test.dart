@@ -131,6 +131,29 @@ void main() {
     expect([t.lines, t.unfinished], [isEmpty, isNull]);
   });
 
+  test('one press: all of it one way, and only a number typed for KNET is KNET\'s', () async {
+    final (a, t, sv) = await start();
+    await scan(t, '111');
+    await settle_();
+    expect(t.onePress, isFalse); // off until the owner turns it on
+    a.salonSettings = {'knet_reference': true, 'till_one_press': true};
+    t.payBy('transfer');
+    t.pays.single.reference = 'T-9';
+    t.tendered = '1.000';
+    expect([t.onePress, t.blockerFor('cash'), t.blockerFor('knet')], [true, null, 'payment_reference_required']);
+    expect([t.pays.single.method, t.pays.single.reference, t.tendered], ['transfer', 'T-9', '1.000']); // asking changes nothing
+    t.payWhole('knet');
+    expect([t.pays.single.reference, t.tendered, t.canPay], ['', '', false]);
+    t.pays.single.reference = '123456';
+    t.payWhole('knet');
+    await t.checkout();
+    expect(jsonDecode(sv.to('/pos/checkout').single.body)['payments'], [{'method': 'knet', 'amount': '0.500', 'reference': '123456'}]);
+    await scan(t, '111');
+    await settle_();
+    t.split();
+    expect(t.onePress, isFalse);
+  });
+
   test('no answer: the till waits, and the same request makes one invoice, even after the app was closed', () async {
     final (a, t, sv) = await start();
     await scan(t, '111');

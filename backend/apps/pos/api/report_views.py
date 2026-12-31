@@ -78,8 +78,10 @@ class SalonSettingsSerializer(serializers.Serializer):
     show_payments_on_receipt = serializers.BooleanField(required=False)
     staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
     knet_reference = serializers.BooleanField(required=False)
+    cash_rounding = serializers.BooleanField(required=False)
     till_keep_cart = serializers.BooleanField(required=False)
     till_quick_cash = serializers.BooleanField(required=False)
+    till_one_press = serializers.BooleanField(required=False)
     till_auto_print = serializers.BooleanField(required=False)
     till_together = serializers.BooleanField(required=False)
     till_card = serializers.BooleanField(required=False)
@@ -120,8 +122,8 @@ class SalonSettingsView(TenantAPIView):
         s = SalonSettingsSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         obj = SalonSettings.objects.get_or_create(tenant_id=request.tenant_id)[0]
-        if any(k in till.SWITCHES and getattr(obj, k) != v for k, v in s.validated_data.items()):
-            whole_company(request)          # these hold in every branch that did not decide for itself
+        if any((k in till.SWITCHES or k == "cash_rounding") and getattr(obj, k) != v for k, v in s.validated_data.items()):
+            whole_company(request)          # these hold in every branch (a till switch: in each that did not decide for itself)
         for k, v in s.validated_data.items():
             setattr(obj, k, v)
         obj.save()

@@ -13774,6 +13774,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         branch_id:
           type: integer
       required:
@@ -17948,6 +17953,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        barcode:
+          type: string
+          default: ''
+          maxLength: 64
       required:
       - name_ar
     NewProductInKindEnum:
@@ -18473,6 +18482,9 @@ components:
           type: boolean
           nullable: true
         till_quick_cash:
+          type: boolean
+          nullable: true
+        till_one_press:
           type: boolean
           nullable: true
         till_auto_print:
@@ -19728,9 +19740,13 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean
@@ -20119,6 +20135,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
         received_at:
@@ -20147,6 +20167,7 @@ components:
       - name_en
       - received_at
       - reference
+      - rounding
     PayoutIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -21132,6 +21153,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/NewProductIn'
           nullable: true
+        unit_id:
+          type: integer
+          nullable: true
         qty:
           type: string
           format: decimal
@@ -21900,6 +21924,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
       required:
       - amount
       - method
@@ -21950,9 +21979,13 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean

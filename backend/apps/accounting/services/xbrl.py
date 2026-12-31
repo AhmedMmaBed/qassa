@@ -37,6 +37,7 @@ ROLE_DEFAULTS = {
     "COMMISSION_EXPENSE": "ifrs-full:EmployeeBenefitsExpense", "SALARIES": "ifrs-full:EmployeeBenefitsExpense",
     "RENT": "ifrs-full:GeneralAndAdministrativeExpense", "UTILITIES": "ifrs-full:GeneralAndAdministrativeExpense",
     "PAYMENT_FEES": "ifrs-full:GeneralAndAdministrativeExpense", "CASH_OVER_SHORT": "ifrs-full:GeneralAndAdministrativeExpense",
+    "CASH_ROUNDING": "ifrs-full:GeneralAndAdministrativeExpense",
     "BAD_DEBTS": "ifrs-full:GeneralAndAdministrativeExpense",
     "OTHER_EXPENSES": "ifrs-full:GeneralAndAdministrativeExpense",
     "DEPRECIATION_EXPENSE": "ifrs-full:DepreciationPropertyPlantAndEquipment",
