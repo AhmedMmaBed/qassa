@@ -108,7 +108,7 @@ def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", b
             rows = layers.undo(sales, qty)
             over = qty - sum(r.qty for r in rows)                # parts of a bundle are rounded: more may come back than left, and it is worth nothing
             if over:
-                rows.append(layers.New(over, ZERO if rows else money(over * unit_cost)))
+                rows.append(layers.New(over, ZERO if sales.exists() else money(over * unit_cost)))
             value = sum(r.value for r in rows)
             return receive(branch_id=invoice.branch_id, product_id=product_id, qty=qty, unit_cost=layers.unit(value, qty), kind=Kind.RETURN, source=source,
                            user=user, reason=reason, batches=batches, serials=serials, value=value, rows=rows)

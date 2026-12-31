@@ -21,7 +21,8 @@ layers, and their figures do not change by a fils.
 ## 3. Data (additive)
 **`LegalEntity.stock_method`**: `average` (database default) or `fifo`. A database trigger refuses a change once the entity has a movement.
 
-**`StockLevel.layered`**: copied from the entity by the database when the level is made, and when the entity chooses. A sale reads it from the row it has already locked.
+**`StockLevel.layered`**: copied from the entity by the database when the level is made, when the entity
+chooses, and when the branch goes to another entity (refused once it has movements and the methods differ). A sale reads it from the row it has already locked.
 
 **`StockLayer`**: one row for some pieces in one place.
 
@@ -162,6 +163,7 @@ From the accounting review:
   still there. `written_down` on the layer gives the limit. There is no document for this today, for average cost either.
 - **Freight and supplier returns depend on their order.** 10 pieces, freight 5.000, 4 sent back: freight first leaves 3.000 on the 6 pieces, return first
   leaves 5.000. Proposed for both methods: the share of the returned pieces is a cost in both orders. Question 8 below.
+- **The choice** needs owner-level permission over the whole company, an audit record, and a security review of its screen.
 - **Opening stock** bought at several costs needs several rows for one product, oldest first. Today the import refuses a second row unless the product has
   batches or serial numbers (`stock_already_moved`). It has to accept them for a FIFO company, and its screen has to say that the rows go oldest first.
 

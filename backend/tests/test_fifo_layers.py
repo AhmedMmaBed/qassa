@@ -15,7 +15,7 @@ from apps.inventory.models import GoodsReceipt, LayerUse, StockLayer, StockLevel
 from apps.inventory.services import purchasing, stock, transfers
 from apps.pos.models import Invoice
 from apps.tenancy.context import tenant_context
-from apps.tenancy.models import LegalEntity
+from apps.tenancy.models import Branch, LegalEntity
 
 from .test_phase3_operations import balance
 from .test_phase3_operations import salon as base_salon  # noqa: F401
@@ -160,6 +160,32 @@ def test_the_method_is_locked_by_the_first_movement(shop):  # noqa: F811
         with pytest.raises(IntegrityError), transaction.atomic():
             choose(s)
         assert not StockLevel.objects.get(product_id=s["p"]).layered
+
+
+@inside
+def test_more_back_than_was_sold_is_worth_nothing(fifo):
+    s = fifo
+    get(s, (s["p"], 4, "1"))
+    inv = sell(s, (s["p"], 4))
+    back = [stock.take_back(invoice=inv, product_id=s["p"], qty=q, unit_cost=1, source=("", ""), user=None).value for q in (D(3), D(2), D(1))]
+    assert back == [3, 1, 0] and here(s) == (6, D("4.000"))
+
+
+@inside
+def test_a_branch_takes_the_method_of_its_new_company(fifo):
+    s = fifo
+    other = LegalEntity.objects.create(name_ar="شركة أخرى")
+    level = StockLevel.objects.create(branch=s["b"]["SAL"], product_id=s["p"])
+    move = lambda name, entity: Branch.objects.filter(id=s["b"][name].id).update(legal_entity=entity)      # noqa: E731
+    move("SAL", other)
+    level.refresh_from_db()
+    assert not level.layered
+    move("SAL", s["entity"])
+    for cost in (1, 3):
+        stock.receive(branch_id=s["b"]["SAL"].id, product_id=s["p"], qty=1, unit_cost=cost)
+    assert stock.issue(branch_id=s["b"]["SAL"].id, product_id=s["p"], qty=1).value == D("-1.000")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        move("SAL", other)
 
 
 @inside

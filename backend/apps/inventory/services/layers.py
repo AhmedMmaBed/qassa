@@ -115,12 +115,14 @@ def not_ready(entity) -> None:
 
 
 def wrong(entity) -> dict:
-    """For check_books: levels whose layers do not add up to them, and movements whose uses do not add up to what was posted."""
+    """For check_books: levels whose layers do not add up to them, and movements whose layers (in) or uses (out) do not add up to what was posted."""
     from apps.inventory.models import StockLevel
     levels = StockLevel.objects.filter(branch__legal_entity=entity, layered=True)
     sums = {r["level_id"]: (r["q"], r["v"]) for r in StockLayer.objects.filter(level__in=levels, qty__gt=0).values("level_id").annotate(q=Sum("qty"), v=Sum("value"))}
     out = levels.filter(branch__legal_entity=entity).values_list("id", "qty", "value")
     moves = (StockMove.objects.filter(branch__legal_entity=entity, qty__lt=0).annotate(q=Sum("layer_uses__qty", filter=Q(layer_uses__exchange__isnull=True)),
-                                                                                    v=Sum("layer_uses__value", filter=Q(layer_uses__exchange__isnull=True))))
+                                                                                   v=Sum("layer_uses__value", filter=Q(layer_uses__exchange__isnull=True))))
+    came = StockMove.objects.filter(branch__legal_entity=entity, qty__gt=0).annotate(q=Sum("layers__came_qty"), v=Sum("layers__came_value"))
     return {"stock_layers": [pk for pk, q, v in out if sums.get(pk, (ZERO, ZERO)) != (q, v)][:20],
-            "stock_layer_uses": [m.id for m in moves.iterator() if (m.q, m.v) != (-m.qty, -m.value)][:20]}
+            "stock_layer_uses": [m.id for m in moves.iterator() if (m.q, m.v) != (-m.qty, -m.value)][:20],
+            "stock_layers_in": [m.id for m in came.iterator() if (m.q, m.v) != (m.qty, m.value)][:20]}
