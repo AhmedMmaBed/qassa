@@ -4,6 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — requests from the site reach several WhatsApp numbers
+- Platform settings take up to 10 more WhatsApp numbers. Each request from the site's form is sent to the sales number and to each of them. They are not shown on the site.
 ### Added — public site and blog: the till's new settings and units
 - The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
 - Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
