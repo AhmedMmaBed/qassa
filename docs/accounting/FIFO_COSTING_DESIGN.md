@@ -210,6 +210,8 @@ took in one statement (`layers.Held`). Every line still checks that the layers a
 7. A customer's return at the old cost where the place holds written-down goods: explained at closing, not written down by itself.
 8. Freight for a whole shipment, part of which goes back to the supplier: is the returned pieces' share a cost whichever document came first?
 9. Giving a write-down back when prices recover: who decides, and on what evidence? Is today the right date when the loss was booked in an earlier year?
+   Today one person may write down and write back; both are in the audit log. On FIFO the new value then also limits dearer layers that were never written
+   down: later freight on them is a loss. Is that right?
 10. An exchange that corrects a sale of a year whose statements are not issued yet: when is the amount large enough to adjust that year (IAS 10)?
 11. Should the year-end closing ask somebody to confirm that written-down goods were looked at again, or is the list enough?
 12. Pieces a customer brings back after a write-down: may their share of the loss be given back too? FIFO allows it, average cost does not.
