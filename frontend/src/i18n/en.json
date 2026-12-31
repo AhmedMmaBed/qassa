@@ -768,6 +768,8 @@
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
     "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "stock_method_locked": "Goods have already moved in this company, so the costing method can no longer change",
+    "policy_accountant_required": "Enter the name of the accountant who agreed",
     "policy_unknown": "This policy or choice does not exist",
     "policy_date_past": "A choice cannot start on a past day",
     "policy_date_closed": "That day is in a closed month",
@@ -4932,6 +4934,15 @@
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   },
   "pol": {
+    "method": {
+      "help": "Chosen once, before the first goods arrive, and never changed after that.",
+      "locked": "Goods have already moved, so the method can no longer change.",
+      "to": "New method",
+      "once": "After the first stock movement this cannot be undone.",
+      "before": "If the company's earlier books, outside this system, used another method, this is a change of accounting policy (IAS 8). Ask your accountant before saving.",
+      "accountant": "Name of the accountant who agreed",
+      "agreed": "I confirm that the company's accountant agreed to this method"
+    },
     "title": "Accounting policies",
     "sub": "What the company chose, what the system does, and the accountant's approval",
     "open": "Open the sheet",

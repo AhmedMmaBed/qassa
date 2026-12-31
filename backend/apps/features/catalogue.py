@@ -43,6 +43,7 @@ FEATURES = [
     ("landed_cost", "تكاليف الاستيراد", "Landed cost", "stock", ["purchase_orders"], ""),
     ("customer_groups", "مجموعات العملاء", "Customer groups", "marketing", [], ""),
     ("accounting_policies", "اعتماد السياسات المحاسبية", "Accounting policies", "finance", ["accounting"], ""),
+    ("fifo_costing", "تكلفة البضاعة: الأقدم أولًا", "First in, first out costing", "finance", ["accounting_policies", "product_catalogue"], "n"),
     ("bad_debts", "إعدام الديون", "Bad debts", "finance", ["accounting"], ""),
     ("credit_limits", "حدود الائتمان", "Customer credit limits", "finance", ["customer_groups"], ""),
     ("promotions", "العروض المتقدمة", "Advanced promotions", "marketing", ["product_catalogue"], ""),

@@ -23,6 +23,15 @@ CHOICES = {
         {"other_income": ("إيرادات أخرى", "Other income"), "service_revenue": ("إيراد الخدمات", "Service revenue")}),
 }
 
+# how goods are costed is not a choice with a first day: it is settled before the first goods arrive (services/policies.set_stock_method)
+STOCK_METHOD = ("طريقة تكلفة البضاعة", "How goods are costed")
+STOCK_METHODS = {
+    "average": ("المتوسط المرجح", "Weighted average"),
+    "fifo": ("الأقدم يخرج أولًا (FIFO)", "First in, first out (FIFO)"),
+}
+FIFO_FACT = ("تكلفة البضاعة بطريقة الأقدم يخرج أولًا (FIFO)، حسب تاريخ الاستلام، لكل مكان تخزين على حدة.",
+             "Goods are costed first in, first out, by the date they were received, for each storage place on its own.")
+
 FACTS = {
     "average_cost": ("تكلفة البضاعة بالمتوسط المرجح، لكل مكان تخزين على حدة.", "Goods are costed at the weighted average, for each storage place on its own."),
     "stock_writedown": ("البضاعة المنتهية أو البطيئة لا تنخفض قيمتها تلقائيًا. التخفيض مستند يسجله المحاسب.",

@@ -1,6 +1,6 @@
 # FIFO costing: design
 
-Status: **accepted by the finance review; steps 1 to 3 of section 12 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
+Status: **accepted by the finance review; all steps of section 12 are built.** Nobody can choose FIFO yet: the feature `fifo_costing` is inactive for every company, also one it is granted to. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
 Points marked **(A)** need a licensed accountant.
 
 ## 1. Scope of the first version
@@ -182,7 +182,8 @@ From the accounting review:
 3. **Built.** Transfers and transit; supplier returns; late costs; write-downs. `check_books` also lists receipt lines that break rule 5.
 4. a. **Built.** The time of a sale, what the reports and the product card say, and several rows of opening stock for one product.
    b. **Built.** The write-down lists of section 6 and the recovery of a write-down.
-   c. The choice, in the policies sheet, behind a feature that starts switched off.
+   c. **Built.** The choice, in the policies sheet (`policies.set_stock_method`), behind the feature `fifo_costing`, which is inactive for everybody. A later migration opens it
+      (`is_active`), after a licensed accountant has agreed to the worked examples; then the platform grants it company by company.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at
 once, a repeated request, random runs that check every rule of section 4, also with falling prices, and the time of a 30-line sale before and after (limit: 20% slower). For step 3, also: a customer's return and

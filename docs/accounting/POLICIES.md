@@ -18,6 +18,12 @@ A line is a **choice** only if choosing it changes something. Everything else is
 - The form shows a check, "cost of sales as the company chose", that fails and names the accounts when a mapping made by hand disagrees with the choice.
 - Turning the feature off hides the screen, the approval line and the notices. Choices already made stay in force, and the income statement and the ministry form go on naming them.
 
+## How goods are costed
+Shown as a card of its own only where the feature `fifo_costing` is on; today it is inactive for everybody (`FIFO_COSTING_DESIGN.md`).
+- Average or FIFO, for one legal entity. No first day: it is chosen before the first stock movement and then locked. The database refuses a later change, also when goods arrive at the same moment.
+- Needs `org.manage` over all branches. Platform staff cannot choose. The name of the accountant who agreed is typed and kept in the audit log (`accounting.stock_method_chosen`).
+- The sheet's line `average_cost` follows the method, so an earlier approval becomes "changed since". Statements of a FIFO company name the method (IAS 2.36).
+
 ## Approval
 - Needs `accounting.policies.approve` (owner, finance manager, accountant). Choosing needs `accounting.setup`. Members limited to branches, platform staff and platform accountants can do neither.
 - An approval keeps the whole sheet word for word with its SHA-256. The approver sends the digest of the sheet on the screen; if it changed meanwhile, the approval is refused.
