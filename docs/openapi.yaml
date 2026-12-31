@@ -8136,8 +8136,9 @@ paths:
   /api/v1/pos/offline/sync:
     post:
       operationId: v1_pos_offline_sync_create
-      description: Receive offline receipts in order. Each one is answered separately;
-        resending is safe.
+      description: |-
+        Receive offline receipts in order. Each one is answered separately; resending is safe.
+        One without an answer was not taken this time (services/sync_turns.py): the device keeps it and sends it again.
       tags:
       - v1
       requestBody:
@@ -19082,6 +19083,12 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         headline_ar:
           type: string
           maxLength: 200
@@ -20207,6 +20214,12 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         headline_ar:
           type: string
           maxLength: 200

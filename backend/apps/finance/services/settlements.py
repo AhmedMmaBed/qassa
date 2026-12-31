@@ -7,14 +7,13 @@ from django.db.models.functions import Cast
 
 from apps.accounting.models import JournalEntry
 from apps.accounting.services import banks
-from apps.accounting.services.finance import balance_of
+from apps.accounting.services.finance import balance_of, cancelled
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.finance.models import MethodSettlement
-from apps.finance.services.tax import reversed_ids
 from apps.pos.models import Payment, PaymentMethod
 from apps.tenancy.models import LegalEntity
 
@@ -23,7 +22,7 @@ SOURCE = "finance.method_settlement"
 
 
 def in_force(entity):
-    return MethodSettlement.objects.filter(legal_entity=entity).exclude(id__in=reversed_ids(SOURCE))
+    return MethodSettlement.objects.filter(legal_entity=entity).exclude(id__in=cancelled(SOURCE))
 
 
 def owed(entity) -> dict[int, dict]:

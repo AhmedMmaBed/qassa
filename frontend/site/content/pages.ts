@@ -47,12 +47,14 @@ export const COMPANY: Record<string, SitePage> = {
         { t: b('الصندوق', 'Cash drawer'), d: b('ورديات وعدّ بالفئات واعتماد للفروق.', 'Shifts, counting by denomination and approved differences.') },
         { t: b('الخزنة والإيداع', 'Safe and deposits'), d: b('نقل النقد بين الدرج والخزنة والمصروف النثري والبنك، بموافقة المدير.', 'Cash moved between the drawer, safe, petty cash and bank, with a manager’s approval.') },
         { t: b('موافقة المدير', 'Manager approval'), d: b('رمز المدير على جهاز الكاشير، لفاتورة واحدة بإجماليها.', 'The manager’s PIN on the till, for one invoice at its total.'), needs: 'retail' },
+        { t: b('كرت المسؤول', 'Manager’s card'), d: b('يمسحه المدير عند الكاشير ليوافق على مرتجع أو قفل وردية.', 'Scanned at the till to allow a return or the close of a shift.') },
+        { t: b('أزرار الكاش السريعة', 'Quick cash buttons'), d: b('المبلغ بالضبط أو 5 و10 و20، والباقي محسوب.', 'The exact amount or 5, 10 and 20, with the change worked out.') },
         { t: b('البيع دون إنترنت', 'Offline selling'), d: b('نقد وكي نت على الأجهزة المفعّلة.', 'Cash and KNET on enabled devices.') },
         { t: b('الدفع الإلكتروني', 'Online payment'), d: b('رابط دفع للعميل. ينتظر تفعيل بوابة الدفع.', 'A payment link for customers, waiting for the payment gateway to go live.'), needs: 'onlinePay' }] },
       { k: 'grid', tone: 'soft', h: b('الحجوزات والموظفون', 'Bookings and staff'), items: [
         { t: b('الحجز الإلكتروني', 'Online booking'), d: b('رابط باسم نشاطك وأوقات متاحة فعلًا.', 'A link in your name showing times that are really free.') },
         { t: b('الطابور', 'Queue'), d: b('المحجوز ومن وصل دون موعد في شاشة واحدة.', 'Bookings and walk-ins on one screen.') },
-        { t: b('العمولات والبقشيش', 'Commissions and tips'), d: b('محسوبة من الفاتورة، مع سجل للصرف.', 'Worked out from invoices, with a payout record.') },
+        { t: b('العمولات والبقشيش', 'Commissions and tips'), d: b('محسوبة من الفاتورة، وتُصرف نقدًا أو بتحويل أو مع الراتب.', 'Worked out from invoices, and paid in cash, by transfer or with the salary.') },
         { t: b('الدوام والإجازات', 'Shifts and days off'), d: b('تحدد من يظهر في الحجز ومتى.', 'They decide who can be booked, and when.') }] },
       { k: 'grid', h: b('المخزون والمشتريات', 'Stock and purchasing'), items: [
         { t: b('مخزون لكل فرع', 'Stock per branch'), d: b('بمتوسط التكلفة وسجل حركة كامل.', 'At average cost, with a full movement log.') },
@@ -60,6 +62,7 @@ export const COMPANY: Record<string, SitePage> = {
         { t: b('حسابات الموردين', 'Supplier accounts'), d: b('كشف حساب ومصادقة على الرصيد وبراءة ذمة للطباعة.', 'A statement, a balance confirmation and a clearance to print.'), needs: 'retail' },
         { t: b('سجل المنتج', 'Product history'), d: b('كل حركة بمستندها والرصيد بعدها.', 'Every movement with its document and the balance after it.'), needs: 'retail' },
         { t: b('الباركود والمقاسات', 'Barcodes and sizes'), d: b('باركود لكل وحدة ومقاس ولون.', 'A barcode for each unit, size and colour.'), needs: 'retail' },
+        { t: b('الحبة والكرتون', 'Piece and carton'), d: b('سعر العبوة يتبع سعر الحبة ما لم تكتب غيره.', 'The pack price follows the piece price unless you type another.'), needs: 'retail' },
         { t: b('المستودعات والتحويلات', 'Warehouses and transfers'), d: b('مواقع متعددة وتحويل بينها.', 'Several locations and movement between them.'), needs: 'retail' },
         { t: b('الجرد', 'Stocktaking'), d: b('جلسات عدّ ومراجعة فروق.', 'Counting sessions and reviewed differences.'), needs: 'retail' },
         { t: b('أوامر الشراء', 'Purchase orders'), d: b('طلب واستلام جزئي وتكلفة وصول.', 'Ordering, part deliveries and landed cost.'), needs: 'retail' }] },
