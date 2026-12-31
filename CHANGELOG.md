@@ -9,6 +9,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
 - With several banks, each payment names its bank: transfers (also between banks), expenses, assets, suppliers, settlements, commissions, tips and sales tax. One bank is marked to receive customers' transfers.
 ### Fixed
+- A branch that has sales, stock or entries can no longer be moved to another legal entity: its records stayed in the first one's books and neither agreed any more. The database refuses it too. The screens never offered it.
+- Giving a branch a code that another branch has says so, instead of an unexpected error.
 - An account whose number was changed can no longer be created a second time by the starter chart.
 ### Added — correcting commissions
 - A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.

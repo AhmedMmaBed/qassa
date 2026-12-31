@@ -60,6 +60,7 @@ const serverErrors = <String, List<String>>{
   "bill_exists": ["سُجّلت فاتورة لهذا الاستلام من قبل", "This receipt already has a bill"],
   "bill_ref_required": ["اكتب رقم فاتورة المورد", "Type the supplier's invoice number"],
   "branch_code_exists": ["رمز الفرع مستخدم", "Branch code already used"],
+  "branch_company_fixed": ["الفرع اشتغل بالفعل وله حركات في دفاتر شركته، فلا يمكن نقله إلى شركة أخرى", "This branch already has records in its company's books, so it cannot move to another company"],
   "branch_forbidden": ["ليس لديك صلاحية على هذا الفرع", "No access to this branch"],
   "branch_not_yours": ["لا يمكنك منح فرع لا تملكه أنت.", "You can’t give access to a branch you don’t have."],
   "branch_required": ["اختر أحد فروعك", "Choose one of your branches"],
