@@ -6,9 +6,6 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ## [Unreleased]
 ### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
 - Each receipt can be kept as a layer with its own cost, for purchases, sales, customer returns, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
-### Added — public site and blog: the till's new settings and units
-- The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
-- Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
 ### Added — one page for buying, stock and product settings (shops)
 - In the purchases module. Categories, brands, units, scale barcodes, warehouses and shelves moved there from the products and stock pages; customer groups stay beside the price lists.
 - New choices, each starting at what the system did before: payment method shown first, supplier's invoice number required, the place new goods go to in each branch, days of the expiry alert, how a count starts, and the unit and reorder level of a new product.
