@@ -78,8 +78,10 @@ class SalonSettingsSerializer(serializers.Serializer):
     show_payments_on_receipt = serializers.BooleanField(required=False)
     staff_assignment = serializers.ChoiceField(choices=["line", "invoice"], required=False)
     knet_reference = serializers.BooleanField(required=False)
+    cash_rounding = serializers.BooleanField(required=False)
     till_keep_cart = serializers.BooleanField(required=False)
     till_quick_cash = serializers.BooleanField(required=False)
+    till_one_press = serializers.BooleanField(required=False)
     till_auto_print = serializers.BooleanField(required=False)
     till_together = serializers.BooleanField(required=False)
     till_card = serializers.BooleanField(required=False)
@@ -103,18 +105,25 @@ class SalonSettingsView(TenantAPIView):
     """Receipt texts. Read by every till; changed by the owner / operations."""
     required_permissions = {"GET": "pos.sell", "PATCH": "org.manage"}
 
-    @extend_schema(responses=SalonSettingsSerializer)
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int, description="The till switches as they are in this branch")], responses=SalonSettingsSerializer)
     def get(self, request):
         from apps.tenancy.models import SalonSettings
-        return Response(SalonSettingsSerializer(SalonSettings.objects.get_or_create(tenant_id=request.tenant_id)[0], context=_shop(request)).data)
+        from apps.tenancy.services import till
+        obj = SalonSettings.objects.get_or_create(tenant_id=request.tenant_id)[0]
+        here = till.switches(branch_for(request, request.query_params["branch_id"]).id) if "branch_id" in request.query_params else {}
+        return Response({**SalonSettingsSerializer(obj, context=_shop(request)).data, **here})
 
     @extend_schema(request=SalonSettingsSerializer, responses=SalonSettingsSerializer)
     def patch(self, request):
         from apps.audit.services.log import record as audit
+        from apps.tenancy.api.till import whole_company
         from apps.tenancy.models import SalonSettings
+        from apps.tenancy.services import till
         s = SalonSettingsSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         obj = SalonSettings.objects.get_or_create(tenant_id=request.tenant_id)[0]
+        if any((k in till.SWITCHES or k == "cash_rounding") and getattr(obj, k) != v for k, v in s.validated_data.items()):
+            whole_company(request)          # these hold in every branch (a till switch: in each that did not decide for itself)
         for k, v in s.validated_data.items():
             setattr(obj, k, v)
         obj.save()

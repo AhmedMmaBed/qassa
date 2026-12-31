@@ -61,5 +61,6 @@ SALON_COA = [
     ("5307", "صيانة", "Maintenance", "expense", "5", True, False, "MAINTENANCE"),
     ("5308", "اتصالات واشتراكات", "Telecom & subscriptions", "expense", "5", True, False, "SUBSCRIPTIONS"),
     ("5309", "أتعاب مهنية (محاسبة وتدقيق)", "Professional fees", "expense", "5", True, False, "PROFESSIONAL_FEES"),
+    ("5317", "فروق تقريب النقد", "Cash rounding", "expense", "5", True, False, "CASH_ROUNDING"),
     ("5399", "مصروفات أخرى", "Other expenses", "expense", "5", True, False, "OTHER_EXPENSES"),
 ]

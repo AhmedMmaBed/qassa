@@ -10,6 +10,10 @@ import type { RProduct } from '../pages/Products'
 export type Page<T> = { count: number; page: number; page_size: number; results: T[] }
 export type Warehouse = { id: number; branch: number; branch_name: string; branch_name_en: string; name: string; kind: string; is_active: boolean }
 export type Tracked = { track_batch?: boolean; track_serial?: boolean; track_expiry?: boolean }
+/** What a scan said besides the product: the packing on the code (a carton), the weight on a scale label, a piece's own number. */
+export type Scan = { unit?: RProduct['units'][number]; qty?: string; serial?: string }
+/** How many base units one scan or one click stands for. */
+export const scanned = (s?: Scan) => s?.unit?.factor ?? s?.qty ?? '1'
 export type BatchRow = { batch_id?: number; number: string; expires_on: string; qty: string }
 export type Batch = { id: number; product_id: number; sku: string; name_ar: string; name_en: string; number: string; supplier_ref: string; supplier: string; made_on: string | null; expires_on: string | null
   days_left: number | null; status: 'active' | 'blocked' | 'recalled'; status_reason: string; qty: string }
@@ -36,8 +40,8 @@ export function Pager({ page, onPage }: { page: Page<unknown> | undefined; onPag
     <span className="small muted"><bdi>{page.page} / {last}</bdi></span><button type="button" className="btn sm" disabled={page.page >= last} onClick={() => onPage(page.page + 1)}>{t('ret.next')}</button></div>
 }
 
-/** Type a name or scan a code; Enter takes the exact match. */
-export function ProductPick({ branch, onPick, label }: { branch: number; onPick: (p: RProduct, serial?: string) => void; label?: string }) {
+/** Type a name or scan a code; Enter takes the exact match. onUnknown: what to do when nothing has this code or name, instead of saying so. */
+export function ProductPick({ branch, onPick, onUnknown, label }: { branch: number; onPick: (p: RProduct, scan?: Scan) => void; onUnknown?: (term: string) => void; label?: string }) {
   const { t, i18n } = useTranslation()
   const [q, setQ] = useState('')
   const [err, setErr] = useState<unknown>(null)
@@ -45,14 +49,20 @@ export function ProductPick({ branch, onPick, label }: { branch: number; onPick:
   const term = q.trim()
   const found = useQuery({ queryKey: ['stock-pick', branch, term], enabled: term.length > 1, queryFn: () => api<{ results: RProduct[] }>(`/retail/products?page_size=8&branch_id=${branch}&q=${encodeURIComponent(term)}`) })
   const rows = (found.data?.results ?? []).filter((p) => p.stocked && p.type !== 'variable')
-  const take = (p: RProduct, serial?: string) => { onPick(p, serial); setQ(''); setErr(null); box.current?.focus() }
+  const take = (p: RProduct, scan?: Scan) => { onPick(p, scan); setQ(''); setErr(null); box.current?.focus() }
   const enter = async () => {
     if (!term) return
-    try { const r = await api<{ product: RProduct; serial: string | null }>(`/retail/scan?branch_id=${branch}&code=${encodeURIComponent(term)}`); take(r.product, r.serial ?? undefined) }
+    try {
+      const r = await api<{ product: RProduct; serial: string | null; unit_id: number | null; qty: string | null }>(`/retail/scan?branch_id=${branch}&code=${encodeURIComponent(term)}`)
+      const unit = r.product.units.find((u) => u.id === r.unit_id)
+      if (r.unit_id && !unit) { setErr(new ApiError(422, 'unit_unknown')); return }      // a packing that was switched off must not pass for one piece
+      take(r.product, { unit, qty: r.qty ?? undefined, serial: r.serial ?? undefined })
+    }
     catch (e) {
       if (!(e instanceof ApiError && ['barcode_unknown', 'feature_disabled'].includes(e.code))) { setErr(e); return }
-      const s = await api<{ results: RProduct[] }>(`/retail/products?page_size=2&branch_id=${branch}&q=${encodeURIComponent(term)}`).catch(() => null)
-      if (s?.results.length === 1) take(s.results[0]); else if (!s?.results.length) setErr(e)
+      const s = await api<{ results: RProduct[] }>(`/retail/products?page_size=2&branch_id=${branch}&q=${encodeURIComponent(term)}`).catch((x) => { setErr(x); return null })
+      if (!s) return
+      if (s.results.length === 1) take(s.results[0]); else if (!s.results.length) { if (onUnknown) { onUnknown(term); setQ('') } else setErr(e) }
     }
   }
   return <div><div className="scanbox"><Icon name="search" /><input ref={box} className="input" type="search" autoComplete="off" placeholder={label ?? t('stk.pick')} aria-label={label ?? t('stk.pick')} value={q}

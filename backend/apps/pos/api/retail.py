@@ -138,7 +138,7 @@ class HeldSaleView(TenantAPIView):
         to = {"resume": HeldSale.Status.RESUMED, "cancel": HeldSale.Status.CANCELLED}.get(action)
         if to is None:
             raise DomainError(code="bad_action")
-        with cards.approved(request, branch, "void", needed=action == "cancel" and cards.on("till_card_void"), obj=h, data={"total": str(h.total)}):
+        with cards.approved(request, branch, "void", needed=action == "cancel" and cards.on(branch, "till_card_void"), obj=h, data={"total": str(h.total)}):
             if not HeldSale.objects.filter(id=h.id, status=HeldSale.Status.HELD).update(status=to, ended_by=request.user, ended_at=timezone.now()):
                 raise ConflictError(code="held_taken")
         if action == "cancel":
@@ -292,13 +292,13 @@ class ApprovalsView(TenantAPIView):
     @extend_schema(request=ApproveIn, responses=dict)
     def post(self, request):
         from apps.tenancy.api import pin
-        by_card = bool(request.headers.get("X-Manager-Card")) and cards.on()
-        d = None if by_card else self._device(request)               # a card is enough by itself: no registered till needed
         s = ApproveIn(data=request.data)
         s.is_valid(raise_exception=True)
         cart, kind = s.validated_data["cart"], s.validated_data["kind"]
+        branch = branch_for(request, cart["branch_id"]) if request.headers.get("X-Manager-Card") else None
+        by_card = branch is not None and cards.on(branch)
+        d = None if by_card else self._device(request)               # a card is enough by itself: no registered till needed
         if by_card:
-            branch = branch_for(request, cart["branch_id"])
             m = cards.check(request, branch, "discount")
         else:
             if "membership_id" not in s.validated_data or "pin" not in s.validated_data:
@@ -353,6 +353,6 @@ class CartVoidsView(TenantAPIView):
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
         said = {"items": v["items"], "total": str(v["total"])}
-        with cards.approved(request, branch, "void", needed=cards.on("till_card_void"), obj=branch, data=said):
+        with cards.approved(request, branch, "void", needed=cards.on(branch, "till_card_void"), obj=branch, data=said):
             audit(f"pos.{v['kind']}_voided", tenant_id=request.tenant_id, actor=request.user, obj=branch, data=said)
         return Response(status=status.HTTP_204_NO_CONTENT)

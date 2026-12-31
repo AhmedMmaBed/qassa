@@ -96,7 +96,7 @@ server {
   location @files { add_header Cache-Control "no-cache"; try_files $uri =404; }
 }
 
-# Online shops, on a domain of their own (D-022). Nothing of the back-office is here: no /dashboard, no /api, no app files. A page is kept a minute,
+# Online shops, on a domain of their own (D-025). Nothing of the back-office is here: no /dashboard, no /api, no app files. A page is kept a minute,
 # so a crowd in one shop costs little; prices and stock are read again when an order is made. The name is looked up while running: shops that are
 # down, or not deployed yet, never keep this server from starting.
 limit_conn_zone $server_name zone=shop_visits:1m;

@@ -756,7 +756,10 @@
     "shop_incomplete": "Fill in the required shop details first.",
     "shop_no_address": "The platform's address for shops is not ready yet.",
     "shop_regulated": "The online shop is not available for this activity yet.",
-    "shop_photos_limit": "A product can have up to {{max}} pictures."
+    "shop_photos_limit": "A product can have up to {{max}} pictures.",
+    "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
+    "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
+    "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1772,6 +1775,9 @@
     "identity": "Contact",
     "supportEmail": "Support email",
     "salesWa": "Sales WhatsApp",
+    "leadNumbers": "WhatsApp numbers that receive site requests",
+    "leadNumberAdd": "Add a number",
+    "leadNumbersHelp": "Each request from the site's form is sent to the sales number and to these numbers (up to 10). With more numbers, fewer requests are sent per hour; the rest are on the contact requests page. They are not shown on the site. Write the country code for numbers outside Kuwait.",
     "trialDays": "Trial (days)",
     "trialHelp": "Shown on the site and applied to new companies",
     "cashLimit": "Cash limit per sale (KWD)",
@@ -2220,7 +2226,8 @@
       "first_payment_differs": "The payment on the receipt differs from the sale recorded before the connection dropped: check the drawer",
       "first_customer_differs": "The customer on the receipt differs from the sale recorded before the connection dropped",
       "first_total_differs": "The sale had gone through before the connection dropped and was recorded once, but its total ({{v}}) differs from the provisional receipt",
-      "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got"
+      "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got",
+      "cash_rounding_off": "Cash rounding was off when this receipt arrived: it is recorded as the customer paid it, check the amount"
     },
     "howItWorks": "How it works: each offline receipt gets the device's next number and a signature, and stays in the browser until the server has it. If a coupon, points or a package session were used meanwhile on another device, the receipt is posted at the amount paid and comes here for review.",
     "askManager": "Offline selling isn't on for this device. A manager turns it on by signing in here once.",
@@ -2396,7 +2403,9 @@
       "acct": "Accounting: the amounts go to “Other payment methods clearing” until the provider pays the bank."
     },
     "moveLimit": "Cash moved without approval, up to (KWD)",
-    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does."
+    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does.",
+    "rounding": "Round cash to the nearest 5 fils",
+    "roundingHelp": "In every branch, and for cash only: 1.003 becomes 1.005 and 1.002 becomes 1.000. The invoice does not change; the difference is on the receipt and the shift report, in an account of its own. Turn it on only after your licensed accountant has approved it and every tablet is updated."
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",
@@ -3246,6 +3255,8 @@
     "till_keep_cartHelp": "If the page is reloaded or closed before payment, the invoice comes back as it was, for the same person on the same device, for up to 12 hours.",
     "till_quick_cash": "Quick cash buttons",
     "till_quick_cashHelp": "One press for the exact amount or 5, 10 and 20. The change is worked out by itself.",
+    "till_one_press": "One-press paying",
+    "till_one_pressHelp": "Two big buttons, \"Exact cash\" and \"KNET\": each finishes the invoice with one press. Press KNET after the machine has approved. Where the approval number is required, it is typed first.",
     "till_auto_print": "Print the receipt and open the drawer by themselves",
     "till_auto_printHelp": "After every invoice, as the printer is set up on the devices page. The drawer opens for cash only.",
     "needsHardware": "Needs the “Hardware” feature first.",
@@ -3258,7 +3269,18 @@
     "till_card_close": "Close the shift only with the card",
     "till_card_closeHelp": "The cashier counts the cash and the manager closes the shift with their card.",
     "till_card_pin": "PIN with the card",
-    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card."
+    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card.",
+    "where": "Settings of",
+    "company": "All branches",
+    "companyHelp": "The main setting of every branch. A branch with a setting of its own keeps it.",
+    "branchHelp": "What you change here is only for {{name}}. The rest follows \"All branches\".",
+    "ownPill": "Own setting",
+    "reset": "Follow all branches again",
+    "branches": "Settings of each branch",
+    "same": "As all branches",
+    "own": "Own settings: {{n}}",
+    "edit": "Branch settings",
+    "locked": "Changed only by the owner or someone who manages every branch."
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -3292,6 +3314,8 @@
     "favorites": "Favourites",
     "favorite": "Show first at the till",
     "quickCash": "Quick amounts",
+    "onePress": "One-press paying",
+    "oneCash": "Exact cash",
     "exact": "Exact amount",
     "together": "Often bought with it",
     "moreTiles": "The first 60 products are shown. Search for the rest.",
@@ -3371,7 +3395,10 @@
     "lineTotal": "Total",
     "pickPieces": "Choose the piece",
     "useThem": "Done",
-    "piecesFirst": "Choose the serial numbers before taking payment"
+    "piecesFirst": "Choose the serial numbers before taking payment",
+    "rounding": "Cash rounding",
+    "cashIn": "Cash to take",
+    "cashOut": "Cash to give back"
   },
   "stk": {
     "title": "Stock control",
@@ -3649,6 +3676,18 @@
       "cancelled": "Cancelled"
     },
     "receiveInto": "Receive into",
+    "eachCosts": "{{v}} each",
+    "otherPacking": "{{name}} is already in this order in another unit. Change the line that is there.",
+    "fresh": "New product",
+    "scanFirst": "Scan the first item, or search for its name.",
+    "unknownCode": "This barcode is not registered",
+    "unknownName": "No product has this name",
+    "unknownCodeHelp": "If the product is new, type its name to add it. If you already have it, press Cancel and search for its name.",
+    "unknownNameHelp": "Check the name before adding it as a new product.",
+    "addFresh": "Add as a new product",
+    "nameTaken": "You already have this name. Press Cancel and search for it.",
+    "pieceCode": "Barcode of one piece",
+    "pieceCodeHelp": "If this is the carton's barcode, clear it here and add it to the carton on the product's page.",
     "isPieces": "= {{n}} base units",
     "single": "Base unit",
     "unitPrice": "Price per {{u}}",
@@ -4652,7 +4691,8 @@
     "staff": "Staff",
     "books": "Accounting",
     "reports": "Reports",
-    "setup": "Settings"
+    "setup": "Settings",
+    "till": "Till management"
   },
   "mcard": {
     "title": "Manager's card",

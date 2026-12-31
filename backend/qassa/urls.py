@@ -11,6 +11,7 @@ from apps.accounting.api.banks import BanksView
 from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
+from apps.tenancy.api import till as tset
 from apps.tenancy.api.training import GoLiveView
 from apps.platform.api import views as plat
 from apps.tenancy.api import views as org
@@ -299,6 +300,8 @@ urlpatterns = [
     path(api + "pos/invoices/<int:pk>/exchange", till.ExchangeView.as_view()),
     path(api + "pos/approvals", till.ApprovalsView.as_view()),
     path(api + "pos/voids", till.CartVoidsView.as_view()),
+    path(api + "till-settings", tset.TillSettingsView.as_view()),
+    path(api + "till-settings/<int:pk>", tset.BranchTillSettingsView.as_view()),
     path(api + "manager-cards", cards.ManagerCardsView.as_view()),
     path(api + "manager-cards/<int:pk>/<str:action>", cards.ManagerCardView.as_view()),
     path(api + "pos/displays", display.DisplaysView.as_view()),

@@ -11,6 +11,33 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — groundwork for online shops (docs/ecommerce/, nothing visible yet)
 - A plan for a shop for every retail company, themes, and a marketplace for themes.
 - The theme engine: templates written by strangers are rendered with our own filters, limits, a clean-up of the page and rules for the browser.
+### Added — cash to the nearest 5 fils (D-024)
+- For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
+- Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.
+- The difference is on the receipt and the shift report, and in an account of its own (5317). The drawer is counted with the money that really moved.
+- An invoice paid in cash and returned in full gives back exactly the cash that was paid, also over several returns and after the switch is turned off.
+- Works without internet. Older tablets keep taking the exact amount.
+### Added — one-press paying (D-023)
+- Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
+- Off until switched on in the till settings, for all branches or for one. Tablets need the next version.
+- Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
+### Fixed — the salon tablet waits for the new total
+- After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
+### Changed — shops receive goods by scan and by the carton
+- "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
+- A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.
+- Scanning a carton's barcode counts as a carton in purchase orders, purchase requests, transfers and moves between places. Before, it counted as one piece.
+- A packing that is switched off, or is not for buying, can no longer be ordered or received.
+### Added — till management, with settings for each branch (D-022)
+- A section of its own for the till: its settings, drawer, offline receipts and devices. Open drawers moved there from the sales summary.
+- Every till switch can be set for all branches or for one branch. A branch keeps only what differs and can go back to following the company.
+- Only someone who manages every branch changes the till switches. The server applies those of the branch the sale, shift or cart belongs to.
+- The managers' cards can be listed for one branch.
+### Added — requests from the site reach several WhatsApp numbers
+- Platform settings take up to 10 more WhatsApp numbers. Each request from the site's form is sent to the sales number and to each of them. They are not shown on the site.
+### Added — public site and blog: the till's new settings and units
+- The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
+- Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
 ### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
 - Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.

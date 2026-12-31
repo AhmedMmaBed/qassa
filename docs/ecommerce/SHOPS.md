@@ -11,7 +11,7 @@ Phase 1 of [PLAN.md](PLAN.md): a shop to look at. Visitors see products, prices 
 
 ## Rules
 - **A service of its own.** No sign-in, cookies, admin or API. Its database connection cannot write, and it gets none of the outside services' keys.
-- **A domain of its own (D-022).** The service refuses to start on a domain that carries the back-office, and a company cannot take a shop address as its own domain.
+- **A domain of its own (D-025).** The service refuses to start on a domain that carries the back-office, and a company cannot take a shop address as its own domain.
 - **A processor limit** (`cpus` in the compose files), and nginx keeps each page for a minute. Why: [LOAD.md](LOAD.md).
 - **Price and stock are the till's:** the same price engine and the shelf of the branch the owner chose. Visitors see "in stock", "few left" or "sold out", never the quantity. Promotions, which depend on a whole cart, are not applied.
 - **Never shown:** tobacco, energy drinks, a bundle that holds one, supplies, stopped products, and products of a stopped category.

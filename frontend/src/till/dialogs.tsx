@@ -28,7 +28,7 @@ export function HeldDialog({ branch, onResume, onClose }: { branch: number; onRe
   const q = useHeld(branch, true)
   const qc = useQueryClient()
   const [err, setErr] = useState<unknown>(null)
-  const card = useManagerCard()
+  const card = useManagerCard(branch)
   const act = async (h: Held, action: 'resume' | 'cancel', headers: Record<string, string> = {}) => {
     setErr(null)
     try { const r = await api<Held>(`/pos/held/${h.id}/${action}`, { method: 'POST', headers }); if (action === 'resume') onResume(r.cart) }
@@ -117,14 +117,14 @@ export function PiecesDialog({ line, branch, need, onSave, onClose }: { line: { 
 }
 
 /** A manager types their PIN here; the cashier stays signed in. Works only on a registered till. */
-export function ApprovalDialog({ cart, kind, total, onApproved, onClose }: { cart: object; kind: 'sale' | 'quotation'; total?: string; onApproved: (token: string, by: string, total: string) => void; onClose: () => void }) {
+export function ApprovalDialog({ branch, cart, kind, total, onApproved, onClose }: { branch: number; cart: object; kind: 'sale' | 'quotation'; total?: string; onApproved: (token: string, by: string, total: string) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const { device } = useOffline()
   const headers: Record<string, string> = device ? { 'X-Device': `${device.id}.${device.secret}` } : {}
   const q = useQuery({ queryKey: ['approvers', device?.id], enabled: !!device, retry: false, queryFn: () => api<{ id: number; name: string }[]>('/pos/approvals', { headers }) })
   const [who, setWho] = useState<number | null>(null)
   const [pin, setPin] = useState('')
-  const tillSet = useSalonSettings().data
+  const tillSet = useSalonSettings(branch).data
   const byCard = !!tillSet?.till_card, withPin = byCard && cardPin('discount', tillSet)
   const pinRef = useRef<HTMLInputElement>(null)
   const [mcard, setMcard] = useState('')
