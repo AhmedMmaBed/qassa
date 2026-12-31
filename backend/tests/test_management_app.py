@@ -123,7 +123,7 @@ def test_alerts_are_the_same_documents_as_the_approvals_screen(shop):  # noqa: F
     screen = {(f"approval.{a['kind']}", a["id"]) for a in c.get(API + "manage/approvals").json()}
     told = {(a["kind"], a["object_id"]) for a in c.get(API + "alerts").json()["results"]}
     assert screen == told and len(told) == 2
-    assert "1.5" not in json.dumps([a.data for a in Alert.objects.all()])             # no amounts, ever
+    assert "1.5" not in json.dumps([{**a.data, "at": ""} for a in Alert.objects.all()])  # no amounts, ever ("at" may hold any digits)
 
 
 def test_branches_places_and_own_work(shop):  # noqa: F811
