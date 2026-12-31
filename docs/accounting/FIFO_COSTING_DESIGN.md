@@ -32,6 +32,7 @@ chooses, and when the branch goes to another entity (refused once it has movemen
 | `root` | the movement that first brought the goods in. It stays the same through transfers and returns, and gives the age |
 | `entered` | the movement that made this row (the receipt, a transfer in, a return) |
 | `restored` | for a customer's return: the `LayerUse` it undoes |
+| `stands_for` | for pieces an exchange put on a shelf: the layer they replace. A transfer finds its own pieces in transit by it |
 | `came_qty`, `came_value`, `came_written_down` | the layer as it was made; frozen by the database. What has come back from a sale is read from them |
 | `qty`, `value` | what is left, `value` in fils |
 | `unit_cost` | 6 decimals; changes only when the value is changed, not when pieces leave |
@@ -170,8 +171,7 @@ From the accounting review:
 ## 12. Build order
 1. **Built.** Tables, the layer functions and the checks. No screen.
 2. **Built.** Purchases, opening stock, sales, customer returns, adjustments, counts, and moves inside a company that do not pass through transit.
-   Until step 3, transit, supplier returns, late costs and write-downs are refused for a FIFO company (`fifo_not_ready`), never costed at the average.
-3. Transfers and transit; supplier returns; late costs; write-downs.
+3. **Built.** Transfers and transit; supplier returns; late costs; write-downs. `check_books` also lists receipt lines that break rule 5.
 4. Reports, books check, labels, and the choice on the settings page.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at

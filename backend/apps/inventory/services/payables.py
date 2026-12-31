@@ -186,6 +186,35 @@ def _send_line(receipt, ln, qty, value, place, ledger, doc, *, reason, user, bat
     ledger[cost, br] -= left
 
 
+def _send_layers(receipt, ln, qty, value, place, ledger, doc, *, reason, user, batches, serials) -> None:
+    """The same, first in, first out (FIFO_COSTING_DESIGN.md, section 5): the receipt's own pieces leave. Shelves and older sales that held them on
+    paper get other pieces for them, and the difference in value goes to the place or the account of whoever held them."""
+    inv, cost, br = purchasing.INV_ROLE[ln.product.kind], purchasing.COST_ROLE[ln.product.kind], receipt.branch_id
+    move = stock.issue(branch_id=place[0], warehouse_id=place[1], product_id=ln.product_id, qty=qty, kind=StockMove.Kind.SUPPLIER, root=ln.move_id,
+                       source=("inventory.supplier_return", doc.id), user=user, reason=reason, batches=batches, serials=serials)
+    down = sum((u.written_down for u in move.took_layers), ZERO)
+    ledger[inv, br] += move.value
+    ledger["INVENTORY_LOSSES", br] -= down                # booked when they were written down; the supplier pays for them after all
+    ledger[cost, br] += down - move.value - value         # lost freight, or a price difference
+    for s in move.swaps:
+        ledger[inv, br] -= s.change
+        if s.held_by is None:
+            ledger[inv, s.gives.layer.level.branch_id] += s.change
+        else:
+            ledger[_charged_to(s.held_by.move, inv, cost), s.held_by.move.branch_id] += s.change
+
+
+def _charged_to(move, inv, cost):
+    """The account an older movement was charged to: cost of sales, or where its own entry says."""
+    if move.kind == StockMove.Kind.SALE:
+        return cost
+    from apps.accounting.models import JournalLine
+    from apps.accounting.services.posting import resolve_role
+    line = (JournalLine.objects.select_related("account").filter(entry__source_type="inventory.adjust", entry__source_id=str(move.id), debit__gt=0)
+            .exclude(account=resolve_role(move.branch.legal_entity_id, inv)).first())
+    return line.account if line else cost                 # worth nothing then, so it had no entry
+
+
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:
     """lines: [{line_id, qty, batches, serials}]. The debit note is at the price paid (the invoice's, once there is one); stock leaves at its average cost."""
     if not reason.strip():
@@ -194,7 +223,6 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
         raise DomainError(code="receipt_empty")
     if warehouse is not None and warehouse.branch_id != receipt.branch_id:
         raise DomainError(code="warehouse_unknown")
-    layers.not_ready(receipt.branch.legal_entity)
     today = accounting_date()
     with transaction.atomic():
         receipt = GoodsReceipt.objects.select_for_update(of=("self",)).select_related("branch", "supplier").get(id=receipt.id)
@@ -211,8 +239,7 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
         bill = SupplierBill.objects.select_for_update().filter(receipt=receipt).first()       # before the stock and the period, like a payment does
         place = (receipt.branch_id, warehouse.id if warehouse else None)
         goods = {ln.product_id for ln, *_ in rows}           # wherever they are: the difference may have to be corrected there too
-        stock.lock_levels(goods, place, *set(StockLevel.objects.filter(product_id__in=goods, branch__legal_entity_id=receipt.branch.legal_entity_id)
-                                             .values_list("branch_id", "warehouse_id")))
+        stock.lock_everywhere(goods, receipt.branch.legal_entity_id)
         values, tax = _billed_back(receipt, bill, gone, rows) if bill else ([v for _, _, v, _ in rows], ZERO)
         net = money(sum(values, ZERO))
         total = net + tax
@@ -223,7 +250,8 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             SupplierReturnLine.objects.create(supplier_return=doc, receipt_line=ln, qty=qty, amount=value)
             _own_serials(receipt, ln, x.get("serials"))
             batches = x.get("batches") or _own_batches(receipt, ln, qty, warehouse)
-            _send_line(receipt, ln, qty, value, place, ledger, doc, reason=reason.strip(), user=user, batches=batches, serials=x.get("serials") or [])
+            leave = _send_layers if layers.used(receipt.branch.legal_entity) else _send_line
+            leave(receipt, ln, qty, value, place, ledger, doc, reason=reason.strip(), user=user, batches=batches, serials=x.get("serials") or [])
         br = receipt.branch_id
         out = [Line("GRNI" if bill is None else "AP_SUPPLIERS", debit=total, branch_id=br)] if total else []
         if tax:
