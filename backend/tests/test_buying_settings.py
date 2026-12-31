@@ -10,6 +10,7 @@ from apps.core.dates import business_date
 from apps.identity.models import User
 from apps.inventory.models import Batch, BatchLevel, BuyingSettings, StockLevel, SupplierBill, Unit, Warehouse
 from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Branch
 from tests.conftest import add_member
 from tests.test_features import code, make_shop
 from tests.test_receive_by_carton import buy, switch
@@ -133,3 +134,13 @@ def test_a_product_added_while_buying_starts_as_chosen(shop):  # noqa: F811
     Unit.objects.filter(id=kg.id).update(is_active=False)
     assert buy(c, branch, new("أخير")).status_code == 201
     assert list(Product.objects.filter(name_ar__in=["قبل", "بعد", "أخير"]).order_by("id").values_list("base_unit_id", "reorder_level")) == [(None, None), (kg.id, D(4)), (None, D(4))]
+
+
+def test_who_manages_one_branch_does_not_change_the_company(shop):  # noqa: F811
+    t, owner, _ = shop
+    branch = Branch.objects.filter(tenant_id=t.id).first()
+    one = client_for(add_member(t, "one@baqala.test", "operations_manager", branch), t)
+    assert one.get(URL).status_code == 200
+    assert code(one.patch(URL, {"expiry_days": 60}, format="json")) == "buying_settings_company" and not BuyingSettings.objects.exists()
+    every = client_for(add_member(t, "every@baqala.test", "operations_manager"), t)
+    assert every.patch(URL, {"expiry_days": 60}, format="json").status_code == 200

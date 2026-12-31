@@ -23,6 +23,7 @@ from apps.inventory.models import (Batch, BatchLevel, BuyingSettings, Product, P
 from apps.inventory.services import counts, stock, transfers, warranty
 from apps.platform.services.limits import check_limit
 from apps.tenancy.api.base import TenantAPIView, branch_for
+from apps.tenancy.api.till import whole_company
 from apps.tenancy.models import Branch, Membership
 
 QTY = dict(max_digits=12, decimal_places=3)
@@ -205,6 +206,7 @@ class BuyingSettingsView(TenantAPIView):
 
     @extend_schema(request=BuyingSettingsSerializer, responses=BuyingSettingsSerializer)
     def patch(self, request):
+        whole_company(request, "buying_settings_company")
         s = BuyingSettingsSerializer(data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         with transaction.atomic():

@@ -28,7 +28,7 @@ function Num({ label, help, value, whole, required, disabled, onSave }: { label:
 export default function BuyingSettings() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { can } = useAuth()
+  const { can, membership } = useAuth()
   const { branch } = useBranch()
   const { has, ready } = useFeatures(branch?.id)
   const toast = useToast()
@@ -42,7 +42,7 @@ export default function BuyingSettings() {
   if (!branch || !ready) return <p className="muted">{t('common.loading')}</p>
   if (!has('product_catalogue')) return <Navigate to="/" replace />      // salons have none of this
   const tab = TABS.find((x) => x === params.get('tab')) ?? 'products'
-  const boss = can('org.manage'), off = !boss || !known || rules.busy
+  const boss = can('org.manage') && !!membership?.all_branches, off = !boss || !known || rules.busy
   const set = (body: Partial<Rules>) => rules.save({ path: '/stock/settings', method: 'PATCH', body })
   const into = receivingPlace(houses.data)
   const receiveIn = (id: string) => { if (id !== into) place.save({ path: `/stock/warehouses/${id || into}`, method: 'PATCH', body: { receives: !!id } }) }
@@ -72,7 +72,7 @@ export default function BuyingSettings() {
       </section>}
       {tab === 'stock' && <>
         <section className="card" style={CARD}><h2>{t('bset.tab.stock')}</h2>
-          {has('warehouses') && <fieldset disabled={!boss || place.busy || !houses.data} style={{ border: 0, padding: 0, margin: 0 }}>
+          {has('warehouses') && <fieldset disabled={!can('org.manage') || place.busy || !houses.data} style={{ border: 0, padding: 0, margin: 0 }}>
             <PlaceSelect label={t('bset.receives')} value={into} onChange={receiveIn} warehouses={houses.data?.filter((w) => ['storage', 'central'].includes(w.kind))} />
             <span className="cap muted">{t('bset.receivesHelp', { branch: nameOf(branch, lang) })}</span></fieldset>}
           {has('expiry') && <Num label={t('bset.expiry_days')} help={t('bset.expiry_daysHelp')} whole required value={String(s.expiry_days)} disabled={off} onSave={(v) => set({ expiry_days: Number(v) })} />}

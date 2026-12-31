@@ -753,6 +753,7 @@
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
     "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "buying_settings_company": "Buying and stock settings are changed only by the owner or someone who manages every branch",
     "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch"
   },
   "svc": {
@@ -4827,6 +4828,6 @@
     "count_blindHelp": "How each new count starts. It can be changed when starting one.",
     "costing": "Costing method",
     "average": "Weighted average",
-    "averageHelp": "One piece costs the average paid for the stock on hand."
+    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own."
   }
 }
