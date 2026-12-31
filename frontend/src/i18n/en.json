@@ -766,7 +766,15 @@
     "order_not_paid": "The amount does not cover all that is due. If some goods came back, record a return on the invoice first.",
     "order_partly_paid": "Part of this invoice is paid. Use a return in the invoices screen.",
     "zones_too_many": "You have reached the most zones allowed",
-    "shop_no_way": "Choose pickup, delivery or both"
+    "shop_no_way": "Choose pickup, delivery or both",
+    "order_cash": "This order is over the most that may be paid at the door. Collect it from the branch, or order less.",
+    "order_changed": "One of the products changed. Check the cart.",
+    "order_minimum": "The goods are worth less than the minimum for delivery to this zone.",
+    "order_price": "The price changed since you looked. This is the new amount.",
+    "order_shut": "The shop takes no orders right now.",
+    "order_too_many": "Earlier orders still wait for the shop. Try later, or contact the shop.",
+    "order_way": "Choose how to get the order.",
+    "order_zone": "Choose the delivery zone."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
