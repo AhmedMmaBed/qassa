@@ -384,8 +384,11 @@ class PlatformLeadDetailView(APIView):
     def delete(self, request, pk):
         """For good, when the person asks (the privacy policy promises it). The audit row can never be removed, so it
         holds the request's number only, nothing about the person."""
+        from apps.platform.services.site_chat import forget_person
         with transaction.atomic():
-            get_object_or_404(Lead.objects.select_for_update(), pk=pk).delete()
+            lead = get_object_or_404(Lead.objects.select_for_update(), pk=pk)
+            lead.delete()
+            forget_person(lead.phone)      # what they wrote on WhatsApp goes with the request
             audit("platform.lead_deleted", actor=request.user, object_type="Lead", object_id=pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -463,6 +466,7 @@ class PlatformSettingsSerializer(serializers.Serializer):
     support_email = serializers.EmailField(required=False, allow_blank=True)
     sales_whatsapp = serializers.CharField(max_length=20, required=False, allow_blank=True)
     lead_numbers = serializers.ListField(child=serializers.CharField(max_length=20, allow_blank=True), max_length=10, required=False)
+    chat_facts = serializers.CharField(max_length=6000, required=False, allow_blank=True)
     headline_ar = serializers.CharField(max_length=200, required=False, allow_blank=True)
     headline_en = serializers.CharField(max_length=200, required=False, allow_blank=True)
     sub_ar = serializers.CharField(max_length=400, required=False, allow_blank=True)
@@ -494,3 +498,68 @@ class PlatformSettingsView(APIView):
         c.save()
         audit("platform.settings", actor=request.user, data={k: str(v) for k, v in s.validated_data.items()})
         return Response(PlatformSettingsSerializer(c).data)
+
+
+# ---------- conversations on the platform's WhatsApp number ----------
+class SiteChatIn(serializers.Serializer):
+    on = serializers.BooleanField()
+
+
+class SiteChatOut(serializers.Serializer):
+    on = serializers.BooleanField()
+    available = serializers.BooleanField()
+    suggestions = serializers.BooleanField()
+    numbers = serializers.IntegerField()
+    gateway_told = serializers.BooleanField(required=False)      # only in the answer to a switch
+
+
+class SiteChatView(APIView):
+    permission_classes = [IsPlatformStaff]
+
+    @extend_schema(responses=SiteChatOut)
+    def get(self, request):
+        from apps.platform.services import site_chat
+        return Response(site_chat.state())
+
+    @extend_schema(request=SiteChatIn, responses=SiteChatOut)
+    def post(self, request):
+        from apps.platform.services import site_chat
+        s = SiteChatIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        out = site_chat.switch(s.validated_data["on"])
+        audit("platform.site_chat", actor=request.user, data={"on": out["on"]})
+        return Response(out)
+
+
+class SiteChatForgetIn(serializers.Serializer):
+    phone = serializers.CharField(max_length=20)
+
+
+class SiteChatForgetView(APIView):
+    """Delete one person's conversation when they ask. The audit row can never be removed, so it does not say whose it was."""
+    permission_classes = [IsPlatformStaff]
+
+    @extend_schema(request=SiteChatForgetIn, responses={200: dict})
+    def post(self, request):
+        from apps.customers.services.phone import normalize_phone
+        from apps.platform.services.site_chat import forget_person
+        s = SiteChatForgetIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            deleted = forget_person(normalize_phone(s.validated_data["phone"]))
+            audit("platform.site_chat_forgotten", actor=request.user, data={"deleted": deleted})
+        return Response({"deleted": deleted})
+
+
+class SiteChatHookView(APIView):
+    """Called by our WhatsApp gateway only: public address, secret header. No throttle: every message comes from the gateway's one address,
+    and a caller without the secret is turned away before anything is read."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(exclude=True)
+    def post(self, request):
+        from apps.platform.services import site_chat
+        if not site_chat.is_ours(request.headers.get(site_chat.HOOK_HEADER, "")):
+            return Response(status=status.HTTP_401_UNAUTHORIZED)
+        return Response({"result": site_chat.receive(request.data) if isinstance(request.data, dict) else "ignored"})
