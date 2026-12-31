@@ -55,6 +55,7 @@ import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Social from './pages/Social'
 import Commissions from './pages/Commissions'
+import BuyingSettings from './pages/BuyingSettings'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
 import Insights from './reporting/Insights'
@@ -370,6 +371,7 @@ function TenantApp() {
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
       { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'report.view.cost_profit'].some((p) => can(p)) },
       { path: '/supplier-accounts', label: t('sacc.title'), icon: 'wallet', show: has('product_catalogue') && ACCOUNT_PERMS.some(can) },
+      { path: '/buying-settings', label: t('bset.title'), icon: 'settings', show: has('product_catalogue') && can('inventory.view') },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [
@@ -421,6 +423,7 @@ function TenantApp() {
     <Route path="/labels" element={<Labels />} />
     <Route path="/stock" element={<Stock />} />
     <Route path="/purchasing" element={<Purchasing />} />
+    <Route path="/buying-settings" element={<BuyingSettings />} />
     <Route path="/supplier-accounts" element={<SupplierAccounts />} />
     <Route path="/imports" element={<Imports />} />
     <Route path="/marketing" element={<Marketing />} />

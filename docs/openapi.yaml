@@ -12834,6 +12834,48 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/stock/settings:
+    get:
+      operationId: v1_stock_settings_retrieve
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
+    patch:
+      operationId: v1_stock_settings_partial_update
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
   /api/v1/stock/tasks:
     get:
       operationId: stock_tasks_list
@@ -14789,6 +14831,27 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    BuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     CancelIn:
       type: object
       properties:
@@ -18017,6 +18080,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
         branch_id:
           type: integer
           writeOnly: true
@@ -18566,6 +18632,27 @@ components:
           maxLength: 120
         is_active:
           type: boolean
+    PatchedBuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     PatchedCashRule:
       type: object
       properties:
@@ -20066,6 +20153,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
     PayEnum:
       enum:
       - later
@@ -20076,6 +20166,16 @@ components:
         * `later` - later
         * `cash` - cash
         * `transfer` - transfer
+    PayFirstEnum:
+      enum:
+      - later
+      - cash
+      - transfer
+      type: string
+      description: |-
+        * `later` - Later
+        * `cash` - Cash
+        * `transfer` - Transfer
     PayIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -23669,6 +23769,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
       required:
       - branch
       - branch_name
