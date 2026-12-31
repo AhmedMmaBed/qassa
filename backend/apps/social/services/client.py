@@ -7,7 +7,6 @@ import logging
 import socket
 import threading
 import time
-import uuid
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 
@@ -19,6 +18,7 @@ from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.http import USER_AGENT
 from apps.core.secrets import decrypt, encrypt
+from apps.core.slots import slot as one_at_a_time
 from apps.features.services.resolve import has
 from apps.social.models import SocialAccount
 from apps.tenancy.models import Tenant
@@ -56,14 +56,10 @@ def configured() -> bool:
 @contextmanager
 def slot():
     """The server has few workers and the tills share them, so the slow service may hold one of them at most."""
-    mine = uuid.uuid4().hex
-    if not cache.add(SLOT, mine, SLOT_SECONDS):
-        raise SocialUnavailable(code="social_busy")
-    try:
+    with one_at_a_time(SLOT, SLOT_SECONDS) as got:
+        if not got:
+            raise SocialUnavailable(code="social_busy")
         yield
-    finally:
-        if cache.get(SLOT) == mine:
-            cache.delete(SLOT)
 
 
 def _http(key: str, body: dict, timeout: int) -> tuple[int, dict]:

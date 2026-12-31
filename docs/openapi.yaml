@@ -5454,6 +5454,12 @@ paths:
       operationId: v1_manager_cards_list
       description: Every manager has a card, ready to print. The number itself is
         not in the list.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        description: Only those whose card works in this branch
       tags:
       - v1
       security:
@@ -8281,8 +8287,9 @@ paths:
   /api/v1/pos/offline/sync:
     post:
       operationId: v1_pos_offline_sync_create
-      description: Receive offline receipts in order. Each one is answered separately;
-        resending is safe.
+      description: |-
+        Receive offline receipts in order. Each one is answered separately; resending is safe.
+        One without an answer was not taken this time (services/sync_turns.py): the device keeps it and sends it again.
       tags:
       - v1
       requestBody:
@@ -11513,6 +11520,12 @@ paths:
     get:
       operationId: v1_salon_settings_retrieve
       description: Receipt texts. Read by every till; changed by the owner / operations.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        description: The till switches as they are in this branch
       tags:
       - v1
       security:
@@ -13341,6 +13354,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/TicketOut'
           description: ''
+  /api/v1/till-settings:
+    get:
+      operationId: till_settings
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillSettingsOut'
+          description: ''
+  /api/v1/till-settings/{id}:
+    patch:
+      operationId: till_settings_branch
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchTillIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchTillIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchTillIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchTillOut'
+          description: ''
   /api/v1/training/go-live:
     post:
       operationId: v1_training_go_live_create
@@ -14573,6 +14631,24 @@ components:
       required:
       - code
       - name_ar
+    BranchTillOut:
+      type: object
+      properties:
+        id:
+          type: integer
+        name_ar:
+          type: string
+        name_en:
+          type: string
+        own:
+          type: object
+          additionalProperties:
+            type: boolean
+      required:
+      - id
+      - name_ar
+      - name_en
+      - own
     BranchWrite:
       type: object
       properties:
@@ -18390,6 +18466,33 @@ components:
           oneOf:
           - $ref: '#/components/schemas/SiteEnum'
           - $ref: '#/components/schemas/BlankEnum'
+    PatchedBranchTillIn:
+      type: object
+      properties:
+        till_keep_cart:
+          type: boolean
+          nullable: true
+        till_quick_cash:
+          type: boolean
+          nullable: true
+        till_auto_print:
+          type: boolean
+          nullable: true
+        till_together:
+          type: boolean
+          nullable: true
+        till_card:
+          type: boolean
+          nullable: true
+        till_card_pin:
+          type: boolean
+          nullable: true
+        till_card_void:
+          type: boolean
+          nullable: true
+        till_card_close:
+          type: boolean
+          nullable: true
     PatchedBranchWrite:
       type: object
       properties:
@@ -19133,6 +19236,12 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         headline_ar:
           type: string
           maxLength: 200
@@ -20249,6 +20358,12 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         headline_ar:
           type: string
           maxLength: 200
@@ -23082,6 +23197,20 @@ components:
       required:
       - branch_id
       - name
+    TillSettingsOut:
+      type: object
+      properties:
+        company:
+          type: object
+          additionalProperties:
+            type: boolean
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchTillOut'
+      required:
+      - branches
+      - company
     TimeOffIn:
       type: object
       properties:

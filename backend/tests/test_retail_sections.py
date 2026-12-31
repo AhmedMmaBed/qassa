@@ -46,7 +46,8 @@ def test_sales_of_today_beside_last_week(shop):  # noqa: F811
     assert nums(b) == {"today": "3.000", "invoices": 2, "basket": "2.000", "returns": "1.000"}
     assert next(f for f in b["figures"] if f["code"] == "today")["beside"]["value"] == "4.000"
     assert [r["net"] for r in rows(b, "week")] == ["0.000"] * 6 + ["3.000"] and rows(b, "week")[-1]["day"] == business_date().isoformat()
-    assert len(rows(b, "drawers")) == 1 and "expected" not in str(b)
+    d = ask(c, "till", branch)
+    assert len(rows(d, "drawers")) == 1 and "expected" not in str(b) + str(d) and nums(d) == {"offline": 0}
     assert rows(b, "unpaid") == []
 
 
@@ -135,7 +136,7 @@ def test_one_branch_sees_only_its_own(shop):  # noqa: F811
     sell(t, owner, main, [{"product_id": p.id, "qty": D(1)}])
     c = client_for(add_member(t, "fin@shop.test", "finance_manager", branch=other), t)
     assert c.get(f"{API}sales/summary?branch_id={main.id}").status_code == 403
-    assert nums(ask(c, "sales"))["today"] == "0.000" and rows(ask(c, "sales"), "drawers") == []
+    assert nums(ask(c, "sales"))["today"] == "0.000" and rows(ask(c, "till"), "drawers") == []
     assert nums(ask(c, "stock"))["value"] == "1.000"
     books = nums(ask(c, "books"))
     assert books["cash"] == "0.000" and not {"bank", "by_us"} & set(books) and "checks" not in {x["code"] for x in ask(c, "books")["lists"]}

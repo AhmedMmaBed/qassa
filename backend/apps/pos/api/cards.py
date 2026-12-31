@@ -1,6 +1,6 @@
 """The managers' cards: who has one, print it, replace it, stop it (pos/services/cards.py)."""
 from django.db.models import F
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.pos.services import cards
-from apps.tenancy.api.base import TenantAPIView
+from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.models import Branch, Membership
 
 
@@ -48,10 +48,12 @@ class ManagerCardsView(TenantAPIView):
     """Every manager has a card, ready to print. The number itself is not in the list."""
     required_permissions = {"GET": "org.manage"}
 
-    @extend_schema(responses=ManagerCardSerializer(many=True))
+    @extend_schema(parameters=[OpenApiParameter("branch_id", int, description="Only those whose card works in this branch")], responses=ManagerCardSerializer(many=True))
     def get(self, request):
         names = _names()
-        return Response([card_out(m, names, request.membership) for m in _members(request).order_by("id") if m.has_perm("pos.return")])
+        at = branch_for(request, request.query_params["branch_id"]).id if "branch_id" in request.query_params else None
+        return Response([card_out(m, names, request.membership) for m in _members(request).order_by("id")
+                         if m.has_perm("pos.return") and (at is None or m.branch_ids() is None or at in m.branch_ids())])
 
 
 class ManagerCardView(TenantAPIView):

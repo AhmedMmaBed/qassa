@@ -500,6 +500,7 @@ const serverErrors = <String, List<String>>{
   "template_unknown": ["القالب غير موجود", "Template not found"],
   "tendered_short": ["المبلغ المدفوع أقل من الإجمالي", "Amount tendered is below the total"],
   "throttled": ["محاولات كثيرة — حاول بعد دقيقة", "Too many attempts — try again in a minute"],
+  "till_settings_company": ["إعدادات الكاشير يغيّرها المالك أو من يدير كل الفروع فقط", "Till settings are changed only by the owner or someone who manages every branch"],
   "tip_invalid": ["مبلغ الإكرامية غير صحيح", "Invalid tip"],
   "tip_method_unknown": ["طريقة صرف الإكرامية غير معروفة.", "Unknown tip payout method."],
   "tip_needs_full_payment": ["تتطلب الإكرامية دفع الفاتورة كاملة", "A tip needs the invoice paid in full"],

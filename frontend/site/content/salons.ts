@@ -280,7 +280,7 @@ const commissions: Record<Lang, Page> = {
         { icon: 'undo', t: 'المرتجع يعكس العمولة', d: 'إذا أُرجعت الخدمة كلها أو جزء منها، نقصت العمولة بالنسبة نفسها.' },
         { icon: 'layers', t: 'الباقات عند التنفيذ', d: 'العمولة لمن نفّذ الجلسة وقت تنفيذها، لا لمن باع الباقة.' }] },
       { h: 'من الحساب إلى الصرف', p: 'العمولات ليست تقريرًا فقط، بل مبلغ على الصالون لموظفيه.', cards: [
-        { icon: 'bank', t: 'صرف بمرجع', d: 'يُسجَّل الصرف بتحويل بنكي مع رقم المرجع، ولا يمكن صرف أكثر من الرصيد المستحق.' },
+        { icon: 'bank', t: 'ثلاث طرق للصرف', d: 'نقدًا من الصندوق المفتوح فينقص المتوقع فيه، أو بتحويل له رقم مرجع، أو مع الراتب. ولا يمكن صرف أكثر من الرصيد المستحق.' },
         { icon: 'wallet', t: 'البقشيش وحده', d: 'له رصيد منفصل لكل موظف، ويُصرف نقدًا من الصندوق أو بتحويل أو مع الراتب.' },
         { icon: 'book', t: 'قيود تلقائية', d: 'كل عمولة تُسجَّل في الحسابات مصروفًا ومبلغًا مستحقًا، فيراها المحاسب دون إدخال يدوي.' }] },
     ],
@@ -312,7 +312,7 @@ const commissions: Record<Lang, Page> = {
         { icon: 'undo', t: 'Returns take it back', d: 'If all or part of a service is returned, the commission drops in the same proportion.' },
         { icon: 'layers', t: 'Packages when delivered', d: 'Commission goes to whoever gives the session, when it is given, not to whoever sold the package.' }] },
       { h: 'From figures to payment', p: 'Commission is more than a report: it is money the salon owes its staff.', cards: [
-        { icon: 'bank', t: 'Paid with a reference', d: 'Payouts are recorded as bank transfers with a reference number, and never above the balance owed.' },
+        { icon: 'bank', t: 'Three ways to pay', d: 'From the open drawer, which lowers its expected cash, by bank transfer with a reference, or with the salary. Never above the balance owed.' },
         { icon: 'wallet', t: 'Tips on their own', d: 'Each person has a separate tips balance, paid from the drawer, by transfer or with the salary.' },
         { icon: 'book', t: 'Automatic entries', d: 'Each commission is booked as an expense and an amount owed, so the accountant types nothing.' }] },
     ],

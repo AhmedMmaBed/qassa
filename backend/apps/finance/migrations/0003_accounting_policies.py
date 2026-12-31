@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("finance", "0002_integrity"),
-        ("tenancy", "0027_policies_approve"),
+        ("tenancy", "0028_policies_approve"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

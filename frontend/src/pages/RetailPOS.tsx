@@ -60,7 +60,7 @@ export default function RetailPOS() {
   const tiles = mode === 'touch' || mode === 'fashion'
   const session = useOpenSession()
   const cats = useCategories()
-  const settings = useSalonSettings().data
+  const settings = useSalonSettings(branch?.id).data
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
 
   const [lines, setLines] = useState<CartLine[]>([])
@@ -84,7 +84,7 @@ export default function RetailPOS() {
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [receipt, setReceipt] = useState<Invoice | null>(null)
   const [win, setWin] = useState<'held' | 'invoices' | 'keys' | 'approval' | 'hold' | 'quote' | 'more' | null>(null)
-  const boss = useManagerCard()
+  const boss = useManagerCard(branch?.id)
   const [typing, setTyping] = useState<{ key: string; qty: string } | null>(null)      // a quantity being typed where the card guards it
   const [exchangeFrom, setExchangeFrom] = useState<Invoice | null>(null)
   const [model, setModel] = useState<RProduct | null>(null)
@@ -412,7 +412,7 @@ export default function RetailPOS() {
     {win === 'invoices' && <InvoiceFinder branch={branch.id} onClose={() => setWin(null)} onExchange={has('exchanges') && boss.rule('return') !== 'no' ? (inv) => { setWin(null); setExchangeFrom(inv) } : undefined} />}
     {exchangeFrom && <ExchangeDialog invoice={exchangeFrom} onClose={() => setExchangeFrom(null)} onPick={(x) => { const go = () => { reset(); setExchange(x); setExchangeFrom(null) }; if (guarded) drop('cart', cartItems(), q?.total ?? '0', go); else go() }} />}
     {win === 'keys' && <KeysDialog keys={keys} onClose={() => setWin(null)} onSave={(k) => { saveKeys(k); setKeys(k); setWin(null) }} />}
-    {win === 'approval' && <ApprovalDialog cart={cartBody} kind={bossFor} total={q?.total} onClose={() => setWin(null)} onApproved={(token, by, sum) => { setApproval({ token, by, kind: bossFor, total: sum }); sale.reset(); saveQuote.reset(); setWin(bossFor === 'quotation' ? 'quote' : null) }} />}
+    {win === 'approval' && <ApprovalDialog branch={branch.id} cart={cartBody} kind={bossFor} total={q?.total} onClose={() => setWin(null)} onApproved={(token, by, sum) => { setApproval({ token, by, kind: bossFor, total: sum }); sale.reset(); saveQuote.reset(); setWin(bossFor === 'quotation' ? 'quote' : null) }} />}
     {model && <VariantDialog model={model} branch={branch.id} onPick={pick} onClose={() => setModel(null)} />}
     {pieces && (() => {      // p…: just added, q…: a quotation line, otherwise the line's key
       const close = () => { setPieces(null); setTimeout(() => scanRef.current?.focus(), 50) }

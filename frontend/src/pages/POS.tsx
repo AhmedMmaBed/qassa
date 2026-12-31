@@ -78,7 +78,7 @@ export default function POS() {
   const [tip, setTip] = useState('')
   const [tipStaff, setTipStaff] = useState<number | null>(null)
   // salon setting: staff picked once for the whole invoice instead of on every service line
-  const salonSet = useSalonSettings().data
+  const salonSet = useSalonSettings(branch?.id).data
   const perInvoice = salonSet?.staff_assignment === 'invoice'
   const knetRef = salonSet?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)

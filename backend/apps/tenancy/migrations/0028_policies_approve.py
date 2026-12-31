@@ -12,5 +12,5 @@ def grant(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("tenancy", "0026_commission_correct")]
+    dependencies = [("tenancy", "0027_branch_till_settings")]
     operations = [migrations.RunPython(grant, migrations.RunPython.noop)]

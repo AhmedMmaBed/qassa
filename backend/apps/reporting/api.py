@@ -288,9 +288,9 @@ class TillTogetherView(TenantAPIView):
         from apps.features.services import goods
         from apps.inventory.api.retail import filter_products, product_out
         from apps.tenancy.api.base import branch_for
-        from apps.tenancy.models import SalonSettings
+        from apps.tenancy.services import till
         branch = branch_for(request, request.query_params.get("branch_id"))
-        if not SalonSettings.objects.filter(till_together=True).exists():       # the switch in the till settings
+        if not till.switches(branch.id)["till_together"]:       # the switch in the till settings
             return Response({"results": []})
         kept = f"till-together:{request.tenant_id}:{branch.id}:{pk}"
         ids = cache.get(kept)
