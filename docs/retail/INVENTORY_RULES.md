@@ -40,6 +40,14 @@ A move between two places of one branch is immediate. A transfer between branche
   counting and approval are not undone. The approver decides whether uncounted products are left alone or taken as zero.
 * Approval needs its own permission (`inventory.count.approve`) and posts ordinary stock adjustments.
 
+## Buying by the carton
+* `POST /inventory/purchases` takes `unit_id` on a line (a packing of that product, active and for buying). `qty` and `unit_cost` are then of the packing;
+  batches and serial numbers stay in base units. Without `unit_id` nothing changes.
+* Stock grows by `qty × factor`. The line's value is `qty × unit_cost` to the fils, and the unit cost kept is that value ÷ base quantity (6 decimals),
+  so receipt, bill and ledger agree even when a carton's price does not divide.
+* `new_product.barcode` is saved on the product it creates (needs the `barcode` feature). It is never linked to a product that already exists: `name_exists`.
+* A scanned packing code means one packing on every screen where goods are chosen. A code of a switched-off packing is refused.
+
 ## Batches and expiry
 * A tracked product cannot be received without a batch number, nor without a date when expiry is tracked.
 * Sales take the batch that expires first (FEFO). Expired, blocked and recalled batches are never picked and cannot be sold.
@@ -61,3 +69,10 @@ A move between two places of one branch is immediate. A transfer between branche
 ## Who works where
 A member tied to places sees and moves stock only there. A transfer is approved and sent by someone of the sending place, received by someone of the receiving place;
 a request needs one of the two. The owner is never limited.
+
+## Settings of buying and stock
+`BuyingSettings` (one row a company, `GET/PATCH /stock/settings`) holds the shop's choices. No row means the defaults, which are what the system did before there was a choice. `inventory.view` reads, `org.manage` changes, and each change is in the audit log with the value before and after.
+- `ref_required` is checked by the server for a quick purchase (web and tablet). A purchase order can still be received before its invoice arrives.
+- `pay_first`, `count_blind` and `Warehouse.receives` only decide what a web screen starts with; the person can choose otherwise. At most one storage or central warehouse of a branch receives.
+- `base_unit` and `reorder_level` are what a new product starts with, on the product form and when it is added during a purchase. Imports and existing products are not touched.
+- `expiry_days` is used when the caller sends no `days`. The handheld and the reports send or use 30.
