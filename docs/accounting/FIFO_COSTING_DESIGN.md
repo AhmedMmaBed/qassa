@@ -169,6 +169,12 @@ From the accounting review:
   notes can show write-downs and recoveries apart. **(A)**
 - **The closing list** (cost check, both methods, never blocking): goods still written down, and goods worth over 0.010 more than they were written down to.
   The program cannot know the selling value; somebody looks again. **(A)**
+- **Known limits of write-downs on average cost** (found by the finance review; the books balance in all of them):
+  - When written-down goods go back to the supplier, the split of the loss between the pieces that go and those that stay is an estimate. In random runs
+    up to 2.655 of a place's loss could no longer be given back; in a few, a recovery could pass the cost by up to 0.142.
+  - After a full recovery the value entered is not stored. 10 pieces at 2.000, down to 1.000, back up to 2.100, then freight of 2.000: FIFO keeps 21.000
+    and books 1.000 as a loss, average carries 22.000 and the closing list is empty. Storing the entered value with the change would settle it.
+  - Pieces a customer brings back do not raise what can be given back. On FIFO they do. **(A)**
 - **Freight and supplier returns depend on their order.** 10 pieces, freight 5.000, 4 sent back: freight first leaves 3.000 on the 6 pieces, return first
   leaves 5.000. Proposed for both methods: the share of the returned pieces is a cost in both orders. Question 8 below.
 - **The choice** needs owner-level permission over the whole company, an audit record, and a security review of its screen.
@@ -206,3 +212,4 @@ took in one statement (`layers.Held`). Every line still checks that the layers a
 9. Giving a write-down back when prices recover: who decides, and on what evidence? Is today the right date when the loss was booked in an earlier year?
 10. An exchange that corrects a sale of a year whose statements are not issued yet: when is the amount large enough to adjust that year (IAS 10)?
 11. Should the year-end closing ask somebody to confirm that written-down goods were looked at again, or is the list enough?
+12. Pieces a customer brings back after a write-down: may their share of the loss be given back too? FIFO allows it, average cost does not.

@@ -1,14 +1,17 @@
 """Written-down goods whose price recovers (IAS 2.33), on average cost and first in, first out, and the list looked at before closing."""
 import threading
-from datetime import timedelta
+from datetime import date
 from decimal import Decimal as D
 
 import pytest
 from django.db import connection
 from rest_framework.test import APIClient
 
-from apps.accounting.models import JournalEntry
+from apps.accounting.models import FiscalYear, JournalEntry
+from apps.accounting.services import finance
+from apps.accounting.services.ledger import create_fiscal_year
 from apps.audit.models import AuditLog
+from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.finance.services import reports
 from apps.identity.models import User
@@ -17,9 +20,11 @@ from apps.inventory.services import purchasing, stock
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import LegalEntity
 from tests.conftest import add_member
+from tests.test_accounting_review_fixes import clock  # noqa: F401 -- fixture
 from tests.test_features import code, make_shop
 from tests.test_retail_procurement import base_shop, books_ok, carry, down, freight, send, shop  # noqa: F401
-from tests.test_retail_products import API, balance, product
+from tests.test_retail_products import API, balance, product, sell
+from tests.test_retail_reports import refund
 from tests.test_retail_stock import client_for, grn, level, second_branch
 
 URL = API + "inventory/write-back"
@@ -149,15 +154,38 @@ def test_the_cheap_ones_leave_first_and_the_rest_is_listed(shop):  # noqa: F811
     assert listed(branch) == [("P", 10, 14, 6, D("1.2"), 2)]          # example 6 of the design
 
 
-def test_an_earlier_loss_of_another_year_is_given_back_today(both):
+def test_pieces_brought_back_do_not_bring_an_old_estimate(shop):  # noqa: F811
+    t, owner, branch = shop
+    LegalEntity.objects.filter(tenant=t).update(stock_method="fifo")
+    p = product(owner, name="P")
+    grn(owner, branch, p, 2, "2.000")
+    grn(owner, branch, p, 8, "2.000")
+    down(branch, p, "1.500", owner)
+    inv = sell(t, owner, branch, [{"product_id": p.id, "qty": D(2)}])                   # the first layer is empty when the price falls again
+    down(branch, p, "1", owner)
+    refund(inv, inv.lines.get(), inv.total, owner, restock=2)
+    assert listed(branch) == [("P", 10, 11, 9, 1, 1)]
+
+
+def test_a_loss_of_a_closed_year_is_given_back_in_the_new_one(both, clock):  # noqa: F811
     t, owner, branch = both
+    e, y = branch.legal_entity, accounting_date().year + 1
+    for n in (y, y + 1):
+        create_fiscal_year(e, n)
+    clock(y, 12, 20, 12)
     p = product(owner)
     grn(owner, branch, p, 10, "2.000")
     down(branch, p, "1", owner)
-    old = JournalEntry.objects.get(event_type="stock.written_down")
+    clock(y + 1, 1, 5, 12)
+    finance.close_year(FiscalYear.objects.get(legal_entity=e, name=str(y)), owner, reason="اختبار")
+
+    def net(n):
+        return D(finance.income_statement(e, date(n, 1, 1), date(n, 12, 31))["net_profit"])
+    before = net(y)
+    assert before == -10 and net(y + 1) == 0
     up(branch, p, "2", owner)
-    new = JournalEntry.objects.get(event_type="stock.written_back")
-    assert new.entry_date >= old.entry_date and new.id != old.id and new.entry_date - old.entry_date < timedelta(days=2)
+    assert JournalEntry.objects.get(event_type="stock.written_back").entry_date == date(y + 1, 1, 5)
+    assert net(y) == before and net(y + 1) == 10 and level(p, branch).value == 20
 
 
 def test_who_may_and_where(shop):  # noqa: F811
