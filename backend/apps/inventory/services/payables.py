@@ -21,7 +21,7 @@ from apps.core.services.infra import next_number
 from apps.finance.services.tax import check_input
 from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
                                    SupplierRefund, SupplierReturn, SupplierReturnLine)
-from apps.inventory.services import carrying, purchasing, stock
+from apps.inventory.services import carrying, layers, purchasing, stock
 
 ZERO = Decimal("0.000")
 
@@ -194,6 +194,7 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
         raise DomainError(code="receipt_empty")
     if warehouse is not None and warehouse.branch_id != receipt.branch_id:
         raise DomainError(code="warehouse_unknown")
+    layers.not_ready(receipt.branch.legal_entity)
     today = accounting_date()
     with transaction.atomic():
         receipt = GoodsReceipt.objects.select_for_update(of=("self",)).select_related("branch", "supplier").get(id=receipt.id)

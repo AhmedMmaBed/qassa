@@ -18,7 +18,7 @@ from apps.features.services import resolve
 from apps.finance.services.chart import role_or
 from apps.finance.services.tax import check_input
 from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
-from apps.inventory.services import products, stock
+from apps.inventory.services import layers, products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
 
@@ -59,10 +59,10 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
         grn = GoodsReceipt.objects.create(number=f"GRN-{today.year}-{seq:06d}", branch=branch, supplier=supplier, warehouse=warehouse, order=order,
                                           received_on=today, total=money(total), notes=notes, created_by=user)
         for p, qty, cost, line_total, ln in planned:
-            GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total, order_line_id=ln.order_line_id)
-            stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user,
-                          warehouse_id=grn.warehouse_id, batches=ln.batches, serials=ln.serials, supplier_id=supplier.id,
-                          value=line_total)
+            move = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user,
+                                 warehouse_id=grn.warehouse_id, batches=ln.batches, serials=ln.serials, supplier_id=supplier.id,
+                                 value=line_total)
+            GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total, order_line_id=ln.order_line_id, move=move)
         if grn.total > 0:   # free goods (samples, bonus) are counted on the shelf at no value: nothing to post
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.grn", source_id=str(grn.id), event_type="goods.received", memo=f"{grn.number} {supplier.name}",
@@ -137,6 +137,7 @@ def _came_later(receipt, lvl) -> dict:
 def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     """An amount per receipt line (id → amount, may be negative), split between the pieces still in stock, wherever they are now, and
     those already sold or used. Returns {line, to_stock: [(level, amount)], to_cost}."""
+    layers.not_ready(receipt.branch.legal_entity)
     lines = [ln for ln in receipt.lines.select_related("product") if ln.id in shares]
     gone, places = returned_qty(lines), _places(receipt, {ln.product_id for ln in lines})
     worth = {lvl.id: lvl.value for rows in places.values() for lvl, _ in rows}

@@ -115,4 +115,7 @@ def check_books(entity) -> list[dict]:
         actual = balances.get(accounts.get(role), ZERO)
         if actual != expected:
             out.append({"check": role, "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
+    if entity.stock_method == LegalEntity.StockMethod.FIFO:
+        from apps.inventory.services import layers
+        out += [{"check": name, "documents": ids} for name, ids in layers.wrong(entity).items() if ids]
     return out

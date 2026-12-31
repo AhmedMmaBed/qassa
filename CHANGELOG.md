@@ -4,6 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
+- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer returns, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
 ### Added — public site and blog: the till's new settings and units
 - The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
 - Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.

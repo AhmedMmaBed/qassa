@@ -1,6 +1,6 @@
 # FIFO costing: design
 
-Status: **proposal, second version, nothing is built.** The finance review found the first version sound except supplier returns; this version changes them. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
+Status: **accepted by the finance review; steps 1 and 2 of section 11 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
 Points marked **(A)** need a licensed accountant.
 
 ## 1. Scope of the first version
@@ -21,7 +21,7 @@ layers, and their figures do not change by a fils.
 ## 3. Data (additive)
 **`LegalEntity.stock_method`**: `average` (database default) or `fifo`. A database trigger refuses a change once the entity has a movement.
 
-**`StockLevel.layered`**: copied from the entity when the level is made. A sale reads it from the row it has already locked.
+**`StockLevel.layered`**: copied from the entity by the database when the level is made, and when the entity chooses. A sale reads it from the row it has already locked.
 
 **`StockLayer`**: one row for some pieces in one place.
 
@@ -31,6 +31,7 @@ layers, and their figures do not change by a fils.
 | `root` | the movement that first brought the goods in. It stays the same through transfers and returns, and gives the age |
 | `entered` | the movement that made this row (the receipt, a transfer in, a return) |
 | `restored` | for a customer's return: the `LayerUse` it undoes |
+| `came_qty`, `came_value`, `came_written_down` | the layer as it was made; frozen by the database. What has come back from a sale is read from them |
 | `qty`, `value` | what is left, `value` in fils |
 | `unit_cost` | 6 decimals; changes only when the value is changed, not when pieces leave |
 | `written_down`, `floor` | the write-down still inside `value`, and what a piece was written down to |
@@ -38,7 +39,8 @@ layers, and their figures do not change by a fils.
 Order of use: `root`, then `id`. Partial index on (`level`, `root`, `id`) where `qty > 0`. Row checks: nothing below zero, and an empty layer is worth zero.
 
 **`LayerUse`**: movement out, layer, `qty`, `value`, `written_down`. Append-only by a database trigger, like the audit log. An exchange (section 5) adds
-two rows to the old movement, one taking pieces out and one putting others in, with `exchange` naming the supplier return's movement. The old rows stay.
+two rows to the old movement, one taking pieces out (negative, `undoes` naming the row it undoes) and one putting others in, with `exchange` naming the
+supplier return's movement. The old rows stay. Exchange rows carry their own date, so a report for an earlier date leaves them out.
 
 **`GoodsReceiptLine.move`** (nullable): the receipt line's movement. Two lines of one product in a receipt are told apart by it.
 
@@ -54,6 +56,8 @@ All references carry the composite tenant key. Both tables are **erased** by goi
 6. If everything sold comes back, cost of sales holds only late costs and price differences, and stock is worth what the pieces there really cost.
 7. A late cost puts between nothing and its whole amount into stock (the mirror for a discount).
 8. The lock on the level covers its layers. An exchange between places locks both levels with `lock_levels`, before anything is posted.
+9. What a use still holds is read only after locking its movement. Order for everybody: levels first, then movements by id. The sale may have been
+   made in another place, so the level's lock alone does not cover it.
 
 `StockLevel.avg_cost` becomes the average of **what is left**. It is for display and price lists, never for posting.
 `StockMove.unit_cost` is `value ÷ qty`, so invoice margins follow the layers really used.
@@ -81,11 +85,18 @@ about where they went was wrong. It is corrected by an **exchange** with whoever
 
 So the pieces that leave are always the receipt's own. With `o` their value, `w` the write-down inside it and `c` the supplier's credit: losses −`w`,
 cost of sales +(`o` + `w` − `c`), which is lost freight or a price difference. A later customer's return of that sale brings back what the sale holds
-after the exchange: the original cost and the correction are both undone, on two lines. Rule 5 says there is always a holder.
+after the exchange: the original cost and the correction are both undone, on two lines.
+
+- **Date:** the difference is posted on the day of the supplier return, in the open period. The old sale's entry, invoice cost and margin stay as
+  reported, and margin reports show the difference on its own line.
+- **Which sale:** the latest by movement id, always. In the finance review's model the totals are the same whichever sale is corrected.
+- **Company:** the holder must be in the same legal entity. The stock line goes to the branch of this place, the difference to the branch of the use.
+- **Record:** the value of this place changes with no piece moving, so it is written as a `StockValueChange`. Movements and value changes still explain every value.
+- **No holder:** rule 5 says there always is one. If none is found, the return is refused with a clear message, never taken from other pieces.
 
 **Late freight or bill difference.** Divided by the pieces of the receipt line not sent back. The part of layers with that `root`, in any place
-or in transit, changes their value. The rest goes to cost of sales. Rule 5 keeps that part within the pieces not sent back, and rule 7 is checked before posting. This replaces the estimate in `_places`, `_came_later` and `carrying.reach`,
-which are kept for average only. A discount never takes a layer below zero.
+or in transit, changes their value. The rest goes to cost of sales. Rule 5 keeps that part within the pieces not sent back,
+and rule 7 is checked before posting. This replaces the estimate in `_places`, `_came_later` and `carrying.reach`, which are kept for average only. A discount never takes a layer below zero.
 
 ## 6. Write-downs
 The loss is worked out as today, for the product in that place: value − quantity × what one can be sold for. **(A)** It is shared between the
@@ -143,13 +154,18 @@ in one receipt. It is a check of the rules, not of the system's code.
   and place, and the accountant decides on it. Two people. Nothing is posted by itself.
 
 ## 11. Build order
-1. Tables, the layer functions and the checks, with the examples above as tests. No screen, switch off.
-2. Purchases, opening stock, sales, customer returns, adjustments, counts.
+1. **Built.** Tables, the layer functions and the checks. No screen.
+2. **Built.** Purchases, opening stock, sales, customer returns, adjustments, counts, and moves inside a company that do not pass through transit.
+   Until step 3, transit, supplier returns, late costs and write-downs are refused for a FIFO company (`fifo_not_ready`), never costed at the average.
 3. Transfers and transit; supplier returns; late costs; write-downs.
 4. Reports, books check, labels, and the choice on the settings page.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at
-once, a repeated request, random runs that check every rule of section 4, also with falling prices, and the time of a 30-line sale before and after (limit: 20% slower).
+once, a repeated request, random runs that check every rule of section 4, also with falling prices, and the time of a 30-line sale before and after (limit: 20% slower). For step 3, also: a customer's return and
+a supplier return at once, and two supplier returns at once, over the same sale from different places.
+
+**Speed measured after step 2:** a 30-line sale takes 0.36 s on average cost (0.38 s before) and 0.47 s on FIFO on the development machine: about 30% slower, which is
+over the limit. To be brought down before step 4.
 
 ## 12. Questions for the accountant (A)
 1. Cost by receipt date, even when the batch taken is known.
@@ -158,4 +174,5 @@ once, a repeated request, random runs that check every rule of section 4, also w
 4. Damage and shortage taken from the oldest layers.
 5. Write-down worked out for the whole product in a place, not layer by layer: 20 pieces worth 30.000 that will bring 1.500 each are no loss together,
    but 5.000 layer by layer.
-6. A customer's return at the old cost where the place holds written-down goods: explained at closing, not written down by itself.
+6. An exchange corrects a sale before a damage or shortage, so the difference lands in cost of sales rather than in losses.
+7. A customer's return at the old cost where the place holds written-down goods: explained at closing, not written down by itself.
