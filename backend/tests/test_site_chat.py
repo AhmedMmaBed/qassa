@@ -19,6 +19,7 @@ from apps.core.models import OutboxEvent
 from apps.core.services.infra import process_outbox
 from apps.identity.models import User
 from apps.notifications import whatsapp
+from apps.notifications.models import PlatformNumber
 from apps.platform.models import PlatformSettings, SiteChat, SiteChatAlert, SiteChatMessage
 from apps.platform.services import drafts, site_chat
 
@@ -33,7 +34,7 @@ REAL_CALL = whatsapp._call
 @pytest.fixture
 def gate(db, settings, monkeypatch):
     """A connected gateway that remembers what was sent, with the conversations switched on and two people in the team."""
-    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "PLATFORM_WA_INSTANCE": "kuw1", "ANTHROPIC_API_KEY": "", "PUBLIC_ADMIN_URL": "https://x.test"}
+    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "PLATFORM_WA_INSTANCE": "codes", "ANTHROPIC_API_KEY": "", "PUBLIC_ADMIN_URL": "https://x.test"}
     g = SimpleNamespace(sent=[], calls=[], hook=None, down=None)
     cache.delete("platform.site-chat")
 
@@ -44,10 +45,12 @@ def gate(db, settings, monkeypatch):
         if path.startswith("/message/sendText"):
             if g.down:
                 raise g.down(message="down")
+            assert path.endswith("/kuw1")                                   # never from the number that sends codes
             g.sent.append((body["number"], body["text"]))
             return {"key": {"id": f"OUT{len(g.sent)}"}}
         return {}
     monkeypatch.setattr(whatsapp, "_call", call)
+    PlatformNumber.objects.create(label="الموقع", purpose="chat", instance_name="kuw1", state="open", phone=OWN, approved_phone=OWN)
     PlatformSettings.get()
     PlatformSettings.objects.update(sales_whatsapp=ALI, lead_numbers=[SARA], chat_on=True)
     return g
@@ -72,7 +75,7 @@ def alert_for(to):
     return SiteChatAlert.objects.filter(to=to).last()
 
 
-def test_only_the_gateway_is_heard(gate, settings):
+def test_only_the_gateway_is_heard(gate):
     for wrong in ("", "x", "é"):
         assert hook(VISITOR, "مرحبا", id="A1", secret=wrong).status_code == 401
     assert not SiteChat.objects.exists()
@@ -81,7 +84,7 @@ def test_only_the_gateway_is_heard(gate, settings):
     assert hook(VISITOR, "مرحبا", id="A1").json() == {"result": "repeated"}
     PlatformSettings.objects.update(chat_on=False)
     assert hook(VISITOR, "مرحبا", id="A2").json() == {"result": "ignored"}
-    settings.QASSA = {**settings.QASSA, "PLATFORM_WA_INSTANCE": ""}
+    PlatformNumber.objects.filter(purpose="chat").delete()
     assert hook(VISITOR, "مرحبا", id="A3").status_code == 401
 
 
@@ -356,15 +359,15 @@ def test_the_team_is_told_even_if_the_suggestion_breaks_and_paid_calls_are_limit
     cache.delete("platform.site-chat")
 
 
-def test_a_slow_gateway_is_told_apart_from_an_absent_one(settings, monkeypatch):
-    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "PLATFORM_WA_INSTANCE": "kuw1", "WHATSAPP_URL": "https://x.test", "WHATSAPP_TOKEN": "k"}
+def test_a_slow_gateway_is_told_apart_from_an_absent_one(db, settings, monkeypatch):
+    settings.QASSA = {**settings.QASSA, "WHATSAPP_ADAPTER": "evolution", "PLATFORM_WA_INSTANCE": "codes", "WHATSAPP_URL": "https://x.test", "WHATSAPP_TOKEN": "k"}
     for fault, unclear in ((TimeoutError(), True), (ConnectionResetError(), True), (urllib.error.URLError("refused"), False),
                            (urllib.error.HTTPError("u", 504, "x", {}, None), True), (urllib.error.HTTPError("u", 500, "x", {}, None), False)):
         def fail(*a, _f=fault, **k):
             raise _f
         monkeypatch.setattr(urllib.request, "urlopen", fail)
         with pytest.raises(whatsapp.ChannelUnavailable) as e:
-            whatsapp.send_platform_message(VISITOR, "x")
+            whatsapp.send_platform_text(VISITOR, "x", kind="lead")
         assert isinstance(e.value, whatsapp.DeliveryUnclear) is unclear, fault
 
 

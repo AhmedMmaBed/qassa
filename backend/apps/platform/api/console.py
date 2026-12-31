@@ -513,6 +513,129 @@ class SiteChatOut(serializers.Serializer):
     gateway_told = serializers.BooleanField(required=False)      # only in the answer to a switch
 
 
+class PlatformNumberOut(serializers.ModelSerializer):
+    sent_today = serializers.SerializerMethodField()
+    wrong_phone = serializers.SerializerMethodField()      # linked to a phone nobody approved: not used
+    first = serializers.SerializerMethodField()      # set on the server: cannot be deleted from here
+
+    class Meta:
+        from apps.notifications.models import PlatformNumber as model
+        fields = ["id", "label", "purpose", "is_active", "per_day", "state", "phone", "checked_at", "sent_today", "first", "wrong_phone"]
+
+    def get_sent_today(self, n) -> int:
+        from apps.notifications.numbers import sent_today
+        return sent_today(n)
+
+    def get_wrong_phone(self, n) -> bool:
+        return n.state == "open" and n.phone != n.approved_phone
+
+    def get_first(self, n) -> bool:
+        from apps.notifications.numbers import first_number
+        return n.instance_name == first_number()
+
+
+class PasswordIn(serializers.Serializer):
+    password = serializers.CharField(max_length=200, write_only=True, trim_whitespace=False)
+
+
+class PlatformNumberIn(PasswordIn):
+    label = serializers.CharField(max_length=60)
+    purpose = serializers.ChoiceField(choices=["codes", "chat"])
+    per_day = serializers.IntegerField(min_value=1, max_value=5000, default=200)
+
+
+class PlatformNumberPatch(PasswordIn):
+    label = serializers.CharField(max_length=60, required=False)
+    per_day = serializers.IntegerField(min_value=1, max_value=5000, required=False)
+    is_active = serializers.BooleanField(required=False)
+
+
+class NumbersAPIView(APIView):
+    """The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+    codes it sends, so every change needs a superuser and their password again."""
+    permission_classes = [IsPlatformStaff]
+    throttle_scope = "mfa"
+
+    def get_throttles(self):
+        from apps.core.throttling import AtomicScopedRateThrottle
+        return [] if self.request.method == "GET" else [AtomicScopedRateThrottle()]
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if request.method != "GET" and not request.user.is_superuser:
+            self.permission_denied(request)
+
+    def confirmed(self, request, serializer=PasswordIn) -> dict:
+        s = serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        data = dict(s.validated_data)
+        if not request.user.check_password(data.pop("password")):
+            raise DomainError(code="invalid_credentials")
+        return data
+
+
+class PlatformNumbersView(NumbersAPIView):
+    @extend_schema(responses=PlatformNumberOut(many=True))
+    def get(self, request):
+        from apps.notifications import numbers
+        return Response(PlatformNumberOut(numbers.every(), many=True).data)
+
+    @extend_schema(request=PlatformNumberIn, responses={201: PlatformNumberOut})
+    def post(self, request):
+        from apps.notifications import numbers
+        data = self.confirmed(request, PlatformNumberIn)
+        with transaction.atomic():
+            n = numbers.add(**data)
+            audit("platform.wa_number_added", actor=request.user, obj=n, data=data)
+        return Response(PlatformNumberOut(n).data, status=201)
+
+
+class PlatformNumberView(NumbersAPIView):
+    @extend_schema(responses=PlatformNumberOut)
+    def get(self, request, pk):
+        """With its state as the gateway sees it now: the screen asks while the code is being scanned."""
+        from apps.notifications import numbers
+        from apps.notifications.models import PlatformNumber
+        return Response(PlatformNumberOut(numbers.check(get_object_or_404(PlatformNumber, pk=pk))).data)
+
+    @extend_schema(request=PlatformNumberPatch, responses=PlatformNumberOut)
+    def patch(self, request, pk):
+        from apps.notifications import numbers
+        from apps.notifications.models import PlatformNumber
+        data = self.confirmed(request, PlatformNumberPatch)
+        get_object_or_404(PlatformNumber, pk=pk)
+        with transaction.atomic():
+            n = numbers.change(pk, **data)
+            audit("platform.wa_number_changed", actor=request.user, obj=n, data=data)
+        return Response(PlatformNumberOut(n).data)
+
+    @extend_schema(request=PasswordIn, responses={204: None})
+    def delete(self, request, pk):
+        from apps.notifications import numbers
+        from apps.notifications.models import PlatformNumber
+        self.confirmed(request)
+        get_object_or_404(PlatformNumber, pk=pk)
+        n = numbers.remove(pk)
+        audit("platform.wa_number_removed", actor=request.user, data={"id": pk, "label": n.label, "purpose": n.purpose})
+        return Response(status=204)
+
+
+class PlatformNumberLinkView(NumbersAPIView):
+    """A QR to scan from the number's own phone: whoever scans it links that phone. It is in this answer only."""
+
+    @extend_schema(request=PasswordIn, responses=dict)
+    def post(self, request, pk):
+        from apps.notifications import numbers
+        from apps.notifications.models import PlatformNumber
+        self.confirmed(request)
+        n = get_object_or_404(PlatformNumber, pk=pk)
+        audit("platform.wa_number_link", actor=request.user, obj=n)
+        out = numbers.link(n)
+        r = Response({**PlatformNumberOut(n).data, "qr": out["qr"]})
+        r["Cache-Control"] = "no-store"
+        return r
+
+
 class SiteChatView(APIView):
     permission_classes = [IsPlatformStaff]
 
