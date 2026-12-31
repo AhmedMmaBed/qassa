@@ -462,6 +462,7 @@ class PublicSiteView(APIView):
 class PlatformSettingsSerializer(serializers.Serializer):
     support_email = serializers.EmailField(required=False, allow_blank=True)
     sales_whatsapp = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    lead_numbers = serializers.ListField(child=serializers.CharField(max_length=20, allow_blank=True), max_length=10, required=False)
     headline_ar = serializers.CharField(max_length=200, required=False, allow_blank=True)
     headline_en = serializers.CharField(max_length=200, required=False, allow_blank=True)
     sub_ar = serializers.CharField(max_length=400, required=False, allow_blank=True)
@@ -486,6 +487,8 @@ class PlatformSettingsView(APIView):
         s = PlatformSettingsSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         c = PlatformSettings.get()
+        if "lead_numbers" in s.validated_data:
+            s.validated_data["lead_numbers"] = list(dict.fromkeys(normalize_phone(n) for n in s.validated_data["lead_numbers"] if n))
         for k, v in s.validated_data.items():
             setattr(c, k, normalize_phone(v) if k in {"sales_whatsapp", "klickpay_officer_whatsapp"} and v else v)
         c.save()

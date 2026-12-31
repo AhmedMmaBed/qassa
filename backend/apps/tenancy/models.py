@@ -196,3 +196,10 @@ class SalonSettings(TenantScopedModel):
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant"], name="uniq_salon_settings")]
 
+
+class BranchTillSettings(TenantScopedModel):
+    """The till switches a branch decided for itself: {"till_card": true}. What is not here follows SalonSettings (services/till.py)."""
+    branch = models.OneToOneField(Branch, on_delete=models.CASCADE, related_name="till_settings")
+    own = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+

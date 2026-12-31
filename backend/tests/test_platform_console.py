@@ -220,7 +220,7 @@ def test_sales_team_gets_the_request_itself(db, monkeypatch):
         c.post("/api/v1/public/leads", {**body, "branches": 2, "industry": "retail", "plan_code": "pro", "contact_method": "whatsapp",
                                         "message": "عندي سؤال\nالجوال: +1 " + "ب" * 900}, format="json")
     event = OutboxEvent.objects.get(topic="platform.lead")
-    assert event.payload == {"lead": Lead.objects.first().id, "more": False}               # nothing about the person waits in the queue
+    assert event.payload == {"lead": Lead.objects.first().id, "more": False, "to": "96599990000"}               # nothing about the person waits in the queue
     process_outbox()
     assert [to for to, _ in sent] == ["96599990000"]
     lines = sent[0][1].split("\n")
@@ -233,6 +233,61 @@ def test_sales_team_gets_the_request_itself(db, monkeypatch):
     Lead.objects.first().delete()
     process_outbox()
     assert len(sent) == 1                                                   # deleted before it was sent
+
+
+def test_each_listed_number_gets_the_request_once(db, monkeypatch):
+    from rest_framework.test import APIClient
+
+    from apps.core.models import OutboxEvent
+    from apps.core.services.infra import process_outbox
+    from apps.notifications.whatsapp import ChannelUnavailable
+    sent, down = [], {"96555500002"}
+
+    def send(to, text, *, kind):
+        if to in down:
+            raise ChannelUnavailable(message="down")
+        sent.append(to)
+    monkeypatch.setattr("apps.notifications.whatsapp.send_platform_text", send)
+    monkeypatch.setattr("apps.notifications.whatsapp.platform_available", lambda: True)
+    url, staff, c = "/api/v1/platform/settings", client_for(_staff()), APIClient()
+    r = staff.patch(url, {"sales_whatsapp": "99990000", "lead_numbers": ["5550 0001", "", "+965 55500002", "55500001", "99990000", "966501234567"]}, format="json")
+    assert r.json()["lead_numbers"] == ["96555500001", "96555500002", "96599990000", "966501234567"]
+    assert staff.patch(url, {"lead_numbers": ["123"]}, format="json").json()["error"]["code"] == "phone_invalid"
+    assert staff.patch(url, {"lead_numbers": ["55500001"] * 11}, format="json").status_code == 400
+    assert c.patch(url, {"lead_numbers": []}, format="json").status_code in (401, 403)
+    assert len(staff.get(url).json()["lead_numbers"]) == 4                  # none of the refused ones changed it
+    assert "55500001" not in c.get("/api/v1/public/site").content.decode()
+
+    body = {"salon_name": "نجوم", "contact_name": "أم سالم", "phone": "55512345", "language": "ar"}
+    c.post("/api/v1/public/leads", body, format="json")
+    process_outbox()
+    assert sorted(sent) == ["96555500001", "96599990000", "966501234567"]   # one that fails does not stop the others
+    down.clear()
+    OutboxEvent.objects.update(available_at=timezone.now())
+    process_outbox()
+    assert sent.count("96555500002") == 1 and len(sent) == 4                # tried again alone
+
+    c.post("/api/v1/public/leads", {**body, "branches": 2}, format="json")
+    staff.patch(url, {"lead_numbers": []}, format="json")
+    process_outbox()
+    assert sent[4:] == ["96599990000"]                                      # taken off the list before it was sent
+
+
+def test_a_long_list_gets_the_notice_sooner(db, monkeypatch):
+    from django.core.cache import cache
+    from rest_framework.test import APIClient
+
+    from apps.core.models import OutboxEvent
+    from apps.platform.models import PlatformSettings
+    monkeypatch.setattr("apps.notifications.whatsapp.platform_available", lambda: True)
+    PlatformSettings.get()
+    PlatformSettings.objects.update(sales_whatsapp="96599990000", lead_numbers=[f"9655550000{n}" for n in range(9)])
+    for n in range(1, 7):
+        cache.clear()
+        assert APIClient().post("/api/v1/public/leads", {"salon_name": "نجوم", "contact_name": "سالم", "phone": "55512345", "language": "ar", "branches": n},
+                                format="json").status_code == 201
+    more = list(OutboxEvent.objects.filter(topic="platform.lead").order_by("id").values_list("payload__more", flat=True))
+    assert more == [False] * 30 + [True] * 10                               # three requests to ten numbers, one notice each, then silence
 
 
 def test_requests_from_programs_are_kept_and_message_nobody(db, monkeypatch):
