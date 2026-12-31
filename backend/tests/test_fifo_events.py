@@ -6,10 +6,10 @@ import pytest
 from django.db import transaction
 from django.db.models import Sum
 
-from apps.accounting.models import JournalLine
+from apps.accounting.models import Account, AccountRoleMapping, JournalLine
 from apps.accounting.services.posting import resolve_role
 from apps.core.errors import DomainError
-from apps.inventory.models import LayerUse, StockLayer, StockLevel, StockMove, StockValueChange, Supplier, Warehouse
+from apps.inventory.models import GoodsReceiptLine, LayerUse, StockLayer, StockLevel, StockMove, StockValueChange, Supplier, Warehouse
 from apps.inventory.services import layers, payables, purchasing, stock, transfers
 from apps.inventory.services.purchasing import ReceiptLineIn
 from apps.tenancy.context import tenant_context
@@ -158,6 +158,31 @@ def test_a_shortage_that_held_the_pieces_carries_the_difference_in_its_own_accou
     back(s, a, 2)
     assert money(s) == (9, 0, 9) and here(s) == (3, 9)
     explained(s)
+
+
+@inside
+def test_a_loss_account_stopped_since_does_not_block_the_return(fifo):  # noqa: F811
+    s = fifo
+    a = buy(s, 5, 1)
+    buy(s, 5, 3)
+    old = Account.objects.create(legal_entity=s["entity"], code="59991", name_ar="تلف قديم", name_en="Old damage", type="expense")
+    own = AccountRoleMapping.objects.create(legal_entity=s["entity"], role="TRANSIT_LOSSES", account=old)
+    purchasing.adjust(branch=s["b"]["HAW"], product_id=s["p"], qty_delta=D(-5), reason="تلف", user=s["owner"], cause="damaged", role="TRANSIT_LOSSES")
+    assert money(s) == (15, 0, 0)
+    own.delete()
+    old.is_active = False
+    old.save()
+    back(s, a, 2)
+    assert money(s) == (9, 0, 4) and here(s) == (3, 9)
+    explained(s)
+
+
+def test_a_receipt_line_without_its_movement_is_refused():
+    line = GoodsReceiptLine(product_id=1)
+    for call in (lambda: layers.root(line), lambda: layers.spread(line, D(1), D(1))):
+        with pytest.raises(DomainError) as e:
+            call()
+        assert e.value.code == "stock_layers_differ"
 
 
 def _transfer(s, qty, to="SAL"):

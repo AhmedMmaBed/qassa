@@ -190,7 +190,7 @@ def _send_layers(receipt, ln, qty, value, place, ledger, doc, *, reason, user, b
     """The same, first in, first out (FIFO_COSTING_DESIGN.md, section 5): the receipt's own pieces leave. Shelves and older sales that held them on
     paper get other pieces for them, and the difference in value goes to the place or the account of whoever held them."""
     inv, cost, br = purchasing.INV_ROLE[ln.product.kind], purchasing.COST_ROLE[ln.product.kind], receipt.branch_id
-    move = stock.issue(branch_id=place[0], warehouse_id=place[1], product_id=ln.product_id, qty=qty, kind=StockMove.Kind.SUPPLIER, root=ln.move_id,
+    move = stock.issue(branch_id=place[0], warehouse_id=place[1], product_id=ln.product_id, qty=qty, kind=StockMove.Kind.SUPPLIER, root=layers.root(ln),
                        source=("inventory.supplier_return", doc.id), user=user, reason=reason, batches=batches, serials=serials)
     down = sum((u.written_down for u in move.took_layers), ZERO)
     ledger[inv, br] += move.value
@@ -212,7 +212,11 @@ def _charged_to(move, inv, cost):
     from apps.accounting.services.posting import resolve_role
     line = (JournalLine.objects.select_related("account").filter(entry__source_type="inventory.adjust", entry__source_id=str(move.id), debit__gt=0)
             .exclude(account=resolve_role(move.branch.legal_entity_id, inv)).first())
-    return line.account if line else cost                 # worth nothing then, so it had no entry
+    if line is None:
+        return cost                                       # worth nothing then, so it had no entry
+    if line.account.is_active and line.account.is_postable:
+        return line.account
+    return "INVENTORY_LOSSES" if move.kind in (StockMove.Kind.DAMAGE, StockMove.Kind.EXPIRY) else cost     # the company stopped that account since
 
 
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:

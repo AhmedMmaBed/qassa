@@ -130,6 +130,13 @@ def _given_back(uses) -> dict:
     return back
 
 
+def root(line) -> int:
+    """The movement that brought a receipt line in. Without it nobody knows which pieces are its own, so nothing is guessed."""
+    if line.move_id is None:
+        raise DomainError(code="stock_layers_differ", details={"product": line.product_id})
+    return line.move_id
+
+
 # ---------- back to the supplier ----------
 def recall(lvl, root_id, qty) -> tuple[list[Use], list[Swap]]:
     """Pieces of one receipt leave this place for good. When others hold some of them on paper, FIFO's guess was wrong and they exchange: first the
@@ -194,7 +201,7 @@ def spread(line, amount, kept) -> list[tuple[StockLayer, Decimal]]:
     """A late cost or discount of one receipt line, to its own pieces still in stock, wherever they are. kept: its pieces not sent back.
     What is not given out here belongs to the pieces already sold."""
     out, done, given = [], ZERO, ZERO
-    for x in StockLayer.objects.filter(root_id=line.move_id, qty__gt=0).select_related("level").order_by("level_id", "id"):
+    for x in StockLayer.objects.filter(root_id=root(line), qty__gt=0).select_related("level").order_by("level_id", "id"):
         v = money(amount * (done + x.qty) / kept) - money(amount * done / kept)       # running totals: the parts never add up to more than the whole
         done += x.qty
         v = max(v, -x.value - x.written_down)
