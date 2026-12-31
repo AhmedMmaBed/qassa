@@ -163,11 +163,12 @@ def _revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
 
 
 def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=None, reason="",
-          warehouse_id=None, batches=None, serials=None, release=ZERO, only=None, root=None) -> StockMove:
+          warehouse_id=None, batches=None, serials=None, release=ZERO, only=None, root=None, held=None) -> StockMove:
     """Stock out at the current average cost, or that of the oldest layers. Refuses to go below zero, or below what is reserved for somebody else.
     release: how much of the reservation this very issue uses. batches: [{batch, qty}]; left out, the batch that expires
     first goes first, and expired or blocked ones are never picked.
-    With layers: only (a Q) says which of them may leave; root is the receipt movement whose own pieces go back to the supplier (layers.recall)."""
+    With layers: only (a Q) says which of them may leave; root is the receipt movement whose own pieces go back to the supplier (layers.recall);
+    held: layers.Held, for a document with many lines; the caller writes it."""
     qty = Decimal(qty)
     if qty <= 0:
         raise DomainError(code="stock_qty_invalid")
@@ -183,7 +184,7 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
         if lvl.layered:
             swaps = []
             if root is None:
-                uses = layers.take(lvl, qty, only)         # with the level as it was
+                uses = layers.take(lvl, qty, only, held)         # with the level as it was
             else:
                 uses, swaps = layers.recall(lvl, root, qty)
                 if fix := -sum(s.change for s in swaps):   # this place gets the receipt's pieces for its own
@@ -195,7 +196,7 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
                 lvl.avg_cost = layers.unit(lvl.value, lvl.qty)
             lvl.save(update_fields=["qty", "reserved", "avg_cost", "value"])
             m = _write(lvl, kind=kind, qty=-qty, unit_cost=layers.unit(out, qty), value=-out, source=source, user=user, reason=reason, batches=taken, serials=items)
-            layers.record(m, uses)
+            layers.record(m, uses, held)
             m.took_layers, m.swaps = uses, swaps
             if root is not None:
                 _exchange(m, user, str(source[1]), reason)
