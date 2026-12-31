@@ -423,6 +423,7 @@ class StockLayer(TenantScopedModel):
     root = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="+")        # brought the goods in first: their age, kept through transfers and returns
     entered = models.ForeignKey(StockMove, on_delete=models.PROTECT, related_name="layers")  # made this row
     restored = models.ForeignKey("LayerUse", on_delete=models.PROTECT, null=True, blank=True, related_name="restored_by")   # a customer's return: the use it undoes
+    stands_for = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # an exchange put these pieces where that layer's were
     came_qty = models.DecimalField(**QTY)              # as the row was made; these never change
     came_value = models.DecimalField(**MONEY)
     came_written_down = models.DecimalField(**MONEY, default=0)

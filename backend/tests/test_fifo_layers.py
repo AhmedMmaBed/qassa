@@ -11,8 +11,8 @@ from django.db.models import F
 
 from apps.accounting.services.integrity import check_books
 from apps.core.errors import DomainError
-from apps.inventory.models import GoodsReceipt, LayerUse, StockLayer, StockLevel, StockMove, Warehouse
-from apps.inventory.services import purchasing, stock, transfers
+from apps.inventory.models import LayerUse, StockLayer, StockLevel, StockMove, Warehouse
+from apps.inventory.services import purchasing, stock
 from apps.pos.models import Invoice
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import Branch, LegalEntity
@@ -39,9 +39,9 @@ def fifo(shop):  # noqa: F811
 def inside(test):
     """The whole test runs as the shop's company."""
     @functools.wraps(test)
-    def run(fifo, **kw):
-        with tenant_context(fifo["t"].id):
-            return test(fifo, **kw)
+    def run(**kw):
+        with tenant_context((kw.get("fifo") or kw["two"])["t"].id):
+            return test(**kw)
     return run
 
 
@@ -119,30 +119,6 @@ def test_a_count_surplus_costs_what_the_others_cost(fifo):
     assert here(s) == (4, D("6.000")) and open_layers(s)[-1] == (2, D("3.000"))
     purchasing.adjust(branch=s["b"]["HAW"], product_id=s["p"], qty_delta=D(-1), reason="جرد", user=s["owner"])
     assert here(s) == (3, D("5.000"))
-    books(s)
-
-
-@inside
-def test_what_is_not_built_yet_is_refused_and_changes_nothing(fifo):
-    s = fifo
-    grn = get(s, (s["p"], 10, "1"))
-    other = Warehouse.objects.create(branch=s["b"]["HAW"], name="مخزن", kind="warehouse")
-    before = (here(s), balance(s, "INVENTORY_RETAIL"), StockMove.objects.count())
-    from apps.inventory.services import payables
-    t = transfers.request(from_branch=s["b"]["HAW"], from_warehouse=None, to_branch=s["b"]["HAW"], to_warehouse=other, user=s["cashier"],
-                          lines=[transfers.LineIn(product_id=s["p"], qty=D(1))])
-    transfers.approve(t, user=s["owner"])
-    for attempt in (
-            lambda: payables.send_back(receipt=grn, lines=[{"line_id": grn.lines.get().id, "qty": 1}], reason="تالف", user=s["owner"]),
-            lambda: purchasing.record_bill(receipt=grn, supplier_ref="7", amount=D(12), user=s["owner"], accept_difference=True, note="فرق"),
-            lambda: purchasing.write_down(branch=s["b"]["HAW"], product_id=s["p"], unit_value=D("0.5"), reason="موسم", user=s["owner"]),
-            lambda: transfers.send(t, user=s["owner"])):
-        with pytest.raises(DomainError) as e, transaction.atomic():
-            attempt()
-        assert e.value.code == "fifo_not_ready"
-    assert (here(s), balance(s, "INVENTORY_RETAIL"), StockMove.objects.count()) == before
-    grn = GoodsReceipt.objects.get(id=grn.id)
-    purchasing.record_bill(receipt=grn, supplier_ref="7", amount=D(10), user=s["owner"])       # the same amount: nothing to divide
     books(s)
 
 

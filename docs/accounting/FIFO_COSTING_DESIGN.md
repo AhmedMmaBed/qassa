@@ -1,6 +1,6 @@
 # FIFO costing: design
 
-Status: **accepted by the finance review; steps 1 and 2 of section 12 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
+Status: **accepted by the finance review; steps 1 to 3 of section 12 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
 Points marked **(A)** need a licensed accountant.
 
 ## 1. Scope of the first version
@@ -32,6 +32,7 @@ chooses, and when the branch goes to another entity (refused once it has movemen
 | `root` | the movement that first brought the goods in. It stays the same through transfers and returns, and gives the age |
 | `entered` | the movement that made this row (the receipt, a transfer in, a return) |
 | `restored` | for a customer's return: the `LayerUse` it undoes |
+| `stands_for` | for pieces an exchange put on a shelf: the layer they replace. A transfer finds its own pieces in transit by it |
 | `came_qty`, `came_value`, `came_written_down` | the layer as it was made; frozen by the database. What has come back from a sale is read from them |
 | `qty`, `value` | what is left, `value` in fils |
 | `unit_cost` | 6 decimals; changes only when the value is changed, not when pieces leave |
@@ -91,6 +92,7 @@ after the exchange: the original cost and the correction are both undone, on two
 - **Date:** the difference is posted on the day of the supplier return, in the open period. The old sale's entry, invoice cost and margin stay as
   reported, and margin reports show the difference on its own line.
 - **Which sale:** the latest by movement id, always. In the finance review's model the totals are the same whichever sale is corrected.
+- **Stopped account:** when the company has since stopped the account the old movement was charged to, the difference goes to inventory losses (damage, expiry) or cost of sales.
 - **Company:** the holder must be in the same legal entity. The stock line goes to the branch of this place, the difference to the branch of the use.
 - **Record:** the value of this place changes with no piece moving, so it is written as a `StockValueChange`. Movements and value changes still explain every value.
 - **No holder:** rule 5 says there always is one. If none is found, the return is refused with a clear message, never taken from other pieces.
@@ -170,8 +172,7 @@ From the accounting review:
 ## 12. Build order
 1. **Built.** Tables, the layer functions and the checks. No screen.
 2. **Built.** Purchases, opening stock, sales, customer returns, adjustments, counts, and moves inside a company that do not pass through transit.
-   Until step 3, transit, supplier returns, late costs and write-downs are refused for a FIFO company (`fifo_not_ready`), never costed at the average.
-3. Transfers and transit; supplier returns; late costs; write-downs.
+3. **Built.** Transfers and transit; supplier returns; late costs; write-downs. `check_books` also lists receipt lines that break rule 5.
 4. Reports, books check, labels, and the choice on the settings page.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at

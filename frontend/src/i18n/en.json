@@ -629,7 +629,7 @@
     "gift_card_expired": "The card expired on {{on}}",
     "gift_card_extend_later": "Choose a day after the present last day",
     "write_down_not_lower": "Enter a value below the present cost of a piece",
-    "fifo_not_ready": "This is not available yet with first in, first out costing",
+    "return_pieces_not_found": "The pieces of this receipt cannot be found, so nothing was returned. Contact support",
     "stock_layers_differ": "The cost records of this product do not match, so nothing was done. Contact support",
     "gift_card_needs_payment": "A gift card must be paid in full when it is sold",
     "gift_card_not_active": "The card is blocked or void",

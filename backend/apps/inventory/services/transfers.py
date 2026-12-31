@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounting.services.posting import Line, post_entry
@@ -198,11 +199,16 @@ def _on_road(t, ln, qty, serials):
     return transit, batches, pieces
 
 
+def _mine(t) -> Q:
+    """The layers this transfer put in transit, or that an exchange put there in their place."""
+    return Q(entered__source_type="inventory.transfer", entered__source_id=str(t.id)) | Q(stands_for__entered__source_type="inventory.transfer", stands_for__entered__source_id=str(t.id))
+
+
 def _arrive(t, ln, qty, *, dst, user, serials=None, event):
     """Out of transit into dst, with the ledger following the branch."""
     transit, batches, pieces = _on_road(t, ln, qty, serials)
     out, _ = stock.move(product_id=ln.product_id, qty=qty, src=(t.from_branch_id, transit.id), dst=dst, source=("inventory.transfer", t.id), user=user,
-                        reason=t.number, batches=batches, serials=pieces)
+                        reason=t.number, batches=batches, serials=pieces, only=_mine(t))
     if dst[0] != t.from_branch_id:
         post_between(product=ln.product, value=-out.value, from_branch=t.from_branch, to_branch=t.to_branch, source="inventory.transfer", source_id=out.id,
                      event=event, memo=t.number, user=user)
@@ -259,7 +265,7 @@ def settle(t, *, user, lines: dict[int, dict], reason) -> StockTransfer:
                 from apps.inventory.services.purchasing import adjust
                 _, batches, items = _on_road(t, ln, d["lost"], pieces.get("lost"))
                 adjust(branch=t.from_branch, product_id=ln.product_id, qty_delta=-d["lost"], reason=f"{t.number}: {reason.strip()}", user=user, cause="shrinkage",
-                       warehouse=transit, batches=batches, serials=items, source=("inventory.transfer", t.id), role="TRANSIT_LOSSES")
+                       warehouse=transit, batches=batches, serials=items, source=("inventory.transfer", t.id), role="TRANSIT_LOSSES", only=_mine(t))
             ln.received += d["found"]
             ln.returned, ln.lost = d["returned"], d["lost"]
             ln.save(update_fields=["received", "returned", "lost"])
