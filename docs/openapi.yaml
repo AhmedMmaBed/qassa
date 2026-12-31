@@ -17791,6 +17791,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        barcode:
+          type: string
+          default: ''
+          maxLength: 64
       required:
       - name_ar
     NewProductInKindEnum:
@@ -20945,6 +20949,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/NewProductIn'
           nullable: true
+        unit_id:
+          type: integer
+          nullable: true
         qty:
           type: string
           format: decimal
@@ -22071,7 +22078,7 @@ components:
           type: string
           nullable: true
           description: None too for whoever counts this branch's drawer without being
-            told (D-023).
+            told (D-025).
           readOnly: true
         close_due_at:
           type: string
