@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
+import { PolicyLine, PolicyNotice, type OnSheet } from '../accounting/Policies'
 import { useBranch } from '../branch'
 import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
@@ -17,8 +18,8 @@ type Expense = { id: number; branch: number | null; expense_date: string; accoun
   description: string; amount: string; paid_from: 'bank' | 'cash' | 'petty' | 'accrued'; reference: string; paid_on: string | null; paid_reference: string; cancelled: boolean }
 type Asset = { id: number; name: string; acquired_on: string; cost: string; residual_value: string; life_months: number; monthly: string; accumulated: string; book_value: string; cancelled: boolean }
 type Row = { account_id: number; code: string; name_ar: string; name_en: string; amount: string }
-type Income = { from: string; to: string; revenue: Row[]; total_revenue: string; expenses: Row[]; total_expenses: string; gross_profit: string; net_profit: string }
-type Balance = { as_of: string; assets: Row[]; total_assets: string; liabilities: Row[]; total_liabilities: string; equity: Row[]; unclosed_profit: string; total_equity: string; balanced: boolean }
+type Income = OnSheet & { from: string; to: string; revenue: Row[]; total_revenue: string; expenses: Row[]; total_expenses: string; gross_profit: string; net_profit: string }
+type Balance = OnSheet & { as_of: string; assets: Row[]; total_assets: string; liabilities: Row[]; total_liabilities: string; equity: Row[]; unclosed_profit: string; total_equity: string; balanced: boolean }
 type Check = { code: string; level: 'block' | 'reason' | 'info'; count: number | null; items?: string[]; role?: string; amount?: string; expected?: string; actual?: string; difference?: string }
 type Moves = Record<'opening' | 'received' | 'refunded' | 'other' | 'closing' | 'documents' | 'difference', string> & { earned?: string; used?: string; kept?: string; expired?: string }
 type Deferred = { packages: Moves; deposits: Moves
@@ -328,7 +329,7 @@ export function Statements() {
       <b>{t('fin.revenue')}</b><Lines rows={x.revenue} lang={lang} /><div className="r"><b>{t('fin.totalRevenue')}</b><b className="money">{formatKWD(x.total_revenue, lang)}</b></div><hr />
       <b>{t('fin.expenses')}</b><Lines rows={x.expenses} lang={lang} /><div className="r"><b>{t('fin.totalExpenses')}</b><b className="money">{formatKWD(x.total_expenses, lang)}</b></div><hr />
       <div className="r"><span>{t('fin.grossProfit')}</span><span className="money">{formatKWD(x.gross_profit, lang)}</span></div>
-      <div className="r"><b>{t('fin.netProfit')}</b><b className="money" style={{ color: Number(x.net_profit) < 0 ? 'var(--danger)' : undefined }}>{formatKWD(x.net_profit, lang)}</b></div>
+      <div className="r"><b>{t('fin.netProfit')}</b><b className="money" style={{ color: Number(x.net_profit) < 0 ? 'var(--danger)' : undefined }}>{formatKWD(x.net_profit, lang)}</b></div><PolicyLine x={x} />
     </div>
   })() : (() => {
     const x = d as Balance
@@ -338,7 +339,7 @@ export function Statements() {
       <b>{t('fin.equity')}</b><Lines rows={x.equity} lang={lang} />
       {x.unclosed_profit !== '0.000' && <div className="r"><span>{t('fin.unclosedProfit')}</span><span className="money">{formatKWD(x.unclosed_profit, lang)}</span></div>}
       <div className="r"><b>{t('fin.totalEquity')}</b><b className="money">{formatKWD(x.total_equity, lang)}</b></div>
-      <div className="r"><span className={`pill ${x.balanced ? 'good' : 'bad'}`}>{t(x.balanced ? 'acc.balanced' : 'acc.unbalanced')}</span></div>
+      <div className="r"><span className={`pill ${x.balanced ? 'good' : 'bad'}`}>{t(x.balanced ? 'acc.balanced' : 'acc.unbalanced')}</span></div><PolicyLine x={x} />
     </div>
   })()
   const between = (p: Record<string, string>) => p.as_of ? t('sheet.asOf', { d: p.as_of }) : t('sheet.between', { a: p.from, b: p.to })
@@ -350,6 +351,7 @@ export function Statements() {
         {shown && <PrintSheet title={t(`fin.tab.${tab}`)} period={between(tab === 'bs' ? { as_of: range.as_of } : { from: range.from, to: range.to })} note={t('sheet.draft')}>{shown}</PrintSheet>}
       </Head>
       <div className="notice"><Icon name="alert" />{t('fin.draftNote')}</div>
+      <PolicyNotice />
       <div className="tabs">{(['pl', 'bs', 'deferred', 'versions'] as const).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`fin.tab.${x}`)}</button>)}</div>
       {tab !== 'versions' && <div className="row" style={{ marginBottom: 14 }}>
         {tab !== 'bs' ? <>
@@ -403,6 +405,7 @@ export function Periods() {
   return (
     <>
       <Head title={t('nav.periods')} sub={t('fin.perSub')} />
+      <PolicyNotice />
       <ErrorText error={years.error || s.error} />
       {years.data?.map((y) => <div className="card" key={y.id} style={{ marginBottom: 14 }}>
         <div className="row sb"><h2>{t('fin.fy', { n: y.name })} <span className="small muted"><bdi>{y.start_date}</bdi> → <bdi>{y.end_date}</bdi></span></h2>

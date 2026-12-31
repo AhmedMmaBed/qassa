@@ -16,6 +16,7 @@ from apps.pos.models import CashSession
 from apps.pos.services import reports as salon_reports
 from apps.pos.services import sales as pos
 from apps.reporting import api, insights  # noqa: F401 -- api fills the list of reports
+from apps.reporting.buying import price_steps
 from apps.reporting.core import REPORTS, Ctx, Table, change
 from apps.tenancy.models import Branch, Membership
 from tests.conftest import add_member
@@ -412,6 +413,30 @@ def test_price_changes_compare_receipts_of_the_same_branches(shop):  # noqa: F81
     for b, cost in ((b2, "0.900"), (branch, "0.500")):
         purchasing.receive_goods(branch=b, supplier_id=s.id, lines=[purchasing.ReceiptLineIn(product_id=p.id, qty=D(1), unit_cost=D(cost))], user=owner)
     assert len(run("purchase_prices").rows) == 1 and run("purchase_prices", ctx(branch_ids=[branch.id])).rows == []
+
+
+def test_a_price_is_compared_with_the_receipt_just_before_it(shop):  # noqa: F811
+    """Whoever supplied it, also before the period or earlier the same day; free goods are not a price."""
+    t, owner, branch = shop
+    p, other = product(owner), product(owner)
+    gulf, sea = Supplier.objects.create(name="Gulf"), Supplier.objects.create(name="Sea")
+    today = business_date()
+
+    def came(supplier, cost, days_ago, what=p):
+        with ago(days_ago):
+            purchasing.receive_goods(branch=branch, supplier_id=supplier.id, lines=[purchasing.ReceiptLineIn(product_id=what.id, qty=D(1), unit_cost=D(cost))], user=owner)
+    came(gulf, "0.500", 90)
+    came(sea, "0.700", 3)                  # changed since before the period
+    came(gulf, "0.700", 2)                 # the same price
+    came(gulf, "0.000", 1)                 # a gift
+    came(gulf, "0.900", 0)
+    came(sea, "0.800", 0)                  # later the same day
+    came(sea, "9.000", 0, other)           # its first receipt
+    rows = price_steps(ctx(31))
+    assert [(r["was"], r["now"], r["was_from"], (today - r["was_on"]).days) for r in rows] == [
+        (D("0.900"), D("0.800"), "Gulf", 0), (D("0.700"), D("0.900"), "Gulf", 2), (D("0.500"), D("0.700"), "Gulf", 90)]
+    assert [r["now"] for r in price_steps(ctx(31, supplier_id=sea.id))] == [D("0.800"), D("0.700")]       # compared with Gulf's
+    assert price_steps(ctx(31, product_id=other.id)) == []
 
 
 # ---------- what each finding is, and the ones that compare ----------

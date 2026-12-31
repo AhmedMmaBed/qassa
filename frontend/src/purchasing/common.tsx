@@ -4,7 +4,8 @@ import { api } from '../api/client'
 import { Icon, nameOf } from '../components/ui'
 import { formatKWD } from '../money'
 import type { RProduct } from '../pages/Products'
-import { ProductPick } from '../stock/common'
+import { either, ProductPick, scanned } from '../stock/common'
+import { baseQty, inUnit, pieceCost, plus, unitOf, type Packed } from './buy'
 
 export type Supplier = { id: number; code: string; name: string; phone: string; is_active: boolean; email: string; contact: string; tax_number: string; address: string; credit_days: number | null; credit_limit: string | null; notes: string }
 export type Named = { product_id: number; sku: string; name_ar: string; name_en: string; unit: string; track_batch: boolean; track_expiry: boolean; track_serial: boolean }
@@ -43,6 +44,24 @@ export function SupplierPick({ value, onChange, label }: { value: string; onChan
 }
 export const wanted = (p: RProduct, qty = '1'): Want => ({ product_id: p.id, sku: p.sku, name_ar: p.name_ar, name_en: p.name_en, unit: p.unit_name, qty })
 
+/** How many, in which packing, and what one of that packing costs. */
+export function PackFields({ line, onChange }: { line: Packed; onChange: (v: Packed) => void }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as 'ar' | 'en', units = line.units.filter((u) => u.for_purchase), u = unitOf(line)
+  return <>
+    <label className="cap muted">{t('inv2.qty')}<input className="input" dir="ltr" inputMode="decimal" style={{ width: 80 }} value={line.qty} onChange={(e) => onChange({ ...line, qty: e.target.value })} required /></label>
+    {units.length > 0 && <label className="cap muted">{t('inv2.unit')}<select className="input" style={{ width: 145 }} value={line.unit_id} onChange={(e) => onChange(inUnit(line, e.target.value))}><option value="">{t('pur.single')}</option>{units.map((x) => <option key={x.id} value={x.id}>{either(x.name_ar, x.name_en, lang)} ×{x.factor}</option>)}</select></label>}
+    <label className="cap muted">{u ? t('pur.unitPrice', { u: either(u.name_ar, u.name_en, lang) }) : t('inv2.unitCost')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" style={{ width: 100 }} value={line.unit_cost} onChange={(e) => onChange({ ...line, unit_cost: e.target.value })} required /></label>
+  </>
+}
+/** What the packing comes to in base units, and the cost of one of them. */
+export function PackNote({ line }: { line: Packed }) {
+  const { t, i18n } = useTranslation()
+  if (!unitOf(line)) return null
+  const n = baseQty(line), one = pieceCost(line)
+  return <div className="cap muted">{n && t('pur.isPieces', { n })}{one && <> · {t('pur.eachCosts', { v: costText(one, i18n.language as 'ar' | 'en') })}</>}</div>
+}
+
 /** Products and how many of each, with a button that brings in everything at or under its reorder level. */
 export function WantList({ branch, lines, onChange }: { branch: number; lines: Want[]; onChange: (v: Want[]) => void }) {
   const { t, i18n } = useTranslation()
@@ -51,7 +70,7 @@ export function WantList({ branch, lines, onChange }: { branch: number; lines: W
   const fill = () => onChange([...lines, ...missing.map((p) => ({ product_id: p.id, sku: p.sku, name_ar: p.name_ar, name_en: p.name_en, unit: '',
     qty: String(Math.max(1, Math.ceil(Number(p.max_stock ?? Number(p.reorder_level) * 2) - Number(p.stock)))) }))])
   return <>
-    <ProductPick branch={branch} onPick={(p) => onChange(lines.some((l) => l.product_id === p.id) ? lines.map((l) => (l.product_id === p.id ? { ...l, qty: String(Number(l.qty || 0) + 1) } : l)) : [...lines, wanted(p)])} />
+    <ProductPick branch={branch} onPick={(p, scan) => onChange(lines.some((l) => l.product_id === p.id) ? lines.map((l) => (l.product_id === p.id ? { ...l, qty: plus(l.qty, scanned(scan)) } : l)) : [...lines, wanted(p, scanned(scan))])} />
     {missing.length > 0 && <button type="button" className="btn sm" onClick={fill}><Icon name="alert" />{t('pur.fillLow', { n: missing.length })}</button>}
     <div className="list">{lines.map((l) => <div className="li" key={l.product_id}><span className="grow"><b>{nameOf(l, i18n.language)}</b> <bdi className="cap muted">{l.sku}</bdi></span>
       <input className="input" dir="ltr" inputMode="decimal" style={{ width: 90 }} aria-label={t('inv2.qty')} value={l.qty} onChange={(e) => onChange(lines.map((x) => (x === l ? { ...l, qty: e.target.value } : x)))} />

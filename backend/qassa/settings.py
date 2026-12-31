@@ -219,6 +219,8 @@ QASSA = {
     # the oldest version of each app that may still be used, e.g. {"kuw1": "1.2.0"}; empty: all of them
     "APP_MIN_VERSIONS": json.loads(env("QASSA_APP_MIN_VERSIONS", "") or "{}"),
     # the Firebase service account (its JSON, in the server's secrets, never in the repository); empty: alerts only inside the app
+    # suggested replies on the platform's WhatsApp number: off while empty
+    "ANTHROPIC_API_KEY": env("ANTHROPIC_API_KEY", ""),
     "FCM_SERVICE_ACCOUNT": env("QASSA_FCM_SERVICE_ACCOUNT", ""),
 }
 

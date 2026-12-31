@@ -7,8 +7,8 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("platform", "0014_lead_suspect"),
-        ("tenancy", "0027_sign_up"),
+        ("platform", "0016_site_chat"),
+        ("tenancy", "0032_sign_up"),
     ]
 
     operations = [

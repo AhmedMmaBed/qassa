@@ -11,6 +11,7 @@ import { Dialog, Icon, nameOf, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import type { RProduct } from '../pages/Products'
 import { either, Pager, PlaceSelect, ProductPick, SerialInput, useWarehouses, when, type Batch, type Page, type Serial } from './common'
+import { dayChoices, useBuyingSettings } from './settings'
 
 type Buyer = { invoice_id: number; number: string; date: string; qty: string; customer?: string; phone?: string }
 type Trail = { id: number; kind: string; branch: string; branch_en: string; place: string; at: string; reason: string }
@@ -23,9 +24,10 @@ const PIECE = { in_stock: 'good', sold: 'info', out: 'mute' } as const
 
 function Left({ b }: { b: Batch }) {
   const { t } = useTranslation()
+  const { settings } = useBuyingSettings()
   if (!b.expires_on) return <>—</>
   const d = b.days_left ?? 0
-  return <><bdi className="num">{b.expires_on}</bdi> <span className={`pill ${d < 0 ? 'bad' : d <= 30 ? 'warn' : 'good'}`}>{d < 0 ? t('stk.expired') : t('stk.daysLeft', { n: d })}</span></>
+  return <><bdi className="num">{b.expires_on}</bdi> <span className={`pill ${d < 0 ? 'bad' : d <= settings.expiry_days ? 'warn' : 'good'}`}>{d < 0 ? t('stk.expired') : t('stk.daysLeft', { n: d })}</span></>
 }
 
 /** For stock that was on the shelf before its product was tracked. */
@@ -57,14 +59,16 @@ export function Batches({ branch, show, onShow }: { branch: Branch; show: string
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
   const [q, setQ] = useState('')
-  const [days, setDays] = useState('30')
+  const { settings } = useBuyingSettings()
+  const [other, setDays] = useState('')
+  const days = other || String(settings.expiry_days)
   const [page, setPage] = useState(1)
   const [id, setId] = useState<number | null>(null)
   const [assign, setAssign] = useState(false)
   const list = useQuery({ queryKey: ['batches', branch.id, show, days, q, page], placeholderData: keepPreviousData, queryFn: () => api<Page<Batch>>(`/stock/batches?branch_id=${branch.id}&show=${show}&days=${days}&page=${page}&q=${encodeURIComponent(q.trim())}`) })
   return <>
     <div className="row" style={{ marginBottom: 12 }}><div className="seg">{['stock', 'near', 'expired', 'held', 'all'].map((s) => <button key={s} className={show === s ? 'on' : ''} onClick={() => { onShow(s); setPage(1) }}>{t(`stk.bs.${s}`)}</button>)}</div>
-      {show === 'near' && <select className="input" style={{ width: 'auto' }} aria-label={t('stk.within')} value={days} onChange={(e) => setDays(e.target.value)}>{['7', '30', '60', '90', '180'].map((d) => <option key={d} value={d}>{t('stk.daysLeft', { n: d })}</option>)}</select>}
+      {show === 'near' && <select className="input" style={{ width: 'auto' }} aria-label={t('stk.within')} value={days} onChange={(e) => setDays(e.target.value)}>{dayChoices(settings.expiry_days).map((d) => <option key={d} value={d}>{t('stk.daysLeft', { n: d })}</option>)}</select>}
       <input className="input" type="search" style={{ width: 220 }} placeholder={t('stk.findBatch')} aria-label={t('stk.findBatch')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} /><span className="grow" />
       {can('inventory.adjust') && <button className="btn" onClick={() => setAssign(true)}><Icon name="plus" />{t('stk.assign.batch')}</button>}</div>
     <ErrorText error={list.error} />

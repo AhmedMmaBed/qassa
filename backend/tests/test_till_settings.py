@@ -12,7 +12,7 @@ from tests.test_retail_products import product, sell, shop  # noqa: F401 -- fixt
 from tests.test_retail_reports import ago, clock  # noqa: F401 -- fixture
 
 API = "/api/v1/"
-SWITCHES = ("till_keep_cart", "till_quick_cash", "till_auto_print", "till_together")
+SWITCHES = ("till_keep_cart", "till_quick_cash", "till_auto_print", "till_together", "till_one_press")
 
 
 def test_all_off_until_the_owner_turns_one_on(company_a):
@@ -20,13 +20,26 @@ def test_all_off_until_the_owner_turns_one_on(company_a):
     owner = client_for(User.objects.get(email="owner@mykids.test"), t)
     cashier = client_for(add_member(t, "c@mykids.test", "cashier", branches["HAW"]), t)
     got = owner.get(API + "salon-settings").json()
-    assert [got[k] for k in SWITCHES] == [False] * 4
+    assert [got[k] for k in SWITCHES] == [False] * 5
     assert cashier.patch(API + "salon-settings", {"till_quick_cash": True}, format="json").status_code == 403
     after = owner.patch(API + "salon-settings", {"till_quick_cash": True}, format="json").json()
     assert after == {**got, "till_quick_cash": True}                          # one switch, and nothing else moves
     assert cashier.get(API + "salon-settings").json()["till_quick_cash"] is True
     assert AuditLog.objects.filter(action="org.salon_settings", data={"till_quick_cash": True}).exists()
     assert owner.patch(API + "salon-settings", {"till_quick_cash": False}, format="json").json() == got
+
+
+def test_one_press_reaches_the_till_without_internet_for_its_branch_only(company_a):
+    """D-023: the offline till has nothing but its snapshot, so the branch's own answer is in it."""
+    t, _, branches = company_a
+    owner = client_for(User.objects.get(email="owner@mykids.test"), t)
+    a, b = list(branches.values())[:2]
+
+    def snapshot(x):
+        return owner.get(f"{API}pos/offline/bundle?branch_id={x.id}").json()["till_one_press"]
+    assert [snapshot(a), snapshot(b)] == [False, False]
+    assert owner.patch(f"{API}till-settings/{a.id}", {"till_one_press": True}, format="json").status_code == 200
+    assert [snapshot(a), snapshot(b)] == [True, False]
 
 
 @pytest.fixture

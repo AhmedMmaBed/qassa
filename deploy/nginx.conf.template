@@ -50,7 +50,7 @@ server {
 
   # back-office screens: the first part of every route in frontend/src/App.tsx (a test compares the two). Never indexed.
   # X-Qassa-Shell tells the service worker that this page may be saved as the offline app.
-  location ~ ^/(login|signup|set-password|rate|pay|dashboard|home|company|pos|offline-receipts|bookings|invoices|installments|cash|treasury|org|services|staff|customers|inventory|marketing|social|loyalty|feedback|online-payments|commissions|users|support|reports|settings|till-settings|whatsapp|subscription|accounting|platform|display|quotations|products|devices|labels|stock|purchasing|supplier-accounts|imports|promotions|gift-cards|features|insights)(/|$) {
+  location ~ ^/(login|signup|set-password|rate|pay|dashboard|home|company|pos|offline-receipts|bookings|invoices|installments|cash|treasury|org|services|staff|customers|inventory|marketing|social|loyalty|feedback|online-payments|commissions|users|support|reports|settings|till-settings|whatsapp|subscription|accounting|platform|display|quotations|products|devices|labels|stock|purchasing|supplier-accounts|buying-settings|imports|promotions|gift-cards|features|insights)(/|$) {
     add_header Cache-Control "no-cache"; add_header X-Robots-Tag "noindex"; add_header X-Qassa-Shell "1"; add_header X-Frame-Options "DENY"; add_header X-Content-Type-Options "nosniff";
     try_files /index.html =404;
   }

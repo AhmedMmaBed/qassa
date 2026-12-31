@@ -2,8 +2,6 @@
  *  name (code, database, API, app packages): do not rename those to match this file. */
 export const BRAND = {
   NAME: 'KUW1',
-  NAME_AR: 'كويت ون',
-  NAME_EN: 'Kuwait One',
   DOMAIN: 'kuw1.com',
   TAGLINE: 'One Platform. Every Business.',
   TAGLINE_AR: 'منصة واحدة لكل أعمالك.',

@@ -13,6 +13,7 @@ from apps.accounting.models import Account, ClearingSettlement, Expense, FiscalP
 from apps.accounting.services import finance
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
+from apps.finance.services import policies
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import Branch, LegalEntity
 
@@ -233,8 +234,9 @@ class IncomeStatementView(TenantAPIView):
                                OpenApiParameter("to", str, required=True), OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
         branch = _branch(request, request.query_params.get("branch_id"))
-        return Response(finance.income_statement(_entity(request), _date(request.query_params.get("from"), "from"),
-                                                 _date(request.query_params.get("to"), "to"), branch.id if branch else None))
+        entity = _entity(request)
+        d_from, d_to = _date(request.query_params.get("from"), "from"), _date(request.query_params.get("to"), "to")
+        return Response(finance.income_statement(entity, d_from, d_to, branch.id if branch else None) | policies.on_statement(entity, d_to))
 
 
 class BalanceSheetView(TenantAPIView):
@@ -243,7 +245,8 @@ class BalanceSheetView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True), OpenApiParameter("as_of", str, required=True)], responses=dict)
     def get(self, request):
         company_wide(request)
-        return Response(finance.balance_sheet(_entity(request), _date(request.query_params.get("as_of"), "as_of")))
+        entity = _entity(request)
+        return Response(finance.balance_sheet(entity, _date(request.query_params.get("as_of"), "as_of")) | policies.on_statement(entity))
 
 
 class DeferredRevenueView(TenantAPIView):
@@ -351,7 +354,8 @@ class ReportVersionsView(TenantAPIView):
         else:
             params = {"year_end": p.get("year_end")}
             data = xbrl.report(entity, _date(params["year_end"], "year_end"))
-        rv = finance.freeze(entity=entity, kind=v["kind"], params=params, data=data, note=v["note"], user=request.user)
+        ends = params.get("to") or params.get("year_end")       # none for the balance sheet: no choice shapes it
+        rv = finance.freeze(entity=entity, kind=v["kind"], params=params, data=data | policies.on_statement(entity, ends and _date(ends, "to")), note=v["note"], user=request.user)
         return Response({"id": rv.id, "sha256": rv.sha256}, status=status.HTTP_201_CREATED)
 
 

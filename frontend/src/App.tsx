@@ -55,6 +55,7 @@ import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Social from './pages/Social'
 import Commissions from './pages/Commissions'
+import BuyingSettings from './pages/BuyingSettings'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
 import Insights from './reporting/Insights'
@@ -76,6 +77,7 @@ import PlatformPayments from './pages/PlatformPayments'
 import Feedback from './pages/Feedback'
 import RetailBooks from './accounting/RetailBooks'
 import Tax from './accounting/Tax'
+import Policies from './accounting/Policies'
 import XbrlReport from './pages/XbrlReport'
 import Treasury from './pages/Treasury'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
@@ -300,18 +302,22 @@ function TenantApp() {
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/retail', label: t('acr.title'), icon: 'layers', show: has('retail_accounting') && can('accounting.view') },
+    { path: '/accounting/policies', label: t('pol.title'), icon: 'shield', show: has('accounting_policies') && can('accounting.view') && wholeCompany },
     { path: '/accounting/tax', label: t('tax.title'), icon: 'percent', show: has('tax') && can('accounting.view') && wholeCompany },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
   ]
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
-    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
-    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
     { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
+  ]
+  // the till has a section of its own: what holds in each branch, and its devices
+  const tillPages: NavItem[] = [
+    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
+    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
   ]
   // Same menus as the reference (js/core/auth-nav.js CPAGES / PAGES), plus the accounting screens it doesn't have.
   const companyMenu: [string, NavItem[]][] = [
@@ -336,6 +342,7 @@ function TenantApp() {
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') },
       { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') },
     ]],
+    [t('mod.till'), tillPages],
     [t('nav.accounting'), acc(true)],
     [t('nav.g.system'), system],
   ]
@@ -367,6 +374,7 @@ function TenantApp() {
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
       { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'report.view.cost_profit'].some((p) => can(p)) },
       { path: '/supplier-accounts', label: t('sacc.title'), icon: 'wallet', show: has('product_catalogue') && ACCOUNT_PERMS.some(can) },
+      { path: '/buying-settings', label: t('bset.title'), icon: 'settings', show: has('product_catalogue') && can('inventory.view') },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [
@@ -379,8 +387,9 @@ function TenantApp() {
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
-    // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
-    ...(canCo ? [[t('nav.g.system'), system.filter((x) => ['/devices', '/till-settings'].includes(x.path))] as [string, NavItem[]]] : [
+    [t('mod.till'), tillPages],
+    // the owner inside a branch: the other settings are in the company's menu
+    ...(canCo ? [] : [
       [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses' && x.path !== '/treasury')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],
@@ -417,6 +426,7 @@ function TenantApp() {
     <Route path="/labels" element={<Labels />} />
     <Route path="/stock" element={<Stock />} />
     <Route path="/purchasing" element={<Purchasing />} />
+    <Route path="/buying-settings" element={<BuyingSettings />} />
     <Route path="/supplier-accounts" element={<SupplierAccounts />} />
     <Route path="/imports" element={<Imports />} />
     <Route path="/marketing" element={<Marketing />} />
@@ -443,6 +453,7 @@ function TenantApp() {
     <Route path="/accounting/payables" element={<Payables />} />
     <Route path="/accounting/trial-balance" element={<TrialBalance />} />
     <Route path="/accounting/retail" element={<RetailBooks />} />
+    <Route path="/accounting/policies" element={<Policies />} />
     <Route path="/accounting/tax" element={<Tax />} />
     <Route path="/accounting/xbrl" element={<XbrlReport />} />
     <Route path="/accounting/statements" element={<Statements />} />

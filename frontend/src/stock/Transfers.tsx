@@ -8,7 +8,8 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, useToast } from '../components/ui'
 import type { RProduct } from '../pages/Products'
-import { either, Pager, ProductPick, SerialInput, TrackOut, when, type BatchRow, type Page } from './common'
+import { plus } from '../purchasing/buy'
+import { either, Pager, ProductPick, scanned, SerialInput, TrackOut, when, type BatchRow, type Page } from './common'
 
 type Side = { branch_id: number; branch_name: string; branch_name_en: string; warehouse_id: number | null; place: string; mine: boolean }
 type Step = { by: string; at: string } | null
@@ -52,7 +53,7 @@ export function Transfers({ branch }: { branch: Branch }) {
       onSubmit={() => save.save({ path: '/stock/transfers', idempotencyKey: idem, body: { from_branch_id: f!.b, from_warehouse_id: f!.w, to_branch_id: g!.b, to_warehouse_id: g!.w, note: form!.note, lines: form!.lines.map((l) => ({ product_id: l.product.id, qty: l.qty })) } })}>
       {form && <><p className="small muted">{t('stk.transferHelp')}</p>
         <div className="two">{(['from', 'to'] as const).map((s) => <label className="field" key={s}>{t(`stk.${s}`)}<select className="input" value={form[s]} onChange={(e) => setForm({ ...form, [s]: e.target.value })}>{places.map((p) => <option key={key(p)} value={key(p)}>{label(p)}</option>)}</select></label>)}</div>
-        <ProductPick branch={branch.id} onPick={(p) => setForm((x) => x && (x.lines.some((l) => l.product.id === p.id) ? { ...x, lines: x.lines.map((l) => (l.product.id === p.id ? { ...l, qty: String(Number(l.qty || 0) + 1) } : l)) } : { ...x, lines: [...x.lines, { product: p, qty: '1' }] }))} />
+        <ProductPick branch={branch.id} onPick={(p, scan) => setForm((x) => x && (x.lines.some((l) => l.product.id === p.id) ? { ...x, lines: x.lines.map((l) => (l.product.id === p.id ? { ...l, qty: plus(l.qty, scanned(scan)) } : l)) } : { ...x, lines: [...x.lines, { product: p, qty: scanned(scan) }] }))} />
         <div className="list">{form.lines.map((l) => <div className="li" key={l.product.id}><span className="grow"><b>{nameOf(l.product, lang)}</b> <bdi className="cap muted">{l.product.sku}</bdi></span>
           <input className="input" dir="ltr" inputMode="decimal" style={{ width: 90 }} aria-label={t('inv2.qty')} value={l.qty} onChange={(e) => setForm({ ...form, lines: form.lines.map((x) => (x === l ? { ...l, qty: e.target.value } : x)) })} />
           <button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => setForm({ ...form, lines: form.lines.filter((x) => x !== l) })}><Icon name="close" /></button></div>)}</div>

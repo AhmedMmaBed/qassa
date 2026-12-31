@@ -807,6 +807,157 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies:
+    get:
+      operationId: v1_accounting_policies_retrieve
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_accounting_policies_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/{id}/withdraw:
+    post:
+      operationId: v1_accounting_policies_withdraw_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/approvals:
+    post:
+      operationId: v1_accounting_policies_approvals_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/approvals/{id}:
+    get:
+      operationId: v1_accounting_policies_approvals_retrieve
+      description: One approval with the sheet exactly as it was approved.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -5303,6 +5454,12 @@ paths:
       operationId: v1_manager_cards_list
       description: Every manager has a card, ready to print. The number itself is
         not in the list.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        description: Only those whose card works in this branch
       tags:
       - v1
       security:
@@ -6583,6 +6740,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformSettings'
           description: ''
+  /api/v1/platform/site-chat:
+    get:
+      operationId: v1_platform_site_chat_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteChatOut'
+          description: ''
+    post:
+      operationId: v1_platform_site_chat_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteChatOut'
+          description: ''
+  /api/v1/platform/site-chat/forget:
+    post:
+      operationId: v1_platform_site_chat_forget_create
+      description: Delete one person's conversation when they ask. The audit row can
+        never be removed, so it does not say whose it was.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteChatForgetIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SiteChatForgetIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SiteChatForgetIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/platform/subdomain-check:
     get:
       operationId: v1_platform_subdomain_check_retrieve
@@ -7144,6 +7369,161 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TicketOut'
+          description: ''
+  /api/v1/platform/whatsapp/numbers:
+    get:
+      operationId: v1_platform_whatsapp_numbers_list
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    post:
+      operationId: v1_platform_whatsapp_numbers_create
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+  /api/v1/platform/whatsapp/numbers/{id}:
+    get:
+      operationId: v1_platform_whatsapp_numbers_retrieve
+      description: 'With its state as the gateway sees it now: the screen asks while
+        the code is being scanned.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    patch:
+      operationId: v1_platform_whatsapp_numbers_partial_update
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    delete:
+      operationId: v1_platform_whatsapp_numbers_destroy
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/whatsapp/numbers/{id}/link:
+    post:
+      operationId: v1_platform_whatsapp_numbers_link_create
+      description: 'A QR to scan from the number''s own phone: whoever scans it links
+        that phone. It is in this answer only.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/pos/approvals:
     get:
@@ -11549,6 +11929,12 @@ paths:
     get:
       operationId: v1_salon_settings_retrieve
       description: Receipt texts. Read by every till; changed by the owner / operations.
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        description: The till switches as they are in this branch
       tags:
       - v1
       security:
@@ -12857,6 +13243,48 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/stock/settings:
+    get:
+      operationId: v1_stock_settings_retrieve
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
+    patch:
+      operationId: v1_stock_settings_partial_update
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
   /api/v1/stock/tasks:
     get:
       operationId: stock_tasks_list
@@ -13377,6 +13805,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/TicketOut'
           description: ''
+  /api/v1/till-settings:
+    get:
+      operationId: till_settings
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillSettingsOut'
+          description: ''
+  /api/v1/till-settings/{id}:
+    patch:
+      operationId: till_settings_branch
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchTillIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchTillIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchTillIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchTillOut'
+          description: ''
   /api/v1/training/go-live:
     post:
       operationId: v1_training_go_live_create
@@ -13753,6 +14226,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
         branch_id:
           type: integer
       required:
@@ -14610,6 +15088,24 @@ components:
       required:
       - code
       - name_ar
+    BranchTillOut:
+      type: object
+      properties:
+        id:
+          type: integer
+        name_ar:
+          type: string
+        name_en:
+          type: string
+        own:
+          type: object
+          additionalProperties:
+            type: boolean
+      required:
+      - id
+      - name_ar
+      - name_en
+      - own
     BranchWrite:
       type: object
       properties:
@@ -14745,6 +15241,27 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    BuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     CancelIn:
       type: object
       properties:
@@ -14754,6 +15271,16 @@ components:
           minLength: 3
       required:
       - reason
+    CapacityEnum:
+      enum:
+      - company
+      - licensed
+      - owner
+      type: string
+      description: |-
+        * `company` - The company's accountant
+        * `licensed` - Licensed external accountant
+        * `owner` - The owner, without an accountant
     CardStepIn:
       type: object
       properties:
@@ -17967,6 +18494,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        barcode:
+          type: string
+          default: ''
+          maxLength: 64
       required:
       - name_ar
     NewProductInKindEnum:
@@ -18027,6 +18558,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
         branch_id:
           type: integer
           writeOnly: true
@@ -18299,6 +18833,15 @@ components:
       description: |-
         * `58` - 58
         * `80` - 80
+    PasswordIn:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+      required:
+      - password
     PatchedAccountAdminIn:
       type: object
       properties:
@@ -18485,6 +19028,36 @@ components:
           oneOf:
           - $ref: '#/components/schemas/SiteEnum'
           - $ref: '#/components/schemas/BlankEnum'
+    PatchedBranchTillIn:
+      type: object
+      properties:
+        till_keep_cart:
+          type: boolean
+          nullable: true
+        till_quick_cash:
+          type: boolean
+          nullable: true
+        till_one_press:
+          type: boolean
+          nullable: true
+        till_auto_print:
+          type: boolean
+          nullable: true
+        till_together:
+          type: boolean
+          nullable: true
+        till_card:
+          type: boolean
+          nullable: true
+        till_card_pin:
+          type: boolean
+          nullable: true
+        till_card_void:
+          type: boolean
+          nullable: true
+        till_card_close:
+          type: boolean
+          nullable: true
     PatchedBranchWrite:
       type: object
       properties:
@@ -18546,6 +19119,27 @@ components:
           maxLength: 120
         is_active:
           type: boolean
+    PatchedBuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     PatchedCashRule:
       type: object
       properties:
@@ -19221,6 +19815,22 @@ components:
           type: boolean
         features_ar: {}
         features_en: {}
+    PatchedPlatformNumberPatch:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+        label:
+          type: string
+          maxLength: 60
+        per_day:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        is_active:
+          type: boolean
     PatchedPlatformSettings:
       type: object
       properties:
@@ -19233,6 +19843,15 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
+        chat_facts:
+          type: string
+          maxLength: 6000
         headline_ar:
           type: string
           maxLength: 200
@@ -19728,9 +20347,13 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean
@@ -20050,6 +20673,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
     PayEnum:
       enum:
       - later
@@ -20060,6 +20686,16 @@ components:
         * `later` - later
         * `cash` - cash
         * `transfer` - transfer
+    PayFirstEnum:
+      enum:
+      - later
+      - cash
+      - transfer
+      type: string
+      description: |-
+        * `later` - Later
+        * `cash` - Cash
+        * `transfer` - Transfer
     PayIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -20119,6 +20755,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         reference:
           type: string
         received_at:
@@ -20147,6 +20787,7 @@ components:
       - name_en
       - received_at
       - reference
+      - rounding
     PayoutIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -20346,6 +20987,84 @@ components:
         * `android` - android
         * `ios` - ios
         * `other` - other
+    PlatformNumberIn:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+        label:
+          type: string
+          maxLength: 60
+        purpose:
+          $ref: '#/components/schemas/PlatformNumberInPurposeEnum'
+        per_day:
+          type: integer
+          maximum: 5000
+          minimum: 1
+          default: 200
+      required:
+      - label
+      - password
+      - purpose
+    PlatformNumberInPurposeEnum:
+      enum:
+      - codes
+      - chat
+      type: string
+      description: |-
+        * `codes` - codes
+        * `chat` - chat
+    PlatformNumberOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 60
+        purpose:
+          $ref: '#/components/schemas/PlatformNumberOutPurposeEnum'
+        is_active:
+          type: boolean
+        per_day:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        phone:
+          type: string
+          maxLength: 20
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        sent_today:
+          type: integer
+          readOnly: true
+        first:
+          type: boolean
+          readOnly: true
+        wrong_phone:
+          type: boolean
+          readOnly: true
+      required:
+      - first
+      - id
+      - label
+      - sent_today
+      - wrong_phone
+    PlatformNumberOutPurposeEnum:
+      enum:
+      - codes
+      - chat
+      type: string
+      description: |-
+        * `codes` - Codes
+        * `chat` - Chat
     PlatformSettings:
       type: object
       properties:
@@ -20358,6 +21077,15 @@ components:
         sales_whatsapp:
           type: string
           maxLength: 20
+        lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
+        chat_facts:
+          type: string
+          maxLength: 6000
         headline_ar:
           type: string
           maxLength: 200
@@ -20406,6 +21134,72 @@ components:
       - customer_id
       - note
       - points
+    PolicyApproveIn:
+      type: object
+      properties:
+        seen:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 120
+        capacity:
+          $ref: '#/components/schemas/CapacityEnum'
+        licence:
+          type: string
+          default: ''
+          maxLength: 60
+        remarks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyRemarkIn'
+      required:
+      - capacity
+      - name
+      - seen
+    PolicyChoiceIn:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 30
+        value:
+          type: string
+          maxLength: 30
+        valid_from:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - key
+      - reason
+      - valid_from
+      - value
+    PolicyRemarkIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 30
+        agree:
+          type: boolean
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - agree
+      - code
+    PolicyWithdrawIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
     PosModeEnum:
       enum:
       - salon
@@ -21070,6 +21864,9 @@ components:
         new_product:
           allOf:
           - $ref: '#/components/schemas/NewProductIn'
+          nullable: true
+        unit_id:
+          type: integer
           nullable: true
         qty:
           type: string
@@ -21839,6 +22636,11 @@ components:
           type: string
           default: ''
           maxLength: 60
+        rounding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
       required:
       - amount
       - method
@@ -21889,9 +22691,13 @@ components:
           $ref: '#/components/schemas/StaffAssignmentEnum'
         knet_reference:
           type: boolean
+        cash_rounding:
+          type: boolean
         till_keep_cart:
           type: boolean
         till_quick_cash:
+          type: boolean
+        till_one_press:
           type: boolean
         till_auto_print:
           type: boolean
@@ -22464,6 +23270,39 @@ components:
       required:
       - expires_in
       - resend_after
+    SiteChatForgetIn:
+      type: object
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+      required:
+      - phone
+    SiteChatIn:
+      type: object
+      properties:
+        'on':
+          type: boolean
+      required:
+      - 'on'
+    SiteChatOut:
+      type: object
+      properties:
+        'on':
+          type: boolean
+        available:
+          type: boolean
+        suggestions:
+          type: boolean
+        numbers:
+          type: integer
+        gateway_told:
+          type: boolean
+      required:
+      - available
+      - numbers
+      - 'on'
+      - suggestions
     SiteEnum:
       enum:
       - kiosk
@@ -22573,6 +23412,18 @@ components:
       - business_name
       - full_name
       - phone
+    StateEnum:
+      enum:
+      - new
+      - connecting
+      - open
+      - close
+      type: string
+      description: |-
+        * `new` - New
+        * `connecting` - Connecting
+        * `open` - Open
+        * `close` - Close
     StatusIn:
       type: object
       properties:
@@ -23272,6 +24123,20 @@ components:
       required:
       - branch_id
       - name
+    TillSettingsOut:
+      type: object
+      properties:
+        company:
+          type: object
+          additionalProperties:
+            type: boolean
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchTillOut'
+      required:
+      - branches
+      - company
     TimeOffIn:
       type: object
       properties:
@@ -23705,6 +24570,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
       required:
       - branch
       - branch_name

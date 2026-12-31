@@ -13,3 +13,15 @@ def daily_billing():
 def trial_reminders():
     from apps.platform.services import billing
     return billing.remind_trials()
+
+
+@shared_task
+def site_chat():
+    from apps.platform.services.site_chat import prepare_waiting
+    return prepare_waiting()
+
+
+@shared_task
+def forget_old_chats():
+    from apps.platform.services.site_chat import forget_old
+    return forget_old()

@@ -1,4 +1,4 @@
-# Qassa POS — Backup & Disaster Recovery
+# KUW1 — Backup & Disaster Recovery
 
 **Status: built and tried on made-up data** (`BACKUP_RESTORE_TEST_REPORT.md`). Not installed on the live server until the owner approves it;
 do not count on it before a restore of a real copy has been recorded in that report. The owner's own page: `RECOVERY_GUIDE_AR.md`.
@@ -21,10 +21,10 @@ Redis is a cache and is not kept. The code is in GitHub.
 | Once a week, and again each night until it passes | trial restore |
 
 - **Encrypted before it leaves**, with [age](https://age-encryption.org), to public keys only. The secret key is never on the server: without it nobody can open a copy, the owner included. Keep it in two places.
-- **Cannot be deleted**: each copy is stored with an object lock in compliance mode, and the server's storage key can write but not delete. `qassa-backup check-lock` tries to delete a copy with that key and fails if it can.
+- **Cannot be deleted from the server**: the bucket's lock rules refuse to delete or overwrite a copy for the days below, and the server's storage key works on objects only, not on the rules. After every copy the script stores a small object beside it (`lock-check`) and tries to overwrite and delete it; if either works the alarm goes off, so a rule that someone removes is noticed at the next copy. `qassa-backup check-lock` does this for every folder. It cannot see for how many days a rule holds: read that in the account.
 - **Checked each time**: what was written is opened again (with a key that exists only during that run) and compared with what was read; the storage compares a checksum of the upload.
 - **Trial restore**: the encrypted copy is restored into an empty database inside the backup container, by an ordinary database user; no network reaches it. Every table's row count and content, triggers, constraints, indexes and functions are compared with the live ones of the same moment, no counter (sequence) may be behind its table, and every file the database names must be in the copy. `check_books` of the live version then runs on it, in a container without a network that can only read. Companies may already have differences in the live books, so it reports only when more companies have them than last time.
-- **Alarm**: an outside watcher (for example healthchecks.io) is told of each result, and raises the alarm itself when it hears nothing. It fails when a step fails, a copy is under half the size of the last one, a file is missing or the disk is short of room. Messages carry sizes and table counts only.
+- **Alarm**: an outside watcher (for example healthchecks.io) is told of each result, and raises the alarm itself when it hears nothing. It fails when a step fails, a lock is gone, a copy is under half the size of the last one, a file is missing or the disk is short of room. Messages carry sizes and table counts only.
 - **Never fills the disk**: it stops before starting when less than `BACKUP_KEEP_FREE_GB` would stay free. Nothing is kept on the server afterwards.
 
 ## Data that can be lost, and time to recover
@@ -37,9 +37,9 @@ Redis is a cache and is not kept. The code is in GitHub.
 Time to recover: the restore itself is short at this size; a new server, DNS and settings are most of it. Target 4 hours, to be measured in the first drill.
 
 ## Retention
-The lock is set by the script (`LOCK_DAYS`); deletion after it is a lifecycle rule in the storage, set by the owner's account.
+Both are rules of the bucket, one per folder, set by the owner's account. `LOCK_DAYS` in the script repeats the lock days for its messages; change both together. Without a lock rule for each folder nothing protects the copies.
 
-| Folder | Locked | Lifecycle rule: remove after | Leaves |
+| Folder (prefix) | Lock rule | Lifecycle rule: remove after | Leaves |
 |---|---|---|---|
 | `hourly/` | 3 days | 4 days | |
 | `daily/` | 8 | 9 | 7 daily |
@@ -47,18 +47,15 @@ The lock is set by the script (`LOCK_DAYS`); deletion after it is a lifecycle ru
 | `monthly/` (the 1st) | 370 | 371 | 12 monthly |
 | `predeploy/` | 32 | 33 | |
 
-**For a lawyer or accountant, not decided here:** how long identity documents may be kept (a document deleted from Qassa stays in the monthly copies for up to a year, and the lock means nobody can remove it sooner), and how long the books must be kept in Kuwait. Backups are for recovery; they are not the archive of the books.
+**For a lawyer or accountant, not decided here:** how long identity documents may be kept (a document deleted from Qassa stays in the monthly copies for up to a year, and removing it sooner means lifting the lock), and how long the books must be kept in Kuwait. Backups are for recovery; they are not the archive of the books.
 
 ## Storage
-Needed: S3 with object lock in **compliance** mode, a key without the right to delete, and an account separate from the server and from Cloudflare, which fronts the site. Prices read on 27 December 2026:
+Cloudflare R2, chosen by the owner on 30 December 2026. The first 10 GB a month are free, then $0.015 per GB ($0.0185 in 2027); downloads are free (prices read on 27 December 2026).
 
-| | Price a month | Compliance lock | Key that cannot delete | Separate from the site |
-|---|---|---|---|---|
-| **Backblaze B2** (recommended) | first 10 GB free, then $6.95 per TB | yes, "cannot be removed by any user" | yes, a separate right | yes |
-| Cloudflare R2 | first 10 GB free, then $0.015 per GB ($0.0185 in 2027) | bucket rules, which an account administrator can remove | not found in its documents | no |
-| Hetzner Object Storage | €6.49 with 1 TB | object lock exists; modes not checked | by bucket policy only | yes |
-
-Bucket: private, object lock on when it is created, no default retention. Key: this bucket only, `listBuckets, writeFiles, readFileRetentions, writeFileRetentions`; no `deleteFiles`, `readFiles` or `bypassGovernance`. Two-step sign-in, a spending cap and a spending alert on the account.
+- **Bucket**: private, no public address, for these copies only.
+- **Lock and lifecycle rules**: the table above, by prefix. A lock wins over a lifecycle rule.
+- **Key for the server**: *Object Read & Write*, this bucket only. Cloudflare has no key that writes and cannot delete, so the lock rules are what protects a copy, and once its lock ends the server's key can delete it. The key can also read, which gives only encrypted files. Never give the server an *Admin* key: it can remove the rules.
+- **What this does not protect against**: whoever controls the Cloudflare account can remove the rules and then the copies, and the same account fronts the site. So: two-step sign-in, recovery codes kept off the server, no Cloudflare admin token on the server, and few people in the account. An account of its own for the copies closes this gap; so would a second copy with another company.
 
 ## Settings to keep (names only)
 | Where | Names |
@@ -72,13 +69,13 @@ Bucket: private, object lock on when it is created, no default retention. Key: t
 | Accounts | GitHub, Coolify, server provider, domain registrar, Cloudflare (export the DNS records), Google Play, Apple |
 
 ## Installing (each step on the server needs the owner's approval)
-1. The owner makes the storage account, bucket, lifecycle rules and key, the age key (`age-keygen`, on their own computer) and the watcher's three checks.
+1. The owner turns on two-step sign-in, then makes the bucket, its lock and lifecycle rules and the key, the age key (`age-keygen`, on their own computer) and the watcher's three checks.
 2. A database user that only reads:
    ```sql
    create role qassa_backup login password '…' bypassrls connection limit 3;   -- long and random; guard it like the live password
    grant pg_read_all_data to qassa_backup;
    ```
-3. Set the `BACKUP_*` values in Coolify, deploy, then run in the container: `qassa-backup check-lock`, then `qassa-backup trial` at night.
+3. Set the `BACKUP_*` values in Coolify (`BACKUP_S3_ENDPOINT` is the account's S3 address, `BACKUP_S3_REGION` stays `auto`), deploy, then run in the container: `qassa-backup check-lock`, then `qassa-backup trial` at night.
 4. Fetch that copy on another computer, open it with the owner's key, restore it, and write the times in the report. Only then may an older backup method be switched off.
 
 After each release set `BACKUP_APP_IMAGE` to the new image; the trial says so when it does not fit.
@@ -87,7 +84,7 @@ When a copy really is meant to be much smaller, delete `/work/state.json` in the
 ## Restoring everything (technical)
 Never over a live database: restore beside it, compare, then switch.
 1. New server with Docker and Coolify. Add the application from GitHub at the version that was live, with the kept settings. Start **only** `db`.
-2. With the storage account (not the server's key) download `db.dump.age` and `media.tar.age` of the same folder. If a file looks deleted, show all versions: a deletion only hides it. After a break-in take a version from before it.
+2. With the storage account (not the server's key) download `db.dump.age` and `media.tar.age` of the same folder. After a break-in take a copy from before it. R2 keeps no older versions: a copy is there or it is not.
 3. Database, into the empty `qassa`:
    ```bash
    age -d -i owner.key db.dump.age | docker exec -i DB_CONTAINER pg_restore -U qassa -d qassa --no-owner --no-acl --exit-on-error

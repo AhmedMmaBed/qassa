@@ -1,6 +1,7 @@
 // What a return gives back, by the same rules as the web dashboard (frontend/src/refund.ts). The server checks it again.
 import '../state.dart';
 import 'money.dart';
+import 'rounding.dart' show settled;
 
 BigInt _pos(BigInt a) => a > zero ? a : zero;
 
@@ -16,7 +17,7 @@ BigInt lineWorth(J l, String qty) {
 typedef Due = ({BigInt now, BigInt byHand, BigInt toCard, BigInt cardMost});
 
 Due refundDue(Object? balance, BigInt returned, List<J> payments) {
-  BigInt paid(bool gift) => _pos(payments.where((p) => (p['method'] == 'gift') == gift).fold(zero, (a, p) => p['direction'] == 'out' ? a - safe(p['amount']) : a + safe(p['amount'])));
+  BigInt paid(bool gift) => _pos(payments.where((p) => (p['method'] == 'gift') == gift).fold(zero, (a, p) => p['direction'] == 'out' ? a - settled(p) : a + settled(p)));
   final now = least(_pos(returned - safe(balance)), returned), byHand = least(now, paid(false));
   return (now: now, byHand: byHand, toCard: least(now - byHand, paid(true)), cardMost: least(now, paid(true)));
 }

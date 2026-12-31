@@ -12,6 +12,7 @@ import '../../retail/refund.dart';
 import '../../retail/till.dart' show Exchange;
 import '../../state.dart';
 import 'dialogs.dart';
+import '../../retail/rounding.dart';
 
 /// Returns the updated invoice after a return, an [Exchange] when other goods are to be chosen, or null.
 Future<Object?> goodsBack(BuildContext context, AppState a, J inv, {bool exchange = false}) =>
@@ -47,6 +48,8 @@ class _GoodsBackState extends State<GoodsBack> {
   BigInt get total => picked.fold(zero, (s, l) => s + worth(l));
   Due get due => refundDue(asJ(widget.inv['state'] ?? {})['balance'], total, asList(widget.inv['payments']));
   String get amount => typed ?? fromFils(suggested(way, due));
+  /// The cash that leaves the drawer.
+  BigInt get handed => cashBack(asList(widget.inv['payments']), least(safe(amount), due.byHand), widget.inv['tip'], rounds(a));
   List<J> serials(J l) => asList(l['serials']);
 
   /// Something is different: another request.
@@ -91,7 +94,7 @@ class _GoodsBackState extends State<GoodsBack> {
     setState(() => busy = false);
     if (inv == null) return;
     a.refreshShift();
-    final cn = asList(inv!['credit_notes']).last, slip = returnRows(a, inv!, cn, lines, refund);
+    final cn = asList(inv!['credit_notes']).last, slip = returnRows(a, inv!, cn, lines);
     await showDialog<void>(context: context, builder: (d) => AlertDialog(
         title: Text('${tr('returnDone')} · ${cn['number']}'), content: Text('${tr('returnTotal')}: ${show(cn['total'])}'),
         actions: [
@@ -150,6 +153,7 @@ class _GoodsBackState extends State<GoodsBack> {
                   onPressed: () async { final v = await typeNumber(context, tr('refundAmt'), amount); if (v != null) set(() => typed = v); },
                   child: Row(children: [Expanded(child: Text(tr('refundAmt'))), Num(show(amount), size: 17)]))),
             ],
+            if (way == 'cash') if (roundingText(handed - least(safe(amount), d.byHand), handed, back: true) case final r?) Padding(padding: const EdgeInsets.only(top: 8), child: Text(r, style: const TextStyle(fontWeight: FontWeight.w700))),
             if (d.toCard > zero) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('giftBackAlone'), style: TextStyle(color: tone.muted))),
           ],
           Err(error),
