@@ -201,6 +201,7 @@ class PlatformSettings(models.Model):
     """Single row: what the public site shows and the trial length (reference v-p-set). Edited by platform staff."""
     support_email = models.EmailField(blank=True)
     sales_whatsapp = models.CharField(max_length=20, blank=True)
+    lead_numbers = models.JSONField(default=list, blank=True)   # more WhatsApp numbers told about each request from the site; never shown in public
     headline_ar = models.CharField(max_length=200, blank=True)
     headline_en = models.CharField(max_length=200, blank=True)
     sub_ar = models.CharField(max_length=400, blank=True)

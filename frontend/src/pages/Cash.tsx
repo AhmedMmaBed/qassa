@@ -198,7 +198,7 @@ export default function Cash() {
   const [moving, setMoving] = useState(false)
   const closeS = useSave<CashSession>([['session']], (s) => { ok(); setReport(s.id) })   // print the shift report right after closing
   const approve = useSave<CashSession>([['session']], ok)
-  const card = useManagerCard()
+  const card = useManagerCard(branch?.id)
   const reg = useRegister()
   const { has } = useFeatures(branch?.id)
   const retail = has('retail_pos')

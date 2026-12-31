@@ -304,12 +304,15 @@ function TenantApp() {
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
-    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
-    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
     { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
+  ]
+  // the till has a section of its own: what holds in each branch, and its devices
+  const tillPages: NavItem[] = [
+    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
+    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
   ]
   // Same menus as the reference (js/core/auth-nav.js CPAGES / PAGES), plus the accounting screens it doesn't have.
   const companyMenu: [string, NavItem[]][] = [
@@ -334,6 +337,7 @@ function TenantApp() {
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') },
       { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') },
     ]],
+    [t('mod.till'), tillPages],
     [t('nav.accounting'), acc(true)],
     [t('nav.g.system'), system],
   ]
@@ -378,8 +382,9 @@ function TenantApp() {
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
-    // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
-    ...(canCo ? [[t('nav.g.system'), system.filter((x) => ['/devices', '/till-settings'].includes(x.path))] as [string, NavItem[]]] : [
+    [t('mod.till'), tillPages],
+    // the owner inside a branch: the other settings are in the company's menu
+    ...(canCo ? [] : [
       [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses' && x.path !== '/treasury')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],

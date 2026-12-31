@@ -33,7 +33,7 @@ ERASED = [
     "core_numbersequence", "core_outboxevent",
 ]
 KEPT = [
-    "tenancy_branch", "tenancy_legalentity", "tenancy_membership", "tenancy_membershipbranch", "tenancy_role", "tenancy_salonsettings",
+    "tenancy_branch", "tenancy_legalentity", "tenancy_membership", "tenancy_membershipbranch", "tenancy_role", "tenancy_salonsettings", "tenancy_branchtillsettings",
     "catalog_service", "catalog_servicecategory", "catalog_serviceprice",
     "staff_staffmember", "staff_staffbranch", "staff_staffskill", "staff_timeoff", "staff_workinghours",
     "inventory_product", "inventory_supplier", "inventory_productcategory", "inventory_brand", "inventory_unit", "inventory_productunit",

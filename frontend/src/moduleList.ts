@@ -4,14 +4,15 @@ export type Page = NavItem & { at?: 'company' | 'branch' }
 export type Module = { id: string; icon: string; pages: Page[] }
 
 export const MODULES: [id: string, icon: string, paths: string[]][] = [
-  ['sales', 'receipt', ['/invoices', '/cash', '/treasury', '/bookings', '/quotations', '/installments', '/offline-receipts']],
+  ['sales', 'receipt', ['/invoices', '/treasury', '/bookings', '/quotations', '/installments']],
+  ['till', 'cart', ['/till-settings', '/cash', '/offline-receipts', '/devices']],
   ['stock', 'box', ['/products', '/inventory', '/stock', '/labels', '/services', '/imports']],
   ['buying', 'truck', ['/purchasing', '/supplier-accounts', '/accounting/payables', '/buying-settings']],
   ['customers', 'users', ['/customers', '/promotions', '/marketing', '/social', '/gift-cards', '/loyalty', '/loyalty/programs', '/feedback']],
   ['staff', 'user', ['/staff', '/commissions', '/users']],
   ['books', 'wallet', ['/accounting/expenses', '/accounting/statements', '/accounting/journal', '/accounting/trial-balance', '/accounting/assets', '/accounting/settlements', '/accounting/periods', '/accounting/retail', '/accounting/tax', '/accounting/xbrl']],
   ['reports', 'chart', ['/reports', '/reports/retail', '/insights']],
-  ['setup', 'settings', ['/settings', '/till-settings', '/org', '/devices', '/features', '/whatsapp', '/online-payments', '/subscription', '/support']],
+  ['setup', 'settings', ['/settings', '/org', '/features', '/whatsapp', '/online-payments', '/subscription', '/support']],
 ]
 /** Reached from the bar at the top, not from a module. */
 export const OUTSIDE = ['/home', '/company', '/pos']

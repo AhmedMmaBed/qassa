@@ -752,7 +752,8 @@
     "commission_not_cancellable": "Only a commission payout or settlement can be cancelled",
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
-    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first"
+    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1768,6 +1769,9 @@
     "identity": "Contact",
     "supportEmail": "Support email",
     "salesWa": "Sales WhatsApp",
+    "leadNumbers": "WhatsApp numbers that receive site requests",
+    "leadNumberAdd": "Add a number",
+    "leadNumbersHelp": "Each request from the site's form is sent to the sales number and to these numbers (up to 10). With more numbers, fewer requests are sent per hour; the rest are on the contact requests page. They are not shown on the site. Write the country code for numbers outside Kuwait.",
     "trialDays": "Trial (days)",
     "trialHelp": "Shown on the site and applied to new companies",
     "cashLimit": "Cash limit per sale (KWD)",
@@ -3254,7 +3258,18 @@
     "till_card_close": "Close the shift only with the card",
     "till_card_closeHelp": "The cashier counts the cash and the manager closes the shift with their card.",
     "till_card_pin": "PIN with the card",
-    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card."
+    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card.",
+    "where": "Settings of",
+    "company": "All branches",
+    "companyHelp": "The main setting of every branch. A branch with a setting of its own keeps it.",
+    "branchHelp": "What you change here is only for {{name}}. The rest follows \"All branches\".",
+    "ownPill": "Own setting",
+    "reset": "Follow all branches again",
+    "branches": "Settings of each branch",
+    "same": "As all branches",
+    "own": "Own settings: {{n}}",
+    "edit": "Branch settings",
+    "locked": "Changed only by the owner or someone who manages every branch."
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -4660,7 +4675,8 @@
     "staff": "Staff",
     "books": "Accounting",
     "reports": "Reports",
-    "setup": "Settings"
+    "setup": "Settings",
+    "till": "Till management"
   },
   "mcard": {
     "title": "Manager's card",
