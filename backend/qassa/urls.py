@@ -46,6 +46,7 @@ from apps.customers.api import app as capp
 from apps.customers.api import app_more as cmore
 from apps.platform.api import console as con
 from apps.platform.api import books
+from apps.platform.api import signup as sgn
 from apps.pos.api import manage
 from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
@@ -193,6 +194,13 @@ urlpatterns = [
     path(api + "support/tickets", con.MyTicketsView.as_view()),
     path(api + "support/tickets/<int:pk>/reply", con.MyTicketReplyView.as_view()),
     path(api + "subscription/invoices", con.MyInvoicesView.as_view()),
+    path(api + "public/signup", sgn.SignUpInfoView.as_view()),
+    path(api + "public/signup/start", sgn.SignUpStartView.as_view()),
+    path(api + "public/signup/resend", sgn.SignUpResendView.as_view()),
+    path(api + "public/signup/verify", sgn.SignUpVerifyView.as_view()),
+    path(api + "public/signup/finish", sgn.SignUpFinishView.as_view()),
+    path(api + "platform/tenants/<int:pk>/approve", sgn.SignUpApproveView.as_view()),
+    path(api + "platform/tenants/<int:pk>/go-live", sgn.SignUpGoLiveView.as_view()),
     path(api + "public/leads", con.PublicLeadView.as_view()),
     path(api + "public/site", con.PublicSiteView.as_view()),
     path(api + "public/site/<str:lang>/<str:part>", PublicSitePartView.as_view()),

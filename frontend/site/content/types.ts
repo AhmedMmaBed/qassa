@@ -30,4 +30,5 @@ export type SitePage = {
   cta?: { h: L; p: L }
   form?: boolean                 // the request form is on the page itself
   noindex?: boolean
+  legal?: boolean        // terms: no invitation to try the product under them
 }

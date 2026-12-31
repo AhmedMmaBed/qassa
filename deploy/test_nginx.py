@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST, SITE, PWA = ROOT / "frontend/dist", ROOT / "frontend/site-dist", ROOT / "deploy/pwa"
 PLATFORM, SALON = "kuw1.com", "cut.kuw1.com"
 EXPIRED = 2.2   # the test keeps live pieces for 1 s, and nginx counts whole seconds
-NOINDEX = {"/ar/terms", "/en/terms"}   # still under legal review
+NOINDEX = {"/ar/terms", "/en/terms", "/ar/trial-terms", "/en/trial-terms"}   # still under legal review
 PAGES = ["/"] + ["/" + p.relative_to(SITE).with_suffix("").as_posix() for p in SITE.rglob("*.html") if p.stem not in ("index", "404")]
 
 
@@ -122,7 +122,7 @@ class NginxTest(unittest.TestCase):
             self.assertNotIn("fbq", self.get("/login", Cookie=cookie)[2])
 
     def test_public_pages_are_complete_without_javascript(self):
-        self.assertEqual(len(PAGES), 66)
+        self.assertEqual(len(PAGES), 68)
         seen = {}
         for path in PAGES:
             with self.subTest(path):
@@ -158,7 +158,7 @@ class NginxTest(unittest.TestCase):
                 body = self.get(path)[2]
                 raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', body, re.S)[1]
                 graph = {x["@type"]: x for x in json.loads(raw)["@graph"]}
-                soon = path.endswith(("/products/stock", "/terms"))
+                soon = path.endswith(("/products/stock", "/terms", "/trial-terms"))
                 self.assertEqual("SoftwareApplication" in graph, not soon)   # what cannot be bought yet is not offered to search engines
                 if not soon:
                     self.assertEqual(graph["SoftwareApplication"]["offers"][0]["price"], "15.000")
@@ -285,7 +285,7 @@ class NginxTest(unittest.TestCase):
     # ---- back-office and API on the platform address ----
     def test_every_app_route_opens_the_app(self):
         src = (ROOT / "frontend/src/App.tsx").read_text()
-        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos", "/display"}
+        routes = set(re.findall(r'<Route path="(/[^"]+)"', src)) | {"/login", "/signup", "/set-password", "/rate/abc", "/pay/D1-AB", "/dashboard", "/dashboard/pos", "/display"}
         self.assertGreater(len(routes), 35)
         for path in routes:
             with self.subTest(path):

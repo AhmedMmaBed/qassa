@@ -6901,6 +6901,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/TenantOut'
           description: ''
+  /api/v1/platform/tenants/{id}/approve:
+    post:
+      operationId: v1_platform_tenants_approve_create
+      description: Our team looked at a company opened on the site.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpApproved'
+          description: ''
   /api/v1/platform/tenants/{id}/billing:
     get:
       operationId: v1_platform_tenants_billing_retrieve
@@ -7115,6 +7147,40 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/platform/tenants/{id}/go-live:
+    post:
+      operationId: v1_platform_tenants_go_live_create
+      description: 'Our team, with the password of whoever does it: ends the training
+        of a company opened on the site. There is no way back.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpLive'
           description: ''
   /api/v1/platform/tenants/{id}/grants:
     post:
@@ -9529,6 +9595,7 @@ paths:
       tags:
       - v1
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -9596,6 +9663,7 @@ paths:
       tags:
       - v1
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -9604,6 +9672,124 @@ paths:
               schema:
                 type: string
                 format: binary
+          description: ''
+  /api/v1/public/signup:
+    get:
+      operationId: v1_public_signup_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpInfo'
+          description: ''
+  /api/v1/public/signup/finish:
+    post:
+      operationId: v1_public_signup_finish_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpDone'
+          description: ''
+  /api/v1/public/signup/resend:
+    post:
+      operationId: v1_public_signup_resend_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpSent'
+          description: ''
+  /api/v1/public/signup/start:
+    post:
+      operationId: v1_public_signup_start_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpSent'
+          description: ''
+  /api/v1/public/signup/verify:
+    post:
+      operationId: v1_public_signup_verify_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpProven'
           description: ''
   /api/v1/public/site:
     get:
@@ -13667,8 +13853,9 @@ paths:
   /api/v1/training/go-live:
     post:
       operationId: v1_training_go_live_create
-      description: 'The owner, with their password: erases the training work and starts
-        for real. Works once.'
+      description: |-
+        The owner, with their password: erases the training work and starts for real. Works once. For a company opened on the site our team does it
+        (SignUpGoLiveView).
       tags:
       - v1
       requestBody:
@@ -15470,6 +15657,18 @@ components:
         notes:
           type: string
           default: ''
+    CodeIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+      required:
+      - code
+      - token
     CodesIn:
       type: object
       properties:
@@ -16451,6 +16650,18 @@ components:
           maxLength: 80
       required:
       - date_to
+    FinishIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          maxLength: 128
+      required:
+      - password
+      - token
     FloatSourceEnum:
       enum:
       - safe
@@ -16472,7 +16683,7 @@ components:
       properties:
         email:
           type: string
-          format: email
+          maxLength: 254
       required:
       - email
     FreezeIn:
@@ -17441,6 +17652,33 @@ components:
       description: |-
         * `ar` - ar
         * `en` - en
+    LeadCompany:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        in_review:
+          type: boolean
+        slug:
+          type: string
+        wanted_name:
+          type: string
+        trial_ends:
+          type: string
+          format: date
+          nullable: true
+        data_due:
+          type: boolean
+      required:
+      - data_due
+      - id
+      - in_review
+      - slug
+      - status
+      - trial_ends
+      - wanted_name
     LeadIn:
       type: object
       properties:
@@ -17581,10 +17819,16 @@ components:
           type: string
           format: date-time
           readOnly: true
+        company:
+          allOf:
+          - $ref: '#/components/schemas/LeadCompany'
+          nullable: true
+          readOnly: true
       required:
       - branches
       - business_type
       - city
+      - company
       - contact_method
       - contact_name
       - created_at
@@ -17927,6 +18171,14 @@ components:
           type: string
         training:
           type: boolean
+        in_review:
+          type: boolean
+        self_opened:
+          type: boolean
+        trial_ends:
+          type: string
+          format: date
+          nullable: true
         tenant_business_type:
           type: string
         features:
@@ -17960,16 +18212,19 @@ components:
       - all_branches
       - branch_ids
       - features
+      - in_review
       - permissions
       - places
       - role
       - role_name
+      - self_opened
       - support
       - tenant_business_type
       - tenant_id
       - tenant_name
       - tenant_status
       - training
+      - trial_ends
     MergeIn:
       type: object
       properties:
@@ -19330,6 +19585,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+        company:
+          allOf:
+          - $ref: '#/components/schemas/LeadCompany'
+          nullable: true
+          readOnly: true
     PatchedLocation:
       type: object
       properties:
@@ -19615,6 +19875,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        signup_open:
+          type: boolean
+        signup_daily_limit:
+          type: integer
+          maximum: 200
+          minimum: 0
+        signup_check_ready:
+          type: boolean
+          readOnly: true
     PatchedPriceList:
       type: object
       properties:
@@ -20840,6 +21109,17 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        signup_open:
+          type: boolean
+        signup_daily_limit:
+          type: integer
+          maximum: 200
+          minimum: 0
+        signup_check_ready:
+          type: boolean
+          readOnly: true
+      required:
+      - signup_check_ready
     PointsAdjustIn:
       type: object
       properties:
@@ -22905,6 +23185,91 @@ components:
           default: '0.000'
       required:
       - name
+    SignUpApproveIn:
+      type: object
+      properties:
+        address:
+          type: string
+          default: ''
+          maxLength: 40
+    SignUpApproved:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        in_review:
+          type: boolean
+      required:
+      - id
+      - in_review
+      - slug
+    SignUpDone:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
+    SignUpGoLiveIn:
+      type: object
+      properties:
+        password:
+          type: string
+      required:
+      - password
+    SignUpInfo:
+      type: object
+      properties:
+        open:
+          type: boolean
+        trial_days:
+          type: integer
+        check:
+          type: string
+        activities:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - activities
+      - check
+      - open
+      - trial_days
+    SignUpLive:
+      type: object
+      properties:
+        id:
+          type: integer
+        training:
+          type: boolean
+      required:
+      - id
+      - training
+    SignUpProven:
+      type: object
+      properties:
+        proven:
+          type: boolean
+        has_account:
+          type: boolean
+      required:
+      - has_account
+      - proven
+    SignUpSent:
+      type: object
+      properties:
+        token:
+          type: string
+        resend_after:
+          type: integer
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - resend_after
     SiteChatForgetIn:
       type: object
       properties:
@@ -23000,6 +23365,53 @@ components:
         * `cash` - cash
         * `bank` - bank
         * `payroll` - payroll
+    StartIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        business_name:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          maxLength: 20
+        activity:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        email:
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+          - type: string
+            maxLength: 0
+        wanted_name:
+          type: string
+          default: ''
+          maxLength: 40
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LangEnum'
+          default: ar
+        accept_terms:
+          type: boolean
+        website:
+          type: string
+          default: ''
+          maxLength: 300
+        check:
+          type: string
+          default: ''
+          maxLength: 2048
+      required:
+      - accept_terms
+      - activity
+      - business_name
+      - full_name
+      - phone
     StateEnum:
       enum:
       - new
@@ -23593,6 +24005,10 @@ components:
           $ref: '#/components/schemas/TenantStatusEnum'
         training:
           type: boolean
+        in_review:
+          type: boolean
+        self_opened:
+          type: boolean
         default_business_type:
           $ref: '#/components/schemas/BusinessTypeEnum'
         plan:
@@ -23761,6 +24177,14 @@ components:
       - amount
       - branch_id
       - method
+    TokenIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+      required:
+      - token
     ToneEnum:
       enum:
       - friendly

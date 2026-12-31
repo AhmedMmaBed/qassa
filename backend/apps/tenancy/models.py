@@ -28,6 +28,11 @@ class Tenant(models.Model):
     # practising before opening: nothing leaves to customers, and going live erases it (services/training.py). One way.
     training = models.BooleanField(default=False)
     live_at = models.DateTimeField(null=True, blank=True)
+    # opened by its owner on the site and not looked at by our team yet: not shown to the public, and nothing reaches other people
+    # from it (services/review.py)
+    in_review = models.BooleanField(default=False)
+    # opened by its owner on the site; stays after the review. Our team, and not the owner, ends its training (services/signup.py)
+    self_opened = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

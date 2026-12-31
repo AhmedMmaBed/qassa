@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny
@@ -21,6 +21,7 @@ from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
 from apps.platform.services import billing
 from apps.platform.services.leads import save_lead
+from apps.platform.services.signup import REVIEW_AFTER_DAYS
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
 from apps.tenancy.models import Branch, Membership, Tenant
 
@@ -353,11 +354,27 @@ class PublicLeadView(APIView):
         return Response({"ok": True}, status=status.HTTP_201_CREATED)
 
 
+LeadCompany = inline_serializer("LeadCompany", {
+    "id": serializers.IntegerField(), "status": serializers.CharField(), "in_review": serializers.BooleanField(), "slug": serializers.CharField(),
+    "wanted_name": serializers.CharField(), "trial_ends": serializers.DateField(allow_null=True), "data_due": serializers.BooleanField()}, allow_null=True)
+
+
 class LeadOut(serializers.ModelSerializer):
+    company = serializers.SerializerMethodField()     # the one its owner opened on the site
+
+    @extend_schema_field(LeadCompany)
+    def get_company(self, obj):
+        t = obj.tenant
+        if t is None:
+            return None
+        ends, made = billing.trial_closes_on(t), getattr(t, "signup", None)
+        return {"id": t.id, "status": t.status, "in_review": t.in_review, "slug": t.slug, "wanted_name": made.wanted_name if made else "", "trial_ends": ends,
+                "data_due": bool(ends and t.status == Tenant.Status.READ_ONLY and (business_date() - ends).days >= REVIEW_AFTER_DAYS)}
+
     class Meta:
         model = Lead
         fields = ["id", "salon_name", "contact_name", "phone", "email", "business_type", "branches", "plan_code", "city",
-                  "message", "industry", "product", "current_system", "contact_method", "language", *LEAD_SOURCE, "status", "notes", "created_at"]
+                  "message", "industry", "product", "current_system", "contact_method", "language", *LEAD_SOURCE, "status", "notes", "created_at", "company"]
         read_only_fields = [f for f in fields if f not in ("status", "notes")]
 
 
@@ -366,7 +383,7 @@ class PlatformLeadsView(APIView):
 
     @extend_schema(responses=LeadOut(many=True))
     def get(self, request):
-        return Response(LeadOut(Lead.objects.all()[:300], many=True).data)
+        return Response(LeadOut(Lead.objects.select_related("tenant__subscription", "tenant__signup")[:300], many=True).data)
 
 
 class PlatformLeadDetailView(APIView):
@@ -474,6 +491,13 @@ class PlatformSettingsSerializer(serializers.Serializer):
     trial_days = serializers.IntegerField(min_value=0, max_value=90, required=False)
     klickpay_officer_whatsapp = serializers.CharField(max_length=20, required=False, allow_blank=True)
     cash_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False)
+    signup_open = serializers.BooleanField(required=False)
+    signup_daily_limit = serializers.IntegerField(min_value=0, max_value=200, required=False)
+    signup_check_ready = serializers.SerializerMethodField()      # without it the switch opens nothing
+
+    def get_signup_check_ready(self, obj) -> bool:
+        from apps.platform.services.signup import check_ready
+        return check_ready()
 
 
 class PlatformSettingsView(APIView):

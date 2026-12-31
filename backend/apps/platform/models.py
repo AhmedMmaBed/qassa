@@ -50,6 +50,8 @@ class Subscription(models.Model):
     extra_branches = models.PositiveSmallIntegerField(default=0)
     extra_registers = models.PositiveSmallIntegerField(default=0)
     extra_pda = models.PositiveSmallIntegerField(default=0)
+    # opened on the site by its owner: without a subscription it is read-only after the trial. Companies we open ourselves are never closed
+    trial_closes = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
 
 
@@ -175,6 +177,7 @@ class Lead(models.Model):
     source_landing = models.CharField(max_length=200, blank=True)    # first page of the visit
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
     notes = models.TextField(blank=True)
+    tenant = models.ForeignKey("tenancy.Tenant", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")   # they opened it themselves on the site
     ip = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -215,12 +218,44 @@ class PlatformSettings(models.Model):
     klickpay_officer_whatsapp = models.CharField(max_length=20, blank=True)   # KlickPay's accounts officer: receives salons' documents
     # sales above this take no cash at all, not even part of it (Kuwait: KWD 10 for salons, decisions 32 and 220 of 2026). 0 = no limit
     cash_limit = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    signup_open = models.BooleanField(default=False)          # owners may open a company themselves on the site
+    signup_daily_limit = models.PositiveSmallIntegerField(default=20)
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod
     def get(cls):
         obj, _ = cls.objects.get_or_create(id=1)
         return obj
+
+
+class SignUp(models.Model):
+    """An owner opening a company on the site (services/signup.py). Found only by the secret given to their browser, never by number
+    or phone. One that is not finished is deleted after a week (the privacy policy says so)."""
+    secret_hash = models.CharField(max_length=64, unique=True)
+    phone = models.CharField(max_length=20)
+    full_name = models.CharField(max_length=120)
+    business_name = models.CharField(max_length=120)
+    activity = models.CharField(max_length=40)
+    email = models.EmailField(blank=True)                    # as typed: nobody proved it, so it signs nobody in
+    wanted_name = models.CharField(max_length=40, blank=True)   # of the company's address; given by our team, not by this form
+    language = models.CharField(max_length=2, default="ar")
+    terms_version = models.CharField(max_length=10)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    phone_proven_at = models.DateTimeField(null=True, blank=True)
+    tenant = models.OneToOneField("tenancy.Tenant", null=True, blank=True, on_delete=models.CASCADE, related_name="signup")
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+
+class SignUpCode(models.Model):
+    """A code sent for a sign-up, written before it is sent so that every attempt counts towards the limits. Hash only."""
+    signup = models.ForeignKey(SignUp, on_delete=models.CASCADE, related_name="codes")
+    phone = models.CharField(max_length=20, db_index=True)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
 
 class SiteChat(models.Model):

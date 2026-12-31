@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import serializers, status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -223,13 +224,14 @@ class PublicServiceImageView(APIView):
         domain_tenant_id was falsy, so suspended salons' images leaked on the platform host.
     """
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [SessionAuthentication]      # only to know a company's own people while it waits for approval
 
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request, pk):
         from django.http import FileResponse, Http404
 
         from apps.tenancy.models import Tenant
+        from apps.tenancy.services.review import picture_cache
         svc = Service.unscoped.filter(id=pk, is_active=True).exclude(image="").first()
         if svc is None:
             raise Http404
@@ -239,8 +241,9 @@ class PublicServiceImageView(APIView):
         # Any host: a suspended salon is hidden exactly like its storefront (no existence hint).
         if not Tenant.objects.filter(id=svc.tenant_id).exclude(status=Tenant.Status.SUSPENDED).exists():
             raise Http404
+        cache = picture_cache(request, svc.tenant_id)      # not public until our team has approved a company opened on the site
         r = FileResponse(svc.image.open("rb"), content_type="image/jpeg")
-        r["Cache-Control"] = "public, max-age=604800, immutable"
+        r["Cache-Control"] = cache
         r["X-Content-Type-Options"] = "nosniff"
         r["X-Robots-Tag"] = "noindex"  # marketing image; don't let it be search-indexed per tenant
         return r

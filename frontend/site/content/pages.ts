@@ -266,11 +266,11 @@ export const COMPANY: Record<string, SitePage> = {
     faq: [],   // the full list: HOME_FAQ below
   },
   terms: {
-    name: b('شروط الموقع', 'Website terms'), teaser: b('استخدام هذا الموقع', 'Using this website'), noindex: true,
+    name: b('شروط الموقع', 'Website terms'), teaser: b('استخدام هذا الموقع', 'Using this website'), noindex: true, legal: true,
     title: b('شروط استخدام موقع KUW1', 'KUW1 Website Terms'),
     desc: b('شروط استخدام موقع KUW1 التعريفي: ما يعرضه الموقع، والأسعار، والعلامات، وكيف يُتفق على شروط الاشتراك نفسه.', 'Terms for using the KUW1 marketing website: what it shows, prices, trademarks, and how the terms of a subscription are agreed.'),
     h1: b('شروط استخدام الموقع', 'Website terms'),
-    sub: b('تخص هذه الصفحة الموقع التعريفي فقط. شروط الاشتراك في النظام يُتفق عليها كتابة قبل البدء.', 'This page covers the public website only. The terms of a subscription are agreed in writing before you start.'),
+    sub: b('تخص هذه الصفحة الموقع التعريفي فقط. شروط الاشتراك في النظام يُتفق عليها كتابة قبل البدء، وللحساب التجريبي الذي تفتحه بنفسك شروط التجربة.', 'This page covers the public website only. The terms of a subscription are agreed in writing before you start, and a trial account you open yourself has the trial terms.'),
     blocks: [
       { k: 'text', h: b('محتوى الموقع', 'What the site shows'), paras: [
         b('نحرص على أن تكون المعلومات صحيحة، وقد تتغير مع تطور النظام. ما عليه علامة «قريبًا» ليس متاحًا، ولا يُعد عرضًا ملزمًا أو وعدًا بتاريخ.', 'We work to keep the information correct, and it may change as the system develops. Anything marked “Coming soon” is not available and is neither a binding offer nor a promise of a date.'),
@@ -284,12 +284,39 @@ export const COMPANY: Record<string, SitePage> = {
         b('سياسة الخصوصية تشرح ما نجمعه عند إرسال النموذج وكيف نستخدمه.', 'The privacy policy explains what we collect when you send the form and how we use it.')] }],
     faq: [],
   },
+  // A draft: the owner or a lawyer reads it before sign-up on the site is opened. A new wording gets a new TERMS_VERSION (backend services/signup.py).
+  'trial-terms': {
+    name: b('شروط التجربة', 'Trial terms'), teaser: b('الحساب التجريبي الذي تفتحه بنفسك', 'The trial account you open yourself'), noindex: true, legal: true,
+    title: b('شروط التجربة المجانية لنظام KUW1', 'KUW1 Free Trial Terms'),
+    desc: b('شروط الحساب التجريبي الذي يفتحه صاحب العمل بنفسه في KUW1: المدة، وما يتاح خلالها، وما يحدث لبياناتك بعدها، ومسؤوليات الطرفين.', 'Terms of the trial account you open on KUW1: how long it lasts, what it includes, what happens to your data afterwards, and who is responsible for what.'),
+    h1: b('شروط التجربة المجانية', 'Free trial terms'),
+    sub: b('توافق على هذه الشروط عندما تفتح حسابًا تجريبيًا بنفسك من الموقع.', 'You accept these terms when you open a trial account yourself on the site.'),
+    blocks: [
+      { k: 'text', h: b('التجربة', 'The trial'), paras: [
+        b('التجربة مجانية ولا تطلب بطاقة. تظهر مدتها عند التسجيل وداخل حسابك، ولا تتحول إلى اشتراك مدفوع من تلقاء نفسها.', 'The trial is free and asks for no card. Its length is shown when you sign up and inside your account, and it never turns into a paid subscription by itself.'),
+        b('يفتح الحساب شخص مخوّل من صاحب النشاط، باسم نشاط حقيقي ورقم واتساب يخصه. حساب واحد لكل نشاط.', 'The account is opened by someone authorised by the business, with the name of a real business and a WhatsApp number of their own. One account for each business.'),
+        b('نذكّرك على واتساب قبل نهاية التجربة بأسبوع وقبلها بيوم.', 'We remind you on WhatsApp a week before the trial ends and the day before.')] },
+      { k: 'text', tone: 'soft', h: b('مراجعة الحساب', 'Review of the account'), paras: [
+        b('يبدأ الحساب في وضع التدريب، ويراجعه فريقنا قبل تفعيل عنوانه على الإنترنت ودعوة الموظفين وربط واتساب. ويبدأ فريقنا العمل الفعلي بعد الاتفاق معك.', 'The account starts in training mode. Our team reviews it before its web address works and before staff are invited or WhatsApp is connected, and goes live for you once you agree.'),
+        b('قد نرفض اسمًا يخص جهة أخرى، أو نوقف حسابًا يُستخدم للإضرار بالآخرين أو لإرسال رسائل مزعجة أو لنشاط يخالف القانون.', 'We may refuse a name that belongs to someone else, or stop an account used to harm others, to send unwanted messages or for an unlawful activity.'),
+        b('عند بدء العمل الفعلي تُمسح مبيعات التدريب وعملاؤه نهائيًا، ويبقى ما جهّزته من منتجات وخدمات وإعدادات.', 'Going live erases the practice sales and customers for good, and keeps the products, services and settings you prepared.')] },
+      { k: 'text', h: b('بعد نهاية التجربة', 'After the trial'), paras: [
+        b('إن لم تشترك يصبح الحساب للقراءة فقط: ترى بياناتك ولا تضيف إليها. وعند الاشتراك يعود كما كان، ولا تُحاسب عن مدة التوقف.', 'If you do not subscribe, the account becomes read-only: you see your data and add nothing to it. When you subscribe it works again, and you are not charged for the time it was closed.'),
+        b('نحتفظ ببياناتك 90 يومًا على الأقل بعد نهاية التجربة، ثم نراجع مصيرها، ولا تُحذف تلقائيًا. تستطيع في أي وقت أن تطلب نسخة منها أو حذفها.', 'We keep your data for at least 90 days after the trial ends, then decide what to do with it; nothing is deleted automatically. You can ask for a copy of it, or for its deletion, at any time.'),
+        b('الاشتراك المدفوع يبدأ باتفاق معك على الباقة والسعر.', 'A paid subscription starts with an agreement with you on the plan and the price.')] },
+      { k: 'text', tone: 'soft', h: b('المسؤولية', 'Responsibilities'), paras: [
+        b('بياناتك ملك لك. أنت مسؤول عن صحة ما تدخله، وعن إذن عملائك وموظفيك باستخدام بياناتهم، وعن سرية كلمة المرور.', 'Your data is yours. You are responsible for the accuracy of what you enter, for having your customers’ and staff’s permission to use their details, and for keeping your password secret.'),
+        b('التجربة للتعرف على النظام وتُقدَّم كما هي. لا تعتمد عليها وحدها في حساباتك أو التزاماتك القانونية قبل أن تشترك وتبدأ العمل الفعلي.', 'The trial is for getting to know the system and is provided as it is. Do not rely on it alone for your accounts or legal obligations before you subscribe and go live.')] },
+      { k: 'text', h: b('الخصوصية والتغييرات', 'Privacy and changes'), paras: [
+        b('سياسة الخصوصية تشرح ما نجمعه عند التسجيل ومدة حفظه. إذا تغيّرت هذه الشروط ننشر النسخة الجديدة هنا، ونحفظ مع حسابك رقم النسخة التي وافقت عليها.', 'The privacy policy explains what we collect when you sign up and how long we keep it. If these terms change we publish the new version here, and your account records which version you accepted.')] }],
+    faq: [],
+  },
 }
 
 /** Home shows the first ones; /faq shows them all. Keep the answers in step with the product. */
 export const HOME_FAQ: SitePage['faq'] = [
   [b('ما هو KUW1؟', 'What is KUW1?'), b('KUW1 منصة لإدارة الأعمال في الكويت تجمع البيع والمخزون والحسابات والعملاء والتقارير. للمحلات والبقالات وتجار الجملة، وللصالونات ومحلات الحلاقة.', 'KUW1 is a business management platform for Kuwait that brings together sales, stock, accounts, customers and reports. It is for shops, groceries and wholesalers, and for salons and barbershops.')],
-  [b('كيف أبدأ؟', 'How do I get started?'), b('اطلب عرضًا أو تجربة من الموقع. يتصل بك فريقنا ويفتح الحساب ويستورد بياناتك. لا يوجد تسجيل ذاتي حاليًا.', 'Request a demo or trial on this site. Our team calls you, opens the account and imports your data. There is no self sign-up at the moment.')],
+  [b('كيف أبدأ؟', 'How do I get started?'), b('اطلب عرضًا أو تجربة من الموقع. يتصل بك فريقنا ويفتح الحساب ويستورد بياناتك.', 'Request a demo or trial on this site. Our team calls you, opens the account and imports your data.')],
   [b('كم سعر الاشتراك؟', 'How much does it cost?'), b('تبدأ الباقات من {from} شهريًا، وأول {trial} يومًا مجانًا دون بطاقة. تختلف الباقات في عدد الفروع والمستخدمين والمزايا.', 'Plans start from {from} a month, and the first {trial} days are free with no card. Plans differ in branches, users and features.')],
   [b('ما الأجهزة التي أحتاجها؟', 'What hardware do I need?'), b('جهاز لوحي أو حاسوب بمتصفح حديث. الطابعة الحرارية اختيارية، ويدعم تطبيق أندرويد طابعات 58 و80 مم.', 'A tablet or computer with a modern browser. A thermal printer is optional; the Android app supports 58 and 80 mm printers.')],
   [b('هل المحاسبة حقيقية أم مجرد تقارير؟', 'Is it real accounting or just reports?'), b('قيد مزدوج كامل: كل فاتورة ومرتجع وشراء يُنشئ قيدًا متوازنًا، ومنه ميزان المراجعة وقائمة الدخل والمركز المالي. ويبقى دور محاسبك في المراجعة.', 'Full double entry: each sale, return and purchase creates a balanced entry, which feeds the trial balance, income statement and balance sheet. Your accountant still reviews it.')],

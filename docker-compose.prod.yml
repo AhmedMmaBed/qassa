@@ -41,6 +41,8 @@ services:
       KLICKPAY_STAGING_URL: ${KLICKPAY_STAGING_URL:-https://api.staging.klick-pay.com/v3}
       SOCIAL_API_URL: ${SOCIAL_API_URL:-}                         # social media marketing: off while either is empty
       SOCIAL_PARTNER_KEY: ${SOCIAL_PARTNER_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}                 # check in front of online sign-up, which stays closed while either is empty
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       QASSA_FCM_SERVICE_ACCOUNT: ${QASSA_FCM_SERVICE_ACCOUNT:-}   # notifications on phones: off while empty
       QASSA_APP_MIN_VERSIONS: ${QASSA_APP_MIN_VERSIONS:-}         # e.g. {"kuw1": "1.1.0"}; empty stops no version
       KLICKPAY_PRODUCTION_URL: ${KLICKPAY_PRODUCTION_URL:-}       # set only once KlickPay confirms it in writing
