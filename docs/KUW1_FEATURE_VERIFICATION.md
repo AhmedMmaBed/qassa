@@ -24,6 +24,8 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Bookings and queue | Live | `booking/services/appointments.py`, `booking/services/slots.py` | Approved | Salons |
 | Barcode till, held sales, exchanges, gift cards, store credit, quotations | Test | PR 13: `pos/services/`, `pos/models.py` | Available, once PR 13 is live | No physical scanner, drawer or display tested |
 | Manager approval of one sale by PIN on the cashier's till | Test | `pos/services/approval.py`, `frontend/src/pages/RetailPOS.tsx` | Available, once PR 13 is live | Shops only; registered till and a manager's quick PIN; not for accounts that must use two-step sign-in |
+| Manager's card: return and closing the shift; in shops also exchange, discount and removing items | Live, off until the owner turns it on | `pos/services/cards.py`, `frontend/src/till/ManagerCard.tsx`, `backend/tests/test_manager_card.py`, D-019 | Available | Needs internet; not for accounts that must use two-step sign-in; removing an item is stopped on the screen only; PIN with the card is a switch of its own |
+| Quick cash buttons (both tills); kept invoice, automatic print and drawer (salons); suggested products (shops) | Live, off until the owner turns them on | `frontend/src/till/`, `backend/tests/test_till_settings.py`, D-018 | Available | Kept invoice: same person and device, 12 hours, no name or phone stored on the device; automatic print needs the printers feature; suggestions from the last 6 months of invoices |
 | Online payment | Built, not live | `payments/services/` | Not offered | No live merchant account |
 
 ## KUW1 Inventory
@@ -37,6 +39,7 @@ Paths are under `backend/apps/` unless they start with another folder.
 | Adjustments with reason, movement log | Live | `inventory/services/stock.py` | Approved | |
 | Warehouses, transfers, stocktaking, purchase orders | Test | PR 13: `inventory/services/transfers.py`, `counts.py`, `procurement.py` | Available, once PR 13 is live | |
 | Expiry batches, serial/IMEI, warranty | Test | PR 13: `inventory/services/tracked.py`, `warranty.py` | Available, once PR 13 is live | |
+| Unit with a usual count; pack price follows the piece price until one is typed | Live | `frontend/src/pages/Products.tsx`, `inventory/models.py` (`Unit.size`) | Available | Shops only; the usual count is a suggestion for each product and can be changed |
 | Price lists, units, scale barcodes, promotions | Test | PR 13: `inventory/services/pricing.py`, `units.py`, `barcodes.py`, `loyalty/models.py` | Available, once PR 13 is live | |
 
 ## KUW1 Accounting

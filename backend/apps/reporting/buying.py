@@ -2,7 +2,8 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import Count, F, Max, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, F, Max, Q, Sum, Window
+from django.db.models.functions import Lag
 
 from apps.core.dates import business_date
 from apps.inventory.models import GoodsReceipt, GoodsReceiptLine, PurchaseOrder, PurchaseOrderLine, SupplierReturn, SupplierReturnLine
@@ -51,12 +52,15 @@ def purchases(ctx, compare=""):
 
 def price_steps(ctx: Ctx) -> list[dict]:
     """Each receipt of the period whose unit cost differs from the receipt of the same product before it, whoever supplied it."""
-    earlier = (GoodsReceiptLine.objects.filter(ctx.branch("receipt__branch"), product=OuterRef("product"), unit_cost__gt=0).filter(Q(receipt__received_on__lt=OuterRef("receipt__received_on")) | Q(receipt__received_on=OuterRef("receipt__received_on"), id__lt=OuterRef("id")))
-               .order_by("-receipt__received_on", "-id"))
-    q = (received(ctx).filter(unit_cost__gt=0).annotate(was=Subquery(earlier.values("unit_cost")[:1]), was_from=Subquery(earlier.values("receipt__supplier__name")[:1]), was_on=Subquery(earlier.values("receipt__received_on")[:1]))
-         .exclude(was=None).exclude(was=F("unit_cost")).select_related("product", "receipt__supplier").order_by("-receipt__received_on", "-id"))
+    # the receipts of each product are read once, in order: looking up the one before for every line took seconds in a shop with many receipts
+    before = {k: Window(Lag(f), partition_by=F("product"), order_by=[F("receipt__received_on").asc(), F("id").asc()]) for k, f in
+              (("was", "unit_cost"), ("was_on", "receipt__received_on"), ("was_from", "receipt__supplier__name"))}
+    changed = (GoodsReceiptLine.objects.filter(ctx.branch("receipt__branch"), ctx.goods(), unit_cost__gt=0, receipt__received_on__lte=ctx.d_to).order_by().annotate(**before)
+               .filter(was__isnull=False).exclude(was=F("unit_cost")).values("id", "receipt__received_on", *before))
+    was = {r["id"]: r for r in changed if r["receipt__received_on"] >= ctx.d_from}
+    q = received(ctx).filter(id__in=was).select_related("product", "receipt__supplier").order_by("-receipt__received_on", "-id")
     return [{"_key": x.product_id, "name": name(x.product.name_ar, x.product.name_en), "sku": x.product.sku, "day": x.receipt.received_on, "supplier": x.receipt.supplier.name, "number": x.receipt.number,
-             "was": x.was, "now": x.unit_cost, "change": change(x.unit_cost, x.was), "was_on": x.was_on, "was_from": x.was_from, "price": x.product.sale_price,
+             "was": was[x.id]["was"], "now": x.unit_cost, "change": change(x.unit_cost, was[x.id]["was"]), "was_on": was[x.id]["was_on"], "was_from": was[x.id]["was_from"], "price": x.product.sale_price,
              "margin": percent(x.product.sale_price - x.unit_cost, x.product.sale_price) if x.product.sale_price else None} for x in q]
 
 
