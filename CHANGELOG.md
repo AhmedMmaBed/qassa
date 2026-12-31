@@ -6,10 +6,33 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ## [Unreleased]
 ### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
 - Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
+### Added — several WhatsApp numbers for the platform
+- Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
+- A number is used only with the phone it was linked to, and the team is told when one is linked.
+- The site's visitors have a number of their own, apart from the one that sends sign-in codes.
+
+### Added — answering the site's WhatsApp from the team's own phones (off until switched on)
+- A visitor's message to the platform's WhatsApp number reaches the team's numbers. Replying to it in WhatsApp answers the visitor from the platform's number.
+- Claude can suggest a reply with each message. It is sent only when one of the team says so. Needs `ANTHROPIC_API_KEY` on the server.
+- Conversations are deleted 180 days after their last message, and with the person's request when that is deleted. The privacy policy says so.
+- The platform team can delete one person's conversation when they ask.
+- A message that the gateway was too slow to confirm is not sent a second time; the sender is told to check.
 ### Added — one page for buying, stock and product settings (shops)
 - In the purchases module. Categories, brands, units, scale barcodes, warehouses and shelves moved there from the products and stock pages; customer groups stay beside the price lists.
 - New choices, each starting at what the system did before: payment method shown first, supplier's invoice number required, the place new goods go to in each branch, days of the expiry alert, how a count starts, and the unit and reorder level of a new product.
 - Rules are changed by the owner's side only, and every change is on record. The handheld and the reports still use 30 days for expiry.
+### Added — cash to the nearest 5 fils (D-024)
+- For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
+- Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.
+- The difference is on the receipt and the shift report, and in an account of its own (5317). The drawer is counted with the money that really moved.
+- An invoice paid in cash and returned in full gives back exactly the cash that was paid, also over several returns and after the switch is turned off.
+- Works without internet. Older tablets keep taking the exact amount.
+### Added — one-press paying (D-023)
+- Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
+- Off until switched on in the till settings, for all branches or for one. Tablets need the next version.
+- Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
+### Fixed — the salon tablet waits for the new total
+- After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
 ### Changed — shops receive goods by scan and by the carton
 - "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
 - A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.
@@ -30,12 +53,22 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
 - With several banks, each payment names its bank: transfers (also between banks), expenses, assets, suppliers, settlements, commissions, tips and sales tax. One bank is marked to receive customers' transfers.
 ### Fixed
+- A branch that has sales, stock or entries can no longer be moved to another legal entity: its records stayed in the first one's books and neither agreed any more. The database refuses it too. The screens never offered it.
+- Giving a branch a code that another branch has says so, instead of an unexpected error.
 - An account whose number was changed can no longer be created a second time by the starter chart.
+### Fixed — for every company
+- Reports with accounts opened under a cost-of-sales account: net profit by branch, cost of goods sold and the expenses report now count them in cost of sales, like the income statement. Gross profit by branch and total expenses may change for a company that added such accounts; net profit does not.
+### Added — the company's accounting policies and their approval (docs/accounting/POLICIES.md; off until the platform grants it)
+- One sheet shows what the company can choose and what the system does the same way for everyone. A choice has a first day and a reason, reaches new entries and statements only, and is replaced by a later one, never edited.
+- Two choices: which stock losses count in cost of sales (statements, reports and the ministry form follow it), and the account of a booking deposit that is kept. Without a choice nothing changes.
+- The company's accountant approves the sheet with a name, a capacity and notes. A later change of a choice or of the wording shows as "changed since approval". Statements and the closing checks say which it is; closing a year without an approval needs a written reason. The income statement and the ministry form name the choices in force, also when the feature is switched off later. Nobody of the platform can choose or approve for a company.
 ### Added — correcting commissions
 - A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
 - When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.
 - New permission "Cancel a commission payout or waive its recovery": owner and operations manager only, and only the owner may do it for their own commission. The books check now covers commission payouts, cancellations and recoveries.
 
+### Changed — the site says KUW1 only
+- "Kuwait One" and "كويت ون" are gone from the public pages, the details for search engines and `llms.txt`.
 ### Fixed — title of the blog's first page
 - It ended in "undefined" in browser tabs and search results, in both languages.
 ### Fixed — a new company's address works at once

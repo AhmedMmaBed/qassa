@@ -80,17 +80,25 @@ class BranchDetailView(TenantAPIView):
 
     @extend_schema(request=BranchWrite, responses=BranchWrite)
     def patch(self, request, pk):
-        from django.db import transaction
+        from django.db import IntegrityError, transaction
         from rest_framework.generics import get_object_or_404
 
+        from apps.core.errors import DomainError
         from apps.platform.services.limits import check_limit
         branch = get_object_or_404(Branch.objects.all(), pk=pk)
         s = BranchWrite(branch, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
-        with transaction.atomic():
-            if s.validated_data.get("is_active") and not branch.is_active:
-                check_limit(request.tenant_id, "branches", lambda: Branch.objects.filter(is_active=True).count())
-            saved = s.save()
+        try:
+            with transaction.atomic():
+                if s.validated_data.get("is_active") and not branch.is_active:
+                    check_limit(request.tenant_id, "branches", lambda: Branch.objects.filter(is_active=True).count())
+                saved = s.save()
+        except IntegrityError as e:
+            codes = {"branch_keeps_its_company": "branch_company_fixed", "uniq_branch_code": "branch_code_exists"}
+            code = codes.get(getattr(getattr(e.__cause__, "diag", None), "constraint_name", None))
+            if code is None:
+                raise
+            raise DomainError(code=code)
         return Response(BranchWrite(saved).data)
 
 

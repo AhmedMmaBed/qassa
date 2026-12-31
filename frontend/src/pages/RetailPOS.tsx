@@ -20,12 +20,16 @@ import { Dialog, Head, Icon, nameOf, Pop, PopStack, useToast } from '../componen
 import { cashProblem } from '../cashLimit'
 import { useFeatures } from '../features'
 import { formatKWD, fromFils, toFils } from '../money'
+import { Rounding } from '../till/Rounding'
+import { cashBack, cashExtra, roundCash } from '../till/rounding'
 import { OfflineSetup } from '../offline/OfflineSetup'
 import { usePayMethods } from '../payMethods'
 import { RegisterPicker, useRegister } from '../register'
 import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
 import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, PiecesDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
 import { useAutoPrint } from '../till/autoPrint'
+import { OnePress } from '../till/OnePress'
+import { asksNumber, askNumber, knetNumber, oneRow, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
 import { Together } from '../till/Together'
 import { Receipt } from './Invoices'
@@ -171,9 +175,12 @@ export default function RetailPOS() {
   const worth = exchange?.worth ?? 0n
   const due = total > worth ? total - worth : 0n
   const giveBack = worth > total ? worth - total : 0n
+  // what is left goes back in cash as the server will round it; the new goods took their part of it first
+  const backCash = exchange && leftover === 'cash' ? cashBack([...exchange.invoice.payments, ...(total > 0n ? [{ method: 'store', direction: 'out', amount: fromFils(total) }] : [])], giveBack, exchange.invoice.tip, settings?.cash_rounding) : giveBack
   const rows = settle(pays, due)
   const cashDue = rows.filter((p) => p.method === 'cash').reduce((a, p) => a + p.fils, 0n)
-  const back = tendered ? safeFils(tendered) - cashDue : null
+  const extra = cashExtra(paymentsBody(pays, due), due, settings?.cash_rounding), cashIn = cashDue + extra      // the cash to take
+  const back = tendered ? safeFils(tendered) - cashIn : null
   const refNeeded = (m: string) => m === 'transfer' || m === 'gift' || (m === 'knet' && settings?.knet_reference !== false) || ownMethods.some((x) => m === `custom:${x.id}` && x.needs_reference)
   const wallet = useQuery({ queryKey: ['wallet', customer?.id], enabled: !!customer, queryFn: () => api<Wallet>(`/customers/${customer!.id}/wallet`) })
   const store = useQuery({ queryKey: ['store-credit', customer?.id, branch?.id], enabled: !!customer && !!branch && has('store_credit') && can('customers.view'),
@@ -208,14 +215,22 @@ export default function RetailPOS() {
   const creditOk = !rows.some((p) => p.method === 'credit' && p.fils > 0n) || !!customer
   const piecesOk = !!quoteDoc || lines.every((l) => piecesMissing(l) === 0)
   const cashBad = q ? cashProblem(cashRules, toFils(q.total), cashDue) : null
+  const oneCashBad = q ? cashProblem(cashRules, toFils(q.total), due) : null
   const age = q?.age_check ?? 0
-  const canPay = ageOk >= age && !cashBad && piecesOk && fresh && balanced(pays, due) && refsOk && creditOk && !needsDrawer && !sale.busy && (back === null || back >= 0n) && !typing
+  const mayPay = ageOk >= age && piecesOk && fresh && !needsDrawer && !sale.busy && !typing      // the cart itself, whatever it is paid with
+  const canPay = mayPay && !cashBad && balanced(pays, due) && refsOk && creditOk && (back === null || back >= 0n)
   // an approval is for this cart at this total: one given for a quotation, or before a price changed, is asked for again
   const noteFor = (kind: 'sale' | 'quotation') => (approval?.kind === kind && (kind === 'quotation' || approval.total === q?.total) ? approval.token : '')
   const askBoss = (kind: 'sale' | 'quotation') => { setBossFor(kind); setWin('approval') }
-  const checkout = () => {
-    if (!canPay) return
-    const body = { ...cartBody, expected_total: q!.total, note, approval: noteFor('sale'), payments: paymentsBody(pays, due), age_checked: age > 0 && ageOk >= age }
+  const checkout = () => { if (canPay) send(pays) }
+  const onePress = (m: Quick) => {
+    if (!mayPay) return
+    const number = m === 'knet' ? knetNumber(pays[0].method, pays[0].reference) : '', row = oneRow(m, number)
+    setPays(row); setTendered('')      // what the ordinary button would send if this press gets no answer
+    if (asksNumber(m, refNeeded('knet'), number)) askNumber(); else send(row)
+  }
+  const send = (pays: Payment[]) => {
+    const body = { ...cartBody, expected_total: q!.total, note, approval: noteFor('sale'), payments: roundCash(paymentsBody(pays, due), due, settings?.cash_rounding), age_checked: age > 0 && ageOk >= age }
     if (exchange) boss.ask('return', (headers) => sale.saveAsync({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, headers, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } }).catch((e) => { if (Object.keys(headers).length && !(e instanceof ApiError && NEEDS_BOSS.includes(e.code))) throw e }))
     else sale.save({ path: '/pos/checkout', idempotencyKey: key, body })
   }
@@ -377,8 +392,10 @@ export default function RetailPOS() {
         <div className="tot big" aria-live="polite"><span>{giveBack > 0n && q ? t('till.giveBack') : t('pos.total')}</span><span className="money">{q ? formatKWD(giveBack > 0n ? giveBack : due, lang) : formatKWD('0.000', lang)}</span></div>
         {giveBack > 0n && q && has('store_credit') && (customer || exchange?.invoice.customer) && <div className="seg"><button type="button" className={leftover === 'cash' ? 'on' : ''} onClick={() => setLeftover('cash')}>{t('till.backCash')}</button>
           <button type="button" className={leftover === 'store' ? 'on' : ''} onClick={() => setLeftover('store')}>{t('till.backStore')}</button></div>}
+        {q && <Rounding back extra={backCash - giveBack} cash={backCash} />}
 
         {due > 0n && <>
+          {settings?.till_one_press && !split && !exchange && <OnePress due={due} round={settings.cash_rounding} ready={mayPay} noCash={oneCashBad ? t(`errors.${oneCashBad.code}`, { limit: oneCashBad.limit }) : undefined} onPay={onePress} />}
           <div className="pay">{methods.map(([m, name]) => <button type="button" key={m} className={rows.some((p) => p.method === m) ? 'on' : ''} disabled={(m === 'credit' && !customer) || (m === 'cash' && noCash)} title={m === 'credit' && !customer ? t('till.creditCustomer') : undefined}
             onClick={() => { if (!split) one(m); else if (!pays.some((p) => p.method === m)) setPays([...pays.filter((p) => p.amount !== null), { key: crypto.randomUUID(), method: m, amount: null, reference: '' }]) }}>{name}</button>)}</div>
           {split && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span>
@@ -387,11 +404,12 @@ export default function RetailPOS() {
           {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => p.method === 'gift' ? <div className="field" key={p.key}>{t('gift.number')}<div className="row" style={{ flexWrap: 'nowrap' }}><input className="input grow" dir="ltr" autoFocus autoComplete="off" aria-label={t('gift.number')} value={p.reference} onChange={(e) => { setGiftErr(null); setGiftLeft(null); setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x))) }} onKeyDown={(e) => { if (e.key === 'Enter' && p.reference.trim()) { e.preventDefault(); takeCard(p.reference.trim()) } }} />
               <button type="button" className="btn sm" disabled={!p.reference.trim()} onClick={() => takeCard(p.reference.trim())}>{t('gift.check')}</button></div>{giftLeft !== null && <small>{t('gift.balance')}: <b className="money">{formatKWD(giftLeft, lang)}</b></small>}<ErrorText error={giftErr} /></div>
             : <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}
-            <input className="input" dir="ltr" value={p.reference} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x)))} /></label>)}
+            <input id={p.method === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={p.reference} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x)))} /></label>)}
           {!split && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}
+          <Rounding extra={extra} cash={cashIn} />
           {cashDue > 0n && <div className="two"><label className="field">{t('pos.tendered')}<input className="input" dir="ltr" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') checkout() }} /></label>
             <div className="field">{t('pos.change')}<b className="money" style={{ fontSize: 22 }}>{back !== null && back >= 0n ? formatKWD(back, lang) : '—'}</b></div></div>}
-          {cashDue > 0n && settings?.till_quick_cash && <QuickCash due={cashDue} value={tendered ? safeFils(tendered) : null} onPick={setTendered} />}
+          {cashDue > 0n && settings?.till_quick_cash && <QuickCash due={cashIn} value={tendered ? safeFils(tendered) : null} onPick={setTendered} />}
           {cashBad && <div className="notice bad">{t(`errors.${cashBad.code}`, { limit: cashBad.limit })}</div>}
           {q && !balanced(pays, due) && <div className="notice bad">{t('till.notBalanced')}</div>}
           {rows.some((p) => p.method === 'credit' && p.fils > 0n) && <div className="small muted">{t('pos.creditHelp')}</div>}

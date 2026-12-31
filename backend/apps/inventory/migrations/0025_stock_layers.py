@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("inventory", "0024_buying_settings"),
-        ("tenancy", "0028_stock_method"),
+        ("tenancy", "0031_stock_method"),
     ]
 
     operations = [

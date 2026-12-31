@@ -184,9 +184,13 @@ class SalonSettings(TenantScopedModel):
     staff_assignment = models.CharField(max_length=10, choices=[("line", "Per service line"), ("invoice", "Once per invoice")], default="line")
     # KNET approval number at the till: asked and required, or not asked at all
     knet_reference = models.BooleanField(default=True)
+    # cash is taken to the nearest 5 fils, in the whole company (D-024, pos/services/rounding.py)
+    cash_rounding = models.BooleanField(default=False, db_default=False)
     # The till settings screen (D-018): every new help for the till is a switch here, off until the owner turns it on.
     till_keep_cart = models.BooleanField(default=False)       # salons: the invoice being prepared survives a reload
     till_quick_cash = models.BooleanField(default=False)      # buttons for the exact amount and the notes that cover it
+    # two buttons that finish the invoice with one press: the exact cash, or KNET (D-023)
+    till_one_press = models.BooleanField(default=False, db_default=False)
     till_auto_print = models.BooleanField(default=False)      # salons: print and open the drawer as the printer's settings say
     till_together = models.BooleanField(default=False)        # shops: suggest what is often bought with the last product
     till_card = models.BooleanField(default=False, db_default=False)         # a manager allows a return or a discount with their card
