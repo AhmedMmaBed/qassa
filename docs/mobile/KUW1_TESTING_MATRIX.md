@@ -8,9 +8,9 @@
 | In a browser against a local server with made-up data | Owner, stock keeper and cashier; Arabic, light and dark; the first screens in English | — | Yes | No | A kids' salon and a shop; light and dark; both languages; KUW1's look and a company's. Placing a booking was not repeated there |
 | The shop till in Arabic and English on 360×640, 412×915, 800×360, 1280×800 and 800×1280 | — | — | — | Yes, automated: a whole sale on each; light only | — |
 | Against a local server, by the app's own code | — | — | — | Salon: sale, return, installment, offline, PIN, permissions. Shop: two payments, repeated request, held cart, return, exchange, offline sale. `check_books` agreed for the six made-up companies afterwards | — |
-| Android emulator | Version 1.2.0 starts without errors (29 December 2026, Android 11); nothing beyond the first screen was tried | — | — | Version 1.10.0, the same day and the same limit | No |
+| Android emulator | Version 1.3.0 starts without errors (2 January 2027, Android 11); nothing beyond the first screen was tried | — | — | Version 1.10.0, the same day and the same limit | No |
 | Android phone, tablet, handheld | **Not done** | — | — | **Not done** | **Not done** |
-| iPhone, iPad | **Not done**; no iOS build was run | — | — | **Not done** | **Not done** |
+| iPhone, iPad | **Not done**; 1.3.0 builds for iOS, unsigned, on GitHub (2 January 2027) | — | — | **Not done** | **Not done** |
 | Printer, scanner, drawer | **Not done** | — | — | **Not done** | — |
 | Real Firebase | **Not done**; the sender is tested against a pretend service | — | — | — | — |
 
