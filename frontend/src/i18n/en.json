@@ -88,7 +88,7 @@
     "testCode": "test environment — code {{code}}",
     "remember": "Remember this device for 60 days (not on a shared device)",
     "forgot": "Forgot password?",
-    "forgotSent": "If this email is registered, a reset link is on its way.",
+    "forgotSent": "If this email or number is registered, a reset link is on its way.",
     "prices": "Prices & plans",
     "emailOrPhone": "Email or mobile number"
   },
@@ -238,6 +238,7 @@
     "no_subscription": "The company has no plan",
     "plan_unknown": "Unknown plan",
     "branch_code_exists": "Branch code already used",
+    "branch_company_fixed": "This branch already has records in its company's books, so it cannot move to another company",
     "branch_unknown": "Unknown branch",
     "service_unknown": "Unknown service",
     "price_backdated": "Prices cannot be changed retroactively",
@@ -245,6 +246,16 @@
     "permission_price_change": "You may not set prices",
     "customer_phone_exists": "A customer with this phone already exists",
     "phone_invalid": "Invalid phone number",
+    "wa_number_open": "This number is already connected",
+    "wa_number_one_chat": "There is already a number for the visitors. Delete it before adding another",
+    "wa_number_too_many": "You have reached the most numbers allowed",
+    "wa_number_last": "This is the last connected number for sign-in codes. Link another one first",
+    "wa_number_chat_switch": "Switch off receiving messages instead of pausing the number",
+    "wa_number_first": "This number is set on the server and cannot be deleted here. You can pause it",
+    "wa_number_chat_on": "Switch off receiving messages before deleting this number",
+    "site_chat_no_gateway": "First link a number for the website's visitors under \"The platform's WhatsApp numbers\"",
+    "site_chat_no_numbers": "Add at least one number to receive the messages, other than the platform's own",
+    "site_chat_hook_taken": "The platform's number already sends its messages to another system. Disconnect that in the gateway first",
     "account_has_debt": "You have an unpaid invoice. Pay it at the salon first, then delete the account",
     "account_visit_open": "You have a visit in progress. Try again after paying",
     "beneficiary_self_exists": "The customer is already a beneficiary",
@@ -395,6 +406,7 @@
     "tendered_short": "Amount tendered is below the total",
     "points_zero": "Points must not be zero",
     "feedback_closed": "This visit cannot be rated",
+    "salon_read_only": "This company’s account is view-only for now. Please contact it directly.",
     "feedback_already_rated": "This rating was already sent. Thank you!",
     "feedback_not_found": "This link is not valid.",
     "import_bad_file": "The file must be Excel (xlsx) or CSV.",
@@ -617,6 +629,8 @@
     "gift_card_expired": "The card expired on {{on}}",
     "gift_card_extend_later": "Choose a day after the present last day",
     "write_down_not_lower": "Enter a value below the present cost of a piece",
+    "return_pieces_not_found": "The pieces of this receipt cannot be found, so nothing was returned. Contact support",
+    "stock_layers_differ": "The cost records of this product do not match, so nothing was done. Contact support",
     "gift_card_needs_payment": "A gift card must be paid in full when it is sold",
     "gift_card_not_active": "The card is blocked or void",
     "gift_card_not_enough": "The card only holds {{balance}}",
@@ -633,7 +647,10 @@
     "account_has_balance": "The account has a balance, so it cannot be stopped",
     "account_has_role": "The system posts to this account. Change the posting rule first",
     "account_parent_type": "The account type does not match its group",
-    "account_parent_used": "This account has entries, so it cannot be a group",
+    "account_parent_control": "This account is the total of customers, suppliers or stock, so no account can be added under it",
+    "account_parent_stopped": "The account above is stopped. Start it first",
+    "account_parent_loop": "An account cannot be under itself or under one of its own accounts",
+    "account_has_subs": "There are active accounts under this one. Stop or move them first",
     "role_account_unfit": "This account does not fit this kind of entry",
     "template_unknown": "Template not found",
     "settlement_exists": "A settlement with this reference is already recorded for this method",
@@ -740,7 +757,46 @@
     "bad_debt_more_than_owed": "More than is owed on the invoice ({{balance}})",
     "bad_debt_no_customer": "This invoice has no customer, so its debt cannot be written off",
     "bad_debt_cancelled": "This write-off was already cancelled",
-    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods"
+    "bad_debt_has_recovery": "It cannot be cancelled: the customer has paid part of it or returned goods",
+    "bank_unknown": "This bank does not exist or is stopped. Choose another one",
+    "commission_already_cancelled": "This entry was already cancelled",
+    "commission_already_recovered": "A settlement was recorded after this payout. Cancel the settlement first, then the payout",
+    "commission_nothing_owed": "The employee owes nothing to settle",
+    "commission_not_cancellable": "Only a commission payout or settlement can be cancelled",
+    "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
+    "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
+    "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "policy_unknown": "This policy or choice does not exist",
+    "policy_date_past": "A choice cannot start on a past day",
+    "policy_date_closed": "That day is in a closed month",
+    "policy_same": "This choice is already in force on that day",
+    "policy_withdrawn": "This choice was already withdrawn",
+    "policy_started": "This choice has already begun. Enter a new choice instead.",
+    "policy_licence_required": "Enter the accountant's licence number",
+    "policy_note_required": "Write a note for each line you disagree with",
+    "policy_sheet_changed": "The sheet changed while you were reviewing it. Close this window and review it again.",
+    "policy_owner_only": "Only the owner can approve in this capacity",
+    "buying_settings_company": "Buying and stock settings are changed only by the owner or someone who manages every branch",
+    "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
+    "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
+    "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount.",
+    "otp_throttled": "Too many tries with this code. Ask for a new one.",
+    "bot_check_failed": "The security check was not completed. Wait a moment and try again.",
+    "signup_closed": "Online sign-up is not available now. Request a trial and our team will contact you.",
+    "signup_full": "Today's sign-ups are full. Try tomorrow or message us.",
+    "signup_busy": "Many codes were sent. Try later or message us.",
+    "signup_wait": "Wait {{seconds}} seconds before asking for a new code.",
+    "signup_unknown": "This sign-up has expired. Please start again.",
+    "signup_kuwait_only": "Enter an 8-digit Kuwaiti mobile number.",
+    "signup_proven": "Your number is already confirmed. Go on to the next step.",
+    "signup_code_first": "Confirm your number with the WhatsApp code first.",
+    "signup_has_account": "This number already has an account. Sign in with it.",
+    "name_invalid": "Write the name only, without links or symbols.",
+    "live_by_team": "Our team goes live for your company. Message us when you are ready.",
+    "in_review": "This opens once our team has reviewed your account.",
+    "in_review_limit": "You have reached what is available before your account is reviewed.",
+    "not_in_review": "This company was already reviewed.",
+    "tenant_suspended": "The company is suspended. Reactivate it first."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1437,7 +1493,46 @@
     "k": {
       "accrual": "Accrual",
       "reversal": "Reversal",
-      "payout": "Payout"
+      "payout": "Payout",
+      "cancel": "Cancelled",
+      "recovery": "Settled"
+    },
+    "cancel": "Cancel payout",
+    "cancelled": "Cancelled",
+    "reason": "Reason",
+    "cancelWhat": "The payout of {{v}} will be cancelled in full and returns to the employee's balance. The original payout stays on record.",
+    "c": {
+      "cash": "The money goes into the drawer open now at the branch that paid. Make sure the cash really came back.",
+      "bank": "The amount returns to the bank account in the books. Make sure the transfer did not leave, or came back.",
+      "payroll": "The amount is taken off salaries payable. If that salary was already paid, it shows as owed by the employee in the salaries account and needs settling."
+    },
+    "recover": "Settle what they owe",
+    "recoverHelp": "A sale was returned after its commission was paid, so the employee owes {{v}}. If you record nothing, the next commission covers it by itself.",
+    "how": "How was it settled?",
+    "r": {
+      "cash": "Repaid in cash",
+      "bank": "Repaid by bank transfer",
+      "payroll": "Settled with the salary",
+      "waived": "Waived by the company"
+    },
+    "rh": {
+      "cash": "The money goes into the drawer open now.",
+      "bank": "A transfer reference is required.",
+      "payroll": "This is a bookkeeping record only. It does not mean a salary deduction is allowed: check the contract and a lawyer first.",
+      "waived": "The company bears it as an expense. Write the reason."
+    },
+    "cancelYes": "Yes, cancel the payout",
+    "branch": "Branch",
+    "payments": "Payouts and settlements",
+    "earned": "Commissions earned",
+    "cancelRec": "Cancel settlement",
+    "cancelRecYes": "Yes, cancel the settlement",
+    "cancelRecWhat": "The settlement of {{v}} will be cancelled in full and the employee owes it again. The original stays on record.",
+    "cr": {
+      "cash": "The money leaves the drawer open now at the branch that took it.",
+      "bank": "The amount is taken off the bank account in the books.",
+      "payroll": "The amount returns to salaries payable.",
+      "waived": "The expense the company bore is undone."
     }
   },
   "usr": {
@@ -1520,7 +1615,7 @@
     "repeat": "Repeat",
     "mismatch": "Passwords don't match",
     "doneTitle": "Saved",
-    "doneSub": "Sign in now with your email and password."
+    "doneSub": "Sign in now with your email or mobile number and your password."
   },
   "xbrl": {
     "sub": "Annual statements in the XBRL template order, for the accountant to transfer",
@@ -1530,7 +1625,8 @@
     "chk": {
       "bs": "Assets = liabilities + equity",
       "mapped": "All accounts mapped",
-      "cf": "Cash flows = change in cash"
+      "cf": "Cash flows = change in cash",
+      "chosen": "Cost of sales as the company chose"
     },
     "tab": {
       "fp": "Financial position",
@@ -1717,6 +1813,48 @@
     "identity": "Contact",
     "supportEmail": "Support email",
     "salesWa": "Sales WhatsApp",
+    "leadNumbers": "WhatsApp numbers that receive site requests",
+    "leadNumberAdd": "Add a number",
+    "leadNumbersHelp": "Each request from the site's form is sent to the sales number and to these numbers (up to 10). With more numbers, fewer requests are sent per hour; the rest are on the contact requests page. They are not shown on the site. Write the country code for numbers outside Kuwait.",
+    "chat": "Website WhatsApp conversations",
+    "chatHelp": "A visitor's message to the platform's WhatsApp number reaches your numbers. Reply to it in WhatsApp and the visitor gets your answer from the platform's number, without seeing yours. Every private message to that number is passed on, so do not use it for personal conversations. Everyone whose number you add reads visitors' messages and answers as KUW1.",
+    "chatNoGateway": "First link a number for the website's visitors under \"The platform's WhatsApp numbers\"",
+    "chatOn": "Receive messages and answer them",
+    "chatNumbers": "Numbers that receive the messages: {{n}}",
+    "chatClaudeOn": "Claude suggests a reply with each message. It is sent only if you answer \"ok\".",
+    "chatClaudeOff": "Suggested replies are off: Claude's key is not set on the server.",
+    "chatFacts": "What Claude may rely on in its replies",
+    "chatFactsHelp": "Write what visitors ask about: opening hours, installation, devices, training. Prices and plans are added from the pricing page. Do not write anything confidential here.",
+    "nums": "The platform's WhatsApp numbers",
+    "numCodes": "Codes, invitations and notices",
+    "numCodesHelp": "Each message leaves from the next number in turn, and if one is disconnected the next one sends. Add two or more so sign-in codes never stop. Each salon's messages to its customers still leave from the salon's own number.",
+    "numChat": "The website's visitors",
+    "numChatHelp": "One number for work only: visitors write to it and your answers leave from it. Do not link a number that has personal conversations.",
+    "numAdd": "Add a number",
+    "numName": "Name",
+    "numPerDay": "Daily share",
+    "numPerDayHelp": "After this many the number rests while others are available. Start a new number with a small share. If every number has used its share, sending goes on in turn.",
+    "numSent": "Sent today: {{n}} of a share of {{of}}",
+    "numPaused": "Paused",
+    "numPause": "Pause",
+    "numResume": "Resume",
+    "numLink": "Link with a QR",
+    "numNewCode": "New code",
+    "numWho": "Only the main account can add, link, pause or delete a number, with its password.",
+    "numCodesWarn": "Whoever holds this phone sees the sign-in codes it sends. Link only a phone that stays with you.",
+    "numWrong": "Linked to a phone nobody approved",
+    "numConfirm": "Confirm",
+    "numScan": "Scan the code from the number's phone",
+    "numStep1": "Open WhatsApp on the phone that has this number",
+    "numExpires": "The code expires in moments. If it does, press \"New code\". Do not send a picture of it to anyone.",
+    "numLinked": "The number is linked",
+    "numNoCode": "The code is not ready yet. Ask for a new one in a moment.",
+    "numDelete": "This number is unlinked and sends nothing more. The phone's own chats are not deleted.",
+    "chatOffOnly": "Receiving is off here, but the gateway could not be told",
+    "chatForget": "Delete the conversation of someone who asked",
+    "chatForgetAsk": "All messages of this number are deleted here for good; they stay on the platform's phone:",
+    "chatDeleted": "Conversation deleted",
+    "chatNone": "There is no conversation with this number",
     "trialDays": "Trial (days)",
     "trialHelp": "Shown on the site and applied to new companies",
     "cashLimit": "Cash limit per sale (KWD)",
@@ -1764,7 +1902,26 @@
       "restaurant": "Restaurant or café",
       "wholesale": "Wholesale or distribution",
       "other": "Other"
-    }
+    },
+    "signup": "Sign-up on the site",
+    "signupOpen": "Business owners can open a trial account themselves",
+    "signupOpenHelp": "When off, the button leaves the site within a minute. Companies already open are not affected.",
+    "signupLimit": "Most companies a day",
+    "signupNoCheck": "Sign-up does not open until the two keys of the Cloudflare check (Turnstile) are added to the server.",
+    "selfOpened": "Opened it themselves",
+    "toReview": "Waiting for review",
+    "reviewed": "Reviewed",
+    "trialEnds": "Trial ends",
+    "dataDue": "90 days have passed since the trial ended: decide about the data with its owner.",
+    "approve": "Approve the company",
+    "approveHelp": "Check the name and address first: do not approve the name of a bank, an authority or a brand that is not theirs. After approval the address works, and the owner can invite staff and connect WhatsApp. Training goes on until you end it from Companies.",
+    "approveAddress": "Address",
+    "approveKeep": "Leave it empty to keep the temporary address.",
+    "approved": "Company approved",
+    "liveReview": "Approve the company first, from the leads page.",
+    "liveHelp": "This company was opened by its owner, so our team goes live for it once agreed with them.",
+    "liveSure": "I agreed this with the owner of {{name}}, and I understand the practice data is erased for good",
+    "yourPassword": "Your own password"
   },
   "pbk": {
     "title": "Finance department",
@@ -2052,7 +2209,9 @@
       "not_settled": "Money not yet received by the bank",
       "expenses_unpaid": "Accrued expenses not paid: {{n}}",
       "earlier_periods_open": "Earlier months still open: {{n}}",
-      "transfers_waiting": "Cash moves waiting for approval: {{n}}"
+      "transfers_waiting": "Cash moves waiting for approval: {{n}}",
+      "policies_never": "The company's accountant has not approved the accounting policies yet",
+      "policies_changed": "The accounting policies changed after the last approval"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -2165,7 +2324,8 @@
       "first_payment_differs": "The payment on the receipt differs from the sale recorded before the connection dropped: check the drawer",
       "first_customer_differs": "The customer on the receipt differs from the sale recorded before the connection dropped",
       "first_total_differs": "The sale had gone through before the connection dropped and was recorded once, but its total ({{v}}) differs from the provisional receipt",
-      "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got"
+      "offer_changed": "An offer changed or ended — the sale keeps the discount the customer got",
+      "cash_rounding_off": "Cash rounding was off when this receipt arrived: it is recorded as the customer paid it, check the amount"
     },
     "howItWorks": "How it works: each offline receipt gets the device's next number and a signature, and stays in the browser until the server has it. If a coupon, points or a package session were used meanwhile on another device, the receipt is posted at the amount paid and comes here for review.",
     "askManager": "Offline selling isn't on for this device. A manager turns it on by signing in here once.",
@@ -2341,7 +2501,9 @@
       "acct": "Accounting: the amounts go to “Other payment methods clearing” until the provider pays the bank."
     },
     "moveLimit": "Cash moved without approval, up to (KWD)",
-    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does."
+    "moveLimitHelp": "Up to this amount a cashier moves cash alone; above it a second person approves, even for a manager. Empty: a cashier always needs approval and a manager never does.",
+    "rounding": "Round cash to the nearest 5 fils",
+    "roundingHelp": "In every branch, and for cash only: 1.003 becomes 1.005 and 1.002 becomes 1.000. The invoice does not change; the difference is on the receipt and the shift report, in an account of its own. Turn it on only after your licensed accountant has approved it and every tablet is updated."
   },
   "loy": {
     "sub": "Customers earn points on every visit and redeem them as a discount at the till",
@@ -2496,7 +2658,9 @@
     "inventory_count_approve": "Approve counts and correct stock",
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
-    "customers_writeoff": "Write off customers' debts"
+    "customers_writeoff": "Write off customers' debts",
+    "commission_correct": "Cancel a commission payout or settlement, or waive its recovery",
+    "accounting_policies_approve": "Approve the accounting policies"
   },
   "pay": {
     "sub": "Take KNET, cards and Apple Pay through KlickPay",
@@ -2920,7 +3084,7 @@
     "tab": {
       "products": "Products",
       "prices": "Price lists",
-      "lists": "Categories and units"
+      "groups": "Customer groups"
     },
     "search": "Search by name, code or barcode",
     "allCategories": "All categories",
@@ -3190,6 +3354,8 @@
     "till_keep_cartHelp": "If the page is reloaded or closed before payment, the invoice comes back as it was, for the same person on the same device, for up to 12 hours.",
     "till_quick_cash": "Quick cash buttons",
     "till_quick_cashHelp": "One press for the exact amount or 5, 10 and 20. The change is worked out by itself.",
+    "till_one_press": "One-press paying",
+    "till_one_pressHelp": "Two big buttons, \"Exact cash\" and \"KNET\": each finishes the invoice with one press. Press KNET after the machine has approved. Where the approval number is required, it is typed first.",
     "till_auto_print": "Print the receipt and open the drawer by themselves",
     "till_auto_printHelp": "After every invoice, as the printer is set up on the devices page. The drawer opens for cash only.",
     "needsHardware": "Needs the “Hardware” feature first.",
@@ -3202,7 +3368,18 @@
     "till_card_close": "Close the shift only with the card",
     "till_card_closeHelp": "The cashier counts the cash and the manager closes the shift with their card.",
     "till_card_pin": "PIN with the card",
-    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card."
+    "till_card_pinHelp": "Returns, discounts and closing a shift ask for the manager's PIN too. We recommend it: without it, a photo of the card works until you replace the card.",
+    "where": "Settings of",
+    "company": "All branches",
+    "companyHelp": "The main setting of every branch. A branch with a setting of its own keeps it.",
+    "branchHelp": "What you change here is only for {{name}}. The rest follows \"All branches\".",
+    "ownPill": "Own setting",
+    "reset": "Follow all branches again",
+    "branches": "Settings of each branch",
+    "same": "As all branches",
+    "own": "Own settings: {{n}}",
+    "edit": "Branch settings",
+    "locked": "Changed only by the owner or someone who manages every branch."
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -3236,6 +3413,8 @@
     "favorites": "Favourites",
     "favorite": "Show first at the till",
     "quickCash": "Quick amounts",
+    "onePress": "One-press paying",
+    "oneCash": "Exact cash",
     "exact": "Exact amount",
     "together": "Often bought with it",
     "moreTiles": "The first 60 products are shown. Search for the rest.",
@@ -3315,7 +3494,10 @@
     "lineTotal": "Total",
     "pickPieces": "Choose the piece",
     "useThem": "Done",
-    "piecesFirst": "Choose the serial numbers before taking payment"
+    "piecesFirst": "Choose the serial numbers before taking payment",
+    "rounding": "Cash rounding",
+    "cashIn": "Cash to take",
+    "cashOut": "Cash to give back"
   },
   "stk": {
     "title": "Stock control",
@@ -3327,12 +3509,11 @@
       "batches": "Batches and expiry",
       "serials": "Serial numbers",
       "warranty": "Warranty",
-      "places": "Warehouses and shelves",
       "tasks": "Tasks"
     },
     "alert": {
       "expired": "{{n}} expired batches",
-      "near": "{{n}} batches expire within 30 days",
+      "near": "{{n}} batches expire within {{days}} days",
       "held": "{{n}} batches on hold"
     },
     "pick": "Search by name or scan a barcode",
@@ -3553,7 +3734,8 @@
     },
     "replacement": "Replacement piece",
     "replacementHelp": "It leaves stock as a loss and keeps the same warranty end.",
-    "whichPieces": "Pieces going back to stock"
+    "whichPieces": "Pieces going back to stock",
+    "receives": "Receives goods"
   },
   "pur": {
     "title": "Purchasing",
@@ -3593,6 +3775,18 @@
       "cancelled": "Cancelled"
     },
     "receiveInto": "Receive into",
+    "eachCosts": "{{v}} each",
+    "otherPacking": "{{name}} is already in this order in another unit. Change the line that is there.",
+    "fresh": "New product",
+    "scanFirst": "Scan the first item, or search for its name.",
+    "unknownCode": "This barcode is not registered",
+    "unknownName": "No product has this name",
+    "unknownCodeHelp": "If the product is new, type its name to add it. If you already have it, press Cancel and search for its name.",
+    "unknownNameHelp": "Check the name before adding it as a new product.",
+    "addFresh": "Add as a new product",
+    "nameTaken": "You already have this name. Press Cancel and search for it.",
+    "pieceCode": "Barcode of one piece",
+    "pieceCodeHelp": "If this is the carton's barcode, clear it here and add it to the carton on the product's page.",
     "isPieces": "= {{n}} base units",
     "single": "Base unit",
     "unitPrice": "Price per {{u}}",
@@ -3985,6 +4179,26 @@
     "writtenOff": "Written off for this customer:"
   },
   "acr": {
+    "followTitle": "Accounts under it whose number can change with it: {{n}}",
+    "oldCode": "Number now",
+    "newCode": "New number",
+    "same": "No change",
+    "clash": "Number used or too long",
+    "followYes": "Approve: change their numbers too",
+    "followNo": "No, change only number {{a}}",
+    "find": "Search by number or name",
+    "openAll": "Open all",
+    "closeAll": "Close all",
+    "addTop": "New top-level account",
+    "addUnder": "Add under",
+    "newUnder": "New account under {{a}}",
+    "top": "Top level (not under another account)",
+    "typeHelp": "The type decides the statement: assets, liabilities and equity are on the balance sheet, revenue and expenses on the income statement.",
+    "codeHelp": "A new number does not change earlier entries; they are shown with the new number.",
+    "heading": "Heading only",
+    "headingHelp": "Nothing is entered on it; its balance is the total of what is under it",
+    "onItself": "Entered on it directly: {{a}}",
+    "stillAbove": "The system keeps posting to “{{a}}” itself, not to the accounts under it. To change that:",
     "title": "Retail accounting",
     "sub": "Account movements, cash flow and books review",
     "tab": {
@@ -4059,7 +4273,10 @@
       "commission_accrual": "Commissions",
       "tax_payment": "Tax payments",
       "tax_filing": "Tax returns",
-      "method_settlement": "Method settlements"
+      "method_settlement": "Method settlements",
+      "commission_payout": "Commission payouts",
+      "commission_cancel": "Cancelled payouts and settlements",
+      "commission_recovery": "Commission recoveries"
     },
     "c": {
       "unbalanced_entries": "Unbalanced entries",
@@ -4125,7 +4342,8 @@
     "nameEn": "English name",
     "activeHelp": "An account can be stopped when it is empty and has no posting rule",
     "postTo": "Post to",
-    "newOnly": "Applies to new entries only."
+    "newOnly": "Applies to new entries only.",
+    "moveHelp": "Entries stay as they are, but this account may appear under another line of the reports, for earlier periods too. Reports saved at closing stay as they were."
   },
   "tax": {
     "title": "Sales tax",
@@ -4381,6 +4599,12 @@
       "look": "Worth a look",
       "info": "For information"
     },
+    "n": {
+      "fact": "Recorded",
+      "indicator": "Calculated",
+      "prediction": "Expected",
+      "suggestion": "Suggestion"
+    },
     "report": "Full report",
     "request": "Make a purchase request",
     "requestHint": "Change the quantities, or enter 0 to leave a product out. The request is approved as usual.",
@@ -4518,7 +4742,7 @@
   },
   "trs": {
     "sub": "What each drawer and safe holds, and cash moved between them and the bank",
-    "move": "Move cash",
+    "move": "Move money",
     "from": "From",
     "to": "To",
     "mainSafe": "Main safe",
@@ -4548,7 +4772,8 @@
     "opening": "Shift opening",
     "log": "Moves",
     "help": "Moving cash is neither a sale nor an expense. What leaves the drawer lowers what is expected in it, so the cashier is not short.",
-    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled."
+    "cancelHelp": "A reversing entry is posted today and the move stays, marked as cancelled.",
+    "oneBank": "{{a}} (by the books)"
   },
   "mod": {
     "open": "Open pages",
@@ -4565,7 +4790,8 @@
     "staff": "Staff",
     "books": "Accounting",
     "reports": "Reports",
-    "setup": "Settings"
+    "setup": "Settings",
+    "till": "Till management"
   },
   "mcard": {
     "title": "Manager's card",
@@ -4679,5 +4905,162 @@
     "stops": "If your subscription stops, scheduled posts are cancelled and do not come back by themselves when you renew.",
     "connected": "Account connected",
     "notConnected": "The account was not connected. Try again."
+  },
+  "bank": {
+    "which": "Bank",
+    "choose": "Choose the bank",
+    "main": "general account",
+    "takes": "Customer transfers",
+    "takesHere": "Customer transfers arrive in this bank",
+    "takesHelp": "What customers pay by transfer is entered here, and what is paid back to them by transfer leaves from here. One bank only, for new payments.",
+    "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
+  },
+  "pol": {
+    "title": "Accounting policies",
+    "sub": "What the company chose, what the system does, and the accountant's approval",
+    "open": "Open the sheet",
+    "notice": {
+      "never": "The company's accountant has not approved the accounting policies yet",
+      "changed": "The accounting policies changed after the last approval"
+    },
+    "state": {
+      "never": "Not approved yet",
+      "approved": "Approved",
+      "remarks": "Approved with remarks",
+      "changed": "Changed since approval"
+    },
+    "line": {
+      "never": "Accounting policies: not yet approved by the company's accountant",
+      "approved": "Accounting policies: approved by {{name}} ({{as}}) on {{on}}, entered by {{by}} for the company",
+      "remarks": "Accounting policies: approved with remarks by {{name}} ({{as}}) on {{on}}, entered by {{by}} for the company",
+      "changed": "Accounting policies: changed since the approval by {{name}} on {{on}}, entered by {{by}} for the company"
+    },
+    "as": {
+      "company": "The company's accountant",
+      "licensed": "Licensed external accountant",
+      "owner": "The owner, without an accountant"
+    },
+    "by": "Last approval: {{name}}, {{as}}, {{at}}",
+    "neverHelp": "Without an approval, selling, purchasing and entries all carry on",
+    "approve": "Approve the policies",
+    "changes": "What changed since the approval",
+    "was": "Was",
+    "now": "Now",
+    "gone": "No longer on the sheet",
+    "statement": "The statement",
+    "choices": "The company's choices",
+    "since": "Since {{d}}",
+    "default": "What the system does; the company has not chosen yet",
+    "from": "From {{d}}",
+    "facts": "What the system does for every company",
+    "factsHelp": "These cannot be changed here. You can write a note on them when approving.",
+    "history": "History of choices",
+    "policy": "Policy",
+    "choice": "Choice",
+    "start": "Starts on",
+    "withdrawal": "Withdrawal",
+    "withdraw": "Withdraw the choice",
+    "approvals": "Approvals",
+    "capacity": "Capacity",
+    "midYear": "Changing a policy during the financial year may mean restating and disclosing earlier figures. The usual date is the first day of the next year: {{d}}.",
+    "note": "Note on this line",
+    "agree": "Agree",
+    "disagree": "Disagree",
+    "name": "Name of the person who reviewed the sheet",
+    "licence": "Licence number",
+    "approvedSheet": "The sheet as approved",
+    "opinion": "Opinion",
+    "entered": "Entered in the system by {{by}}, {{at}}",
+    "signature": "Signature",
+    "who": "Entered by",
+    "aUser": "a user of the system"
+  },
+  "bset": {
+    "title": "Buying and stock settings",
+    "sub": "Everything about products, buying and stock in one place",
+    "open": "Settings",
+    "ownerOnly": "Only the owner, or someone with the management permission, can change these rules.",
+    "tab": {
+      "products": "Products",
+      "buying": "Buying",
+      "stock": "Stock"
+    },
+    "newProduct": "A new product starts with",
+    "newProductHelp": "Filled in when a product is added, and can be changed there. Existing products do not change.",
+    "usualUnit": "Usual (piece)",
+    "reorderHelp": "You are told when stock falls to this number. Leave it empty for no alert.",
+    "uncounted": "Write the usual count of these units in the units list, such as 12 for a carton, so it is filled in by itself: {{names}}",
+    "pay_first": "Payment method shown first",
+    "pay_firstHelp": "When a purchase invoice is recorded. It can be changed on each one.",
+    "ref_required": "Supplier's invoice number is required",
+    "ref_requiredHelp": "“New purchase” is not saved without it. A purchase order can still be received before its invoice arrives.",
+    "receives": "New goods go to",
+    "receivesHelp": "The place chosen first when buying in {{branch}}. It can be changed each time.",
+    "expiry_days": "Expiry alert (days before)",
+    "expiry_daysHelp": "From 1 to 365 days. For the stock screen on the web; the handheld and reports stay at 30 days.",
+    "count_blind": "Hide the recorded quantity from the person counting",
+    "count_blindHelp": "How each new count starts. It can be changed when starting one.",
+    "costing": "Costing method",
+    "average": "Weighted average",
+    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own."
+  },
+  "su": {
+    "title": "Open your trial account",
+    "sub": "{{n}} days free, no card. It takes two minutes.",
+    "step": "Step {{n}} of 3",
+    "name": "Your name",
+    "business": "Business name",
+    "activity": "Type of business",
+    "pick": "Choose from the list",
+    "phone": "WhatsApp number (Kuwait)",
+    "phoneHelp": "We send a code to check it, and you sign in with it.",
+    "email": "Email (optional)",
+    "address": "The name you would like for your web address (optional)",
+    "addressHelp": "English letters and numbers. Our team reviews it before it works.",
+    "agree": "I agree to the",
+    "terms": "trial terms",
+    "and": "and the",
+    "privacy": "privacy policy",
+    "send": "Send the code on WhatsApp",
+    "have": "Have an account?",
+    "noAccount": "No account yet?",
+    "checkDown": "The security check could not run. Check your connection and try again.",
+    "codeTitle": "Enter the code",
+    "codeSub": "We sent it on WhatsApp to",
+    "resendIn": "Send again in {{n}}s",
+    "changePhone": "Change details",
+    "pwTitle": "Choose a password",
+    "pwSub": "At least 10 characters. You sign in with it and your mobile number.",
+    "training": "Your account starts in training mode: try everything, and no message reaches your customers.",
+    "open": "Open my account",
+    "closedTitle": "Online sign-up is not available now",
+    "closed": "Request a trial and our team will open the account with you.",
+    "ask": "Request a trial",
+    "knownTitle": "This number already has an account",
+    "known": "Sign in with your mobile number and password. If you forgot it, ask for a new link on the sign-in page.",
+    "otherPhone": "Use another number"
+  },
+  "trial": {
+    "over": "Your free trial has ended. You still see all your data, and nothing new can be added until you subscribe.",
+    "ends": "Your free trial ends on {{date}}. After that you still see your data, but add nothing new until you subscribe.",
+    "subscribe": "Message us to subscribe",
+    "review": "Your account is ready to try. Our team will review it soon; then your web address works and you can invite staff and connect WhatsApp.",
+    "liveLater": "Our team goes live with you once it has reviewed your account.",
+    "liveAsk": "Message us when you are ready, and our team will go live with you.",
+    "steps": "Start here",
+    "hide": "Hide",
+    "go": "Open",
+    "products": "Add your products",
+    "productsHelp": "Start with three or four, or import them from Excel.",
+    "services": "Add your services and prices",
+    "servicesHelp": "Start with what you sell most.",
+    "staff": "Add your staff",
+    "staffHelp": "Who provides the services, and their hours.",
+    "cash": "Open the shift",
+    "cashHelp": "Enter the money that is in the drawer.",
+    "sale": "Make a first sale",
+    "saleHelp": "You are in training mode, so mistakes do not matter.",
+    "live": "Go live",
+    "liveHelp": "Message us when you are ready and we do it with you. Practice sales are erased and your setup stays."
   }
 }

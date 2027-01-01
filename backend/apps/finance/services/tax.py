@@ -11,7 +11,8 @@ from django.db.models import BigIntegerField, Sum
 from django.db.models.functions import Cast
 
 from apps.accounting.models import JournalEntry, JournalLine
-from apps.accounting.services.finance import balance_of
+from apps.accounting.services import banks
+from apps.accounting.services.finance import balance_of, cancelled
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
@@ -156,13 +157,9 @@ def tax_return(entity, d_from, d_to) -> dict:
             "output": str(ledger_out), "input": str(ledger_in), "due": str(ledger_out - ledger_in)}
 
 
-def reversed_ids(source) -> list[int]:
-    return [int(i) for i in JournalEntry.objects.filter(reversal_of__source_type=source, status="posted").values_list("reversal_of__source_id", flat=True)]
-
-
 def filings(entity):
     """Those in force."""
-    return TaxFiling.objects.filter(legal_entity=entity).exclude(id__in=reversed_ids(FILING))
+    return TaxFiling.objects.filter(legal_entity=entity).exclude(id__in=cancelled(FILING))
 
 
 def next_period(entity):
@@ -200,20 +197,20 @@ def _line(role, v):
     return Line(role, **({"debit": v} if v > 0 else {"credit": -v})) if v else None
 
 
-def pay_filing(filing, *, paid_on, reference, user) -> TaxPayment:
+def pay_filing(filing, *, paid_on, reference, user, bank_id=None) -> TaxPayment:
     if not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
         f = TaxFiling.objects.select_for_update().get(id=filing.id)
         due = f.output - f.input
-        if f.id in reversed_ids(FILING) or not due or TaxPayment.objects.filter(filing=f).exists():
+        if f.id in cancelled(FILING) or not due or TaxPayment.objects.filter(filing=f).exists():
             raise DomainError(code="tax_nothing_due")
         if paid_on > accounting_date():
             raise DomainError(code="bad_dates")
         if paid_on < f.date_to:
             raise DomainError(code="tax_period_invalid", details={"from": str(f.date_to)})
         p = TaxPayment.objects.create(filing=f, paid_on=paid_on, reference=reference.strip(), created_by=user)
-        post_entry(legal_entity_id=f.legal_entity_id, entry_date=paid_on, lines=[_line("TAX_PAYABLE", due), _line("BANK", -due)], user=user, kind="auto", source_type=PAYMENT,
+        post_entry(legal_entity_id=f.legal_entity_id, entry_date=paid_on, lines=[_line("TAX_PAYABLE", due), _line(banks.account(f.legal_entity_id, bank_id), -due)], user=user, kind="auto", source_type=PAYMENT,
                    source_id=str(p.id), event_type="paid", memo=f"Tax {f.date_from} – {f.date_to} {reference.strip()}")
         audit("tax.paid", tenant_id=f.tenant_id, actor=user, obj=p, data={"amount": str(due)})
     return p

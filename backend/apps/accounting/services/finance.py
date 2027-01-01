@@ -6,11 +6,14 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 
 from apps.accounting.models import (Account, AccountRoleMapping, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, JournalEntry, JournalLine,
                                     ReportVersion)
+from apps.accounting.services import banks
 from apps.accounting.services.posting import Line, post_entry, resolve_role, reverse_entry
+from apps.accounting.services.tree import accounts_of
+from apps.accounting.services.tree import roles as tree_roles
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -27,7 +30,7 @@ def _q3(v: Decimal) -> Decimal:
 
 # ---------- expenses ----------
 def record_expense(*, entity, branch, expense_date: date, account: Account, amount, paid_from: str, description: str,
-                   reference: str, user) -> Expense:
+                   reference: str, user, bank_id=None) -> Expense:
     amount = money(amount)
     if amount <= 0:
         raise DomainError(code="amount_invalid")
@@ -53,15 +56,17 @@ def record_expense(*, entity, branch, expense_date: date, account: Account, amou
                                    paid_on=expense_date if paid_from != "accrued" else None, cash_session=session)
         post_entry(legal_entity_id=entity.id, entry_date=expense_date, branch_id=branch.id if branch else None, kind="auto",
                    source_type="expense", source_id=str(e.id), event_type="recorded", user=user, memo=description,
-                   lines=[Line(account, debit=amount, description=description), Line(PAY_ROLE[paid_from], credit=amount)])
+                   lines=[Line(account, debit=amount, description=description), Line(banks.account(entity.id, bank_id) if paid_from == "bank" else PAY_ROLE[paid_from], credit=amount)])
         audit("expense.recorded", tenant_id=e.tenant_id, actor=user, obj=e, data={"amount": str(amount), "paid_from": paid_from})
     return e
 
 
-def cancelled(source_type: str, event_type: str) -> list[int]:
-    """Documents taken back: the entry that recorded them was reversed. The document itself is kept."""
-    return [int(i) for i in JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__source_type=source_type,
-                                                        reversal_of__event_type=event_type).values_list("reversal_of__source_id", flat=True)]
+def cancelled(source_type: str, event_type: str | None = None) -> list[int]:
+    """Documents taken back: the entry that recorded them was reversed. The document itself is kept.
+    The reversed entry is of the same company, and saying so lets uniq_je_source_event find it: without it the whole journal is read."""
+    which = {"reversal_of__event_type": event_type} if event_type else {}
+    return [int(i) for i in JournalEntry.objects.filter(status=JournalEntry.Status.POSTED, reversal_of__tenant_id=F("tenant_id"), reversal_of__source_type=source_type,
+                                                        **which).values_list("reversal_of__source_id", flat=True)]
 
 
 def live_events(entity_id, source_type: str) -> dict[str, set[str]]:
@@ -103,7 +108,7 @@ def drawer_expenses(session) -> Decimal:
     return session.expenses.exclude(id__in=cancelled("expense", "recorded")).aggregate(s=Sum("amount"))["s"] or ZERO
 
 
-def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Expense:
+def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user, bank_id=None) -> Expense:
     if not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
@@ -116,13 +121,13 @@ def pay_accrued(expense: Expense, *, paid_on: date, reference: str, user) -> Exp
         e.save(update_fields=["paid_on", "paid_reference"])
         post_entry(legal_entity_id=e.legal_entity_id, entry_date=paid_on, branch_id=e.branch_id, kind="auto",
                    source_type="expense", source_id=str(e.id), event_type="paid", user=user, memo=f"{e.description} — {reference}",
-                   lines=[Line("ACCRUED_EXPENSES", debit=e.amount), Line("BANK", credit=e.amount)])
+                   lines=[Line("ACCRUED_EXPENSES", debit=e.amount), Line(banks.account(e.legal_entity_id, bank_id), credit=e.amount)])
     return e
 
 
 # ---------- fixed assets (example 12) ----------
 def add_asset(*, entity, branch, name: str, acquired_on: date, cost, residual_value, life_months: int, paid_from: str,
-              reference: str, user, in_service_on: date | None = None) -> FixedAsset:
+              reference: str, user, in_service_on: date | None = None, bank_id=None) -> FixedAsset:
     cost, residual = money(cost), money(residual_value or 0)
     if cost <= 0 or residual < 0 or residual >= cost or life_months <= 0:
         raise DomainError(code="asset_values_invalid")
@@ -136,7 +141,7 @@ def add_asset(*, entity, branch, name: str, acquired_on: date, cost, residual_va
         post_entry(legal_entity_id=entity.id, entry_date=acquired_on, branch_id=branch.id if branch else None, kind="auto",
                    source_type="asset", source_id=str(a.id), event_type="acquired", user=user, memo=name,
                    lines=[Line("FIXED_ASSETS", debit=cost, description=name),
-                          Line("BANK" if paid_from == "bank" else "AP_SUPPLIERS", credit=cost)])
+                          Line(banks.account(entity.id, bank_id) if paid_from == "bank" else "AP_SUPPLIERS", credit=cost)])
         audit("asset.added", tenant_id=a.tenant_id, actor=user, obj=a, data={"cost": str(cost)})
     return a
 
@@ -208,7 +213,7 @@ def balance_of(entity_id, account: Account, upto: date | None = None) -> Decimal
     return (s["d"] or ZERO) - (s["c"] or ZERO)
 
 
-def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, reference: str, user, refunds=0) -> ClearingSettlement:
+def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, reference: str, user, refunds=0, bank_id=None) -> ClearingSettlement:
     """Provider settlement: gross sales cleared, less fees, less refunds it deducted for refunds made after an earlier
     settlement (those sit in PSP_PAYABLE). Bank receives gross - fees - refunds."""
     gross, fees, refunds = money(gross), money(fees or 0), money(refunds or 0)
@@ -226,7 +231,7 @@ def settle_clearing(*, entity, channel: str, settled_on: date, gross, fees, refe
             raise DomainError(code="settlement_exceeds_clearing", details={"open": str(open_balance)})
         s = ClearingSettlement.objects.create(legal_entity=entity, channel=channel, settled_on=settled_on, gross=gross,
                                               fees=fees, reference=reference, created_by=user)
-        lines = [Line("BANK", debit=gross - fees - refunds, description=reference)]
+        lines = [Line(banks.account(entity.id, bank_id), debit=gross - fees - refunds, description=reference)]
         if fees:
             lines.append(Line("PAYMENT_FEES", debit=fees))
         if refunds:
@@ -284,8 +289,8 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
     accs = list(Account.objects.filter(legal_entity=entity, is_postable=True).order_by("code"))
     revenue, rev_total = _rows([a for a in accs if a.type == "revenue"], act, -1)
     expenses, exp_total = _rows([a for a in accs if a.type == "expense"], act, 1)
-    cogs_codes = set(AccountRoleMapping.objects.filter(legal_entity=entity, role__in=DIRECT_COSTS).values_list("account_id", flat=True))
-    direct = sum((r["amount"] for r in expenses if r["account_id"] in cogs_codes), ZERO)
+    in_direct = direct_accounts(entity.id, d_to)
+    direct = sum((r["amount"] for r in expenses if r["account_id"] in in_direct), ZERO)
     out = {"from": d_from.isoformat(), "to": d_to.isoformat(), "branch_id": branch_id,
            "revenue": revenue, "total_revenue": rev_total, "expenses": expenses, "total_expenses": exp_total,
            "gross_profit": rev_total - direct, "net_profit": rev_total - exp_total}
@@ -294,6 +299,16 @@ def income_statement(entity, d_from: date, d_to: date, branch_id=None) -> dict:
 
 # count differences are part of the cost of sales whether or not the company has given them an account of their own
 DIRECT_COSTS = ("COGS_PRODUCTS", "COST_OF_SERVICES_SUPPLIES", "COUNT_DIFFERENCES")
+STOCK_LOSSES = ("INVENTORY_LOSSES", "EXPIRY_LOSSES", "TRANSIT_LOSSES")
+
+
+def direct_accounts(entity_id, on: date) -> set[int]:
+    """The accounts of cost of sales in a statement that ends on this day: other stock losses belong there if the company chose so."""
+    from apps.finance.services import policies
+    losses = STOCK_LOSSES if policies.value(entity_id, "inventory_losses", on) == "all" else ()
+    return set(accounts_of(entity_id, *DIRECT_COSTS, *losses))
+
+
 MONEY_IN, MONEY_OUT = ("payment.received", "deposit.received"), ("refund.paid", "deposit.refunded")
 
 
@@ -305,9 +320,12 @@ def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None
     if branch_ids is not None:
         posted = posted.filter(branch_id__in=branch_ids)
     period = posted.filter(entry__entry_date__gte=d_from)
-    roles = {}
-    for role, acc in AccountRoleMapping.objects.values_list("role", "account_id"):
-        roles.setdefault(role, []).append(acc)
+    roles, in_direct = {}, set()
+    for entity_id in AccountRoleMapping.objects.order_by().values_list("legal_entity_id", flat=True).distinct():
+        in_direct |= direct_accounts(entity_id, d_to)
+        for acc, names in tree_roles(entity_id).items():
+            for role in names:
+                roles.setdefault(role, []).append(acc)
 
     def total(q):   # debit - credit
         a = q.aggregate(d=Sum("debit"), c=Sum("credit"))
@@ -321,7 +339,7 @@ def profit_summary(d_from: date, d_to: date, branch_ids: list[int] | None = None
 
     act = period.exclude(entry__source_type=CLOSING).exclude(entry__reversal_of__source_type=CLOSING)
     revenue, costs = -total(act.filter(account__type="revenue")), total(act.filter(account__type="expense"))
-    direct, commissions = total(of(act, *DIRECT_COSTS)), total(of(act, "COMMISSION_EXPENSE"))
+    direct, commissions = total(act.filter(account_id__in=in_direct)), total(of(act, "COMMISSION_EXPENSE"))
     packages, deposits = of(period, "CONTRACT_LIABILITY_PACKAGES"), of(posted, "CUSTOMER_DEPOSITS")
     received = total(event(period, *MONEY_IN).filter(account__type="asset").exclude(account_id__in=roles.get("AR_CUSTOMERS", [])))
     refunded = total(event(period, *MONEY_OUT).filter(account_id__in=roles.get("AR_CUSTOMERS", []) + roles.get("CUSTOMER_DEPOSITS", [])))
@@ -389,7 +407,7 @@ def closing_preview(fy: FiscalYear) -> dict:
     """What closing would post, without posting: each P&L account, and the profit (or loss) going to retained earnings."""
     from apps.accounting.services.closing import checklist
     lines, net, preview = _closing_lines(fy)
-    return {"year": fy.name, "checks": checklist(fy.periods.order_by("-number").first()), "date": fy.end_date.isoformat(), "lines": preview, "result": str(-net),
+    return {"year": fy.name, "checks": checklist(fy.periods.order_by("-number").first(), year=True), "date": fy.end_date.isoformat(), "lines": preview, "result": str(-net),
             "outcome": "profit" if net < 0 else "loss" if net > 0 else "nil", "closed": active_closing(fy) is not None, "ended": accounting_date() > fy.end_date,
             "open_periods": fy.periods.filter(status="open").count()}
 
@@ -399,6 +417,7 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
     the year in the same transaction — so nothing can be posted into a closed year afterwards. Reopening the year
     reverses the closing entry (reopen_year)."""
     from apps.accounting.services.integrity import check_books
+    from apps.accounting.services.closing import policy_findings, require_closable
     from apps.accounting.services.ledger import close_period
     if accounting_date() <= fy.end_date:   # closed early, every sale left in the year would be refused
         raise DomainError(code="year_not_ended", details={"end": fy.end_date.isoformat()})
@@ -406,6 +425,8 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
         FiscalYear.objects.select_for_update().get(id=fy.id)
         if active_closing(fy) is not None:
             raise DomainError(code="year_already_closed")
+        unapproved = policy_findings(fy.legal_entity, year=True)
+        require_closable(unapproved, reason)       # also when every month was closed before
         lines, net, _ = _closing_lines(fy)
         if not lines:
             raise DomainError(code="nothing_to_close")
@@ -416,7 +437,8 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
         books = check_books(fy.legal_entity)
         for p in fy.periods.filter(status="open").order_by("number"):
             close_period(p, user, reason=reason, books=books)   # a blocked period undoes the whole close
-    audit("fiscal_year.closed", tenant_id=fy.tenant_id, actor=user, obj=fy, data={"entry": je.number, "result": str(-net)})
+    audit("fiscal_year.closed", tenant_id=fy.tenant_id, actor=user, obj=fy, reason=reason.strip(),
+          data={"entry": je.number, "result": str(-net)} | ({"accepted": [f["code"] for f in unapproved]} if unapproved else {}))
     return je
 
 

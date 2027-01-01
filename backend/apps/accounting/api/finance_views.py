@@ -8,10 +8,12 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.accounting.api.views import company_wide, own_branch
+from apps.accounting.api.banks import BankIn
 from apps.accounting.models import Account, ClearingSettlement, Expense, FiscalPeriod, FiscalYear, FixedAsset, ReportVersion
 from apps.accounting.services import finance
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
+from apps.finance.services import policies
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import Branch, LegalEntity
 
@@ -51,7 +53,7 @@ class ExpenseOut(serializers.ModelSerializer):
                   "amount", "paid_from", "reference", "paid_on", "paid_reference", "created_at"]
 
 
-class ExpenseIn(serializers.Serializer):
+class ExpenseIn(BankIn):
     branch_id = serializers.IntegerField(required=False, allow_null=True)
     expense_date = serializers.DateField()
     account_id = serializers.IntegerField()
@@ -83,7 +85,7 @@ class ExpensesView(TenantAPIView):
         e = finance.record_expense(entity=entity, branch=_branch(request, v.get("branch_id")), expense_date=v["expense_date"],
                                    account=get_object_or_404(Account.objects.filter(legal_entity=entity), pk=v["account_id"]),
                                    amount=v["amount"], paid_from=v["paid_from"], description=v["description"],
-                                   reference=v["reference"], user=request.user)
+                                   reference=v["reference"], user=request.user, bank_id=v["bank_id"])
         return Response(ExpenseOut(e).data, status=status.HTTP_201_CREATED)
 
 
@@ -109,7 +111,7 @@ class CancelView(TenantAPIView):
         return Response({"id": doc.id, "cancelled": True})
 
 
-class PayIn(serializers.Serializer):
+class PayIn(BankIn):
     paid_on = serializers.DateField()
     reference = serializers.CharField(max_length=80)
 
@@ -129,7 +131,7 @@ class ExpensePayView(TenantAPIView):
 
 
 # ---------- fixed assets ----------
-class AssetIn(serializers.Serializer):
+class AssetIn(BankIn):
     branch_id = serializers.IntegerField(required=False, allow_null=True)
     name = serializers.CharField(max_length=150)
     acquired_on = serializers.DateField()
@@ -190,7 +192,7 @@ class DepreciationView(TenantAPIView):
 
 
 # ---------- clearing settlements ----------
-class SettlementIn(serializers.Serializer):
+class SettlementIn(BankIn):
     channel = serializers.ChoiceField(choices=["knet", "gateway"])
     settled_on = serializers.DateField()
     gross = serializers.DecimalField(max_digits=18, decimal_places=3)
@@ -232,8 +234,9 @@ class IncomeStatementView(TenantAPIView):
                                OpenApiParameter("to", str, required=True), OpenApiParameter("branch_id", int)], responses=dict)
     def get(self, request):
         branch = _branch(request, request.query_params.get("branch_id"))
-        return Response(finance.income_statement(_entity(request), _date(request.query_params.get("from"), "from"),
-                                                 _date(request.query_params.get("to"), "to"), branch.id if branch else None))
+        entity = _entity(request)
+        d_from, d_to = _date(request.query_params.get("from"), "from"), _date(request.query_params.get("to"), "to")
+        return Response(finance.income_statement(entity, d_from, d_to, branch.id if branch else None) | policies.on_statement(entity, d_to))
 
 
 class BalanceSheetView(TenantAPIView):
@@ -242,7 +245,8 @@ class BalanceSheetView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("legal_entity_id", int, required=True), OpenApiParameter("as_of", str, required=True)], responses=dict)
     def get(self, request):
         company_wide(request)
-        return Response(finance.balance_sheet(_entity(request), _date(request.query_params.get("as_of"), "as_of")))
+        entity = _entity(request)
+        return Response(finance.balance_sheet(entity, _date(request.query_params.get("as_of"), "as_of")) | policies.on_statement(entity))
 
 
 class DeferredRevenueView(TenantAPIView):
@@ -350,7 +354,8 @@ class ReportVersionsView(TenantAPIView):
         else:
             params = {"year_end": p.get("year_end")}
             data = xbrl.report(entity, _date(params["year_end"], "year_end"))
-        rv = finance.freeze(entity=entity, kind=v["kind"], params=params, data=data, note=v["note"], user=request.user)
+        ends = params.get("to") or params.get("year_end")       # none for the balance sheet: no choice shapes it
+        rv = finance.freeze(entity=entity, kind=v["kind"], params=params, data=data | policies.on_statement(entity, ends and _date(ends, "to")), note=v["note"], user=request.user)
         return Response({"id": rv.id, "sha256": rv.sha256}, status=status.HTTP_201_CREATED)
 
 

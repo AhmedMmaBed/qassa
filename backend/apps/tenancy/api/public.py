@@ -2,7 +2,7 @@
 
 On a company host (its subdomain or custom domain) the salon is the one that owns the host — a slug in the
 URL cannot switch to another company. On the platform host (the store-published picker app, D-001) the slug
-selects the salon. Suspended companies are hidden (404) with no hint that they exist.
+selects the salon. Suspended companies, and those our team has not looked at yet, are hidden (404) with no hint that they exist.
 """
 from django.http import JsonResponse
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -31,7 +31,7 @@ class PublicBranchSerializer(serializers.ModelSerializer):
 
 
 def resolve(request, slug=None) -> Tenant:
-    qs = Tenant.objects.exclude(status=Tenant.Status.SUSPENDED)
+    qs = Tenant.objects.exclude(status=Tenant.Status.SUSPENDED).filter(in_review=False)
     if request.domain_tenant_id:
         tenant = qs.filter(id=request.domain_tenant_id).first()
     else:

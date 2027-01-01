@@ -7,6 +7,7 @@ from django.db import DatabaseError, connection, transaction
 
 from apps.accounting.models import Account, AccountRoleMapping
 from apps.accounting.services import finance
+from apps.accounting.services.ledger import create_fiscal_year
 from apps.accounting.services.posting import resolve_role
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
@@ -370,6 +371,7 @@ def test_a_method_is_settled_from_its_own_sales_by_date(shop):  # noqa: F811
     a, b = PaymentMethod.objects.create(name_ar="A"), PaymentMethod.objects.create(name_ar="B")
     mem, today = Membership.objects.get(user=owner, tenant=t), accounting_date()
     old = today - timedelta(days=10)
+    create_fiscal_year(e, old.year)                         # early in January that is last year
     sales.open_session(branch, "0", owner)
     for x in (a, b):
         sales.checkout(sales.CheckoutIn(branch=branch, lines=[sales.LineIn(product_id=p.id, qty=D(1))], payments=[sales.PaymentIn("custom", D(10), reference="r", method_id=x.id)]),

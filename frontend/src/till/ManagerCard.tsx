@@ -9,14 +9,14 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, useToast } from '../components/ui'
 import { barPath, bars } from '../hardware/barcode'
-import { useSalonSettings, type SalonSettings } from '../pages/Settings'
+import { useSalonSettings } from '../pages/Settings'
 import { cardDigits, cardPin, cardRule, type CardAction, type CardHeaders } from './cardRules'
 
 /** `ask` runs the action at once for whoever may do it alone; for anyone else it opens the window for the card first.
  *  An action that answers with a promise keeps the window open until the server has agreed. */
-export function useManagerCard() {
+export function useManagerCard(branchId: number | undefined) {
   const { can } = useAuth()
-  const settings = useSalonSettings().data
+  const settings = useSalonSettings(branchId).data
   const [want, setWant] = useState<{ action: CardAction; run: (h: CardHeaders) => void | Promise<unknown>; detail?: string } | null>(null)
   const rule = (a: CardAction) => cardRule(a, settings, can)
   const ask = (action: CardAction, run: (h: CardHeaders) => void | Promise<unknown>, detail?: string) => { if (rule(action) === 'card') setWant({ action, run, detail }); else void run({}) }
@@ -57,13 +57,13 @@ function CardDialog({ action, detail, pin, run, onClose }: { action: CardAction;
 
 type Card = { id: number; name: string; role_ar: string; role_en: string; branches_ar: string[]; branches_en: string[]; version: number; stopped: boolean; has_pin: boolean; two_step: boolean; locked: boolean; code?: string }
 
-/** Every manager's card, ready to print. Shown on the till settings screen once the card is switched on. */
-export function ManagerCards({ settings }: { settings: SalonSettings }) {
+/** Every manager's card, ready to print; with a branch, only those that work there. Shown on the till settings screen once the card is switched on. */
+export function ManagerCards({ pin, branchId }: { pin: boolean; branchId?: number }) {
   const { t, i18n } = useTranslation()
   const en = i18n.language === 'en'
   const toast = useToast()
   const { membership } = useAuth()
-  const q = useQuery({ queryKey: ['manager-cards'], queryFn: () => api<Card[]>('/manager-cards') })
+  const q = useQuery({ queryKey: ['manager-cards', branchId], queryFn: () => api<Card[]>(`/manager-cards${branchId ? `?branch_id=${branchId}` : ''}`) })
   const [shown, setShown] = useState<Card | null>(null)
   const [renew, setRenew] = useState<Card | null>(null)
   const [printing, setPrinting] = useState(false)
@@ -88,7 +88,7 @@ export function ManagerCards({ settings }: { settings: SalonSettings }) {
     <ErrorText error={q.error || (renew ? null : s.error)} />
     <div className="list">{q.data?.map((c) => <div className="li" key={c.id} style={{ flexWrap: 'wrap' }}><div className="grow"><b>{c.name}</b> {c.stopped && <span className="pill bad">{t('mcard.stopped')}</span>}
       <div className="cap muted">{en ? c.role_en : c.role_ar} · {places(c)}</div>
-      {c.two_step ? <div className="cap muted">{t('mcard.twoStep')}</div> : settings.till_card_pin && !c.has_pin && <span className="pill warn">{t('mcard.noPin')}</span>}</div>
+      {c.two_step ? <div className="cap muted">{t('mcard.twoStep')}</div> : pin && !c.has_pin && <span className="pill warn">{t('mcard.noPin')}</span>}</div>
       {c.locked && !c.two_step && <span className="cap muted">{t('mcard.locked')}</span>}
       {!c.two_step && !c.locked && <>
         {!c.stopped && <button type="button" className="btn sm primary" disabled={s.busy} onClick={() => act(c, 'print')}><Icon name="printer" />{t('mcard.print')}</button>}

@@ -345,8 +345,8 @@ def test_deposit_cancel_in_time_refunds_late_keeps(salon, kpr):
         a2 = Appointment.objects.create(branch=a.branch, customer=a.customer, beneficiary=a.beneficiary, starts_at=a.starts_at,
                                         ends_at=a.ends_at, business_date=a.business_date, source="online", deposit_amount="7.500", deposit_status="paid")
         OnlinePayment.objects.create(reference="DX-1", purpose="deposit", appointment=a2, amount="7.500", status="paid", gateway_id="QIX")
-        from apps.accounting.services.posting import Line, post_entry
-        post_entry(legal_entity_id=a.branch.legal_entity_id, entry_date=a.starts_at.date(), kind="auto", branch_id=a.branch_id,
+        from apps.accounting.services.posting import Line, accounting_date, post_entry
+        post_entry(legal_entity_id=a.branch.legal_entity_id, entry_date=accounting_date(), kind="auto", branch_id=a.branch_id,
                    lines=[Line("GATEWAY_CLEARING", debit=D("7.500")), Line("CUSTOMER_DEPOSITS", credit=D("7.500"))])
         set_status(a2, "no_show", reason="ما جاش")
         assert Appointment.objects.get(id=a2.id).deposit_status == "forfeited"

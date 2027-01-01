@@ -6,6 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qassa_pos/api.dart';
 import 'package:qassa_pos/retail/cart.dart';
+import 'package:qassa_pos/retail/cash_move.dart';
+import 'package:qassa_pos/retail/gift.dart';
 import 'package:qassa_pos/retail/money.dart';
 import 'package:qassa_pos/retail/refund.dart';
 import 'package:qassa_pos/retail/snapshot.dart';
@@ -86,17 +88,41 @@ void main() {
     t.add(other);
     await settled();
     if (t.giveBack > zero || t.due > zero) t.pays = [Payment('cash')];
+    final price = t.total; // the server's, with whatever offer is running
     final swapped = await t.checkout();
-    expect(swapped['total'], other['sale_price']);
+    expect(safe(swapped['total']), price);
     final now = asList((await t.search('${p['sku']}'))['results']).firstWhere((q) => q['id'] == p['id']);
     expect(safe(now['stock']), stock, reason: 'both pieces are back on the shelf');
+
+    // a gift card is sold, its number read, and it pays for something
+    if (a.has('gift_cards')) {
+      t.addCard(NewCard(amount: '20.000', name: 'live test'));
+      await settled();
+      final sold = await t.checkout();
+      expect(asList(sold['lines']).single['kind'], 'giftcard');
+      final card = asList(await a.api.post('/pos/invoices/${sold['id']}/gift-cards')).single;
+      expect([card['balance'], '${card['code']}'.length], ['20.000', 19]);
+      t.add(other);
+      await settled();
+      t.payBy('gift');
+      t.pays.single.reference = '${card['code']}';
+      expect(await t.takeGift(t.pays.single), '20.000');
+      expect(asList((await t.checkout())['payments']).single['method'], 'gift');
+    }
+
+    // cash to the safe and back: moved at once, or waiting for a manager; the same request twice is one move
+    final m = CashMoves(a), was = safe(a.shift!['expected_now']), q = m.request(out: true, amount: '0.500', note: 'live test');
+    final moved = await m.send(q), twice = await m.send(q);
+    expect([moved['id'], await m.waiting()], [twice['id'], null]);
+    await a.refreshShift();
+    expect(was - safe(a.shift!['expected_now']), moved['status'] == 'pending' ? zero : safe('0.500'));
 
     // without internet: kept here with the same price, sent later once
     await a.snapshots.refresh(a.api, a.branch!['id'] as int, a.deviceBranch);
     a.offline = true;
     t.add(other);
     await Future.delayed(const Duration(milliseconds: 400));
-    expect(t.total, safe(other['sale_price']));
+    expect(t.total, price);
     final kept = await t.checkout();
     expect([kept['offline'], a.pending], [true, 1]);
     await a.syncNow();

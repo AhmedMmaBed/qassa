@@ -96,7 +96,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ? RetailPos(app: a, till: till, goShift: () { if (tabs.contains('shift')) setState(() => cur = 'shift'); })
               : PosScreen(app: a, goShift: () { if (tabs.contains('shift')) setState(() => cur = 'shift'); }),
           'shift': ShiftScreen(app: a),
-          'invoices': InvoicesScreen(app: a, onExchange: a.isShop && a.can('pos.sell') ? (x) { if (till.locked || till.lines.isNotEmpty) return _toast(tr('emptyFirst')); till.startExchange(x); setState(() => cur = 'pos'); } : null),
+          'invoices': InvoicesScreen(app: a, onExchange: a.isShop && a.can('pos.sell') ? (x) { if (till.locked || !till.empty) return _toast(tr('emptyFirst')); till.startExchange(x); setState(() => cur = 'pos'); } : null),
           'purchases': PurchasesScreen(app: a),
           'settings': PrinterScreen(host: a.api.host, onReset: widget.onChangeSalon, app: a),
         };

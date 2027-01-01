@@ -43,6 +43,9 @@ describe('the repository’s own content', () => {
 
   it('fits what Google shows: titles up to 60 characters, category pages with a full description and text', () => {
     const { posts } = build({ out })
+    for (const page of ['blog/index.html', 'blog/en/index.html', 'blog/404.html', ...posts.map((p) => `${p.path.slice(1)}/index.html`)]) {
+      expect(read(page).match(/<title>.*?<\/title>/s)[0], page).not.toMatch(/undefined|null|NaN/)
+    }
     expect(posts.filter((p) => p.title.length > 60).map((p) => `${p.lang}/${p.slug}`)).toEqual([])
     for (const lang of ['', 'en/']) for (const c of new Set(posts.map((p) => p.category))) {
       const html = read(`blog/${lang}category/${c}/index.html`)

@@ -8,6 +8,8 @@ import '../receipts.dart';
 import '../state.dart';
 import '../numpad.dart';
 import 'return.dart' show fils, kd;
+import '../retail/money.dart' show safe;
+import '../retail/rounding.dart';
 
 String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 DateTime _kuwaitToday() { final n = DateTime.now().toUtc().add(const Duration(hours: 3)); return DateTime(n.year, n.month, n.day); }
@@ -276,6 +278,8 @@ Future<bool> showCollect(BuildContext context, AppState a, J inv, {String? sugge
   final r = await showDialog<bool>(context: context, builder: (d) => StatefulBuilder(builder: (d, set) {
     final custom = method.startsWith('custom:') ? a.activePayMethods.where((m) => 'custom:${m['id']}' == method).firstOrNull : null;
     final needsRef = method == 'transfer' || (method == 'knet' && knetRef) || (custom?['needs_reference'] == true);
+    // rounding is for the cash that leaves nothing owed
+    final owed = safe(asJ(inv['state'] ?? {})['balance']), cashRow = <J>[{'method': method, 'amount': amount.text}], extra = cashExtra(cashRow, owed, rounds(a));
     return AlertDialog(
       title: Text('${tr('collect')} · ${inv['number']}'),
       content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -285,8 +289,9 @@ Future<bool> showCollect(BuildContext context, AppState a, J inv, {String? sugge
               selected: method == 'custom:${m['id']}', onSelected: (_) => set(() => method = 'custom:${m['id']}')),
         ]),
         const SizedBox(height: 10),
-        NumField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
+        NumField(controller: amount, onChanged: (_) => set(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
             decoration: InputDecoration(labelText: tr('amount'), suffixText: isAr ? 'د.ك' : 'KWD')),
+        if (roundingText(extra, safe(amount.text) + extra) case final r?) Padding(padding: const EdgeInsets.only(top: 8), child: Text(r, style: const TextStyle(fontWeight: FontWeight.w700))),
         if (needsRef) TextField(controller: ref, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('approval'))),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.red))),
       ])),
@@ -297,7 +302,7 @@ Future<bool> showCollect(BuildContext context, AppState a, J inv, {String? sugge
           final p = <String, dynamic>{'method': method.startsWith('custom:') ? 'custom' : method, 'amount': kd(fils(amount.text)), 'reference': ref.text.trim()};
           if (method.startsWith('custom:')) p['method_id'] = int.parse(method.substring(7));
           try {
-            await a.api.post('/pos/invoices/${inv['id']}/payments', {'payments': [p]}, key);
+            await a.api.post('/pos/invoices/${inv['id']}/payments', {'payments': roundCash([p], owed, rounds(a))}, key);
             if (d.mounted) Navigator.pop(d, true);
           } catch (e) {
             set(() { error = errText(e); busy = false; });

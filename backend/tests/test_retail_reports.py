@@ -16,6 +16,7 @@ from apps.pos.models import CashSession
 from apps.pos.services import reports as salon_reports
 from apps.pos.services import sales as pos
 from apps.reporting import api, insights  # noqa: F401 -- api fills the list of reports
+from apps.reporting.buying import price_steps
 from apps.reporting.core import REPORTS, Ctx, Table, change
 from apps.tenancy.models import Branch, Membership
 from tests.conftest import add_member
@@ -412,3 +413,98 @@ def test_price_changes_compare_receipts_of_the_same_branches(shop):  # noqa: F81
     for b, cost in ((b2, "0.900"), (branch, "0.500")):
         purchasing.receive_goods(branch=b, supplier_id=s.id, lines=[purchasing.ReceiptLineIn(product_id=p.id, qty=D(1), unit_cost=D(cost))], user=owner)
     assert len(run("purchase_prices").rows) == 1 and run("purchase_prices", ctx(branch_ids=[branch.id])).rows == []
+
+
+def test_a_price_is_compared_with_the_receipt_just_before_it(shop):  # noqa: F811
+    """Whoever supplied it, also before the period or earlier the same day; free goods are not a price."""
+    t, owner, branch = shop
+    p, other = product(owner), product(owner)
+    gulf, sea = Supplier.objects.create(name="Gulf"), Supplier.objects.create(name="Sea")
+    today = business_date()
+
+    def came(supplier, cost, days_ago, what=p):
+        with ago(days_ago):
+            purchasing.receive_goods(branch=branch, supplier_id=supplier.id, lines=[purchasing.ReceiptLineIn(product_id=what.id, qty=D(1), unit_cost=D(cost))], user=owner)
+    came(gulf, "0.500", 90)
+    came(sea, "0.700", 3)                  # changed since before the period
+    came(gulf, "0.700", 2)                 # the same price
+    came(gulf, "0.000", 1)                 # a gift
+    came(gulf, "0.900", 0)
+    came(sea, "0.800", 0)                  # later the same day
+    came(sea, "9.000", 0, other)           # its first receipt
+    rows = price_steps(ctx(31))
+    assert [(r["was"], r["now"], r["was_from"], (today - r["was_on"]).days) for r in rows] == [
+        (D("0.900"), D("0.800"), "Gulf", 0), (D("0.700"), D("0.900"), "Gulf", 2), (D("0.500"), D("0.700"), "Gulf", 90)]
+    assert [r["now"] for r in price_steps(ctx(31, supplier_id=sea.id))] == [D("0.800"), D("0.700")]       # compared with Gulf's
+    assert price_steps(ctx(31, product_id=other.id)) == []
+
+
+# ---------- what each finding is, and the ones that compare ----------
+def test_every_finding_says_what_it_is(shop):  # noqa: F811
+    t, owner, branch = shop
+    product(owner, name="Low", price="1.000", qty=1, branch=branch, reorder_level=D(5))
+    assert {x.nature for x in insights.INSIGHTS.values()} == {"fact", "indicator", "prediction", "suggestion"}
+    assert all(insights.INSIGHTS[c].nature != "fact" for c in ("reorder", "expiry", "season"))       # never shown as something that happened
+    item, = [i for i in client_for(owner, t).get(API + "insights").json()["items"] if i["code"] == "reorder"]
+    assert item["nature"] == "suggestion"
+
+
+def test_branches_and_products_against_the_weeks_before(shop):  # noqa: F811
+    t, owner, branch = shop
+    with ago(70):
+        p = product(owner, name="Tea", price="1.000", qty=200, branch=branch)
+    with ago(40):
+        sell(t, owner, branch, [{"product_id": p.id, "qty": D(20)}])
+    with ago(2):
+        sell(t, owner, branch, [{"product_id": p.id, "qty": D(5)}])
+    assert insights.branches(ctx()).rows == []                                       # one branch: nothing beside it
+    r, = insights.products(ctx()).rows
+    assert (r["net"], r["net_before"], r["change"]) == (5, 20, D("-75.0"))
+    b2 = Branch.objects.create(legal_entity=branch.legal_entity, name_ar="الثاني", name_en="Second", code="B2", business_type="retail")
+    with ago(2):
+        q = product(owner, name="Rice", price="5.000", qty=10, branch=b2)
+        sell(t, owner, b2, [{"product_id": q.id, "qty": D(3)}])
+    rows = insights.branches(ctx()).rows
+    assert [(x["net"], x["share"], x["change"]) for x in rows] == [(15, D("75.0"), None), (5, D("25.0"), D("-75.0"))]
+    assert insights.branches(ctx(branch_ids=[branch.id])).rows == []                 # who sees one branch learns nothing of the other
+    m = add_member(t, "one@shop.test", "branch_manager", branch)
+    body = client_for(m, t).get(API + "insights").json()
+    assert "branches" not in [i["code"] for i in body["items"]] and "Rice" not in str(body)
+
+
+def test_margin_names_a_loss_and_a_fall(shop):  # noqa: F811
+    t, owner, branch = shop
+    with ago(70):
+        bad = product(owner, name="Bad", price="1.000", qty=100, cost="0.500", branch=branch)
+        fell = product(owner, name="Fell", price="1.000", qty=100, cost="0.500", branch=branch)
+        same = product(owner, name="Same", price="1.000", qty=100, cost="0.500", branch=branch)
+    with ago(40):
+        for p in (bad, fell, same):
+            sell(t, owner, branch, [{"product_id": p.id, "qty": D(10)}])
+    with ago(2):
+        for p, off in ((bad, "6"), (fell, "2"), (same, "0")):
+            sell(t, owner, branch, [{"product_id": p.id, "qty": D(10), "discount": D(off)}])
+    f = insights.margin(ctx())
+    assert [(r["_key"] if "_key" in r else r["name"][0], r["state"][1], r["profit"], r["margin_before"]) for r in f.rows] == [
+        (f.rows[0].get("_key", f.rows[0]["name"][0]), "At a loss", D("-1.000"), D("50.0")), (f.rows[1].get("_key", f.rows[1]["name"][0]), "Margin fell", D("3.000"), D("50.0"))]
+    assert f.level == "urgent" and len(f.rows) == 2
+    clerk = add_member(t, "clerk@shop.test", "cashier", branch)
+    got = client_for(clerk, t).get(API + "insights").json()["items"]
+    assert not {"margin", "staff", "returns", "drawer"} & {i["code"] for i in got}
+    assert not {"margin", "profit"} & {c["key"] for i in got for c in i["columns"]}
+
+
+def test_people_at_the_till_need_enough_invoices_and_company(shop):  # noqa: F811
+    t, owner, branch = shop
+    other = add_member(t, "till@shop.test", "branch_manager", branch)
+    with ago(40):
+        p = product(owner, price="1.000", qty=500, branch=branch)
+    with ago(2):
+        for _ in range(20):
+            sell(t, owner, branch, [{"product_id": p.id, "qty": D(2)}])
+        for _ in range(19):
+            sell(t, other, branch, [{"product_id": p.id, "qty": D(1)}])
+    assert insights.staff(ctx()).rows == []
+    with ago(2):
+        sell(t, other, branch, [{"product_id": p.id, "qty": D(1)}])
+    assert [(r["invoices"], r["net"], r["average"], r["change"]) for r in insights.staff(ctx()).rows] == [(20, 40, 2, None), (20, 20, 1, None)]

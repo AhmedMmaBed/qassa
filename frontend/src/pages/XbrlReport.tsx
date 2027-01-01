@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { PolicyLine, type OnSheet } from '../accounting/Policies'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
@@ -11,7 +12,7 @@ import { useOrg } from './Org'
 
 type XLine = { tag: string; label_ar: string; section: string; cy: string; py: string }
 type Eq = { tag: string; label_ar: string; opening: string; profit: string; other: string; closing: string }
-type Report = { year_end: string; prior_year_end: string; financial_position: XLine[]; profit_or_loss: XLine[]; cash_flows: XLine[]
+type Report = OnSheet & { year_end: string; prior_year_end: string; financial_position: XLine[]; profit_or_loss: XLine[]; cash_flows: XLine[]
   cash_flow_totals: { tag: string; cy: string; py: string }[]; equity_changes: { cy: Eq[]; py: Eq[] }
   totals: { tag: string; cy: string; py: string }[]; checks: { id: string; ok: boolean; values: string[] }[] }
 type Mapping = { accounts: { account_id: number; code: string; name_ar: string; name_en: string; type: string; tag: string | null; custom: boolean }[]
@@ -57,7 +58,8 @@ export default function XbrlReport() {
       <div className="notice"><Icon name="alert" />{t('xbrl.draft')}</div>
       <ErrorText error={rep.error} />
       {rep.data && <div className="row">{rep.data.checks.map((c) => <span key={c.id} className={`pill ${c.ok ? 'good' : 'bad'}`} title={c.values.join(' · ')}>
-        {t(`xbrl.chk.${c.id.startsWith('VAL_BS') ? 'bs' : c.id.startsWith('VAL_CF') ? 'cf' : 'mapped'}`)}{c.id.endsWith('_PY') ? ` (${t('xbrl.py')})` : ''}: {c.ok ? '✓' : c.values.slice(0, 3).join('، ')}</span>)}</div>}
+        {t(`xbrl.chk.${c.id.startsWith('VAL_BS') ? 'bs' : c.id.startsWith('VAL_CF') ? 'cf' : c.id === 'COST_OF_SALES_AS_CHOSEN' ? 'chosen' : 'mapped'}`)}{c.id.endsWith('_PY') ? ` (${t('xbrl.py')})` : ''}: {c.ok ? '✓' : c.values.slice(0, 3).join('، ')}</span>)}</div>}
+      {rep.data && <PolicyLine x={rep.data} />}
       <div className="tabs">{(['fp', 'pl', 'cf', 'soce', 'map'] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`xbrl.tab.${x}`)}</button>)}</div>
 
       {tab === 'soce' && rep.data && (['cy', 'py'] as const).map((k) => <div key={k} style={{ marginBottom: 14 }}>

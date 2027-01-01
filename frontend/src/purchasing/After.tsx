@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type Branch } from '../api/client'
 import { useAuth } from '../auth'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, useToast } from '../components/ui'
@@ -79,13 +80,13 @@ function DebitNote({ note, branch, onClose }: { note: Note; branch: Branch; onCl
   const toast = useToast()
   const [d, setD] = useState(note)
   const [how, setHow] = useState('bill')
-  const [f, setF] = useState({ bill: '', amount: note.open, reference: '' })
+  const [f, setF] = useState<{ bill: string; amount: string; reference: string; bank_id?: number | null }>({ bill: '', amount: note.open, reference: '' })
   const [idem, setIdem] = useState(() => crypto.randomUUID())
   const bills = useReceipts(branch.id, note.supplier).filter((g) => g.supplier_name === note.supplier && g.bill && Number(g.bill.balance) > 0)
   const save = useSave<Note>([['debit-notes'], ['receipts'], ['payables']], (x) => { toast(t('common.saved')); setD(x); setF({ bill: '', amount: x.open, reference: '' }); setIdem(crypto.randomUUID()) })
   const act = Number(d.open) > 0 && can('inventory.purchase')
   return <Dialog open title={d.number} onClose={onClose} busy={save.busy || (how === 'bill' && !f.bill)} submitLabel={act ? t(how === 'bill' ? 'pur.useOnBill' : 'pur.gotBack') : undefined}
-    onSubmit={act ? () => save.save(how === 'bill' ? { path: `/purchasing/returns/${d.id}/apply`, idempotencyKey: idem, body: { bill_id: Number(f.bill), amount: f.amount } } : { path: `/purchasing/returns/${d.id}/refund`, idempotencyKey: idem, body: { method: how, amount: f.amount, reference: f.reference } }) : undefined}>
+    onSubmit={act ? () => save.save(how === 'bill' ? { path: `/purchasing/returns/${d.id}/apply`, idempotencyKey: idem, body: { bill_id: Number(f.bill), amount: f.amount } } : { path: `/purchasing/returns/${d.id}/refund`, idempotencyKey: idem, body: { method: how, amount: f.amount, reference: f.reference, bank_id: f.bank_id } }) : undefined}>
     <div className="row sb"><b>{d.supplier}</b><b className="money">{formatKWD(d.total, lang)}</b></div><div className="small muted">{d.by} · <bdi>{d.returned_on}</bdi> · <bdi>{d.receipt}</bdi> · {d.reason}</div>
     <div className="list">{d.lines.map((l) => <div className="li" key={l.product_id}><span className="grow">{nameOf(l, lang)} ×<bdi>{l.qty}</bdi></span><span className="money">{formatKWD(l.amount, lang)}</span></div>)}
       {d.applied.map((a, i) => <div className="li small muted" key={`a${i}`}><span className="grow">{t('pur.usedOn')} <bdi>{a.bill}</bdi></span><span className="money">{formatKWD(a.amount, lang)}</span></div>)}
@@ -95,7 +96,8 @@ function DebitNote({ note, branch, onClose }: { note: Note; branch: Branch; onCl
       <div className="seg">{['bill', 'transfer', 'cash'].map((h) => <button type="button" key={h} className={how === h ? 'on' : ''} onClick={() => setHow(h)}>{t(`pur.back.${h}`)}</button>)}</div>
       {how === 'bill' && <label className="field">{t('inv2.bill')}<select className="input" value={f.bill} onChange={(e) => { const b = bills.find((x) => String(x.bill!.id) === e.target.value); setF({ ...f, bill: e.target.value, amount: b && Number(b.bill!.balance) < Number(d.open) ? b.bill!.balance : d.open }) }}><option value="">—</option>{bills.map((g) => <option key={g.id} value={g.bill!.id}>{g.bill!.supplier_ref} · {formatKWD(g.bill!.balance, lang)}</option>)}</select></label>}
       <div className="two"><label className="field">{t('pur.amount')}<input className="input" dir="ltr" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} required /></label>
-        {how === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} required /></label>}</div></>}
+        {how === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} required /></label>}</div>
+      {how === 'transfer' && <BankPick entity={branch.legal_entity} value={f.bank_id} onChange={(bank_id) => setF({ ...f, bank_id })} />}</>}
     <ErrorText error={save.error} />
   </Dialog>
 }
@@ -132,16 +134,16 @@ export function LandedCosts({ branch }: { branch: Branch }) {
         {has('tax') && <label className="field" style={{ maxWidth: 220 }}>{t('tax.inBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></label>}
         <label className="field">{t('pur.shareBy')}<select className="input" value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}><option value="value">{t('pur.byValue')}</option><option value="qty">{t('pur.byQty')}</option></select></label><ErrorText error={save.error} /></>}
     </Dialog>
-    {view && <LandedView cost={view} onClose={() => setView(null)} />}
+    {view && <LandedView cost={view} entity={branch.legal_entity} onClose={() => setView(null)} />}
   </>
 }
 
-function LandedView({ cost, onClose }: { cost: Landed; onClose: () => void }) {
+function LandedView({ cost, entity, onClose }: { cost: Landed; entity: number; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
   const toast = useToast()
-  const [pay, setPay] = useState({ method: 'transfer', reference: '' })
+  const [pay, setPay] = useState<{ method: string; reference: string; bank_id?: number | null }>({ method: 'transfer', reference: '' })
   const [idem] = useState(() => crypto.randomUUID())
   const save = useSave([['landed'], ['payables']], () => { toast(t('common.saved')); onClose() })
   const due = Number(cost.balance) > 0 && can('inventory.purchase')
@@ -150,7 +152,8 @@ function LandedView({ cost, onClose }: { cost: Landed; onClose: () => void }) {
     <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('pur.amount')}</th><th className="n">{t('pur.toStock')}</th></tr></thead><tbody>{cost.lines.map((l, i) => <tr key={i}><td>{nameOf(l, lang)}</td><td className="n money">{formatKWD(l.amount, lang)}</td><td className="n money">{formatKWD(l.to_stock, lang)}</td></tr>)}</tbody></table></div>
     <p className="small muted">{t('pur.toStockHelp')}</p>
     {due && <><div className="row sb"><span>{t('pur.balance')}</span><b className="money">{formatKWD(cost.balance, lang)}</b></div><div className="two"><label className="field">{t('inv2.howPaid')}<select className="input" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>{['transfer', 'cash'].map((m) => <option key={m} value={m}>{t(`inv2.pay_${m}`)}</option>)}</select></label>
-      {pay.method === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}</div></>}
+      {pay.method === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}</div>
+      {pay.method === 'transfer' && <BankPick entity={entity} value={pay.bank_id} onChange={(bank_id) => setPay({ ...pay, bank_id })} />}</>}
     <ErrorText error={save.error} />
   </Dialog>
 }

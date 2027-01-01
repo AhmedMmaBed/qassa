@@ -42,8 +42,11 @@ class Misses:
         self.limit, self.seconds, self.left = limit, seconds, seconds - now % seconds
         self.key = f"misses:{scope}:{hashlib.sha256(name.strip().lower().encode()).hexdigest()}:{int(now // seconds)}"
 
+    def reached(self) -> bool:
+        return (cache.get(self.key) or 0) >= self.limit
+
     def check(self):
-        if (cache.get(self.key) or 0) >= self.limit:
+        if self.reached():
             raise Throttled(wait=self.left)
 
     def add(self):

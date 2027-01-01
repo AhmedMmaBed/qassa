@@ -19,5 +19,9 @@ app.conf.beat_schedule = {
     "daily-loyalty": {"task": "apps.loyalty.tasks.daily_loyalty", "schedule": crontab(hour=0, minute=20)},
     "open-next-years": {"task": "apps.accounting.tasks.open_next_years", "schedule": crontab(hour=0, minute=40)},
     "social-access": {"task": "apps.social.tasks.sync_access", "schedule": 300.0},
+    "trial-reminders": {"task": "apps.platform.tasks.trial_reminders", "schedule": crontab(hour=7, minute=5)},  # 10:05 Kuwait
     "daily-billing": {"task": "apps.platform.tasks.daily_billing", "schedule": crontab(hour=1, minute=10)},
+    "platform-numbers": {"task": "apps.notifications.tasks.check_platform_numbers", "schedule": 300.0},
+    "site-chat": {"task": "apps.platform.tasks.site_chat", "schedule": 5.0},
+    "forget-old-chats": {"task": "apps.platform.tasks.forget_old_chats", "schedule": crontab(hour=1, minute=25)},
 }

@@ -10,6 +10,7 @@ from django.http import FileResponse, Http404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import MultiPartParser
@@ -539,18 +540,20 @@ class ProductImageView(TenantAPIView):
 class PublicProductImageView(APIView):
     """The picture behind an address nobody can guess (a random key, changed with every upload). A suspended company's are hidden."""
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [SessionAuthentication]      # only to know a company's own people while it waits for approval
 
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request, key):
         from apps.tenancy.models import Tenant
+        from apps.tenancy.services.review import picture_cache
         p = Product.unscoped.filter(image_key=key).exclude(image="").first()
         if p is None or (getattr(request, "domain_tenant_id", None) and p.tenant_id != request.domain_tenant_id):
             raise Http404
         if not Tenant.objects.filter(id=p.tenant_id).exclude(status=Tenant.Status.SUSPENDED).exists():
             raise Http404
+        cache = picture_cache(request, p.tenant_id)      # not public until our team has approved a company opened on the site
         r = FileResponse(p.image.open("rb"), content_type="image/jpeg")
-        r["Cache-Control"] = "public, max-age=604800, immutable"
+        r["Cache-Control"] = cache
         r["X-Content-Type-Options"], r["X-Robots-Tag"] = "nosniff", "noindex"
         return r
 

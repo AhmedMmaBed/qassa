@@ -71,8 +71,8 @@ def put_back(inv: Invoice, amount: Decimal, kind: str, *, user, payment=None, cr
 def recovered(inv: Invoice, payments, owed: Decimal, *, user) -> None:
     """These payments were just taken while `owed` was open: what they hold beyond it pays the written-off part."""
     for p in payments:
-        over = money(p.amount - max(owed, ZERO))
-        owed = money(max(owed, ZERO) - min(p.amount, max(owed, ZERO)))
+        over = money(p.settled - max(owed, ZERO))
+        owed = money(max(owed, ZERO) - min(p.settled, max(owed, ZERO)))
         if over > 0:
             put_back(inv, over, Kind.RECOVERED, user=user, payment=p)
 

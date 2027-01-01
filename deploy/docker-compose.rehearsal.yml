@@ -13,7 +13,8 @@ x-app: &app
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
   environment: &env
-    QASSA_ENV: development
+    QASSA_ENV: production            # as the live application will run
+    QASSA_WHATSAPP_ADAPTER: disabled
     DJANGO_SECRET_KEY: rehearsal-only-the-copy-has-no-visitors
     POSTGRES_HOST: db
     POSTGRES_DB: qassa
@@ -105,7 +106,8 @@ services:
     image: *new
     depends_on: { facts_after: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
-    command: sh -c "python manage.py shell -v0 < /scripts/rehearsal_sale.py 2>&1 | tail -3 > /out/sale_new.txt"
+    # what the live container runs at its start must not fail in production
+    command: sh -c "(python manage.py seed_dev && python manage.py e2e_users && echo 'start commands - ok' || echo 'start commands - FAILED') > /out/start.txt 2>&1; python manage.py shell -v0 < /scripts/rehearsal_sale.py 2>&1 | tail -3 > /out/sale_new.txt"
   facts_sold:
     <<: *pg
     environment: *env
@@ -146,6 +148,7 @@ services:
         echo "== compared: $$(psql -Atc "select count(*) filter (where k like 'rows %')||' tables, '||count(*) filter (where k like 'trigger %')||' triggers, '||max(v) filter (where k='rows pos_invoice')||' invoices' from rehearsal.facts where stage='before'")"
         echo "== different after the upgrade (nothing listed = the same):"
         psql -Atc "select b.k||': '||left(b.v,60)||' -> '||coalesce(left(a.v,60),'gone') from rehearsal.facts b left join rehearsal.facts a on a.stage='after' and a.k=b.k where b.stage='before' and a.v is distinct from b.v order by 1"
+        echo "== start commands in production"; grep -E 'start commands|deactivated|disabled' /out/start.txt
         echo "== one sale with the new version"; cat /out/sale_new.txt
         echo "== going back to the old version"; cat /out/back.txt
         echo "== different after going back (nothing listed = the same as after the sale):"

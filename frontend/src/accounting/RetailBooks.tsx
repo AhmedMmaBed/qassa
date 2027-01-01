@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
 import { formatKWD } from '../money'
+import { AccountTree, type Acc } from './AccountTree'
 import { today, useEntity, type Named } from './common'
 
-type Acc = Named & { id: number; code: string; type: string; parent: number | null; is_postable: boolean; is_control: boolean; is_active: boolean; used: boolean }
 type Setup = { accounts: Acc[]; roles: (Named & { role: string; account_id: number | null })[]; templates: (Named & { code: string; accounts: (Named & { code: string; added: boolean })[] })[] }
 type Move = { id: number; number: string; date: string; memo: string; description: string; branch_ar: string; branch_en: string; debit: string; credit: string; balance: string }
 type Ledger = { count: number; page: number; page_size: number; results: Move[]; opening: string; closing: string }
@@ -130,12 +131,13 @@ function BooksCheck({ q }: { q: string }) {
 }
 
 function Settle({ q }: { q: string }) {
+  const { e } = useEntity()
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
   const toast = useToast()
   const r = useQuery({ queryKey: ['method-settlements', q], queryFn: () => api<Methods>(`/accounting/method-settlements${q}`) })
-  const [form, setForm] = useState<{ method_id: number; settled_on: string; gross: string; fees: string; reference: string } | null>(null)
+  const [form, setForm] = useState<{ method_id: number; settled_on: string; gross: string; fees: string; reference: string; bank_id?: number | null } | null>(null)
   const [undo, setUndo] = useState<{ id: number; reason: string } | null>(null)
   const s = useSave<Methods>([['method-settlements'], ['cash-flow'], ['account-ledger']], () => { setForm(null); setUndo(null); toast(t('common.saved')) })
   const d = r.data
@@ -152,7 +154,7 @@ function Settle({ q }: { q: string }) {
       {form && <><div className="two"><label className="field">{t('fin.gross')}<input className="input" dir="ltr" inputMode="decimal" required value={form.gross} onChange={(e) => setForm({ ...form, gross: e.target.value })} /></label>
         <label className="field">{t('fin.fees')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={form.fees} onChange={(e) => setForm({ ...form, fees: e.target.value })} /></label></div>
         <div className="two"><label className="field">{t('acc.date')}<input className="input" type="date" required max={today()} value={form.settled_on} onChange={(e) => setForm({ ...form, settled_on: e.target.value })} /></label>
-          <label className="field">{t('fin.providerRef')}<input className="input" dir="ltr" required maxLength={80} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label></div><ErrorText error={s.error} /></>}</Dialog>
+          <label className="field">{t('fin.providerRef')}<input className="input" dir="ltr" required maxLength={80} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label></div><BankPick entity={e?.id} value={form.bank_id} onChange={(bank_id) => setForm({ ...form, bank_id })} /><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!undo} title={t('acr.undo')} onClose={() => setUndo(null)} busy={s.busy} submitLabel={t('acr.undo')} onSubmit={() => s.save({ path: `/accounting/method-settlements/${undo!.id}/cancel${q}`, body: { reason: undo!.reason } })}>
       {undo && <><p className="small muted">{t('acr.undoHelp')}</p><label className="field">{t('book.reason')}<input className="input" required value={undo.reason} onChange={(e) => setUndo({ ...undo, reason: e.target.value })} /></label><ErrorText error={s.error} /></>}</Dialog></>
 }
@@ -166,23 +168,17 @@ function Chart({ q }: { q: string }) {
   const r = useQuery({ queryKey: ['acc-setup', q], queryFn: () => api<Setup>(`/accounting/setup${q}`) })
   const [part, setPart] = useState<'accounts' | 'roles'>('accounts')
   const [tpl, setTpl] = useState<string | null>(null)
-  const [add, setAdd] = useState<{ code: string; name_ar: string; name_en: string; parent_id: string } | null>(null)
-  const [acc, setAcc] = useState<Acc | null>(null)
   const [role, setRole] = useState<{ role: string; label: string; account_id: string } | null>(null)
-  const s = useSave<Setup>([['acc-setup'], ['accounts']], () => { setTpl(null); setAdd(null); setAcc(null); setRole(null); toast(t('common.saved')) })
+  const s = useSave<Setup>([['acc-setup'], ['accounts']], () => { setTpl(null); setRole(null); toast(t('common.saved')) })
   const d = r.data
   const of = new Map(d?.accounts.map((a) => [a.id, a]))
-  const parents = d?.accounts.filter((a) => a.is_active && !a.used && !a.is_control && !d.roles.some((x) => x.account_id === a.id)) ?? []
   const fits = (id: number | null) => { const o = id ? of.get(id) : undefined; return d?.accounts.filter((a) => o && a.type === o.type && a.is_control === o.is_control && a.is_postable && a.is_active) ?? [] }
-  const depth = (a: Acc): number => { const p = a.parent ? of.get(a.parent) : undefined; return p ? depth(p) + 1 : 0 }
   const chosen = d?.templates.find((x) => x.code === tpl)
   return <><div className="row" style={{ marginBottom: 12 }}><div className="seg">{(['accounts', 'roles'] as const).map((x) => <button key={x} type="button" className={part === x ? 'on' : ''} onClick={() => setPart(x)}>{t(`acr.part.${x}`)}</button>)}</div><span className="grow" />
-    {edit && <><button className="btn" onClick={() => { s.reset(); setTpl(d?.templates[0].code ?? null) }}><Icon name="layers" />{t('acr.template')}</button>
-      <button className="btn primary" onClick={() => { s.reset(); setAdd({ code: '', name_ar: '', name_en: '', parent_id: '' }) }}><Icon name="plus" />{t('acr.addAccount')}</button></>}</div>
+    {edit && <button className="btn" onClick={() => { s.reset(); setTpl(d?.templates[0].code ?? null) }}><Icon name="layers" />{t('acr.template')}</button>}</div>
     <ErrorText error={r.error} />
-    {d && part === 'accounts' && <div className="tw"><table><thead><tr><th>{t('acr.code')}</th><th>{t('acr.name')}</th><th>{t('acr.type')}</th><th /></tr></thead><tbody>{d.accounts.map((a) => <tr key={a.id} className={edit ? 'click' : ''} onClick={edit ? () => { s.reset(); setAcc(a) } : undefined}>
-      <td className="num">{a.code}</td><td style={{ paddingInlineStart: 12 + depth(a) * 16 }}>{a.is_postable ? nameOf(a, lang) : <b>{nameOf(a, lang)}</b>}</td><td>{t(`acr.ty.${a.type}`)}</td>
-      <td>{a.is_control && <span className="pill info">{t('acr.control')}</span>}{!a.is_active && <span className="pill mute">{t('acr.stopped')}</span>}</td></tr>)}</tbody></table></div>}
+    {d && part === 'accounts' && <AccountTree q={q} accounts={d.accounts} edit={edit} onRules={() => setPart('roles')}
+      roles={d.roles.reduce((m, x) => (x.account_id ? m.set(x.account_id, [...(m.get(x.account_id) ?? []), x.role]) : m), new Map<number, string[]>())} />}
     {d && part === 'roles' && <><p className="small muted">{t('acr.rolesHelp')}</p><div className="tw"><table><thead><tr><th>{t('acr.event')}</th><th>{t('acc.account')}</th><th /></tr></thead><tbody>{d.roles.map((x) => { const a = x.account_id ? of.get(x.account_id) : undefined
       return <tr key={x.role}><td>{nameOf(x, lang)}</td><td>{a ? <><bdi>{a.code}</bdi> {nameOf(a, lang)}</> : <span className="muted small">{t(`acr.fallback.${x.role}`, { defaultValue: '—' })}</span>}</td>
         <td>{edit && a && fits(a.id).length > 1 && <button className="btn sm" onClick={() => { s.reset(); setRole({ role: x.role, label: nameOf(x, lang), account_id: String(a.id) }) }}>{t('acr.change')}</button>}</td></tr> })}</tbody></table></div></>}
@@ -190,13 +186,6 @@ function Chart({ q }: { q: string }) {
       <p className="small muted">{t('acr.templateHelp')}</p><label className="field">{t('acr.activity')}<select className="input" value={tpl ?? ''} onChange={(e) => setTpl(e.target.value)}>{d?.templates.map((x) => <option key={x.code} value={x.code}>{nameOf(x, lang)}</option>)}</select></label>
       <div className="list">{chosen?.accounts.map((a) => <div className="li" key={a.code}><span className="grow"><bdi>{a.code}</bdi> {nameOf(a, lang)}</span>{a.added && <span className="pill good">{t('acr.added')}</span>}</div>)}</div>
       <div className="notice"><Icon name="alert" />{t('acr.accountantNote')}</div><ErrorText error={s.error} /></Dialog>
-    <Dialog open={!!add} title={t('acr.addAccount')} onClose={() => setAdd(null)} busy={s.busy} onSubmit={() => s.save({ path: `/accounting/setup/accounts${q}`, body: { ...add, parent_id: Number(add!.parent_id), type: of.get(Number(add!.parent_id))?.type } })}>
-      {add && <><label className="field">{t('acr.under')}<select className="input" required value={add.parent_id} onChange={(e) => setAdd({ ...add, parent_id: e.target.value })}><option value="">{t('acr.pick')}</option>{parents.filter((a) => !a.is_postable).map((a) => <option key={a.id} value={a.id}>{a.code} — {nameOf(a, lang)}</option>)}</select></label>
-        <label className="field">{t('acr.code')}<input className="input" dir="ltr" required maxLength={20} pattern="[0-9][0-9.\-]*" value={add.code} onChange={(e) => setAdd({ ...add, code: e.target.value })} /></label>
-        <div className="two"><label className="field">{t('acr.nameAr')}<input className="input" required value={add.name_ar} onChange={(e) => setAdd({ ...add, name_ar: e.target.value })} /></label><label className="field">{t('acr.nameEn')}<input className="input" dir="ltr" value={add.name_en} onChange={(e) => setAdd({ ...add, name_en: e.target.value })} /></label></div><ErrorText error={s.error} /></>}</Dialog>
-    <Dialog open={!!acc} title={acc?.code ?? ''} onClose={() => setAcc(null)} busy={s.busy} onSubmit={() => s.save({ path: `/accounting/setup/accounts/${acc!.id}${q}`, method: 'PATCH', body: { name_ar: acc!.name_ar, name_en: acc!.name_en, is_active: acc!.is_active } })}>
-      {acc && <><div className="two"><label className="field">{t('acr.nameAr')}<input className="input" required value={acc.name_ar} onChange={(e) => setAcc({ ...acc, name_ar: e.target.value })} /></label><label className="field">{t('acr.nameEn')}<input className="input" dir="ltr" value={acc.name_en} onChange={(e) => setAcc({ ...acc, name_en: e.target.value })} /></label></div>
-        <label className="chk"><span>{t('common.active')}<small>{t('acr.activeHelp')}</small></span><input type="checkbox" className="sw" checked={acc.is_active} onChange={(e) => setAcc({ ...acc, is_active: e.target.checked })} /></label><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!role} title={role?.label ?? ''} onClose={() => setRole(null)} busy={s.busy} onSubmit={() => s.save({ path: `/accounting/setup/roles${q}`, body: { role: role!.role, account_id: Number(role!.account_id) } })}>
       {role && <><label className="field">{t('acr.postTo')}<select className="input" value={role.account_id} onChange={(e) => setRole({ ...role, account_id: e.target.value })}>{fits(d?.roles.find((x) => x.role === role.role)?.account_id ?? null).map((a) => <option key={a.id} value={a.id}>{a.code} — {nameOf(a, lang)}</option>)}</select></label>
         <p className="small muted">{t('acr.newOnly')}</p><div className="notice"><Icon name="alert" />{t('acr.accountantNote')}</div><ErrorText error={s.error} /></>}</Dialog></>

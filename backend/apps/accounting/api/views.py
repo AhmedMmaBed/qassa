@@ -12,6 +12,7 @@ from apps.accounting.services.ledger import close_period, reopen_period, trial_b
 from apps.accounting.services.posting import Line, post_entry, reverse_entry
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
+from apps.finance.services import policies
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import LegalEntity
 
@@ -234,7 +235,7 @@ class XbrlReportView(TenantAPIView):
             year_end = date.fromisoformat(request.query_params["year_end"])
         except (KeyError, ValueError):
             raise DomainError("year_end is required (YYYY-MM-DD)", code="bad_dates")
-        return Response(xbrl.report(entity, year_end))
+        return Response(xbrl.report(entity, year_end) | policies.on_statement(entity, year_end))
 
 
 class XbrlMappingIn(serializers.Serializer):

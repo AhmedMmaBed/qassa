@@ -18,9 +18,9 @@ services:
       PGOPTIONS: "-c default_transaction_read_only=on"
       BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:?public keys only, age1...}
       BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?}
-      BACKUP_S3_REGION: ${BACKUP_S3_REGION:?}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-auto}
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
-      BACKUP_S3_KEY_ID: ${BACKUP_S3_KEY_ID:?a key that can write and cannot delete}
+      BACKUP_S3_KEY_ID: ${BACKUP_S3_KEY_ID:?a key for the objects of this bucket only}
       BACKUP_S3_KEY: ${BACKUP_S3_KEY:?}
       BACKUP_NIGHTLY_AT: ${BACKUP_NIGHTLY_AT:-4:20}         # Kuwait time
       BACKUP_HOURS: ${BACKUP_HOURS:-}                       # e.g. 9,10,11,...,23: database only, at minute 7

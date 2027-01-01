@@ -10,6 +10,7 @@
 x-logging: &logging
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
+# Never copy the caddy_900 labels of `web` (docker-compose.prod.yml) here: two stacks asking for *.kuw1.com share the customers' traffic.
 services:
   db:
     image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
@@ -61,6 +62,8 @@ services:
       KLICKPAY_STAGING_URL: ${KLICKPAY_STAGING_URL:-https://api.staging.klick-pay.com/v3}
       SOCIAL_API_URL: ""                                # never publish to real accounts from staging
       SOCIAL_PARTNER_KEY: ""
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}       # check in front of online sign-up, which stays closed while either is empty
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       KLICKPAY_PRODUCTION_URL: ""                       # never call production KlickPay from staging
       QASSA_WHATSAPP_ADAPTER: ${QASSA_WHATSAPP_ADAPTER:-disabled}   # no real WhatsApp
       QASSA_OTP_ECHO: "1"                               # staging only: OTP returned in the response for tests

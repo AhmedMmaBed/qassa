@@ -221,7 +221,7 @@ class InsightsView(TenantAPIView):
             cols = [c for c in f.cols if ctx.cost or not c.cost]
             report = x.report if x.report and may_open(request, REPORTS[x.report]) and "retail_reports" in usable_for(request) else ""
             shown = f.rows if only else f.rows[:insights.LIMIT]
-            out.append({"code": x.code, "level": f.level, "ar": x.ar, "en": x.en, "why_ar": x.why_ar, "why_en": x.why_en, "report": report, "columns": [column(c) for c in cols],
+            out.append({"code": x.code, "level": f.level, "nature": x.nature, "ar": x.ar, "en": x.en, "why_ar": x.why_ar, "why_en": x.why_en, "report": report, "columns": [column(c) for c in cols],
                         "rows": [line(cols, r) for r in shown[:500]], "count": len(f.rows) + f.more})
         order = [insights.URGENT, insights.LOOK, insights.INFO]
         found = {"as_of": timezone.now().isoformat(), "items": sorted(out, key=lambda x: order.index(x["level"]))}
@@ -288,9 +288,9 @@ class TillTogetherView(TenantAPIView):
         from apps.features.services import goods
         from apps.inventory.api.retail import filter_products, product_out
         from apps.tenancy.api.base import branch_for
-        from apps.tenancy.models import SalonSettings
+        from apps.tenancy.services import till
         branch = branch_for(request, request.query_params.get("branch_id"))
-        if not SalonSettings.objects.filter(till_together=True).exists():       # the switch in the till settings
+        if not till.switches(branch.id)["till_together"]:       # the switch in the till settings
             return Response({"results": []})
         kept = f"till-together:{request.tenant_id}:{branch.id}:{pk}"
         ids = cache.get(kept)

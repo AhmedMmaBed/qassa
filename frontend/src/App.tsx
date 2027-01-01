@@ -55,6 +55,7 @@ import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import Social from './pages/Social'
 import Commissions from './pages/Commissions'
+import BuyingSettings from './pages/BuyingSettings'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
 import Insights from './reporting/Insights'
@@ -67,6 +68,8 @@ import { ModuleShell } from './modules'
 import type { Loc } from './tabs'
 import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
+import SignUp from './signup/SignUp'
+import { TrialNotes } from './signup/TrialNotes'
 import Rate from './pages/Rate'
 import Pay from './pages/Pay'
 import OnlinePayments from './pages/OnlinePayments'
@@ -74,6 +77,7 @@ import PlatformPayments from './pages/PlatformPayments'
 import Feedback from './pages/Feedback'
 import RetailBooks from './accounting/RetailBooks'
 import Tax from './accounting/Tax'
+import Policies from './accounting/Policies'
 import XbrlReport from './pages/XbrlReport'
 import Treasury from './pages/Treasury'
 import { Assets, Expenses, Periods, Settlements, Statements } from './pages/Finance'
@@ -125,7 +129,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
         {membership?.support && <SupportBanner />}
-        {membership && <TrainingBanner />}
+        {membership && <><TrainingBanner /><TrialNotes /></>}
         {membership && !membership.support && <OfflineBanner />}
         <main>{children}</main>
       </div>
@@ -144,7 +148,7 @@ function ShopFrame({ title, ...m }: Shop & { title: string }) {
   const { me, membership, logout } = useAuth()
   useBizTheme('retail')
   const role = i18n.language === 'en' ? membership!.role_name.en : membership!.role_name.ar
-  return <ModuleShell {...m} key={membership!.tenant_id} tenant={membership!.tenant_id} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner />{!membership!.support && <OfflineBanner />}</>}
+  return <ModuleShell {...m} key={membership!.tenant_id} tenant={membership!.tenant_id} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner /><TrialNotes />{!membership!.support && <OfflineBanner />}</>}
     me={{ name: me!.full_name || me!.email, role, actions: <><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }} />
 }
 
@@ -164,7 +168,7 @@ function TrainingBanner() {
   const nav = useNavigate()
   if (!useTraining()) return null
   return <div className="notice" style={{ margin: '12px 16px 0' }}><Icon name="info" /><span className="grow">{t('train.banner')}</span>
-    {membership?.role === 'owner' && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
+    {membership?.role === 'owner' && !membership.self_opened && <button className="btn sm" onClick={() => nav('/settings')}>{t('train.start')}</button>}</div>
 }
 
 function SupportBanner() {
@@ -222,6 +226,7 @@ export default function App() {
   setShopWords(membership?.tenant_business_type === 'retail')
   if (loading) return <div className="center muted">{t('common.loading')}</div>
   if (here() === '/set-password') return <SetPassword />
+  if (here() === '/signup') return <SignUp />
   if (here().startsWith('/rate/')) return <Rate />
   if (here().startsWith('/pay/')) return <Pay />
   if (/^\/display(\/|$)/.test(here())) return <CustomerDisplay />
@@ -297,18 +302,22 @@ function TenantApp() {
     { path: '/accounting/trial-balance', label: t('nav.trialBalance'), icon: 'chart', show: can('accounting.view') },
     { path: '/accounting/periods', label: t('nav.periods'), icon: 'calendar', show: can('accounting.view') },
     { path: '/accounting/retail', label: t('acr.title'), icon: 'layers', show: has('retail_accounting') && can('accounting.view') },
+    { path: '/accounting/policies', label: t('pol.title'), icon: 'shield', show: has('accounting_policies') && can('accounting.view') && wholeCompany },
     { path: '/accounting/tax', label: t('tax.title'), icon: 'percent', show: has('tax') && can('accounting.view') && wholeCompany },
     { path: '/accounting/xbrl', label: t('nav.xbrl'), icon: 'file', show: can('accounting.view') && all },
   ]
   const system: NavItem[] = [
     { path: '/settings', label: t('nav.settingsSub'), icon: 'settings', show: can('org.manage') || can('data.export') },
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
-    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
-    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
     { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
+  ]
+  // the till has a section of its own: what holds in each branch, and its devices
+  const tillPages: NavItem[] = [
+    { path: '/till-settings', label: t('tset.title'), icon: 'cart', show: can('org.manage') },
+    { path: '/devices', label: t('hw.title'), icon: 'printer', show: (!company || shop) && (has('hardware') || has('customer_display')) && can('pos.sell') },
   ]
   // Same menus as the reference (js/core/auth-nav.js CPAGES / PAGES), plus the accounting screens it doesn't have.
   const companyMenu: [string, NavItem[]][] = [
@@ -333,6 +342,7 @@ function TenantApp() {
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') },
       { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') },
     ]],
+    [t('mod.till'), tillPages],
     [t('nav.accounting'), acc(true)],
     [t('nav.g.system'), system],
   ]
@@ -364,6 +374,7 @@ function TenantApp() {
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
       { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'report.view.cost_profit'].some((p) => can(p)) },
       { path: '/supplier-accounts', label: t('sacc.title'), icon: 'wallet', show: has('product_catalogue') && ACCOUNT_PERMS.some(can) },
+      { path: '/buying-settings', label: t('bset.title'), icon: 'settings', show: has('product_catalogue') && can('inventory.view') },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
     ]],
     [t('nav.g.accounts'), [
@@ -376,8 +387,9 @@ function TenantApp() {
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
-    // the owner inside a branch: the other settings are in the company's menu, but devices belong to a branch
-    ...(canCo ? [[t('nav.g.system'), system.filter((x) => ['/devices', '/till-settings'].includes(x.path))] as [string, NavItem[]]] : [
+    [t('mod.till'), tillPages],
+    // the owner inside a branch: the other settings are in the company's menu
+    ...(canCo ? [] : [
       [t('nav.accounting'), acc(false).filter((x) => x.path !== '/accounting/expenses' && x.path !== '/treasury')],
       [t('nav.g.system'), [{ path: '/org', label: t('nav.org'), icon: 'store', show: true },
         { path: '/users', label: t('nav.users'), icon: 'user-plus', show: can('org.manage') }, ...system]],
@@ -414,6 +426,7 @@ function TenantApp() {
     <Route path="/labels" element={<Labels />} />
     <Route path="/stock" element={<Stock />} />
     <Route path="/purchasing" element={<Purchasing />} />
+    <Route path="/buying-settings" element={<BuyingSettings />} />
     <Route path="/supplier-accounts" element={<SupplierAccounts />} />
     <Route path="/imports" element={<Imports />} />
     <Route path="/marketing" element={<Marketing />} />
@@ -440,6 +453,7 @@ function TenantApp() {
     <Route path="/accounting/payables" element={<Payables />} />
     <Route path="/accounting/trial-balance" element={<TrialBalance />} />
     <Route path="/accounting/retail" element={<RetailBooks />} />
+    <Route path="/accounting/policies" element={<Policies />} />
     <Route path="/accounting/tax" element={<Tax />} />
     <Route path="/accounting/xbrl" element={<XbrlReport />} />
     <Route path="/accounting/statements" element={<Statements />} />

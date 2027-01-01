@@ -10,7 +10,9 @@ import '../api.dart';
 import '../secure.dart';
 import '../state.dart';
 import 'cart.dart';
+import 'gift.dart';
 import 'money.dart';
+import 'rounding.dart';
 import 'shop.dart';
 
 /// What a manager may allow at this till, when the cashier may not.
@@ -44,6 +46,8 @@ class Till extends ChangeNotifier {
   Api get api => a.api;
 
   final lines = <CartLine>[];
+  final cards = <NewCard>[]; // gift cards being sold; never kept on the device
+  bool get empty => lines.isEmpty && cards.isEmpty;
   J? customer;
   String note = '', coupon = '', tendered = '';
   int points = 0, ageOk = 0;
@@ -150,12 +154,14 @@ class Till extends ChangeNotifier {
     if (lines.isEmpty || exchange != null) {
       await p.remove(_cartKey);
     } else {
-      await p.setString(_cartKey, jsonEncode({...saved, 'key': key}));
+      await p.setString(_cartKey, jsonEncode({...saved, if (cards.isEmpty) 'key': key})); // without its cards it is another sale
     }
   }
 
   /// Someone has looked in the invoices and wants to go on without the sale that could not be read.
-  Future<void> forgetUnread() async {
+  Future<void> forgetUnread({Map<String, String> headers = const {}}) async {
+    // the server writes down who went on; looking in the invoices needs internet anyway
+    await api.post('/pos/voids', {'branch_id': branch, 'kind': 'cart', 'total': '0', 'items': ['unreadable sale: invoices checked']}, null, headers);
     unread = false;
     await _settled();
     reset();
@@ -171,6 +177,7 @@ class Till extends ChangeNotifier {
   // ---------- the cart ----------
   void _clear() {
     lines.clear();
+    cards.clear();
     customer = null;
     note = coupon = tendered = '';
     points = ageOk = walletPoints = 0;
@@ -201,7 +208,7 @@ class Till extends ChangeNotifier {
     }
     _wait?.cancel();
     _asked++;
-    if (lines.isEmpty || !lines.every((l) => l.ready)) {
+    if (empty || !lines.every((l) => l.ready)) {
       quote = null;
       bill = null;
       quoteError = null;
@@ -222,6 +229,21 @@ class Till extends ChangeNotifier {
     if (locked) return;
     addProduct(lines, p, unitId: unitId, qty: qty, label: label, serial: serial);
     scanError = null;
+    changed();
+  }
+
+  /// A new gift card is paid for now, and not with another gift card.
+  void addCard(NewCard c) {
+    if (locked || exchange != null) return;
+    cards.add(c);
+    pays = pays.where((p) => p.method != 'gift' && p.method != 'credit').toList();
+    if (pays.isEmpty) pays = [Payment('cash')];
+    if (pays.length == 1) pays.first.amount = null;
+    changed();
+  }
+
+  void dropCard(NewCard c) {
+    cards.remove(c);
     changed();
   }
 
@@ -323,7 +345,7 @@ class Till extends ChangeNotifier {
   // ---------- money ----------
   J get cart => {
         'branch_id': branch, 'customer_id': customer?['id'] ?? exchange?.invoice['customer'], 'coupon_code': coupon.trim(), 'redeem_points': points,
-        'lines': [for (final l in lines) l.body()],
+        'lines': [for (final l in lines) l.body(), for (final c in cards) c.body()],
       };
 
   Future<void> _ask() async {
@@ -358,6 +380,10 @@ class Till extends ChangeNotifier {
       quoteError = 'offline_exchange';
       return;
     }
+    if (cards.isNotEmpty) {
+      quoteError = 'gift_card_offline';
+      return;
+    }
     if (s == null) {
       quoteError = 'offline_no_prices';
       return;
@@ -379,7 +405,14 @@ class Till extends ChangeNotifier {
   BigInt get giveBack => worth > total ? worth - total : zero;
   List<BigInt> get shares => settle(pays, due);
   BigInt get cashDue => [for (final (i, p) in pays.indexed) if (p.method == 'cash') shares[i]].fold(zero, (x, y) => x + y);
-  BigInt get change => tendered.isEmpty ? zero : safe(tendered) - cashDue;
+  /// What rounding adds to the cash, and the cash to take.
+  BigInt get extra => cashExtra(paymentsBody(pays, due), due, rounds(a));
+  BigInt get cashIn => cashDue + extra;
+
+  /// What is left of a return goes back in cash as the server will round it; the new goods took their part of it first.
+  BigInt get backCash => exchange == null || leftover != 'cash' ? giveBack
+      : cashBack([...asList(exchange!.invoice['payments']), if (total > zero) {'method': 'store', 'direction': 'out', 'amount': fromFils(total)}], giveBack, exchange!.invoice['tip'], rounds(a));
+  BigInt get change => tendered.isEmpty ? zero : safe(tendered) - cashIn;
   int get age => (quote?['age_check'] ?? 0) as int;
   J? get _settings => a.salonSettings;
 
@@ -389,7 +422,7 @@ class Till extends ChangeNotifier {
   /// The ways this sale can be paid now.
   List<String> get methods => [
         'cash', 'knet', 'transfer', for (final m in a.activePayMethods) 'custom:${m['id']}',
-        if (!offline) ...[if (credit > zero) 'store', if (a.has('gift_cards')) 'gift', if (a.can('pos.credit_sale')) 'credit'],
+        if (!offline) ...[if (credit > zero) 'store', if (a.has('gift_cards') && cards.isEmpty) 'gift', if (a.can('pos.credit_sale') && cards.isEmpty) 'credit'],
       ];
 
   ({String code, String? limit})? get cashBad => quote == null ? null : cashProblem(a.cashRules, total, cashDue);
@@ -399,7 +432,7 @@ class Till extends ChangeNotifier {
     if (a.mustPickRegister) return 'register_needed';
     if (a.shift == null && !a.shiftHidden) return 'no_open_session';
     if (offline && a.deviceBranch != branch) return 'offline_device_missing';
-    if (lines.isEmpty) return '';
+    if (empty) return '';
     if (lines.any((l) => l.unitPrice != null && safe(l.unitPrice) <= zero)) return 'price_required';
     if (quoteError != null) return quoteError;
     if (quote == null || quoting) return '';
@@ -426,6 +459,31 @@ class Till extends ChangeNotifier {
     } else if (!pays.any((p) => p.method == m)) {
       pays = [...pays.where((p) => p.amount != null), Payment(m)];
     }
+    _tell();
+  }
+
+  // ---------- one press (D-023) ----------
+  /// All of it in cash, exactly, or on KNET. A number typed for another method is never taken for KNET's.
+  List<Payment> _whole(String m) => [Payment(m)..reference = m == 'knet' && pays.length == 1 && pays.first.method == 'knet' ? pays.first.reference : ''];
+
+  bool get onePress => _settings?['till_one_press'] == true && exchange == null && pays.length == 1 && due > zero;
+
+  /// What [blocker] would say if it were paid this way.
+  String? blockerFor(String m) {
+    final (paid, given) = (pays, tendered);
+    pays = _whole(m);
+    tendered = '';
+    try {
+      return blocker;
+    } finally {
+      pays = paid;
+      tendered = given;
+    }
+  }
+
+  void payWhole(String m) {
+    pays = _whole(m);
+    tendered = '';
     _tell();
   }
 
@@ -457,7 +515,7 @@ class Till extends ChangeNotifier {
   // ---------- selling ----------
   String get _token => approval != null && approval!.total == '${quote?['total']}' ? approval!.token : '';
 
-  J saleBody() => {...cart, 'expected_total': quote!['total'], 'note': note.trim(), 'approval': _token, 'payments': paymentsBody(pays, due), 'age_checked': age > 0 && ageOk >= age};
+  J saleBody() => {...cart, 'expected_total': quote!['total'], 'note': note.trim(), 'approval': _token, 'payments': roundCash(paymentsBody(pays, due), due, rounds(a)), 'age_checked': age > 0 && ageOk >= age};
 
   /// Sells the cart. Returns the invoice, or throws the server's refusal. When no answer comes, [unfinished] is set and the
   /// refusal is `no_answer`: the same request is sent again, never a new one.
@@ -524,7 +582,8 @@ class Till extends ChangeNotifier {
     final u = unfinished!;
     await api.post('/pos/voids', {
       'branch_id': branch, 'kind': 'cart', 'total': u['total'],
-      'items': ['unanswered sale ${u['key']}', for (final l in asList(u['lines']).take(99)) cut('${(l['product'] as Map)['name_ar']} × ${l['qty']}')],
+      'items': ['unanswered sale ${u['key']}', for (final l in asList(u['lines']).take(99)) cut('${(l['product'] as Map)['name_ar']} × ${l['qty']}'),
+        for (final c in cardsIn(((u['body'] as Map)['cart'] ?? u['body'])['lines'])) 'gift card ${c['amount']}'].take(100).toList(),
     }, null, headers);
     await _settled();
     reset();
@@ -533,7 +592,7 @@ class Till extends ChangeNotifier {
   /// Whether the unanswered sale can be kept on this device instead. An exchange, a gift card and the like need the server.
   bool get canKeepHere {
     final u = unfinished;
-    if (u == null || u['exchange'] == true || a.deviceBranch != branch || shop == null) return false;
+    if (u == null || u['exchange'] == true || cardsIn((u['body'] as Map)['lines']).isNotEmpty || a.deviceBranch != branch || shop == null) return false;
     final b = _billOf(u);
     return b != null && b.problems.isEmpty && fromFils(b.total) == u['total'] &&
         asList((u['body'] as Map)['payments']).every((p) => const {'cash', 'knet', 'transfer', 'custom'}.contains(p['method']));
@@ -553,7 +612,7 @@ class Till extends ChangeNotifier {
         attempt: '${u['key']}');
   }
 
-  Future<J> _saleHere() => _store(lines.toList(), bill!, paymentsBody(pays, due), customer, coupon);
+  Future<J> _saleHere() => _store(lines.toList(), bill!, roundCash(paymentsBody(pays, due), due, rounds(a)), customer, coupon);
 
   Future<J> _store(List<CartLine> cart, Bill b, List<J> payments, J? who, String code, {String? attempt}) async {
     busy = true;
@@ -607,6 +666,7 @@ class Till extends ChangeNotifier {
 
   /// Takes a held cart back. What is on the counter now is put aside, not lost.
   Future<void> resume(J held) async {
+    if (cards.isNotEmpty) throw ApiError(0, 'cards_not_held');
     if (lines.isNotEmpty) await hold('');
     final r = asJ(await api.post('/pos/held/${held['id']}/resume'));
     _clear();

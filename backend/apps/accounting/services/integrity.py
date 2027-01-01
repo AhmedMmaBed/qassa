@@ -28,6 +28,8 @@ def _documents(entity):
     from apps.inventory.models import GoodsReceipt, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.pos.models import BadDebt, BadDebtBack, CashSession, CreditNote, Invoice, LateCash, Payment
     from apps.staff.models import CommissionEntry, TipPayout
+    from apps.tenancy.models import LegalEntity
+    paid = CommissionEntry.objects.all() if LegalEntity.objects.count() == 1 else CommissionEntry.objects.none()   # kept per employee, not per legal entity
     return [
         ("invoice", Invoice.objects.filter(legal_entity=entity, total__gt=0), "pos.invoice", "invoice.issued"),
         ("invoice_tip", Invoice.objects.filter(legal_entity=entity, tip__gt=0), "pos.invoice", "invoice.tip"),
@@ -51,6 +53,9 @@ def _documents(entity):
         ("tip_payout", TipPayout.objects.filter(branch__legal_entity=entity), "staff.tip_payout", "tip.paid"),
         ("commission_accrual", Invoice.objects.filter(legal_entity=entity).filter(
             Exists(CommissionEntry.objects.filter(invoice_line__invoice=OuterRef("pk"), kind="accrual"))), "pos.invoice", "commission.accrued"),
+        ("commission_payout", paid.filter(kind="payout"), "staff.commission_payout", "commission.paid"),
+        ("commission_cancel", paid.filter(kind="cancel"), "staff.commission_cancel", "commission.cancelled"),
+        ("commission_recovery", paid.filter(kind="recovery"), "staff.commission_recovery", "commission.recovered"),
     ]
 
 
@@ -58,10 +63,11 @@ def _control_accounts(entity, single_entity):
     """(role, what the documents say its balance is) — debit balances positive."""
     from apps.inventory.models import GoodsReceipt, StockLevel, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn
     from apps.pos.models import BadDebt, BadDebtBack, CreditNote, GiftCardEntry, Invoice, Payment, StoreCreditEntry
+    from apps.pos.services.rounding import SETTLED
     from apps.staff.models import CommissionEntry, TipPayout
     inv, pay = Invoice.objects.filter(legal_entity=entity), Payment.objects.filter(invoice__legal_entity=entity)
     yield "AR_CUSTOMERS", (_sum(inv, "total") + _sum(inv, "tip") - _sum(CreditNote.objects.filter(invoice__legal_entity=entity), "total")
-                           - _sum(pay.filter(direction="in")) + _sum(pay.filter(direction="out"))
+                           - _sum(pay.filter(direction="in"), SETTLED) + _sum(pay.filter(direction="out"), SETTLED)
                            - _sum(BadDebt.objects.filter(invoice__legal_entity=entity)) + _sum(BadDebtBack.objects.filter(bad_debt__invoice__legal_entity=entity)))
     for kind, role in (("retail", "INVENTORY_RETAIL"), ("supply", "INVENTORY_SUPPLIES")):
         yield role, _sum(StockLevel.objects.filter(branch__legal_entity=entity, product__kind=kind), "value")
@@ -110,4 +116,16 @@ def check_books(entity) -> list[dict]:
         actual = balances.get(accounts.get(role), ZERO)
         if actual != expected:
             out.append({"check": role, "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
+    if entity.stock_method == LegalEntity.StockMethod.FIFO:
+        from apps.inventory.services import layers
+        out += [{"check": name, "documents": ids} for name, ids in layers.wrong(entity).items() if ids]
+    # rounding is an expense account, emptied at the year's end: only what the payments posted is compared. Read by the kind of account, not
+    # through the role: the role may move to another expense account while old entries stay, and rounding is the only expense a payment posts
+    from apps.pos.models import Payment
+    pay = Payment.objects.filter(invoice__legal_entity=entity)
+    expected = _sum(pay.filter(direction="out"), "rounding") - _sum(pay.filter(direction="in"), "rounding")
+    r = JournalLine.objects.filter(entry__in=posted.filter(source_type="pos.payment"), account__type="expense").aggregate(d=Sum("debit"), c=Sum("credit"))
+    actual = (r["d"] or ZERO) - (r["c"] or ZERO)
+    if actual != expected:
+        out.append({"check": "CASH_ROUNDING", "expected": str(expected), "actual": str(actual), "difference": str(actual - expected)})
     return out

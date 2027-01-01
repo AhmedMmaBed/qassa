@@ -86,7 +86,7 @@ class SessionCloseView(TenantAPIView):
         s = CloseIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        with cards.approved(request, branch, "close", needed=cards.on("till_card_close"), obj=session) as boss:
+        with cards.approved(request, branch, "close", needed=cards.on(branch, "till_card_close"), obj=session) as boss:
             done = sales.close_session(session, v.get("counted_cash"), request.user, v["notes"], denominations=v["denominations"],
                                        approved_by=boss.user if boss else None)
         return Response(SessionOut(done).data)
@@ -175,6 +175,8 @@ class SalePaymentIn(serializers.Serializer):
     method_id = serializers.IntegerField(required=False, allow_null=True)   # custom: the salon's own method
     amount = serializers.DecimalField(**AMOUNT, min_value=0)
     reference = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
+    # cash that finishes the invoice, where the company rounds cash: how much of `amount` is rounding (1.005 for 1.003 = 0.002)
+    rounding = serializers.DecimalField(**AMOUNT, min_value=Decimal("-0.002"), max_value=Decimal("0.002"), required=False, default="0")
 
 
 class CheckoutIn(serializers.Serializer):
@@ -260,6 +262,7 @@ class PaymentOut(serializers.Serializer):
     direction = serializers.CharField()
     method = serializers.CharField()
     amount = serializers.DecimalField(**AMOUNT)
+    rounding = serializers.DecimalField(**AMOUNT)
     reference = serializers.CharField()
     received_at = serializers.DateTimeField()
     credit_note_id = serializers.IntegerField(allow_null=True)
@@ -558,7 +561,8 @@ def _sale_out(x):
 
 
 class OfflineSyncView(TenantAPIView):
-    """Receive offline receipts in order. Each one is answered separately; resending is safe."""
+    """Receive offline receipts in order. Each one is answered separately; resending is safe.
+    One without an answer was not taken this time (services/sync_turns.py): the device keeps it and sends it again."""
     required_permissions = {"POST": "pos.sell"}
 
     @extend_schema(request=SyncIn, responses=dict)
@@ -566,7 +570,7 @@ class OfflineSyncView(TenantAPIView):
         from django.utils import timezone
 
         from apps.pos.models import PosDevice
-        from apps.pos.services import offline
+        from apps.pos.services import offline, sync_turns
         s = SyncIn(data=request.data)
         s.is_valid(raise_exception=True)
         device = get_object_or_404(PosDevice.objects.select_related("branch").filter(is_active=True), pk=s.validated_data["device_id"])
@@ -577,18 +581,22 @@ class OfflineSyncView(TenantAPIView):
                 return int(i["payload"]["seq"])
             except (KeyError, TypeError, ValueError):
                 return 0
-        for item in sorted(s.validated_data["sales"], key=seq_of):
-            uid = str(item["payload"].get("uuid")) if isinstance(item.get("payload"), dict) else None
-            try:
-                sale = again_after_deadlock(lambda: offline.receive(device, item, user=request.user, membership=request.membership))
-                results.append(_sale_out(sale))
-            except offline.AttemptRunning:
-                continue      # no answer about this one: the device keeps it and sends it again
-            except DomainError as e:
-                results.append({"uuid": uid, "rejected": e.code})
-            except (KeyError, ValueError, TypeError, AttributeError, ArithmeticError):   # malformed receipt: refuse it, keep going
-                results.append({"uuid": uid, "rejected": "offline_payload_invalid"})
-        PosDevice.objects.filter(id=device.id).update(last_sync_at=timezone.now())
+        with sync_turns.turn(device.tenant_id) as more:
+            for item in sorted(s.validated_data["sales"], key=seq_of):
+                if not more():
+                    break
+                uid = str(item["payload"].get("uuid")) if isinstance(item.get("payload"), dict) else None
+                try:
+                    sale = again_after_deadlock(lambda: offline.receive(device, item, user=request.user, membership=request.membership))
+                    results.append(_sale_out(sale))
+                except offline.AttemptRunning:
+                    continue      # no answer about this one: the device keeps it and sends it again
+                except DomainError as e:
+                    results.append({"uuid": uid, "rejected": e.code})
+                except (KeyError, ValueError, TypeError, AttributeError, ArithmeticError):   # malformed receipt: refuse it, keep going
+                    results.append({"uuid": uid, "rejected": "offline_payload_invalid"})
+        if results:
+            PosDevice.objects.filter(id=device.id).update(last_sync_at=timezone.now())
         return Response({"results": results})
 
 

@@ -9,11 +9,14 @@ import 'package:kuw1_ui/kuw1_ui.dart';
 
 import '../../l10n.dart';
 import '../../retail/cart.dart';
+import '../../retail/gift.dart';
 import '../../retail/money.dart';
 import '../../retail/till.dart';
 import '../../state.dart';
 import 'dialogs.dart';
+import 'gift.dart';
 import 'pay.dart';
+import '../../retail/rounding.dart';
 
 class RetailPos extends StatefulWidget {
   const RetailPos({super.key, required this.app, required this.till, required this.goShift});
@@ -103,8 +106,23 @@ class _RetailPosState extends State<RetailPos> {
   void remove(CartLine l) => drop('line', ['${nm(l.product)} × ${l.qty}'], worthOf(l), () { t.lines.remove(l); t.changed(); });
 
   void clear() {
-    if (t.lines.isEmpty && t.exchange == null) return t.reset();
-    drop('cart', [for (final l in t.lines) '${nm(l.product)} × ${l.qty}'], '${t.quote?['total'] ?? '0'}', t.reset);
+    if (t.empty && t.exchange == null) return t.reset();
+    drop('cart', [for (final l in t.lines) '${nm(l.product)} × ${l.qty}', for (final c in t.cards) cardWords(c.amount)], '${t.quote?['total'] ?? '0'}', t.reset);
+  }
+
+  Future<void> newCard() async {
+    final c = await sellCard(context);
+    if (c != null) t.addCard(c);
+  }
+
+  void removeCard(NewCard c) => drop('line', [cardWords(c.amount)], c.amount, () => t.dropCard(c));
+
+  Future<void> goOnUnread() async {
+    try {
+      await withBoss(context, a, 'void', (h) => t.forgetUnread(headers: h));
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    }
   }
 
   void setQty(CartLine l, String v) {
@@ -144,6 +162,20 @@ class _RetailPosState extends State<RetailPos> {
     if (mounted) await openPay(context, t);
   }
 
+  /// One press finishes the invoice. What is still missing (an approval number, a card seen, a price) is asked for as always.
+  Future<void> payWhole(String m) async {
+    if (t.locked) return;
+    t.payWhole(m);
+    if (!t.canPay) return pay();
+    try {
+      final inv = await t.checkout();
+      if (mounted) await afterSale(context, a, inv, zero);
+    } catch (e) {
+      if (!mounted || t.unfinished != null) return; // the till shows what to do about a sale without an answer
+      bossCodes.contains('$e') ? await openPay(context, t, error: '$e') : toast(context, errText(e));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: t,
@@ -154,12 +186,12 @@ class _RetailPosState extends State<RetailPos> {
             if (t.unread) {
               return Notice(text: tr('unreadSale'), action: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
                 FilledButton(onPressed: t.open, child: Text(tr('retry'))),
-                OutlinedButton(onPressed: t.forgetUnread, child: Text(tr('unreadChecked'))),
+                OutlinedButton(onPressed: goOnUnread, child: Text(tr('unreadChecked'))),
               ]));
             }
             final wide = size.maxWidth >= 820;
             final left = _Goods(till: t, text: box.text, onPick: pick, wide: wide);
-            final cart = _Cart(till: t, onLine: editLine, onQty: setQty, onRemove: remove, onClear: clear, onPay: pay, goShift: widget.goShift);
+            final cart = _Cart(till: t, onLine: editLine, onQty: setQty, onRemove: remove, onCard: a.has('gift_cards') ? newCard : null, onCardOff: removeCard, onClear: clear, onPay: pay, onWhole: payWhole, goShift: widget.goShift);
             final search = Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                 child: Row(children: [
@@ -181,7 +213,7 @@ class _RetailPosState extends State<RetailPos> {
             return Column(children: [
               search,
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SizedBox(width: double.infinity, child: SegmentedButton<bool>(showSelectedIcon: false,
-                  segments: [ButtonSegment(value: false, label: Text('${tr('invoice')}${t.lines.isEmpty ? '' : ' (${t.lines.length})'}')), ButtonSegment(value: true, label: Text(tr('products')))],
+                  segments: [ButtonSegment(value: false, label: Text('${tr('invoice')}${t.empty ? '' : ' (${t.lines.length + t.cards.length})'}')), ButtonSegment(value: true, label: Text(tr('products')))],
                   selected: {showGoods}, onSelectionChanged: (v) => setState(() { goods = v.first; if (!goods) box.clear(); })))),
               err,
               Expanded(child: showGoods ? left : cart),
@@ -305,11 +337,14 @@ class _GoodsState extends State<_Goods> {
 }
 
 class _Cart extends StatelessWidget {
-  const _Cart({required this.till, required this.onLine, required this.onQty, required this.onRemove, required this.onClear, required this.onPay, required this.goShift});
+  const _Cart({required this.till, required this.onLine, required this.onQty, required this.onRemove, required this.onCard, required this.onCardOff, required this.onClear, required this.onPay, required this.onWhole, required this.goShift});
   final Till till;
   final void Function(CartLine) onLine, onRemove;
   final void Function(CartLine, String) onQty;
+  final VoidCallback? onCard;
+  final void Function(NewCard) onCardOff;
   final VoidCallback onClear, onPay, goShift;
+  final void Function(String) onWhole;
   Till get t => till;
 
   @override
@@ -319,7 +354,8 @@ class _Cart extends StatelessWidget {
     // what the payment window settles is not a reason to keep it shut
     const later = {'age_check', 'not_balanced', 'payment_reference_required', 'credit_customer', 'tendered_short', 'method_needs_internet', 'cash_not_accepted', 'cash_over_limit', 'cash_part_over_limit', 'serials_required', 'price_required'};
     final boss = bossCodes.contains(why) && !a.can('pos.discount.override');
-    final may = !t.locked && t.lines.isNotEmpty && (why == null || later.contains(why));
+    final may = !t.locked && !t.empty && (why == null || later.contains(why));
+    const noCash = {'cash_not_accepted', 'cash_over_limit', 'cash_part_over_limit'};
     return ColoredBox(
         color: tone.card,
         child: Column(children: [
@@ -332,18 +368,18 @@ class _Cart extends StatelessWidget {
                   Expanded(child: Text(t.customer == null ? tr('customer') : '${t.customer!['full_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: t.customer == null ? tone.accent : tone.text))),
                 ])))),
             if (t.customer != null) IconButton(tooltip: tr('remove'), icon: const Icon(Icons.close), onPressed: t.locked ? null : () => t.setCustomer(null)),
-            if (t.lines.isNotEmpty || x != null) TextButton(onPressed: t.locked ? null : onClear, child: Text(tr('clear'), style: TextStyle(color: tone.bad))),
+            if (!t.empty || x != null) TextButton(onPressed: t.locked ? null : onClear, child: Text(tr('clear'), style: TextStyle(color: tone.bad))),
           ])),
           if (t.customer != null && (t.walletPoints > 0 || t.credit > zero)) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Align(alignment: AlignmentDirectional.centerStart, child: Wrap(spacing: 6, children: [
             if (t.walletPoints > 0) Pill('${t.walletPoints} ${tr('pointsUnit')}'), if (t.credit > zero) Pill('${tr('m_store')} ${show(t.credit)}'),
           ]))),
           if (x != null) Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 4), child: Row(children: [Expanded(child: Text('${tr('exchangeNow')} ${x.invoice['number']}', style: TextStyle(color: tone.accent, fontWeight: FontWeight.w700))), Num(show(x.worth))])),
           Divider(height: 1, color: tone.line),
-          Expanded(child: t.lines.isEmpty
+          Expanded(child: t.empty
               ? Notice(text: tr('scanFirst'))
               : ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 4), itemCount: t.lines.length, separatorBuilder: (_, _) => Divider(height: 1, color: tone.line),
-                  itemBuilder: (_, i) => _row(context, t.lines[i], !t.quoting && i < rows.length && rows.length == t.lines.length ? rows[i] : null, tone))),
+                  padding: const EdgeInsets.symmetric(vertical: 4), itemCount: t.lines.length + t.cards.length, separatorBuilder: (_, _) => Divider(height: 1, color: tone.line),
+                  itemBuilder: (_, i) => i >= t.lines.length ? _cardRow(t.cards[i - t.lines.length], tone) : _row(context, t.lines[i], !t.quoting && i < rows.length && rows.length == t.lines.length + t.cards.length ? rows[i] : null, tone))),
           Divider(height: 1, color: tone.line),
           Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 10), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (safe(q?['discount_total']) > zero) _sum(tr('discount'), '-${show(q!['discount_total'])}', tone.good),
@@ -354,15 +390,26 @@ class _Cart extends StatelessWidget {
             if (why == 'no_open_session' && a.can('cash.session.open')) OutlinedButton(onPressed: goShift, child: Text(tr('openShift'))),
             if (boss && !t.offline) OutlinedButton.icon(icon: const Icon(Icons.verified_user_outlined), label: Text(tr('askManager')), onPressed: () => approve(context, t)),
             const SizedBox(height: 4),
+            if (t.onePress) Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+              for (final (m, icon) in const [('cash', Icons.payments_outlined), ('knet', Icons.credit_card)]) ...[
+                if (m == 'knet') const SizedBox(width: 8),
+                Expanded(child: FilledButton(
+                    key: ValueKey('one-$m'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 58), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    onPressed: may && !t.quoting && q != null && !(m == 'cash' && noCash.contains(t.blockerFor(m))) ? () => onWhole(m) : null,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon), const SizedBox(width: 8), Text(m == 'cash' ? oneCashText(t.due, rounds(a)) : tr('m_knet'))])))),
+              ],
+            ])),
             Row(children: [
-              if (x == null && a.has('held_sales') && !t.offline) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: IconButton.outlined(tooltip: tr('hold'), icon: const Icon(Icons.pause), onPressed: t.lines.isEmpty || t.locked ? null : () => _hold(context))),
+              if (x == null && a.has('held_sales') && !t.offline) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: IconButton.outlined(tooltip: tr('hold'), icon: const Icon(Icons.pause), onPressed: t.lines.isEmpty || t.cards.isNotEmpty || t.locked ? null : () => _hold(context))),
               if (x == null) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: IconButton.outlined(tooltip: tr('moreOptions'), icon: const Icon(Icons.local_offer_outlined), onPressed: t.locked ? null : () => _extras(context))),
+              if (x == null && onCard != null && !t.offline) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: IconButton.outlined(tooltip: tr('sellCard'), icon: const Icon(Icons.card_giftcard), onPressed: t.locked ? null : onCard)),
               Expanded(child: FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 58)),
                   onPressed: may ? onPay : null,
                   child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(t.giveBack > zero && t.lines.isNotEmpty && !t.quoting && q != null ? tr('giveBack') : tr('toPay')), const SizedBox(width: 12),
-                    Num(t.lines.isEmpty ? show('0') : t.quoting || q == null ? '…' : show(t.giveBack > zero ? t.giveBack : t.due), size: 20),
+                    Text(t.giveBack > zero && !t.empty && !t.quoting && q != null ? tr('giveBack') : tr('toPay')), const SizedBox(width: 12),
+                    Num(t.empty ? show('0') : t.quoting || q == null ? '…' : show(t.giveBack > zero ? t.giveBack : t.due), size: 20),
                   ])))),
             ]),
           ])),
@@ -370,6 +417,16 @@ class _Cart extends StatelessWidget {
   }
 
   Widget _sum(String l, String v, Color c) => Padding(padding: const EdgeInsets.symmetric(vertical: 1), child: Row(children: [Expanded(child: Text(l, style: TextStyle(color: c, fontSize: 13))), Num(v, size: 13, color: c)]));
+
+  Widget _cardRow(NewCard c, Tones tone) => ListTile(
+      contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+      leading: Icon(Icons.card_giftcard, color: tone.accent),
+      title: Text(tr('m_gift'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: c.name.isEmpty && c.code.isEmpty ? null : Text([c.name, if (c.code.length >= 4) '\u2066****${c.code.substring(c.code.length - 4)}\u2069'].where((x) => x.isNotEmpty).join(' · ')),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Num(show(c.amount), size: 14),
+        IconButton(tooltip: tr('remove'), icon: const Icon(Icons.delete_outline), onPressed: t.locked ? null : () => onCardOff(c)),
+      ]));
 
   Widget _row(BuildContext context, CartLine l, J? r, Tones tone) {
     final rule = '${(r?['rule'] as Map?)?['rule'] ?? ''}', still = l.fixed || t.locked;

@@ -3,7 +3,7 @@ import type { Item, Shot } from './types'
 
 export const HOME = {
   title: b('KUW1 | نظام نقاط بيع ومحاسبة ومخزون في الكويت', 'KUW1 | POS, Accounting and Inventory for Kuwait'),
-  desc: b('كويت ون منصة لإدارة الأعمال في الكويت: كاشير ومخزون وحسابات وعملاء وتقارير في مكان واحد. للمحلات والصالونات، بالعربية والإنجليزية.', 'Kuwait One: sales, stock, accounts, customers and reports on one platform built in Kuwait. For shops and salons, in Arabic and English.'),
+  desc: b('KUW1 منصة لإدارة الأعمال في الكويت: كاشير ومخزون وحسابات وعملاء وتقارير في مكان واحد. للمحلات والصالونات، بالعربية والإنجليزية.', 'KUW1: sales, stock, accounts, customers and reports on one platform built in Kuwait. For shops and salons, in Arabic and English.'),
   h1: b('منصة واحدة. لكل أعمالك.', 'One Platform. Every Business.'),
   sub: b('أدر مبيعاتك ومخزونك وحساباتك وعملاءك وجميع عملياتك التجارية من خلال منصة موحدة مصممة لأصحاب الأعمال في الكويت.', 'Manage your sales, inventory, accounting, customers, and business operations from one unified platform built for businesses in Kuwait.'),
   industries: { h: b('كل نشاط. له عالمه الخاص.', 'Every business. Its own world.'), p: b('اختر نشاطك، وشاهد ما الذي يتغير فيه.', 'Pick your business and see what changes.') },

@@ -22,5 +22,5 @@ account takes no manual entries, so clearing it needs a one-off correction docum
 
 ## Not covered
 
-FIFO and specific identification. For shops (docs/retail) the same rule holds per place, warehouses included: a transfer arrives with
+FIFO (being built, not offered yet: `FIFO_COSTING_DESIGN.md`) and specific identification. For shops (docs/retail) the same rule holds per place, warehouses included: a transfer arrives with
 exactly the value that left, and freight, supplier returns and write-downs change the value by the amount posted.

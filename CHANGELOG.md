@@ -4,10 +4,105 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — owners open a trial company themselves (off until switched on in the platform settings)
+- `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
+- The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.
+- Each sign-up appears on the leads page. Until our team approves it there, the company has a temporary address and cannot invite staff, send messages, or take payments online. Our team, and not the owner, takes it out of training, from the companies page. Companies opened by the team go live as before.
+- A company opened this way is reminded 7 days and 1 day before its trial ends, then becomes read-only until it subscribes. Nothing is deleted automatically: after 90 days the leads page asks the team to decide. Other companies' trials work as before.
+- Cloudflare's check (Turnstile) stands in front of the form. On the live site sign-up stays closed until its two keys, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, are set.
+- A guide to the first steps while in training, a draft of the trial terms (not indexed), and a section about sign-up in the privacy policy.
+- A forgotten password can be reset with the mobile number as well as the email.
+
+### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
+- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
+### Added — several WhatsApp numbers for the platform
+- Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
+- A number is used only with the phone it was linked to, and the team is told when one is linked.
+- The site's visitors have a number of their own, apart from the one that sends sign-in codes.
+
+### Added — answering the site's WhatsApp from the team's own phones (off until switched on)
+- A visitor's message to the platform's WhatsApp number reaches the team's numbers. Replying to it in WhatsApp answers the visitor from the platform's number.
+- Claude can suggest a reply with each message. It is sent only when one of the team says so. Needs `ANTHROPIC_API_KEY` on the server.
+- Conversations are deleted 180 days after their last message, and with the person's request when that is deleted. The privacy policy says so.
+- The platform team can delete one person's conversation when they ask.
+- A message that the gateway was too slow to confirm is not sent a second time; the sender is told to check.
+### Added — one page for buying, stock and product settings (shops)
+- In the purchases module. Categories, brands, units, scale barcodes, warehouses and shelves moved there from the products and stock pages; customer groups stay beside the price lists.
+- New choices, each starting at what the system did before: payment method shown first, supplier's invoice number required, the place new goods go to in each branch, days of the expiry alert, how a count starts, and the unit and reorder level of a new product.
+- Rules are changed by the owner's side only, and every change is on record. The handheld and the reports still use 30 days for expiry.
+### Added — cash to the nearest 5 fils (D-024)
+- For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
+- Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.
+- The difference is on the receipt and the shift report, and in an account of its own (5317). The drawer is counted with the money that really moved.
+- An invoice paid in cash and returned in full gives back exactly the cash that was paid, also over several returns and after the switch is turned off.
+- Works without internet. Older tablets keep taking the exact amount.
+### Added — one-press paying (D-023)
+- Two buttons under the amount due, "Exact cash" and "KNET": each pays the whole invoice and finishes it. In every till: shop and salon, web and tablet, with and without internet.
+- Off until switched on in the till settings, for all branches or for one. Tablets need the next version.
+- Pressing twice makes one invoice. Where the KNET approval number is required, the press asks for it first and sells nothing.
+### Fixed — the salon tablet waits for the new total
+- After an item was added, the invoice could be paid for a moment with the old total. It now waits for the new one.
+### Changed — shops receive goods by scan and by the carton
+- "New purchase" in Stock: scan or search, choose the piece or the carton, and type the carton's price. The cost of one piece is worked out, and the bill is exactly what was typed. It fits a phone screen. Salons keep their screen.
+- A barcode nobody knows is asked about before a product is added. The new product keeps the barcode, so the next scan finds it.
+- Scanning a carton's barcode counts as a carton in purchase orders, purchase requests, transfers and moves between places. Before, it counted as one piece.
+- A packing that is switched off, or is not for buying, can no longer be ordered or received.
+### Added — till management, with settings for each branch (D-022)
+- A section of its own for the till: its settings, drawer, offline receipts and devices. Open drawers moved there from the sales summary.
+- Every till switch can be set for all branches or for one branch. A branch keeps only what differs and can go back to following the company.
+- Only someone who manages every branch changes the till switches. The server applies those of the branch the sale, shift or cart belongs to.
+- The managers' cards can be listed for one branch.
+### Added — requests from the site reach several WhatsApp numbers
+- Platform settings take up to 10 more WhatsApp numbers. Each request from the site's form is sent to the sales number and to each of them. They are not shown on the site.
+### Added — public site and blog: the till's new settings and units
+- The POS page shows the manager's card, the quick cash buttons and the till settings; the inventory page shows a product's units. The features page lists them.
+- Three new articles in Arabic and English: returns with a manager's card, faster cash checkout, and pricing by piece and carton. The commissions page and article say how a commission is paid now.
+### Added — the chart of accounts is the company's to arrange (docs/accounting/CHART_OF_ACCOUNTS.md)
+- Shown as a tree with balances. Accounts can be added under any account that is not a control account, also one in use (each bank under "Bank"), and new top-level accounts can be opened.
+- Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
+- With several banks, each payment names its bank: transfers (also between banks), expenses, assets, suppliers, settlements, commissions, tips and sales tax. One bank is marked to receive customers' transfers.
+### Fixed
+- A branch that has sales, stock or entries can no longer be moved to another legal entity: its records stayed in the first one's books and neither agreed any more. The database refuses it too. The screens never offered it.
+- Giving a branch a code that another branch has says so, instead of an unexpected error.
+- An account whose number was changed can no longer be created a second time by the starter chart.
+### Fixed — for every company
+- Reports with accounts opened under a cost-of-sales account: net profit by branch, cost of goods sold and the expenses report now count them in cost of sales, like the income statement. Gross profit by branch and total expenses may change for a company that added such accounts; net profit does not.
+### Added — the company's accounting policies and their approval (docs/accounting/POLICIES.md; off until the platform grants it)
+- One sheet shows what the company can choose and what the system does the same way for everyone. A choice has a first day and a reason, reaches new entries and statements only, and is replaced by a later one, never edited.
+- Two choices: which stock losses count in cost of sales (statements, reports and the ministry form follow it), and the account of a booking deposit that is kept. Without a choice nothing changes.
+- The company's accountant approves the sheet with a name, a capacity and notes. A later change of a choice or of the wording shows as "changed since approval". Statements and the closing checks say which it is; closing a year without an approval needs a written reason. The income statement and the ministry form name the choices in force, also when the feature is switched off later. Nobody of the platform can choose or approve for a company.
+### Added — correcting commissions
+- A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
+- When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.
+- New permission "Cancel a commission payout or waive its recovery": owner and operations manager only, and only the owner may do it for their own commission. The books check now covers commission payouts, cancellations and recoveries.
+
+### Changed — the site says KUW1 only
+- "Kuwait One" and "كويت ون" are gone from the public pages, the details for search engines and `llms.txt`.
+### Fixed — title of the blog's first page
+- It ended in "undefined" in browser tabs and search results, in both languages.
+### Fixed — a new company's address works at once
+- Every address right under `kuw1.com` reaches KUW1 without adding it to the server and without a redeploy. A company's own domain still needs both.
+
 ### Changed — public site: new screenshots and search details
 - The shop screens on the site, in five articles and in the cash drawer films show the app's new blue look. Salon screens stay as they are.
 - The privacy and account deletion pages have a description, a canonical address, sharing tags, structured data and one main heading. Their text is the same.
 - Blog category pages have a full description and a short text of their own, and eleven long article titles were cut to 60 characters, so Google shows them whole. A test keeps it so.
+
+### Added — KUW1 POS 1.11.0 (not released)
+- Shops sell gift cards at the native till. The card's number is shown and printed once, after it is paid for.
+- Cash moves between the drawer and the safe from the shift screen. The server decides whether a manager has to agree. A move without an answer is sent again without being made twice.
+- Going on after a sale the device could not read is written down on the server.
+- Signing in with an account that is not in the company at that address says so, instead of a message about permissions.
+
+### Added — insights in the KUW1 app
+- The findings a shop had on the dashboard are now a screen of the KUW1 app. Each says whether it is recorded, calculated, expected or a suggestion, and why it is shown.
+- New findings: branches beside each other, products selling more or less, products sold at a loss or with a falling margin, and sales by person at the till.
+- The suggested quantities can be changed and sent as a purchase request, which someone else approves.
+- Up to five alerts a week for each branch, without names or amounts, only to people who may open the finding.
+- Nothing is sent to an outside service, and nothing is ordered or changed by itself.
+
+### Fixed — the customers' app of a company whose account is view-only
+- It takes no new bookings, changes or registrations. Cancelling a booking, deleting the account and withdrawing consent still work.
 
 ### Added — the customers' app beyond booking (`mobile/`)
 - A wallet: loyalty and stamp cards, joining a programme, points and their history, gift cards, coupons, offers, store credit and what is still owed. Gift card codes are never sent to the app.
@@ -198,6 +293,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 Releases: bump `VERSION` on `main` (and add its section here); the Release workflow tags `vX.Y.Z` and publishes it.
 ### Changed — browser headers
 - The back-office pages send the same browser headers as the API (`X-Frame-Options`, `X-Content-Type-Options`).
+
+### Changed — privacy and account deletion pages
+- Both pages say KUW1 instead of Qassa, in Arabic and English, and call the apps KUW1 Booking and KUW1 POS. The line that called KUW1 a trading name of Qassa is gone. What the pages promise is unchanged.
+- The privacy page names the company that operates KUW1, and its address.
+- The privacy page and the store answers cover the till's camera: it reads barcodes on the device, and Google's reader sends Google technical data on Android.
 
 ## [0.2.0] — 2026-10-30 (tag `v0.2.0` → 3031078)
 ### Added — dashboards, reports, settings (design screens v-home, v-rep, v-c-home, v-c-rep, v-set, v-p-set)

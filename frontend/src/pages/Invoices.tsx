@@ -16,6 +16,8 @@ import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { useSalonSettings, useTraining } from './Settings'
 import { TaxLines } from '../accounting/TaxLines'
 import { formatKWD, fromFils, safeFils } from '../money'
+import { Rounding } from '../till/Rounding'
+import { cashBack, cashExtra, roundCash, roundingOf } from '../till/rounding'
 import { refundBody, refundDue, suggested, type Way } from '../refund'
 import { overCashLimit } from '../cashLimit'
 import { printReceipt } from '../print'
@@ -84,7 +86,8 @@ export function Receipt({ invoice: inv, onClose, gift = false, onOpen }: { invoi
       <div className="r"><b>{t('pos.total')}</b><b className="money">{formatKWD(inv.total, lang)}</b></div>
       {inv.tax_number && <TaxLines inv={inv} />}
       {inv.tip !== '0.000' && <div className="r"><span>{t('pos.tip')}</span><span className="money">{formatKWD(inv.tip, lang)}</span></div>}
-      {sd?.show_payments_on_receipt !== false && inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{methodLabel(p, t, lang)}{p.reference && ` (${p.reference})`}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
+      {sd?.show_payments_on_receipt !== false && inv.payments.map((p) => <div className="r" key={p.id}><span>{p.direction === 'out' ? t('inv.refund') + ' · ' : ''}{methodLabel(p, t, lang)}{p.reference && ` (${p.reference})`}{p.direction === 'out' && safeFils(p.rounding ?? '0') !== 0n && <> · {t('till.rounding')} <span className="money">{formatKWD(p.rounding!, lang)}</span></>}</span><span className="money">{formatKWD(p.amount, lang)}</span></div>)}
+      {roundingOf(inv.payments) !== 0n && <div className="r"><span>{t('till.rounding')}</span><span className="money">{formatKWD(fromFils(roundingOf(inv.payments)), lang)}</span></div>}
       {inv.credit_notes.map((c) => <div className="r" key={`cn${c.id}`}><span>{t('inv.returned')} {c.number}</span><span className="money">-{formatKWD(c.total, lang)}</span></div>)}
       {inv.state.balance !== '0.000' && <div className="r"><b>{t('inv.balance')}</b><b className="money">{formatKWD(inv.state.balance, lang)}</b></div>}
       </>}
@@ -147,7 +150,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
-  const card = useManagerCard()
+  const card = useManagerCard(q.data?.branch)
   const salonSet = useSalonSettings().data
   const knetRef = salonSet?.knet_reference !== false
   const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
@@ -166,9 +169,13 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const online = inv.payments.some((p) => p.method === 'online' && p.direction === 'in')
   // paid by link: the way back is a real choice, so nothing is chosen for the employee
   const start = (m: 'return' | 'giveback') => { setRefund({ way: online ? '' : 'cash', amount: null }); setMissing(false); credit.reset(); setMode(m) }
+  // rounding is for the cash that leaves nothing owed, with or without what was written off
+  const whole = [safeFils(inv.state.balance), safeFils(inv.state.balance) + writtenOff].find((v) => v === safeFils(pay.amount)) ?? -1n
+  const extra = mode === 'collect' ? cashExtra([pay], whole, salonSet?.cash_rounding) : 0n
+  const asked = safeFils(typed), outDue = asked < due.byHand ? asked : due.byHand, out = refund.way === 'cash' ? cashBack(inv.payments, outDue, inv.tip, salonSet?.cash_rounding) : outDue
   const submit = mode === 'collect'
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
-      ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : pay], ...(recover ? { recover: true } : {}) } })
+      ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : roundCash([pay], whole, salonSet?.cash_rounding)[0]], ...(recover ? { recover: true } : {}) } })
     : mode === 'writeoff' ? () => collect.save({ path: `/pos/invoices/${id}/bad-debts`, idempotencyKey: key, body: { amount: lost.amount, reason } })
     : mode === 'unwrite' ? () => collect.save({ path: `/pos/bad-debts/${lost.doc}/cancel`, idempotencyKey: key, body: { reason } })
     : mode === 'return'
@@ -198,7 +205,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
             {!!l.serials?.length && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => { setPieces({ ...pieces, [l.id]: v }); setRestock({ ...restock, [l.id]: v.length ? String(v.length) : '' }) }} />}</td>}
         </tr> })}</tbody></table></div>
       <div className="list">
-        {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}
+        {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}{p.direction === 'out' && safeFils(p.rounding ?? '0') !== 0n && <> · {t('till.rounding')} <span className="money">{formatKWD(p.rounding!, lang)}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}
         {inv.note && <div className="li"><Icon name="file" /><div className="grow small">{inv.note}</div></div>}
         {inv.credit_notes.map((c) => <div className="li" key={c.id}><Icon name="file" /><div className="grow small">{c.number} · {c.reason}{c.approved_by_name && <div className="cap muted">{t('mcard.by')}: {c.approved_by_name}</div>}</div><b className="money">-{formatKWD(c.total, lang)}</b></div>)}
         {inv.bad_debts?.map((d) => <div className="li" key={d.number}><Icon name="alert" /><div className="grow small">{t(d.cancelled ? 'inv.writeOffCancelled' : 'inv.writeOffDoc')} <bdi className="code">{d.number}</bdi> · {d.reason}
@@ -243,6 +250,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
         <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required /></label>
         {pay.method !== 'cash' && !(pay.method === 'knet' && !knetRef) && !(pay.method.startsWith('custom:') && !ownMethods.find((m) => `custom:${m.id}` === pay.method)?.needs_reference) && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
       </div>}
+      <Rounding extra={extra} cash={safeFils(pay.amount) + extra} />
       {mode === 'collect' && pay.method === 'cash' && noCash && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
       {mode === 'return' && <>
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
@@ -259,6 +267,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
           {refund.way && refund.way !== 'none' && <label className="field">{t('inv.refundAmount')}<input className="input" dir="ltr" inputMode="decimal" value={typed} onChange={(e) => { setMissing(false); setRefund({ ...refund, amount: e.target.value }) }} /></label>}
         </div>
         {refund.way === 'cash' && <div className="cap muted">{t('inv.refundCashOnly')}</div>}
+        <Rounding back extra={out - outDue} cash={out} />
         {refund.way === 'none' && <div className="notice warn"><Icon name="info" /><span>{t('inv.noRefundHelp', { amount: formatKWD(fromFils(due.byHand), lang) })}</span></div>}
         {missing && <div className="notice bad" role="alert">{t('inv.refundMissing')}</div>}
       </>}

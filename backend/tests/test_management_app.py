@@ -1,7 +1,8 @@
 """The KUW1 management app: workspaces from permissions, alerts for the right people only, and the person's own devices."""
 import json
 import uuid
-from datetime import timedelta
+from dataclasses import replace
+from datetime import date, timedelta
 from decimal import Decimal as D
 from io import BytesIO
 from urllib.error import HTTPError
@@ -122,7 +123,7 @@ def test_alerts_are_the_same_documents_as_the_approvals_screen(shop):  # noqa: F
     screen = {(f"approval.{a['kind']}", a["id"]) for a in c.get(API + "manage/approvals").json()}
     told = {(a["kind"], a["object_id"]) for a in c.get(API + "alerts").json()["results"]}
     assert screen == told and len(told) == 2
-    assert "1.5" not in json.dumps([a.data for a in Alert.objects.all()])             # no amounts, ever
+    assert "1.5" not in json.dumps([{**a.data, "at": ""} for a in Alert.objects.all()])  # no amounts, ever ("at" may hold any digits)
 
 
 def test_branches_places_and_own_work(shop):  # noqa: F811
@@ -387,3 +388,46 @@ def test_a_period_is_the_sum_of_its_days(shop, monkeypatch):  # noqa: F811
     assert day["days"] == 1 and day["compare"] == {"today": "0.500", "before": "0.000", "week_ago": "4.000"}
     for bad in ("0", "93", "-1", "x", "9999", "²"):
         assert c.get(API + f"manage/summary?days={bad}").status_code == 422, bad
+
+
+# ---------- findings ----------
+def test_a_finding_is_told_with_its_own_permissions():
+    from apps.reporting.insights import INSIGHTS
+    for k, v in alerts.KINDS.items():
+        if k.startswith("insight."):
+            x = INSIGHTS[k.removeprefix("insight.")]
+            assert set(v.any_of) == set(x.perms) and {"management_app", "insights"} | ({x.feature} if x.feature else set()) == set(v.features), k
+    every = {p for x in INSIGHTS.values() for p in x.perms}
+    assert set(ITEMS["insights"].any_of) == every            # whoever could find something there is offered the screen
+
+
+def test_findings_go_once_a_week_to_who_may_open_them(shop, monkeypatch):  # noqa: F811
+    from apps.reporting import insights
+    t, owner, branch = shop
+    other, asked = second_branch(), []
+
+    def loss(ctx):
+        asked.append(ctx.branch_ids)
+        return insights.Findings([], [{"name": "secret"}, {}] if ctx.branch_ids == [branch.id] else [], insights.URGENT)
+    quiet = {c: replace(x, fn=lambda ctx: insights.Findings([], [])) for c, x in insights.INSIGHTS.items()}
+    monkeypatch.setattr(insights, "INSIGHTS", quiet | {"margin": replace(quiet["margin"], fn=loss), "cost_up": replace(quiet["cost_up"], fn=lambda ctx: insights.Findings([], [{}], insights.LOOK))})
+    monday = date(2026, 10, 12)
+    assert alerts.findings(t.id, monday) == 1 and sorted(asked) == sorted([[branch.id], [other.id]])
+    a = Alert.objects.get(kind="insight.margin")
+    assert (a.branch_id, a.data) == (branch.id, {"count": 2})        # no name and no amount; what is only worth a look is not told
+    assert alerts.findings(t.id, monday + timedelta(days=6)) == 0
+    assert alerts.findings(t.id, monday + timedelta(days=7)) == 1
+    here, there, clerk = (add_member(t, f"{n}@shop.test", r, b) for n, r, b in (("h", "branch_manager", branch), ("o", "branch_manager", other), ("c", "cashier", branch)))
+    Alert.objects.update(created_at=timezone.now() + timedelta(minutes=1))
+    Membership.objects.filter(user__in=[here, there]).update(extra_permissions=["report.view.cost_profit"])
+    assert "insight.margin" in kinds(client_for(here, t)) and "insight.margin" not in kinds(client_for(there, t)) + kinds(client_for(clerk, t))
+    TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code="insights"), defaults={"enabled": False})
+    assert "insight.margin" not in kinds(client_for(here, t)) and alerts.findings(t.id, monday + timedelta(days=14)) == 0
+
+
+def test_a_finding_that_breaks_does_not_stop_the_morning(shop, monkeypatch):  # noqa: F811
+    from apps.reporting import insights
+    t, owner, branch = shop
+    product(owner, name="Low", qty=2, branch=branch, reorder_level="5")
+    monkeypatch.setattr(insights, "INSIGHTS", {})
+    assert alerts.daily() == 1

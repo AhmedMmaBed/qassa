@@ -41,12 +41,15 @@ services:
       KLICKPAY_STAGING_URL: ${KLICKPAY_STAGING_URL:-https://api.staging.klick-pay.com/v3}
       SOCIAL_API_URL: ${SOCIAL_API_URL:-}                         # social media marketing: off while either is empty
       SOCIAL_PARTNER_KEY: ${SOCIAL_PARTNER_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}                 # check in front of online sign-up, which stays closed while either is empty
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       QASSA_FCM_SERVICE_ACCOUNT: ${QASSA_FCM_SERVICE_ACCOUNT:-}   # notifications on phones: off while empty
       QASSA_APP_MIN_VERSIONS: ${QASSA_APP_MIN_VERSIONS:-}         # e.g. {"kuw1": "1.1.0"}; empty stops no version
       KLICKPAY_PRODUCTION_URL: ${KLICKPAY_PRODUCTION_URL:-}       # set only once KlickPay confirms it in writing
       COOLIFY_API_URL: ${COOLIFY_API_URL:-}      # D-016 (optional): new company domains are added to this app in Coolify
       COOLIFY_API_TOKEN: ${COOLIFY_API_TOKEN:-}
       COOLIFY_APP_UUID: ${COOLIFY_APP_UUID:-}
+      COOLIFY_WILDCARD: kuw1.com   # names right under it already reach `web` (its labels below): nothing to add, no redeploy
       QASSA_WHATSAPP_ADAPTER: ${QASSA_WHATSAPP_ADAPTER:-disabled}
       QASSA_WHATSAPP_URL: ${QASSA_WHATSAPP_URL:-}
       QASSA_WHATSAPP_TOKEN: ${QASSA_WHATSAPP_TOKEN:-}
@@ -55,6 +58,7 @@ services:
       QASSA_REVIEW_PHONE: ${QASSA_REVIEW_PHONE:-}    #   number with country code (965…),
       QASSA_REVIEW_CODE: ${QASSA_REVIEW_CODE:-}      #   and a fixed 6-digit code; ignored outside training
       QASSA_PLATFORM_WA_INSTANCE: ${QASSA_PLATFORM_WA_INSTANCE:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}                   # suggested replies to visitors on that number: off while empty
       SEED_STAFF_PHONE: ${SEED_STAFF_PHONE:-}
       E2E_PASSWORD: ${E2E_PASSWORD:-}  # staging-only test accounts without MFA; unset = deactivated
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
@@ -72,6 +76,14 @@ services:
     environment:
       PLATFORM_HOST: ${PLATFORM_HOST:?}  # space-separated names, e.g. "kuw1.com www.kuw1.com"
       NGINX_ENVSUBST_FILTER: PLATFORM_HOST  # only substitute this; keep nginx's own $variables
+    # Every <name>.kuw1.com no other site on this server has comes here, so a new company needs no redeploy (D-016). The
+    # backend refuses names that belong to no company. The certificate is Caddy's own: Cloudflare stands in front and
+    # its SSL mode has to stay "Full" ("Full (strict)" would refuse it). No variables here: Coolify escapes "$" in labels.
+    labels:
+      caddy_900: "https://*.kuw1.com"
+      caddy_900.tls: internal
+      caddy_900.reverse_proxy: "{{upstreams}}"
+      caddy_900.header: "-Server"
     depends_on: { backend: { condition: service_healthy } }
     <<: *logging
 volumes:

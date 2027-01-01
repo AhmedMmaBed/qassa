@@ -45,10 +45,12 @@ scheduling are owner infrastructure steps (see §Owner).
 | Container that runs `check_books` | no network; it can read the copy and cannot write, run programs or sign in as another user |
 | The copy, from the live network, during a trial | not reachable |
 | Writing to the live database with the backup's connection | refused |
-| `deploy/tests/run_backup.sh` (in CI) | restore with the owner's key alone; another key opens nothing; a stored copy cannot be deleted; a missing file, an unreadable folder, a full disk, refusing storage, a wrong password and a shrunken copy each raise the alarm |
+| `deploy/tests/run_backup.sh` (in CI) | restore with the owner's key alone; another key opens nothing; a stored copy cannot be overwritten or deleted, and a lock rule that is missing or was removed raises the alarm; a missing file, an unreadable folder, a full disk, refusing storage, a wrong password and a shrunken copy each raise the alarm |
 
 False alarms found and removed: PostgreSQL prints a restored constraint with its casts in another place (casts and brackets are left out of the
 comparison), and counters move while people sell (they are checked against their own table instead).
+
+**30 December 2026, storage changed to Cloudflare R2:** `run_backup.sh` passes against `deploy/tests/r2_stand_in.py`, an imitation written from R2's documents (moto has no such lock rules). It proves the script, not R2.
 
 **Not tried yet:** the real storage and its lock, the outside watcher, real data, the live server, and a full recovery on a new server.
 

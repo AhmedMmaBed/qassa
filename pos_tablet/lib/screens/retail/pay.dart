@@ -8,19 +8,22 @@ import '../../l10n.dart';
 import '../../printer.dart';
 import '../../receipts.dart';
 import '../../retail/cart.dart';
+import '../../retail/gift.dart';
 import '../../retail/money.dart';
 import '../../retail/till.dart';
 import '../../state.dart';
 import '../../whatsapp.dart';
 import 'dialogs.dart';
+import 'gift.dart';
 import 'retail_pos.dart' show approve;
+import '../../retail/rounding.dart';
 
 String payName(AppState a, String m) => a.ownMethodName({'method': m}) ?? tr('m_$m');
 
-Future<void> openPay(BuildContext context, Till t) async {
+Future<void> openPay(BuildContext context, Till t, {String? error}) async {
   final out = MediaQuery.sizeOf(context).width < 620
-      ? await Navigator.push<(J, BigInt)>(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => Scaffold(appBar: AppBar(title: Text(tr('toPay'))), body: SafeArea(child: PayPanel(till: t)))))
-      : await showDialog<(J, BigInt)>(context: context, builder: (_) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: PayPanel(till: t))));
+      ? await Navigator.push<(J, BigInt)>(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => Scaffold(appBar: AppBar(title: Text(tr('toPay'))), body: SafeArea(child: PayPanel(till: t, error: error)))))
+      : await showDialog<(J, BigInt)>(context: context, builder: (_) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: PayPanel(till: t, error: error))));
   if (out != null && context.mounted) await afterSale(context, t.a, out.$1, out.$2);
 }
 
@@ -45,6 +48,8 @@ Future<void> afterSale(BuildContext context, AppState a, J inv, BigInt change) a
         OutlinedButton.icon(onPressed: () => printInvoice(context, a, inv), icon: const Icon(Icons.print), label: Text(tr('print'))),
         FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('done'))),
       ]));
+  // the cards just sold: their numbers are handed over now, and cannot be read again later
+  if (context.mounted && asList(inv['lines']).any((l) => l['kind'] == 'giftcard')) await handOver(context, a, inv['id'] as int);
 }
 
 Future<void> printInvoice(BuildContext context, AppState a, J inv) async {
@@ -61,8 +66,9 @@ Widget _kv(String l, String v, {double size = 14, Color? color}) => Padding(padd
       Expanded(child: Text(l, style: TextStyle(fontSize: size > 18 ? 18 : size, fontWeight: size > 14 ? FontWeight.w800 : FontWeight.w400, color: color))), Num(v, size: size, color: color)]));
 
 class PayPanel extends StatefulWidget {
-  const PayPanel({super.key, required this.till});
+  const PayPanel({super.key, required this.till, this.error});
   final Till till;
+  final String? error; // why the server refused it a moment ago
   @override
   State<PayPanel> createState() => _PayPanelState();
 }
@@ -70,7 +76,8 @@ class PayPanel extends StatefulWidget {
 class _PayPanelState extends State<PayPanel> {
   Till get t => widget.till;
   AppState get a => t.a;
-  String? error, giftLeft;
+  late String? error = widget.error;
+  String? giftLeft;
   final refs = <Payment, TextEditingController>{};
 
   @override
@@ -130,6 +137,7 @@ class _PayPanelState extends State<PayPanel> {
               if (t.exchange != null) Text('${tr('total')} ${show(t.total)} · ${tr('worth')} ${show(t.worth)}', textAlign: TextAlign.center, style: TextStyle(color: tone.muted)),
               const SizedBox(height: 12),
               if (t.giveBack > zero) ...[
+                if (roundingText(t.backCash - t.giveBack, t.backCash, back: true) case final r?) Text(r, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
                 if (a.has('store_credit') && (t.customer != null || t.exchange?.invoice['customer'] != null)) SegmentedButton<String>(
                     segments: [ButtonSegment(value: 'cash', label: Text(tr('backCash'))), ButtonSegment(value: 'store', label: Text(tr('backStore')))],
                     selected: {t.leftover}, onSelectionChanged: (v) { t.leftover = v.first; t.touch(); }),
@@ -162,6 +170,7 @@ class _PayPanelState extends State<PayPanel> {
                 ],
                 if (giftLeft != null) Text('${tr('giftBalance')}: ${show(giftLeft)}', style: TextStyle(color: tone.good, fontWeight: FontWeight.w700)),
                 if (!split) Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: t.split, icon: const Icon(Icons.call_split), label: Text(tr('split2')))),
+                if (roundingText(t.extra, t.cashIn) case final r?) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(r, style: const TextStyle(fontWeight: FontWeight.w700))),
                 if (cash > zero) ...[
                   Row(children: [
                     Expanded(child: OutlinedButton(onPressed: () async { final v = await typeNumber(context, tr('tendered'), t.tendered); if (v != null) { t.tendered = v; t.touch(); } },
@@ -170,8 +179,8 @@ class _PayPanelState extends State<PayPanel> {
                     Expanded(child: Column(children: [Text(tr('change'), style: TextStyle(fontSize: 12, color: tone.muted)), FittedBox(child: Num(t.tendered.isEmpty || t.change < zero ? '—' : show(t.change), size: 24, color: tone.good))])),
                   ]),
                   if (a.salonSettings?['till_quick_cash'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    ActionChip(label: Text(tr('exact')), onPressed: () { t.tendered = fromFils(cash); t.touch(); }),
-                    for (final n in quickNotes(cash)) ActionChip(label: Text(show(n), textDirection: TextDirection.ltr), onPressed: () { t.tendered = fromFils(n); t.touch(); }),
+                    ActionChip(label: Text(tr('exact')), onPressed: () { t.tendered = fromFils(t.cashIn); t.touch(); }),
+                    for (final n in quickNotes(t.cashIn)) ActionChip(label: Text(show(n), textDirection: TextDirection.ltr), onPressed: () { t.tendered = fromFils(n); t.touch(); }),
                   ])),
                 ],
                 if (t.pays.any((p) => p.method == 'credit')) Text(tr('creditHelp'), style: TextStyle(color: tone.muted)),
@@ -242,6 +251,7 @@ class _UnansweredState extends State<Unanswered> {
       Text(tr('unansweredHelp'), textAlign: TextAlign.center, style: TextStyle(color: tone.muted, height: 1.6)),
       const SizedBox(height: 12),
       for (final l in t.lines) _kv('${l.qty} × ${nm(l.product)}', ''),
+      for (final c in cardsIn((u['body'] as Map)['lines'])) _kv(cardWords(c['amount']), ''),
       _kv(tr('total'), show(u['total']), size: 18),
       _kv(when('${u['at']}'), ''),
       Err(error),

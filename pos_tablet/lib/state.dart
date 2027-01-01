@@ -179,12 +179,21 @@ class AppState extends ChangeNotifier {
     final r = asJ(await api.post('/auth/login', {'email': id.trim(), 'password': password}));
     if (r.containsKey('mfa')) return r;
     me = r;
+    await _worksHere();
     await _afterLogin();
     return null;
   }
 
+  /// The password was right, but the person is in no company at this address: out again, with the reason.
+  Future<void> _worksHere() async {
+    if (asList(me!['memberships']).isNotEmpty) return;
+    await logout();
+    throw ApiError(403, 'no_company_here');
+  }
+
   Future<void> verifyMfa(String code, String method) async {
     me = asJ(await api.post('/auth/mfa/verify', {'token': code, 'method': method, 'remember': true}));
+    await _worksHere();
     await _afterLogin();
   }
 
@@ -286,11 +295,11 @@ class AppState extends ChangeNotifier {
     await _loadBranches();
     await _loadKind();
     if (isShop) {
-      salonSettings = asJ(await cget('/salon-settings'));
+      salonSettings = await _readSettings();
     } else {
       final res = await Future.wait([
         cget('/catalog/categories'), cget('/catalog/services'), cget('/staff'),
-        cget('/salon-settings'),
+        _readSettings(),
       ]);
       categories = asList(res[0]);
       services = asList(res[1]);
@@ -303,11 +312,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The till's switches can differ from branch to branch, so the settings are read for the one it works in.
+  /// The company's own are the fallback: a till updated while offline kept only those.
+  Future<J> _readSettings() async {
+    final id = branch?['id'];
+    if (id != null) {
+      try { return asJ(await cget('/salon-settings?branch_id=$id')); } on ApiError catch (e) { if (e.status != 0) rethrow; }
+    }
+    return asJ(await cget('/salon-settings'));
+  }
+
   /// Re-reads the receipt / payment settings so changes made on the dashboard reach this till
   /// without signing in again. Silent: keeps the last copy when offline.
   Future<void> refreshSettings() async {
     try {
-      salonSettings = asJ(await cget('/salon-settings'));
+      salonSettings = await _readSettings();
       payMethods = asList(await cget('/pos/payment-methods'));
       notifyListeners();
     } catch (_) {}
@@ -377,6 +396,7 @@ class AppState extends ChangeNotifier {
     branch = b;
     (await SharedPreferences.getInstance()).setInt('branch:${api.host}', b['id'] as int);
     await _loadKind();
+    await refreshSettings();
     if (!isShop && services.isEmpty) await refreshCatalog(); // from a shop to a salon branch of the same company
     await refreshBranch();
     notifyListeners();

@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.accounting.models import FiscalPeriod, JournalEntry
 from apps.accounting.services import closing
 from apps.accounting.services.integrity import check_books
-from apps.accounting.services.ledger import close_period, reopen_period
+from apps.accounting.services.ledger import close_period, create_fiscal_year, reopen_period
 from apps.pos.models import CashSession, Invoice, LateCash, OfflineSale, PosDevice, Register
 from apps.tenancy.context import tenant_context
 from tests.conftest import client_for
@@ -71,6 +71,7 @@ def base(salon):  # noqa: F811
     with tenant_context(salon["t"].id):
         x = CashSession.objects.get()
         salon["float"] = x.opening_float
+        create_fiscal_year(salon["entity"], timezone.localtime(x.opened_at).year)   # just after midnight on 1 January that is last year
     assert x.opening_status == "none" or who(salon, "manager").post(f"/api/v1/pos/sessions/{x.id}/approve-opening", {}, format="json").status_code == 200
     salon["dev"] = device(salon)
     salon["start"] = money_in_books(salon)
@@ -241,7 +242,11 @@ def test_the_database_keeps_a_settled_match(base):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_two_devices_at_once_share_one_overage(base):
+def test_two_devices_at_once_share_one_overage(base, monkeypatch):
+    from contextlib import nullcontext
+
+    from apps.pos.services import sync_turns
+    monkeypatch.setattr(sync_turns, "turn", lambda tenant: nullcontext(lambda: True))    # both at once: the locks alone must keep this right, not the turns
     s = base
     count(s, str(s["float"] + 5))
     devs = [s["dev"], device(s)]

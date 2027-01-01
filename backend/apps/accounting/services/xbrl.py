@@ -8,6 +8,7 @@ from pathlib import Path
 from django.db.models import Sum
 
 from apps.accounting.models import Account, AccountRoleMapping, JournalEntry, JournalLine, XbrlMapping
+from apps.accounting.services.tree import nearest
 
 ZERO = Decimal("0.000")
 CATALOG = json.loads((Path(__file__).resolve().parent.parent / "moci_catalog.json").read_text(encoding="utf-8"))
@@ -36,6 +37,7 @@ ROLE_DEFAULTS = {
     "COMMISSION_EXPENSE": "ifrs-full:EmployeeBenefitsExpense", "SALARIES": "ifrs-full:EmployeeBenefitsExpense",
     "RENT": "ifrs-full:GeneralAndAdministrativeExpense", "UTILITIES": "ifrs-full:GeneralAndAdministrativeExpense",
     "PAYMENT_FEES": "ifrs-full:GeneralAndAdministrativeExpense", "CASH_OVER_SHORT": "ifrs-full:GeneralAndAdministrativeExpense",
+    "CASH_ROUNDING": "ifrs-full:GeneralAndAdministrativeExpense",
     "BAD_DEBTS": "ifrs-full:GeneralAndAdministrativeExpense",
     "OTHER_EXPENSES": "ifrs-full:GeneralAndAdministrativeExpense",
     "DEPRECIATION_EXPENSE": "ifrs-full:DepreciationPropertyPlantAndEquipment",
@@ -52,12 +54,22 @@ FP_SECTIONS = [("noncurrent_assets", "ifrs-full:NoncurrentAssets"), ("current_as
                ("current_liabilities", "ifrs-full:CurrentLiabilities")]
 
 
-def mapping(entity_id) -> dict[int, str | None]:
-    """account_id → tag (explicit mapping, else role default, else None = unmapped)."""
-    by_role = {m.account_id: ROLE_DEFAULTS.get(m.role) for m in AccountRoleMapping.objects.filter(legal_entity_id=entity_id)}
-    out = {a: by_role.get(a) for a in Account.objects.filter(legal_entity_id=entity_id, is_postable=True).values_list("id", flat=True)}
-    out.update({m.account_id: m.tag for m in XbrlMapping.objects.filter(legal_entity_id=entity_id)})
-    return out
+def mapping(entity_id, on: date | None = None) -> dict[int, str | None]:
+    """account_id → tag (explicit mapping, else role default, else that of the account above, else None = unmapped)."""
+    from apps.accounting.services.finance import DIRECT_COSTS, STOCK_LOSSES
+    from apps.core.dates import accounting_date
+    from apps.finance.services import policies
+    own = {m.account_id: ROLE_DEFAULTS.get(m.role) for m in AccountRoleMapping.objects.filter(legal_entity_id=entity_id)}
+    # once the company chose where stock losses belong, this form follows the income statement
+    chosen = policies.chosen(entity_id, "inventory_losses", on or accounting_date())
+    if chosen:
+        by_role = dict(AccountRoleMapping.objects.filter(legal_entity_id=entity_id).values_list("role", "account_id"))
+        lost = ROLE_DEFAULTS["COGS_PRODUCTS" if chosen == "all" else "OTHER_EXPENSES"]
+        own.update({by_role[r]: lost for r in STOCK_LOSSES if r in by_role})
+        own.update({by_role[r]: ROLE_DEFAULTS["COGS_PRODUCTS"] for r in DIRECT_COSTS if r in by_role})     # last: an account may serve both
+    own.update({m.account_id: m.tag for m in XbrlMapping.objects.filter(legal_entity_id=entity_id)})
+    tags = nearest(entity_id, own)
+    return {a: tags.get(a) for a in Account.objects.filter(legal_entity_id=entity_id, is_postable=True).values_list("id", flat=True)}
 
 
 def _sums(entity_id, **flt):
@@ -185,12 +197,14 @@ def _equity_changes(entity_id, start, end, tags, accounts, profit):
 
 
 def report(entity, year_end: date) -> dict:
+    from apps.accounting.services.finance import direct_accounts
+    from apps.finance.services import policies
     cy = (date(year_end.year - 1, year_end.month, year_end.day) if not (year_end.month == 2 and year_end.day == 29)
           else date(year_end.year - 1, 2, 28))
     py = date(cy.year - 1, cy.month, cy.day) if not (cy.month == 2 and cy.day == 29) else date(cy.year - 1, 2, 28)
     from datetime import timedelta
     periods = {"cy": (cy + timedelta(days=1), year_end), "py": (py + timedelta(days=1), cy)}
-    tags = mapping(entity.id)
+    tags = mapping(entity.id, year_end)
     accounts = list(Account.objects.filter(legal_entity_id=entity.id, is_postable=True).order_by("code"))
     data = {k: _year(entity.id, s, e, tags, accounts) for k, (s, e) in periods.items()}
 
@@ -246,6 +260,10 @@ def report(entity, year_end: date) -> dict:
                        "values": [str(cf[k][2]), str(cf[k][4] - cf[k][3])]})
     unmapped = {a.id: a for k in data for a in data[k][2]}
     checks.append({"id": "ALL_ACCOUNTS_MAPPED", "ok": not unmapped, "values": [f"{a.code} {a.name_ar}" for a in unmapped.values()]})
+    if policies.chosen(entity.id, "inventory_losses", year_end):       # an account mapped by hand can still put it elsewhere
+        direct, moved = direct_accounts(entity.id, year_end), _sums(entity.id, entry__entry_date__gte=periods["py"][0], entry__entry_date__lte=year_end)
+        apart = [a for a in accounts if a.type == "expense" and a.id in moved and (tags.get(a.id) == ROLE_DEFAULTS["COGS_PRODUCTS"]) != (a.id in direct)]
+        checks.append({"id": "COST_OF_SALES_AS_CHOSEN", "ok": not apart, "values": [f"{a.code} {a.name_ar}" for a in apart]})
     return {
         "year_end": year_end.isoformat(), "prior_year_end": cy.isoformat(),
         "periods": {k: [s.isoformat(), e.isoformat()] for k, (s, e) in periods.items()},

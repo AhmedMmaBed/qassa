@@ -27,6 +27,7 @@ PERMISSIONS = {
     "pos.giftcards.manage": "Block, reopen and replace gift cards",
     "marketing.manage": "Manage packages, coupons and loyalty settings",
     "commission.pay": "Pay out staff commissions",
+    "commission.correct": "Cancel a commission payout or recovery, and waive what an employee owes",   # not with commission.pay: a finance manager gets it by choice
     # POS & operations (implemented in phase 3)
     "pos.sell": "Sell at the POS",
     "pos.discount.line": "Apply discounts within the role limit",
@@ -50,6 +51,7 @@ PERMISSIONS = {
     "accounting.journal.reverse": "Reverse posted journal entries",
     "accounting.period.close": "Close and reopen fiscal periods",
     "accounting.setup": "Edit chart of accounts and posting mappings",
+    "accounting.policies.approve": "Approve the company's accounting policies",
     "reporting.statements.approve": "Approve financial statements",
     "qayd.export": "Prepare and download the Qayd template",
     "qayd.submission.record": "Record Qayd submission, receipt and result",
@@ -80,7 +82,7 @@ ROLE_TEMPLATES = {
     "owner": {"name_ar": "مالك الشركة", "name_en": "Owner", "permissions": ALL},
     "operations_manager": {"name_ar": "مدير العمليات", "name_en": "Operations manager", "permissions": ALL - {
         "accounting.journal.post", "accounting.journal.reverse", "accounting.period.close", "accounting.setup",
-        "reporting.statements.approve", "qayd.export", "qayd.submission.record"}},
+        "accounting.policies.approve", "reporting.statements.approve", "qayd.export", "qayd.submission.record"}},
     "branch_manager": {"name_ar": "مدير الفرع", "name_en": "Branch manager", "permissions": {
         "org.view", "catalog.view", "staff.view", "customers.view", "customers.manage",
         "booking.view", "booking.manage", "pos.invoices.view", "inventory.view", "inventory.purchase",
@@ -97,12 +99,12 @@ ROLE_TEMPLATES = {
     "inventory_officer": {"name_ar": "مسؤول المخزون", "name_en": "Inventory officer", "permissions": {
         "inventory.adjust", "inventory.view", "inventory.purchase", "inventory.transfer", "inventory.count", "inventory.order", "org.view", "catalog.view"}},
     "accountant": {"name_ar": "محاسب", "name_en": "Accountant", "permissions": {
-        "org.view", "catalog.view", "pos.invoices.view", "accounting.view", "accounting.journal.post", "report.view.cost_profit",
+        "org.view", "catalog.view", "pos.invoices.view", "accounting.view", "accounting.journal.post", "accounting.policies.approve", "report.view.cost_profit",
         "commission.view.all", "qayd.export", "qayd.submission.record", "data.export"}},
     "finance_manager": {"name_ar": "المدير المالي", "name_en": "Finance manager", "permissions": {
         "customers.credit", "customers.writeoff", "customers.view", "pos.giftcards.manage", "org.view", "pos.invoices.view", "inventory.view", "inventory.purchase", "inventory.order", "inventory.order.approve", "commission.pay",
         "accounting.view", "accounting.journal.post", "accounting.journal.reverse",
-        "accounting.period.close", "accounting.setup", "reporting.statements.approve", "report.view.cost_profit",
+        "accounting.period.close", "accounting.setup", "accounting.policies.approve", "reporting.statements.approve", "report.view.cost_profit",
         "commission.view.all", "cash.variance.approve", "qayd.export", "qayd.submission.record", "data.export",
         "audit.view"}},
     "auditor": {"name_ar": "مراجع خارجي", "name_en": "External auditor", "permissions": {
