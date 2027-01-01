@@ -3,7 +3,7 @@ import type { Lang } from './config'
 /** Values that platform staff edit (Platform > Plans / Settings) are put into the static pages by nginx when a page is
  *  requested, from /api/v1/public/site/<lang>/<part> (cached for a minute). React would escape the directives, so the
  *  templates print a token and `fill` swaps it for the directive afterwards. */
-export const PARTS = ['headline', 'sub', 'trial', 'from', 'plans', 'prices', 'plan-options', 'offers', 'contact', 'contact-line', 'plans-text'] as const
+export const PARTS = ['headline', 'sub', 'trial', 'from', 'plans', 'prices', 'plan-options', 'offers', 'contact', 'contact-line', 'plans-text', 'signup'] as const
 export type Part = (typeof PARTS)[number]
 
 const TOKEN = /\[\[live:([a-z-]+)(?:\|([^\]]*))?\]\]/g

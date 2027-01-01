@@ -91,7 +91,7 @@ class TreasuryView(TenantAPIView):
         places = []
         for b in branches:
             tills = treasury.drawers(b.id)
-            # an open drawer's cash is not shown to whoever counts it without being told (D-025)
+            # an open drawer's cash is not shown to whoever counts it without being told (D-026)
             hidden = set(CashSession.objects.filter(branch=b, status=CashSession.Status.OPEN).values_list("register_id", flat=True)) if shift_rules.hidden_from(m, b.id) else set()
             names = dict(Register.objects.filter(id__in=[x for x in tills if x]).values_list("id", "name"))
             if not CashSession.objects.filter(branch=b).exists():   # nothing says yet which drawer holds the opening balance

@@ -7,6 +7,7 @@ from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
+from apps.tenancy.services.review import InReview
 from apps.tenancy.context import set_context, set_register
 from apps.tenancy.models import Membership
 
@@ -17,6 +18,7 @@ BOOKS_WRITES = frozenset({"accounting.journal.post", "accounting.journal.reverse
 
 class TenantAPIView(APIView):
     required_feature: str | None = None        # e.g. "barcode": refused with feature_disabled when the company cannot use it
+    closed_in_review: tuple[str, ...] = ()     # methods refused while our team has not looked at a company opened on the site
     # e.g. {"GET": "accounting.view", "POST": "accounting.journal.post"}; a tuple means any one of them is enough
     required_permissions: dict[str, str | tuple[str, ...]] = {}
 
@@ -47,6 +49,8 @@ class TenantAPIView(APIView):
             raise PermissionDenied("Tenant is suspended")
         if request.method in WRITE_METHODS and not tenant.writable:
             raise PermissionDenied("Tenant is read-only")
+        if tenant.in_review and request.method in self.closed_in_review:
+            raise InReview()
         if pin:   # signed in with a PIN at a till: that branch only, whatever the member's wider access; before the permission check,
             # because a manager's PIN session has fewer permissions
             membership.pin_branch_id = pin["branch"]

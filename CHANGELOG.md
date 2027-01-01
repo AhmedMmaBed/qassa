@@ -4,10 +4,36 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
-### Added — closing shifts (D-025), each off until turned on, for all branches or one
+### Added — closing shifts (D-026), each off until turned on, for all branches or one
 - A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
 - Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
 - An allowed drawer difference: up to it, the difference is posted by itself. A larger one waits for a manager, as before.
+### Added — owners open a trial company themselves (off until switched on in the platform settings)
+- `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
+- The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.
+- Each sign-up appears on the leads page. Until our team approves it there, the company has a temporary address and cannot invite staff, send messages, or take payments online. Our team, and not the owner, takes it out of training, from the companies page. Companies opened by the team go live as before.
+- A company opened this way is reminded 7 days and 1 day before its trial ends, then becomes read-only until it subscribes. Nothing is deleted automatically: after 90 days the leads page asks the team to decide. Other companies' trials work as before.
+- Cloudflare's check (Turnstile) stands in front of the form. On the live site sign-up stays closed until its two keys, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, are set.
+- A guide to the first steps while in training, a draft of the trial terms (not indexed), and a section about sign-up in the privacy policy.
+- A forgotten password can be reset with the mobile number as well as the email.
+
+### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
+- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
+### Added — several WhatsApp numbers for the platform
+- Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
+- A number is used only with the phone it was linked to, and the team is told when one is linked.
+- The site's visitors have a number of their own, apart from the one that sends sign-in codes.
+
+### Added — answering the site's WhatsApp from the team's own phones (off until switched on)
+- A visitor's message to the platform's WhatsApp number reaches the team's numbers. Replying to it in WhatsApp answers the visitor from the platform's number.
+- Claude can suggest a reply with each message. It is sent only when one of the team says so. Needs `ANTHROPIC_API_KEY` on the server.
+- Conversations are deleted 180 days after their last message, and with the person's request when that is deleted. The privacy policy says so.
+- The platform team can delete one person's conversation when they ask.
+- A message that the gateway was too slow to confirm is not sent a second time; the sender is told to check.
+### Added — one page for buying, stock and product settings (shops)
+- In the purchases module. Categories, brands, units, scale barcodes, warehouses and shelves moved there from the products and stock pages; customer groups stay beside the price lists.
+- New choices, each starting at what the system did before: payment method shown first, supplier's invoice number required, the place new goods go to in each branch, days of the expiry alert, how a count starts, and the unit and reorder level of a new product.
+- Rules are changed by the owner's side only, and every change is on record. The handheld and the reports still use 30 days for expiry.
 ### Added — cash to the nearest 5 fils (D-024)
 - For the whole company, and off. Do not switch it on before a licensed accountant has approved it and every tablet has the next version.
 - Only cash is rounded, and only the cash that finishes the invoice. The invoice, its tax, KNET and transfers stay exact. The till shows the rounding and the cash to take before paying.
@@ -40,12 +66,22 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Account numbers can be changed. The accounts under it are listed with their new numbers, to approve or leave as they are.
 - With several banks, each payment names its bank: transfers (also between banks), expenses, assets, suppliers, settlements, commissions, tips and sales tax. One bank is marked to receive customers' transfers.
 ### Fixed
+- A branch that has sales, stock or entries can no longer be moved to another legal entity: its records stayed in the first one's books and neither agreed any more. The database refuses it too. The screens never offered it.
+- Giving a branch a code that another branch has says so, instead of an unexpected error.
 - An account whose number was changed can no longer be created a second time by the starter chart.
+### Fixed — for every company
+- Reports with accounts opened under a cost-of-sales account: net profit by branch, cost of goods sold and the expenses report now count them in cost of sales, like the income statement. Gross profit by branch and total expenses may change for a company that added such accounts; net profit does not.
+### Added — the company's accounting policies and their approval (docs/accounting/POLICIES.md; off until the platform grants it)
+- One sheet shows what the company can choose and what the system does the same way for everyone. A choice has a first day and a reason, reaches new entries and statements only, and is replaced by a later one, never edited.
+- Two choices: which stock losses count in cost of sales (statements, reports and the ministry form follow it), and the account of a booking deposit that is kept. Without a choice nothing changes.
+- The company's accountant approves the sheet with a name, a capacity and notes. A later change of a choice or of the wording shows as "changed since approval". Statements and the closing checks say which it is; closing a year without an approval needs a written reason. The income statement and the ministry form name the choices in force, also when the feature is switched off later. Nobody of the platform can choose or approve for a company.
 ### Added — correcting commissions
 - A commission payout recorded by mistake is cancelled in full, once and with a reason. The payout stays on record; the money returns where it came from, dated today. Cash goes into the drawer open now, and a closed shift never changes.
 - When a sale is returned after its commission was paid, the employee's debt can be repaid in cash or by bank, settled with the salary, or waived with a reason. A settlement recorded by mistake is cancelled the same way, and before the payout it settled. If nothing is recorded, the next commission covers it, as before.
 - New permission "Cancel a commission payout or waive its recovery": owner and operations manager only, and only the owner may do it for their own commission. The books check now covers commission payouts, cancellations and recoveries.
 
+### Changed — the site says KUW1 only
+- "Kuwait One" and "كويت ون" are gone from the public pages, the details for search engines and `llms.txt`.
 ### Fixed — title of the blog's first page
 - It ended in "undefined" in browser tabs and search results, in both languages.
 ### Fixed — a new company's address works at once

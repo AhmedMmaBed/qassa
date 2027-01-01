@@ -11,6 +11,7 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
 import { formatKWD } from '../money'
+import { dayText } from '../signup/steps'
 
 type Dash = {
   tenants: Record<string, number>; branches: number; mrr: string; arr: string; overdue: { count: number; amount: string }; new_leads: number
@@ -23,7 +24,8 @@ export type SubInvoice = { id: number; number: string; tenant: number; tenant_na
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
-  city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected' | 'suspect'; notes: string; created_at: string }
+  city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected' | 'suspect'; notes: string; created_at: string
+  company: { id: number; status: string; in_review: boolean; slug: string; wanted_name: string; trial_ends: string | null; data_due: boolean } | null }
 
 export const TST: Record<string, string> = { active: 'good', trial: 'info', past_due: 'warn', read_only: 'warn', suspended: 'bad' }
 const TK: Record<string, string> = { open: 'warn', pending: 'info', closed: 'good' }
@@ -194,12 +196,22 @@ function LeadDetails({ lead: l }: { lead: Lead }) {
   return <div className="cap">{rows.map(([k, v]) => <div key={k}><span className="muted">{t(`pc.${k}`)}:</span> <bdi>{v}</bdi></div>)}</div>
 }
 
+function SelfOpened({ c, approve }: { c: NonNullable<Lead['company']>; approve: () => void }) {
+  const { t, i18n } = useTranslation()
+  return <div className="notice info" style={{ flexWrap: 'wrap' }}><div className="grow small"><b>{t('pc.selfOpened')}</b> · {t(`platform.st.${c.status}`)} · {t(c.in_review ? 'pc.toReview' : 'pc.reviewed')}
+    {c.trial_ends && <div>{t('pc.trialEnds')}: {dayText(c.trial_ends, i18n.language)}</div>}
+    {c.data_due && <div><b>{t('pc.dataDue')}</b></div>}</div>
+    {c.in_review && c.status !== 'suspended' && <button type="button" className="btn sm primary" onClick={approve}>{t('pc.approve')}</button>}</div>
+}
+
 export function PlatformLeads() {
   const { t, i18n } = useTranslation()
   const toast = useToast()
   const q = useQuery({ queryKey: ['leads'], queryFn: () => api<Lead[]>('/platform/leads') })
   const [edit, setEdit] = useState<Lead | null>(null)
   const s = useSave<Lead>([['leads'], ['pdash']], () => { setEdit(null); toast(t('common.saved')) })
+  const [look, setLook] = useState<{ lead: Lead; address: string } | null>(null)   // a company opened on the site, being approved
+  const ok = useSave<unknown>([['leads'], ['pdash'], ['tenants']], () => { setLook(null); toast(t('pc.approved')) })
   const [gone, setGone] = useState<Lead | null>(null)   // waiting for the second yes
   const del = useSave<void>([['leads'], ['pdash']], () => { setGone(null); toast(t('pc.leadDeleted')) })
   return (
@@ -208,7 +220,8 @@ export function PlatformLeads() {
       <ErrorText error={q.error} />
       <div className="tw"><table><thead><tr><th>{t('pc.salon')}</th><th>{t('pc.contact')}</th><th>{t('org.type')}</th><th>{t('org.branches')}</th><th>{t('platform.plan')}</th><th>{t('pc.source')}</th><th>{t('pc.received')}</th><th>{t('org.status')}</th><th /></tr></thead>
         <tbody>{q.data?.map((l) => <tr key={l.id}>
-          <td><b>{l.salon_name}</b>{l.city && <div className="cap muted">{l.city}</div>}</td>
+          <td><b>{l.salon_name}</b>{l.city && <div className="cap muted">{l.city}</div>}
+            {l.company && <div><span className={`pill ${l.company.in_review ? 'warn' : 'good'}`}>{t(l.company.in_review ? 'pc.toReview' : 'pc.reviewed')}</span></div>}</td>
           <td>{l.contact_name}<div className="cap muted" dir="ltr" style={{ textAlign: 'start' }}>+{l.phone}{l.email && ` · ${l.email}`}</div></td>
           <td><span className="pill info">{t(l.industry ? `pc.ind.${l.industry}` : `biz.${l.business_type}`)}</span></td><td><bdi>{l.branches}</bdi></td><td>{l.plan_code || '—'}</td>
           <td><LeadSource lead={l} /></td>
@@ -223,13 +236,20 @@ export function PlatformLeads() {
         {edit && <>
           {edit.message && <div className="notice">{edit.message}</div>}
           <LeadDetails lead={edit} />
+          {edit.company && <SelfOpened c={edit.company} approve={() => { ok.reset(); setLook({ lead: edit, address: edit.company!.wanted_name }); setEdit(null) }} />}
           <label className="field">{t('org.status')}<select className="input" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Lead['status'] })}>
             {['new', 'contacted', 'converted', 'rejected', 'suspect'].map((x) => <option key={x} value={x}>{t(`pc.ls.${x}`)}</option>)}</select></label>
           <label className="field">{t('cust.notes')}<textarea className="input" rows={3} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
-          <div className="cap muted">{t('pc.convertHint')}</div>
+          {!edit.company && <div className="cap muted">{t('pc.convertHint')}</div>}
           <button type="button" className="btn sm ghost danger" style={{ justifySelf: 'start', alignSelf: 'start' }} onClick={() => { del.reset(); setGone(edit); setEdit(null) }}>{t('pc.deleteLead')}</button>
           <ErrorText error={s.error} />
         </>}
+      </Dialog>
+      <Dialog open={!!look} title={t('pc.approve')} onClose={() => setLook(null)} busy={ok.busy} submitLabel={t('pc.approve')}
+        onSubmit={() => ok.save({ path: `/platform/tenants/${look!.lead.company!.id}/approve`, body: { address: look!.address } })}>
+        {look && <><b>{look.lead.salon_name}</b><div className="notice"><Icon name="shield" />{t('pc.approveHelp')}</div>
+          <label className="field">{t('pc.approveAddress')}<input className="input" dir="ltr" maxLength={40} value={look.address} onChange={(e) => setLook({ ...look, address: e.target.value })} /></label>
+          <div className="cap muted">{t('pc.approveKeep')}</div><ErrorText error={ok.error} /></>}
       </Dialog>
       <Dialog open={!!gone} title={t('pc.deleteLead')} onClose={() => setGone(null)} busy={del.busy} submitLabel={t('pc.deleteForGood')}
         onSubmit={() => del.save({ path: `/platform/leads/${gone!.id}`, method: 'DELETE' })}>
@@ -255,7 +275,7 @@ export function SupportAccessDialog({ tenant, onClose }: { tenant: { id: number;
   )
 }
 
-type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string }
+type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; chat_facts?: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string; signup_open: boolean; signup_daily_limit: number; signup_check_ready: boolean }
 
 /** More WhatsApp numbers that receive each request from the site, beside the sales number. */
 function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -267,6 +287,112 @@ function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: strin
         <button type="button" className="btn" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t('common.delete')}</button></div>)}
       {value.length < 10 && <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => onChange([...value, ''])}><Icon name="plus" />{t('pc.leadNumberAdd')}</button>}
       <div className="cap muted">{t('pc.leadNumbersHelp')}</div></div>
+  )
+}
+
+type WaNumber = { id: number; label: string; purpose: 'codes' | 'chat'; is_active: boolean; per_day: number; state: 'new' | 'connecting' | 'open' | 'close'; phone: string; sent_today: number; first: boolean; wrong_phone: boolean }
+const WA_PILL = { open: 'good', connecting: 'warn', close: 'bad', new: 'mute' } as const
+
+/** The platform's own WhatsApp numbers: several take turns with codes and notices, one is for the site's visitors. */
+function NumbersCard() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [form, setForm] = useState<{ id?: number; label: string; purpose: 'codes' | 'chat'; per_day: string } | null>(null)
+  const [scan, setScan] = useState<{ id: number; qr: string | null } | null>(null)
+  const [ask, setAsk] = useState<{ n: WaNumber; to: 'link' | 'pause' | 'resume' | 'delete' } | null>(null)
+  const [pw, setPw] = useState('')
+  const q = useQuery({ queryKey: ['wanumbers'], queryFn: () => api<WaNumber[]>('/platform/whatsapp/numbers') })
+  const live = useQuery({ queryKey: ['wanumber', scan?.id], enabled: !!scan, queryFn: () => api<WaNumber>(`/platform/whatsapp/numbers/${scan!.id}`), refetchInterval: 3000 })
+  const link = useSave<WaNumber & { qr: string | null }>([['wanumbers']], (r) => { setAsk(null); setScan({ id: r.id, qr: r.qr }) })
+  const save = useSave<WaNumber>([['wanumbers'], ['sitechat']], () => { setForm(null); setAsk(null); toast(t('common.saved')) })
+  const del = useSave<unknown>([['wanumbers'], ['sitechat']], () => { setAsk(null); toast(t('common.saved')) })
+  const linked = !!scan && live.data?.id === scan.id && live.data.state === 'open'
+  const close = () => { setScan(null); setPw(''); q.refetch() }
+  const open = (n: WaNumber, to: 'link' | 'pause' | 'resume' | 'delete') => { link.reset(); save.reset(); del.reset(); setPw(''); setAsk({ n, to }) }
+  const go = () => {
+    if (!ask) return
+    const path = `${base}/${ask.n.id}`
+    if (ask.to === 'link') link.save({ path: `${path}/link`, body: { password: pw } })
+    else if (ask.to === 'delete') del.save({ path, method: 'DELETE', body: { password: pw } })
+    else save.save({ path, method: 'PATCH', body: { is_active: ask.to === 'resume', password: pw } })
+  }
+  const pass = <label className="field">{t('set.pwCurrent')}<input className="input" type="password" dir="ltr" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+  const base = '/platform/whatsapp/numbers'
+  const row = (n: WaNumber) => (
+    <div key={n.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
+      <div className="row" style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <b>{n.label}</b>{n.phone && <bdi className="num small" dir="ltr">+{n.phone}</bdi>}
+        <span className={`pill ${n.is_active ? WA_PILL[n.state] : 'mute'}`}>{n.is_active ? t(`wa.st.${n.state}`) : t('pc.numPaused')}</span>
+        {n.wrong_phone && <span className="pill bad">{t('pc.numWrong')}</span>}
+      </div>
+      {n.purpose === 'codes' && <div className="cap muted">{t('pc.numSent', { n: n.sent_today, of: n.per_day })}</div>}
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+        {(n.state !== 'open' || n.wrong_phone) && <button type="button" className="btn sm primary" onClick={() => open(n, 'link')}>{t('pc.numLink')}</button>}
+        <button type="button" className="btn sm" onClick={() => { save.reset(); setPw(''); setForm({ id: n.id, label: n.label, purpose: n.purpose, per_day: String(n.per_day) }) }}>{t('common.edit')}</button>
+        {n.purpose === 'codes' && <button type="button" className="btn sm" onClick={() => open(n, n.is_active ? 'pause' : 'resume')}>{t(n.is_active ? 'pc.numPause' : 'pc.numResume')}</button>}
+        {!n.first && <button type="button" className="btn sm danger" onClick={() => open(n, 'delete')}>{t('common.delete')}</button>}
+      </div>
+    </div>
+  )
+  const part = (p: 'codes' | 'chat') => q.data?.filter((n) => n.purpose === p) ?? []
+  const add = (purpose: 'codes' | 'chat') => <button type="button" className="btn sm" onClick={() => { save.reset(); setPw(''); setForm({ label: '', purpose, per_day: '200' }) }}><Icon name="plus" />{t('pc.numAdd')}</button>
+  return (
+    <div className="card"><h2>{t('pc.nums')}</h2>
+      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between' }}><b>{t('pc.numCodes')}</b>{add('codes')}</div>
+      <p className="small muted">{t('pc.numCodesHelp')}</p>
+      {part('codes').map(row)}
+      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}><b>{t('pc.numChat')}</b>{q.data && part('chat').length === 0 && add('chat')}</div>
+      <p className="small muted">{t('pc.numChatHelp')}</p>
+      {part('chat').map(row)}
+      <p className="cap muted">{t('pc.numWho')}</p>
+      <ErrorText error={q.error} />
+      <Dialog open={!!form} title={t(form?.id ? 'common.edit' : 'pc.numAdd')} onClose={() => setForm(null)} busy={save.busy} submitLabel={t('common.save')}
+        onSubmit={() => form && save.save(form.id ? { path: `${base}/${form.id}`, method: 'PATCH', body: { label: form.label, per_day: Number(form.per_day), password: pw } }
+          : { path: base, body: { label: form.label, purpose: form.purpose, per_day: Number(form.per_day), password: pw } })}>
+        {form && <><label className="field">{t('pc.numName')}<input className="input" required maxLength={60} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></label>
+          {form.purpose === 'codes' && <label className="field">{t('pc.numPerDay')}<input className="input" type="number" min={1} max={5000} required value={form.per_day} onChange={(e) => setForm({ ...form, per_day: e.target.value })} />
+            <span className="cap muted">{t('pc.numPerDayHelp')}</span></label>}{pass}</>}
+        <ErrorText error={save.error} /></Dialog>
+      <Dialog open={!!scan} title={t('pc.numScan')} onClose={close} submitLabel={t(linked ? 'common.close' : 'pc.numNewCode')} busy={link.busy}
+        onSubmit={() => (linked ? close() : scan && link.save({ path: `${base}/${scan.id}/link`, body: { password: pw } }))}>
+        {linked ? <div className="notice good"><Icon name="check" />{t('pc.numLinked')}</div> : <>
+          {scan?.qr ? <img src={scan.qr} alt="QR" width={240} height={240} style={{ borderRadius: 12, border: '1px solid var(--line)', display: 'block', margin: '0 auto' }} /> : <p>{t('pc.numNoCode')}</p>}
+          <ol className="small" style={{ lineHeight: 2 }}><li>{t('pc.numStep1')}</li><li>{t('wa.step2')}</li><li>{t('wa.step3')}</li></ol>
+          <div className="small muted">{t('pc.numExpires')}</div></>}
+        <ErrorText error={link.error ?? live.error} /></Dialog>
+      <Dialog open={!!ask} title={ask ? t({ link: 'pc.numLink', pause: 'pc.numPause', resume: 'pc.numResume', delete: 'common.delete' }[ask.to]) : ''} onClose={() => setAsk(null)}
+        busy={link.busy || save.busy || del.busy} submitLabel={t('pc.numConfirm')} onSubmit={go}>
+        <p><b>{ask?.n.label}</b>{ask?.to === 'delete' && <><br />{t('pc.numDelete')}</>}{ask?.to === 'link' && ask.n.purpose === 'codes' && <><br />{t('pc.numCodesWarn')}</>}</p>
+        {pass}<ErrorText error={link.error ?? save.error ?? del.error} /></Dialog></div>
+  )
+}
+
+/** Conversations on the platform's WhatsApp number: the team answers from their own phones, with a suggested reply. */
+function SiteChatCard({ facts, onFacts }: { facts: string; onFacts: (v: string) => void }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const q = useQuery({ queryKey: ['sitechat'], queryFn: () => api<{ on: boolean; available: boolean; suggestions: boolean; numbers: number }>('/platform/site-chat') })
+  const s = useSave<{ gateway_told: boolean }>([['sitechat']], (r) => toast(t(r.gateway_told ? 'common.saved' : 'pc.chatOffOnly')))
+  const [phone, setPhone] = useState('')
+  const [asking, setAsking] = useState(false)
+  const del = useSave<{ deleted: number }>([], (r) => { setAsking(false); setPhone(''); toast(t(r.deleted ? 'pc.chatDeleted' : 'pc.chatNone')) })
+  const d = q.data
+  return (
+    <div className="card"><h2>{t('pc.chat')}</h2>
+      <p className="small muted">{t('pc.chatHelp')}</p>
+      {d && !d.available && <div className="notice warn"><Icon name="info" />{t('pc.chatNoGateway')}</div>}
+      {(d?.available || d?.on) && <label className="chk"><span>{t('pc.chatOn')}<small>{t('pc.chatNumbers', { n: d.numbers })}</small></span>
+        <input type="checkbox" className="sw" checked={d.on} disabled={s.busy} onChange={(e) => s.save({ path: '/platform/site-chat', body: { on: e.target.checked } })} /></label>}
+      {d && <div className="cap muted">{t(d.suggestions ? 'pc.chatClaudeOn' : 'pc.chatClaudeOff')}</div>}
+      <label className="field">{t('pc.chatFacts')}<textarea className="input" rows={6} maxLength={6000} value={facts} onChange={(e) => onFacts(e.target.value)} /></label>
+      <div className="cap muted">{t('pc.chatFactsHelp')}</div>
+      <label className="field">{t('pc.chatForget')}<span style={{ display: 'flex', gap: 8 }}>
+        <input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <button type="button" className="btn" disabled={!phone.trim()} onClick={() => { del.reset(); setAsking(true) }}>{t('common.delete')}</button></span></label>
+      <ErrorText error={q.error ?? s.error} />
+      <Dialog open={asking} title={t('pc.chatForget')} onClose={() => setAsking(false)} busy={del.busy} submitLabel={t('pc.deleteForGood')}
+        onSubmit={() => del.save({ path: '/platform/site-chat/forget', body: { phone } })}>
+        <p>{t('pc.chatForgetAsk')} <bdi>{phone}</bdi></p><ErrorText error={del.error} /></Dialog></div>
   )
 }
 
@@ -292,6 +418,10 @@ export function PlatformSettingsPage() {
           <div className="cap muted">{t('pc.cashLimitHelp')}</div>
           <label className="field">{t('pc.officerWa')}<input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={f.klickpay_officer_whatsapp ?? ''} onChange={(e) => setF({ ...f, klickpay_officer_whatsapp: e.target.value })} /></label>
           <div className="cap muted">{t('pc.officerHelp')}</div></div>
+        <div className="card"><h2>{t('pc.signup')}</h2>
+          <label className="chk"><span>{t('pc.signupOpen')}<small>{t('pc.signupOpenHelp')}</small></span><input type="checkbox" className="sw" checked={f.signup_open} onChange={(e) => setF({ ...f, signup_open: e.target.checked })} /></label>
+          {!f.signup_check_ready && <div className="notice"><Icon name="info" />{t('pc.signupNoCheck')}</div>}
+          <label className="field">{t('pc.signupLimit')}<input className="input" type="number" min={0} max={200} value={f.signup_daily_limit} onChange={(e) => setF({ ...f, signup_daily_limit: Number(e.target.value) })} /></label></div>
         <div className="card"><h2>{t('pc.pricingPage')}</h2>
           <label className="field">{t('pc.headlineAr')}<input className="input" value={f.headline_ar} placeholder={t('site.headline')} onChange={(e) => setF({ ...f, headline_ar: e.target.value })} /></label>
           <label className="field">{t('pc.headlineEn')}<input className="input" dir="ltr" value={f.headline_en} onChange={(e) => setF({ ...f, headline_en: e.target.value })} /></label>
@@ -302,6 +432,8 @@ export function PlatformSettingsPage() {
           <div className="notice"><Icon name="info" />{t('pc.gatewaysNote')}</div>
           {['knet', 'myfatoorah', 'tap', 'applepay'].map((g) => <label className="chk" key={g}><span>{t(`pc.gw.${g}`)}<small>{t('pc.gwOff')}</small></span>
             <input type="checkbox" className="sw" checked={false} disabled readOnly /></label>)}</div>
+        <NumbersCard />
+        <SiteChatCard facts={f.chat_facts ?? ''} onFacts={(chat_facts) => setF({ ...f, chat_facts })} />
         <CashRulesCard />
         <GoodsRulesCard />
       </div>}

@@ -35,7 +35,7 @@ class SessionOut(serializers.ModelSerializer):
                   "expected_now", "close_due_at", "opening_variance", "opening_status", "float_source", "opening_denominations"]
 
     def get_expected_now(self, obj) -> str | None:
-        """None too for whoever counts this branch's drawer without being told (D-025)."""
+        """None too for whoever counts this branch's drawer without being told (D-026)."""
         return str(sales.expected_cash(obj)) if obj.status == CashSession.Status.OPEN and not self.context["hidden"] else None
 
     def get_close_due_at(self, obj) -> datetime | None:

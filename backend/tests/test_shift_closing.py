@@ -1,4 +1,4 @@
-"""D-025: when a shift should be closed, a count made without knowing the figure, and the difference that waits for nobody."""
+"""D-026: when a shift should be closed, a count made without knowing the figure, and the difference that waits for nobody."""
 from datetime import datetime, time, timedelta
 from threading import Barrier, Thread
 from zoneinfo import ZoneInfo

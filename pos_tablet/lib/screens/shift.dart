@@ -98,7 +98,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
 
   Future<void> _close() async {
     final shift = a.shift!;
-    final blind = shift['expected_now'] == null;   // counts without being told what it should hold (D-025)
+    final blind = shift['expected_now'] == null;   // counts without being told what it should hold (D-026)
     final expected = safe(shift['expected_now']);
     var empty = false;
     final counts = {for (final d in [...notes, ...coins]) d: TextEditingController()};

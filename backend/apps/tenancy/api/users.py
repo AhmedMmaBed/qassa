@@ -14,7 +14,7 @@ from apps.tenancy.models import Branch, Membership, MembershipBranch, Role
 
 
 def member_out(m: Membership) -> dict:
-    return {"id": m.id, "user_id": m.user_id, "email": m.user.email, "full_name": m.user.full_name, "phone": m.join.phone if hasattr(m, "join") else m.user.phone,
+    return {"id": m.id, "user_id": m.user_id, "email": accounts.shown_email(m.user), "full_name": m.user.full_name, "phone": m.join.phone if hasattr(m, "join") else m.user.phone,
             "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en}, "all_branches": m.all_branches,
             "branch_ids": sorted(m.branch_ids() or []), "discount_limit_percent": str(m.discount_limit_percent), "places": sorted(m.places or []),
             "is_active": m.is_active, "has_password": m.user.has_usable_password(), "waiting": hasattr(m, "join"),
@@ -99,6 +99,7 @@ def _set_places(m, places):
 
 class UsersView(TenantAPIView):
     required_permissions = {"GET": "users.manage", "POST": "users.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(responses=dict)
     def get(self, request):
@@ -227,6 +228,7 @@ class UserDetailView(TenantAPIView):
 
 class UserResendView(TenantAPIView):
     required_permissions = {"POST": "users.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):
@@ -244,6 +246,7 @@ class UserInviteLinkView(TenantAPIView):
     """The invitation link itself, to hand over in person: the gateway accepting a WhatsApp message does not mean it arrived.
     Only for someone who has no password yet and belongs to this company alone, and only by who could give them that access."""
     required_permissions = {"POST": "users.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, pk):

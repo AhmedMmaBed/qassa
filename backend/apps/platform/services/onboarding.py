@@ -48,6 +48,7 @@ class OnboardingSpec:
     payment_methods: list[dict] = field(default_factory=list)   # the company's own methods {name_ar, name_en?, needs_reference?}
     base_currency: str = "KWD"
     fiscal_year_start_month: int = 1
+    in_review: bool = False  # opened by its owner on the site: a neutral address, off until our team approves; read-only after the trial
     custom_domain: str = ""  # optional own domain (plans with custom_domain); added inactive until its DNS points to us
 
 
@@ -85,9 +86,10 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
             n += 1
             slug = f"{base}-{n}"
         tenant = Tenant.objects.create(name=spec.tenant_name, slug=slug, default_business_type=spec.business_type,
-                                       training=spec.training)
+                                       training=spec.training, in_review=spec.in_review, self_opened=spec.in_review)
         TenantDomain.objects.create(tenant=tenant, host=f"{slug}.{settings.TENANT_BASE_DOMAIN}",
-                                    kind=TenantDomain.Kind.SUBDOMAIN, is_active=True, activated_at=timezone.now())
+                                    kind=TenantDomain.Kind.SUBDOMAIN, is_active=not spec.in_review,
+                                    activated_at=None if spec.in_review else timezone.now())
         if spec.custom_domain:
             if not plan.custom_domain:
                 raise DomainError(code="plan_no_custom_domain", details={"plan": plan.code})
@@ -97,10 +99,11 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
             if TenantDomain.objects.filter(host=host).exists():
                 raise DomainError(code="domain_taken")
             TenantDomain.objects.create(tenant=tenant, host=host, kind=TenantDomain.Kind.CUSTOM, is_active=False)
-        from apps.platform.services import coolify
-        coolify.request_sync()
+        if not spec.in_review:
+            from apps.platform.services import coolify
+            coolify.request_sync()
         today = timezone.localdate()
-        Subscription.objects.create(tenant=tenant, plan=plan, started_on=today,
+        Subscription.objects.create(tenant=tenant, plan=plan, started_on=today, trial_closes=spec.in_review,
                                     current_period_end=today + datetime.timedelta(days=_trial_days()))
         with tenant_context(tenant.id):
             entity = LegalEntity.objects.create(name_ar=spec.legal_name_ar, name_en=spec.legal_name_en,

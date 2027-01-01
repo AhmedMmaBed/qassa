@@ -207,7 +207,7 @@ export default function Cash() {
   const open = list.data?.find((s) => s.status === 'open' && (!reg.id || s.register === reg.id))
   const [counters, setCounters] = useState(false)
   const noCash = !!open && Number(open.expected_now ?? '1') === 0   // no float and no cash taken: nothing to count
-  const blind = !!open && open.expected_now === null      // counts without being told what it should hold (D-025)
+  const blind = !!open && open.expected_now === null      // counts without being told what it should hold (D-026)
   const nothing = !!closing && !Object.keys(counts(closing.counts)).length
   const vPill = (s: CashSession) => s.variance_status === 'pending' ? <span className="pill warn">{t('cash.pending')}</span>
     : s.variance_status === 'approved' ? <span className="pill info">{t(s.variance_approved_by ? 'cash.approved' : 'cash.withinLimit')}</span> : s.status === 'closed' ? <span className="pill good">{t('cash.balanced')}</span> : <span className="pill good">{t('cash.open')}</span>

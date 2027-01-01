@@ -1,4 +1,4 @@
-"""How a branch closes its shifts (D-025): when the till is reminded, who is told what the drawer should hold, and which
+"""How a branch closes its shifts (D-026): when the till is reminded, who is told what the drawer should hold, and which
 difference waits for nobody. Each is a till setting of the branch, off until the owner turns it on."""
 from datetime import datetime, timedelta
 from decimal import Decimal

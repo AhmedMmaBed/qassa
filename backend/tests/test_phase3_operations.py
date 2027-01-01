@@ -402,21 +402,22 @@ def test_sale_after_midnight_is_booked_on_its_calendar_date_not_the_shift(salon,
     from apps.accounting.services.ledger import create_fiscal_year
     from apps.pos.models import Invoice
     s = salon
+    y = business_date().year   # the new year is always the next one, so the prices and the books already exist
     with tenant_context(s["t"].id):
         from apps.accounting.models import FiscalYear
-        for y in (2026, 2027):
-            if not FiscalYear.objects.filter(legal_entity=s["entity"], start_date__year=y).exists():
-                create_fiscal_year(s["entity"], y)
-    moment = tz.make_aware(dt.datetime(2027, 1, 1, 2, 0))
+        for n in (y, y + 1):
+            if not FiscalYear.objects.filter(legal_entity=s["entity"], start_date__year=n).exists():
+                create_fiscal_year(s["entity"], n)
+    moment = tz.make_aware(dt.datetime(y + 1, 1, 1, 2, 0))
     monkeypatch.setattr(tz, "now", lambda: moment)
     open_drawer(s)
     r = checkout(s, s["cashier"], [{"service_id": s["wash"].id}], [{"method": "cash", "amount": "15.000"}], key="nye")
     assert r.status_code == 201, r.content
     with tenant_context(s["t"].id):
         inv = Invoice.objects.get(id=r.json()["id"])
-        assert inv.business_date == dt.date(2026, 12, 31)                       # the shift
+        assert inv.business_date == dt.date(y, 12, 31)                       # the shift
         dates = set(JournalEntry.objects.filter(source_id=str(inv.id), source_type="pos.invoice").values_list("entry_date", flat=True))
-        assert dates == {dt.date(2027, 1, 1)}                                   # the books
+        assert dates == {dt.date(y + 1, 1, 1)}                                   # the books
 
 
 def test_knet_refund_after_settlement_is_owed_to_the_provider_until_deducted(salon):

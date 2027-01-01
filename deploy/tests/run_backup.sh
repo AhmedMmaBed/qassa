@@ -6,7 +6,7 @@ IMG=${1:?image}; ID=qbt$$; T=$(mktemp -d); PG=$(sed -n 's/^FROM //p' "$(dirname 
 trap 'docker rm -fv $ID-db $ID-s3 $ID-b >/dev/null 2>&1; docker rm -fv $ID-k >/dev/null 2>&1; docker volume rm $ID-m $ID-w $ID-t >/dev/null 2>&1; docker network rm $ID >/dev/null 2>&1; rm -rf "$T"' EXIT
 docker network create $ID >/dev/null
 docker run -d --name $ID-db --network $ID -e POSTGRES_USER=qassa -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=qassa ${PG_IMAGE:-$PG} >/dev/null
-docker run -d --name $ID-s3 --network $ID ${S3_IMAGE:-motoserver/moto:5.1.4} >/dev/null
+docker run -d --name $ID-s3 --network $ID -v "$(cd "$(dirname "$0")" && pwd)/r2_stand_in.py:/r2.py:ro" $IMG python3 /r2.py >/dev/null
 q() { docker exec -i $ID-db psql -h 127.0.0.1 -U qassa -XAtq -v ON_ERROR_STOP=1 "$@"; }
 for _ in $(seq 40); do q -c 'select 1' >/dev/null 2>&1 && break; sleep 1; done
 q <<'Q'
@@ -25,7 +25,6 @@ PGPASSWORD=ro
 PGDATABASE=qassa
 BACKUP_AGE_RECIPIENTS=$PUB
 BACKUP_S3_ENDPOINT=http://$ID-s3:5000
-BACKUP_S3_REGION=us-east-1
 BACKUP_S3_BUCKET=copies
 BACKUP_S3_KEY_ID=k
 BACKUP_S3_KEY=s
@@ -33,13 +32,6 @@ BACKUP_KEEP_FREE_GB=1
 V
 b() { docker run --rm -i --network $ID --env-file "$T/env" -v $ID-w:/work -v $ID-t:/trial -v $ID-m:/media:ro --read-only --tmpfs /tmp --cap-drop ALL "${X[@]}" $IMG "$@"; }
 X=()
-py() { b python3 - ; }
-py <<'P'
-import boto3,os,time
-for i in range(40):
-    try: boto3.client("s3",endpoint_url=os.environ["BACKUP_S3_ENDPOINT"],aws_access_key_id="k",aws_secret_access_key="s",region_name="us-east-1").create_bucket(Bucket="copies",ObjectLockEnabledForBucket=True); break
-    except Exception: time.sleep(1)
-P
 good() { if b "${@:2}" >"$T/out" 2>&1; then echo "ok   $1"; else echo "FAIL $1"; cat "$T/out"; exit 1; fi; sed 's/^/       /' "$T/out"; }
 bad() { if b "${@:3}" >"$T/out" 2>&1; then echo "FAIL $1: it did not notice"; cat "$T/out"; exit 1; fi; grep -q "$2" "$T/out" || { echo "FAIL $1: wrong reason"; cat "$T/out"; exit 1; }; echo "ok   $1"; sed 's/^/       /' "$T/out"; }
 
@@ -68,7 +60,19 @@ docker run -d --name $ID-k --network none -v $ID-t:/trial $IMG bash -c 'while :;
 X=(-e BACKUP_BOOKS=1); bad "an answer that is not a file does not hang the backup" "check_books could not run" timeout 60 qassa-backup trial
 docker rm -fv $ID-k >/dev/null; X=()
 good "copy before a deployment" qassa-backup predeploy
-good "stored copies cannot be deleted" qassa-backup check-lock
+good "stored copies cannot be overwritten or deleted" qassa-backup check-lock
+[ "$(grep -c 'refuses to overwrite and to delete' "$T/out")" = 5 ]
+rule() { docker exec $ID-s3 python3 -c "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:5000/-/$1', method='POST'))"; }
+rule unlock/weekly
+bad "a folder without a lock rule" "weekly/ IS NOT LOCKED: a stored object was deleted" qassa-backup check-lock
+rule unlock/hourly
+bad "a lock rule that someone removed is noticed by the next copy" "hourly/ IS NOT LOCKED" qassa-backup hourly
+rule lock/weekly; rule lock/hourly
+rule forbid-delete
+bad "a key that may not delete says nothing about the lock" "unclear whether it is locked (AccessDenied)" qassa-backup check-lock
+rule allow-delete
+rule lose-answer
+good "an upload whose answer got lost is not an alarm" qassa-backup hourly
 
 # the owner's way: fetch, open with the owner's key alone, restore
 fetch() { b python3 - "$1" <<'P'

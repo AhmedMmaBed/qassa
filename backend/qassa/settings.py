@@ -28,7 +28,10 @@ ALLOWED_HOSTS = ["*"]
 TENANT_BASE_DOMAIN = env("QASSA_TENANT_BASE_DOMAIN", "localhost")  # company subdomains: <slug>.<base>
 # names a salon can never get as <slug>.<base>: our own, and any the base domain already uses for other services
 RESERVED_SUBDOMAINS = {"www", "api", "app", "admin", "dashboard", "mail", "smtp", "ftp", "static", "cdn", "cool", "status", "help",
-                       "support", "blog", "docs", "qassa", "test", "demo", "fleet", "queue", "postiz"} | {s.strip().lower() for s in env("QASSA_RESERVED_SUBDOMAINS", "").split(",") if s.strip()}
+                       "support", "blog", "docs", "qassa", "test", "demo", "fleet", "queue", "postiz",
+                       "login", "signup", "account", "accounts", "secure", "security", "verify", "pay", "payment", "payments", "billing", "invoice", "bank",
+                       "knet", "klickpay", "kuw1", "team", "sales", "news", "shop", "store", "portal", "auth", "sso", "webhook", "files", "media", "img",
+                       "staging", "dev", "beta", "ns1", "ns2", "imap", "pop", "webmail", "autodiscover", "official", "gov"} | {s.strip().lower() for s in env("QASSA_RESERVED_SUBDOMAINS", "").split(",") if s.strip()}
 CSRF_TRUSTED_ORIGINS = [o for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:5173").split(",") if o]
 
 INSTALLED_APPS = [
@@ -160,6 +163,7 @@ REST_FRAMEWORK = {
     # the address Traefik saw, not on the client-controlled start of the header. Unset (dev): REMOTE_ADDR + whole header.
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
+                                "signup": env("THROTTLE_SIGNUP", "5/hour"), "signup_step": env("THROTTLE_SIGNUP_STEP", "40/hour"),
                                 "send": env("THROTTLE_SEND", "60/hour"),
                                 "gift_check": "30/min", "social": env("THROTTLE_SOCIAL", "12/min"), "social_ai": "4/min", "social_read": "20/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }
@@ -215,6 +219,8 @@ QASSA = {
     # the oldest version of each app that may still be used, e.g. {"kuw1": "1.2.0"}; empty: all of them
     "APP_MIN_VERSIONS": json.loads(env("QASSA_APP_MIN_VERSIONS", "") or "{}"),
     # the Firebase service account (its JSON, in the server's secrets, never in the repository); empty: alerts only inside the app
+    # suggested replies on the platform's WhatsApp number: off while empty
+    "ANTHROPIC_API_KEY": env("ANTHROPIC_API_KEY", ""),
     "FCM_SERVICE_ACCOUNT": env("QASSA_FCM_SERVICE_ACCOUNT", ""),
 }
 
@@ -268,6 +274,10 @@ QASSA["SOCIAL_MAX_ACCOUNTS"] = int(env("SOCIAL_MAX_ACCOUNTS", "3"))
 QASSA["SOCIAL_MAX_POSTS"] = int(env("SOCIAL_MAX_POSTS", "60"))
 QASSA["SOCIAL_MAX_AI"] = int(env("SOCIAL_MAX_AI", "100"))
 QASSA["PUBLIC_ADMIN_URL"] = env("QASSA_PUBLIC_ADMIN_URL", "http://localhost:5173")
+# Cloudflare Turnstile, in front of online sign-up. Where strangers can reach it, sign-up cannot open without both keys.
+QASSA["TURNSTILE_SITE_KEY"] = env("TURNSTILE_SITE_KEY", "")          # public: the browser gets it
+QASSA["TURNSTILE_SECRET_KEY"] = env("TURNSTILE_SECRET_KEY", "")
+QASSA["TURNSTILE_REQUIRED"] = ENVIRONMENT not in {"development", "test"}
 QASSA["SALES_WHATSAPP"] = env("QASSA_SALES_WHATSAPP", "")
 QASSA["SALES_EMAIL"] = env("QASSA_SALES_EMAIL", "")
 PASSWORD_RESET_TIMEOUT = 72 * 3600  # invitation / reset links

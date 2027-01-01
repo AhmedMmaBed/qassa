@@ -1,4 +1,4 @@
-/** "Time to close the shift" (docs/DECISIONS.md, D-025): a reminder at the till. Nothing stops selling. */
+/** "Time to close the shift" (docs/DECISIONS.md, D-026): a reminder at the till. Nothing stops selling. */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'

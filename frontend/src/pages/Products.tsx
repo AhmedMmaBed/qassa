@@ -13,6 +13,7 @@ import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
 import { TaxRatePick } from '../accounting/TaxRatePick'
 import { useFeatures } from '../features'
 import { formatKWD, timesQty } from '../money'
+import { useBuyingSettings } from '../stock/settings'
 import { SupplierNo, useSuppliers, type Supplier } from '../purchasing/common'
 
 export type RUnit = { id: number; code: string; name_ar: string; name_en: string; decimals: number; size: string | null; is_active: boolean }
@@ -54,19 +55,20 @@ export default function Products() {
   const { t } = useTranslation()
   const { has } = useFeatures()
   const { can } = useAuth()
-  const tabs = ['products', ...(has('price_lists') ? ['prices'] : []), 'lists']
+  const tabs = ['products', ...(has('price_lists') ? ['prices'] : []), ...(has('customer_groups') && can('customers.view') ? ['groups'] : [])]
   const [tab, setTab] = useState('products')
   return <>
-    <div className="tabs">{tabs.map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`ret.tab.${x}`)}</button>)}</div>
+    {tabs.length > 1 && <div className="tabs">{tabs.map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`ret.tab.${x}`)}</button>)}</div>}
     {tab === 'products' && <ProductList />}
     {tab === 'prices' && <PriceLists edit={can('catalog.price.change')} />}
-    {tab === 'lists' && <Lists edit={can('inventory.adjust')} />}
+    {tab === 'groups' && <Groups />}
   </>
 }
 
 // ---------- products ----------
 function ProductList() {
   const { t, i18n } = useTranslation()
+  useBuyingSettings()      // known before a new product is opened
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
   const { branch } = useBranch()
@@ -85,6 +87,7 @@ function ProductList() {
   const labels = useFeatures(branch?.id).has('barcode')
   return <>
     <Head title={t('ret.title')} sub={list.data ? t('ret.count', { n: list.data.count }) : undefined}>
+      <Link className="btn" to="/buying-settings"><Icon name="settings" />{t('bset.open')}</Link>
       {can('catalog.price.change') && <button className="btn" onClick={() => setBulk(true)}><Icon name="percent" />{t('ret.bulk')}</button>}
       {edit && <button className="btn primary" onClick={() => setOpen('new')}><Icon name="plus" />{t('inv2.addProduct')}</button>}
     </Head>
@@ -159,10 +162,11 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const { can } = useAuth()
   const cats = useCategories(), brands = useBrands(), units = useUnits()
   const s = (v: string | number | null | undefined) => (v == null ? '' : String(v))
+  const { settings: start } = useBuyingSettings()
   const [f, setF] = useState<Form>(() => ({
     name_ar: product?.name_ar ?? '', name_en: product?.name_en ?? '', sku: product?.sku ?? '', type: product?.type ?? 'standard', default_supplier: product ? s(product.default_supplier) : '', category: s(product?.category), brand: s(product?.brand),
     base_unit: s(product?.base_unit), sale_price: s(product?.sale_price), purchase_price: s(product?.purchase_price), wholesale_price: s(product?.wholesale_price), min_price: s(product?.min_price),
-    max_discount_percent: s(product?.max_discount_percent), reorder_level: s(product?.reorder_level), max_stock: s(product?.max_stock), warranty_months: s(product?.warranty_months || ''), plu: product?.plu ?? '', tax_category: product?.tax_category ?? '', restricted: product?.restricted ?? '',
+    max_discount_percent: s(product?.max_discount_percent), reorder_level: product ? s(product.reorder_level) : start.reorder_level == null ? '' : String(Number(start.reorder_level)), max_stock: s(product?.max_stock), warranty_months: s(product?.warranty_months || ''), plu: product?.plu ?? '', tax_category: product?.tax_category ?? '', restricted: product?.restricted ?? '',
     description_ar: product?.description_ar ?? '', open_price: product?.open_price ?? false, is_favorite: product?.is_favorite ?? false, is_active: product?.is_active ?? true,
     track_serial: product?.track_serial ?? false, track_batch: product?.track_batch ?? false, track_expiry: product?.track_expiry ?? false,
   }))
@@ -173,7 +177,7 @@ function ProductDialog({ product, edit, onClose }: { product: Full | null; edit:
   const refresh = () => { qc.invalidateQueries({ queryKey: ['r-products'] }); qc.invalidateQueries({ queryKey: ['products'] }) }
   const { save, busy, error } = useSave<Full>([], () => { refresh(); toast(t('common.saved')); onClose() })
   const std = useSave<unknown>([['r-units']])
-  const base = f.base_unit || String(units.data?.find((u) => u.code === 'pc')?.id ?? '')
+  const base = f.base_unit || s(!product && units.data?.find((u) => u.id === start.base_unit && u.is_active)?.id || '') || String(units.data?.find((u) => u.code === 'pc')?.id ?? '')
   const unitName = (id: string) => { const u = units.data?.find((x) => String(x.id) === id); return u ? nameOf(u, lang) : '' }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((o) => ({ ...o, [k]: v }))
   const priceEdit = edit && (!product || can('catalog.price.change'))
@@ -446,16 +450,23 @@ function PriceListDialog({ id, edit, groups, onClose }: { id: number | null; edi
 type Row = { id: number; name_ar?: string; name_en?: string; is_active: boolean; [k: string]: unknown }
 type Field = { key: string; label: string; kind?: 'text' | 'num' | 'bool' | 'parent' | 'holds' | 'opt'; req?: boolean; show?: boolean }
 
-function Lists({ edit }: { edit: boolean }) {
+/** Who gets which prices and credit: a matter of customers, so it stays beside the price lists. */
+function Groups() {
   const { t } = useTranslation()
   const { has } = useFeatures()
   const { can } = useAuth()
+  const ar: Field = { key: 'name_ar', label: t('common.nameAr'), req: true }, en: Field = { key: 'name_en', label: t('common.nameEn') }
+  return <SmallList path="customer-groups" qk="r-groups" title={t('ret.groups')} edit={can('customers.manage')} fields={[ar, en, ...(has('wholesale_pricing') ? [{ key: 'wholesale', label: t('ret.groupWholesale'), kind: 'bool', show: true } as Field] : []), ...(has('credit_limits') && can('customers.credit') ? [{ key: 'credit_limit', label: t('crm.limit'), kind: 'opt', show: true }, { key: 'payment_days', label: t('crm.days'), kind: 'opt', show: true }] as Field[] : [])]} />
+}
+
+export function Lists({ edit }: { edit: boolean }) {
+  const { t } = useTranslation()
+  const { has } = useFeatures()
   const ar: Field = { key: 'name_ar', label: t('common.nameAr'), req: true }, en: Field = { key: 'name_en', label: t('common.nameEn') }
   return <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0,1fr)' }}>
     <SmallList path="categories" qk="r-cats" title={t('ret.categories')} edit={edit} fields={[ar, en, { key: 'parent', label: t('ret.parent'), kind: 'parent' }]} />
     <SmallList path="brands" qk="r-brands" title={t('ret.brands')} edit={edit} fields={[ar, en, { key: 'manufacturer', label: t('ret.manufacturer'), show: true }]} />
     <SmallList path="units" qk="r-units" title={t('ret.units')} edit={edit} standard fields={[{ key: 'code', label: t('ret.code'), req: true, show: true }, ar, en, { key: 'size', label: t('ret.unitSize'), kind: 'opt', show: true }, { key: 'decimals', label: t('ret.decimals'), kind: 'num', show: true }]} help={t('ret.unitSizeHelp')} />
-    {has('customer_groups') && can('customers.view') && <SmallList path="customer-groups" qk="r-groups" title={t('ret.groups')} edit={can('customers.manage')} fields={[ar, en, ...(has('wholesale_pricing') ? [{ key: 'wholesale', label: t('ret.groupWholesale'), kind: 'bool', show: true } as Field] : []), ...(has('credit_limits') && can('customers.credit') ? [{ key: 'credit_limit', label: t('crm.limit'), kind: 'opt', show: true }, { key: 'payment_days', label: t('crm.days'), kind: 'opt', show: true }] as Field[] : [])]} />}
     {has('weighed_products') && <SmallList path="scale-formats" qk="r-scales" title={t('ret.scales')} help={t('ret.scalesHelp')} edit={edit} fields={[{ key: 'prefix', label: t('ret.prefix'), req: true, show: true }, { key: 'item_digits', label: t('ret.itemDigits'), kind: 'num', show: true },
       { key: 'holds', label: t('ret.holds'), kind: 'holds', show: true }, { key: 'value_digits', label: t('ret.valueDigits'), kind: 'num', show: true }, { key: 'value_decimals', label: t('ret.valueDecimals'), kind: 'num', show: true }]} />}
   </div>

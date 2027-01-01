@@ -10,6 +10,7 @@ from apps.features.models import BranchProfile, CashRule, GoodsRule
 from apps.features.services import manage
 from apps.pos.models import Invoice
 from apps.pos.services import sales
+from apps.staff.services import commissions  # noqa: F401  (loaded before the date is replaced, or it would keep the replaced one)
 from apps.tenancy.models import Membership
 from tests.conftest import draft_rules
 from tests.test_retail_products import shop  # noqa: F401

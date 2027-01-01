@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("tenancy", "0029_cash_rounding"),
+        ("tenancy", "0033_defaults_in_database"),
     ]
 
     operations = [
