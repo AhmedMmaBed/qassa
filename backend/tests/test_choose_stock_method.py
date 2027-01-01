@@ -75,6 +75,14 @@ def test_chosen_before_the_first_goods_then_everything_follows(b):
     assert StockLayer.objects.count() == 1
 
 
+def test_the_accountant_can_disagree_with_each_rule(b):
+    notes = [{"code": c, "agree": False, "note": f"ملاحظة {c}"} for c in FIFO_RULES]
+    assert code(b.approve(remarks=notes[:1])) == "policy_unknown"          # not on the sheet of a company on average cost
+    assert pick(b).status_code == 201
+    r = b.approve(remarks=notes)
+    assert r.status_code == 201 and r.json()["state"] == "remarks" and r.json()["approvals"][0]["remarks"] == notes
+
+
 def test_the_example_on_the_sheet_is_what_the_program_does(b):
     from apps.inventory.services import stock
     assert pick(b).status_code == 201

@@ -139,8 +139,6 @@ def approve(entity, *, seen: str, name: str, capacity: str, licence: str, remark
         raise DomainError(code="policy_licence_required")
     remarks = [{"code": r["code"], "agree": r["agree"], "note": r["note"].strip()} for r in remarks if not r["agree"] or r["note"].strip()]
     codes = [r["code"] for r in remarks]
-    if not {*CHOICES, *FACTS}.issuperset(codes) or len(codes) != len(set(codes)):
-        raise DomainError(code="policy_unknown")
     if any(not r["note"] for r in remarks):
         raise DomainError(code="policy_note_required")
     with transaction.atomic():
@@ -148,6 +146,8 @@ def approve(entity, *, seen: str, name: str, capacity: str, licence: str, remark
         content = sheet(entity)
         if digest(content) != seen:
             raise DomainError(code="policy_sheet_changed")
+        if not {x["code"] for x in content["choices"] + content["facts"]}.issuperset(codes) or len(codes) != len(set(codes)):
+            raise DomainError(code="policy_unknown")
         a = PolicyApproval.objects.create(legal_entity=entity, sheet=content, sha256=seen, name=name, capacity=capacity, remarks=remarks, created_by=user,
                                           licence=licence if capacity == PolicyApproval.Capacity.LICENSED else "", with_remarks=any(not r["agree"] for r in remarks))
         audit("accounting.policies_approved", tenant_id=entity.tenant_id, actor=user, obj=a,

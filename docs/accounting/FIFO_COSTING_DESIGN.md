@@ -218,3 +218,4 @@ took in one statement (`layers.Held`). Every line still checks that the layers a
 12. Pieces a customer brings back after a write-down: may their share of the loss be given back too? FIFO allows it, average cost does not.
 13. IAS 2.36(a) asks for the cost formula to be disclosed. Under the statements the program names it for FIFO companies only: should it also name the
     average for every company whose goods have moved, or are the notes to the statements enough?
+14. A count surplus of a product that was never in stock in that place comes in at zero, with no entry, on both methods. Is that right?
