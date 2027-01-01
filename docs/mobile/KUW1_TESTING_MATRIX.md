@@ -2,7 +2,7 @@
 
 | Kind | KUW1 (`pda`) | Shared look | Server | KUW1 POS | KUW1 Customer |
 |---|---|---|---|---|---|
-| Automated | 74 tests | 6 tests; scanners 1; files 4 | whole suite, PostgreSQL | 90 tests | 24 tests |
+| Automated | 74 tests | 6 tests; scanners 1; files 5 | whole suite, PostgreSQL | 91 tests | 24 tests |
 | Every screen each person is offered, by the app's own code against a local server (`pda/test/live_screens_test.dart`, 2 January 2027) | Owner 15, accountant 11, cashier 9, stock keeper 4: nothing refused, nothing left loading | — | Yes | — | — |
 | Arabic and English, light and dark, 320 and 800 wide, text at 130 % | Yes, automated | contrast, direction, less motion | — | No | Yes, automated: both languages in KUW1's look and a company's, dark, 320 wide, text at 160 %. No tablet size |
 | In a browser against a local server with made-up data | Owner, stock keeper and cashier; Arabic, light and dark; the first screens in English | — | Yes | No | A kids' salon and a shop; light and dark; both languages; KUW1's look and a company's. Placing a booking was not repeated there |

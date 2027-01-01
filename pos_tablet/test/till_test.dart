@@ -1,4 +1,5 @@
 // The shop till against a made-up server: what is sent, what happens without an answer, and that no receipt is ever lost.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:qassa_pos/api.dart';
 import 'package:qassa_pos/retail/cash_move.dart';
 import 'package:qassa_pos/retail/gift.dart';
 import 'package:qassa_pos/retail/money.dart';
+import 'package:qassa_pos/retail/snapshot.dart';
 import 'package:qassa_pos/retail/till.dart';
 import 'package:qassa_pos/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -418,6 +420,24 @@ void main() {
     sv..gate = 422..gateCode = 'drawer_not_enough';
     await expectLater(m.send(m.request(out: false, amount: '1.000', note: '')), code('drawer_not_enough'));
     expect(await m.waiting(), isNull);
+  });
+
+  test('goods and customers that arrive after the sign-out are not kept on the device', () async {
+    final asked = Completer<void>(), gate = Completer<void>();
+    final api = Api('shop.test', client: MockClient((r) async {
+      asked.complete();
+      await gate.future;
+      return http.Response.bytes(utf8.encode(jsonEncode(bundle)), 200);
+    }));
+    final s = Snapshots('shop.test'), late = s.refresh(api, 1, 1);
+    await asked.future;
+    await s.clear();
+    gate.complete();
+    await late;
+    expect(s.of(1), isNull);
+    expect(dir.listSync(recursive: true).whereType<File>(), isEmpty);
+    await s.save(1, copy(bundle)); // the next person's
+    expect((await Snapshots('shop.test').load(1))!.products.single['id'], 1);
   });
 
   test('an address nobody answers at says so, whatever the page in between looks like', () async {

@@ -7,6 +7,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Changed — the apps, ready for the stores and for large shops (KUW1 1.3.0, KUW1 POS 1.12.0)
 - KUW1 and the till search thousands of products without working the names out on every key. KUW1 keeps its goods in a file of their own, not among its settings; what an older version kept is moved once.
 - KUW1 does not show one branch's goods in another when the branch is changed while they are being read.
+- The till does not keep a shop's goods and customers that arrive, or are still being written, after the sign-out.
 - KUW1 links to the privacy policy, and the policy describes the app. Store build can make its store files.
 - The customers' app no longer takes part in Android's automatic backup.
 

@@ -11,6 +11,7 @@ class Snapshots {
   final String host;
   Shop? _shop;
   int? _branch;
+  int _cleared = 0; // an answer that arrives after the sign-out is not kept
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
 
   final _files = JsonFiles('shop');
@@ -21,9 +22,10 @@ class Snapshots {
   Future<void> refresh(Api api, int branch, int? deviceBranch, {bool force = false}) async {
     if (deviceBranch != branch) return;
     if (!force && _branch == branch && DateTime.now().difference(_at) < const Duration(minutes: 10)) return;
+    final before = _cleared;
     try {
       final b = Map<String, dynamic>.from(await api.get('/pos/offline/bundle?branch_id=$branch') as Map);
-      if (b['retail'] == null) return;
+      if (b['retail'] == null || before != _cleared) return;
       b['customers'] = [for (final c in (b['customers'] as List).cast<Map>()) {for (final k in ['id', 'full_name', 'phone', 'points', 'group']) k: c[k]}];
       for (final k in ['services', 'plans', 'staff', 'products']) { b.remove(k); }
       await save(branch, b);
@@ -42,9 +44,10 @@ class Snapshots {
 
   Future<Shop?> load(int branch) async {
     if (_branch == branch && _shop != null) return _shop;
+    final before = _cleared;
     try {
       final b = await _files.read(_name(branch));
-      if (b == null) return null;
+      if (b == null || before != _cleared) return null;
       _shop = Shop(b as J);
       _branch = branch;
       return _shop;
@@ -54,6 +57,7 @@ class Snapshots {
   }
 
   Future<void> clear() async {
+    _cleared++;
     _shop = null;
     _branch = null;
     _at = DateTime.fromMillisecondsSinceEpoch(0);

@@ -12,6 +12,14 @@ class JsonFiles {
   static Directory? root; // set by tests
   static Map<String, String>? memory; // set by tests of screens, where files cannot be waited for
 
+  /// One change at a time, in the order asked for: a copy still being written at sign-out must not land after the clearing.
+  Future<void> _last = Future.value();
+  Future<T> _next<T>(Future<T> Function() f) {
+    final r = _last.then((_) => f());
+    _last = r.then<void>((_) {}, onError: (_) {});
+    return r;
+  }
+
   Future<Directory> _dir() async => Directory('${(root ?? await getApplicationSupportDirectory()).path}/$folder');
 
   /// Null when there is no copy, or it cannot be read. Read beside the screen: some megabytes would stop it.
@@ -34,27 +42,31 @@ class JsonFiles {
       m['$folder/$name'] = jsonEncode(value);
       return true;
     }
-    try {
-      final d = await _dir();
-      await d.create(recursive: true);
-      await _save('${d.path}/$name.json', value);
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return _next(() async {
+      try {
+        final d = await _dir();
+        await d.create(recursive: true);
+        await _save('${d.path}/$name.json', value);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
   }
 
   /// Deletes the copies whose names start with [prefix]; all of the folder without one.
   Future<void> clear([String prefix = '']) async {
     memory?.removeWhere((k, _) => k.startsWith('$folder/$prefix'));
     if (memory != null) return;
-    try {
-      final d = await _dir();
-      if (!await d.exists()) return;
-      await for (final f in d.list()) {
-        if (f is File && f.uri.pathSegments.last.startsWith(prefix)) await f.delete();
-      }
-    } catch (_) {}
+    await _next(() async {
+      try {
+        final d = await _dir();
+        if (!await d.exists()) return;
+        await for (final f in d.list()) {
+          if (f is File && f.uri.pathSegments.last.startsWith(prefix)) await f.delete();
+        }
+      } catch (_) {}
+    });
   }
 }
 

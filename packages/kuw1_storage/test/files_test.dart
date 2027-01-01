@@ -39,6 +39,14 @@ void main() {
     await JsonFiles('never').clear();
   });
 
+  test('clearing waits for a copy that is being written', () async {
+    final f = JsonFiles('goods');
+    final writing = f.write('a', List.filled(200000, 'goods')), clearing = f.clear();
+    expect(await writing, isTrue);
+    await clearing;
+    expect(dir.listSync(recursive: true).whereType<File>(), isEmpty);
+  });
+
   test('no place for files: says so and does not throw', () async {
     JsonFiles.root = Directory('${dir.path}/file');
     File('${dir.path}/file').writeAsStringSync('');
