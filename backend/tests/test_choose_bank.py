@@ -217,3 +217,13 @@ def test_commission_money_returns_to_the_bank_it_left(earned):  # noqa: F811
     assert cancel_recovery(s, st, "c2").status_code == 201
     assert bank() == [main, f"-{paid}"]
     assert books(s) == []
+
+
+def test_a_version_without_the_column_can_still_add_accounts(company_a):
+    """Going back to the version before 0014 leaves the column in place, and that version does not fill it."""
+    t, entity, _ = company_a
+    with tenant_context(t.id), connection.cursor() as c:
+        old = Account.objects.filter(legal_entity=entity, is_postable=True).first()
+        names = ", ".join(f'"{f.column}"' for f in Account._meta.concrete_fields if f.column not in ("id", "code", "takes_transfers"))
+        c.execute(f"INSERT INTO accounting_account (code, {names}) SELECT '99001', {names} FROM accounting_account WHERE id = %s RETURNING takes_transfers", [old.id])
+        assert c.fetchone() == (False,)

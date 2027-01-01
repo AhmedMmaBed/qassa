@@ -26,7 +26,7 @@ class Account(TenantScopedModel):
     is_postable = models.BooleanField(default=True)   # header accounts are not postable
     is_control = models.BooleanField(default=False)   # AR/AP/inventory: only subledger events may post
     is_active = models.BooleanField(default=True)
-    takes_transfers = models.BooleanField(default=False)   # the bank customers' transfers arrive in (services/banks.py)
+    takes_transfers = models.BooleanField(default=False, db_default=False)   # the bank customers' transfers arrive in (services/banks.py)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
