@@ -39,6 +39,13 @@ So none of its filters are used. Ours count what they are about to build before 
 | clean-up only | no | 1 (a picture inside a `style` attribute) |
 | both, as designed | no | none |
 
+## What a theme is given
+- `site` on every page: `name`, `about`, `logo`, `whatsapp`, `phone`, `address`, `categories`, `options` and the addresses `home_url`, `products_url`, `search_url`, `cart_url` (empty when the shop takes no orders), `other_language_url`. Also `t` (the words), `lang` and `title`.
+- `home`: `sections`. Each has `id` and `type`, and what `fill()` in `apps/storefront/services/sections.py` puts in it. Keep `id="s-<id>"` on its element: the editor goes to it.
+- `list`: `products`, `previous_url`, `next_url`, `query`. `product`: `product`, `products` (similar ones). `message`: `message`.
+- `theme.json` may name a `base`: its templates and style come first, and the theme holds only what differs. `options` are choices for the company, written on `<body>` as `data-<key>="<value>"` for the style to read.
+- The company's colour, font and corners arrive as `--accent`, `--accent-ink`, `--body`, `--head`, `--r` and `--r-big`. Use them and not fixed ones.
+
 ## Rules for whoever builds on it
 - The shops' service keeps gunicorn's **sync** workers. The clock needs the main thread, and rendering refuses to run anywhere else.
 - Always send `csp()` with a themed page. The clean-up alone leaves one way out.

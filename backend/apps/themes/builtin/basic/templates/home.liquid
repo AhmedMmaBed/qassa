@@ -1,4 +1,12 @@
-{% render 'top', shop: shop, cart_url: cart_url, t: t, categories: categories, home_url: home_url, products_url: products_url, search_url: search_url, other_language_url: other_language_url %}
-<main class="wrap"><section class="hello"><h1>{{ shop.name }}</h1>{% if shop.about != "" %}<p>{{ shop.about | newline_to_br }}</p>{% endif %}
-<p class="acts"><a class="go" href="{{ products_url }}">{{ t.all }}</a>{% if shop.whatsapp != "" %}<a class="go plain" href="{{ shop.whatsapp }}">{{ t.contact }}</a>{% endif %}</p></section>
-<h2>{{ t.new }}</h2>{% render 'grid', products: products, t: t %}</main>
+{% render 'top', site: site, t: t %}
+<main class="home">{% for s in sections %}<section class="part is-{{ s.type }}" id="s-{{ s.id }}">{% case s.type %}
+{% when "hero" %}{% render 'sections/hero', s: s, t: t, site: site %}
+{% when "products" %}{% render 'sections/products', s: s, t: t, site: site %}
+{% when "categories" %}{% render 'sections/categories', s: s, t: t, site: site %}
+{% when "banner" %}{% render 'sections/banner', s: s, t: t, site: site %}
+{% when "perks" %}{% render 'sections/perks', s: s, t: t, site: site %}
+{% when "gallery" %}{% render 'sections/gallery', s: s, t: t, site: site %}
+{% when "brands" %}{% render 'sections/brands', s: s, t: t, site: site %}
+{% when "text" %}{% render 'sections/text', s: s, t: t, site: site %}
+{% when "contact" %}{% render 'sections/contact', s: s, t: t, site: site %}
+{% endcase %}</section>{% endfor %}</main>

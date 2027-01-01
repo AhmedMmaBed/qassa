@@ -1,0 +1,6 @@
+{"name": "bloom", "base": "basic", "name_ar": "زهرة", "name_en": "Bloom", "version": "1.0.0",
+ "for_ar": "العطور والتجميل والهدايا والزهور والمجوهرات", "for_en": "Perfumes, beauty, gifts, flowers and jewellery",
+ "activities": ["perfumes", "cosmetics", "beauty_products", "jewelry", "gifts", "flowers", "wellness"],
+ "look": {"colour": "#7c2f4b", "font": "classic", "corners": "round"}, "start": ["hero", "categories", "products", "contact"],
+ "options": [{"key": "arch", "label_ar": "إطار الصور", "label_en": "Picture frame", "values": ["arch", "plain"], "names_ar": ["قوس", "عادي"], "names_en": ["Arch", "Plain"]}],
+ "pages": ["home", "list", "product", "message"]}

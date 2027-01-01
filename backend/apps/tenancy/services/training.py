@@ -44,7 +44,7 @@ KEPT = [
     "loyalty_promotion", "loyalty_promotionitem", "loyalty_earnrule", "loyalty_coupon", "loyalty_loyaltyprogram", "loyalty_loyaltyprogramversion", "loyalty_loyaltysettings", "loyalty_packageplan",
     "accounting_account", "accounting_accountrolemapping", "accounting_fiscalperiod", "accounting_fiscalyear", "accounting_xbrlmapping", "finance_taxsetup", "finance_taxrate",
     "finance_accountingpolicy", "finance_policyapproval",
-    "notifications_messagingsettings", "notifications_alertpreference", "notifications_whatsappchannel", "social_socialaccount", "storefront_shop", "storefront_listing", "storefront_photo", "orders_deliveryzone",
+    "notifications_messagingsettings", "notifications_alertpreference", "notifications_whatsappchannel", "social_socialaccount", "storefront_shop", "storefront_listing", "storefront_photo", "storefront_design", "storefront_picture", "storefront_preview", "orders_deliveryzone",
     "payments_gatewayaccount", "payments_kycaccesslink", "payments_kycdocument",
     "platform_platforminvoice", "platform_signup", "platform_lead", "platform_subscription", "platform_supportaccess", "platform_supportticket", "platform_tenantdomain",
     "features_tenantprofile", "features_tenantfeature", "features_featuregrant", "features_tenantlimit",

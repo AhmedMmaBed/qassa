@@ -37,6 +37,8 @@ class Backend(http.server.BaseHTTPRequestHandler):
                 body, status = "Traceback: secret", 500
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        if self.path.startswith("/_p/"):
+            self.send_header("Cache-Control", "no-store")      # as the shops' service answers for a draft
         self.send_header("Content-Length", str(len(body.encode())))
         self.end_headers()
         self.wfile.write(body.encode())
@@ -357,6 +359,14 @@ class NginxTest(unittest.TestCase):
         self.get("/search?q=b", noor)
         self.assertEqual(len(Backend.seen), 5)
         self.assertEqual(Backend.seen[1][1]["Host"], other)
+
+    def test_a_draft_is_never_kept_and_orders_nothing(self):
+        noor = f"noor.{SHOPS}"
+        Backend.seen.clear()
+        for _ in range(3):
+            self.assertEqual(self.get("/_p/0b0e/?n=1", noor)[0], 200)
+        self.assertEqual(len(Backend.seen), 3)
+        self.assertEqual(self.get("/_p/0b0e/cart", noor, method="POST")[0], 403)
 
     def test_the_cart_and_the_checkout_are_a_service_of_their_own(self):
         noor = f"noor.{SHOPS}"

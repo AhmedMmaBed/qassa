@@ -7,13 +7,14 @@ from urllib.parse import quote
 
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import render
-from django.urls import path
+from django.urls import include, path
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.views.decorators.http import require_safe
 
 from apps.inventory.models import ProductCategory
 from apps.platform.middleware import host_of
-from apps.storefront.services import visit
+from apps.storefront.services import design, sections, visit
 from apps.storefront.services.texts import TEXTS
 from apps.tenancy.context import tenant_context
 from apps.themes.services import builtin
@@ -32,42 +33,51 @@ def _plain(text, status=404):
 class Page:
     """One request to one shop: the shop, the language and what every page of it carries."""
 
-    def __init__(self, request, shop, lang):
+    def __init__(self, request, shop, lang, preview=None):
         self.request, self.shop, self.lang, self.t = request, shop, lang, TEXTS[lang]
         self.origin = f"{request.scheme}://{request.get_host()}"
-        self.base = "/en" if lang == "en" else ""       # links inside the shop carry no host: a theme may only name https addresses
-        self.goods = visit.Goods(shop, lang, self.base, self.origin)
+        self.preview = preview
+        self.root = f"/_p/{preview.key}" if preview else ""        # a preview is a shop inside the shop: its links stay in it, and nginx keeps it apart
+        self.base = self.root + ("/en" if lang == "en" else "")    # links inside the shop carry no host: a theme may only name https addresses
+        self.goods = visit.Goods(shop, lang, self.base, self.origin, self.root)
+        self.design = design.editing(shop) if preview else design.live()
         self.name = (lang == "en" and shop.name_en) or shop.name_ar
 
     def text(self, field):
         return (self.lang == "en" and getattr(self.shop, f"{field}_en")) or getattr(self.shop, f"{field}_ar")
 
+    @cached_property
+    def site(self) -> dict:
+        """What every page of a theme is given."""
+        shop = self.shop
+        return {"name": self.name, "about": self.text("about"), "logo": self.goods.picture(shop.logo_key), "whatsapp": visit.whatsapp(shop), "phone": shop.phone, "address": shop.address,
+                "categories": visit.categories(self.goods), "home_url": self.base + "/", "products_url": f"{self.base}/products", "search_url": f"{self.base}/search",
+                "cart_url": f"{self.base}/cart" if visit.selling(shop) else ""}
+
     def show(self, template, data, *, title="", about="", where="/", image="", index=True, facts=None, status=200):
         """where: this page's address inside the shop, the same in both languages."""
-        ready, shop = builtin.load(self.shop.theme), self.shop
-        other = "" if self.lang == "en" else "/en"
-        logo = f"/m/{shop.logo_key}.jpg" if shop.logo_key else ""
-        values = {**data, "t": self.t, "lang": self.lang, "title": title, "home_url": self.base + "/", "products_url": f"{self.base}/products", "search_url": f"{self.base}/search",
-                  "other_language_url": f"{other}{where}", "categories": visit.categories(self.goods), "cart_url": f"{self.base}/cart" if visit.selling(shop) else "",
-                  "shop": {"name": self.name, "about": self.text("about"), "logo": logo, "whatsapp": visit.whatsapp(shop)}}
+        ready, options = design.theme(self.design)
+        values = {**data, "t": self.t, "lang": self.lang, "title": title, "site": {**self.site, "other_language_url": self.root + ("" if self.lang == "en" else "/en") + where, "options": options}}
         try:
             body = ready.theme.render(template, values)
         except ThemeError as exc:
-            log.error("shop %s: theme %s, %s: %s", shop.tenant_id, shop.theme, template, exc)
+            log.error("shop %s: theme %s, %s: %s", self.shop.tenant_id, self.design.theme, template, exc)
             return _plain("—", 500)
-        return self.frame(body, title=title, about=about, where=where, image=image, index=index, facts=facts, status=status, css=[ready.css_path])
+        return self.frame(body, title=title, about=about, where=where, image=image, index=index, facts=facts, status=status, css=[ready.css_path], options=options)
 
-    def frame(self, body, *, title="", about="", where="/", image="", index=True, facts=None, status=200, css=()):
+    def frame(self, body, *, title="", about="", where="/", image="", index=True, facts=None, status=200, css=(), options=None):
         """The document around a body: the head, the seller's legal details and the rules for the browser."""
-        shop = self.shop
-        logo = f"/m/{shop.logo_key}.jpg" if shop.logo_key else ""
-        dark = sum(int(shop.colour[i:i + 2], 16) * w for i, w in ((1, 299), (3, 587), (5, 114))) < 150_000
+        shop, look = self.shop, design.look(self.design)
+        colour, logo = look["colour"], self.goods.picture(shop.logo_key)
+        dark = sum(int(colour[i:i + 2], 16) * w for i, w in ((1, 299), (3, 587), (5, 114))) < 150_000
         r = render(self.request, "storefront/page.html", {
             "lang": self.lang, "dir": "ltr" if self.lang == "en" else "rtl", "title": f"{title} | {self.name}" if title else self.name, "about": " ".join((about or self.text("about") or self.name).split())[:170],
-            "url": self.origin + self.base + where, "ar_url": self.origin + where, "en_url": f"{self.origin}/en{where}", "image": self.origin + (image or logo) if image or logo else "", "index": index and not shop.tenant.training,
-            "css": css, "colour": shop.colour, "ink": "#ffffff" if dark else "#111111", "body": body, "shop": shop, "name": self.name, "t": self.t, "returns_url": f"{self.base}/returns",
+            "url": self.origin + self.base + where, "ar_url": self.origin + where, "en_url": f"{self.origin}/en{where}", "image": self.origin + (image or logo) if image or logo else "", "index": index and not shop.tenant.training and not self.preview,
+            "css": css, "colour": colour, "font": look["font"], "corners": look["corners"], "options": options or {}, "preview": self.preview, "ink": "#ffffff" if dark else "#111111", "body": body, "shop": shop, "name": self.name, "t": self.t, "returns_url": f"{self.base}/returns",
             "facts": json.dumps(facts, ensure_ascii=False).replace("<", "\\u003c") if facts else ""}, status=status)
-        r["Content-Security-Policy"] = csp(self.origin)
+        r["Content-Security-Policy"] = csp(self.origin, **({"framed_by": self.preview.origin, "forms": [f"{self.root}{x}/search" for x in ("", "/en")]} if self.preview else {}))
+        if self.preview:
+            r["Cache-Control"] = "no-store"
         r["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return r
 
@@ -88,21 +98,20 @@ class Page:
 def shop_page(view, allowed=require_safe, kind=Page):
     """Finds the shop by the address. An address with no open shop says so and no more: not whether the company exists."""
     @allowed
-    def run(request, lang="ar", **kwargs):
-        shop = visit.shop_at(host_of(request))
+    def run(request, lang="ar", preview=None, **kwargs):
+        shop, pass_ = visit.previewed(host_of(request), preview) if preview else (visit.shop_at(host_of(request)), None)
         if shop is None:
             return _plain("لا يوجد متجر على هذا العنوان\nNo shop at this address")
         with tenant_context(shop.tenant_id):
-            return view(kind(request, shop, lang), **kwargs)
+            return view(kind(request, shop, lang, pass_), **kwargs)
     return run
 
 
 # ---------- pages ----------
 @shop_page
 def home(page):
-    rows = visit.shown().order_by("-listing__featured", "-listing__id")[:12]
     facts = {"@context": "https://schema.org", "@type": "Store", "name": page.name, "url": page.origin + page.base + "/", "telephone": page.shop.phone, "address": page.shop.address}
-    return page.show("home", {"products": page.goods.cards(rows)}, facts=facts)
+    return page.show("home", {"sections": sections.fill(page.design.sections, page.goods, page.site, page.t)}, facts=facts)
 
 
 @shop_page
@@ -148,6 +157,12 @@ def returns(page):
     return page.show("message", {"message": page.text("returns")}, title=page.t["returns"], where="/returns")
 
 
+@shop_page
+def no_cart(page):
+    """In a preview the cart is only shown to be there: nothing can be ordered from a draft."""
+    return page.show("message", {"message": page.t["preview_cart"]}, title=page.t["cart"], where="/cart", index=False)
+
+
 # ---------- files ----------
 @shop_page
 def image(page, key):
@@ -168,6 +183,15 @@ def style(request, name, **_):
         return _plain("—")
     r = HttpResponse(ready.css, content_type="text/css; charset=utf-8")
     r["Cache-Control"] = "public, max-age=31536000, immutable" if request.path == ready.css_path else "no-cache"
+    return r
+
+
+@require_safe
+def font(_request, name):
+    if name not in builtin.FONTS:
+        return _plain("—")
+    r = FileResponse(builtin.FONTS[name].open("rb"), content_type="font/woff2")
+    r["Cache-Control"] = "public, max-age=31536000, immutable"
     return r
 
 
@@ -195,8 +219,11 @@ def not_found(request, exception=None):
 
 
 PAGES = [("", home), ("products", products), ("c/<int:pk>", category), ("p/<int:pk>", product), ("search", search), ("returns", returns)]
+PICTURE = path("m/<uuid:key>.jpg", image)
+BOTH = [*(path(where, view) for where, view in PAGES), *(path(f"en/{where}", view, {"lang": "en"}) for where, view in PAGES)]
+PREVIEW = [PICTURE, *BOTH, path("cart", no_cart), path("en/cart", no_cart, {"lang": "en"})]
 urlpatterns = [
-    path("healthz", healthz), path("robots.txt", robots), path("sitemap.xml", sitemap), path("m/<uuid:key>.jpg", image), path("_t/<slug:name>/<slug:version>.css", style),
-    *(path(where, view) for where, view in PAGES), *(path(f"en/{where}", view, {"lang": "en"}) for where, view in PAGES),
+    path("healthz", healthz), path("robots.txt", robots), path("sitemap.xml", sitemap), PICTURE, path("_t/<slug:name>/<slug:version>.css", style),
+    path("_t/fonts/<slug:name>.woff2", font), *BOTH, path("_p/<uuid:preview>/", include(PREVIEW)),
 ]
 handler404 = "apps.storefront.pages.not_found"

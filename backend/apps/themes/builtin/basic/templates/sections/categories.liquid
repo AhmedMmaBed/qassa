@@ -1,0 +1,1 @@
+<div class="wrap"><div class="cap"><h2>{{ s.title }}</h2></div><div class="kinds">{% for c in s.categories %}<a href="{{ c.url }}">{% if c.image != "" %}<img src="{{ c.image }}" alt="" loading="lazy" width="300" height="225">{% else %}<span class="blank" aria-hidden="true">{{ c.name | slice: 0 }}</span>{% endif %}<span class="n">{{ c.name }}</span></a>{% endfor %}</div></div>

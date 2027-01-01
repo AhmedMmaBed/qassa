@@ -503,6 +503,13 @@ urlpatterns = [
     path(api + "shop/products", shop.ShopProductsView.as_view()),
     path(api + "shop/products/<int:pk>/photos", shop.ProductPhotosView.as_view()),
     path(api + "shop/photos/<int:pk>", shop.PhotoView.as_view()),
+    path(api + "shop/design", shop.DesignView.as_view()),
+    path(api + "shop/design/choices", shop.DesignChoicesView.as_view()),
+    path(api + "shop/design/publish", shop.DesignPublishView.as_view()),
+    path(api + "shop/design/versions/<int:pk>/restore", shop.DesignGoBackView.as_view()),
+    path(api + "shop/design/preview", shop.DesignPreviewView.as_view()),
+    path(api + "shop/design/pictures", shop.DesignPicturesView.as_view()),
+    path(api + "shop/design/pictures/<int:pk>", shop.DesignPictureView.as_view()),
     path(api + "public/shop-pictures/<uuid:key>", shop.PublicPictureView.as_view()),
     # customer app
     path(api + "app/otp/request", capp.OtpRequestView.as_view()),

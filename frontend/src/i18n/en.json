@@ -815,7 +815,12 @@
     "order_shut": "The shop takes no orders right now.",
     "order_too_many": "Earlier orders still wait for the shop. Try later, or contact the shop.",
     "order_way": "Choose how to get the order.",
-    "order_zone": "Choose the delivery zone."
+    "order_zone": "Choose the delivery zone.",
+    "design_invalid": "Something in the design is not accepted.",
+    "design_sections": "A page can have up to {{max}} sections.",
+    "design_changed": "Someone else changed the design after you opened it. Load the latest, then make your change again.",
+    "design_pictures": "Up to {{max}} pictures. Delete one you do not use.",
+    "design_picture_used": "This picture is used in the published design or in the draft."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -5131,8 +5136,7 @@
       "address": "Address",
       "returns_ar": "Returns policy in Arabic",
       "returns_en": "Returns policy in English",
-      "keep_back": "Pieces kept back",
-      "colour": "Shop colour"
+      "keep_back": "Pieces kept back"
     },
     "h": {
       "branch": "Its prices and shelf quantities are the ones shown",
@@ -5228,5 +5232,115 @@
     },
     "pieces": "Choose the pieces",
     "block": "Block"
+  },
+  "design": {
+    "title": "Shop design",
+    "sub": "Change how it looks, and see it before visitors do",
+    "toShop": "Shop settings",
+    "ar": "Arabic",
+    "en": "English",
+    "phone": "Phone",
+    "wide": "Computer",
+    "preview": "Shop preview",
+    "tab": {
+      "theme": "Theme",
+      "look": "Colours and font",
+      "sections": "Home page",
+      "versions": "Earlier versions"
+    },
+    "themeHelp": "Changing the theme touches neither the products nor what is on the page.",
+    "suited": "Made for your trade",
+    "colour": "Shop colour",
+    "font": "Font",
+    "corners": "Corners",
+    "fonts": {
+      "plain": "Plain and fast",
+      "modern": "Modern",
+      "clear": "Clear",
+      "classic": "Classic"
+    },
+    "cornerss": {
+      "soft": "Soft",
+      "round": "Round",
+      "square": "Square"
+    },
+    "logoHelp": "The logo is uploaded in the shop settings, and shows at once.",
+    "sectionsHelp": "Drag the sections to order them, and press one to edit it. A section with nothing in it is not shown to visitors.",
+    "up": "Move up",
+    "down": "Move down",
+    "shown": "Shown on the page",
+    "remove": "Remove this section",
+    "add": "Add a section",
+    "addWhich": "Choose a kind",
+    "pictures": "Pictures",
+    "noPictures": "No pictures uploaded yet",
+    "choose": "Choose a picture",
+    "toProducts": "All products",
+    "toWhatsapp": "The shop's WhatsApp",
+    "toCategory": "Category: {{name}}",
+    "k": {
+      "hero": "Opening",
+      "products": "Products",
+      "categories": "Categories",
+      "banner": "Picture and words",
+      "perks": "Good to know",
+      "gallery": "Gallery",
+      "brands": "Brands",
+      "text": "Text",
+      "contact": "Contact us"
+    },
+    "kh": {
+      "hero": "Leave the title empty to show the shop's name and description.",
+      "perks": "Short lines, such as: delivery within a day.",
+      "contact": "Phone, address and WhatsApp come from the shop settings."
+    },
+    "f": {
+      "title": "Title",
+      "text": "Text",
+      "picture": "Picture",
+      "pictures": "Pictures",
+      "button": "Button",
+      "goto": "The button opens",
+      "source": "Which products",
+      "category": "Category",
+      "count": "How many",
+      "side": "Picture side",
+      "one": "First",
+      "two": "Second",
+      "three": "Third"
+    },
+    "c": {
+      "source": {
+        "new": "Newest",
+        "featured": "Featured",
+        "category": "A category"
+      },
+      "count": {
+        "4": "4",
+        "8": "8",
+        "12": "12"
+      },
+      "side": {
+        "start": "Before the words",
+        "end": "After the words"
+      }
+    },
+    "saving": "Saving the draft…",
+    "notSaved": "The last changes are not saved",
+    "waiting": "Draft saved, not published",
+    "same": "What you see is published",
+    "reload": "Load the latest",
+    "publish": "Publish",
+    "discard": "Discard changes",
+    "back": "Bring back",
+    "published": "Published. Visitors see it within a minute or two.",
+    "sure": {
+      "publish": "Visitors will see this design instead of the current one.",
+      "discard": "The draft is deleted and the published design comes back.",
+      "back": "This version becomes the draft in place of the current one. Visitors see it only once published."
+    },
+    "versionsHelp": "The last 20 published versions.",
+    "noVersions": "Nothing published yet",
+    "live": "Visitors see this"
   }
 }

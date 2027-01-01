@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the design of online shops (docs/ecommerce/SHOPS.md; off until the platform grants the feature)
+- Six themes, one for each kind of shop: home, fashion, grocery, electronics, beauty and gifts, wholesale. A shop opens with the one for its activity and may change it; nothing on the page is lost.
+- An editor beside a live preview on a phone or a computer: theme, colour, font, corners, and the sections of the home page, which are dragged into order.
+- Changes are saved as a draft that visitors do not see until it is published. The last 20 published designs can be brought back.
 ### Added — orders in online shops, paid on receipt (docs/ecommerce/SHOPS.md; off until the company turns it on)
 - Visitors fill a cart and order for delivery or pickup, without an account. They see the whole price before confirming, follow the order on a page of its own, and may cancel until the shop accepts.
 - Goods are held as soon as an order arrives, and let go if nobody accepts or collects it in time.

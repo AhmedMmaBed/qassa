@@ -1,0 +1,1 @@
+<p class="state {{ product.state }}">{% case product.state %}{% when "out" %}{{ t.out }}{% when "few" %}{{ t.few }}{% else %}{{ t.available }}{% endcase %}</p>

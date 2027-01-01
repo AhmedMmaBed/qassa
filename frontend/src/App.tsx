@@ -54,6 +54,7 @@ import LoyaltyPrograms from './pages/LoyaltyPrograms'
 import { LoyaltyCard, LoyaltyJoin } from './pages/LoyaltyPublic'
 import Marketing from './pages/Marketing'
 import OnlineShop from './pages/OnlineShop'
+import ShopDesign from './pages/ShopDesign'
 import Orders, { fetchOrders } from './pages/Orders'
 import Social from './pages/Social'
 import Commissions from './pages/Commissions'
@@ -440,6 +441,7 @@ function TenantApp() {
     <Route path="/marketing" element={<Marketing />} />
     {has('ecommerce') && <Route path="/orders" element={<Orders />} />}
     {has('ecommerce') && <Route path="/shop" element={<OnlineShop />} />}
+    {has('ecommerce') && <Route path="/shop/design" element={<ShopDesign />} />}
     {has('social_marketing') && <Route path="/social" element={<Social />} />}
     <Route path="/promotions" element={<Promotions />} />
     <Route path="/gift-cards" element={<GiftCards />} />

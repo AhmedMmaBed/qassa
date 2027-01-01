@@ -1,6 +1,6 @@
 # Online shops: how they run
 
-Phases 1 and 2 of [PLAN.md](PLAN.md). Visitors see products, prices and whether they are available. Where the company turned orders on, they also order for delivery or pickup and pay on receipt. There is no online payment yet: it waits for KlickPay's production address.
+Phases 1 to 3 of [PLAN.md](PLAN.md). Visitors see products, prices and whether they are available. Where the company turned orders on, they also order for delivery or pickup and pay on receipt. There is no online payment yet: it waits for KlickPay's production address.
 
 | Part | Where |
 |---|---|
@@ -9,7 +9,8 @@ Phases 1 and 2 of [PLAN.md](PLAN.md). Visitors see products, prices and whether 
 | Visitors' pages | `apps/storefront/pages.py`, run by the `storefront` service with `qassa.shop_settings` |
 | Cart, checkout and the customer's order page | `backend/apps/orders/pages.py`, run by the `checkout` service with `qassa.checkout_settings` |
 | Orders in the back-office | `/orders`: `frontend/src/pages/Orders.tsx`, `apps/orders/api/views.py`, `apps/orders/services/` |
-| The first theme | `backend/apps/themes/builtin/basic/`: `theme.json`, `style.css`, `templates/*.liquid`, the files a designer's theme will have |
+| The editor | `/shop/design`: `frontend/src/pages/ShopDesign.tsx`, `apps/storefront/services/design.py` and `sections.py` |
+| The six themes | `backend/apps/themes/builtin/`: `theme.json`, `style.css`, `templates/*.liquid`, the files a designer's theme will have. Five of them start from `basic` and hold only what differs |
 
 ## Rules
 - **The shop's pages are a service of their own.** No sign-in, cookies, admin or API. Its database connection cannot write, and it gets none of the outside services' keys.
@@ -19,6 +20,25 @@ Phases 1 and 2 of [PLAN.md](PLAN.md). Visitors see products, prices and whether 
 - **Never shown:** tobacco, energy drinks, a bundle that holds one, supplies, stopped products, and products of a stopped category.
 - **A pharmacy cannot open a shop yet:** nothing in the system marks a medicine, so medicines could not be left out.
 - **Before opening:** name, licence number, phone, address, returns policy and branch. The seller's details are at the foot of every page, written by the platform and not by the theme.
+
+## Design
+| Theme | Made for | What sets it apart |
+|---|---|---|
+| `basic` | Home, toys, stationery, any shop | Tiles of categories, then products |
+| `atelier` | Clothes, shoes, sports | One tall picture, tall photos, sizes on the card |
+| `fresh` | Groceries, bakeries, pets | Search first, small cards with an add button |
+| `circuit` | Electronics, phones, watches, spare parts | Brands, wide cards, a table of details |
+| `bloom` | Perfumes, beauty, flowers, jewellery | Arched pictures, a classic typeface |
+| `depot` | Wholesale, building materials | Rows with code, state, price and quantity |
+
+- **A shop opens with the theme of its activity,** already published. The company may choose any other.
+- **The sections of the home page belong to the shop, not to the theme** (`sections.py`). Every theme draws every kind, so changing the theme loses nothing. A theme's own options are kept for the day it is chosen again.
+- **One draft, and the last 20 published designs.** Visitors see only what is published. Going back makes an older design the draft; it is published like any other. Pictures and categories deleted since are left out.
+- **Two people at once:** each save names the version it started from, and the later one is told to load the latest.
+- **A preview is an address, `https://<shop>/_p/<key>/`,** that works for 4 hours, before the shop is open too. Only the back-office it was asked from may show it in a frame, nginx never keeps it, and nothing can be ordered from it. Whoever has the address sees the draft until it ends.
+- **In `circuit`, a line of the product's description written "name: value" becomes a row** of the details table.
+- **Up to** 15 sections and 40 pictures. A picture in the published design or in the draft cannot be deleted.
+- **Not built:** pages of the company's own, and choosing what the menu holds. The menu is the categories that have products.
 
 ## Orders
 - **The checkout is a third service (D-027).** It may write, so it renders no theme and loads no theme's style: a designer's file can neither hide a price nor read an address. No sign-in, admin or API there either.

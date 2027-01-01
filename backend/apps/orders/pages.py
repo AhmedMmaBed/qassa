@@ -32,7 +32,7 @@ ADDRESS = ("area", "block", "street", "building")
 
 
 class Checkout(Page):
-    def __init__(self, request, shop, lang):
+    def __init__(self, request, shop, lang, preview=None):
         super().__init__(request, shop, lang)
         self.w = TEXTS[lang]
         self.wanted = cart.read(request.COOKIES.get(cart.COOKIE, ""))

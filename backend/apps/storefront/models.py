@@ -1,5 +1,5 @@
 """A company's online shop. Products, prices and stock stay where they are (inventory): only what the shop adds to them is kept here."""
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from apps.tenancy.scoping import TenantScopedModel
@@ -23,8 +23,6 @@ class Shop(TenantScopedModel):
     returns_ar = models.TextField(max_length=3000, blank=True)
     returns_en = models.TextField(max_length=3000, blank=True)
     keep_back = models.PositiveSmallIntegerField(default=0)     # so many of each product are not shown as available: the till may be selling them now
-    colour = models.CharField(max_length=7, default="#0b6e4f", validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$")])
-    theme = models.CharField(max_length=40, default="basic", editable=False)
     logo = models.FileField(upload_to="shops/", max_length=200, blank=True)
     logo_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     is_open = models.BooleanField(default=False)
@@ -57,6 +55,47 @@ class Photo(TenantScopedModel):
     product = models.ForeignKey("inventory.Product", on_delete=models.CASCADE, related_name="photos")
     image = models.FileField(upload_to="shops/", max_length=200)
     key = models.UUIDField(unique=True, editable=False)
+
+    class Meta(TenantScopedModel.Meta):
+        pass
+
+
+class Design(TenantScopedModel):
+    """How the shop looks: a theme, the look and the sections of the home page (services/design.py says what may be in them). The row without
+    `published_at` is the draft, one at most. The newest published one is what visitors see; older ones are kept to go back to."""
+    KEPT = 20
+
+    theme = models.CharField(max_length=40)
+    look = models.JSONField(default=dict)            # colour, font, corners: every theme follows them
+    options = models.JSONField(default=dict)         # {theme: {option: value}}: what was chosen in one theme is there again after trying another
+    sections = models.JSONField(default=list)        # [{id, type, on, values}]: belongs to the shop, so a change of theme loses nothing
+    revision = models.PositiveIntegerField(default=1)      # goes up with every save: two people editing do not undo each other unseen
+    published_at = models.DateTimeField(null=True, blank=True)
+    made_by = models.ForeignKey("identity.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant"], condition=models.Q(published_at__isnull=True), name="one_design_draft_per_tenant")]
+
+
+class Picture(TenantScopedModel):
+    """A picture the company uploaded for its sections."""
+    MOST = 40
+
+    image = models.FileField(upload_to="shops/", max_length=200)
+    key = models.UUIDField(unique=True, editable=False)
+
+    class Meta(TenantScopedModel.Meta):
+        pass
+
+
+class Preview(TenantScopedModel):
+    """Opens the draft on the shop's address for a short while. The shops' service holds no secret and cannot write, so the key is a row and not a signature."""
+    HOURS = 4
+
+    key = models.UUIDField(unique=True, editable=False)
+    origin = models.CharField(max_length=200)        # the back-office's address, the only page that may show it in a frame
+    until = models.DateTimeField()
 
     class Meta(TenantScopedModel.Meta):
         pass

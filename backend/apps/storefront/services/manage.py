@@ -11,7 +11,7 @@ from apps.catalog.services.images import to_jpeg
 from apps.core.errors import DomainError
 from apps.inventory.models import Product
 from apps.storefront.models import Listing, Photo, Shop
-from apps.storefront.services import visit
+from apps.storefront.services import design, visit
 from apps.tenancy.services.review import InReview
 
 
@@ -39,6 +39,8 @@ def save(tenant, values: dict, actor) -> Shop:
     if shop.sells and not (shop.pickup or shop.delivers):
         raise DomainError(code="shop_no_way")
     shop.save()
+    if shop.is_open and not was:
+        design.publish_first(shop, actor)
     cache.delete(f"shop-closed:{shop.tenant_id}:{shop.branch_id}")
     if was != shop.is_open:
         audit("shop.opened" if shop.is_open else "shop.closed", tenant_id=tenant.id, actor=actor, obj=shop, data={"licence_number": shop.licence_number})

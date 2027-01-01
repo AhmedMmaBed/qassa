@@ -1,3 +1,2 @@
-<article class="card{% if p.state == 'out' %} gone{% endif %}"><a href="{{ p.url }}">
-<div class="pic">{% if p.image != "" %}<img src="{{ p.image }}" alt="" loading="lazy" width="400" height="400">{% else %}<span class="blank" aria-hidden="true">{{ p.name | slice: 0 }}</span>{% endif %}{% if p.state == "out" %}<em>{{ t.out }}</em>{% elsif p.state == "few" %}<em class="few">{{ t.few }}</em>{% endif %}</div>
+<article class="card{% if p.state == 'out' %} gone{% endif %}"><a href="{{ p.url }}">{% render 'picture', p: p, t: t %}
 <h3>{{ p.name | truncate: 70 }}</h3>{% render 'price', p: p, t: t %}</a></article>

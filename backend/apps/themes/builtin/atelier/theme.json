@@ -1,0 +1,6 @@
+{"name": "atelier", "base": "basic", "name_ar": "أتيليه", "name_en": "Atelier", "version": "1.0.0",
+ "for_ar": "الملابس والأحذية والرياضة", "for_en": "Clothes, shoes and sports",
+ "activities": ["clothing", "shoes", "sports"],
+ "look": {"colour": "#16130f", "font": "modern", "corners": "square"}, "start": ["hero", "products", "categories"],
+ "options": [{"key": "frame", "label_ar": "شكل الصور", "label_en": "Picture shape", "values": ["tall", "square"], "names_ar": ["طولية", "مربعة"], "names_en": ["Tall", "Square"]}],
+ "pages": ["home", "list", "product", "message"]}

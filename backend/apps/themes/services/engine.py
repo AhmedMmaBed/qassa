@@ -231,12 +231,16 @@ _CLEAN = nh3.Cleaner(tags=ELEMENTS, attributes=ATTRIBUTES, attribute_filter=_att
                      url_schemes={"https", "mailto", "tel"}, clean_content_tags={"script", "style"}, link_rel="noopener noreferrer")
 
 
-def csp(origin: str) -> str:
-    """For every themed page. `origin` is the shop's own address. Scripts come from the platform's folder only, never from a theme's files."""
-    if not re.fullmatch(r"https?://[a-z0-9.-]+(:\d+)?", origin):
+ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:\d+)?")
+
+
+def csp(origin: str, *, framed_by: str = "", forms=()) -> str:
+    """For every themed page. `origin` is the shop's own address. Scripts come from the platform's folder only, never from a theme's files.
+    A preview may stand in a frame of `framed_by`, the back-office, and its forms go to `forms` only."""
+    if not ORIGIN.fullmatch(origin) or framed_by and not ORIGIN.fullmatch(framed_by):
         raise ValueError("origin")
     return "; ".join(["default-src 'none'", f"script-src {origin}/_s/", "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self'", "font-src 'self'", "media-src 'self'",
-                      "connect-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'"])
+                      "connect-src 'self'", "form-action " + (" ".join(origin + f for f in forms) or "'self'"), "base-uri 'none'", f"frame-ancestors {framed_by or "'none'"}"])
 
 
 # ---------- the page ----------

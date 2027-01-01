@@ -24,7 +24,7 @@ LOCK_DAYS = {"hourly": 3, "daily": 8, "weekly": 32, "monthly": 370, "predeploy":
 LIMIT = 5 * 1000**3          # one upload; larger needs parts, and by then the files need another method
 FILE_COLUMNS = (("payments_kycdocument", "file"), ("payments_gatewayaccount", "contract_file"),
                 ("catalog_service", "image"), ("inventory_product", "image"),
-                ("storefront_shop", "logo"), ("storefront_photo", "image"))
+                ("storefront_shop", "logo"), ("storefront_photo", "image"), ("storefront_picture", "image"))
 
 
 class Failed(Exception):

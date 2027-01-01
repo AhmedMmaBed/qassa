@@ -121,7 +121,7 @@ def test_a_pharmacy_cannot_open_yet(db):
     assert code(c.patch("/api/v1/shop", {**DETAILS, "branch": b}, format="json")) == "shop_regulated"
 
 
-@pytest.mark.parametrize("bad", [{"colour": "red"}, {"colour": "#fff;}"}, {"whatsapp": "12"}, {"email": "x"}, {"keep_back": -1}, {"keep_back": 101}, {"branch": 999999}])
+@pytest.mark.parametrize("bad", [{"whatsapp": "12"}, {"email": "x"}, {"keep_back": -1}, {"keep_back": 101}, {"branch": 999999}])
 def test_wrong_details_are_refused(noor, bad):
     assert noor[1].patch("/api/v1/shop", bad, format="json").status_code in (400, 422)
 

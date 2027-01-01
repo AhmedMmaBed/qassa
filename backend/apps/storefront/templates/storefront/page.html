@@ -10,7 +10,8 @@
 {% for c in css %}<link rel="stylesheet" href="{{ c }}">{% endfor %}
 {% if facts %}<script type="application/ld+json">{{ facts|safe }}</script>{% endif %}
 </head>
-<body style="--accent:{{ colour }};--accent-ink:{{ ink }}">
+<body style="--accent:{{ colour }};--accent-ink:{{ ink }}" data-font="{{ font }}" data-corners="{{ corners }}"{% for k, v in options.items %} data-{{ k }}="{{ v }}"{% endfor %}>
+{% if preview %}<p class="kw-preview">{{ t.preview }}</p>{% endif %}
 {{ body|safe }}
 <footer class="kw-legal">
 <strong>{{ name }}</strong>

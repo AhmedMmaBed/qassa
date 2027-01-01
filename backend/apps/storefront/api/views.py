@@ -13,10 +13,11 @@ from rest_framework.views import APIView
 from apps.core.errors import DomainError
 from apps.customers.services.phone import normalize_phone
 from apps.inventory.api.retail import EDIT
-from apps.inventory.models import Product
-from apps.storefront.models import Photo, Shop
-from apps.storefront.services import manage, visit
+from apps.inventory.models import Product, ProductCategory
+from apps.storefront.models import Design, Photo, Picture, Shop
+from apps.storefront.services import design, manage, sections, visit
 from apps.tenancy.api.base import TenantAPIView, branch_for
+from apps.themes.services import builtin
 
 VIEW, OWNER = "inventory.view", "org.manage"
 PAGE = 50
@@ -32,7 +33,7 @@ class ShopSerializer(serializers.ModelSerializer):
     class Meta:
         model = Shop
         fields = ["name_ar", "name_en", "about_ar", "about_en", "branch", "licence_number", "phone", "whatsapp", "email", "address", "returns_ar", "returns_en",
-                  "keep_back", "colour", "is_open", "sells", "pickup", "delivers", "cod_max", "hold_hours"]
+                  "keep_back", "is_open", "sells", "pickup", "delivers", "cod_max", "hold_hours"]
         extra_kwargs = {"keep_back": {"max_value": 100}, "cod_max": {"min_value": 0}}
 
     def validate_branch(self, v):
@@ -160,6 +161,112 @@ class PhotoView(ShopAPIView):
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
         manage.remove_photo(get_object_or_404(Photo.objects.all(), pk=pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- the design ----------
+class RevisionIn(serializers.Serializer):
+    revision = serializers.IntegerField(min_value=0, max_value=2 ** 31 - 2)
+
+
+class DesignIn(RevisionIn):
+    theme = serializers.CharField(max_length=40, required=False)
+    look = serializers.DictField(child=serializers.CharField(max_length=20), required=False)
+    options = serializers.DictField(child=serializers.DictField(child=serializers.CharField(max_length=20)), required=False)
+    sections = serializers.ListField(child=serializers.DictField(), max_length=sections.MOST, required=False)
+
+
+class DesignAPIView(ShopAPIView):
+    def read(self, request, kind):
+        s = kind(data=request.data)
+        s.is_valid(raise_exception=True)
+        return dict(s.validated_data)
+
+    def draft(self, d: Design):
+        return Response({"revision": d.revision, "changed": d.pk is None or d.published_at is None, "theme": design.theme(d)[0].about["name"], "look": design.look(d), "options": d.options, "sections": sections.still(d.sections)})
+
+
+class DesignView(DesignAPIView):
+    """The draft. Whoever may see the shop's settings may look at it; the owner changes it."""
+    required_permissions = {"GET": VIEW, "PUT": OWNER, "DELETE": OWNER}
+
+    @extend_schema(responses=dict)
+    def get(self, request):
+        return self.draft(design.editing(self.shop()))
+
+    @extend_schema(request=DesignIn, responses=dict)
+    def put(self, request):
+        d = self.read(request, DesignIn)
+        return self.draft(design.save(request.membership.tenant, d, d.pop("revision"), request.user))
+
+    @extend_schema(responses=dict)
+    def delete(self, request):
+        design.discard(request.membership.tenant)
+        return self.draft(design.editing(self.shop()))
+
+
+class DesignChoicesView(DesignAPIView):
+    """What the editor offers: the themes, the kinds of sections, and the company's own categories and pictures."""
+    required_permissions = {"GET": VIEW}
+
+    @extend_schema(responses=dict)
+    def get(self, request):
+        suited = design.beginning(self.shop()).theme
+        old = Design.objects.filter(published_at__isnull=False).select_related("made_by").order_by("-published_at", "-id")
+        return Response({
+            "themes": [{**{k: builtin.load(n).about[k] for k in ("name", "name_ar", "name_en", "for_ar", "for_en", "look", "options")}, "suited": n == suited} for n in builtin.NAMES],
+            "look": {k: v for k, v in design.LOOK.items() if k != "colour"}, "kinds": sections.SECTIONS, "most": sections.MOST,
+            "categories": list(ProductCategory.objects.filter(is_active=True).order_by("sort", "id").values("id", "name_ar", "name_en")),
+            "pictures": [{"id": p.id, "key": p.key, "image_url": picture_url(p.key)} for p in Picture.objects.order_by("-id")],
+            "published": [{"id": d.id, "theme": d.theme, "at": d.published_at, "by": d.made_by.full_name if d.made_by else ""} for d in old]})
+
+
+class DesignPublishView(DesignAPIView):
+    required_permissions = {"POST": OWNER}
+
+    @extend_schema(request=RevisionIn, responses=dict)
+    def post(self, request):
+        return self.draft(design.publish(request.membership.tenant, self.read(request, RevisionIn)["revision"], request.user))
+
+
+class DesignGoBackView(DesignAPIView):
+    required_permissions = {"POST": OWNER}
+
+    @extend_schema(request=RevisionIn, responses=dict)
+    def post(self, request, pk):
+        get_object_or_404(Design.objects.filter(published_at__isnull=False), pk=pk)
+        return self.draft(design.go_back(request.membership.tenant, pk, self.read(request, RevisionIn)["revision"], request.user))
+
+
+class DesignPreviewView(DesignAPIView):
+    closed_in_review = ("POST",)      # anyone with the address could look at it
+    required_permissions = {"POST": VIEW}
+
+    @extend_schema(request=None, responses=dict)
+    def post(self, request):
+        origin = request.headers.get("Origin") or f"{request.scheme}://{request.get_host()}"
+        return Response({"url": design.preview(request.membership.tenant, origin)})
+
+
+class DesignPicturesView(DesignAPIView):
+    closed_in_review = ("POST",)
+    parser_classes = [MultiPartParser]
+    required_permissions = {"POST": OWNER}
+
+    @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses=dict)
+    def post(self, request):
+        if not request.FILES.get("file"):
+            raise DomainError(code="image_invalid")
+        p = design.add_picture(request.membership.tenant, request.FILES["file"])
+        return Response({"id": p.id, "key": p.key, "image_url": picture_url(p.key)}, status=status.HTTP_201_CREATED)
+
+
+class DesignPictureView(DesignAPIView):
+    required_permissions = {"DELETE": OWNER}
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        design.remove_picture(request.membership.tenant, get_object_or_404(Picture.objects.all(), pk=pk))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

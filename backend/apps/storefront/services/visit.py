@@ -4,14 +4,15 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Q
+from django.db.models import F, Q
+from django.utils import timezone
 
 from apps.features.services import resolve
 from apps.features.services.goods import kinds_of
 from apps.inventory.models import BundleItem, Product, ProductCategory, StockLevel
 from apps.inventory.services.pricing import Pricer
-from apps.storefront.models import Photo, Shop
-from apps.tenancy.models import Tenant
+from apps.storefront.models import Photo, Picture, Preview, Shop
+from apps.tenancy.models import Branch, Tenant
 
 PAGE, FEW = 24, 3
 FEATURE = "ecommerce"
@@ -30,9 +31,27 @@ def why_closed(shop: Shop) -> str:
     return "shop_regulated" if activity is not None and activity.regulated else ""      # nothing marks a medicine yet, so a pharmacy cannot leave them out
 
 
-def shop_at(host: str) -> Shop | None:
+def _label(host: str) -> str:
     label, _, base = host.partition(".")
-    if not settings.SHOP_DOMAIN or base != settings.SHOP_DOMAIN:
+    return label if settings.SHOP_DOMAIN and base == settings.SHOP_DOMAIN else ""
+
+
+def previewed(host: str, key) -> tuple[Shop | None, Preview | None]:
+    """The shop whose draft this key opens, open to visitors or not. The address has to be the same company's."""
+    # unscoped: this lookup is what decides the tenant
+    pass_ = (Preview.unscoped.filter(key=key, until__gt=timezone.now(), tenant__slug=_label(host) or None, tenant__in_review=False)
+             .exclude(tenant__status=Tenant.Status.SUSPENDED).first())
+    shop = pass_ and Shop.unscoped.select_related("tenant", "branch").filter(tenant_id=pass_.tenant_id).first()
+    if not shop:
+        return None, None
+    if shop.branch is None:       # designing may come before the shop's details
+        shop.branch = Branch.unscoped.filter(tenant_id=shop.tenant_id, is_active=True, business_type="retail").order_by("id").first()
+    return (shop, pass_) if shop.branch and not why_closed(shop) else (None, None)
+
+
+def shop_at(host: str) -> Shop | None:
+    label = _label(host)
+    if not label:
         return None
     # unscoped: this lookup is what decides the tenant
     shop = (Shop.unscoped.select_related("tenant", "branch").filter(tenant__slug=label, tenant__in_review=False, is_open=True, branch__is_active=True)
@@ -79,9 +98,13 @@ def search(qs, text: str):
 class Goods:
     """Prices and stock for a page of products, loaded together."""
 
-    def __init__(self, shop: Shop, lang: str, base: str, origin: str):
+    def __init__(self, shop: Shop, lang: str, base: str, origin: str, files: str = ""):
         self.shop, self.lang, self.base, self.origin = shop, lang, base, origin      # base: "" or "/en"; origin: https://the-shop
+        self.files = files                                                           # where pictures are: a preview has its own, since the shop may not be open yet
         self.pricer = Pricer(shop.branch)
+
+    def picture(self, key) -> str:
+        return f"{self.files}/m/{key}.jpg" if key else ""
 
     def name(self, row):
         return (self.lang == "en" and row.name_en) or row.name_ar
@@ -129,7 +152,7 @@ class Goods:
             several = len(set(prices)) > 1
         else:
             price, state, several = self._price(p), self._state(p), False
-        return {"id": p.id, "url": f"{self.base}/p/{p.id}", "name": self.name(p), "image": f"/m/{self.first[p.id]}.jpg" if p.id in self.first else "", "price": price, "from": several, "state": state,
+        return {"id": p.id, "url": f"{self.base}/p/{p.id}", "name": self.name(p), "image": self.picture(self.first.get(p.id)), "sku": p.sku, "brand": self.name(p.brand) if p.brand_id else "", "price": price, "from": several, "state": state,
                 "unit": self.name(p.base_unit) if p.base_unit_id and p.base_unit.decimals else "", "options": options, "step": "0.25" if p.base_unit_id and p.base_unit.decimals > 1 else "1"}
 
     def cards(self, rows) -> list[dict]:
@@ -141,10 +164,10 @@ class Goods:
         found = self.cards([p])
         if not found:
             return None
-        pictures = [f"/m/{p.image_key}.jpg"] if p.image_key else []
+        pictures = [self.picture(p.image_key)] if p.image_key else []
         text = f"{found[0]['name']}\n{self.origin}{found[0]['url']}"
-        return {**found[0], "text": (self.lang == "en" and p.description_en) or p.description_ar, "brand": self.name(p.brand) if p.brand_id else "", "sku": p.sku,
-                "images": pictures + [f"/m/{k}.jpg" for k in Photo.objects.filter(product=p).order_by("id").values_list("key", flat=True)],
+        return {**found[0], "text": (self.lang == "en" and p.description_en) or p.description_ar,
+                "images": pictures + [self.picture(k) for k in Photo.objects.filter(product=p).order_by("id").values_list("key", flat=True)],
                 "category": {"name": self.name(p.category), "url": f"{self.base}/c/{p.category_id}"} if p.category_id else None,
                 "whatsapp": whatsapp(self.shop, text)}
 
@@ -155,17 +178,18 @@ def whatsapp(shop, text="") -> str:
 
 # ---------- categories ----------
 def categories(goods: Goods) -> list[dict]:
-    """The top categories that lead to something."""
+    """The top categories that lead to something, each with the picture of one of its products."""
     rows = {c.id: c for c in ProductCategory.objects.filter(is_active=True).order_by("sort", "id")}
-    top = set()
-    for cid in shown().exclude(category=None).order_by().values_list("category_id", flat=True).distinct():
+    top = {}
+    for cid, key in (shown().exclude(category=None).order_by("category_id", F("image_key").asc(nulls_last=True)).distinct("category_id")
+                     .values_list("category_id", "image_key")):
         seen = set()
         while cid in rows and cid not in seen:
             seen.add(cid)
             if rows[cid].parent_id is None:
-                top.add(cid)
+                top[cid] = top.get(cid) or key
             cid = rows[cid].parent_id
-    return [{"id": i, "name": goods.name(c), "url": f"{goods.base}/c/{i}"} for i, c in rows.items() if i in top]
+    return [{"id": i, "name": goods.name(c), "url": f"{goods.base}/c/{i}", "image": goods.picture(top[i])} for i, c in rows.items() if i in top]
 
 
 def below(category_id: int) -> set[int]:
@@ -184,8 +208,8 @@ def below(category_id: int) -> set[int]:
 
 # ---------- pictures ----------
 def picture(key):
-    """(company, file) behind an unguessable key: a product's picture, one of its further photos or a shop's logo. The caller checks the company."""
-    for model, name, file in ((Product, "image_key", "image"), (Photo, "key", "image"), (Shop, "logo_key", "logo")):
+    """(company, file) behind an unguessable key: a product's picture, one of its further photos, a shop's logo or a picture of its sections. The caller checks the company."""
+    for model, name, file in ((Product, "image_key", "image"), (Photo, "key", "image"), (Shop, "logo_key", "logo"), (Picture, "key", "image")):
         row = model.unscoped.select_related("tenant").filter(**{name: key}).exclude(**{file: ""}).first()      # unscoped: asked for without a sign-in, by key alone
         if row:
             return row.tenant, getattr(row, file)

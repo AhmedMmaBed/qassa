@@ -1,3 +1,2 @@
-{% render 'top', shop: shop, cart_url: cart_url, t: t, categories: categories, home_url: home_url, products_url: products_url, search_url: search_url, other_language_url: other_language_url, query: query %}
-<main class="wrap"><h1>{{ title }}</h1>{% render 'grid', products: products, t: t %}
-{% if previous_url != "" or next_url != "" %}<nav class="pages">{% if previous_url != "" %}<a href="{{ previous_url }}">{{ t.previous }}</a>{% endif %}{% if next_url != "" %}<a href="{{ next_url }}">{{ t.next }}</a>{% endif %}</nav>{% endif %}</main>
+{% render 'top', site: site, t: t, query: query %}
+<main class="wrap"><h1>{{ title }}</h1>{% render 'grid', products: products, t: t, site: site %}{% render 'pager', previous_url: previous_url, next_url: next_url, t: t %}</main>

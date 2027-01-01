@@ -1,0 +1,6 @@
+{"name": "circuit", "base": "basic", "name_ar": "سيركت", "name_en": "Circuit", "version": "1.0.0",
+ "for_ar": "الإلكترونيات والهواتف والأجهزة والساعات وقطع الغيار", "for_en": "Electronics, phones, appliances, watches and spare parts",
+ "activities": ["electronics", "mobiles", "computers", "appliances", "watches", "auto_parts"],
+ "look": {"colour": "#1f4fd8", "font": "clear", "corners": "soft"}, "start": ["hero", "brands", "products", "categories"],
+ "options": [{"key": "head", "label_ar": "رأس الصفحة", "label_en": "Top of the page", "values": ["dark", "light"], "names_ar": ["داكن", "فاتح"], "names_en": ["Dark", "Light"]}],
+ "pages": ["home", "list", "product", "message"]}

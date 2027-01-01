@@ -1,18 +1,20 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, upload } from '../api/client'
+import { Link } from 'react-router-dom'
+import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Pager } from '../components/Pager'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
+import { PictureButton } from '../shop/PictureButton'
 
 const TEXT = ['name_ar', 'name_en', 'licence_number', 'phone', 'whatsapp', 'email', 'address'] as const
 const LONG = ['about_ar', 'about_en', 'returns_ar', 'returns_en'] as const
 const MOST: Record<string, number> = { name_ar: 80, name_en: 80, licence_number: 40, phone: 20, whatsapp: 20, email: 254, address: 300, about_ar: 1000, about_en: 1000, returns_ar: 3000, returns_en: 3000 }
-type Details = Record<(typeof TEXT)[number] | (typeof LONG)[number], string> & { branch: number | null; keep_back: number; colour: string }
+type Details = Record<(typeof TEXT)[number] | (typeof LONG)[number], string> & { branch: number | null; keep_back: number }
 type Selling = { sells: boolean; pickup: boolean; delivers: boolean; cod_max: string | null; hold_hours: number }
 type Shop = Details & Selling & { is_open: boolean; logo_url: string; address_url: string; missing: string[]; blocked: string; listed: number }
 type Row = { id: number; name_ar: string; name_en: string; category_name: string; image_url: string; sale_price: string | null; listed: boolean; featured: boolean; photos: number }
@@ -20,24 +22,12 @@ type Photo = { id: number; image_url: string }
 const GAP = { display: 'grid', gap: 14 }
 const KEY = [['shop']]
 
-/** Pick a picture and send it. */
-function PictureButton({ path, onDone }: { path: string; onDone: () => void }) {
-  const { t } = useTranslation()
-  const [s, setS] = useState<{ busy: boolean; error: unknown }>({ busy: false, error: null })
-  const send = async (f?: File) => {
-    if (!f) return
-    setS({ busy: true, error: null })
-    try { const body = new FormData(); body.append('file', f); await upload(path, body); setS({ busy: false, error: null }); onDone() } catch (error) { setS({ busy: false, error }) }
-  }
-  return <div><label className="btn sm"><Icon name="plus" />{t(s.busy ? 'common.loading' : 'shop.upload')}<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={s.busy} onChange={(e) => { send(e.target.files?.[0]); e.target.value = '' }} /></label><ErrorText error={s.error} /></div>
-}
-
 function DetailsForm({ shop, owner }: { shop: Shop; owner: boolean }) {
   const { t, i18n } = useTranslation()
   const toast = useToast()
   const qc = useQueryClient()
   const { branches: every } = useBranch()
-  const [d, setD] = useState<Details>(() => Object.fromEntries([...TEXT, ...LONG, 'branch', 'keep_back', 'colour'].map((k) => [k, shop[k as keyof Details]])) as Details)
+  const [d, setD] = useState<Details>(() => Object.fromEntries([...TEXT, ...LONG, 'branch', 'keep_back'].map((k) => [k, shop[k as keyof Details]])) as Details)
   const set = (x: Partial<Details>) => setD((o) => ({ ...o, ...x }))
   const save = useSave<Shop>(KEY, () => toast(t('common.saved')))
   const drop = useSave(KEY)
@@ -49,7 +39,6 @@ function DetailsForm({ shop, owner }: { shop: Shop; owner: boolean }) {
         {TEXT.map((k) => <label className="field" key={k}>{label(k)}<input className="input" dir="auto" type={k === 'email' ? 'email' : ['phone', 'whatsapp'].includes(k) ? 'tel' : 'text'} maxLength={MOST[k]} value={d[k]} onChange={(e) => set({ [k]: e.target.value })} />{k === 'whatsapp' && <span className="small muted">{t('shop.h.whatsapp')}</span>}</label>)}
         <label className="field">{label('branch')}<select className="input" value={d.branch ?? ''} onChange={(e) => set({ branch: Number(e.target.value) || null })}><option value="">—</option>{branches.map((b) => <option key={b.id} value={b.id}>{nameOf(b, i18n.language)}</option>)}</select><span className="small muted">{t('shop.h.branch')}</span></label>
         <label className="field">{label('keep_back')}<input className="input" type="number" min={0} max={100} value={d.keep_back} onChange={(e) => set({ keep_back: Math.max(0, Math.min(100, Math.trunc(Number(e.target.value)) || 0)) })} /><span className="small muted">{t('shop.h.keep_back')}</span></label>
-        <label className="field">{label('colour')}<input className="input" type="color" style={{ height: 44, padding: 4 }} value={d.colour} onChange={(e) => set({ colour: e.target.value })} /></label>
       </div>
       <div className="two">{LONG.map((k) => <label className="field" key={k}>{label(k)}<textarea className="input" dir="auto" rows={k.startsWith('returns') ? 6 : 3} maxLength={MOST[k]} value={d[k]} onChange={(e) => set({ [k]: e.target.value })} />{k === 'returns_ar' && <span className="small muted">{t('shop.h.returns_ar')}</span>}</label>)}</div>
     </fieldset>
@@ -147,7 +136,7 @@ function SellingForm({ shop, owner }: { shop: Shop; owner: boolean }) {
     {(['sells', 'pickup', 'delivers'] as const).map((k) => <label className="chk" key={k}><span>{t(`shop.s.${k}`)}<br /><span className="small muted">{t(`shop.sh.${k}`)}</span></span><input type="checkbox" className="sw" disabled={off} checked={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} /></label>)}
     <div className="two">
       <label className="field">{t('shop.s.cod_max')}<input className="input" dir="ltr" inputMode="decimal" disabled={off} value={d.cod_max ?? ''} onChange={(e) => setD({ ...d, cod_max: e.target.value || null })} /><span className="small muted">{t('shop.sh.cod_max')}</span></label>
-      <label className="field">{t('shop.s.hold_hours')}<input className="input" type="number" min={1} max={168} disabled={off} value={d.hold_hours} onChange={(e) => setD({ ...d, hold_hours: Math.trunc(Number(e.target.value)) || 0 })} /><span className="small muted">{t('shop.sh.hold_hours')}</span></label></div>
+      <label className="field">{t('shop.s.hold_hours')}<input className="input" type="number" min={1} max={336} disabled={off} value={d.hold_hours} onChange={(e) => setD({ ...d, hold_hours: Math.trunc(Number(e.target.value)) || 0 })} /><span className="small muted">{t('shop.sh.hold_hours')}</span></label></div>
     <p className="small muted" style={{ margin: 0 }}>{t('shop.sellNotes')}</p>
     <ErrorText error={save.error} />
     {owner && <button className="btn primary" style={{ justifySelf: 'start' }} disabled={save.busy} onClick={() => save.save({ path: '/shop', method: 'PATCH', body: d })}>{t('common.save')}</button>}
@@ -169,7 +158,7 @@ export default function OnlineShop() {
     <div className="card" style={GAP}>
       <div className="row sb" style={{ flexWrap: 'wrap', gap: 10 }}>
         <span className="row" style={{ gap: 10 }}><span className={`pill ${x.is_open ? 'good' : 'mute'}`}>{t(x.is_open ? 'shop.isOpen' : 'shop.isShut')}</span><span className="muted">{t('shop.listed_count', { n: x.listed })}</span></span>
-        <span className="row" style={{ gap: 10 }}>{x.is_open && x.address_url && <a className="btn sm" href={x.address_url} target="_blank" rel="noreferrer"><Icon name="link" />{t('shop.visit')}</a>}
+        <span className="row" style={{ gap: 10 }}><Link className="btn sm" to="/shop/design"><Icon name="edit" />{t('design.title')}</Link>{x.is_open && x.address_url && <a className="btn sm" href={x.address_url} target="_blank" rel="noreferrer"><Icon name="link" />{t('shop.visit')}</a>}
           {owner && <button className={`btn sm ${x.is_open ? 'ghost' : 'primary'}`} disabled={turn.busy || (!x.is_open && (!!x.missing.length || !x.address_url || !!x.blocked))} onClick={() => turn.save({ path: '/shop', method: 'PATCH', body: { is_open: !x.is_open } })}>{t(x.is_open ? 'shop.shut' : 'shop.open')}</button>}</span>
       </div>
       {!x.address_url && <div className="notice"><Icon name="info" />{t('shop.noAddress')}</div>}
