@@ -430,6 +430,7 @@ const serverErrors = <String, List<String>>{
   "salon_read_only": ["حساب الشركة للعرض فقط حالياً. تواصل معها مباشرة.", "This company’s account is view-only for now. Please contact it directly."],
   "scale_empty": ["الميزان فارغ", "The scale is empty"],
   "scale_not_stable": ["الوزن لم يثبت. اترك الصنف على الميزان وحاول مرة أخرى.", "The weight did not settle. Leave the item on the scale and try again."],
+  "screen_broken": ["تعذّر عرض هذه الصفحة. أعد تحميلها، وإن تكرر ذلك فأرسل المشكلة من زر المساعدة", "This page could not be shown. Reload it; if it happens again, send the problem from the help button"],
   "serial_counted": ["الرقم التسلسلي ده اتعدّ قبل كده", "This serial number was already counted"],
   "serial_exists": ["الرقم التسلسلي {{serial}} مسجّل قبل كده", "Serial number {{serial}} is already recorded"],
   "serial_invalid": ["الرقم التسلسلي غير صحيح: {{serial}}", "Invalid serial number: {{serial}}"],

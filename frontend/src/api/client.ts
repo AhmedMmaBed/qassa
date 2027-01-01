@@ -1,4 +1,6 @@
 /** API client: session cookie + CSRF, X-Tenant on tenant-scoped calls, Idempotency-Key on every POST. */
+import { forget, remember } from '../support/errorLog'
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -11,8 +13,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The error of a request that failed, also kept for the help button (its code and address only). */
+function failed(method: string, path: string, status: number, e: { code?: string; message?: string; details?: Record<string, unknown> } = {}) {
+  const code = e.code ?? 'unknown'
+  remember(method, path, status, code)
+  return new ApiError(status, code, e.message ?? '', e.details ?? {})
+}
+
 let tenantId: number | null = null
-export const setTenant = (id: number | null) => { tenantId = id }
+export const setTenant = (id: number | null) => { if (id !== tenantId) forget(); tenantId = id }
 export const getTenant = () => tenantId
 
 /** The register (drawer) this device works at, sent with every request. Set by useRegister(). */
@@ -44,17 +53,14 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     res = await fetch('/api/v1' + path, { method, headers, credentials: 'include', body: opts.body ? JSON.stringify(opts.body) : undefined })
   } catch {
     window.dispatchEvent(new CustomEvent('qassa:network', { detail: false }))   // the till switches to offline (D-013)
-    throw new ApiError(0, 'network')
+    throw failed(method, path, 0, { code: 'network' })
   }
   if (res.status === 204) { window.dispatchEvent(new CustomEvent('qassa:network', { detail: true })); return undefined as T }
   const data = await res.json().catch(() => ({}))
   // A bare 502/503/504 from the proxy means the server is unreachable (the till goes offline). The same status with
   // the app's own error body (e.g. the WhatsApp gateway is down) means the server answered: stay online.
   window.dispatchEvent(new CustomEvent('qassa:network', { detail: !([502, 503, 504].includes(res.status) && !data?.error?.code) }))
-  if (!res.ok) {
-    const e = data?.error ?? {}
-    throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {})
-  }
+  if (!res.ok) throw failed(method, path, res.status, data?.error)
   return data as T
 }
 
@@ -64,7 +70,7 @@ export async function openFile(path: string) {
   const headers: Record<string, string> = {}
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   const res = await fetch('/api/v1' + path, { credentials: 'include', headers })
-  if (!res.ok) { w?.close(); throw new ApiError(res.status, 'unknown') }
+  if (!res.ok) { w?.close(); throw failed('GET', path, res.status) }
   const url = URL.createObjectURL(await res.blob())
   if (w) w.location.href = url; else window.open(url, '_blank')
 }
@@ -74,7 +80,7 @@ export async function download(path: string, name: string) {
   const headers: Record<string, string> = {}
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   const res = await fetch('/api/v1' + path, { credentials: 'include', headers })
-  if (!res.ok) { const e = (await res.json().catch(() => ({})))?.error ?? {}; throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {}) }
+  if (!res.ok) throw failed('GET', path, res.status, (await res.json().catch(() => ({})))?.error)
   const a = document.createElement('a')
   a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
@@ -86,10 +92,7 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   const res = await fetch('/api/v1' + path, { method: 'POST', headers, credentials: 'include', body: form })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    const e = data?.error ?? {}
-    throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {})
-  }
+  if (!res.ok) throw failed('POST', path, res.status, data?.error)
   return data as T
 }
 

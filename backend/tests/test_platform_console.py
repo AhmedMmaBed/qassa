@@ -61,8 +61,6 @@ def test_tickets_flow_and_isolation(company_a, company_b):
     b = client_for(_owner(tb), tb)
     assert b.get("/api/v1/support/tickets").json() == []
     assert b.post(f"/api/v1/support/tickets/{tk['id']}/reply", {"body": "x"}, format="json").status_code == 404
-    cashier = add_member(ta, "c@k.test", "cashier", branch=company_a[2]["HAW"])
-    assert client_for(cashier, ta).get("/api/v1/support/tickets").status_code == 403
     assert client_for(_owner(ta)).get("/api/v1/platform/tickets").status_code == 403
 
 

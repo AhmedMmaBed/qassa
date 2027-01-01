@@ -291,7 +291,7 @@ export default function RetailPOS() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const { acts: a, keys: k, busy } = latest.current
-      if (busy) return
+      if (busy || document.querySelector('dialog[open]')) return      // no paying from behind an open window, the help one included
       const n = keyName(e)
       const act = (Object.keys(k) as Action[]).find((x) => k[x] === n)
       if (act) { e.preventDefault(); a[act](); return }
