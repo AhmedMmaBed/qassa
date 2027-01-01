@@ -242,6 +242,7 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             batches = x.get("batches") or _own_batches(receipt, ln, qty, warehouse)
             leave = _send_layers if layers.used(receipt.branch.legal_entity, ln.product) else _send_line
             leave(receipt, ln, qty, value, place, ledger, doc, reason=reason.strip(), user=user, batches=batches, serials=x.get("serials") or [])
+            stock.cancel_buy_back([stock.find_serial(text) for text in x.get("serials") or ()], source=("inventory.grn", receipt.id), user=user)
         br = receipt.branch_id
         out = [Line("GRNI" if bill is None else "AP_SUPPLIERS", debit=total, branch_id=br)] if total else []
         if tax:

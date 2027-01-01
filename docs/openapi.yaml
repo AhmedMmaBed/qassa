@@ -17360,6 +17360,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        bought_back:
+          type: array
+          items:
+            type: string
+          readOnly: true
         promotions:
           type: array
           items:
@@ -17398,6 +17403,7 @@ components:
           readOnly: true
       required:
       - batches
+      - bought_back
       - discount
       - id
       - kind

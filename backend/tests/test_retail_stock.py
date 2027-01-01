@@ -395,6 +395,40 @@ def test_a_sold_piece_is_bought_back(shop):
     ledger_ok()
 
 
+@pytest.mark.parametrize("method", ["average", "fifo"])
+def test_a_buy_back_by_mistake_is_sent_back(shop, method):
+    """The customer has the old sale again, and the number can be bought under the right product."""
+    t, owner, branch = shop
+    LegalEntity.objects.update(stock_method=method)
+    TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code="purchase_orders"), defaults={"enabled": True})
+    c = client_for(owner, t)
+    new, used = product(owner, price="200.000", track_serial=True, warranty_months=12), product(owner, price="150.000", track_serial=True)
+    grn(owner, branch, new, 2, cost="100", serials=["A", "B"])
+    inv = sell(t, owner, branch, [{"product_id": new.id, "qty": "2", "serials": ["A", "B"]}])
+
+    def buy(p):
+        r = c.post(API + "inventory/purchases", {"branch_id": branch.id, "supplier_name": "C", "lines": [{"product_id": p.id, "qty": "1", "unit_cost": "60", "serials": ["A"], "buy_back": True}]})
+        assert r.status_code == 201, r.content
+        return r.json()
+
+    def undo(g):
+        return c.post(API + "purchasing/returns", {"receipt_id": g["id"], "warehouse_id": None, "reason": "mistake", "lines": [{"line_id": g["lines"][0]["id"], "qty": "1", "serials": ["A"]}]})
+    wrong = buy(new)
+    shown = c.get(API + f"pos/invoices/{inv.id}").json()["lines"][0]
+    assert shown["bought_back"] == ["A"]
+    assert undo(wrong).status_code == 201
+    old = Serial.objects.get(serial="A", bought_back=False)
+    assert (old.status, old.sold_line.invoice_id) == ("sold", inv.id) and c.get(API + f"pos/invoices/{inv.id}").json()["lines"][0]["bought_back"] == []
+    assert c.post(API + "stock/warranty", {"branch_id": branch.id, "serial": "B", "problem": "x"}).status_code == 201
+    right = buy(used)
+    second = sell(t, owner, branch, [{"product_id": used.id, "serials": ["A"]}])
+    sales.credit_note(second, lines=[(second.lines.get().id, D(150), D(1), ["A"])], reason="x", refund=None, user=owner)
+    assert undo(right).status_code == 201                                   # it was sold since: a real return to who sold it to us
+    assert Serial.objects.get(id=old.id).bought_back
+    assert [(x["status"], x["bought_back"]) for x in c.get(API + "stock/serials?q=A").json()["results"] if x["serial"] == "A"] == [("out", False), ("out", False), ("sold", True)]
+    ledger_ok()
+
+
 def test_buying_back_needs_the_right_to_buy_and_stays_in_the_company(shop):
     t, owner, branch = shop
     p = product(owner, price="10.000", track_serial=True)

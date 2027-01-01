@@ -1133,6 +1133,7 @@
     "txRef": "Transaction number"
   },
   "inv": {
+    "boughtBack": "The shop bought piece {{s}} back from the customer and paid for it. Money returned for it here would be paid twice",
     "sub": "Invoices, collections and returns",
     "search": "Invoice no. or customer",
     "unpaidOnly": "Unpaid only",

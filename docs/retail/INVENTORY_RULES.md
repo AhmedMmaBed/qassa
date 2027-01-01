@@ -58,6 +58,8 @@ A move between two places of one branch is immediate. A transfer between branche
 * One row per piece, unique per company. A piece can be in stock in one place only and is sold once; the row is locked during the sale.
 * A piece the shop sold can be bought again from the customer: a purchase line marked "bought from a customer". The sold row stays with the old invoice and can no
   longer be returned on it or claimed under warranty; the piece goes on in a new row, also under another product (sold as new, bought as used). Not while a warranty claim on it is open.
+  Sending that purchase back before the piece is sold again cancels it: the customer has the old sale again, with its return and warranty. A return on the old invoice shows which
+  pieces were bought back, so that money is not given for them twice.
 * The till cannot take payment until every tracked piece is named. A return names the pieces that came back.
 * With the IMEI feature on, a 15-digit number with a wrong check digit is refused.
 * The warranty runs from the sale date. A claim is `open → repair → done` with an outcome. A replacement leaves stock as a loss and keeps the
