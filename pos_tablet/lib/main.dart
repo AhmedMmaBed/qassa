@@ -12,7 +12,6 @@ import 'l10n.dart';
 import 'screens/home.dart';
 import 'screens/pin.dart';
 import 'screens/login.dart';
-import 'screens/printer.dart' show openPrivacy;
 import 'state.dart';
 
 Future<void> main() async {

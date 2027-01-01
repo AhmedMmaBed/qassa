@@ -226,6 +226,7 @@ const _t = <String, List<String>>{
   'productsN': ['{n} منتج · {d}', '{n} products · {d}'],
   'refresh': ['تحديث', 'Refresh'],
   'version': ['الإصدار', 'Version'],
+  'privacy': ['سياسة الخصوصية', 'Privacy policy'],
   // labels
   'printer': ['طابعة الملصقات', 'Label printer'],
   'printerIp': ['عنوان الطابعة على الشبكة (IP)', 'Printer’s network address (IP)'],

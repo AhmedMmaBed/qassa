@@ -120,6 +120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Card(child: ListTile(leading: Icon(Icons.devices, color: accent), title: Text(tr('devices')), trailing: const Icon(Icons.chevron_right), onTap: () => go(context, DevicesScreen(app: a)))),
           const SizedBox(height: 24),
           Act(label: tr('logout'), icon: Icons.logout, outlined: true, danger: true, run: _logout),
+          const Center(child: PrivacyButton()),
           Padding(padding: const EdgeInsets.all(12), child: Text('${tr('version')} \u2066$version\u2069', textAlign: TextAlign.center, style: TextStyle(color: muted))),
         ]));
   }
