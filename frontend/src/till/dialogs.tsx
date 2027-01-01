@@ -91,7 +91,7 @@ export function ExchangeDialog({ invoice, onPick, onClose }: { invoice: Invoice;
     <p className="small muted">{t('till.exchangeHelp')}</p>
     <div className="list">{rows.map((l) => <div className="li" key={l.id}><div className="grow"><b>{nameOf(l, lang)}</b><div className="cap muted"><bdi>{l.qty}</bdi> {l.unit_name} · {formatKWD(l.line_total, lang)}</div>
       {l.kind === 'product' && toFilsSafe(qty[l.id]) > 0n && <label className="cap row"><input type="checkbox" checked={!!damaged[l.id]} onChange={(e) => setDamaged({ ...damaged, [l.id]: e.target.checked })} />{t('till.damaged')}</label>}
-      {!!l.serials?.length && !damaged[l.id] && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => { setPieces({ ...pieces, [l.id]: v }); setQty({ ...qty, [l.id]: v.length ? String(v.length) : '' }) }} />}</div>
+      <BoughtBack line={l} />{!!l.serials?.length && !damaged[l.id] && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => { setPieces({ ...pieces, [l.id]: v }); setQty({ ...qty, [l.id]: v.length ? String(v.length) : '' }) }} />}</div>
       <label className="field" style={{ width: 90 }}>{t('till.back')}<input className="input" dir="ltr" inputMode="decimal" value={qty[l.id] ?? ''} placeholder="0" onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} /></label></div>)}</div>
     <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
     <div className="tot big"><span>{t('till.worth')}</span><span className="money">{formatKWD(owed > 0n ? owed : 0n, lang)}</span></div>
@@ -100,9 +100,15 @@ export function ExchangeDialog({ invoice, onPick, onClose }: { invoice: Invoice;
 const toFilsSafe = (v?: string) => { try { return toFils(v) } catch { return 0n } }
 
 /** Which pieces of the line came back. */
+/** Pieces of a line the shop has bought again from the customer: money given back for them now would be paid twice. */
+export function BoughtBack({ line }: { line: Invoice['lines'][number] }) {
+  const { t } = useTranslation()
+  return line.bought_back?.length ? <div className="notice bad small"><Icon name="alert" />{t('inv.boughtBack', { s: line.bought_back.join(', ') })}</div> : null
+}
+
 export function PieceChoice({ line, value, onChange }: { line: Invoice['lines'][number]; value: string[]; onChange: (v: string[]) => void }) {
   const { t } = useTranslation()
-  return <div><div className="cap muted">{t('stk.whichPieces')}</div><div className="row chips">{line.serials!.map((s) => { const on = value.includes(s.serial); return <button type="button" key={s.id} aria-pressed={on} className={`pill ${on ? 'good' : 'mute'}`}
+  return <div><div className="cap muted">{t('stk.whichPieces')}</div><div className="row chips">{line.serials!.filter((s) => !line.bought_back?.includes(s.serial)).map((s) => { const on = value.includes(s.serial); return <button type="button" key={s.id} aria-pressed={on} className={`pill ${on ? 'good' : 'mute'}`}
     onClick={() => onChange(on ? value.filter((x) => x !== s.serial) : [...value, s.serial])}><bdi>{s.serial}</bdi></button> })}</div></div>
 }
 

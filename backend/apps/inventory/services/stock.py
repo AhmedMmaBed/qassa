@@ -12,6 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 
+from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
@@ -374,6 +375,20 @@ def _bought_back(old: Serial, first, second) -> tuple[str, str]:
         raise busy
     Serial.objects.filter(id=old.id).update(bought_back=True)
     return old.serial, old.serial2 or second
+
+
+def cancel_buy_back(pieces, *, source, user) -> None:
+    """Pieces that go back out on the purchase that brought them in (source), not sold since: when that purchase was a buy-back, it was a mistake or was
+    called off. The customer has the old sale again, with its return and warranty."""
+    for s in pieces:
+        moves = StockMove.objects.filter(serials__serial=s).order_by("id")
+        old = Serial.objects.filter(serial=s.serial, bought_back=True, status=Serial.Status.SOLD, id__lt=s.id).order_by("-id").first()
+        first = moves.first()
+        if old is None or (first.source_type, first.source_id) != (source[0], str(source[1])) or moves.filter(kind=Kind.SALE).exists():
+            continue
+        Serial.objects.filter(id=s.id).update(bought_back=True)
+        Serial.objects.filter(id=old.id).update(bought_back=False)
+        audit("inventory.buy_back_cancelled", tenant_id=s.tenant_id, actor=user, obj=old, data={"serial": s.serial})
 
 
 def _serials_in(lvl, track, qty, rows, *, new, buy_back=False):

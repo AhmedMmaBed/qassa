@@ -862,7 +862,7 @@ class AssignBatchView(TenantAPIView):
 def serial_out(s) -> dict:
     return {"id": s.id, "serial": s.serial, "serial2": s.serial2, "product_id": s.product_id, "sku": s.product.sku, "name_ar": s.product.name_ar, "name_en": s.product.name_en,
             "status": s.status, "branch": s.branch.name_ar, "branch_en": s.branch.name_en, "place": s.warehouse.name if s.warehouse_id else "", "sold_on": s.sold_on, "warranty_until": s.warranty_until,
-            "in_warranty": bool(s.warranty_until and s.warranty_until >= business_date() and not s.bought_back), "bought_back": s.bought_back}
+            "in_warranty": bool(s.warranty_until and s.warranty_until >= business_date() and not s.bought_back), "bought_back": s.bought_back and s.status == Serial.Status.SOLD}
 
 
 def _serials():

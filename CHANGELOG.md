@@ -7,6 +7,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — buying a sold piece back from the customer
 - A new purchase can take in a piece with a serial number that the shop sold before: choose "Bought from a customer" on its line. It comes in at the new price, also under another product.
 - The old invoice keeps its history. That piece can no longer be returned on it, nor claimed under its old warranty.
+- Bought back by mistake: return the purchase to who sold it, before the piece is sold again, and the customer's old sale and warranty are valid again.
+- The return screen warns when the shop has already bought a piece of the line back, so that its money is not given twice.
 
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
