@@ -38,3 +38,14 @@ KUW1 POS is the till used by salon staff, on tablets only. Staff accounts are cr
 A receipt printer is not needed: skip printing. Bluetooth and local network are used only to find the receipt printer.
 The demo salon has no real customers.
 ```
+
+### KUW1 (management)
+```
+KUW1 is used by the owner and staff of a business. Accounts are created by the business, not in the app.
+1. Address: <DEMO COMPANY ADDRESS>
+2. Email: <REVIEW MANAGER EMAIL>   Password: <PASSWORD>
+3. The bottom bar shows today's figures, approvals and more; tap the company name at the top to change the branch or workspace.
+A barcode scanner or label printer is not needed. The camera reads product barcodes only.
+The demo company has no real customers.
+```
+الحساب ده مدير فرع في شركة تجريبية على باقة فيها التطبيق، ومن غير تحقق بخطوتين، لأن المراجع مش هيوصله رمز واتساب.

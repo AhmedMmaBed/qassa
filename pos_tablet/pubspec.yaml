@@ -1,7 +1,7 @@
 name: qassa_pos
 description: "KUW1 POS for tablets: the till with direct receipt printing."
 publish_to: 'none'
-version: 1.11.0+27
+version: 1.12.0+28
 
 environment:
   sdk: ^3.13.7
@@ -17,6 +17,8 @@ dependencies:
   intl: ^0.20.3
   kuw1_hardware:
     path: ../packages/kuw1_hardware
+  kuw1_storage:
+    path: ../packages/kuw1_storage
   kuw1_ui:
     path: ../packages/kuw1_ui
   package_info_plus: ^10.2.2

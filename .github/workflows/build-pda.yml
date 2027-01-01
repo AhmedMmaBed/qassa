@@ -3,7 +3,9 @@
 # The second job starts it on an Android emulator, because the tests of the app do not run on Android itself.
 name: Build PDA trial app
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      ios: { description: "Also check that it builds for iPhone and iPad (unsigned, cannot be installed)", type: boolean, default: false }
   push: { branches: [feature/kuw1-management-app], paths: ["pda/**", "packages/**", "scripts/try_apk.sh", ".github/workflows/build-pda.yml"] }
 permissions: { contents: read }
 jobs:
@@ -35,3 +37,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: qassa-pda-screens, path: "screens/", retention-days: 14 }
+  ios:
+    if: inputs.ios
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: pda } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.47.8", channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - run: test -f build/ios/iphoneos/Runner.app/PrivacyInfo.xcprivacy

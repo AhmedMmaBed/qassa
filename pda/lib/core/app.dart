@@ -269,7 +269,7 @@ class App extends ChangeNotifier {
       await api.post('/auth/logout');
     } catch (_) {/* the session on this device goes either way */}
     await api.clear();
-    await Catalog.forget(api.host);
+    await catalog.forget();
     await (await SharedPreferences.getInstance()).remove('me:${api.host}');
     me = membership = branch = null;
     workspaces = [];

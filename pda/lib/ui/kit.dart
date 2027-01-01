@@ -80,6 +80,13 @@ class Title2 extends StatelessWidget {
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 6), child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)));
 }
 
+/// Under the sign-in and at the end of the settings.
+class PrivacyButton extends StatelessWidget {
+  const PrivacyButton({super.key});
+  @override
+  Widget build(BuildContext context) => TextButton(onPressed: openPrivacy, child: Text(tr('privacy')));
+}
+
 /// Codes, numbers and dates read left to right in Arabic too.
 class Ltr extends StatelessWidget {
   const Ltr(this.text, {super.key, this.style});

@@ -1,4 +1,5 @@
 // The shop till against a made-up server: what is sent, what happens without an answer, and that no receipt is ever lost.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,6 +8,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kuw1_storage/kuw1_storage.dart';
 import 'package:qassa_pos/api.dart';
 import 'package:qassa_pos/retail/cash_move.dart';
 import 'package:qassa_pos/retail/gift.dart';
@@ -114,7 +116,7 @@ void main() {
   late Directory dir;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    dir = Snapshots.folder = Directory.systemTemp.createTempSync();
+    dir = JsonFiles.root = Directory.systemTemp.createTempSync();
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -418,6 +420,24 @@ void main() {
     sv..gate = 422..gateCode = 'drawer_not_enough';
     await expectLater(m.send(m.request(out: false, amount: '1.000', note: '')), code('drawer_not_enough'));
     expect(await m.waiting(), isNull);
+  });
+
+  test('goods and customers that arrive after the sign-out are not kept on the device', () async {
+    final asked = Completer<void>(), gate = Completer<void>();
+    final api = Api('shop.test', client: MockClient((r) async {
+      asked.complete();
+      await gate.future;
+      return http.Response.bytes(utf8.encode(jsonEncode(bundle)), 200);
+    }));
+    final s = Snapshots('shop.test'), late = s.refresh(api, 1, 1);
+    await asked.future;
+    await s.clear();
+    gate.complete();
+    await late;
+    expect(s.of(1), isNull);
+    expect(dir.listSync(recursive: true).whereType<File>(), isEmpty);
+    await s.save(1, copy(bundle)); // the next person's
+    expect((await Snapshots('shop.test').load(1))!.products.single['id'], 1);
   });
 
   test('an address nobody answers at says so, whatever the page in between looks like', () async {

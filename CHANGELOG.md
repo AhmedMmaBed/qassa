@@ -4,6 +4,13 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — the apps, ready for the stores and for large shops (KUW1 1.3.0, KUW1 POS 1.12.0)
+- KUW1 and the till search thousands of products without working the names out on every key. KUW1 keeps its goods in a file of their own, not among its settings; what an older version kept is moved once.
+- KUW1 does not show one branch's goods in another when the branch is changed while they are being read.
+- The till does not keep a shop's goods and customers that arrive, or are still being written, after the sign-out.
+- KUW1 links to the privacy policy, and the policy describes the app. Store build can make its store files.
+- The customers' app no longer takes part in Android's automatic backup.
+
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.

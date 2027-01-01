@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:url_launcher/url_launcher.dart';
-import 'package:kuw1_ui/kuw1_ui.dart' show Falcon, FalconImage, Skeleton;
+import 'package:kuw1_ui/kuw1_ui.dart' show Falcon, FalconImage, Skeleton, openPrivacy;
 
 import 'api.dart';
 import 'config.dart';
@@ -43,13 +42,12 @@ class PhHead extends StatelessWidget {
   }
 }
 
-/// Both stores ask for the privacy policy inside the app as well as on the listing.
 class PrivacyLink extends StatelessWidget {
   const PrivacyLink({super.key, required this.label});
   final String label;
   @override
   Widget build(BuildContext context) => Center(child: TextButton(
-        onPressed: () => launchUrl(Uri.parse(Config.privacyUrl), mode: LaunchMode.externalApplication),
+        onPressed: () => openPrivacy(Config.privacyUrl),
         child: Text(label, style: TextStyle(color: Look.of(context).muted, fontSize: 12, decoration: TextDecoration.underline))));
 }
 

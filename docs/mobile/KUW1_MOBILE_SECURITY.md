@@ -5,7 +5,7 @@ What the apps rely on. Findings and their state are kept with the security revie
 | Subject | How |
 |---|---|
 | Session | On the server, 12 hours, ended by signing out, by a password change, or from the list of devices |
-| On the phone | The session is in the system's encrypted storage. No password is kept. Android backup is off |
+| On the phone | The session is in the system's encrypted storage. No password is kept. Android backup is off in the three apps |
 | Company and branch | Chosen by the app, checked by the server on every request |
 | Screens | Hiding is for order only. A notification opens a screen only if the person is offered it, and the screen's own address checks again |
 | Devices | A person sees and ends only their own. The app makes up the device's id; no hardware number is read. The list shows model, version and last use |

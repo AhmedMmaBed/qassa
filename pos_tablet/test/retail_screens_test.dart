@@ -8,8 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuw1_ui/kuw1_ui.dart';
+import 'package:kuw1_storage/kuw1_storage.dart';
 import 'package:qassa_pos/l10n.dart';
-import 'package:qassa_pos/retail/snapshot.dart';
 import 'package:qassa_pos/retail/till.dart';
 import 'package:qassa_pos/screens/retail/back.dart';
 import 'package:qassa_pos/screens/retail/retail_pos.dart';
@@ -45,7 +45,7 @@ void main() {
   late Directory dir;
   setUp(() {
     SharedPreferences.setMockInitialValues({'autoPrint': false});
-    dir = Snapshots.folder = Directory.systemTemp.createTempSync();
+    dir = JsonFiles.root = Directory.systemTemp.createTempSync();
   });
   tearDown(() => dir.deleteSync(recursive: true));
 

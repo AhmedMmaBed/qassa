@@ -149,6 +149,7 @@ class Entry extends StatelessWidget {
                         ...children,
                         const SizedBox(height: 18),
                         TextButton(onPressed: () => setLang(isAr ? 'en' : 'ar'), child: Text(isAr ? 'English' : 'العربية')),
+                        const PrivacyButton(),
                       ]))))));
 }
 

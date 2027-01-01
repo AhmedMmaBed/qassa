@@ -6,12 +6,12 @@ name: Store build
 on:
   workflow_dispatch:
     inputs:
-      app: { description: "Which app", type: choice, options: [customer, pos], required: true }
+      app: { description: "Which app", type: choice, options: [customer, pos, kuw1], required: true }
       build_number: { description: "Build number, higher than the last one uploaded (empty = the one in pubspec.yaml)", required: false, default: "" }
       ios: { description: "Also build the signed iPhone/iPad file (needs the Apple secrets)", type: boolean, default: false }
 permissions: { contents: read }
 env:
-  DIR: ${{ inputs.app == 'pos' && 'pos_tablet' || 'mobile' }}
+  DIR: ${{ inputs.app == 'pos' && 'pos_tablet' || inputs.app == 'kuw1' && 'pda' || 'mobile' }}
   # pos: the update check is off (the store updates the app) and phones are excluded
   STORE_BUILD: "true"
   BUILD_NUMBER: ${{ inputs.build_number }}
