@@ -1,6 +1,6 @@
 # Actual cost per piece: design
 
-Status: **proposal, nothing built.** The third costing method, after weighted average (`INVENTORY_COSTING.md`) and FIFO (`FIFO_COSTING_DESIGN.md`).
+Status: **accepted for step 1 by the project's own finance review, which is not a licensed accountant; being built, nobody can choose it.** The third costing method, after weighted average (`INVENTORY_COSTING.md`) and FIFO (`FIFO_COSTING_DESIGN.md`).
 It reuses FIFO's tables and functions; this page says only what differs. Points marked **(A)** are for the company's accountant.
 
 ## 1. What it is
@@ -10,7 +10,8 @@ Each piece leaves at what that very piece cost (IAS 2.23, specific identificatio
 - IAS 2.23 asks for it where pieces are not interchangeable, and 2.24 does not allow it for large numbers of interchangeable pieces, because choosing the piece would
   choose the profit. Ten new, identical phones are interchangeable; ten used ones are not. The screen says so, and the company decides. **(A)**
 - The opposite also holds: 2.23 **requires** this method for pieces that are not interchangeable, so used phones on average cost is the weaker position. The screen says it too.
-- A product belongs to all the companies of one owner, so they use the same method for it. Goods of a similar nature need the same method (IAS 2.25): the screen warns when another
+- A product belongs to all the companies of one owner, so they share its method: the dialog lists the companies it affects, and each
+  one's sheet changes and needs its own approval. Goods of a similar nature need the same method (IAS 2.25): the screen warns when another
   serial product of the same category uses another one, and the sheet names the categories.
 
 ## 2. Choosing it
@@ -19,7 +20,7 @@ Each piece leaves at what that very piece cost (IAS 2.23, specific identificatio
 - Needs `accounting.setup` over all branches, beside the right to edit products. The name of the accountant who agreed is typed, as for FIFO, and kept in the audit log.
 - Before the product's first stock movement, in any company, then locked: also "tracked by serial number" can no longer be taken off. Variants copy it from their parent.
 - As long as one product uses it, the policy sheet has the lines of section 7, so an earlier approval becomes "changed since", and statements name it beside the
-  company's main method (IAS 2.36).
+  company's main method, for companies that held such goods (IAS 2.36). Platform staff cannot choose, as for FIFO.
 - Taking the feature away only hides the switch. Products already on actual cost stay on it, with their lines on the sheet and under the statements.
 
 ## 3. Data (additive)
@@ -27,6 +28,7 @@ Each piece leaves at what that very piece cost (IAS 2.23, specific identificatio
 - `StockLayer.serial`, empty for FIFO. On an actual-cost product a layer is **one piece**: quantity 1, with its serial. One open layer per serial (unique where qty > 0).
 - `StockLevel.layered` becomes: the company is on FIFO **or** the product is on actual cost. The three database functions of `inventory 0026` (new level, method chosen,
   branch moved) take the product into account, and a fourth refuses a change of `Product.actual_cost` or `track_serial` once the product has moved.
+- `StockLayer.late`: late costs and bill differences charged to cost of sales after the piece had left. They come back with it.
 - `Serial.bought_back`: this row's story ended, because the piece was sold and the shop bought it again. The number is unique among the other rows only.
 - `layers.used(entity)` becomes `layers.used(entity, product)`: today it asks only the company.
 
@@ -45,15 +47,15 @@ FIFO's rules, and:
 | Opening stock | one row per piece with its own cost, as the import already works for serials |
 | Sale, damage, warranty replacement, missing in a count | the layer of the serial named. There is no "oldest" |
 | Transfer, transit, arrival, loss on the road | the piece takes its layer along |
-| Customer's return | the piece comes back at the cost it was sold at |
-| Return of a warranty replacement | the piece on the shelf is the replacement, so it comes back at **its own** cost; the sale gives back the cost of the piece first sold; the difference goes to the account the replacement was charged to (example 8) **(A)** |
+| Customer's return | the piece comes back at the cost it was sold at, **with** the late costs and bill differences charged to cost of sales since: from example 3, B returns at 143.000 and cost of sales is zero again |
+| Return of a warranty replacement | the piece on the shelf is the replacement, so it comes back at **its own** cost; the sale gives back the cost of the piece first sold; the difference goes to the account the replacement was charged to (example 8). In this version the replacement of or by a piece on actual cost must be the same product; another one is refused **(A)** |
 | The same piece bought again from a customer | a new serial row, a new layer, the new price. The old row keeps the old invoice and can no longer be returned or claimed under warranty. Also when it comes back as another product (sold as new, bought as used) |
 | Back to the supplier | the piece named, which must be of that receipt (checked today). FIFO's exchanges are never needed: nobody guessed where it went |
-| Late freight, bill difference | between the purchase's lines as today, by the method the user picks; inside a line equally, because its pieces cost the same. For the pieces gone it is cost of sales |
+| Late freight, bill difference | between the purchase's lines as today (pieces that differ need a line each, also when bought as one lot: the screen says so, with the lot's price divided by what each is worth), by the method the user picks; inside a line equally, because its pieces cost the same. For the pieces gone it is cost of sales |
 | Freight, and a piece sent back to the supplier | the returned piece's share is a cost in **both** orders. So later freight is divided by all the pieces of the line, and the share of those sent back is cost of sales. Average and FIFO still differ by order (their question 8) |
 | Later cost on a written-down piece | a loss at once; the piece stays at what it was written down to. As FIFO |
 | A piece found again that left as damage, count shortage or a loss on the road | at the cost it left with, and the account charged then is given it back. Not for a piece sent back to a supplier, or a defective one kept after a replacement |
-| A piece found that the program never had | refused in a count. Somebody with `accounting.setup` enters it as a surplus, with a reason, and the cost the evidence shows, otherwise zero; the other side is count differences **(A)** |
+| A piece found that the program never had | refused in a count. Somebody with `accounting.setup` enters it as a surplus, with a reason, and the cost the evidence shows, otherwise zero; the message says so, and does not send people to a purchase or to opening stock; the other side is count differences **(A)** |
 
 ## 6. Write-downs
 **Per piece** (IAS 2.29, item by item), not for the whole place: one scratched phone is no loss on the others, and a dear one cannot hide behind a cheap one.
@@ -81,7 +83,7 @@ Phones A 100.000, B 140.000, C 120.000, on one purchase with a line each.
 | 6 | C goes back to the supplier for 110.000 | C leaves at 120.000; 10.000 to cost of sales, as for FIFO |
 | 7 | 3 pieces for 0.100 in one line | 0.033 + 0.034 + 0.033, each piece keeps its own |
 | 8 | X cost 100.000 and was sold. Y cost 140.000 and replaced it under warranty. The customer returns Y | stock +140.000, cost of sales −100.000, warranty costs −40.000, which leaves 100.000 there: what the shop lost is X |
-| 9 | From 4: freight of 3.000 on A | a loss of 3.000; A stays at 70.000 |
+| 9 | From 4: freight of 9.000, shared by pieces | A stays at 70.000 and its 3.000 is a loss; C 123.000; B's 3.000 to cost of sales |
 | 10 | One line of 4 pieces at 10.000, freight 4.000, one piece sent back for 10.000 | freight first or return first: 3 pieces worth 33.000, cost of sales 1.000 |
 | 11 | B is sold for 200.000 and bought back for 90.000 | a new piece at 90.000; the sale of 200.000 and its cost of 140.000 stay |
 
@@ -91,6 +93,7 @@ Phones A 100.000, B 140.000, C 120.000, on one purchase with a line each.
 - Price lists "cost + %": the average of the pieces there, because the price is asked for before the piece is known. Once the serial is
   scanned the cost is known: the existing price-floor rule then uses that piece's cost, without showing it to those who may not see costs.
 - Reports with `qty × avg_cost`: totals are right, a split is an average.
+- A wrong serial scanned at the till is now a wrong cost. It is corrected by a return and a new sale.
 - Offline till: serial products are not sold offline today. No change.
 
 ## 10. Build order
@@ -112,6 +115,7 @@ the switch and a first receipt at once; the average and FIFO tests unchanged; th
    last closed books, on a list the company's accountant signs.
 6. Repair costs of one piece: part of its cost from the first day, or an expense until step 4?
 7. A defective piece kept after a warranty replacement: at what value, and is the other side warranty costs?
+8. On average cost and FIFO a customer's return comes back at the cost of the day of the sale, without a later bill correction or freight. Is that right there?
 
 ## Not in this version
 Changing a product's method after it has moved, a value for a defective piece kept after a replacement (question 7), and pieces without serial numbers (weighed gold by weight and making charge).
