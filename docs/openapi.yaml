@@ -17643,14 +17643,17 @@ components:
       properties:
         client_id:
           type: string
+          pattern: ^[!-~]*$
           maxLength: 200
         client_secret:
           type: string
           writeOnly: true
+          pattern: ^[!-~]*$
           maxLength: 500
         webhook_secret:
           type: string
           writeOnly: true
+          pattern: ^[!-~]*$
           maxLength: 500
       required:
       - client_id
@@ -18930,15 +18933,27 @@ components:
         environment:
           $ref: '#/components/schemas/EnvironmentEnum'
         client_id:
-          type: string
-          maxLength: 200
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 200
+          - type: string
+            maxLength: 0
         client_secret:
-          type: string
           writeOnly: true
-          maxLength: 500
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 500
+          - type: string
+            maxLength: 0
         merchant_token:
-          type: string
-          maxLength: 200
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 200
+          - type: string
+            maxLength: 0
         commission_percent:
           type: string
           format: decimal

@@ -4,6 +4,7 @@ import json
 import secrets
 
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db.models import Count, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, JsonResponse
@@ -90,10 +91,13 @@ def providers_out():
     return out
 
 
+KEY_TEXT = [RegexValidator(r"\A[!-~]*\Z")]      # printable, no spaces or line breaks: these go out in request headers
+
+
 class KeysIn(serializers.Serializer):
-    client_id = serializers.CharField(max_length=200)
-    client_secret = serializers.CharField(max_length=500, write_only=True)
-    webhook_secret = serializers.CharField(max_length=500, write_only=True)
+    client_id = serializers.CharField(max_length=200, validators=KEY_TEXT)
+    client_secret = serializers.CharField(max_length=500, write_only=True, validators=KEY_TEXT)
+    webhook_secret = serializers.CharField(max_length=500, write_only=True, validators=KEY_TEXT)
 
 
 class ProviderKeysView(TenantAPIView):
@@ -286,18 +290,26 @@ class InvoiceOnlineRefundView(TenantAPIView):
         owed, amount = owed_to_customer(inv), v["amount"]
         if amount <= 0 or amount > owed:
             raise DomainError(code="refund_more_than_owed", details={"owed": str(max(owed, 0))})
-        out, left = [], amount
+        out, left, closed = [], amount, False
         idem = request.headers.get("Idempotency-Key", "")
         for op in OnlinePayment.objects.filter(invoice=inv, status="paid").order_by("-id"):
             part = min(left, refunds.refundable(op))
+            key = f"{idem}:{op.id}" if idem else ""
+            again = op.refunds.filter(idempotency_key=key).first() if key else None
+            if again:                # the same request once more: what it did, not another refund
+                out.append(again)
+                left -= again.amount
+                continue
+            if refunds.had_its_refund(op):
+                closed = True        # passed over before anything is sent; the next payment may take it
+                continue
             if part > 0:
-                key = f"{idem}:{op.id}" if idem else ""
                 out.append(refunds.request(op, part, reason=v["reason"], user=request.user, idempotency_key=key))
                 left -= part
             if left <= 0:
                 break
         if left > 0 and not out:
-            raise DomainError(code="refund_no_online_payment")
+            raise DomainError(code="refund_once_only" if closed else "refund_no_online_payment")
         return Response({"refunds": [{"id": r.id, "amount": str(r.amount), "status": r.status, "detail": r.detail} for r in out],
                          "not_refunded": str(left)})
 
@@ -401,9 +413,9 @@ class AccountAdminIn(serializers.Serializer):
     status = serializers.ChoiceField(choices=GatewayAccount.Status.choices, required=False)
     review_note = serializers.CharField(max_length=500, required=False, allow_blank=True)
     environment = serializers.ChoiceField(choices=GatewayAccount.Env.choices, required=False)
-    client_id = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    client_secret = serializers.CharField(max_length=500, required=False, allow_blank=True, write_only=True)
-    merchant_token = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    client_id = serializers.CharField(max_length=200, required=False, allow_blank=True, validators=KEY_TEXT)
+    client_secret = serializers.CharField(max_length=500, required=False, allow_blank=True, write_only=True, validators=KEY_TEXT)
+    merchant_token = serializers.CharField(max_length=200, required=False, allow_blank=True, validators=KEY_TEXT)
     commission_percent = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, required=False)
     commission_fixed = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False)
     new_webhook_secret = serializers.BooleanField(default=False)
@@ -457,6 +469,8 @@ class PlatformAccountView(APIView):
                 if v["status"] == GatewayAccount.Status.ACTIVE and acc.status != GatewayAccount.Status.ACTIVE:
                     acc.activated_at = timezone.now()
                 acc.status = v["status"]
+            if acc.status == GatewayAccount.Status.ACTIVE and ("status" in v or "environment" in v) and gateways.sandbox_on_live(acc):
+                raise DomainError(code="gateway_sandbox_on_live")
             acc.save()
             used = links.chosen_account()
             if acc.status == GatewayAccount.Status.ACTIVE and (used is None or used.status != GatewayAccount.Status.ACTIVE):

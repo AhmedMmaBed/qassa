@@ -218,3 +218,56 @@ def test_one_company_cannot_reach_anothers_account(salon, up, company_b):
 
 def test_every_licensed_company_is_listed_and_unfinished_ones_are_closed():
     assert len(gateways.PROVIDERS) == 9 and {c for c, p in gateways.PROVIDERS.items() if p.gateway} == {"klickpay", "upayments"}
+
+
+def test_keys_hold_no_line_breaks_and_errors_never_repeat_them(salon, monkeypatch):
+    s = salon
+    subscribe(s)
+    o = client_for(s["owner"], s["t"])
+    for field in KEYS:
+        for bad in ("SECRET\nX: 1", "SECRET\r1", "SEC RET", "سر", "SECRET\x00"):
+            assert o.post(API + "payments/providers/upayments/keys", {**KEYS, field: bad}, format="json").status_code == 400, (field, bad)
+    staff = ops().patch(API + f"platform/payments/accounts/{s['t'].id}", {"client_secret": "A\nB"}, format="json")
+    assert staff.status_code == 400
+    from apps.core.errors import DomainError
+    with pytest.raises(DomainError) as e:       # refused by Python before anything leaves
+        transport.send("GET", "https://pay.invalid/x", {"Authorization": "Bearer SECRET\nX: 1"})
+    assert "SECRET" not in str(e.value) and e.value.code == "gateway_unavailable"
+
+
+def test_a_test_account_takes_nothing_on_the_live_site(salon, up, settings):
+    s = salon
+    subscribe(s)
+    client_for(s["owner"], s["t"]).post(API + "payments/providers/upayments/keys", KEYS, format="json")
+    settings.ENVIRONMENT = "production"
+    settings.QASSA = {**settings.QASSA, "UPAYMENTS_URLS": {"staging": "https://a.test/api/v1", "production": "https://b.test/api/v1"}}
+    staff, path = ops(), API + f"platform/payments/accounts/{s['t'].id}?provider=upayments"
+    assert staff.patch(path, {"status": "active"}, format="json").json()["error"]["code"] == "gateway_sandbox_on_live"
+    assert staff.patch(path, {"status": "active", "environment": "production"}, format="json").status_code == 200
+    assert staff.patch(path, {"environment": "staging"}, format="json").json()["error"]["code"] == "gateway_sandbox_on_live"
+    GatewayAccount.unscoped.update(environment="staging")        # one switched on before this rule
+    inv = _credit_invoice(s)
+    r = client_for(s["manager"], s["t"]).post(API + f"pos/invoices/{inv['id']}/pay-link", {}, format="json")
+    assert r.json()["error"]["code"] == "gateway_sandbox_on_live" and not up.calls
+
+
+def test_a_payment_that_had_its_refund_is_passed_over(salon, up, monkeypatch):
+    s = salon
+    open_upayments(s)
+    inv, old = link(s)
+    up.paid()
+    old = check(s, old)
+    with tenant_context(s["t"].id):
+        new = OnlinePayment.objects.create(reference="Q-NEW", invoice_id=inv["id"], amount=10, account=old.account, gateway_id="SES2", gateway_order="UP-2",
+                                           payment_url="https://x", status="paid")
+        refunds.request(old, Decimal("5.000"), reason="first")
+    monkeypatch.setattr("apps.pos.services.sales.owed_to_customer", lambda inv: Decimal("20.000"))
+    m, path = client_for(s["manager"], s["t"]), API + f"pos/invoices/{inv['id']}/online-refund"
+    body = {"amount": "12.000", "reason": "return"}
+    for _ in range(2):          # the same request again answers the same
+        r = m.post(path, body, format="json", HTTP_IDEMPOTENCY_KEY="k1")
+        assert r.status_code == 200, r.content
+    with tenant_context(s["t"].id):
+        assert [(x.online_payment_id, x.amount) for x in OnlineRefund.objects.order_by("id")] == [(old.id, Decimal("5.000")), (new.id, Decimal("10.000"))]
+    sent = len(up.calls)
+    assert m.post(path, body, format="json", HTTP_IDEMPOTENCY_KEY="k2").json()["error"]["code"] == "refund_once_only" and len(up.calls) == sent

@@ -23,7 +23,7 @@ def required(price) -> "money":
     acc = links.chosen_account()
     if in_training(get_tenant_id()) or not resolve.has(get_tenant_id(), "online_payments"):
         return money(0)
-    if acc is None or acc.status != GatewayAccount.Status.ACTIVE or acc.deposit_mode == "off" or not price:
+    if acc is None or acc.status != GatewayAccount.Status.ACTIVE or gateways.sandbox_on_live(acc) or acc.deposit_mode == "off" or not price:
         return money(0)
     value = acc.deposit_value if acc.deposit_mode == "fixed" else price * acc.deposit_value / 100
     return money(min(value, price))

@@ -7,6 +7,8 @@ One that is not connected yet has no gateway: it is shown as coming, and cannot 
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
+
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.payments.services import klickpay, upayments
@@ -85,6 +87,11 @@ def provider(code: str) -> Provider:
 
 def of(acc) -> Gateway:
     return provider(acc.provider).gateway
+
+
+def sandbox_on_live(acc) -> bool:
+    """A test account on the real site: its pretend payments would settle real invoices."""
+    return settings.ENVIRONMENT == "production" and acc.environment != "production"
 
 
 def amount_of(value) -> Decimal:

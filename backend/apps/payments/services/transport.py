@@ -1,10 +1,15 @@
 """One way out to the payment companies: JSON answers, a time limit, and an error of ours when they cannot be reached."""
+import http.client
 import json
+import logging
 import urllib.error
 import urllib.request
 
 from apps.core.errors import DomainError
 from apps.core.http import USER_AGENT
+
+
+log = logging.getLogger("qassa.payments")
 
 
 class GatewayUnavailable(DomainError):
@@ -24,8 +29,9 @@ def send(method, url, headers, data: bytes | None = None) -> tuple[int, dict]:
             return e.code, _object(e.read())
         except ValueError:
             return e.code, {}
-    except (urllib.error.URLError, TimeoutError, ValueError) as e:
-        raise GatewayUnavailable(message=str(e)[:200])
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        log.warning("payment company call failed: %s", type(e).__name__)
+        raise GatewayUnavailable(message="The payment company could not be reached") from None      # the error's own text can hold what we sent
 
 
 def _object(raw: bytes) -> dict:

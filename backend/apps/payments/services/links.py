@@ -61,6 +61,8 @@ def active_account() -> GatewayAccount:
     acc = chosen_account()
     if acc is None or acc.status != GatewayAccount.Status.ACTIVE:
         raise DomainError(code="gateway_not_active")
+    if gateways.sandbox_on_live(acc):
+        raise DomainError(code="gateway_sandbox_on_live")
     return acc
 
 

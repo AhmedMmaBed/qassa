@@ -798,7 +798,8 @@
     "not_in_review": "This company was already reviewed.",
     "tenant_suspended": "The company is suspended. Reactivate it first.",
     "gateway_unknown": "This payment company is not available here.",
-    "refund_once_only": "Only one refund per payment is possible with this company here. Pay the rest back another way."
+    "refund_once_only": "Only one refund per payment is possible with this company here. Pay the rest back another way.",
+    "gateway_sandbox_on_live": "This is a test account and cannot be used on the live site. Switch the environment to live with the real account’s details."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

@@ -172,6 +172,7 @@ const serverErrors = <String, List<String>>{
   "gateway_link_failed": ["شركة الدفع رفضت الطلب.", "The payment company refused the request."],
   "gateway_not_active": ["الدفع الأونلاين غير مفعّل لهذا الصالون.", "Online payments are not active for this salon."],
   "gateway_not_configured": ["بيانات بوابة الدفع ناقصة.", "Payment gateway settings are incomplete."],
+  "gateway_sandbox_on_live": ["هذا حساب تجريبي، ولا يعمل على الموقع الفعلي. حوّل البيئة إلى «فعلي» ببيانات الحساب الحقيقي.", "This is a test account and cannot be used on the live site. Switch the environment to live with the real account’s details."],
   "gateway_status_failed": ["تعذّر التأكد من حالة الدفع.", "Could not confirm the payment status."],
   "gateway_unavailable": ["بوابة الدفع لا تستجيب حاليًا. حاول بعد قليل.", "The payment gateway is not responding. Try again shortly."],
   "gateway_unknown": ["شركة الدفع هذه غير متاحة هنا.", "This payment company is not available here."],

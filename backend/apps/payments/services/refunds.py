@@ -34,6 +34,11 @@ def refundable(op) -> "money":
     return money(op.amount - done)
 
 
+def had_its_refund(op) -> bool:
+    """This payment's company takes one refund for each payment, and it has one."""
+    return not gateways.of(links.account_of(op)).partial_refunds and op.refunds.exclude(status=OnlineRefund.Status.FAILED).exists()
+
+
 def request(op, amount, *, reason, user=None, idempotency_key="") -> OnlineRefund:
     """Reserve and send a refund. Concurrency-safe: the payment row is locked while we re-check the
     refundable balance and write the reservation row, so parallel partial refunds (and double-clicks)
@@ -50,7 +55,7 @@ def request(op, amount, *, reason, user=None, idempotency_key="") -> OnlineRefun
                 return existing
         acc = links.account_of(op)
         gateway = gateways.of(acc)
-        if not gateway.partial_refunds and op.refunds.exclude(status=OnlineRefund.Status.FAILED).exists():
+        if had_its_refund(op):
             raise DomainError(code="refund_once_only")
         avail = refundable(op)   # recomputed UNDER the lock; counts requested/pending/success reservations
         if amount <= 0 or amount > avail:
