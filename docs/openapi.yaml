@@ -21957,6 +21957,9 @@ components:
           items:
             $ref: '#/components/schemas/PieceIn'
           maxItems: 2000
+        buy_back:
+          type: boolean
+          default: false
       required:
       - qty
       - unit_cost

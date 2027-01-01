@@ -644,12 +644,14 @@ class Serial(TenantScopedModel):
     sold_line = models.ForeignKey("pos.InvoiceLine", on_delete=models.PROTECT, null=True, blank=True, related_name="serial_items")
     sold_on = models.DateField(null=True, blank=True)
     warranty_until = models.DateField(null=True, blank=True)
+    bought_back = models.BooleanField(default=False, db_default=False)      # sold, then bought again: this row stays with the old sale, the piece goes on in a new row
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_serial_tenant_id"),
-                       models.UniqueConstraint(fields=["tenant", "serial"], name="uniq_serial"),
-                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2=""), name="uniq_serial2")]
+                       models.UniqueConstraint(fields=["tenant", "serial"], condition=Q(bought_back=False), name="uniq_serial"),
+                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2="") & Q(bought_back=False), name="uniq_serial2"),
+                       models.CheckConstraint(condition=Q(bought_back=False) | Q(status="sold"), name="serial_bought_back_sold")]
         indexes = [models.Index(fields=["tenant", "product", "status"])]
 
 

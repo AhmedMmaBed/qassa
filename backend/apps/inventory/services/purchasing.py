@@ -32,6 +32,7 @@ class ReceiptLineIn:
     serials: list = field(default_factory=list)
     order_line_id: int | None = None
     value: Decimal | None = None                    # what the order says this quantity costs, after discounts
+    buy_back: bool = False                          # bought from the customer we sold it to
 
 
 def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, notes="", warehouse=None, order=None) -> GoodsReceipt:
@@ -61,7 +62,7 @@ def receive_goods(*, branch, supplier_id, lines: list[ReceiptLineIn], user, note
         for p, qty, cost, line_total, ln in planned:
             move = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=cost, source=("inventory.grn", grn.id), user=user,
                                  warehouse_id=grn.warehouse_id, batches=ln.batches, serials=ln.serials, supplier_id=supplier.id,
-                                 value=line_total)
+                                 value=line_total, buy_back=ln.buy_back)
             GoodsReceiptLine.objects.create(receipt=grn, product=p, qty=qty, unit_cost=cost, line_total=line_total, order_line_id=ln.order_line_id, move=move)
         if grn.total > 0:   # free goods (samples, bonus) are counted on the shelf at no value: nothing to post
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id,
@@ -352,18 +353,19 @@ class PurchaseLineIn:
     serials: list = field(default_factory=list)
     new_product: dict | None = None    # {name_ar, name_en?, kind, sale_price?, barcode?}: added to the catalogue on the way
     unit_id: int | None = None         # bought by this ProductUnit (a carton): qty and unit_cost are of it. Batches stay in base units
+    buy_back: bool = False
 
 
 def _received(pid, ln: PurchaseLineIn) -> ReceiptLineIn:
     """Cartons become base units. The value stays what was typed (cartons x price), so the bill matches the supplier's paper."""
     if not ln.unit_id:
-        return ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials)
+        return ReceiptLineIn(product_id=pid, qty=ln.qty, unit_cost=ln.unit_cost, batches=ln.batches, serials=ln.serials, buy_back=ln.buy_back)
     p = Product.objects.select_related("base_unit").prefetch_related("units__unit").filter(id=pid, is_active=True).first() or _raise("product_unknown")
     _name, _factor, base = products.bought_in(p, ln.unit_id, Decimal(ln.qty))
     if base <= 0:
         raise DomainError(code="stock_qty_invalid")
     value = money(Decimal(ln.qty) * Decimal(ln.unit_cost))
-    return ReceiptLineIn(product_id=pid, qty=base, unit_cost=round_cost(value / base), value=value, batches=ln.batches, serials=ln.serials)
+    return ReceiptLineIn(product_id=pid, qty=base, unit_cost=round_cost(value / base), value=value, batches=ln.batches, serials=ln.serials, buy_back=ln.buy_back)
 
 
 def purchase(*, branch, lines: list[PurchaseLineIn], user, supplier_id=None, supplier_name="", supplier_ref="",
