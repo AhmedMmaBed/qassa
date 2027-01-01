@@ -28,6 +28,11 @@ class Tenant(models.Model):
     # practising before opening: nothing leaves to customers, and going live erases it (services/training.py). One way.
     training = models.BooleanField(default=False)
     live_at = models.DateTimeField(null=True, blank=True)
+    # opened by its owner on the site and not looked at by our team yet: not shown to the public, and nothing reaches other people
+    # from it (services/review.py)
+    in_review = models.BooleanField(default=False, db_default=False)
+    # opened by its owner on the site; stays after the review. Our team, and not the owner, ends its training (services/signup.py)
+    self_opened = models.BooleanField(default=False, db_default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -40,6 +45,10 @@ class Tenant(models.Model):
 
 class LegalEntity(TenantScopedModel):
     """The legal owner of the books (commercial registration). Financial documents always carry it."""
+    class StockMethod(models.TextChoices):
+        AVERAGE = "average"
+        FIFO = "fifo"
+
     name_ar = models.CharField(max_length=200)
     name_en = models.CharField(max_length=200, blank=True)
     commercial_registration = models.CharField(max_length=50, blank=True)
@@ -47,10 +56,13 @@ class LegalEntity(TenantScopedModel):
     address = models.TextField(blank=True)
     base_currency = models.CharField(max_length=3, default="KWD")
     fiscal_year_start_month = models.PositiveSmallIntegerField(default=1)
+    # how goods leaving stock are costed. The database refuses a change once the entity has a stock movement (inventory 0026)
+    stock_method = models.CharField(max_length=8, choices=StockMethod.choices, default=StockMethod.AVERAGE, db_default=StockMethod.AVERAGE.value)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_legalentity_tenant_id")]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_legalentity_tenant_id"),
+                       models.CheckConstraint(condition=models.Q(stock_method__in=["average", "fifo"]), name="legalentity_stock_method")]
 
     def __str__(self):
         return self.name_ar

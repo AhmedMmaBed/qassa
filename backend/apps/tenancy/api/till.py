@@ -11,10 +11,10 @@ from apps.tenancy.models import Branch, BranchTillSettings
 from apps.tenancy.services import till
 
 
-def whole_company(request):
+def whole_company(request, code="till_settings_company"):
     """Someone who manages one branch does not loosen the rules that watch over it."""
     if request.membership.branch_ids() is not None:
-        raise DomainError(code="till_settings_company")
+        raise DomainError(code=code)
 
 
 # null: as the company

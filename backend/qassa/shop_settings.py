@@ -1,4 +1,4 @@
-"""Settings of the online shops' service. The same code and database as the back-office, but a separate process on a separate domain (D-025):
+"""Settings of the online shops' service. The same code and database as the back-office, but a separate process on a separate domain (D-026):
 it has no sign-in, no sessions, no admin and no API, and its database connection cannot write."""
 from qassa.settings import *  # noqa: F403
 from qassa.settings import DATABASES, SHOP_DOMAIN, TENANT_BASE_DOMAIN

@@ -216,7 +216,7 @@ def _resolve_public_program(request, merchant_slug, program_slug):
     """Tenant by slug (or the company host it was reached on), then the published program. Suspended salons
     and unknown/unpublished programs 404 with no hint. Returns (tenant, program)."""
     from django.http import Http404
-    tenant = Tenant.objects.exclude(status=Tenant.Status.SUSPENDED).filter(slug=merchant_slug).first()
+    tenant = Tenant.objects.exclude(status=Tenant.Status.SUSPENDED).filter(slug=merchant_slug, in_review=False).first()
     if tenant is None:
         raise Http404
     if getattr(request, "domain_tenant_id", None) and request.domain_tenant_id != tenant.id:

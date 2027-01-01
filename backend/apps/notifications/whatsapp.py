@@ -6,6 +6,7 @@ QASSA_WHATSAPP_ADAPTER:
   console   — development/staging only: the message is written to the log, never delivered
   evolution — Evolution API v2 gateway (QASSA_WHATSAPP_URL + QASSA_WHATSAPP_TOKEN)
 """
+import http.client
 import json
 import logging
 import urllib.error
@@ -37,6 +38,18 @@ class GatewayError(DomainError):
     # Not 502: Cloudflare replaces an origin 502/504 with its own page, so the error code never reached the screen.
     status_code = 424
     code = "whatsapp_gateway_error"
+
+
+class GatewayUnclear(GatewayError):
+    """No proper answer to a request that had left: it may have been done, so it is not simply repeated."""
+
+
+class GatewayDown(GatewayError):
+    """No connection to the gateway at all: another number would not help."""
+
+
+class DeliveryUnclear(ChannelUnavailable):
+    """The same, for a message: it may have arrived."""
 
 
 class GatewayForbidden(GatewayError):
@@ -75,10 +88,13 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
         if e.code in (401, 403):
             raise GatewayForbidden(message="The WhatsApp gateway key is not allowed to do this (global key needed)",
                                    details={"status": e.code})
-        raise GatewayError(message=f"gateway {e.code}", details={"status": e.code})
-    except OSError as e:
+        raise (GatewayUnclear if e.code in (504, 520, 524) else GatewayError)(message=f"gateway {e.code}", details={"status": e.code})
+    except urllib.error.URLError as e:      # no connection: the request never left
         log.error("Evolution unreachable: %s", e)
-        raise GatewayError(message="WhatsApp gateway unreachable")
+        raise GatewayDown(message="WhatsApp gateway unreachable")
+    except (OSError, http.client.HTTPException, ValueError) as e:   # connected, then too slow, cut off, or an answer that cannot be read
+        log.error("Evolution gave no proper answer: %s", type(e).__name__)
+        raise GatewayUnclear(message="WhatsApp gateway unreachable")
 
 
 def _require_gateway():
@@ -95,8 +111,12 @@ def channel_for(tenant) -> WhatsAppChannel:
 
 def connect(tenant) -> dict:
     """Create the company's instance if needed and return a QR (base64 PNG) to scan from the salon's phone."""
+    return link(channel_for(tenant))
+
+
+def link(ch) -> dict:
+    """The same for any number: a company's, or one of the platform's."""
     _require_gateway()
-    ch = channel_for(tenant)
     if ch.state == WhatsAppChannel.State.NEW:
         try:
             _call("POST", "/instance/create", {"instanceName": ch.instance_name, "qrcode": True, "integration": "WHATSAPP-BAILEYS"})
@@ -191,21 +211,36 @@ def platform_available() -> bool:
     name = adapter()
     if name == "console":
         return settings.ENVIRONMENT != "production"
-    return name == "evolution" and bool(settings.QASSA.get("PLATFORM_WA_INSTANCE"))
+    from apps.notifications import numbers
+    return name == "evolution" and bool(numbers.for_codes())
 
 
 def send_platform_text(phone: str, text: str, *, kind: str) -> str:
-    """Send from the platform's own number (staff login codes). Never logs the text."""
+    """Send from the platform's own numbers, each in turn (staff login codes). Never logs the text."""
+    from apps.notifications import numbers
+    if adapter() != "evolution":
+        send_from(None, phone, text, kind=kind)
+        return adapter()
+    return numbers.send(phone, text, kind=kind)
+
+
+def send_from(number, phone: str, text: str, *, kind: str) -> str:
+    """Send from this one of the platform's numbers. Returns the message's WhatsApp id ("" when it is not known)."""
+    from apps.notifications import numbers
     name = adapter()
     if name == "console" and settings.ENVIRONMENT != "production":
         log.warning("WHATSAPP platform (console, not delivered) to %s [%s]", phone, kind)
-        return name
-    if not platform_available():
+        return ""
+    if name != "evolution" or number is None:
         raise ChannelUnavailable(message="The platform WhatsApp number is not configured")
-    instance = settings.QASSA["PLATFORM_WA_INSTANCE"]
     try:
-        _call("POST", f"/message/sendText/{instance}", {"number": phone, "text": text})
-    except GatewayError:
-        raise ChannelUnavailable(message="Sending failed; the platform WhatsApp number may be disconnected")
+        sent = _call("POST", f"/message/sendText/{number.instance_name}", {"number": phone, "text": text})
+    except GatewayUnclear:
+        numbers.used(number)
+        raise DeliveryUnclear(message="The WhatsApp gateway did not answer; the message may have been sent")
+    except GatewayError as e:
+        raise ChannelUnavailable(message="Sending failed; the platform WhatsApp number may be disconnected") from e
+    numbers.used(number)
     log.info("WHATSAPP platform sent to %s [%s]", phone, kind)
-    return name
+    key = sent.get("key") if isinstance(sent, dict) else None       # it was accepted: an odd answer only means the id is not known
+    return str((key.get("id") if isinstance(key, dict) else "") or "")[:100]

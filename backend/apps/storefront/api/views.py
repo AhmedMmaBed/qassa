@@ -69,6 +69,7 @@ class ShopView(ShopAPIView):
 
 
 class ShopLogoView(ShopAPIView):
+    closed_in_review = ("POST",)      # these pictures are public
     parser_classes = [MultiPartParser]
     required_permissions = {"POST": OWNER, "DELETE": OWNER}
 
@@ -132,6 +133,7 @@ class ShopProductsView(ShopAPIView):
 
 
 class ProductPhotosView(ShopAPIView):
+    closed_in_review = ("POST",)      # these pictures are public
     parser_classes = [MultiPartParser]
     required_permissions = {"GET": VIEW, "POST": EDIT}
 

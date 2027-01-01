@@ -34,7 +34,7 @@ class MfaSerializer(serializers.Serializer):
 
 def me_payload(user, request=None):
     """On a salon's own host (<slug>.<base>/dashboard) only that salon is offered; the API refuses the others there too."""
-    ms = Membership.objects.select_related("tenant", "role").filter(user=user, is_active=True)
+    ms = Membership.objects.select_related("tenant__subscription", "role").filter(user=user, is_active=True)
     domain = getattr(request, "domain_tenant_id", None)
     if domain:
         ms = ms.filter(tenant_id=domain)
@@ -44,11 +44,14 @@ def me_payload(user, request=None):
         for m in ms:
             m.pin_branch_id, m.all_branches = pin["branch"], False
     from apps.features.services.resolve import anywhere
+    from apps.identity.services.accounts import shown_email
+    from apps.platform.services.billing import trial_closes_on
     return {
-        "id": user.id, "email": user.email, "full_name": user.full_name, "language": user.preferred_language,
+        "id": user.id, "email": shown_email(user), "full_name": user.full_name, "language": user.preferred_language,
         "is_platform_staff": user.is_platform_staff and not domain,
         "is_platform_accountant": user.is_platform_accountant and not domain, "mfa_required": user.mfa_required, "domain_tenant_id": domain,
         "memberships": [{"tenant_id": m.tenant_id, "tenant_name": m.tenant.name, "tenant_status": m.tenant.status, "training": m.tenant.training,
+                         "in_review": m.tenant.in_review, "self_opened": m.tenant.self_opened, "trial_ends": trial_closes_on(m.tenant),
                          "tenant_business_type": m.tenant.default_business_type, "features": sorted(anywhere(m.tenant_id)),
                          "role": m.role.key, "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                          "permissions": sorted(m.permissions()), "all_branches": m.all_branches,
@@ -59,12 +62,14 @@ def me_payload(user, request=None):
 def _support(user):
     from apps.features.services.resolve import anywhere
     from apps.platform.api.console import active_support
+    from apps.platform.services.billing import trial_closes_on
     from apps.tenancy.api.base import support_membership
     out = []
     for acc in active_support(user):
         m = support_membership(user, acc.tenant_id)
         if m:
             out.append({"tenant_id": acc.tenant_id, "tenant_name": acc.tenant.name, "tenant_status": acc.tenant.status, "training": acc.tenant.training,
+                        "in_review": acc.tenant.in_review, "self_opened": acc.tenant.self_opened, "trial_ends": trial_closes_on(acc.tenant),
                         "tenant_business_type": acc.tenant.default_business_type, "features": sorted(anywhere(acc.tenant_id)), "role": m.role.key,
                         "role_name": {"ar": m.role.name_ar, "en": m.role.name_en},
                         "permissions": sorted(m.role.permissions), "all_branches": True, "branch_ids": [], "places": [],
@@ -74,6 +79,7 @@ def _support(user):
 
 MembershipOut = inline_serializer("MembershipOut", {
     "tenant_id": serializers.IntegerField(), "tenant_name": serializers.CharField(), "tenant_status": serializers.CharField(), "training": serializers.BooleanField(),
+    "in_review": serializers.BooleanField(), "self_opened": serializers.BooleanField(), "trial_ends": serializers.DateField(allow_null=True),
     "tenant_business_type": serializers.CharField(), "features": serializers.ListField(child=serializers.CharField()),
     "role": serializers.CharField(), "role_name": serializers.DictField(), "permissions": serializers.ListField(child=serializers.CharField()),
     "all_branches": serializers.BooleanField(), "branch_ids": serializers.ListField(child=serializers.IntegerField()), "places": serializers.ListField(child=serializers.IntegerField()),
@@ -348,7 +354,7 @@ class ChangePasswordView(APIView):
 
 
 class ForgotIn(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.CharField(max_length=254)   # the email, or the phone number saved on the account
 
 
 class ForgotPasswordView(APIView):
@@ -361,11 +367,14 @@ class ForgotPasswordView(APIView):
     @extend_schema(request=ForgotIn, responses={200: dict})
     def post(self, request):
         from apps.identity.models import User
+        from apps.core.throttling import Misses
         from apps.identity.services import accounts
         s = ForgotIn(data=request.data)
         s.is_valid(raise_exception=True)
-        user = User.objects.filter(email=s.validated_data["email"].lower(), is_active=True).first()
-        if user is not None and user.has_usable_password():
+        user = User.objects.filter(email=accounts.user_for_login(s.validated_data["email"]).lower(), is_active=True).first()
+        sent = Misses("reset", str(user.pk), 3, 3600) if user else None      # nobody fills another person's WhatsApp with links
+        if user is not None and user.has_usable_password() and not sent.reached():
+            sent.add()
             out = accounts.deliver(user, "reset")
             audit("auth.reset_requested", actor=user, data={"channel": out["channel"]}, ip=request.META.get("REMOTE_ADDR"))
             # a reset link is never shown to an anonymous caller; without email/WhatsApp an administrator must help

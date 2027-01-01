@@ -40,6 +40,7 @@ class WhatsAppView(TenantAPIView):
 
 class WhatsAppActionView(TenantAPIView):
     required_permissions = {"POST": "org.manage"}
+    closed_in_review = ("POST",)
 
     @extend_schema(request=None, responses=dict)
     def post(self, request, action):

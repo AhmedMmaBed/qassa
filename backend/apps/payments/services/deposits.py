@@ -86,6 +86,9 @@ def paid_deposit(appt) -> "OnlinePayment | None":
     return OnlinePayment.objects.filter(appointment=appt, purpose=OnlinePayment.Purpose.DEPOSIT, status=OnlinePayment.Status.PAID).first()
 
 
+KEPT = {"other_income": "OTHER_INCOME", "service_revenue": "SERVICE_REVENUE"}
+
+
 def on_status(appt, new, *, by_customer: bool):
     """Booking left the active states: refund in time (or when the salon cancels), keep it when late or a no-show."""
     from apps.accounting.services.posting import Line, post_entry
@@ -99,10 +102,13 @@ def on_status(appt, new, *, by_customer: bool):
         Appointment.objects.filter(id=appt.id).update(deposit_status="refunding")
         _refund_after_commit(op.id, appt.tenant_id)   # outbox row in this same transaction: runs only if it commits
         return
-    post_entry(legal_entity_id=appt.branch.legal_entity_id, entry_date=timezone.localdate(), kind="auto", branch_id=appt.branch_id,
+    from apps.finance.services import policies
+    today = timezone.localdate()
+    income = KEPT[policies.value(appt.branch.legal_entity_id, "kept_deposit", today)]
+    post_entry(legal_entity_id=appt.branch.legal_entity_id, entry_date=today, kind="auto", branch_id=appt.branch_id,
                source_type="payments.deposit", source_id=f"{op.id}:kept", event_type="deposit.forfeited", memo=f"Deposit kept {op.reference}",
                lines=[Line("CUSTOMER_DEPOSITS", debit=op.amount, branch_id=appt.branch_id),
-                      Line("OTHER_INCOME", credit=op.amount, branch_id=appt.branch_id)])
+                      Line(income, credit=op.amount, branch_id=appt.branch_id)])
     Appointment.objects.filter(id=appt.id).update(deposit_status="forfeited")
 
 

@@ -12,6 +12,7 @@ from apps.core.errors import DomainError
 from apps.inventory.models import Product
 from apps.storefront.models import Listing, Photo, Shop
 from apps.storefront.services import visit
+from apps.tenancy.services.review import InReview
 
 
 def missing(shop: Shop) -> list[str]:
@@ -29,6 +30,8 @@ def save(tenant, values: dict, actor) -> Shop:
         if gone := missing(shop):
             raise DomainError(code="shop_incomplete", details={"missing": gone})
         if not was:
+            if tenant.in_review:      # opened on the site by somebody our team has not looked at yet: shown to nobody
+                raise InReview()
             if not settings.SHOP_DOMAIN:
                 raise DomainError(code="shop_no_address")
             if reason := visit.why_closed(shop):

@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("inventory", "0023_unit_size"),
         ("pos", "0025_cash_rounding"),
-        ("tenancy", "0030_orders_permission"),
+        ("tenancy", "0034_orders_permission"),
     ]
 
     operations = [

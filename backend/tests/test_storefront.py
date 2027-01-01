@@ -48,6 +48,22 @@ def product(t, name="حليب", price="1.250", qty="10", listed=True, **kw):
     return p
 
 
+def test_a_company_in_review_has_no_shop(db):
+    t, c = shop_company()
+    p = product(t)
+    open_shop(t, c)
+    assert visitor(t, "/").status_code == 200
+    Tenant.objects.filter(id=t.id).update(in_review=True)
+    assert visitor(t, "/").status_code == 404 and visitor(t, f"/p/{p.id}").status_code == 404
+    Shop.unscoped.update(is_open=False)
+    r = c.patch("/api/v1/shop", {"is_open": True}, format="json")
+    assert r.status_code == 403 and code(r) == "in_review"
+    for path in ("shop/logo", f"shop/products/{p.id}/photos"):
+        assert code(c.post(f"/api/v1/{path}", {}, format="multipart")) == "in_review"
+    Tenant.objects.filter(id=t.id).update(in_review=False)
+    assert c.patch("/api/v1/shop", {"is_open": True}, format="json").status_code == 200 and visitor(t, "/").status_code == 200
+
+
 def open_shop(t, c, **kw):
     with tenant_context(t.id):
         b = Branch.objects.first().id

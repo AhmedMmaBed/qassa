@@ -807,6 +807,157 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies:
+    get:
+      operationId: v1_accounting_policies_retrieve
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_accounting_policies_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyChoiceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/{id}/withdraw:
+    post:
+      operationId: v1_accounting_policies_withdraw_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyWithdrawIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/approvals:
+    post:
+      operationId: v1_accounting_policies_approvals_create
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyApproveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/approvals/{id}:
+    get:
+      operationId: v1_accounting_policies_approvals_retrieve
+      description: One approval with the sheet exactly as it was approved.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -6589,6 +6740,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformSettings'
           description: ''
+  /api/v1/platform/site-chat:
+    get:
+      operationId: v1_platform_site_chat_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteChatOut'
+          description: ''
+    post:
+      operationId: v1_platform_site_chat_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SiteChatIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteChatOut'
+          description: ''
+  /api/v1/platform/site-chat/forget:
+    post:
+      operationId: v1_platform_site_chat_forget_create
+      description: Delete one person's conversation when they ask. The audit row can
+        never be removed, so it does not say whose it was.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteChatForgetIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SiteChatForgetIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SiteChatForgetIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/platform/subdomain-check:
     get:
       operationId: v1_platform_subdomain_check_retrieve
@@ -6681,6 +6900,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TenantOut'
+          description: ''
+  /api/v1/platform/tenants/{id}/approve:
+    post:
+      operationId: v1_platform_tenants_approve_create
+      description: Our team looked at a company opened on the site.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignUpApproveIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpApproved'
           description: ''
   /api/v1/platform/tenants/{id}/billing:
     get:
@@ -6897,6 +7148,40 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/platform/tenants/{id}/go-live:
+    post:
+      operationId: v1_platform_tenants_go_live_create
+      description: 'Our team, with the password of whoever does it: ends the training
+        of a company opened on the site. There is no way back.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignUpGoLiveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpLive'
+          description: ''
   /api/v1/platform/tenants/{id}/grants:
     post:
       operationId: v1_platform_tenants_grants_create
@@ -7084,6 +7369,161 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TicketOut'
+          description: ''
+  /api/v1/platform/whatsapp/numbers:
+    get:
+      operationId: v1_platform_whatsapp_numbers_list
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    post:
+      operationId: v1_platform_whatsapp_numbers_create
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformNumberIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+  /api/v1/platform/whatsapp/numbers/{id}:
+    get:
+      operationId: v1_platform_whatsapp_numbers_retrieve
+      description: 'With its state as the gateway sees it now: the screen asks while
+        the code is being scanned.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    patch:
+      operationId: v1_platform_whatsapp_numbers_partial_update
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformNumberPatch'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformNumberOut'
+          description: ''
+    delete:
+      operationId: v1_platform_whatsapp_numbers_destroy
+      description: |-
+        The platform's own WhatsApp numbers (notifications/numbers.py). Staff may look. Whoever holds one of these phones reads the sign-in
+        codes it sends, so every change needs a superuser and their password again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/whatsapp/numbers/{id}/link:
+    post:
+      operationId: v1_platform_whatsapp_numbers_link_create
+      description: 'A QR to scan from the number''s own phone: whoever scans it links
+        that phone. It is in this answer only.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/pos/approvals:
     get:
@@ -9155,6 +9595,7 @@ paths:
       tags:
       - v1
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -9222,6 +9663,7 @@ paths:
       tags:
       - v1
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -9230,6 +9672,124 @@ paths:
               schema:
                 type: string
                 format: binary
+          description: ''
+  /api/v1/public/signup:
+    get:
+      operationId: v1_public_signup_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpInfo'
+          description: ''
+  /api/v1/public/signup/finish:
+    post:
+      operationId: v1_public_signup_finish_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FinishIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpDone'
+          description: ''
+  /api/v1/public/signup/resend:
+    post:
+      operationId: v1_public_signup_resend_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpSent'
+          description: ''
+  /api/v1/public/signup/start:
+    post:
+      operationId: v1_public_signup_start_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpSent'
+          description: ''
+  /api/v1/public/signup/verify:
+    post:
+      operationId: v1_public_signup_verify_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodeIn'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpProven'
           description: ''
   /api/v1/public/site:
     get:
@@ -12683,6 +13243,48 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/stock/settings:
+    get:
+      operationId: v1_stock_settings_retrieve
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
+    patch:
+      operationId: v1_stock_settings_partial_update
+      description: The shop's choices for buying, stock and new products. Read by
+        the screens that start from them.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBuyingSettings'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyingSettings'
+          description: ''
   /api/v1/stock/tasks:
     get:
       operationId: stock_tasks_list
@@ -13251,8 +13853,9 @@ paths:
   /api/v1/training/go-live:
     post:
       operationId: v1_training_go_live_create
-      description: 'The owner, with their password: erases the training work and starts
-        for real. Works once.'
+      description: |-
+        The owner, with their password: erases the training work and starts for real. Works once. For a company opened on the site our team does it
+        (SignUpGoLiveView).
       tags:
       - v1
       requestBody:
@@ -14638,6 +15241,27 @@ components:
         * `men` - Men
         * `women` - Women
         * `retail` - Retail
+    BuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     CancelIn:
       type: object
       properties:
@@ -14647,6 +15271,16 @@ components:
           minLength: 3
       required:
       - reason
+    CapacityEnum:
+      enum:
+      - company
+      - licensed
+      - owner
+      type: string
+      description: |-
+        * `company` - The company's accountant
+        * `licensed` - Licensed external accountant
+        * `owner` - The owner, without an accountant
     CardStepIn:
       type: object
       properties:
@@ -15023,6 +15657,18 @@ components:
         notes:
           type: string
           default: ''
+    CodeIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+      required:
+      - code
+      - token
     CodesIn:
       type: object
       properties:
@@ -16004,6 +16650,18 @@ components:
           maxLength: 80
       required:
       - date_to
+    FinishIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          maxLength: 128
+      required:
+      - password
+      - token
     FloatSourceEnum:
       enum:
       - safe
@@ -16025,7 +16683,7 @@ components:
       properties:
         email:
           type: string
-          format: email
+          maxLength: 254
       required:
       - email
     FreezeIn:
@@ -16994,6 +17652,33 @@ components:
       description: |-
         * `ar` - ar
         * `en` - en
+    LeadCompany:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        in_review:
+          type: boolean
+        slug:
+          type: string
+        wanted_name:
+          type: string
+        trial_ends:
+          type: string
+          format: date
+          nullable: true
+        data_due:
+          type: boolean
+      required:
+      - data_due
+      - id
+      - in_review
+      - slug
+      - status
+      - trial_ends
+      - wanted_name
     LeadIn:
       type: object
       properties:
@@ -17134,10 +17819,16 @@ components:
           type: string
           format: date-time
           readOnly: true
+        company:
+          allOf:
+          - $ref: '#/components/schemas/LeadCompany'
+          nullable: true
+          readOnly: true
       required:
       - branches
       - business_type
       - city
+      - company
       - contact_method
       - contact_name
       - created_at
@@ -17480,6 +18171,14 @@ components:
           type: string
         training:
           type: boolean
+        in_review:
+          type: boolean
+        self_opened:
+          type: boolean
+        trial_ends:
+          type: string
+          format: date
+          nullable: true
         tenant_business_type:
           type: string
         features:
@@ -17513,16 +18212,19 @@ components:
       - all_branches
       - branch_ids
       - features
+      - in_review
       - permissions
       - places
       - role
       - role_name
+      - self_opened
       - support
       - tenant_business_type
       - tenant_id
       - tenant_name
       - tenant_status
       - training
+      - trial_ends
     MergeIn:
       type: object
       properties:
@@ -17792,6 +18494,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        barcode:
+          type: string
+          default: ''
+          maxLength: 64
       required:
       - name_ar
     NewProductInKindEnum:
@@ -17852,6 +18558,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
         branch_id:
           type: integer
           writeOnly: true
@@ -18124,6 +18833,15 @@ components:
       description: |-
         * `58` - 58
         * `80` - 80
+    PasswordIn:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+      required:
+      - password
     PatchedAccountAdminIn:
       type: object
       properties:
@@ -18401,6 +19119,27 @@ components:
           maxLength: 120
         is_active:
           type: boolean
+    PatchedBuyingSettings:
+      type: object
+      properties:
+        pay_first:
+          $ref: '#/components/schemas/PayFirstEnum'
+        ref_required:
+          type: boolean
+        expiry_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+        count_blind:
+          type: boolean
+        base_unit:
+          type: integer
+          nullable: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
     PatchedCashRule:
       type: object
       properties:
@@ -18846,6 +19585,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+        company:
+          allOf:
+          - $ref: '#/components/schemas/LeadCompany'
+          nullable: true
+          readOnly: true
     PatchedLocation:
       type: object
       properties:
@@ -19071,6 +19815,22 @@ components:
           type: boolean
         features_ar: {}
         features_en: {}
+    PatchedPlatformNumberPatch:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+        label:
+          type: string
+          maxLength: 60
+        per_day:
+          type: integer
+          maximum: 5000
+          minimum: 1
+        is_active:
+          type: boolean
     PatchedPlatformSettings:
       type: object
       properties:
@@ -19089,6 +19849,9 @@ components:
             type: string
             maxLength: 20
           maxItems: 10
+        chat_facts:
+          type: string
+          maxLength: 6000
         headline_ar:
           type: string
           maxLength: 200
@@ -19112,6 +19875,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        signup_open:
+          type: boolean
+        signup_daily_limit:
+          type: integer
+          maximum: 200
+          minimum: 0
+        signup_check_ready:
+          type: boolean
+          readOnly: true
     PatchedPriceList:
       type: object
       properties:
@@ -19901,6 +20673,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
     PayEnum:
       enum:
       - later
@@ -19911,6 +20686,16 @@ components:
         * `later` - later
         * `cash` - cash
         * `transfer` - transfer
+    PayFirstEnum:
+      enum:
+      - later
+      - cash
+      - transfer
+      type: string
+      description: |-
+        * `later` - Later
+        * `cash` - Cash
+        * `transfer` - Transfer
     PayIn:
       type: object
       description: 'For a payment by the bank: which one. Left out or null: "Bank"
@@ -20202,6 +20987,84 @@ components:
         * `android` - android
         * `ios` - ios
         * `other` - other
+    PlatformNumberIn:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 200
+        label:
+          type: string
+          maxLength: 60
+        purpose:
+          $ref: '#/components/schemas/PlatformNumberInPurposeEnum'
+        per_day:
+          type: integer
+          maximum: 5000
+          minimum: 1
+          default: 200
+      required:
+      - label
+      - password
+      - purpose
+    PlatformNumberInPurposeEnum:
+      enum:
+      - codes
+      - chat
+      type: string
+      description: |-
+        * `codes` - codes
+        * `chat` - chat
+    PlatformNumberOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          maxLength: 60
+        purpose:
+          $ref: '#/components/schemas/PlatformNumberOutPurposeEnum'
+        is_active:
+          type: boolean
+        per_day:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        phone:
+          type: string
+          maxLength: 20
+        checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        sent_today:
+          type: integer
+          readOnly: true
+        first:
+          type: boolean
+          readOnly: true
+        wrong_phone:
+          type: boolean
+          readOnly: true
+      required:
+      - first
+      - id
+      - label
+      - sent_today
+      - wrong_phone
+    PlatformNumberOutPurposeEnum:
+      enum:
+      - codes
+      - chat
+      type: string
+      description: |-
+        * `codes` - Codes
+        * `chat` - Chat
     PlatformSettings:
       type: object
       properties:
@@ -20220,6 +21083,9 @@ components:
             type: string
             maxLength: 20
           maxItems: 10
+        chat_facts:
+          type: string
+          maxLength: 6000
         headline_ar:
           type: string
           maxLength: 200
@@ -20243,6 +21109,17 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        signup_open:
+          type: boolean
+        signup_daily_limit:
+          type: integer
+          maximum: 200
+          minimum: 0
+        signup_check_ready:
+          type: boolean
+          readOnly: true
+      required:
+      - signup_check_ready
     PointsAdjustIn:
       type: object
       properties:
@@ -20257,6 +21134,72 @@ components:
       - customer_id
       - note
       - points
+    PolicyApproveIn:
+      type: object
+      properties:
+        seen:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 120
+        capacity:
+          $ref: '#/components/schemas/CapacityEnum'
+        licence:
+          type: string
+          default: ''
+          maxLength: 60
+        remarks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyRemarkIn'
+      required:
+      - capacity
+      - name
+      - seen
+    PolicyChoiceIn:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 30
+        value:
+          type: string
+          maxLength: 30
+        valid_from:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - key
+      - reason
+      - valid_from
+      - value
+    PolicyRemarkIn:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 30
+        agree:
+          type: boolean
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - agree
+      - code
+    PolicyWithdrawIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+      required:
+      - reason
     PosModeEnum:
       enum:
       - salon
@@ -20921,6 +21864,9 @@ components:
         new_product:
           allOf:
           - $ref: '#/components/schemas/NewProductIn'
+          nullable: true
+        unit_id:
+          type: integer
           nullable: true
         qty:
           type: string
@@ -22239,6 +23185,124 @@ components:
           default: '0.000'
       required:
       - name
+    SignUpApproveIn:
+      type: object
+      properties:
+        address:
+          type: string
+          default: ''
+          maxLength: 40
+    SignUpApproved:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        in_review:
+          type: boolean
+      required:
+      - id
+      - in_review
+      - slug
+    SignUpDone:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
+    SignUpGoLiveIn:
+      type: object
+      properties:
+        password:
+          type: string
+      required:
+      - password
+    SignUpInfo:
+      type: object
+      properties:
+        open:
+          type: boolean
+        trial_days:
+          type: integer
+        check:
+          type: string
+        activities:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - activities
+      - check
+      - open
+      - trial_days
+    SignUpLive:
+      type: object
+      properties:
+        id:
+          type: integer
+        training:
+          type: boolean
+      required:
+      - id
+      - training
+    SignUpProven:
+      type: object
+      properties:
+        proven:
+          type: boolean
+        has_account:
+          type: boolean
+      required:
+      - has_account
+      - proven
+    SignUpSent:
+      type: object
+      properties:
+        token:
+          type: string
+        resend_after:
+          type: integer
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - resend_after
+    SiteChatForgetIn:
+      type: object
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+      required:
+      - phone
+    SiteChatIn:
+      type: object
+      properties:
+        'on':
+          type: boolean
+      required:
+      - 'on'
+    SiteChatOut:
+      type: object
+      properties:
+        'on':
+          type: boolean
+        available:
+          type: boolean
+        suggestions:
+          type: boolean
+        numbers:
+          type: integer
+        gateway_told:
+          type: boolean
+      required:
+      - available
+      - numbers
+      - 'on'
+      - suggestions
     SiteEnum:
       enum:
       - kiosk
@@ -22301,6 +23365,65 @@ components:
         * `cash` - cash
         * `bank` - bank
         * `payroll` - payroll
+    StartIn:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        business_name:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          maxLength: 20
+        activity:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        email:
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+          - type: string
+            maxLength: 0
+        wanted_name:
+          type: string
+          default: ''
+          maxLength: 40
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LangEnum'
+          default: ar
+        accept_terms:
+          type: boolean
+        website:
+          type: string
+          default: ''
+          maxLength: 300
+        check:
+          type: string
+          default: ''
+          maxLength: 2048
+      required:
+      - accept_terms
+      - activity
+      - business_name
+      - full_name
+      - phone
+    StateEnum:
+      enum:
+      - new
+      - connecting
+      - open
+      - close
+      type: string
+      description: |-
+        * `new` - New
+        * `connecting` - Connecting
+        * `open` - Open
+        * `close` - Close
     StatusIn:
       type: object
       properties:
@@ -22882,6 +24005,10 @@ components:
           $ref: '#/components/schemas/TenantStatusEnum'
         training:
           type: boolean
+        in_review:
+          type: boolean
+        self_opened:
+          type: boolean
         default_business_type:
           $ref: '#/components/schemas/BusinessTypeEnum'
         plan:
@@ -23050,6 +24177,14 @@ components:
       - amount
       - branch_id
       - method
+    TokenIn:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+      required:
+      - token
     ToneEnum:
       enum:
       - friendly
@@ -23435,6 +24570,9 @@ components:
           default: storage
         is_active:
           type: boolean
+        receives:
+          type: boolean
+          default: false
       required:
       - branch
       - branch_name

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Name | KUW1 |
-| Said as | Kuwait One, كويت ون |
+| Never write | Kuwait One, كويت ون, الكويت 1: the owner chose KUW1 alone, in Arabic too, to stay clear of the limits on trade names (Ministerial Decision 127 of 2023) and trademarks |
 | Domain | kuw1.com |
 | Category | Business Technology & Retail Management Solutions |
 | Tagline | One Platform. Every Business. / منصة واحدة لكل أعمالك. |

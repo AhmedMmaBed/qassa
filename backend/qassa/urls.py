@@ -8,6 +8,7 @@ from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
 from apps.accounting.api import treasury_views as trs
 from apps.accounting.api.banks import BanksView
+from apps.finance.api import policies as pol
 from apps.finance.api import views as ret
 from apps.identity.api import views as auth
 from apps.tenancy.api import pin
@@ -46,6 +47,7 @@ from apps.customers.api import app as capp
 from apps.customers.api import app_more as cmore
 from apps.platform.api import console as con
 from apps.platform.api import books
+from apps.platform.api import signup as sgn
 from apps.pos.api import manage
 from apps.platform.api.site_parts import PublicSitePartView
 from apps.pos.api import report_views as rep
@@ -145,6 +147,10 @@ urlpatterns = [
     path(api + "accounting/books-check", ret.BooksCheckView.as_view()),
     path(api + "accounting/method-settlements", ret.MethodSettlementsView.as_view()),
     path(api + "accounting/method-settlements/<int:pk>/cancel", ret.MethodSettlementCancelView.as_view()),
+    path(api + "accounting/policies", pol.PoliciesView.as_view()),
+    path(api + "accounting/policies/<int:pk>/withdraw", pol.PolicyWithdrawView.as_view()),
+    path(api + "accounting/policies/approvals", pol.PolicyApprovalsView.as_view()),
+    path(api + "accounting/policies/approvals/<int:pk>", pol.PolicyApprovalView.as_view()),
     path(api + "accounting/tax", ret.TaxView.as_view()),
     path(api + "accounting/tax/codes", ret.TaxCodesView.as_view()),
     path(api + "accounting/tax/rates", ret.TaxRatesView.as_view()),
@@ -190,6 +196,13 @@ urlpatterns = [
     path(api + "support/tickets", con.MyTicketsView.as_view()),
     path(api + "support/tickets/<int:pk>/reply", con.MyTicketReplyView.as_view()),
     path(api + "subscription/invoices", con.MyInvoicesView.as_view()),
+    path(api + "public/signup", sgn.SignUpInfoView.as_view()),
+    path(api + "public/signup/start", sgn.SignUpStartView.as_view()),
+    path(api + "public/signup/resend", sgn.SignUpResendView.as_view()),
+    path(api + "public/signup/verify", sgn.SignUpVerifyView.as_view()),
+    path(api + "public/signup/finish", sgn.SignUpFinishView.as_view()),
+    path(api + "platform/tenants/<int:pk>/approve", sgn.SignUpApproveView.as_view()),
+    path(api + "platform/tenants/<int:pk>/go-live", sgn.SignUpGoLiveView.as_view()),
     path(api + "public/leads", con.PublicLeadView.as_view()),
     path(api + "public/site", con.PublicSiteView.as_view()),
     path(api + "public/site/<str:lang>/<str:part>", PublicSitePartView.as_view()),
@@ -198,6 +211,12 @@ urlpatterns = [
     path(api + "platform/books/accountants/<int:pk>", books.AccountantView.as_view()),
     path(api + "platform/tenants/<int:pk>/books", books.BooksAccessView.as_view()),
     path(api + "platform/settings", con.PlatformSettingsView.as_view()),
+    path(api + "platform/site-chat", con.SiteChatView.as_view()),
+    path(api + "platform/whatsapp/numbers", con.PlatformNumbersView.as_view()),
+    path(api + "platform/whatsapp/numbers/<int:pk>", con.PlatformNumberView.as_view()),
+    path(api + "platform/whatsapp/numbers/<int:pk>/link", con.PlatformNumberLinkView.as_view()),
+    path(api + "platform/site-chat/forget", con.SiteChatForgetView.as_view()),
+    path(api + "platform/whatsapp/hook", con.SiteChatHookView.as_view()),
     path(api + "platform/plans/<int:pk>", plat.PlanDetailView.as_view()),
     # industries and features
     path(api + "features", feat.FeaturesView.as_view()),
@@ -382,6 +401,7 @@ urlpatterns = [
     path(api + "purchasing/performance", proc.PerformanceView.as_view()),
     path(api + "purchasing/history", proc.HistoryView.as_view()),
     path(api + "stock/levels", stk.StockView.as_view()),
+    path(api + "stock/settings", stk.BuyingSettingsView.as_view()),
     path(api + "stock/alerts", stk.StockAlertsView.as_view()),
     path(api + "stock/warehouses", stk.WarehousesView.as_view()),
     path(api + "stock/warehouses/<int:pk>", stk.WarehouseView.as_view()),

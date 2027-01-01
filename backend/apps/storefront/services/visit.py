@@ -35,7 +35,7 @@ def shop_at(host: str) -> Shop | None:
     if not settings.SHOP_DOMAIN or base != settings.SHOP_DOMAIN:
         return None
     # unscoped: this lookup is what decides the tenant
-    shop = (Shop.unscoped.select_related("tenant", "branch").filter(tenant__slug=label, is_open=True, branch__is_active=True)
+    shop = (Shop.unscoped.select_related("tenant", "branch").filter(tenant__slug=label, tenant__in_review=False, is_open=True, branch__is_active=True)
             .exclude(tenant__status=Tenant.Status.SUSPENDED).first())
     if shop is None:
         return None

@@ -1,5 +1,5 @@
 """Settings of the shops' checkout: like the shops' own service (no sign-in, no sessions, no admin, no API, the shops' domain only), but it may write,
-because an order has to be kept. That is why it is apart: it renders no theme (D-026)."""
+because an order has to be kept. That is why it is apart: it renders no theme (D-027)."""
 from qassa.shop_settings import *  # noqa: F403
 from qassa.shop_settings import DATABASES
 

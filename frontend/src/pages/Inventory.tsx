@@ -15,6 +15,7 @@ import { totalOf } from '../purchasing/buy'
 import { buyBody, BuyLines, type Bought } from '../purchasing/BuyLines'
 import { SupplierNo } from '../purchasing/common'
 import { batchBody, PlaceSelect, TrackIn, usable, useWarehouses, type BatchRow } from '../stock/common'
+import { receivingPlace, useBuyingSettings } from '../stock/settings'
 
 type Tab = 'products' | 'receipts' | 'suppliers' | 'moves' | 'payables'
 type PayablesRow = { supplier_id: number; supplier: string; phone: string; total: string; buckets: Record<string, string>; bills: { number: string; supplier_ref: string; due_date: string | null; balance: string; overdue_days: number }[] }
@@ -53,6 +54,7 @@ export default function Inventory() {
   const sSave = useSave<Supplier>([['suppliers']], done)
   const { has } = useFeatures(branch?.id)
   const shop = has('product_catalogue')
+  const { settings } = useBuyingSettings()
   const houses = useWarehouses(branch?.id, !!branch && has('warehouses'))
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
@@ -68,7 +70,7 @@ export default function Inventory() {
     <>
       <Head title={t('nav.inventory')} sub={t('inv2.sub')}>
         {tab === 'products' && purchase && <button className="btn primary" onClick={() => { pSave.reset(); setPForm({ sku: '', name_ar: '', name_en: '', kind: 'retail', unit: 'pcs', sale_price: '', open_price: false, is_active: true }) }}><Icon name="plus" />{t('inv2.addProduct')}</button>}
-        {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: 'later', reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }], buy: [] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
+        {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: settings.pay_first, reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }], buy: [] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
         {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '', code: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
       <div className="tabs">{(['products', ...(purchase || showCost ? ['receipts' as Tab] : []), 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
@@ -158,7 +160,7 @@ export default function Inventory() {
       <Dialog open={!!grn} wide title={t('inv2.newPurchase')} onClose={() => setGrn(null)} busy={gSave.busy || (shop && !grn?.buy.length)} submitLabel={t('inv2.savePurchase')}
         onSubmit={() => { const g = grn!; const sup = suppliers.data?.find((x) => x.name.trim() === g.supplier.trim())
           gSave.save({ path: '/inventory/purchases', idempotencyKey: grnKey, body: { branch_id: branch.id, supplier_id: sup?.id ?? null, supplier_name: g.supplier,
-            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, bank_id: g.bank_id, notes: g.notes, tax: g.tax || '0', warehouse_id: Number(g.warehouse) || null,
+            supplier_ref: g.supplier_ref, pay: g.pay, reference: g.reference, bank_id: g.bank_id, notes: g.notes, tax: g.tax || '0', warehouse_id: Number(g.warehouse ?? receivingPlace(houses.data)) || null,
             lines: shop ? buyBody(g.buy) : g.lines.filter((l) => l.name.trim() && Number(l.qty) > 0).map((l) => { const p = products.data?.find((x) => x.name_ar === l.name.trim() || x.name_en === l.name.trim())
               return { ...(p ? { product_id: p.id } : { new_product: { name_ar: l.name.trim(), kind: l.kind } }), qty: l.qty, unit_cost: l.unit_cost || '0', ...(p?.track_batch ? { batches: batchBody(p, l.batches ?? [], l.qty) } : {}), ...(p?.track_serial ? { serials: l.serials ?? [] } : {}) } }) } }) }}>
         {grn && (() => { const known = (n: string) => products.data?.some((x) => x.name_ar === n.trim() || x.name_en === n.trim())
@@ -170,9 +172,9 @@ export default function Inventory() {
             <label className="field">{t('inv2.supplier')}<input className="input" list="sup-list" value={grn.supplier} placeholder={t('inv2.supplierPh')} onChange={(e) => setGrn({ ...grn, supplier: e.target.value })} required />
               <datalist id="sup-list">{suppliers.data?.map((s) => <option key={s.id} value={s.name} />)}</datalist>
               {grn.supplier.trim() && !suppliers.data?.some((x) => x.name.trim() === grn.supplier.trim()) && <span className="cap muted">{t('inv2.newSupplierNote')}</span>}</label>
-            <label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={grn.supplier_ref} onChange={(e) => setGrn({ ...grn, supplier_ref: e.target.value })} /></label>
+            <label className="field">{t(settings.ref_required ? 'inv2.supplierRef' : 'inv2.supplierRefOpt')}<input className="input" dir="ltr" value={grn.supplier_ref} onChange={(e) => setGrn({ ...grn, supplier_ref: e.target.value })} required={settings.ref_required} /></label>
           </div>
-          {usable(houses.data).length > 0 && <PlaceSelect label={t('stk.receiveInto')} value={grn.warehouse ?? ''} onChange={(warehouse) => setGrn({ ...grn, warehouse })} warehouses={houses.data} />}
+          {usable(houses.data).length > 0 && <PlaceSelect label={t('stk.receiveInto')} value={grn.warehouse ?? receivingPlace(houses.data)} onChange={(warehouse) => setGrn({ ...grn, warehouse })} warehouses={houses.data} />}
           {shop ? <BuyLines branch={branch.id} lines={grn.buy} catalogue={all} onChange={(f) => setGrn((g) => g && { ...g, buy: f(g.buy) })} /> : <>
           <datalist id="prod-list">{names.map((p) => <option key={p.id} value={nameOf(p, lang)} />)}</datalist>
           <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('inv2.qty')}</th><th className="n">{t('inv2.unitCost')}</th><th className="n">{t('pos.total')}</th><th /></tr></thead>

@@ -13,7 +13,7 @@ Phases 1 and 2 of [PLAN.md](PLAN.md). Visitors see products, prices and whether 
 
 ## Rules
 - **The shop's pages are a service of their own.** No sign-in, cookies, admin or API. Its database connection cannot write, and it gets none of the outside services' keys.
-- **A domain of its own (D-025).** The service refuses to start on a domain that carries the back-office, and a company cannot take a shop address as its own domain.
+- **A domain of its own (D-026).** The service refuses to start on a domain that carries the back-office, and a company cannot take a shop address as its own domain.
 - **A processor limit** (`cpus` in the compose files), and nginx keeps each page for a minute. Why: [LOAD.md](LOAD.md).
 - **Price and stock are the till's:** the same price engine and the shelf of the branch the owner chose. Visitors see "in stock", "few left" or "sold out", never the quantity. Promotions, which depend on a whole cart, are not applied.
 - **Never shown:** tobacco, energy drinks, a bundle that holds one, supplies, stopped products, and products of a stopped category.
@@ -21,7 +21,7 @@ Phases 1 and 2 of [PLAN.md](PLAN.md). Visitors see products, prices and whether 
 - **Before opening:** name, licence number, phone, address, returns policy and branch. The seller's details are at the foot of every page, written by the platform and not by the theme.
 
 ## Orders
-- **The checkout is a third service (D-026).** It may write, so it renders no theme and loads no theme's style: a designer's file can neither hide a price nor read an address. No sign-in, admin or API there either.
+- **The checkout is a third service (D-027).** It may write, so it renders no theme and loads no theme's style: a designer's file can neither hide a price nor read an address. No sign-in, admin or API there either.
 - **The cart is the visitor's cookie:** product numbers and quantities, never a price. Everything is priced again on the server when the order is placed. If the total is not the one the visitor confirmed, they are shown the new one and asked again.
 - **Goods are held at once,** out of what the till may sell. An order nobody accepted, or nobody collected, within the hours the company chose is cancelled by a task that runs every 5 minutes.
 - **Placing an order writes nothing in the accounts,** and creates no customer: the phone number was not checked.

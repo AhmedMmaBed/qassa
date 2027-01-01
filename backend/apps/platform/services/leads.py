@@ -33,7 +33,7 @@ def save_lead(fields: dict, ip) -> Lead:
             return old
         suspect = looks_automatic(fields)
         lead = Lead.objects.create(ip=ip, status=Lead.Status.SUSPECT if suspect else Lead.Status.NEW, **fields)
-        numbers = [] if suspect else _numbers()
+        numbers = [] if suspect else team_numbers()
         if numbers and whatsapp.platform_available():
             recent = Lead.objects.filter(created_at__gte=timezone.now() - timedelta(hours=1)).exclude(status=Lead.Status.SUSPECT).count()
             most = max(1, min(ALERTS_AN_HOUR, MESSAGES_AN_HOUR // len(numbers)))
@@ -43,7 +43,7 @@ def save_lead(fields: dict, ip) -> Lead:
     return lead
 
 
-def _numbers() -> list[str]:
+def team_numbers() -> list[str]:
     """Who is told: the sales number and the others the owner listed, each once."""
     s = PlatformSettings.get()
     numbers = ["".join(c for c in n if c.isdigit()) for n in [s.sales_whatsapp or settings.QASSA["SALES_WHATSAPP"], *s.lead_numbers]]
@@ -68,7 +68,7 @@ def _text(lead: Lead) -> str:
 def notify_sales(ev):
     """The owner asked for the details in the message. They are read when it is sent: the queue holds the request's number and who is told,
     and a request deleted meanwhile is not sent, nor to a number taken off the list meanwhile."""
-    numbers, lead = _numbers(), Lead.objects.filter(pk=ev.payload["lead"]).first()
+    numbers, lead = team_numbers(), Lead.objects.filter(pk=ev.payload["lead"]).first()
     to = ev.payload.get("to") or next(iter(numbers), "")   # events queued before there was a list name no number
     if to in numbers and lead:
         more = "KUW1: وصلت طلبات كثيرة من الموقع خلال ساعة. الباقي في لوحة المنصة، صفحة طلبات التواصل."

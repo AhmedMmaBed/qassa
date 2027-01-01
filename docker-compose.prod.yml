@@ -42,6 +42,8 @@ services:
       KLICKPAY_STAGING_URL: ${KLICKPAY_STAGING_URL:-https://api.staging.klick-pay.com/v3}
       SOCIAL_API_URL: ${SOCIAL_API_URL:-}                         # social media marketing: off while either is empty
       SOCIAL_PARTNER_KEY: ${SOCIAL_PARTNER_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}                 # check in front of online sign-up, which stays closed while either is empty
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       QASSA_FCM_SERVICE_ACCOUNT: ${QASSA_FCM_SERVICE_ACCOUNT:-}   # notifications on phones: off while empty
       QASSA_APP_MIN_VERSIONS: ${QASSA_APP_MIN_VERSIONS:-}         # e.g. {"kuw1": "1.1.0"}; empty stops no version
       KLICKPAY_PRODUCTION_URL: ${KLICKPAY_PRODUCTION_URL:-}       # set only once KlickPay confirms it in writing
@@ -57,6 +59,7 @@ services:
       QASSA_REVIEW_PHONE: ${QASSA_REVIEW_PHONE:-}    #   number with country code (965…),
       QASSA_REVIEW_CODE: ${QASSA_REVIEW_CODE:-}      #   and a fixed 6-digit code; ignored outside training
       QASSA_PLATFORM_WA_INSTANCE: ${QASSA_PLATFORM_WA_INSTANCE:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}                   # suggested replies to visitors on that number: off while empty
       SEED_STAFF_PHONE: ${SEED_STAFF_PHONE:-}
       E2E_PASSWORD: ${E2E_PASSWORD:-}  # staging-only test accounts without MFA; unset = deactivated
     depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
@@ -91,7 +94,7 @@ services:
     depends_on: { backend: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"], interval: 15s, retries: 5, start_period: 30s }
     <<: *logging
-  # The shops' cart and checkout (D-026): apart from the shops' pages because it writes orders, so it runs no theme.
+  # The shops' cart and checkout (D-027): apart from the shops' pages because it writes orders, so it runs no theme.
   checkout:
     build: { context: ., dockerfile: deploy/backend.Dockerfile }
     volumes: [media:/data/media:ro]

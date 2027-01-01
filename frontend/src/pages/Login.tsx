@@ -1,4 +1,5 @@
 import { BASE } from '../base'
+import { useQuery } from '@tanstack/react-query'
 import QRCode from 'qrcode'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +13,7 @@ export default function Login() {
   const { t } = useTranslation()
   const { setMe } = useAuth()
   useBizTheme('retail')      // KUW1's own colours; a salon's page puts its own back after signing in
+  const signup = useQuery({ queryKey: ['signup'], retry: false, queryFn: () => api<{ open: boolean }>('/public/signup') })   // a company's own address answers 404
   const [step, setStep] = useState<'password' | 'setup' | 'verify'>('password')
   const [email, setEmail] = useState('')
   const [forgotSent, setForgotSent] = useState(false)
@@ -92,6 +94,7 @@ export default function Login() {
             {forgotSent && <div className="notice good">{t('auth.forgotSent')}</div>}
             <ErrorText error={err} />
             <button className="btn primary lg" disabled={busy}>{t('auth.submit')}</button>
+            {signup.data?.open && <div className="small muted" style={{ textAlign: 'center' }}>{t('su.noAccount')} <a href="/signup">{t('su.title')}</a></div>}
             {!BASE && <div className="row" style={{ justifyContent: 'center' }}><a className="small" style={{ color: 'var(--brand-700)' }} href="/#price">{t('auth.prices')}</a></div>}
           </form>
         ) : (

@@ -10,6 +10,7 @@ from apps.core.services.tabular import _norm, cell_text, read_table
 from apps.identity.models import User
 from apps.imports.models import ImportJob
 from apps.imports.services.kinds import KINDS, Ctx, Kind
+from apps.tenancy.services.review import IMPORT_FILES, IMPORT_ROWS, InReview, in_review
 
 MAX_ROWS = 50_000
 MAX_BYTES = 15 * 1024 * 1024
@@ -51,6 +52,8 @@ def upload(kind_code, f, *, user, tenant_id) -> ImportJob:
     rows = [[n, *(cell_text(v)[:500] for v in r[:len(headers)])] for n, r in enumerate(table[1:], start=2) if any(v not in (None, "") for v in r)]
     if not rows:
         raise DomainError(code="import_empty")
+    if in_review(tenant_id) and (len(rows) > IMPORT_ROWS or ImportJob.objects.count() >= IMPORT_FILES):
+        raise InReview(code="in_review_limit", details={"limit": IMPORT_ROWS})
     job = ImportJob.objects.create(kind=kind.code, filename=(f.name or "")[-200:], checksum=checksum, headers=headers, rows=rows, row_count=len(rows),
                                    mapping=suggest(kind, headers), created_by=user)
     audit("import.uploaded", tenant_id=tenant_id, actor=user, obj=job, data={"kind": kind.code, "rows": len(rows)})

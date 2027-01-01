@@ -230,6 +230,7 @@ function GoLive() {
     <h2>{t('train.title')}</h2>
     <div className="small muted" style={{ margin: '6px 0 12px' }}>{t('train.help')}</div>
     {membership?.role !== 'owner' ? <div className="notice"><Icon name="info" />{t('train.ownerOnly')}</div>
+      : membership.self_opened ? <div className="notice"><Icon name="info" />{t(membership.in_review ? 'trial.liveLater' : 'trial.liveAsk')}</div>
       : !open ? <button className="btn primary" onClick={() => setOpen(true)}>{t('train.start')}</button>
       : <>
         <div className="notice bad"><Icon name="alert" /><span>{t('train.erased')}</span></div>

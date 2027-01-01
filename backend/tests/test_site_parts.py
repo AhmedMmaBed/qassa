@@ -86,3 +86,10 @@ def test_settings_pieces_and_escaping(db):
 def test_unknown_piece_or_language_is_404(db):
     for path in ("ar/nope", "fr/prices"):
         assert APIClient().get(f"{URL}/{path}").status_code == 404
+
+
+def test_the_sign_up_button_shows_only_while_it_is_open(db):
+    assert get("ar/signup") == get("en/signup") == ""
+    PlatformSettings.get()
+    PlatformSettings.objects.update(signup_open=True)
+    assert 'href="/signup?lang=ar"' in get("ar/signup") and "Start your trial now" in get("en/signup")

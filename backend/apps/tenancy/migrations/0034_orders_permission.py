@@ -11,5 +11,5 @@ def add(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("tenancy", "0029_cash_rounding")]
+    dependencies = [("tenancy", "0033_defaults_in_database")]
     operations = [migrations.RunPython(add, migrations.RunPython.noop)]
