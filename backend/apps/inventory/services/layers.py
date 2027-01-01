@@ -6,13 +6,13 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import connection
-from django.db.models import Q, Sum, Window
+from django.db.models import F, Q, Sum, Window
 from django.db.models.functions import RowNumber
 
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money, qty_text
-from apps.inventory.models import LayerUse, StockLayer, StockMove
+from apps.inventory.models import LayerUse, Product, Serial, StockLayer, StockMove
 from apps.tenancy.models import LegalEntity
 
 COST_Q = Decimal("0.000001")
@@ -29,6 +29,7 @@ class New:
     written_down: Decimal = ZERO
     floor: Decimal | None = None
     restored_id: int | None = None
+    serial_id: int | None = None
 
 
 @dataclass
@@ -60,7 +61,8 @@ def unit(value, qty) -> Decimal:
 def add(lvl, move, rows: list[New]) -> None:
     for r in rows:
         StockLayer.objects.create(level=lvl, root_id=r.root_id or move.id, entered=move, restored_id=r.restored_id, came_qty=r.qty, came_value=r.value,
-                                  came_written_down=r.written_down, qty=r.qty, value=r.value, unit_cost=unit(r.value, r.qty), written_down=r.written_down, floor=r.floor)
+                                  came_written_down=r.written_down, qty=r.qty, value=r.value, unit_cost=unit(r.value, r.qty), written_down=r.written_down, floor=r.floor,
+                                  serial_id=r.serial_id)
     verify(lvl)
 
 
@@ -150,7 +152,7 @@ def record(move, uses: list[Use], held: Held | None = None) -> None:
 
 def moved(uses: list[Use]) -> list[New]:
     """The same pieces for another place: their age, value and write-down go with them."""
-    return [New(u.qty, u.value, u.layer.root_id, u.written_down, u.layer.floor) for u in uses]
+    return [New(u.qty, u.value, u.layer.root_id, u.written_down, u.layer.floor, serial_id=u.layer.serial_id) for u in uses]
 
 
 def undo(moves, qty) -> list[New]:
@@ -270,7 +272,8 @@ def change(x: StockLayer, v) -> Decimal:
     """Add v to what a layer is worth, except what a write-down takes. Returns the part that is a loss (+) or a loss given back (−)."""
     loss = ZERO
     if x.floor is not None and v > 0:            # together, the written-down goods of the place are not worth more than they were written down to
-        low = [(y.value, y.qty * y.floor) for y in StockLayer.objects.filter(level_id=x.level_id, qty__gt=0, floor__isnull=False)]
+        near = StockLayer.objects.filter(pk=x.pk) if x.serial_id else StockLayer.objects.filter(level_id=x.level_id, qty__gt=0, floor__isnull=False)
+        low = [(y.value, y.qty * y.floor) for y in near]
         loss = min(max(sum(a for a, _ in low) + v - money(sum(b for _, b in low)), ZERO), v)
     elif v < 0:
         loss = -min(-v, x.written_down)
@@ -278,9 +281,10 @@ def change(x: StockLayer, v) -> Decimal:
     return loss
 
 
-def write_down(lvl, unit_value, loss) -> None:
-    """Share a loss between the layers that cost more than unit_value, in proportion to the excess. Every layer of the place gets the floor."""
-    rows = list(StockLayer.objects.filter(level=lvl, qty__gt=0).order_by("root_id", "id"))
+def write_down(lvl, unit_value, loss, piece=None) -> None:
+    """Share a loss between the layers that cost more than unit_value, in proportion to the excess. Every layer of the place gets the floor.
+    piece: the layer of the one piece that is written down, for goods at actual cost."""
+    rows = [piece] if piece else list(StockLayer.objects.filter(level=lvl, qty__gt=0).order_by("root_id", "id"))
     over = [max(x.value - money(x.qty * unit_value), ZERO) for x in rows]
     total, seen, done = sum(over), ZERO, ZERO
     if not total:                                # nothing but rounding is above it
@@ -292,9 +296,9 @@ def write_down(lvl, unit_value, loss) -> None:
         _set(x, x.value - part, x.written_down + part, unit_value)
 
 
-def write_back(lvl, unit_value, gain) -> None:
+def write_back(lvl, unit_value, gain, piece=None) -> None:
     """Give a loss back to the layers it is still in, in proportion to it: none gets more than it lost. Every layer of the place gets the new floor."""
-    rows = list(StockLayer.objects.filter(level=lvl, qty__gt=0).order_by("root_id", "id"))
+    rows = [piece] if piece else list(StockLayer.objects.filter(level=lvl, qty__gt=0).order_by("root_id", "id"))
     total, seen, done = sum(x.written_down for x in rows), ZERO, ZERO
     for x in rows:
         seen += x.written_down
@@ -330,26 +334,76 @@ def shown(level_ids, most=20) -> dict:
 def costing() -> str:
     """How this tenant's companies cost their goods: average, fifo or mixed."""
     found = set(LegalEntity.objects.values_list("stock_method", flat=True).distinct())
+    if Product.objects.filter(actual_cost=True).exists():
+        return "mixed"
     return found.pop() if len(found) == 1 else "mixed" if found else LegalEntity.StockMethod.AVERAGE.value
 
 
-def used(entity) -> bool:
-    return entity.stock_method == entity.StockMethod.FIFO
+def used(entity, product=None) -> bool:
+    """Are this product's goods costed by layers? Without a product: are all goods of this company."""
+    return entity.stock_method == entity.StockMethod.FIFO or (product is not None and product.actual_cost)
+
+
+# ---------- actual cost: one layer, one piece ----------
+def each(pieces: list, value) -> list[New]:
+    """Pieces bought together for one amount: the parts are worked out on running totals, so they add up to it."""
+    n = len(pieces)
+    return [New(Decimal("1"), money(value * (i + 1) / n) - money(value * i / n), serial_id=s.id) for i, s in enumerate(pieces)]
+
+
+def last_use(serial) -> LayerUse | None:
+    """How a piece left the last time, if it is not back."""
+    x = StockLayer.objects.filter(serial=serial).order_by("-id").first()
+    return None if x is None or x.qty else x.uses.select_related("layer", "move__branch").order_by("-id").first()
+
+
+def came_from(u: LayerUse, late=ZERO) -> New:
+    """The same piece again: its age, what it left at, its later costs and its write-down."""
+    return New(Decimal("1"), u.value + late, u.layer.root_id, u.written_down, u.layer.floor, u.id, u.layer.serial_id)
+
+
+def later(u: LayerUse) -> Decimal:
+    """Costs and discounts that came after the piece had left; never more off than it cost."""
+    return max(u.layer.late, -u.value)
+
+
+def spread_pieces(line, amount, *, whole) -> list[tuple[StockLayer, Decimal]]:
+    """spread() for goods at actual cost: equal parts, for the pieces of a line cost the same. whole: also to those sent back to the supplier (freight was
+    paid for them too), and their part is a cost whichever came first. A piece that has left remembers its part: it comes back with it."""
+    mine = list(StockLayer.objects.filter(root_id=root(line), serial__isnull=False).order_by("serial_id", "-id").distinct("serial_id").select_related("level"))
+    gone = set(LayerUse.objects.filter(layer__in=[x for x in mine if not x.qty], move__kind=StockMove.Kind.SUPPLIER).values_list("layer_id", flat=True))
+    share = mine if whole else [x for x in mine if x.id not in gone]
+    if len(mine) != line.qty or not share:
+        raise DomainError(code="stock_layers_differ", details={"product": line.product_id})
+    out = []
+    for i, x in enumerate(share):
+        v = money(amount * (i + 1) / len(share)) - money(amount * i / len(share))
+        if x.qty:
+            if v := max(v, -x.value - x.written_down):
+                out.append((x, v))
+        elif x.id not in gone:
+            StockLayer.objects.filter(pk=x.pk).update(late=F("late") + v)
+    return out
 
 
 def wrong(entity) -> dict:
     """For check_books: levels whose layers do not add up to them, movements whose layers (in) or uses (out) do not add up to what was posted, and receipt
-    lines with more pieces in stock than they can still have."""
+    lines with more pieces in stock than they can still have. For goods at actual cost also pieces in stock without their own layer, or the other way round."""
     from apps.inventory.models import GoodsReceiptLine, StockLevel
     levels = StockLevel.objects.filter(branch__legal_entity=entity, layered=True)
     sums = {r["level_id"]: (r["q"], r["v"]) for r in StockLayer.objects.filter(level__in=levels, qty__gt=0).values("level_id").annotate(q=Sum("qty"), v=Sum("value"))}
     out = levels.filter(branch__legal_entity=entity).values_list("id", "qty", "value")
-    moves = (StockMove.objects.filter(branch__legal_entity=entity, qty__lt=0).annotate(q=Sum("layer_uses__qty", filter=Q(layer_uses__exchange__isnull=True)),
+    mine = Q(branch__legal_entity=entity) if used(entity) else Q(branch__legal_entity=entity, product__actual_cost=True)
+    moves = (StockMove.objects.filter(mine, qty__lt=0).annotate(q=Sum("layer_uses__qty", filter=Q(layer_uses__exchange__isnull=True)),
                                                                                    v=Sum("layer_uses__value", filter=Q(layer_uses__exchange__isnull=True))))
-    came = StockMove.objects.filter(branch__legal_entity=entity, qty__gt=0).annotate(q=Sum("layers__came_qty"), v=Sum("layers__came_value"))
+    came = StockMove.objects.filter(mine, qty__gt=0).annotate(q=Sum("layers__came_qty"), v=Sum("layers__came_value"))
     lines = {ln.move_id: ln for ln in GoodsReceiptLine.objects.filter(receipt__branch__legal_entity=entity, move__isnull=False).annotate(back=Sum("returns__qty"))}
     left = StockLayer.objects.filter(root_id__in=list(lines), qty__gt=0).values_list("root_id").annotate(q=Sum("qty"))
-    return {"stock_layers_too_many": [lines[pk].id for pk, q in left if q > lines[pk].qty - (lines[pk].back or ZERO)][:20],
+    here = Serial.objects.filter(branch__legal_entity=entity, product__actual_cost=True, status=Serial.Status.IN_STOCK).values_list("id", "branch_id", "warehouse_id")
+    held = (StockLayer.objects.filter(level__branch__legal_entity=entity, level__product__actual_cost=True, qty__gt=0)
+            .values_list("serial_id", "level__branch_id", "level__warehouse_id"))
+    return {"stock_pieces": sorted({pk or 0 for pk, *_ in set(here) ^ set(held)})[:20],
+            "stock_layers_too_many": [lines[pk].id for pk, q in left if q > lines[pk].qty - (lines[pk].back or ZERO)][:20],
             "stock_layers": [pk for pk, q, v in out if sums.get(pk, (ZERO, ZERO)) != (q, v)][:20],
             "stock_layer_uses": [m.id for m in moves.iterator() if (m.q, m.v) != (-m.qty, -m.value)][:20],
             "stock_layers_in": [m.id for m in came.iterator() if (m.q, m.v) != (m.qty, m.value)][:20]}

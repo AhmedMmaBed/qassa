@@ -36,10 +36,11 @@ def _sum(qs, f="amount") -> Decimal:
 
 # ---------- landed cost ----------
 def landed_shares(receipts, amount, method) -> dict:
-    """receipt line id → its part of the cost, by value or by quantity, counting only what was not sent back."""
-    lines = list(GoodsReceiptLine.objects.filter(receipt__in=receipts).order_by("id"))
+    """receipt line id → its part of the cost, by value or by quantity, counting only what was not sent back.
+    Goods at actual cost count whole: it is known which piece went back, and its part is a cost in either order."""
+    lines = list(GoodsReceiptLine.objects.filter(receipt__in=receipts).select_related("product").order_by("id"))
     gone = purchasing.returned_qty(lines)
-    kept = {ln.id: ln.qty - gone.get(ln.id, ZERO) for ln in lines}
+    kept = {ln.id: ln.qty if ln.product.actual_cost else ln.qty - gone.get(ln.id, ZERO) for ln in lines}
     weights = [kept[ln.id] if method == LandedCost.Method.QTY else ln.line_total * kept[ln.id] / ln.qty for ln in lines]
     if sum(weights, ZERO) <= 0:
         raise DomainError(code="landed_nothing_to_carry")
@@ -70,7 +71,7 @@ def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, 
         lines = []
         for r in receipts:
             mine = {i: v for i, v in shares.items() if i in set(r.lines.values_list("id", flat=True))}
-            parts = purchasing.spread_cost(r, mine) if mine else []
+            parts = purchasing.spread_cost(r, mine, whole=True) if mine else []
             lines += purchasing.spread_lines(r, parts, f"{kind} {doc.number}", kind="landed", user=user)
             for p in parts:
                 LandedCostLine.objects.create(landed_cost=doc, receipt_line=p["line"], amount=mine[p["line"].id], to_stock=sum((v for _, v in p["to_stock"]), ZERO) - p["lost"])
@@ -201,22 +202,7 @@ def _send_layers(receipt, ln, qty, value, place, ledger, doc, *, reason, user, b
         if s.held_by is None:
             ledger[inv, s.gives.layer.level.branch_id] += s.change
         else:
-            ledger[_charged_to(s.held_by.move, inv, cost), s.held_by.move.branch_id] += s.change
-
-
-def _charged_to(move, inv, cost):
-    """The account an older movement was charged to: cost of sales, or where its own entry says."""
-    if move.kind == StockMove.Kind.SALE:
-        return cost
-    from apps.accounting.models import JournalLine
-    from apps.accounting.services.posting import resolve_role
-    line = (JournalLine.objects.select_related("account").filter(entry__source_type="inventory.adjust", entry__source_id=str(move.id), debit__gt=0)
-            .exclude(account=resolve_role(move.branch.legal_entity_id, inv)).first())
-    if line is None:
-        return cost                                       # worth nothing then, so it had no entry
-    if line.account.is_active and line.account.is_postable:
-        return line.account
-    return "INVENTORY_LOSSES" if move.kind in (StockMove.Kind.DAMAGE, StockMove.Kind.EXPIRY) else cost     # the company stopped that account since
+            ledger[purchasing.charged_to(s.held_by.move, inv, cost), s.held_by.move.branch_id] += s.change
 
 
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:
@@ -254,7 +240,7 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             SupplierReturnLine.objects.create(supplier_return=doc, receipt_line=ln, qty=qty, amount=value)
             _own_serials(receipt, ln, x.get("serials"))
             batches = x.get("batches") or _own_batches(receipt, ln, qty, warehouse)
-            leave = _send_layers if layers.used(receipt.branch.legal_entity) else _send_line
+            leave = _send_layers if layers.used(receipt.branch.legal_entity, ln.product) else _send_line
             leave(receipt, ln, qty, value, place, ledger, doc, reason=reason.strip(), user=user, batches=batches, serials=x.get("serials") or [])
         br = receipt.branch_id
         out = [Line("GRNI" if bill is None else "AP_SUPPLIERS", debit=total, branch_id=br)] if total else []

@@ -17,7 +17,7 @@ from apps.core.services.infra import next_number
 from apps.features.services import resolve
 from apps.finance.services.chart import role_or
 from apps.finance.services.tax import check_input
-from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, StockMove, Supplier, SupplierBill, SupplierPayment
+from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, StockLayer, StockMove, Supplier, SupplierBill, SupplierPayment
 from apps.inventory.services import layers, products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
@@ -135,12 +135,13 @@ def _came_later(receipt, lvl) -> dict:
     return out
 
 
-def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
+def spread_cost(receipt: GoodsReceipt, shares: dict, *, whole=False) -> list[dict]:
     """An amount per receipt line (id → amount, may be negative), split between the pieces still in stock, wherever they are now, and
-    those already sold or used. Returns {line, to_stock: [(level, amount)], to_cost}."""
+    those already sold or used. Returns {line, to_stock: [(level, amount)], to_cost}. whole: see layers.spread_pieces."""
     lines = [ln for ln in receipt.lines.select_related("product") if ln.id in shares]
-    if layers.used(receipt.branch.legal_entity):
-        return _spread_layers(receipt, lines, shares)
+    if by_layer := [ln for ln in lines if layers.used(receipt.branch.legal_entity, ln.product)]:
+        rest = [ln for ln in lines if ln not in by_layer]
+        return _spread_layers(receipt, by_layer, shares, whole) + (spread_cost(receipt, {ln.id: shares[ln.id] for ln in rest}) if rest else [])
     gone, places = returned_qty(lines), _places(receipt, {ln.product_id for ln in lines})
     worth = {lvl.id: lvl.value for rows in places.values() for lvl, _ in rows}
     out = []
@@ -165,13 +166,18 @@ def spread_cost(receipt: GoodsReceipt, shares: dict) -> list[dict]:
     return out
 
 
-def _spread_layers(receipt, lines, shares) -> list[dict]:
+def _spread_layers(receipt, lines, shares, whole) -> list[dict]:
     """The same, first in, first out: the layers know which pieces of the receipt are left, so nothing is estimated. to_stock: [(layer, amount)]."""
     stock.lock_everywhere({ln.product_id for ln in lines}, receipt.branch.legal_entity_id)
     gone, out = returned_qty(lines), []
     for ln in lines:
         share = money(shares[ln.id])
-        parts = layers.spread(ln, share, ln.qty - gone.get(ln.id, Decimal("0"))) if share else []
+        if not share:
+            parts = []
+        elif ln.product.actual_cost:
+            parts = layers.spread_pieces(ln, share, whole=whole)
+        else:
+            parts = layers.spread(ln, share, ln.qty - gone.get(ln.id, Decimal("0")))
         out.append({"line": ln, "to_stock": parts, "to_cost": money(share - sum(v for _, v in parts))})
     return out
 
@@ -180,9 +186,10 @@ def spread_lines(receipt, parts, memo, *, kind, user) -> list:
     """Ledger lines for spread_cost, and the stock cards updated to match them. Goods written down since they came do not become worth
     more: what lands on them is a loss (and part["lost"] says how much)."""
     from apps.inventory.services import carrying
-    out, downs, fifo = [], {}, layers.used(receipt.branch.legal_entity)
+    out, downs = [], {}
     for part in parts:
         p, rows = part["line"].product, []
+        fifo = layers.used(receipt.branch.legal_entity, p)
         goods, text, part["lost"] = p.kind, f"{memo} {p.sku}", Decimal("0")
         if part["to_stock"] and p.id not in downs and not fifo:
             downs[p.id] = carrying.written_down(receipt, p.id)
@@ -423,15 +430,54 @@ ADJUST_ROLE = {  # accountant's review: supplies are not cost of products sold; 
     "shrinkage": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
     "expired": {Product.Kind.RETAIL: "INVENTORY_LOSSES", Product.Kind.SUPPLY: "INVENTORY_LOSSES"},
 }
+WARRANTY = "inventory.warranty"       # where a piece given in place of a broken one comes from: see warranty.py
 OWN_ROLE = {"expired": "EXPIRY_LOSSES", "count": "COUNT_DIFFERENCES"}
 MOVE_KIND = {"damaged": StockMove.Kind.DAMAGE, "expired": StockMove.Kind.EXPIRY}
 
 
+def charged_to(move, inv, cost):
+    """The account an older movement was charged to: cost of sales, or where its own entry says."""
+    if move.kind == StockMove.Kind.SALE:
+        return cost
+    from apps.accounting.models import JournalLine
+    from apps.accounting.services.posting import resolve_role
+    line = (JournalLine.objects.select_related("account").filter(entry__source_type="inventory.adjust", entry__source_id=str(move.id), debit__gt=0)
+            .exclude(account=resolve_role(move.branch.legal_entity_id, inv)).first())
+    if line is None:
+        return cost                                       # worth nothing then, so it had no entry
+    if line.account.is_active and line.account.is_postable:
+        return line.account
+    return "INVENTORY_LOSSES" if move.kind in (StockMove.Kind.DAMAGE, StockMove.Kind.EXPIRY) else cost     # the company stopped that account since
+
+
+def _pieces_in(p, branch, wh, serials, unit_cost) -> tuple[list, list]:
+    """Actual cost: what each piece that turned up is worth, [layers.New], and who gives it: [(account or None for the usual one, branch, amount)]. One that was
+    written off comes back at what it left with, from the account charged then. One the program never had needs a cost from whoever enters it."""
+    stock.lock_levels({p.id}, (branch.id, wh))
+    rows, given = [], []
+    for x in serials or ():
+        text = x.get("serial") if isinstance(x, dict) else x
+        s = stock.find_serial(text)
+        u = layers.last_use(s) if s is not None else None
+        if u is not None and s.status == s.Status.OUT:
+            if (u.move.kind in (StockMove.Kind.SALE, StockMove.Kind.SUPPLIER) or u.move.source_type == WARRANTY or u.move.branch.legal_entity_id != branch.legal_entity_id):
+                raise DomainError(code="piece_left_for_good", details={"serial": s.serial})
+            rows.append(layers.came_from(u))
+            given.append((charged_to(u.move, INV_ROLE[p.kind], COST_ROLE[p.kind]), u.move.branch_id, u.value))
+        elif unit_cost is None:
+            raise DomainError(code="piece_cost_needed", details={"serial": str(text)[:60]})
+        else:
+            rows.append(layers.New(Decimal("1"), money(unit_cost)))
+            given.append((None, branch.id, money(unit_cost)))
+    return rows, given
+
+
 def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", warehouse=None, batches=None, serials=None,
-           source=("inventory.adjust", ""), role=None, only=None) -> StockMove:
+           source=("inventory.adjust", ""), role=None, only=None, unit_cost=None) -> StockMove:
     """Stock correction. cause: count (stock-take difference), consumed (supplies used in services), damaged,
     shrinkage (missing), expired. The other side follows the item's kind and the cause (ADJUST_ROLE),
-    unless the company gave that kind of loss an account of its own (OWN_ROLE, or `role` from the caller)."""
+    unless the company gave that kind of loss an account of its own (OWN_ROLE, or `role` from the caller).
+    unit_cost: for pieces at actual cost that the program never had, what the evidence says they cost."""
     if cause not in ADJUST_ROLE:
         raise DomainError(code="adjust_cause_unknown")
     if not reason.strip():
@@ -445,7 +491,13 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
         raise DomainError(code="warehouse_unknown")
     kind = MOVE_KIND.get(cause, StockMove.Kind.ADJUST) if qty < 0 else StockMove.Kind.ADJUST
     with transaction.atomic():
-        if qty > 0:
+        given = None
+        if qty > 0 and p.actual_cost:
+            rows, given = _pieces_in(p, branch, wh, serials, unit_cost)
+            total = sum((r.value for r in rows), Decimal("0"))
+            move = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=round_cost(total / qty), value=total, rows=rows,
+                                 kind=kind, source=source, user=user, reason=reason, warehouse_id=wh, batches=batches, serials=serials)
+        elif qty > 0:
             from apps.inventory.models import StockLevel
             lvl = StockLevel.objects.filter(branch=branch, product=p, warehouse=warehouse).first()
             move = stock.receive(branch_id=branch.id, product_id=p.id, qty=qty, unit_cost=lvl.avg_cost if lvl else 0,
@@ -456,18 +508,60 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
         value = abs(move.value)
         if value > 0:
             inv, gain = INV_ROLE[p.kind], qty > 0
+            usual = role_or(branch.legal_entity_id, role or OWN_ROLE.get(cause), ADJUST_ROLE[cause][p.kind])
+            others = [(a or usual, b, v) for a, b, v in given or [(None, branch.id, value)] if v]
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.adjust", source_id=str(move.id), event_type="stock.adjusted", memo=reason,
                        lines=[Line(inv, branch_id=branch.id, **({"debit": value} if gain else {"credit": value})),
-                              Line(role_or(branch.legal_entity_id, role or OWN_ROLE.get(cause), ADJUST_ROLE[cause][p.kind]), branch_id=branch.id, **({"credit": value} if gain else {"debit": value}))])
+                              *(Line(a, branch_id=b, **({"credit": v} if gain else {"debit": v})) for a, b, v in others)])
         audit("inventory.adjusted", tenant_id=branch.tenant_id, actor=user, obj=move, reason=reason, data={"qty": str(qty), "cause": cause})
     return move
 
 
-def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) -> Decimal:
+def _by_piece(job, branch, product_id, warehouse, reason, serials, **kw) -> Decimal | None:
+    """Goods at actual cost are valued piece by piece (IAS 2.29): one piece's gain never hides another's loss. None: the goods are not such goods."""
+    p = Product.objects.filter(id=product_id).first() or _raise("product_unknown")
+    if not p.actual_cost:
+        return None
+    if not serials:
+        raise DomainError(code="serials_required", details={"product": p.name_ar, "qty": "1", "given": 0})
+    with transaction.atomic():
+        lvl, total = _valued(branch, product_id, warehouse, reason), Decimal("0")
+        for text in dict.fromkeys(map(stock.clean_serial, serials)):
+            s = stock.find_serial(text)
+            x = StockLayer.objects.filter(level=lvl, serial=s, qty__gt=0).first() if lvl and s else None
+            if x is None:
+                raise DomainError(code="serial_not_here", details={"serial": text})
+            total += job(lvl, x, reason=f"{s.serial}: {reason.strip()}", **kw)
+    return total
+
+
+def _piece_down(lvl, x, *, unit_value, reason, user) -> Decimal:
+    loss = x.value - money(unit_value)
+    if unit_value < 0 or loss <= 0:
+        raise DomainError(code="write_down_not_lower")
+    stock.write_down(lvl, unit_value, loss, user=user, reason=reason, piece=x)
+    _book_value(lvl, -loss, unit_value, reason, user, event="stock.written_down", note="inventory.written_down")
+    return loss
+
+
+def _piece_back(lvl, x, *, unit_value, reason, user) -> Decimal:
+    if x.written_down <= 0:
+        raise DomainError(code="write_back_nothing")
+    gain = min(money(unit_value) - x.value, x.written_down)
+    if gain <= 0:
+        raise DomainError(code="write_back_not_higher")
+    stock.write_back(lvl, unit_value, gain, user=user, reason=reason, piece=x)
+    _book_value(lvl, gain, unit_value, reason, user, event="stock.written_back", note="inventory.written_back")
+    return gain
+
+
+def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None, serials=None) -> Decimal:
     """Goods worth less than they cost (damaged, out of season) are carried at what they can be sold for, less the cost of selling
     them; the loss is booked now, not when they are sold. The pieces stay in stock. Returns the loss."""
     unit_value = Decimal(unit_value)
+    if (pieces := _by_piece(_piece_down, branch, product_id, warehouse, reason, serials, unit_value=unit_value, user=user)) is not None:
+        return pieces
     with transaction.atomic():
         lvl = _valued(branch, product_id, warehouse, reason)
         loss = lvl.value - money(lvl.qty * unit_value) if lvl else Decimal("0")
@@ -478,11 +572,13 @@ def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) 
     return loss
 
 
-def write_back(*, branch, product_id, unit_value, reason, user, warehouse=None) -> Decimal:
+def write_back(*, branch, product_id, unit_value, reason, user, warehouse=None, serials=None) -> Decimal:
     """Written-down goods can be sold for more again: the loss is given back, never past what they cost and only for the pieces still
     there (IAS 2.33). It belongs to today, also when the loss was booked in an earlier year. Returns the amount given back."""
     from apps.inventory.services import carrying
     unit_value = Decimal(unit_value)
+    if (pieces := _by_piece(_piece_back, branch, product_id, warehouse, reason, serials, unit_value=unit_value, user=user)) is not None:
+        return pieces
     with transaction.atomic():
         lvl = _valued(branch, product_id, warehouse, reason)
         down = carrying.standing([lvl]).get(lvl.id) if lvl else None

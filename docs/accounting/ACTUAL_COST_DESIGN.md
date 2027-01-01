@@ -1,7 +1,7 @@
 # Actual cost per piece: design
 
 Status: **accepted for step 1 by the project's own finance review, which is not a licensed accountant; being built, nobody can choose it.** The third costing method, after weighted average (`INVENTORY_COSTING.md`) and FIFO (`FIFO_COSTING_DESIGN.md`).
-It reuses FIFO's tables and functions; this page says only what differs. Points marked **(A)** are for the company's accountant.
+It reuses FIFO's tables and functions; this page says only what differs. Step 1 of section 10 is built (`tests/test_actual_cost.py`). Points marked **(A)** are for the company's accountant.
 
 ## 1. What it is
 Each piece leaves at what that very piece cost (IAS 2.23, specific identification): a used phone, a watch, a piece of jewellery.
@@ -51,7 +51,7 @@ FIFO's rules, and:
 | Return of a warranty replacement | the piece on the shelf is the replacement, so it comes back at **its own** cost; the sale gives back the cost of the piece first sold; the difference goes to the account the replacement was charged to (example 8). In this version the replacement of or by a piece on actual cost must be the same product; another one is refused **(A)** |
 | The same piece bought again from a customer | a new serial row, a new layer, the new price. The old row keeps the old invoice and can no longer be returned or claimed under warranty. Also when it comes back as another product (sold as new, bought as used) |
 | Back to the supplier | the piece named, which must be of that receipt (checked today). FIFO's exchanges are never needed: nobody guessed where it went |
-| Late freight, bill difference | between the purchase's lines as today (pieces that differ need a line each, also when bought as one lot: the screen says so, with the lot's price divided by what each is worth), by the method the user picks; inside a line equally, because its pieces cost the same. For the pieces gone it is cost of sales |
+| Late freight, bill difference | between the purchase's lines as today (pieces that differ need a line each, also when bought as one lot: the screen says so, with the lot's price divided by what each is worth), by the method the user picks; inside a line equally, because its pieces cost the same. For the pieces gone it is cost of sales, whatever they left as; a customer's return takes it back from there. A piece found again comes without it. A bill difference concerns only the pieces not sent back: the others were credited by the supplier, as today |
 | Freight, and a piece sent back to the supplier | the returned piece's share is a cost in **both** orders. So later freight is divided by all the pieces of the line, and the share of those sent back is cost of sales. Average and FIFO still differ by order (their question 8) |
 | Later cost on a written-down piece | a loss at once; the piece stays at what it was written down to. As FIFO |
 | A piece found again that left as damage, count shortage or a loss on the road | at the cost it left with, and the account charged then is given it back. Not for a piece sent back to a supplier, or a defective one kept after a replacement |
@@ -99,7 +99,7 @@ Phones A 100.000, B 140.000, C 120.000, on one purchase with a line each.
 ## 10. Build order
 0. **Buying a sold piece back**, a pull request of its own: it is missing today on every costing method.
 1. Tables, database functions, `layers.py` by serial, and every event of section 5, with the checks. No screen; nobody can choose it.
-2. Write-down per piece, product page, reports, opening stock.
+2. Write-down per piece on the screens (the service exists), the closing list, product page, reports, opening stock, and the surplus entry, which asks whether a supplier is still owed for the piece.
 3. The switch, the sheet's lines and warnings, the price floor, the feature in no plan.
 4. A cost on one named piece (repair, battery, polishing; IAS 2.10, 2.15).
 

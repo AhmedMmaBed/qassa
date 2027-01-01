@@ -882,7 +882,7 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
         seq = next_number(inv.tenant_id, f"credit_note:{inv.legal_entity_id}:{today.year}")
         cn = CreditNote.objects.create(invoice=inv, number=f"CN-{today.year}-{seq:06d}", reason=reason.strip(),
                                        total=money(total), business_date=today, issued_by=user, approved_by=approved_by, cash_session=_shift_of(inv.branch_id))
-        cn_lines, came_back = [], ZERO
+        cn_lines, came_back, replaced = [], ZERO, []
         stock.lock_levels(_goods_of(ln for ln, _, restock, _ in planned if restock), (inv.branch_id, None))
         for ln, amount, restock, serials in planned:
             before = ln.credit_lines.aggregate(s=Sum("restock_qty"))["s"] or ZERO
@@ -893,14 +893,16 @@ def credit_note(inv: Invoice, *, lines: list[tuple], reason: str, refund: Paymen
                     if ln.kind == "product" and ln.product.stocked else [])
             for product_id, per_unit, unit, track in back if restock else ():
                 qty = (restock * per_unit).quantize(Decimal("0.001"), ROUND_HALF_UP)
-                came_back += stock.take_back(invoice=inv, product_id=product_id, qty=qty, unit_cost=unit, source=("pos.credit_note", cn.id), user=user, reason=reason,
+                m = stock.take_back(invoice=inv, product_id=product_id, qty=qty, unit_cost=unit, source=("pos.credit_note", cn.id), user=user, reason=reason,
                               batches=tracked.batches_back(track.get("batches"), before * per_unit, qty),
-                              serials=tracked.serials_back(track.get("serials"), ln, qty, serials)).value
+                              serials=tracked.serials_back(track.get("serials"), ln, qty, serials))
+                came_back += m.value
+                replaced += getattr(m, "replaced", ())
             if ln.kind == "package":
                 CustomerPackage.objects.filter(sold_on_line=ln).update(voided=True, sessions_left=0)
             if ln.kind == "giftcard":
                 gift_cards.give_back(ln, user)
-        ledger.post_credit_note(cn, inv, cn_lines, user, came_back)
+        ledger.post_credit_note(cn, inv, cn_lines, user, came_back, replaced)
         state = invoice_state(inv)
         if state["balance"] < 0 and state["written_off"] > 0:      # the return first undoes what the customer never paid; only the rest is theirs
             bad_debts.put_back(inv, min(-state["balance"], state["written_off"]), "returned", user=user, credit_note=cn)
