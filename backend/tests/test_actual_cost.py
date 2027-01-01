@@ -272,6 +272,25 @@ def test_a_lost_piece_is_found_again(used, cause, role):
     explained(used)
 
 
+@pytest.mark.parametrize("extra,cogs", [(9, 9), (-360, -360)])
+@inside
+def test_a_later_cost_comes_back_with_a_piece_found_again(used, extra, cogs):
+    """It was charged to cost of sales, whatever the pieces left as, and that is where it is taken back from."""
+    grn = buy(used, ("ABC", 120))
+    change(used, "A", "B", "C")
+    if extra > 0:
+        freight(used, grn, extra)
+    else:
+        purchasing.record_bill(receipt=grn, supplier_ref="1", amount=D(0), user=used["owner"], accept_difference=True, note="هدية")
+    assert money(used) == (0, cogs, 360)
+    change(used, "A", into=True, cause="count")
+    each = D(extra) / 3
+    assert worth(used)["A"] == 120 + each and money(used) == (120 + each, cogs - each, 240)
+    change(used, "B", "C", into=True, cause="count")
+    assert money(used) == (360 + extra, 0, 0)
+    explained(used)
+
+
 @inside
 def test_a_piece_nobody_knows_needs_a_cost(used):
     abc(used)
@@ -369,8 +388,7 @@ def test_random_days_with_all_methods(used, seed):
             for i, x in enumerate(pieces):
                 part = (extra * (i + 1) / k).quantize(D("0.001"), "ROUND_HALF_UP") - run
                 run += part
-                if x not in lost:
-                    cost[x] += part
+                cost[x] += part
         explained(s)
         assert all(v == cost[x] for x, v in worth(s).items())
     assert StockValueChange.objects.filter(kind="writedown").count() == 0

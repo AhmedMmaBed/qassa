@@ -452,7 +452,7 @@ def charged_to(move, inv, cost):
 
 def _pieces_in(p, branch, wh, serials, unit_cost) -> tuple[list, list]:
     """Actual cost: what each piece that turned up is worth, [layers.New], and who gives it: [(account or None for the usual one, branch, amount)]. One that was
-    written off comes back at what it left with, from the account charged then. One the program never had needs a cost from whoever enters it."""
+    written off comes back at what it left with, from the account charged then, and with its later costs, from cost of sales. One the program never had needs a cost from whoever enters it."""
     stock.lock_levels({p.id}, (branch.id, wh))
     rows, given = [], []
     for x in serials or ():
@@ -462,8 +462,9 @@ def _pieces_in(p, branch, wh, serials, unit_cost) -> tuple[list, list]:
         if u is not None and s.status == s.Status.OUT:
             if (u.move.kind in (StockMove.Kind.SALE, StockMove.Kind.SUPPLIER) or u.move.source_type == WARRANTY or u.move.branch.legal_entity_id != branch.legal_entity_id):
                 raise DomainError(code="piece_left_for_good", details={"serial": s.serial})
-            rows.append(layers.came_from(u))
-            given.append((charged_to(u.move, INV_ROLE[p.kind], COST_ROLE[p.kind]), u.move.branch_id, u.value))
+            late = layers.later(u)
+            rows.append(layers.came_from(u, late))
+            given += [(charged_to(u.move, INV_ROLE[p.kind], COST_ROLE[p.kind]), u.move.branch_id, u.value), (COST_ROLE[p.kind], u.layer.root.branch_id, late)]
         elif unit_cost is None:
             raise DomainError(code="piece_cost_needed", details={"serial": str(text)[:60]})
         else:
@@ -506,14 +507,14 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
             move = stock.issue(branch_id=branch.id, product_id=p.id, qty=-qty, kind=kind, source=source, user=user, reason=reason,
                                warehouse_id=wh, batches=batches, serials=serials, only=only)
         value = abs(move.value)
-        if value > 0:
+        if value > 0 or any(v for *_, v in given or ()):
             inv, gain = INV_ROLE[p.kind], qty > 0
             usual = role_or(branch.legal_entity_id, role or OWN_ROLE.get(cause), ADJUST_ROLE[cause][p.kind])
             others = [(a or usual, b, v) for a, b, v in given or [(None, branch.id, value)] if v]
             post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
                        source_type="inventory.adjust", source_id=str(move.id), event_type="stock.adjusted", memo=reason,
-                       lines=[Line(inv, branch_id=branch.id, **({"debit": value} if gain else {"credit": value})),
-                              *(Line(a, branch_id=b, **({"credit": v} if gain else {"debit": v})) for a, b, v in others)])
+                       lines=[Line(a, branch_id=b, **({"debit": v} if v > 0 else {"credit": -v}))
+                              for a, b, v in [(inv, branch.id, value if gain else -value), *((a, b, -v if gain else v) for a, b, v in others)] if v])
         audit("inventory.adjusted", tenant_id=branch.tenant_id, actor=user, obj=move, reason=reason, data={"qty": str(qty), "cause": cause})
     return move
 
