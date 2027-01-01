@@ -12,13 +12,14 @@ The till never waits for anything of the other two: no notification, report or w
 | Package | State | Reason |
 |---|---|---|
 | `kuw1_ui` | Built | The three apps need the same colours, type, logo, falcon, motion and states |
-| `kuw1_api`, `kuw1_auth`, `kuw1_storage` | Not yet | The three clients differ (customer token, till PIN, staff session). The till keeps its own client: device signature, PIN sessions and offline sales have no use in `pda` |
+| `kuw1_storage` | Built | The till and KUW1 both keep a shop's goods on the device: one JSON file for each branch, outside the app's settings. Nothing secret |
+| `kuw1_api`, `kuw1_auth` | Not yet | The three clients differ (customer token, till PIN, staff session). The till keeps its own client: device signature, PIN sessions and offline sales have no use in `pda` |
 | `kuw1_permissions`, `kuw1_business` | Not needed | The server works workspaces out; an app only reads the list |
 | `kuw1_hardware` | Built | The scanner: typing, built-in, camera. Used by KUW1 and the till. Printing stays in the till, its only user |
 | `kuw1_sync` | Not built | The two queues differ: signed receipts of a device, and movements of a person. One shared queue would only hide that |
 | `kuw1_core`, `kuw1_localization`, `kuw1_notifications` | Not yet | One user each today |
 
-A package may not depend on an app, and `kuw1_ui` depends on Flutter only.
+A package may not depend on an app, and `kuw1_ui` depends on Flutter and `url_launcher` only.
 
 ## Order of dependencies
 ```

@@ -34,5 +34,8 @@ Unlocking with fingerprint or face; the app's part of push; the sync centre; not
 5. Merged. Not built, because the server has nothing for it: online shopping, order and delivery tracking, support chat. Push needs Firebase. Online payment stays off.
    - The app's name is still open; nothing was renamed.
    - A branded app on a real phone: its icon and start picture must be the salon's own.
-6. Built, waits for review. Findings by fixed rules for shops; salons have none of their own yet. No company data goes to an outside AI service without an approved policy.
-7. Whole regression, devices, security, stores.
+6. Merged. Findings by fixed rules for shops; salons have none of their own yet. No company data goes to an outside AI service without an approved policy.
+7. In review. Done: old and new tills with the live and the next server, the upgrade of a made-up database, every screen of the KUW1 app against a real server, large lists of goods, what the stores ask of the KUW1 app, the order of a release.
+   - **Needs the owner:** a real tablet, phone, printer and scanner; store accounts; an accountant; reading the privacy page.
+   - **Needs the live server:** the rehearsal on a copy of the real database.
+   - **Not done:** pictures of the KUW1 app for the stores, and new pictures of the till: the present ones show its old look. Best taken on the real device.

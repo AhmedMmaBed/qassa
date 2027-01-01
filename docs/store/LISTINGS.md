@@ -93,7 +93,51 @@ KUW1 POS is for staff of salons that use the KUW1 system.
 Needs an account from a salon that uses KUW1. Accounts cannot be created in the app.
 ```
 
-## 3. الصور
+## 3. الإدارة (KUW1)
+
+- الفئة: **Business** في المتجرين. موبايل وتابلت وأجهزة الجرد.
+
+### العربي
+**الاسم:** KUW1
+**العنوان الفرعي (Apple):** إدارة عملك ومخزونك
+**الوصف القصير (Google):** تابع مبيعات فروعك ووافق على الطلبات وأدر المخزون من جوالك.
+**الكلمات المفتاحية (Apple):** إدارة,مبيعات,فروع,مخزون,جرد,باركود,موافقات,تقارير,الكويت
+**الوصف:**
+```
+تطبيق KUW1 لأصحاب الأعمال وموظفيهم المشتركين في نظام KUW1.
+
+• مبيعات اليوم والفروع ومقارنتها بالفترة السابقة
+• الموافقات والورديات المفتوحة والتنبيهات
+• العملاء والمواعيد والفواتير والتقارير
+• المصروفات والخزائن والموردون
+• الاستلام والجرد والتحويل بالباركود، حتى دون إنترنت
+• كل شخص يرى ما تسمح به صلاحياته فقط
+• عربي وإنجليزي، فاتح وداكن
+
+يحتاج إلى حساب من شركة مشتركة في KUW1، ويتوفر بحسب الباقة. لا يمكن إنشاء حساب من التطبيق.
+```
+
+### English
+**Name:** KUW1
+**Subtitle (Apple):** Run your business and stock
+**Short description (Google):** Follow your branches' sales, approve requests and manage stock from your phone.
+**Keywords (Apple):** business,sales,branches,inventory,stock,barcode,approvals,reports,kuwait
+**Description:**
+```
+KUW1 is for owners and staff of businesses that use the KUW1 system.
+
+• Today's sales by branch, compared with the period before
+• Approvals, open shifts and notifications
+• Customers, appointments, invoices and reports
+• Expenses, safes and suppliers
+• Receive, count and transfer stock by barcode, even offline
+• Each person sees only what their permissions allow
+• Arabic and English, light and dark
+
+Needs an account from a company that uses KUW1, and depends on its plan. Accounts cannot be created in the app.
+```
+
+## 4. الصور
 
 الصور في `screenshots/` من شاشات التطبيق نفسها ببيانات وهمية، مرسومة على الكمبيوتر مش من جهاز. تنفع للرفع كمقاسات، والأفضل تتبدل بصور من جهاز حقيقي بعد الاختبار الداخلي. النسخة الموجودة عربي بس.
 

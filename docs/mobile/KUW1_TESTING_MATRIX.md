@@ -2,7 +2,8 @@
 
 | Kind | KUW1 (`pda`) | Shared look | Server | KUW1 POS | KUW1 Customer |
 |---|---|---|---|---|---|
-| Automated | 71 tests | 6 tests; scanners 1 | whole suite, PostgreSQL | 47 tests | 24 tests |
+| Automated | 74 tests | 6 tests; scanners 1; files 4 | whole suite, PostgreSQL | 90 tests | 24 tests |
+| Every screen each person is offered, by the app's own code against a local server (`pda/test/live_screens_test.dart`, 2 January 2027) | Owner 15, accountant 11, cashier 9, stock keeper 4: nothing refused, nothing left loading | — | Yes | — | — |
 | Arabic and English, light and dark, 320 and 800 wide, text at 130 % | Yes, automated | contrast, direction, less motion | — | No | Yes, automated: both languages in KUW1's look and a company's, dark, 320 wide, text at 160 %. No tablet size |
 | In a browser against a local server with made-up data | Owner, stock keeper and cashier; Arabic, light and dark; the first screens in English | — | Yes | No | A kids' salon and a shop; light and dark; both languages; KUW1's look and a company's. Placing a booking was not repeated there |
 | The shop till in Arabic and English on 360×640, 412×915, 800×360, 1280×800 and 800×1280 | — | — | — | Yes, automated: a whole sale on each; light only | — |
@@ -12,6 +13,28 @@
 | iPhone, iPad | **Not done**; no iOS build was run | — | — | **Not done** | **Not done** |
 | Printer, scanner, drawer | **Not done** | — | — | **Not done** | — |
 | Real Firebase | **Not done**; the sender is tested against a pretend service | — | — | — | — |
+
+## Old and new together (2 January 2027)
+Made-up companies in a local PostgreSQL. "Live" is the server as it runs now (`78c53a6`); "next" is `main` (`fcb9dce`).
+
+| Till | Live server | Next server |
+|---|---|---|
+| 1.8.0, the version on the salons' tablets | Sale, return, instalments, purchase, offline and PIN: passed | The same: passed |
+| 1.11.0 | The same and the shop's day: passed | The same: passed |
+
+- So the server and the tablets need not be updated on the same day, in either order.
+- **The upgrade itself:** a database filled by both tills on the live version was brought to `main`: 26 migrations in 21 seconds. Every old table had the same rows, the same totals of invoices, payments and journal, and every trigger; only the list of features grew by one. `check_books` agreed for the six companies before, after, and after selling again. A rehearsal on a copy of the real database (`scripts/rehearse_upgrade.sh`) is still needed: it is far larger.
+- The training test was skipped: the made-up companies are not in training.
+
+## Speed with 20,000 products (2 January 2027)
+On the development machine, not on a phone, which is several times slower.
+
+| KUW1 | Before | Now |
+|---|---|---|
+| One letter typed in the search, worst case | 43 ms | 12 ms |
+| The saved goods, 9 MB | Inside the app's settings, written again with every stock movement | A file of its own, read and written beside the screen |
+
+The server's own figures, with 100,000 products, are in the [performance report](../retail/PERFORMANCE_REPORT.md).
 
 The browser is not Android: storage, scanner, camera and notifications behave differently there.
 
