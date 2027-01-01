@@ -462,9 +462,9 @@ def _pieces_in(p, branch, wh, serials, unit_cost) -> tuple[list, list]:
         if u is not None and s.status == s.Status.OUT:
             if (u.move.kind in (StockMove.Kind.SALE, StockMove.Kind.SUPPLIER) or u.move.source_type == WARRANTY or u.move.branch.legal_entity_id != branch.legal_entity_id):
                 raise DomainError(code="piece_left_for_good", details={"serial": s.serial})
-            late = layers.later(u)
-            rows.append(layers.came_from(u, late))
-            given += [(charged_to(u.move, INV_ROLE[p.kind], COST_ROLE[p.kind]), u.move.branch_id, u.value), (COST_ROLE[p.kind], u.layer.root.branch_id, late)]
+            row, late, loss = layers.came_from(u)
+            rows.append(row)
+            given += [(charged_to(u.move, INV_ROLE[p.kind], COST_ROLE[p.kind]), u.move.branch_id, u.value), (COST_ROLE[p.kind], u.layer.root.branch_id, late), ("INVENTORY_LOSSES", branch.id, -loss)]
         elif unit_cost is None:
             raise DomainError(code="piece_cost_needed", details={"serial": str(text)[:60]})
         else:

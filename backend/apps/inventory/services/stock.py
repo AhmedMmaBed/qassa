@@ -138,7 +138,8 @@ def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", b
 
 def _pieces_back(sales, pieces, *, branch_id, product_id, **kw) -> StockMove:
     """Actual cost: each piece comes back at what it cost itself, with the costs that came after the sale. A piece given under warranty in place of a sold one
-    is worth its own cost; the sale gives back what the first piece cost. Move.replaced: [(the replacement's movement, the difference)], for the entry."""
+    is worth its own cost; the sale gives back what the first piece cost. Move.replaced: [(the replacement's movement, the difference)], for the
+    entry; without a movement it is what a write-down takes of the later costs, or gives back."""
     with transaction.atomic():
         _level(branch_id, product_id)
         rows, replaced = [], []
@@ -146,7 +147,9 @@ def _pieces_back(sales, pieces, *, branch_id, product_id, **kw) -> StockMove:
             u = layers.last_use(s)
             if u is None:
                 raise DomainError(code="stock_layers_differ", details={"product": product_id})
-            rows.append(layers.came_from(u, layers.later(u)))
+            row, _, loss = layers.came_from(u)
+            rows.append(row)
+            replaced.append((None, -loss))
             first = s
             while claim := WarrantyClaim.objects.filter(replacement=first, outcome=WarrantyClaim.Outcome.REPLACED).order_by("-id").first():
                 first = claim.serial

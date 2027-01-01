@@ -357,14 +357,20 @@ def last_use(serial) -> LayerUse | None:
     return None if x is None or x.qty else x.uses.select_related("layer", "move__branch").order_by("-id").first()
 
 
-def came_from(u: LayerUse, late=ZERO) -> New:
-    """The same piece again: its age, what it left at, its later costs and its write-down."""
-    return New(Decimal("1"), u.value + late, u.layer.root_id, u.written_down, u.layer.floor, u.id, u.layer.serial_id)
+def came_from(u: LayerUse) -> tuple[New, Decimal, Decimal]:
+    """The same piece again: its age, what it left at, its write-down and the costs that came after it had left, which meet the write-down as they would have
+    on the shelf (change()). Returns (the layer, those costs, the part of them that is a loss (+) or a loss given back (−))."""
+    v, loss, floor = later(u), ZERO, u.layer.floor
+    if v < 0:
+        loss = -min(-v, u.written_down)
+    elif floor is not None:
+        loss = min(max(u.value + v - floor, ZERO), v)
+    return New(Decimal("1"), u.value + v - loss, u.layer.root_id, u.written_down + loss, floor, u.id, u.layer.serial_id), v, loss
 
 
 def later(u: LayerUse) -> Decimal:
     """Costs and discounts that came after the piece had left; never more off than it cost."""
-    return max(u.layer.late, -u.value)
+    return max(u.layer.late, -u.value - u.written_down)
 
 
 def spread_pieces(line, amount, *, whole) -> list[tuple[StockLayer, Decimal]]:

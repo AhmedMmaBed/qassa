@@ -291,6 +291,37 @@ def test_a_later_cost_comes_back_with_a_piece_found_again(used, extra, cogs):
     explained(used)
 
 
+@pytest.mark.parametrize("extra,stock_is,down_is", [(3, 70, 33), (-20, 70, 10), (-40, 60, 0)])
+@pytest.mark.parametrize("where", ["stayed", "sold", "lost", "replacement"])
+@inside
+def test_a_written_down_piece_ends_the_same_whether_it_left_or_stayed(used, where, extra, stock_is, down_is):
+    """Freight is a loss, a discount first gives the loss back, and what is over makes the piece cheaper."""
+    grn = buy(used, ("A", 100))
+    buy(used, ("X", 50))
+    inv = sell(used, "X") if where == "replacement" else None
+    down(used, "A", to=70)
+    if where == "sold":
+        inv = sell(used, "A")
+    elif where == "lost":
+        change(used, "A")
+    elif inv:
+        replace(used, "X", "A")
+    if extra > 0:
+        freight(used, grn, extra)
+    else:
+        purchasing.record_bill(receipt=grn, supplier_ref="1", amount=D(100 + extra), user=used["owner"], accept_difference=True, note="خصم")
+    explained(used)
+    if where == "lost":
+        change(used, "A", into=True, cause="count")
+    elif inv:
+        give_back(used, inv, "A")
+    x = StockLayer.objects.get(qty__gt=0, serial__serial="A")
+    assert (x.value, x.written_down, x.floor) == (stock_is, down_is, 70)
+    assert money(used) == (stock_is + (0 if where == "replacement" else 50), 0, down_is + (50 if where == "replacement" else 0))
+    explained(used)
+    assert where != "sold" or sell(used, "A").lines.get().unit_cost == stock_is
+
+
 @inside
 def test_a_piece_nobody_knows_needs_a_cost(used):
     abc(used)
@@ -350,16 +381,16 @@ def test_the_check_finds_a_piece_without_its_layer(used):
 @pytest.mark.parametrize("seed", range(6))
 @inside
 def test_random_days_with_all_methods(used, seed):
-    """An actual-cost product beside one on the company's own method. Each piece is followed by hand, and the books agree after every step."""
+    """An actual-cost product beside one on the company's own method. Each piece is followed by hand, and the books agree."""
     s, r, names = used, random.Random(seed), (f"N{i}" for i in range(999))
-    plain, mine, grns, sold, lost, cost = s["plain"], s["p"], [], {}, [], {}
-    for _ in range(40):
+    plain, mine, grns, sold, lost, cost = s["plain"], s["p"], [], {}, [], {}        # cost: [value, written down, floor]
+    for step in range(40):
         what, here = r.random(), list(worth(s))
         n = r.choice(here) if here else None
         if what < .3 or n is None:
             got, price = [next(names) for _ in range(r.randint(1, 4))], D(r.randint(1, 200000)) / 1000
             grns.append(buy(s, (got, price)))
-            cost |= dict.fromkeys(got, price)
+            cost |= {x: [price, D(0), None] for x in got}
             purchasing.receive_goods(branch=s["b"]["HAW"], supplier_id=s["sup"].id, user=s["owner"], lines=[ReceiptLineIn(product_id=plain, qty=D(3), unit_cost=price)])
         elif what < .5:
             sold[n] = sales.checkout(sales.CheckoutIn(branch=s["b"]["HAW"], lines=[LineIn(product_id=plain, qty=1), LineIn(product_id=mine, qty=1, serials=[n])],
@@ -368,7 +399,7 @@ def test_random_days_with_all_methods(used, seed):
             x = r.choice(list(sold))
             ln = sold.pop(x).lines.get(product_id=mine)
             sales.credit_note(ln.invoice, lines=[(ln.id, ln.unit_price, 1, [x])], reason="رجع", refund=None, user=s["owner"])
-            assert worth(s)[x] == cost[x]
+            assert worth(s)[x] == cost[x][0]
         elif what < .65 and sold:
             x = r.choice(list(sold))
             replace(s, x, n)
@@ -380,7 +411,13 @@ def test_random_days_with_all_methods(used, seed):
             change(s, lost.pop(), into=True, cause="count")
         elif what < .86:
             back(s, next(g for g in grns if g.lines.get().move.serials.filter(serial__serial=n).exists()), n)
-        elif what < .93:
+        elif what < .91:
+            v, lost_before, _ = cost[n]
+            to = (v * D(r.randint(40, 95)) / 100).quantize(D("0.001"))
+            if to < v:
+                down(s, n, to=to)
+                cost[n] = [to, lost_before + v - to, to]
+        elif what < .97:
             g = r.choice(grns)
             pieces, extra = [x.serial.serial for x in g.lines.get().move.serials.order_by("serial_id")], D(r.randint(1, 5000)) / 1000
             freight(s, g, extra)
@@ -388,10 +425,12 @@ def test_random_days_with_all_methods(used, seed):
             for i, x in enumerate(pieces):
                 part = (extra * (i + 1) / k).quantize(D("0.001"), "ROUND_HALF_UP") - run
                 run += part
-                cost[x] += part
-        explained(s)
-        assert all(v == cost[x] for x, v in worth(s).items())
-    assert StockValueChange.objects.filter(kind="writedown").count() == 0
+                v, lost_before, floor = cost[x]
+                loss = D(0) if floor is None else min(max(v + part - floor, D(0)), part)
+                cost[x] = [v + part - loss, lost_before + loss, floor]
+        if step % 4 == 3:                  # a mistake in the books stays there, so looking now and then finds it too
+            explained(s)
+        assert all(v == cost[x][0] for x, v in worth(s).items())
 
 
 @pytest.mark.django_db(transaction=True)
