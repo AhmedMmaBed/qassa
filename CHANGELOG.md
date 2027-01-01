@@ -7,7 +7,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — closing shifts (D-026), each off until turned on, for all branches or one
 - A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
 - Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
-- An allowed drawer difference: up to it, the difference is posted by itself. A larger one waits for a manager, as before.
+- An allowed drawer difference for each drawer and business day: up to it, differences are posted by themselves. A larger one waits for a manager, as before.
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.

@@ -3399,9 +3399,9 @@
       "12": "Every 12 hours"
     },
     "till_blind_count": "Count without the expected amount",
-    "till_blind_countHelp": "The cashier counts the drawer without seeing what it should hold. The difference shows after closing. Whoever approves differences always sees it.",
+    "till_blind_countHelp": "The cashier counts the drawer without seeing what it should hold. The difference shows after closing. Whoever approves differences or sees the books always sees it.",
     "till_variance_limit": "Allowed drawer difference",
-    "till_variance_limitHelp": "Over or short by up to this is posted by itself. More than this waits for a manager.",
+    "till_variance_limitHelp": "Over and short added up, for one drawer in one day. Up to this is posted by itself; beyond it waits for a manager.",
     "everyDiff": "Every difference waits"
   },
   "till": {

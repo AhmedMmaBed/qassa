@@ -9,10 +9,12 @@ from rest_framework.test import APIClient
 
 from apps.accounting.models import JournalEntry
 from apps.audit.models import AuditLog
+from apps.core.dates import business_date
 from apps.identity.models import User
 from apps.pos.models import CashSession
 from apps.pos.services import cards, shift_rules
 from apps.tenancy.context import tenant_context
+from apps.tenancy.models import Membership
 from tests.conftest import add_member, client_for
 from tests.test_manager_card import code, till  # noqa: F401 -- fixture
 from tests.test_retail_products import shop  # noqa: F401 -- fixture
@@ -92,8 +94,8 @@ def test_the_count_is_made_without_the_figure(till):  # noqa: F811
 
 
 def test_a_small_difference_waits_for_nobody(till):  # noqa: F811
-    assert rules(till, till_variance_limit="0.5") == {"till_variance_limit": "0.500"}
-    for counted, status, entries in (("19.500", "approved", 1), ("20.500", "approved", 1), ("19.499", "pending", 0), ("20.000", "none", 0)):
+    assert rules(till, till_variance_limit="1") == {"till_variance_limit": "1.000"}
+    for counted, status, entries in (("19.500", "approved", 1), ("20.500", "approved", 1), ("18.999", "pending", 0), ("20.000", "none", 0)):
         s = reopened(till)
         r = close(till.c, s, counted).json()
         assert (r["variance_status"], r["variance_approved_by"], posted(till, s)) == (status, None, entries), counted
@@ -103,6 +105,37 @@ def test_a_small_difference_waits_for_nobody(till):  # noqa: F811
     for bad in ("-1", "101", "0.0001", "abc"):
         r = client_for(till.owner, till.t).patch(f"{API}till-settings/{till.branch.id}", {"till_variance_limit": bad}, format="json")
         assert r.status_code == 400, bad
+
+
+def test_the_limit_is_for_the_whole_day_of_a_drawer(till, monkeypatch):  # noqa: F811
+    rules(till, till_variance_limit="5")
+
+    def short(by):
+        s = reopened(till)
+        r = close(till.c, s, str(20 - by)).json()
+        till.session.id = s["id"]
+        return r["variance_status"]
+    assert [short(2), short(2), short(2), short(1), short(1)] == ["approved", "approved", "pending", "approved", "pending"]
+    monkeypatch.setattr(shift_rules, "business_date", lambda at: business_date(at) + timedelta(days=1))       # the next day starts over
+    assert short(5) == "approved"
+
+
+def test_what_a_person_approved_is_not_counted(till):  # noqa: F811
+    rules(till, till_variance_limit="1")
+    s = reopened(till)
+    assert close(till.c, s, "17").json()["variance_status"] == "pending"
+    assert client_for(till.boss.user, till.t).post(f"{API}pos/sessions/{s['id']}/approve").status_code == 200
+    till.session.id = s["id"]
+    assert close(till.c, reopened(till), "19").json()["variance_status"] == "approved"
+
+
+def test_who_reads_the_books_is_told(till):  # noqa: F811
+    rules(till, till_blind_count=True)
+    with tenant_context(till.t.id):
+        for role, hidden in (("cashier", True), ("auditor", False), ("accountant", False), ("branch_manager", False)):
+            add_member(till.t, f"{role}.told@shop.test", role, till.branch)
+            m = Membership.objects.get(user__email=f"{role}.told@shop.test")
+            assert shift_rules.hidden_from(m, till.branch.id) is hidden, role
 
 
 def test_in_a_closed_month_a_person_decides(till, monkeypatch):  # noqa: F811
