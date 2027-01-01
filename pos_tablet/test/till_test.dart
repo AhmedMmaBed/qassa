@@ -7,11 +7,11 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kuw1_storage/kuw1_storage.dart';
 import 'package:qassa_pos/api.dart';
 import 'package:qassa_pos/retail/cash_move.dart';
 import 'package:qassa_pos/retail/gift.dart';
 import 'package:qassa_pos/retail/money.dart';
-import 'package:qassa_pos/retail/snapshot.dart';
 import 'package:qassa_pos/retail/till.dart';
 import 'package:qassa_pos/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,7 +114,7 @@ void main() {
   late Directory dir;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    dir = Snapshots.folder = Directory.systemTemp.createTempSync();
+    dir = JsonFiles.root = Directory.systemTemp.createTempSync();
   });
   tearDown(() => dir.deleteSync(recursive: true));
 

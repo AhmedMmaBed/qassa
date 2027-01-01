@@ -1,6 +1,7 @@
 // The branch's products, kept on the device so a scan is answered in a store room without signal. No costs, no customers.
 import 'dart:convert';
 
+import 'package:kuw1_storage/kuw1_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
@@ -28,13 +29,19 @@ class Catalog {
   List<J> products = [];
   DateTime? at;
   final Map<String, (J, int)> _byCode = {};
+  final List<String> _text = []; // what a search looks in, beside each product: worked out once, not on every key
+  int? _branch; // the one on the screen; an answer that comes after it was left is not shown
 
-  String _key(int branch) => 'catalog:${api.host}:${api.tenantId}:$branch';
+  final _files = JsonFiles('goods');
+  String get _mine => '${api.host.replaceAll(RegExp('[^A-Za-z0-9]'), '_')}-';
+  String _name(int branch) => '$_mine${api.tenantId}-$branch';
 
   void _use(List<J> rows) {
     products = rows;
     _byCode.clear();
+    _text.clear();
     for (final p in rows) {
+      _text.add('${p['name_ar']} ${p['name_en']} ${p['sku']}'.toLowerCase());
       final factor = {for (final u in asList(p['units'])) u['id']: milli('${u['factor']}') ?? 1000};
       for (final c in (p['codes'] as List? ?? [])) {
         for (final v in variants('${c[0]}')) {
@@ -58,13 +65,25 @@ class Catalog {
   Future<void> open(int branch) async {
     _use([]);
     at = null;
-    final raw = (await SharedPreferences.getInstance()).getString(_key(branch));
-    if (raw == null) return;
+    _branch = branch;
+    await _old();
+    final j = await _files.read(_name(branch)) as J?;
+    if (j == null || _branch != branch) return;
     try {
-      final j = asJ(jsonDecode(raw));
       _use(asList(j['products']));
       at = DateTime.parse(j['at'] as String);
     } catch (_) {/* an unreadable copy is no copy */}
+  }
+
+  /// Versions up to 1.2 kept the goods among the settings, which are rewritten whole on every change: moved out once.
+  Future<void> _old() async {
+    final p = await SharedPreferences.getInstance(), start = 'catalog:${api.host}:';
+    for (final k in p.getKeys().where((k) => k.startsWith(start)).toList()) {
+      try {
+        await _files.write('$_mine${k.substring(start.length).replaceAll(':', '-')}', jsonDecode(p.getString(k)!));
+      } catch (_) {/* read from the server again */}
+      await p.remove(k);
+    }
   }
 
   /// Reads the whole list again. The old copy stays until the new one is complete.
@@ -76,9 +95,10 @@ class Catalog {
       rows.addAll(got.where((p) => p['is_active'] == true && p['stocked'] == true && p['type'] != 'variable').map(slim));
       if (page * 200 >= (r['count'] as int)) break;
     }
+    if (_branch != branch) return; // another branch was chosen, or the person signed out, while it was read
     _use(rows);
     at = DateTime.now();
-    await (await SharedPreferences.getInstance()).setString(_key(branch), jsonEncode({'at': at!.toIso8601String(), 'products': rows}));
+    await _files.write(_name(branch), {'at': at!.toIso8601String(), 'products': rows});
   }
 
   Hit? find(String code) {
@@ -92,13 +112,7 @@ class Catalog {
   List<J> search(String text, {int max = 40}) {
     final words = text.trim().toLowerCase().split(RegExp(r'\s+'));
     if (words.first.isEmpty) return [];
-    return products
-        .where((p) {
-          final hay = '${p['name_ar']} ${p['name_en']} ${p['sku']}'.toLowerCase();
-          return words.every(hay.contains);
-        })
-        .take(max)
-        .toList();
+    return products.indexed.where((x) => words.every(_text[x.$1].contains)).map((x) => x.$2).take(max).toList();
   }
 
   /// The server knows serial numbers and scale labels; the copy on the device answers when there is no signal.
@@ -120,7 +134,13 @@ class Catalog {
     }
   }
 
-  static Future<void> forget(String host) async {
+  /// At sign-out.
+  Future<void> forget() async {
+    _branch = null;
+    _use([]);
+    at = null;
+    await _files.clear(_mine);
+    final host = api.host;
     final p = await SharedPreferences.getInstance();
     for (final k in p.getKeys().where((k) => k.startsWith('catalog:$host:') || k.startsWith('cache:$host:')).toList()) {
       await p.remove(k);

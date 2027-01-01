@@ -1,9 +1,6 @@
 // What the shop sells, saved on this device for selling without internet. In a file of its own: it can be large, and the app's
 // settings are rewritten whole on every change. Deleted at sign-out; kept customers have only what a sale needs.
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:path_provider/path_provider.dart';
+import 'package:kuw1_storage/kuw1_storage.dart';
 
 import '../api.dart';
 import '../offline.dart' show J;
@@ -16,10 +13,8 @@ class Snapshots {
   int? _branch;
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
 
-  static Directory? folder; // set by tests
-
-  Future<Directory> _dir() async => Directory('${(folder ?? await getApplicationSupportDirectory()).path}/shop');
-  Future<File> _file(int branch) async => File('${(await _dir()).path}/${host.replaceAll(RegExp('[^A-Za-z0-9]'), '_')}-$branch.json');
+  final _files = JsonFiles('shop');
+  String _name(int branch) => '${host.replaceAll(RegExp('[^A-Za-z0-9]'), '_')}-$branch'; // a tablet in use has files by this name
 
   /// Asks for a new copy when the last is older than ten minutes, on a device registered for the branch. Never throws: selling
   /// with internet does not depend on it.
@@ -39,12 +34,7 @@ class Snapshots {
   Future<void> save(int branch, J b) async {
     _shop = Shop(b);
     _branch = branch;
-    try {
-      final f = await _file(branch), t = File('${f.path}.new');
-      await f.parent.create(recursive: true);
-      await t.writeAsString(jsonEncode(b), flush: true);
-      await t.rename(f.path); // whole or not at all
-    } catch (_) {/* no place for files: it lasts until the app closes */}
+    await _files.write(_name(branch), b);
   }
 
   /// The copy in memory, once [load] or [refresh] has put it there.
@@ -53,9 +43,9 @@ class Snapshots {
   Future<Shop?> load(int branch) async {
     if (_branch == branch && _shop != null) return _shop;
     try {
-      final f = await _file(branch);
-      if (!await f.exists()) return null;
-      _shop = Shop(jsonDecode(await f.readAsString()) as J);
+      final b = await _files.read(_name(branch));
+      if (b == null) return null;
+      _shop = Shop(b as J);
       _branch = branch;
       return _shop;
     } catch (_) {
@@ -67,9 +57,6 @@ class Snapshots {
     _shop = null;
     _branch = null;
     _at = DateTime.fromMillisecondsSinceEpoch(0);
-    try {
-      final d = await _dir();
-      if (await d.exists()) await d.delete(recursive: true);
-    } catch (_) {}
+    await _files.clear();
   }
 }

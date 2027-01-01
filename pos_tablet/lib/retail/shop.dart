@@ -64,6 +64,7 @@ class Shop {
     for (final c in _list(shop['categories'])) { _parents[c['id'] as int] = c['parent'] as int?; }
     for (final p in products) {
       byId[p['id'] as int] = p;
+      _text.add('${p['name_ar']} ${p['name_en']} ${p['sku']}'.toLowerCase());
       for (final c in (p['codes'] as List?) ?? []) { _codes['${c[0]}'] = (p, c[1] as int?); }
       if ('${p['sku'] ?? ''}'.isNotEmpty) _skus['${p['sku']}'.toLowerCase()] = p;
       if ('${p['plu'] ?? ''}'.isNotEmpty) _plus['${p['plu']}'] = p;
@@ -72,6 +73,7 @@ class Shop {
   final J bundle, shop;
   late final List<J> products;
   final byId = <int, J>{};
+  final _text = <String>[]; // what a search looks in, beside each product: worked out once, not on every key
   final _codes = <String, (J, int?)>{}, _skus = <String, J>{}, _plus = <String, J>{}, _parents = <int, int?>{};
 
   List<J> get methods => _list(shop['methods']);
@@ -110,11 +112,10 @@ class Shop {
   List<J> search(String term, {int max = 60, int? category, bool favorite = false}) {
     final words = term.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     final out = <J>[];
-    for (final p in products) {
+    for (final (i, p) in products.indexed) {
       if (favorite && p['fav'] != true) continue;
       if (category != null && !_cats(p).contains(category)) continue;
-      final text = '${p['name_ar']} ${p['name_en']} ${p['sku']}'.toLowerCase();
-      if (!words.every(text.contains)) continue;
+      if (!words.every(_text[i].contains)) continue;
       out.add(p);
       if (out.length >= max) break;
     }

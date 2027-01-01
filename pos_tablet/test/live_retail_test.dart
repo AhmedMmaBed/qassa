@@ -4,13 +4,13 @@ import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuw1_storage/kuw1_storage.dart';
 import 'package:qassa_pos/api.dart';
 import 'package:qassa_pos/retail/cart.dart';
 import 'package:qassa_pos/retail/cash_move.dart';
 import 'package:qassa_pos/retail/gift.dart';
 import 'package:qassa_pos/retail/money.dart';
 import 'package:qassa_pos/retail/refund.dart';
-import 'package:qassa_pos/retail/snapshot.dart';
 import 'package:qassa_pos/retail/till.dart';
 import 'package:qassa_pos/state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +21,7 @@ void main() {
     HttpOverrides.global = null;
     SharedPreferences.setMockInitialValues({'branch:$url': int.tryParse(env['QASSA_TEST_SHOP_BRANCH'] ?? '') ?? 0});
     FlutterSecureStorage.setMockInitialValues({});
-    final dir = Snapshots.folder = Directory.systemTemp.createTempSync();
+    final dir = JsonFiles.root = Directory.systemTemp.createTempSync();
     addTearDown(() => dir.deleteSync(recursive: true));
     final a = AppState(Api(url!));
     expect(await a.login(who!, env['QASSA_TEST_PASS']!), isNull);

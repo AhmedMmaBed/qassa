@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -33,6 +34,57 @@ final phone = <String, dynamic>{'id': 3, 'name_ar': 'هاتف', 'name_en': 'Phon
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('the goods kept on the device', () {
+    J row(int id, String name) => {...cola, 'id': id, 'name_en': name, 'sku': 'S$id', 'stocked': true, 'is_active': true, 'type': 'standard', 'barcodes': [{'code': '628000$id', 'product_unit': null}], 'units': <J>[]};
+    Api goods([Future<void> Function(int branch)? first]) => server((r) async {
+          final b = int.parse(r.url.queryParameters['branch_id']!);
+          await first?.call(b);
+          return reply(200, {'count': 1, 'results': [row(b, 'Goods of $b')]});
+        })..tenantId = 7;
+
+    test('are in a file of their own, each branch its own, and gone at sign-out', () async {
+      final api = goods(), c = Catalog(api);
+      await c.open(1);
+      await c.refresh(1);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+      final again = Catalog(api);
+      await again.open(1);
+      expect(again.search('GOODS 1').single['id'], 1);
+      expect(again.find('6280001')!.product['id'], 1);
+      await again.open(2);
+      expect(again.products, isEmpty);
+      await c.forget();
+      expect(c.products, isEmpty);
+      await again.open(1);
+      expect(again.products, isEmpty);
+    });
+
+    test('a copy kept among the settings by an older version is moved, not lost', () async {
+      SharedPreferences.setMockInitialValues({'catalog:shop.test:7:1': jsonEncode({'at': '2026-12-01T08:00:00.000', 'products': [slim(row(4, 'Old copy'))]}), 'catalog:shop.test:7:2': 'broken', 'lang': 'ar'});
+      final c = Catalog(goods());
+      await c.open(1);
+      expect(c.search('old').single['id'], 4);
+      expect((await SharedPreferences.getInstance()).getKeys(), {'lang'});
+      await c.open(2);
+      expect(c.products, isEmpty);
+    });
+
+    test('an answer for a branch that was left meanwhile is not shown, nor kept after signing out', () async {
+      final gate = Completer<void>();
+      final api = goods((b) => b == 1 ? gate.future : Future.value()), c = Catalog(api);
+      await c.open(1);
+      final slow = c.refresh(1);
+      await c.open(2);
+      await c.refresh(2);
+      gate.complete();
+      await slow;
+      expect(c.products.single['id'], 2);
+      await c.forget();
+      await c.refresh(2);
+      expect(c.products, isEmpty);
+    });
+  });
 
   group('scanner', () {
     final t0 = DateTime(2026, 1, 1);

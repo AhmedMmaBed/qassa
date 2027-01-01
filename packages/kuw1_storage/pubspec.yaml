@@ -1,0 +1,17 @@
+name: kuw1_storage
+description: "Large copies the KUW1 apps keep on a device (goods, prices), each in a file of its own."
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  path_provider: ^2.1.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

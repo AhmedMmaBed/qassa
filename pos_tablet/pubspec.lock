@@ -252,6 +252,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  kuw1_storage:
+    dependency: "direct main"
+    description:
+      path: "../packages/kuw1_storage"
+      relative: true
+    source: path
+    version: "1.0.0"
   kuw1_ui:
     dependency: "direct main"
     description:
