@@ -402,7 +402,8 @@ class InvoicesView(TenantAPIView):
             if allowed is not None:
                 qs = qs.filter(branch_id__in=allowed)
         if q := request.query_params.get("q", "").strip():
-            qs = qs.filter(Q(number__icontains=q) | Q(customer__full_name__icontains=q) | Q(customer__phone__contains=q))
+            qs = qs.filter(Q(number__icontains=q) | Q(customer__full_name__icontains=q) | Q(customer__phone__contains=q)
+                           | Q(offline_ref__istartswith=q))      # OFF-7-12: what the customer's paper says when it was sold without internet
         elif request.query_params.get("unpaid") == "true":
             qs = qs.filter(is_credit=True)
         else:
