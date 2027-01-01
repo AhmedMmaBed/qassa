@@ -12,7 +12,7 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.finance.models import AccountingPolicy, PolicyApproval
-from apps.finance.policy_text import CHOICES, FACTS, FIFO_FACT, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
+from apps.finance.policy_text import CHOICES, FACTS, FIFO_FACT, FIFO_RULES, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
 from apps.tenancy.models import LegalEntity
 
 FEATURE, FIFO = "accounting_policies", "fifo_costing"
@@ -115,7 +115,8 @@ def set_stock_method(entity, *, method: str, accountant: str, user) -> None:
 def sheet(entity) -> dict:
     """What is approved: every choice as it stands with what is already decided for later, and every fact, in the words shown."""
     today, rows = accounting_date(), {}
-    facts = FACTS | ({"average_cost": FIFO_FACT} if stock_method(entity.id) == LegalEntity.StockMethod.FIFO else {})       # the same line of the sheet
+    fifo = stock_method(entity.id) == LegalEntity.StockMethod.FIFO
+    facts = {"average_cost": FIFO_FACT} | FIFO_RULES | {c: v for c, v in FACTS.items() if c != "average_cost"} if fifo else FACTS       # the same line of the sheet
     for p in _live(entity.id).order_by("valid_from", "id"):
         rows.setdefault(p.key, []).append(p)
     out = []

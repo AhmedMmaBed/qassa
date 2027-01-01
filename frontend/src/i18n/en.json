@@ -4941,7 +4941,8 @@
       "once": "After the first stock movement this cannot be undone.",
       "before": "If the company's earlier books, outside this system, used another method, this is a change of accounting policy (IAS 8). Ask your accountant before saving.",
       "accountant": "Name of the accountant who agreed",
-      "agreed": "I confirm that the company's accountant agreed to this method"
+      "rules": "How this method works. Show it to your accountant before saving:",
+      "agreed": "I confirm that the company's accountant has read these rules and agreed to them"
     },
     "title": "Accounting policies",
     "sub": "What the company chose, what the system does, and the accountant's approval",

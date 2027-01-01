@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from apps.audit.models import AuditLog
 from apps.core.errors import DomainError
 from apps.features.models import Feature, TenantFeature
+from apps.finance.policy_text import FIFO_RULES
 from apps.finance.services import policies
 from apps.identity.models import User
 from apps.inventory.models import StockLayer, StockLevel, StockMove
@@ -61,9 +62,10 @@ def test_chosen_before_the_first_goods_then_everything_follows(b):
     assert b.approve().status_code == 201
     s = b.get().json()["stock_method"]
     assert (s["value"], s["locked"], s["may"]) == ("average", False, True)
+    assert s["rules"]["fifo"] == [list(x) for x in FIFO_RULES.values()]          # read before choosing
     r = pick(b)
     assert r.status_code == 201 and r.json()["stock_method"]["value"] == "fifo" == method(b), r.content
-    assert r.json()["state"] == "changed" and [c["code"] for c in r.json()["changes"]] == ["average_cost"]      # the accountant approves the new sheet
+    assert r.json()["state"] == "changed" and {c["code"] for c in r.json()["changes"]} == {"average_cost", *FIFO_RULES}      # the accountant approves the new sheet
     log = AuditLog.objects.get(action="accounting.stock_method_chosen")
     assert log.data == {"was": "average", "method": "fifo", "accountant": "سارة"} and log.actor_id == b.owner.id
     named = policies.on_statement(b.e)["policy_choices"]
@@ -71,6 +73,17 @@ def test_chosen_before_the_first_goods_then_everything_follows(b):
     assert client_for(b.owner, b.t).get("/api/v1/stock/settings").json()["costing"] == "fifo"
     grn(b.owner, b.branch, product(b.owner), 5, "2")
     assert StockLayer.objects.count() == 1
+
+
+def test_the_example_on_the_sheet_is_what_the_program_does(b):
+    from apps.inventory.services import stock
+    assert pick(b).status_code == 201
+    p = product(b.owner)
+    grn(b.owner, b.branch, p, 10, "1.000")
+    grn(b.owner, b.branch, p, 10, "2.000")
+    assert -stock.issue(branch_id=b.branch.id, product_id=p.id, qty=12).value == D("14.000")
+    assert StockLevel.objects.get(product=p).value == D("16.000")
+    assert all("14.000" in x and "16.000" in x for x in FIFO_RULES["fifo_example"])
 
 
 def test_free_to_go_back_until_goods_arrive_then_never(b):

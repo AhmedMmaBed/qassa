@@ -11,7 +11,7 @@ from apps.core.services.infra import idempotent
 from apps.finance.api.views import ENTITY, _company, _valid
 from apps.finance.models import AccountingPolicy, PolicyApproval
 from apps.features.services import resolve
-from apps.finance.policy_text import STOCK_METHOD, STOCK_METHODS
+from apps.finance.policy_text import FIFO_RULES, STOCK_METHOD, STOCK_METHODS
 from apps.finance.services import policies
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import LegalEntity
@@ -74,7 +74,7 @@ def stock_method_out(request, e) -> dict | None:
     if policies.FIFO not in resolve.anywhere(e.tenant_id):
         return None
     locked = policies.goods_moved(e.id)
-    return {"name": STOCK_METHOD, "values": STOCK_METHODS, "value": policies.stock_method(e.id), "locked": locked,
+    return {"name": STOCK_METHOD, "values": STOCK_METHODS, "rules": {"fifo": list(FIFO_RULES.values())}, "value": policies.stock_method(e.id), "locked": locked,
             "may": not locked and _theirs(request) and request.membership.has_perm("org.manage")}
 
 
