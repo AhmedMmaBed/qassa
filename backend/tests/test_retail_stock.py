@@ -398,6 +398,7 @@ def test_a_sold_piece_is_bought_back(shop):
 @pytest.mark.parametrize("method", ["average", "fifo"])
 def test_a_buy_back_by_mistake_is_sent_back(shop, method):
     """The customer has the old sale again, and the number can be bought under the right product."""
+    from apps.inventory.services import warranty
     t, owner, branch = shop
     LegalEntity.objects.update(stock_method=method)
     TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code="purchase_orders"), defaults={"enabled": True})
@@ -419,13 +420,33 @@ def test_a_buy_back_by_mistake_is_sent_back(shop, method):
     assert undo(wrong).status_code == 201
     old = Serial.objects.get(serial="A", bought_back=False)
     assert (old.status, old.sold_line.invoice_id) == ("sold", inv.id) and c.get(API + f"pos/invoices/{inv.id}").json()["lines"][0]["bought_back"] == []
-    assert c.post(API + "stock/warranty", {"branch_id": branch.id, "serial": "B", "problem": "x"}).status_code == 201
+    assert c.post(API + "stock/warranty", {"branch_id": branch.id, "serial": "A", "problem": "x"}).status_code == 201
+    warranty.update_claim(WarrantyClaim.objects.get(), user=owner, status="done", outcome="rejected")          # settled: a piece in an open claim cannot be bought back
     right = buy(used)
     second = sell(t, owner, branch, [{"product_id": used.id, "serials": ["A"]}])
     sales.credit_note(second, lines=[(second.lines.get().id, D(150), D(1), ["A"])], reason="x", refund=None, user=owner)
     assert undo(right).status_code == 201                                   # it was sold since: a real return to who sold it to us
     assert Serial.objects.get(id=old.id).bought_back
     assert [(x["status"], x["bought_back"]) for x in c.get(API + "stock/serials?q=A").json()["results"] if x["serial"] == "A"] == [("out", False), ("out", False), ("sold", True)]
+    ledger_ok()
+
+
+def test_a_bought_back_piece_given_as_a_replacement_keeps_the_old_sale_closed(shop):
+    """It went to another customer and came back from them, so sending it to who sold it to the shop is no mistake being undone."""
+    from apps.inventory.services import stock, warranty
+    t, owner, branch = shop
+    TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code="purchase_orders"), defaults={"enabled": True})
+    c, p = client_for(owner, t), product(owner, price="200.000", track_serial=True, warranty_months=12)
+    grn(owner, branch, p, 2, cost="100", serials=["A", "B"])
+    sell(t, owner, branch, [{"product_id": p.id, "serials": ["A"]}])
+    other = sell(t, owner, branch, [{"product_id": p.id, "serials": ["B"]}])
+    g = c.post(API + "inventory/purchases", {"branch_id": branch.id, "supplier_name": "C", "lines": [{"product_id": p.id, "qty": "1", "unit_cost": "60", "serials": ["A"], "buy_back": True}]}).json()
+    claim = warranty.open_claim(branch=branch, serial=stock.find_serial("B"), problem="x", user=owner)
+    warranty.update_claim(claim, user=owner, status="done", outcome="replaced", replacement=stock.find_serial("A"))
+    sales.credit_note(other, lines=[(other.lines.get().id, D(200), D(1), ["A"])], reason="x", refund=None, user=owner)
+    r = c.post(API + "purchasing/returns", {"receipt_id": g["id"], "warehouse_id": None, "reason": "x", "lines": [{"line_id": g["lines"][0]["id"], "qty": "1", "serials": ["A"]}]})
+    assert r.status_code == 201, r.content
+    assert Serial.objects.filter(serial="A", status="sold").get().bought_back
     ledger_ok()
 
 
