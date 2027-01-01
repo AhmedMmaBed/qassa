@@ -1,4 +1,4 @@
-"""Choosing how goods are costed: once, before the first goods, by whoever manages the company, and closed to everybody until the platform opens it."""
+"""Choosing how goods are costed: once, before the first goods, by whoever manages the company, and only in a company the platform granted it to."""
 import threading
 from decimal import Decimal as D
 
@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.core.errors import DomainError
-from apps.features.models import Feature
+from apps.features.models import Feature, TenantFeature
 from apps.finance.services import policies
 from apps.identity.models import User
 from apps.inventory.models import StockLayer, StockLevel, StockMove
@@ -25,7 +25,6 @@ PATH = "/stock-method"
 
 
 def opened(t):
-    Feature.objects.filter(code="fifo_costing").update(is_active=True)
     for f in ("accounting_policies", "fifo_costing"):
         switch(t, name=f)
 
@@ -48,12 +47,12 @@ def pick(b, value="fifo", accountant="سارة", agreed=True, **kw):
     return b.post(PATH, method=value, accountant=accountant, agreed=agreed, **kw)
 
 
-def test_closed_for_everybody_until_the_platform_opens_it(shop):  # noqa: F811
+def test_closed_until_the_platform_grants_it(shop):  # noqa: F811
     t, owner, branch = shop
-    for f in ("accounting_policies", "fifo_costing"):
-        switch(t, name=f)                                          # even a company it was granted to
+    switch(t, name="accounting_policies")
     b = Books(t, owner, branch.legal_entity)
-    assert not Feature.objects.get(code="fifo_costing").is_active
+    f = Feature.objects.get(code="fifo_costing")
+    assert f.is_active and not f.baseline and not TenantFeature.objects.filter(tenant=t, feature=f).exists()
     assert pick(b).status_code == 403 and method(b) == "average"
     assert b.get().json()["stock_method"] is None
 
