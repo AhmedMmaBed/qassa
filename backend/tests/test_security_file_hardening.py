@@ -14,7 +14,7 @@ from apps.core.files import sniff, validate_upload
 from apps.identity.models import User
 from apps.payments.models import KycDocumentType
 from tests.conftest import client_for
-from tests.test_klickpay import ops, pdf  # noqa: F401
+from tests.test_klickpay import ops, pdf, subscribe  # noqa: F401
 from tests.test_phase3_operations import salon  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -51,6 +51,7 @@ def test_validate_upload_accepts_real_pdf():
 
 
 def test_kyc_upload_rejects_disguised_file_end_to_end(salon):
+    subscribe(salon)
     owner = client_for(salon["owner"], salon["t"])
     a = owner.get("/api/v1/payments/account").json()
     doc_type = a["checklist"][0]["type"]["id"]
@@ -62,6 +63,7 @@ def test_kyc_upload_rejects_disguised_file_end_to_end(salon):
 # ---------- secure response headers on sensitive documents ----------
 
 def test_kyc_file_served_as_private_download(salon):
+    subscribe(salon)
     owner = client_for(salon["owner"], salon["t"])
     a = owner.get("/api/v1/payments/account").json()
     doc_type = a["checklist"][0]["type"]["id"]

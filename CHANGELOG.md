@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — online payments for subscribed companies, through more than one payment company (D-028)
+- The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
+- A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.
+- UPayments has not been tried with a real test account yet, so it works in their sandbox only until `UPAYMENTS_PRODUCTION_URL` is set.
+
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.

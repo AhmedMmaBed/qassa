@@ -1,5 +1,5 @@
-"""Refunds through KlickPay. A refund is posted (Payment out / deposit release) only when KlickPay reports success,
-either in the API answer or later by a signed refund webhook (pending wallet balance)."""
+"""Online refunds. A refund is posted (Payment out / deposit release) only when the payment company reports it done: in its answer,
+later by a signed notice (KlickPay, wallet too low), or when we ask again (UPayments, sent every few hours)."""
 from contextlib import contextmanager
 
 from django.core.cache import cache
@@ -9,9 +9,12 @@ from django.utils import timezone
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
+from apps.core.models import OutboxEvent
 from apps.core.money import money
-from apps.payments.models import GatewayAccount, OnlinePayment, OnlineRefund
-from apps.payments.services import klickpay
+from apps.core.services.infra import enqueue, outbox_handler
+from apps.payments.models import OnlinePayment, OnlineRefund
+from apps.payments.services import gateways, links, upayments
+from apps.tenancy.context import tenant_context
 
 
 @contextmanager
@@ -45,6 +48,10 @@ def request(op, amount, *, reason, user=None, idempotency_key="") -> OnlineRefun
             existing = OnlineRefund.objects.filter(online_payment=op, idempotency_key=idempotency_key).first()
             if existing is not None:
                 return existing
+        acc = links.account_of(op)
+        gateway = gateways.of(acc)
+        if not gateway.partial_refunds and op.refunds.exclude(status=OnlineRefund.Status.FAILED).exists():
+            raise DomainError(code="refund_once_only")
         avail = refundable(op)   # recomputed UNDER the lock; counts requested/pending/success reservations
         if amount <= 0 or amount > avail:
             raise DomainError(code="refund_too_much", details={"refundable": str(avail)})
@@ -53,18 +60,18 @@ def request(op, amount, *, reason, user=None, idempotency_key="") -> OnlineRefun
         r = OnlineRefund.objects.create(online_payment=op, amount=amount, reason=reason[:200], created_by=user,
                                         idempotency_key=idempotency_key or "")
         full = amount == op.amount and not op.refunds.exclude(id=r.id).exists()
-    acc = GatewayAccount.objects.get()
-    code, d = klickpay.refund(acc, op.gateway_id, amount, full=full)
-    r.refund_reference = str(d.get("refund_reference") or "")[:80]
-    if code == "REFUND_SUCCESS":
+    answer = gateway.refund(acc, op, amount, full)
+    r.refund_reference = answer["reference"][:80]
+    if answer["state"] == "success":
         r.save(update_fields=["refund_reference"])
         apply_success(r)
-    elif code == "INSUFFICIENT_BALANCE":
-        r.status, r.detail = OnlineRefund.Status.PENDING_BALANCE, f"wallet short by {d.get('shortfall_amount', '?')} KWD"
+    elif answer["state"] == "pending":
+        r.status, r.detail = OnlineRefund.Status.PENDING_BALANCE, answer["detail"][:300]
         r.save(update_fields=["status", "detail", "refund_reference"])
+        if acc.provider == "upayments":
+            look(r, hours=4)
     else:
-        gw = d.get("gateway") or {}
-        r.status, r.detail, r.settled_at = OnlineRefund.Status.FAILED, str(gw.get("message") or d.get("message") or code)[:300], timezone.now()
+        r.status, r.detail, r.settled_at = OnlineRefund.Status.FAILED, answer["detail"][:300], timezone.now()
         r.save(update_fields=["status", "detail", "refund_reference", "settled_at"])
     audit("payments.refund_requested", tenant_id=op.tenant_id, actor=user, obj=r, data={"amount": str(amount), "status": r.status})
     r.refresh_from_db()
@@ -102,6 +109,34 @@ def apply_success(r: OnlineRefund):
         r.save(update_fields=["status", "settled_at", "payment"])
     audit("payments.refunded", tenant_id=op.tenant_id, obj=r, data={"amount": str(r.amount)})
     return r
+
+
+LOOK_DAYS = 21
+
+
+def look(r, hours=0):
+    enqueue("refund.look", {"refund_id": r.id}, tenant_id=r.tenant_id, delay_seconds=hours * 3600)
+
+
+@outbox_handler("refund.look")
+def handle_look(ev):
+    """Ask UPayments whether the refund went out. Not yet: ask again in a few hours; after three weeks a person has to."""
+    with tenant_context(ev.tenant_id):
+        r = OnlineRefund.objects.select_related("online_payment").filter(id=ev.payload["refund_id"], status=OnlineRefund.Status.PENDING_BALANCE).first()
+        if r is None:
+            return
+        try:
+            done = upayments.refund_done(links.account_of(r.online_payment), r.online_payment)
+        except DomainError:      # not reachable now: the same as not yet
+            done = False
+        if done:
+            apply_success(r)
+        elif (timezone.now() - r.created_at).days < LOOK_DAYS:
+            if not OutboxEvent.objects.filter(topic="refund.look", tenant_id=r.tenant_id, payload__refund_id=r.id, available_at__gt=timezone.now()).exists():
+                look(r, hours=6)
+        else:
+            r.detail = f"UPayments has not confirmed it in {LOOK_DAYS} days: check their dashboard"
+            r.save(update_fields=["detail"])
 
 
 def on_webhook(body: dict, event: str):

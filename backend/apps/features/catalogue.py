@@ -44,6 +44,7 @@ FEATURES = [
     ("customer_groups", "مجموعات العملاء", "Customer groups", "marketing", [], ""),
     ("accounting_policies", "اعتماد السياسات المحاسبية", "Accounting policies", "finance", ["accounting"], ""),
     ("bad_debts", "إعدام الديون", "Bad debts", "finance", ["accounting"], ""),
+    ("online_payments", "الدفع الأونلاين", "Online payments", "finance", [], ""),
     ("credit_limits", "حدود الائتمان", "Customer credit limits", "finance", ["customer_groups"], ""),
     ("promotions", "العروض المتقدمة", "Advanced promotions", "marketing", ["product_catalogue"], ""),
     ("gift_cards", "كروت الهدايا", "Gift cards", "marketing", [], ""),

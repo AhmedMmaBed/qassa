@@ -425,9 +425,9 @@
     "gateway_not_active": "Online payments are not active for this salon.",
     "gateway_unavailable": "The payment gateway is not responding. Try again shortly.",
     "gateway_not_configured": "Payment gateway settings are incomplete.",
-    "gateway_auth_failed": "KlickPay credentials were rejected.",
+    "gateway_auth_failed": "The payment company rejected the credentials.",
     "gateway_status_failed": "Could not confirm the payment status.",
-    "gateway_link_failed": "KlickPay refused to create the link.",
+    "gateway_link_failed": "The payment company refused the request.",
     "gateway_incomplete": "client-id, client-secret and the webhook secret are needed before activating.",
     "invoice_settled": "This invoice is fully paid.",
     "kyc_locked": "Documents are under review or the account is active.",
@@ -796,7 +796,9 @@
     "in_review": "This opens once our team has reviewed your account.",
     "in_review_limit": "You have reached what is available before your account is reviewed.",
     "not_in_review": "This company was already reviewed.",
-    "tenant_suspended": "The company is suspended. Reactivate it first."
+    "tenant_suspended": "The company is suspended. Reactivate it first.",
+    "gateway_unknown": "This payment company is not available here.",
+    "refund_once_only": "Only one refund per payment is possible with this company here. Pay the rest back another way."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1074,7 +1076,7 @@
       "transfer": "Transfer",
       "split": "Cash + KNET",
       "credit": "Credit",
-      "online": "Online (KlickPay)",
+      "online": "Online",
       "deposit": "Booking deposit",
       "store": "Store credit",
       "gift": "Gift card"
@@ -1164,7 +1166,7 @@
     "onlineRefundHelp": "The money goes back to the card or KNET the customer paid with. Issue the return (credit note) first.",
     "onlineRefundGo": "Refund",
     "onlineRefunded": "Refunded to the customer ✓",
-    "onlineRefundPending": "The refund waits for the salon’s KlickPay wallet balance and runs by itself once funded.",
+    "onlineRefundPending": "The refund is in progress at the payment company and is recorded by itself once done.",
     "onlineRefundFailed": "Refund failed:",
     "refundCashOnly": "The refund is paid to the customer in cash from the drawer.",
     "giveBack": "Refund the customer",
@@ -2663,7 +2665,7 @@
     "accounting_policies_approve": "Approve the accounting policies"
   },
   "pay": {
-    "sub": "Take KNET, cards and Apple Pay through KlickPay",
+    "sub": "Take KNET, cards and Apple Pay through the payment company you choose",
     "openTitle": "Open your online payments account",
     "openHelp": "We are KlickPay’s agents: upload these documents and we open your account with them. If anything is missing or wrong we tell you exactly what.",
     "optional": "optional",
@@ -2704,7 +2706,7 @@
     "rs": {
       "requested": "Requested",
       "success": "Refunded",
-      "pending": "Waiting for wallet balance",
+      "pending": "In progress at the payment company",
       "failed": "Failed"
     },
     "depositTitle": "Booking deposit in the app",
@@ -2723,7 +2725,16 @@
     "holdHelp": "Unpaid after {{n}} minutes: the booking is released.",
     "contractTitle": "KlickPay contract",
     "contractHelp": "Download the contract, print, sign and stamp it, then upload it under “Signed KlickPay contract” below.",
-    "contractDownload": "Download contract"
+    "contractDownload": "Download contract",
+    "companies": "Payment companies",
+    "companiesHelp": "Choose the company new links are made with. Links already sent, and refunds, stay with the company they started with.",
+    "soon": "Coming",
+    "inUse": "In use",
+    "use": "Use it",
+    "keys": "I have an account: enter keys",
+    "keysTitle": "{{n}} keys",
+    "keysHelp": "Copy them from your dashboard at the company. They are stored encrypted and never shown again, and are used once we activate the account.",
+    "keysSent": "Keys saved. We will review and activate the account"
   },
   "payp": {
     "ok": "Payment received ✓",
@@ -2736,7 +2747,7 @@
     "waitHelp": "The result will show in a few seconds."
   },
   "pp": {
-    "sub": "Salons’ KlickPay accounts, successful and failed payments, and the platform commission",
+    "sub": "Companies’ online payment accounts, successful and failed payments, and the platform commission",
     "accounts": "Accounts",
     "report": "Report & commission",
     "docs": "Documents",
@@ -2758,7 +2769,7 @@
     "reviewN": "{{n}} need review",
     "noPayments": "No payments this month.",
     "reportNote": "Commission = a percentage of successful payments + a fixed amount per successful payment, set per company. Collecting it from companies is still manual.",
-    "manage": "Company KlickPay account",
+    "manage": "Company payment account",
     "notUploaded": "Not uploaded",
     "accept": "Accept",
     "reject": "Reject",
@@ -2780,7 +2791,9 @@
     "officerLast": "Last sent to the officer: {{d}}",
     "contractUpload": "Upload KlickPay contract for the salon",
     "contractReplace": "Replace contract",
-    "contractSent": "Contract uploaded; the salon can download it"
+    "contractSent": "Contract uploaded; the salon can download it",
+    "notSubscribed": "Not subscribed",
+    "webhookOwn": "This address is sent to the payment company with every payment. Nothing to set up there."
   },
   "tips": {
     "title": "Tips owed",

@@ -37,6 +37,7 @@ export function Receipt({ invoice: inv, onClose, gift = false, onOpen }: { invoi
   const lang = i18n.language as 'ar' | 'en'
   const { membership } = useAuth()
   const { branch } = useBranch()
+  const { has } = useFeatures(inv.branch)
   const [printing, setPrinting] = useState(false)
   const toast = useToast()
   const waReady = useQuery({ queryKey: ['wa-ready'], queryFn: () => api<{ ready: boolean }>('/whatsapp/ready'), staleTime: 60000, enabled: !!inv.customer_phone })
@@ -109,7 +110,7 @@ export function Receipt({ invoice: inv, onClose, gift = false, onOpen }: { invoi
             ? <button type="button" className="btn" disabled={wa === 'sending' || wa === 'sent'} onClick={sendWa}><Icon name="whatsapp" />{wa === 'sent' ? t('inv.waSentShort') : t('inv.sendWa')}</button>
             : <a className="btn" target="_blank" rel="noreferrer" href={waHref}><Icon name="whatsapp" />{t('inv.sendWa')}</a>)}
         </div>
-        {inv.customer_phone && inv.state.balance !== '0.000' && !link && <button type="button" className="btn" disabled={linkBusy} onClick={payLink}><Icon name="link" />{t('inv.payLink')}</button>}
+        {has('online_payments') && inv.customer_phone && inv.state.balance !== '0.000' && !link && <button type="button" className="btn" disabled={linkBusy} onClick={payLink}><Icon name="link" />{t('inv.payLink')}</button>}
         {link && <div className="notice" style={{ display: 'block' }}>
           <div className="small">{link.sent ? t('inv.linkSent') : t('inv.linkManual')}</div>
           <div className="row" style={{ gap: 6, marginTop: 6 }}><input className="input" dir="ltr" readOnly value={link.payment_url} onFocus={(e) => e.target.select()} style={{ flex: 1 }} />

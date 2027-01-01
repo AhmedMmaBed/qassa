@@ -1,38 +1,64 @@
-"""Payment links for invoices, and turning a KlickPay confirmation into a real receipt on the invoice.
+"""Payment links for invoices, and turning a payment company's confirmation into a real receipt on the invoice.
 
-Nothing is recorded as paid from a redirect or a webhook alone: both only trigger a /payments/status check, and the
-receipt is written only when KlickPay reports the link paid for exactly the amount we asked (D-017)."""
+Nothing is recorded as paid from a redirect or a webhook alone: both only trigger a status check, and the
+receipt is written only when the company reports the link paid for exactly the amount we asked (D-017)."""
 import hashlib
 import hmac
 import logging
 import secrets
 import time
-from decimal import Decimal
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.core.services.infra import enqueue, outbox_handler
-from apps.payments.models import GatewayAccount, GatewayEvent, OnlinePayment
-from apps.payments.services import klickpay
+from apps.payments.models import GatewayAccount, GatewayEvent, OnlinePayment, OnlineRefund
+from apps.payments.services import gateways
 from apps.tenancy.context import tenant_context
 
 log = logging.getLogger("qassa.klickpay")
+LINK_MINUTES = 25 * 60   # the same link is given out again for 24 hours
 SIGNATURE_WINDOW = 300   # seconds, as KlickPay recommends
-PAID = {"paid"}
-FAILED = {"declined": OnlinePayment.Status.DECLINED, "failed": OnlinePayment.Status.FAILED, "voided": OnlinePayment.Status.VOIDED}
+FAILED = {gateways.DECLINED: OnlinePayment.Status.DECLINED, gateways.FAILED: OnlinePayment.Status.FAILED, gateways.VOIDED: OnlinePayment.Status.VOIDED}
+
+
+def hook_url(acc) -> str:
+    return f"{settings.QASSA['PUBLIC_ADMIN_URL'].rstrip('/')}/api/v1/payments/{acc.provider}/webhook/{acc.webhook_token}" if acc.webhook_token else ""
+
+
+def chosen_account() -> GatewayAccount | None:
+    return GatewayAccount.objects.filter(chosen=True).first()
+
+
+def account_of(op) -> GatewayAccount:
+    """The account the payment was made with, whatever the company chose since."""
+    return op.account if op.account_id else GatewayAccount.objects.get(provider=gateways.KLICKPAY)
+
+
+def choose(acc):
+    """New links are made with this account from now on. The booking-deposit policy is the company's, so it moves along."""
+    with transaction.atomic():
+        before = next((a for a in GatewayAccount.objects.select_for_update().order_by("id") if a.chosen), None)
+        if before is None or before.id != acc.id:
+            GatewayAccount.objects.filter(chosen=True).update(chosen=False)
+            keep = {k: getattr(before or acc, k) for k in ("deposit_mode", "deposit_value", "deposit_refund_hours", "deposit_hold_minutes")}
+            GatewayAccount.objects.filter(id=acc.id).update(chosen=True, **keep)
+    acc.refresh_from_db()
 
 
 def active_account() -> GatewayAccount:
+    from apps.features.services import resolve
     from apps.tenancy.context import get_tenant_id
     from apps.tenancy.services.training import in_training
     if in_training(get_tenant_id()):
         raise DomainError(code="training_no_online_payment")
-    acc = GatewayAccount.objects.first()
+    resolve.require(get_tenant_id(), "online_payments")
+    acc = chosen_account()
     if acc is None or acc.status != GatewayAccount.Status.ACTIVE:
         raise DomainError(code="gateway_not_active")
     return acc
@@ -46,7 +72,7 @@ def create_invoice_link(inv, user) -> OnlinePayment:
         raise DomainError(code="invoice_settled")
     if inv.customer is None:
         raise DomainError(code="invoice_no_customer")
-    open_link = OnlinePayment.objects.filter(invoice=inv, status=OnlinePayment.Status.CREATED, amount=balance).order_by("-id").first()
+    open_link = OnlinePayment.objects.filter(invoice=inv, status=OnlinePayment.Status.CREATED, amount=balance, account=acc).order_by("-id").first()
     if open_link and (timezone.now() - open_link.created_at).total_seconds() < 24 * 3600:
         return open_link   # the same unpaid link again, not a second charge
     ref = f"Q{inv.tenant_id}-{secrets.token_hex(6).upper()}"
@@ -59,11 +85,12 @@ def create_invoice_link(inv, user) -> OnlinePayment:
              for ln in inv.lines.all()] if balance == inv.total else [
         {"item_code": inv.number, "item_name": inv.number, "item_quantity": 1, "item_unit_price": float(balance),
          "item_total_price": float(balance), "item_currency": "KWD"}]
-    d = klickpay.create_link(acc, reference=ref, amount=balance, client_name=c.full_name[:100], client_email=email,
+    d = gateways.of(acc).create_link(acc, reference=ref, amount=balance, client_name=c.full_name[:100], client_email=email,
                              client_phone=c.phone[-8:] if c.phone.startswith("965") else c.phone,
-                             success=f"{base}/pay/{ref}", error=f"{base}/pay/{ref}", items=items)
-    op = OnlinePayment.objects.create(reference=ref, invoice=inv, amount=balance, gateway_id=str(d["payment_id"]),
+                             success=f"{base}/pay/{ref}", error=f"{base}/pay/{ref}", items=items, hook=hook_url(acc), minutes=LINK_MINUTES)
+    op = OnlinePayment.objects.create(reference=ref, invoice=inv, amount=balance, account=acc, gateway_id=str(d["payment_id"]),
                                       payment_url=d["payment_url"], created_by=user)
+    look_later(op)
     audit("payments.link_created", tenant_id=inv.tenant_id, actor=user, obj=op, data={"invoice": inv.number, "amount": str(balance)})
     return op
 
@@ -72,21 +99,30 @@ def request_check(op):
     enqueue("klickpay.confirm", {"online_payment_id": op.id}, tenant_id=op.tenant_id)
 
 
+def look_later(op):
+    """A notice can get lost and not every company sends it again: ask by ourselves while the link can be paid, and once after it."""
+    for minutes in (20, 180, 26 * 60):
+        enqueue("klickpay.confirm", {"online_payment_id": op.id}, tenant_id=op.tenant_id, delay_seconds=minutes * 60)
+
+
 def confirm(op) -> OnlinePayment:
-    """Ask KlickPay, then apply. Safe to call any number of times."""
+    """Ask the payment company, then apply. Safe to call any number of times."""
     if op.status != OnlinePayment.Status.CREATED:
         return op
-    acc = GatewayAccount.objects.get()
-    data = klickpay.payment_status(acc, op.gateway_id)
-    status = str(data.get("status", "")).lower()
-    op.method = str(data.get("payment_method", ""))[:30]
-    if status in PAID and str(data.get("result", "")).upper() in {"CAPTURED", "SUCCESS", ""}:
+    acc = account_of(op)
+    found = gateways.of(acc).status(acc, op)
+    op.method = found["method"][:30]
+    if found["order"] and found["order"] != op.gateway_order:
+        op.gateway_order = found["order"][:80]
+        op.save(update_fields=["gateway_order"])
+    if found["state"] == gateways.PAID:
+        amount = gateways.amount_of(found["amount"])
         if op.purpose == OnlinePayment.Purpose.DEPOSIT:
             from apps.payments.services import deposits
-            return deposits.apply_paid(op, money(Decimal(str(data.get("amount") or "0"))), op.method)
-        return _apply_paid(op, money(Decimal(str(data.get("amount") or "0"))), op.method)
-    if status in FAILED:
-        op.status, op.detail, op.settled_at = FAILED[status], str(data.get("result", ""))[:300], timezone.now()
+            return deposits.apply_paid(op, amount, op.method)
+        return _apply_paid(op, amount, op.method)
+    if found["state"] in FAILED:
+        op.status, op.detail, op.settled_at = FAILED[found["state"]], found["detail"][:300], timezone.now()
         op.save(update_fields=["status", "detail", "method", "settled_at"])
     return op
 
@@ -107,7 +143,7 @@ def _apply_paid(op, amount, method="") -> OnlinePayment:
         if amount != op.amount or amount > balance + state["written_off"]:      # a link sent before the debt was written off can still be paid
             # never invent a receipt: someone must look (refund or record by hand)
             op.status = OnlinePayment.Status.NEEDS_REVIEW
-            op.detail = f"paid {amount} at KlickPay; asked {op.amount}; invoice balance {balance}"
+            op.detail = f"paid {amount}; asked {op.amount}; invoice balance {balance}"
             op.save(update_fields=["status", "detail", "method", "settled_at"])
             audit("payments.needs_review", tenant_id=op.tenant_id, obj=op, data={"detail": op.detail})
             return op
@@ -164,6 +200,26 @@ def accept_webhook(acc, body: dict, header_event: str):
             from apps.payments.services import refunds
             refunds.on_webhook(body, event)
         if event.startswith("payment."):
-            for op in OnlinePayment.objects.filter(gateway_id__in=ids, status=OnlinePayment.Status.CREATED):
+            for op in OnlinePayment.objects.filter(Q(account=acc) | Q(account=None), gateway_id__in=ids, status=OnlinePayment.Status.CREATED):
                 request_check(op)
         return result
+
+
+def accept_upayments(acc, body: dict):
+    """Only tells us to ask: what it says about the money is not used."""
+    with tenant_context(acc.tenant_id):
+        op = OnlinePayment.objects.filter(account=acc, reference=str(body.get("requested_order_id") or "")).first()
+        if op is None:
+            return "foreign"
+        try:
+            with transaction.atomic():
+                GatewayEvent.objects.create(event_type=f"payment.{body.get('result', '')}:{body.get('isTerminalStatus', '')}"[:40],
+                                            ref=f"{acc.provider}:{body.get('track_id', '')}"[:80], body=body)
+        except IntegrityError:
+            pass       # told twice; asking again costs nothing
+        if op.status == OnlinePayment.Status.CREATED:
+            request_check(op)
+        from apps.payments.services import refunds
+        for r in op.refunds.filter(status=OnlineRefund.Status.PENDING_BALANCE):
+            refunds.look(r)
+        return "ok"

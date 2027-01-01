@@ -291,9 +291,10 @@ def booking_payload(a: Appointment) -> dict:
 def _deposit(a) -> dict:
     if a.deposit_status == "none":
         return {"deposit": None}
-    from apps.payments.models import GatewayAccount, OnlinePayment
+    from apps.payments.models import OnlinePayment
+    from apps.payments.services import links
     op = OnlinePayment.objects.filter(appointment=a, purpose="deposit").order_by("-id").first()
-    acc = GatewayAccount.objects.first()
+    acc = links.account_of(op) if op else links.chosen_account()
     return {"deposit": {"amount": str(a.deposit_amount), "status": a.deposit_status,
                         "refund_hours": acc.deposit_refund_hours if acc else 24, "hold_minutes": acc.deposit_hold_minutes if acc else 15},
             "pay_url": op.payment_url if op and a.deposit_status == "pending" and op.status == "created" else ""}

@@ -1,0 +1,220 @@
+"""More than one payment company (D-028): keys, choosing, UPayments' answers and signed notices, refunds sent later."""
+import time
+from decimal import Decimal
+
+import pytest
+from rest_framework.test import APIClient
+
+from apps.core.models import OutboxEvent
+from apps.core.services.infra import process_outbox
+from apps.payments.models import GatewayAccount, OnlinePayment, OnlineRefund
+from apps.payments.services import gateways, links, refunds, transport, upayments
+from apps.tenancy.context import tenant_context
+from tests.conftest import client_for
+from tests.test_klickpay import _activate, _credit_invoice, kp, media, ops, subscribe  # noqa: F401
+from tests.test_phase3_operations import balance, salon  # noqa: F401
+
+pytestmark = pytest.mark.django_db
+KEYS = {"client_id": "M-1", "client_secret": "api-key", "webhook_secret": "hmac-key"}
+API = "/api/v1/"
+
+
+class FakeUPayments:
+    def __init__(self):
+        self.calls, self.now, self.refunded, self.code = [], {"result": "NOT CAPTURED", "isTerminalStatus": False}, False, 200
+
+    def __call__(self, method, url, headers, data=None):
+        import json
+        path = url.split("/api/v1/", 1)[1]
+        body = json.loads(data) if data else None
+        self.calls.append((method, path, headers, body, data))
+        if self.code != 200:
+            return self.code, {"status": False, "message": "no"}
+        if path == "charge":
+            self.ref = body["reference"]["id"]
+            return 200, {"status": True, "data": {"link": "https://sandbox.upayments.com/?session_id=SES1"}}
+        if path.startswith("get-payment-status"):
+            return 200, {"status": True, "data": {"transaction": {"order_id": "UP-ORDER", "merchant_requested_order_id": self.ref, "currency_type": "KWD", "payment_type": "knet", **self.now}}}
+        if path == "create-refund":
+            return 200, {"status": True, "data": {"orderId": "UP-ORDER", "refundOrderId": "R-1"}}
+        return 200, {"status": True, "data": {"is_refunded": self.refunded}}
+
+    def paid(self, amount="15.000", **more):
+        self.now = {"result": "CAPTURED", "isTerminalStatus": True, "total_price": amount, **more}
+
+
+@pytest.fixture
+def up(monkeypatch):
+    fake = FakeUPayments()
+    monkeypatch.setattr(transport, "send", fake)
+    return fake
+
+
+def open_upayments(s):
+    subscribe(s)
+    o = client_for(s["owner"], s["t"])
+    r = o.post(API + "payments/providers/upayments/keys", KEYS, format="json")
+    assert r.status_code == 200, r.content
+    r = ops().patch(API + f"platform/payments/accounts/{s['t'].id}?provider=upayments", {"status": "active"}, format="json")
+    assert r.status_code == 200, r.content
+    return o
+
+
+def link(s):
+    inv = _credit_invoice(s)
+    r = client_for(s["manager"], s["t"]).post(API + f"pos/invoices/{inv['id']}/pay-link", {}, format="json")
+    assert r.status_code in (200, 201), r.content
+    return inv, OnlinePayment.unscoped.get(reference=r.json()["reference"])
+
+
+def check(s, op):
+    with tenant_context(s["t"].id):
+        return links.confirm(OnlinePayment.objects.get(id=op.id))
+
+
+def test_keys_are_entered_once_reviewed_and_never_shown(salon, up):
+    s = salon
+    subscribe(s)
+    o, path = client_for(s["owner"], s["t"]), API + "payments/providers/upayments/keys"
+    assert APIClient().post(path, KEYS, format="json").status_code in (401, 403)
+    assert client_for(s["manager"], s["t"]).post(path, KEYS, format="json").status_code == 403
+    assert o.post(path, {"client_id": "x"}, format="json").status_code == 400
+    for other in ("klickpay", "tap", "nobody"):         # documents, not connected, unknown
+        assert o.post(API + f"payments/providers/{other}/keys", KEYS, format="json").json()["error"]["code"] == "gateway_unknown"
+    r = o.post(path, KEYS, format="json")
+    mine = next(p for p in r.json()["providers"] if p["code"] == "upayments")
+    assert (mine["status"], mine["chosen"]) == ("under_review", False) and "api-key" not in r.content.decode() and "hmac-key" not in r.content.decode()
+    acc = GatewayAccount.unscoped.get(tenant_id=s["t"].id, provider="upayments")
+    assert "api-key" not in acc.client_secret_enc and "hmac-key" not in acc.webhook_secret_enc
+    assert o.post(API + "payments/providers/upayments/choose").json()["error"]["code"] == "gateway_not_active"     # the platform opens it, not the owner
+    platform = API + f"platform/payments/accounts/{s['t'].id}?provider=upayments"
+    staff = ops()
+    r = staff.patch(platform, {"status": "active", "environment": "production"}, format="json")
+    assert r.json()["error"]["code"] == "gateway_not_configured"        # real money only once its real address is set
+    assert staff.patch(platform, {"status": "active"}, format="json").status_code == 200
+    assert o.post(path, {**KEYS, "client_id": "other"}, format="json").json()["error"]["code"] == "kyc_locked"
+
+
+def test_what_we_send_is_signed_and_a_final_answer_settles_the_invoice(salon, up):
+    s = salon
+    open_upayments(s)
+    inv, op = link(s)
+    method, path, h, body, raw = up.calls[0]
+    assert h["X-Signature"] == upayments._sign("hmac-key", h["X-Timestamp"], "POST", "charge", raw) and h["Authorization"] == "Bearer api-key"
+    assert body["order"]["amount"] == 15.0 and body["notificationUrl"].endswith(links.hook_url(op.account).rsplit("/", 1)[1])
+    assert check(s, op).status == "created"            # NOT CAPTURED and not final: still open
+    up.now = {"result": "CAPTURED", "isTerminalStatus": False, "total_price": "15.000"}
+    assert check(s, op).status == "created"
+    up.paid()
+    assert check(s, op).status == "paid" and check(s, op).status == "paid"
+    with tenant_context(s["t"].id):
+        assert OnlinePayment.objects.get(id=op.id).gateway_order == "UP-ORDER"
+        from apps.pos.models import Payment
+        assert list(Payment.objects.filter(invoice_id=inv["id"], method="online").values_list("amount", flat=True)) == [Decimal("15.000")]
+
+
+@pytest.mark.parametrize("answer", [{"total_price": "14.000"}, {"currency_type": "USD"}, {"merchant_requested_order_id": "someone-else"},
+                                    {"total_price": "abc"}, {"result": "PARTIAL_CAPTURE"}])
+def test_paid_but_not_what_we_asked_goes_to_a_person(salon, up, answer):
+    s = salon
+    open_upayments(s)
+    _, op = link(s)
+    up.paid(**{"total_price": "15.000", **answer}) if "total_price" not in answer else up.paid(answer["total_price"])
+    assert check(s, op).status == "review"
+
+
+def test_notice_must_be_signed_fresh_and_ours(salon, up):
+    s = salon
+    open_upayments(s)
+    _, op = link(s)
+    up.paid()
+    url = links.hook_url(op.account)
+    path, raw = url[url.index("/api/"):], f"result=CAPTURED&requested_order_id={op.reference}&track_id=T1&isTerminalStatus=1".encode()
+
+    def send(key="hmac-key", at=None, where=path, body=raw):
+        at = str(int(at or time.time()))
+        return APIClient().post(where, body, content_type="text/plain", HTTP_X_TIMESTAMP=at, HTTP_X_SIGNATURE=upayments._sign(key, at, "POST", url, raw))
+    assert send(key="wrong").status_code == 401
+    assert send(at=time.time() - 300).status_code == 401
+    assert send(body=raw + b"&x=1").status_code == 401
+    assert send(where=path + "x").status_code == 404
+    assert APIClient().post(path, raw, content_type="text/plain").status_code == 401
+    assert OnlinePayment.unscoped.get(id=op.id).status == "created"
+    assert send().status_code == 200 and send().status_code == 200
+    process_outbox()
+    assert OnlinePayment.unscoped.get(id=op.id).status == "paid"
+
+
+def test_a_damaged_signature_or_time_is_refused_not_an_error():
+    url = "https://merchant.example.com/webhooks/upayments"
+    assert upayments._sign("test_secret_123", "1", "POST", url, b"a") != upayments._sign("test_secret_123", "1", "POST", url, b"b")
+    assert not upayments.verify(b"a", "é", "1", "k", url) and not upayments.verify(b"a", "x", "²", "k", url) and not upayments.verify(b"a", "x", "", "k", url)
+
+
+def test_a_refund_is_booked_only_once_it_went_out(salon, up):
+    s = salon
+    open_upayments(s)
+    _, op = link(s)
+    up.paid()
+    op = check(s, op)
+    with tenant_context(s["t"].id):
+        r = refunds.request(op, Decimal("5.000"), reason="part", user=s["owner"])
+        assert r.status == OnlineRefund.Status.PENDING_BALANCE and r.payment_id is None
+        from apps.core.errors import DomainError
+        with pytest.raises(DomainError) as e:
+            refunds.request(op, Decimal("1.000"), reason="more", user=s["owner"])
+        assert e.value.code == "refund_once_only"
+    OutboxEvent.objects.filter(topic="refund.look").update(available_at="2020-01-01T00:00Z")
+    process_outbox()
+    assert OnlineRefund.unscoped.get(id=r.id).status == OnlineRefund.Status.PENDING_BALANCE
+    assert OutboxEvent.objects.filter(topic="refund.look", available_at__gt="2020-01-02T00:00Z").count() == 1       # asks again later
+    up.refunded = True
+    OutboxEvent.objects.filter(topic="refund.look").update(available_at="2020-01-01T00:00Z")
+    process_outbox()
+    process_outbox()
+    with tenant_context(s["t"].id):
+        r = OnlineRefund.objects.get(id=r.id)
+        assert r.status == OnlineRefund.Status.SUCCESS and r.payment.amount == Decimal("5.000")
+
+
+def test_a_refused_refund_frees_the_amount(salon, up):
+    s = salon
+    open_upayments(s)
+    _, op = link(s)
+    up.paid()
+    op = check(s, op)
+    up.code = 400
+    with tenant_context(s["t"].id):
+        assert refunds.request(op, Decimal("5.000"), reason="x").status == OnlineRefund.Status.FAILED
+        assert refunds.refundable(op) == Decimal("15.000")
+
+
+def test_switching_company_leaves_old_links_where_they_were(salon, kp):
+    s = salon
+    _activate(s)
+    inv, op = link(s)
+    assert op.account.provider == "klickpay"
+    with tenant_context(s["t"].id):
+        GatewayAccount.objects.filter(provider="klickpay").update(deposit_mode="fixed", deposit_value=3)
+        other = GatewayAccount.objects.create(provider="upayments", chosen=False, status="active")
+    o = client_for(s["owner"], s["t"])
+    assert client_for(s["manager"], s["t"]).post(API + "payments/providers/upayments/choose").status_code == 403
+    r = o.post(API + "payments/providers/upayments/choose").json()
+    assert [p["code"] for p in r["providers"] if p["chosen"]] == ["upayments"]
+    other.refresh_from_db()
+    assert (other.deposit_mode, other.deposit_value) == ("fixed", Decimal("3.000"))
+    kp.status = {"status": "paid", "result": "CAPTURED", "amount": "15.000", "payment_method": "KNET"}
+    assert check(s, op).status == "paid"               # asked at KlickPay, where it was made
+
+
+def test_one_company_cannot_reach_anothers_account(salon, up, company_b):
+    s = salon
+    open_upayments(s)
+    from django.db import IntegrityError, transaction
+    acc = GatewayAccount.unscoped.get(tenant_id=s["t"].id, provider="upayments")
+    with tenant_context(company_b[0].id), pytest.raises(IntegrityError), transaction.atomic():
+        OnlinePayment.objects.create(reference="QX", amount=1, account=acc, gateway_id="x", payment_url="https://x")
+
+
+def test_every_licensed_company_is_listed_and_unfinished_ones_are_closed():
+    assert len(gateways.PROVIDERS) == 9 and {c for c, p in gateways.PROVIDERS.items() if p.gateway} == {"klickpay", "upayments"}
