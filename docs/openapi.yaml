@@ -5821,6 +5821,42 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/payments/refunds/{id}/decide:
+    post:
+      operationId: v1_payments_refunds_decide_create
+      description: |-
+        A refund KlickPay never answered: someone checks it at KlickPay and records what happened. It moves money in
+        the books, so it is for whoever manages the KlickPay account, and not for the platform's accountant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundDecisionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefundDecisionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefundDecisionIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/platform/activities:
     get:
       operationId: v1_platform_activities_retrieve
@@ -14331,14 +14367,6 @@ components:
       required:
       - email
       - full_name
-    ActionEnum:
-      enum:
-      - pay
-      - void
-      type: string
-      description: |-
-        * `pay` - pay
-        * `void` - void
     ActionIn:
       type: object
       properties:
@@ -17291,7 +17319,7 @@ components:
       type: object
       properties:
         action:
-          $ref: '#/components/schemas/ActionEnum'
+          $ref: '#/components/schemas/InvoiceActionInActionEnum'
         method:
           allOf:
           - $ref: '#/components/schemas/InvoiceActionInMethodEnum'
@@ -17306,6 +17334,14 @@ components:
           maxLength: 300
       required:
       - action
+    InvoiceActionInActionEnum:
+      enum:
+      - pay
+      - void
+      type: string
+      description: |-
+        * `pay` - pay
+        * `void` - void
     InvoiceActionInMethodEnum:
       enum:
       - bank
@@ -22221,6 +22257,31 @@ components:
         * `bank` - bank
         * `payroll` - payroll
         * `waived` - waived
+    RefundDecisionIn:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/RefundDecisionInActionEnum'
+        reference:
+          type: string
+          default: ''
+          maxLength: 80
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - action
+    RefundDecisionInActionEnum:
+      enum:
+      - done
+      - not_done
+      - again
+      type: string
+      description: |-
+        * `done` - done
+        * `not_done` - not_done
+        * `again` - again
     RefundIn:
       type: object
       properties:
