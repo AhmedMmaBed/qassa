@@ -238,6 +238,17 @@ def test_example_11_bought_back(used):
 
 
 @inside
+def test_a_buy_back_cancelled(used):
+    buy(used, ("B", 140))
+    inv = sell(used, "B")
+    back(used, buy(used, ("B", 90), buy_back=True), "B")
+    assert money(used) == (0, 140, 0)
+    give_back(used, inv, "B")
+    assert worth(used) == {"B": 140} and money(used) == (140, 0, 0)
+    explained(used)
+
+
+@inside
 def test_a_bill_correction_reaches_the_pieces_kept(used):
     grn = buy(used, ("ABC", 100))
     inv = sell(used, "B")
