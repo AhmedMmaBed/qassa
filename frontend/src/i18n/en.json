@@ -5351,6 +5351,72 @@
       "refused": {
         "warn": "Invoices sent that need review: {{n}}",
         "warnDo": "See them on the offline receipts page."
+      },
+      "stock": {
+        "ok": "No stock alerts"
+      },
+      "books": {
+        "ok": "The books agree with the documents"
+      },
+      "drawers": {
+        "ok": "No shifts waiting for approval or past their closing time"
+      },
+      "expired": {
+        "bad": "Expired batches still in stock: {{n}}",
+        "badDo": "Do not sell them, and record them as taken out of stock."
+      },
+      "held": {
+        "warn": "Batches on hold: {{n}}",
+        "warnDo": "They cannot be sold until they are made active again on the stock page."
+      },
+      "near": {
+        "warn": "Batches about to expire: {{n}}",
+        "warnDo": "Sell them first, or make an offer on them."
+      },
+      "low": {
+        "warn": "Items at or below their reorder level: {{n}}",
+        "warnDo": "See them on the stock page and order what is missing."
+      },
+      "transfers": {
+        "warn": "Stock transfers not finished: {{n}}",
+        "warnDo": "A quantity can look short until the other branch receives it."
+      },
+      "counts": {
+        "warn": "Stock counts not finished: {{n}}",
+        "warnDo": "Finish and approve the count so that the quantities are corrected."
+      },
+      "books_broken": {
+        "bad": "Entries with a problem, or documents without an entry: {{n}}",
+        "badDo": "Do not correct anything yourself: send the problem to support. The details show when you close the month."
+      },
+      "books_differ": {
+        "warn": "Balances or sales that do not agree with their documents: {{n}}",
+        "warnDo": "The details show when you close the month. Show them to your accountant."
+      },
+      "books_offline": {
+        "bad": "Offline sales that are not in the books: {{n}}",
+        "badDo": "See them on the offline receipts page."
+      },
+      "books_late_cash": {
+        "warn": "Cash that came after the drawer was counted, waiting for approval: {{n}}",
+        "warnDo": "See it on the offline receipts page."
+      },
+      "drawer_waiting": {
+        "warn": "Shifts with a difference waiting for approval: {{n}}",
+        "warnDo": "Someone who may approve differences should look at them on this page."
+      },
+      "shift_due": {
+        "warn": "Shifts past their closing time: {{n}}",
+        "warnDo": "Count the drawer and close the shift."
+      },
+      "whatsapp": {
+        "ok": "WhatsApp is connected",
+        "warn": "The company's WhatsApp is not connected",
+        "warnDo": "Customers get no automatic messages until a manager connects it."
+      },
+      "unchecked": {
+        "warn": "We could not check part of this page now",
+        "warnDo": "Check again in a while, or send the problem to support."
       }
     }
   }

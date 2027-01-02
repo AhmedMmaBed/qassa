@@ -4,6 +4,12 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the help button checks more pages
+- Stock, products and purchasing: expired, nearly expired and held batches, items at their reorder level, transfers and counts not finished.
+- Accounting: entries with a problem, documents without an entry, balances that differ, offline sales that are not in the books. It uses the same check as closing the month, and needs the same permissions. Anything found is checked twice before it is shown.
+- Cash: shifts with a difference waiting for approval or past their closing time. Bookings: whether WhatsApp is connected. Devices, labels and invoices: whether the printer can be reached.
+- It only reads. A part that does not answer is said to be unchecked, never fine. A request to support carries the result's name, not the figures.
+
 ### Added — a picture of the page with a support request
 - The help button takes a picture of the open page. Names, phones, codes, photos and typed text are covered on the device before anything is sent: only the system's own words, amounts and dates stay readable. The person sees it first, can cover more, or leaves it out.
 - Seen by whoever sent the request, whoever manages the company, and our support team. Every opening is in the audit log.
