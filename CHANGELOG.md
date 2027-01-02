@@ -5,7 +5,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ## [Unreleased]
 ### Added — what the manager's card was missing on the web
-- A manager chooses or changes their own PIN from the button beside their name. Before, only the till tablet had it, so a shop on the web alone could not use the card with a PIN.
+- A manager chooses or changes their own PIN from the button beside their name. Before, only the till tablet had it, so a shop on the web alone could not use the card with a PIN. Choosing it asks for the account password, unless it was typed in the last ten minutes, as on the tablet.
 - The till settings list what managers allowed in the last 30 days: who, for which cashier, and what.
 - An invoice names the manager who allowed its prices.
 ### Fixed — a return says what went back to stock

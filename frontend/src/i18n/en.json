@@ -462,6 +462,7 @@
     "refund_cash_only": "Refunds are paid in cash only, from the cash drawer.",
     "pin_locked": "Too many wrong tries. Wait a few minutes and try again, or ask a manager.",
     "pin_not_for_managers": "Quick PINs are for staff only. Managers sign in with email and password.",
+    "password_needed": "Type your account password, or sign in with it again and then choose your PIN.",
     "pin_not_allowed_with_mfa": "This account uses two-step sign-in; use email and password.",
     "branch_not_yours": "You can’t give access to a branch you don’t have.",
     "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh.",
@@ -4906,6 +4907,7 @@
     "till": "Till management"
   },
   "mypin": {
+    "current": "Your account password",
     "title": "My till PIN",
     "short": "My PIN",
     "help": "Asked for with your card when you approve something at the till, and used to sign in on the till tablet. 4 to 6 digits. Do not share it.",

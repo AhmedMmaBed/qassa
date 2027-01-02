@@ -3,6 +3,8 @@
 The client chooses a tenant with the `X-Tenant` header (tenant id). The server only accepts it if the
 authenticated user has an active membership there; otherwise 403. The tenant id is never read from the body.
 """
+import time
+
 from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
@@ -92,6 +94,20 @@ def pin_scope(request):
         return request.session.get("pin_scope")
     except AttributeError:
         return None
+
+
+PASSWORD_AT, FRESH = "password_at", 600
+
+
+def signed_in_by_password(request):
+    """Called by the password sign-in itself, its second step included; never by a till PIN."""
+    request.session[PASSWORD_AT] = int(time.time())
+
+
+def just_signed_in(request) -> bool:
+    """The password was typed in this session in the last ten minutes."""
+    at = request.session.get(PASSWORD_AT)
+    return not pin_scope(request) and isinstance(at, int) and 0 <= time.time() - at < FRESH
 
 
 class IsPlatformStaff(permissions.BasePermission):

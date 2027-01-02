@@ -101,7 +101,7 @@ def test_device_pin_session_is_pinned_to_its_own_tenant(two_salons):
     # register the tablet for salon A and let the cashier pick a PIN
     reg = client_for(mgr, sa).post("/api/v1/pos/devices", {"branch_id": branch_a.id, "name": "tab"}, format="json").json()
     token = f'{reg["id"]}.{reg["secret"]}'
-    client_for(cash, sa).post("/api/v1/auth/pin", {"pin": "1234"}, format="json")
+    client_for(cash, sa).post("/api/v1/auth/pin", {"pin": "1234", "current": "Staff-Pass-2026!"}, format="json")
 
     # the SAME device presented on salon B's host is rejected (domain mismatch, fail-closed)
     on_b = APIClient(HTTP_HOST="b.qassa.test")
