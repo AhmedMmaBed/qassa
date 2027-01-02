@@ -25,7 +25,7 @@ import { cashBack, cashExtra, roundCash } from '../till/rounding'
 import { OfflineSetup } from '../offline/OfflineSetup'
 import { usePayMethods } from '../payMethods'
 import { RegisterPicker, useRegister } from '../register'
-import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
+import { addProduct, addQty, badAmount, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
 import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, PiecesDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
 import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
@@ -406,6 +406,7 @@ export default function RetailPOS() {
           {split && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span>
             <input className="input mini" dir="ltr" inputMode="decimal" aria-label={t('inv.amount')} value={p.amount ?? fromFils(p.fils)} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, amount: e.target.value } : x)))} />
             <button type="button" className="btn ghost sm" aria-label={t('till.remove')} onClick={() => { const left = pays.filter((x) => x.key !== p.key); setPays(left.length === 1 ? [{ ...left[0], amount: null }] : left) }}><Icon name="close" /></button></div>)}
+          {pays.some((p) => badAmount(p.amount)) && <div className="notice bad" role="alert">{t('errors.invalid_amount')}</div>}
           {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => p.method === 'gift' ? <div className="field" key={p.key}>{t('gift.number')}<div className="row" style={{ flexWrap: 'nowrap' }}><input className="input grow" dir="ltr" autoFocus autoComplete="off" aria-label={t('gift.number')} value={p.reference} onChange={(e) => { setGiftErr(null); setGiftLeft(null); setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x))) }} onKeyDown={(e) => { if (e.key === 'Enter' && p.reference.trim()) { e.preventDefault(); takeCard(p.reference.trim()) } }} />
               <button type="button" className="btn sm" disabled={!p.reference.trim()} onClick={() => takeCard(p.reference.trim())}>{t('gift.check')}</button></div>{giftLeft !== null && <small>{t('gift.balance')}: <b className="money">{formatKWD(giftLeft, lang)}</b></small>}<ErrorText error={giftErr} /></div>
             : <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}

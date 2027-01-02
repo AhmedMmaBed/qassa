@@ -15,7 +15,7 @@ import { useOffline } from '../offline/OfflineProvider'
 import { bill, cartProduct, index, receiptLines, scan as read, search, takeStock, type ShopProduct } from '../offline/retail'
 import { inApp, printReceipt } from '../print'
 import { fillReceipt } from '../receiptText'
-import { addProduct, addQty, balanced, paymentsBody, settle, trimQty, type CartLine, type Payment } from '../till/cart'
+import { addProduct, badAmount, addQty, balanced, paymentsBody, settle, trimQty, type CartLine, type Payment } from '../till/cart'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, oneRow, type Quick } from '../till/onePress'
 import { useTraining } from './Settings'
@@ -211,6 +211,7 @@ export default function OfflineRetailPOS({ device, bundle: b, onBundle, onBusy }
         {b.till_one_press && pays.length === 1 && <OnePress due={got.total} round={b.cash_rounding} ready={maySell} noCash={oneCashBad ? t(`errors.${oneCashBad.code}`, { limit: oneCashBad.limit }) : undefined} onPay={onePress} />}
         <div className="pay">{methods.map(([m, name]) => <button type="button" key={m} className={rows.some((p) => p.method === m) ? 'on' : ''} onClick={() => { if (pays.length === 1) { setPays([{ key: crypto.randomUUID(), method: m, amount: null, reference: '' }]); setTendered('') } else if (!pays.some((p) => p.method === m)) setPays([...pays.filter((p) => p.amount !== null), { key: crypto.randomUUID(), method: m, amount: null, reference: '' }]) }}>{name}</button>)}</div>
         {pays.length > 1 && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span><input className="input mini" dir="ltr" inputMode="decimal" aria-label={t('inv.amount')} value={p.amount ?? fromFils(p.fils)} onChange={(e) => setPays(pays.map((y) => (y.key === p.key ? { ...y, amount: e.target.value } : y)))} />
+        {pays.some((p) => badAmount(p.amount)) && <div className="notice bad" role="alert">{t('errors.invalid_amount')}</div>}
           <button type="button" className="btn ghost sm" aria-label={t('till.remove')} onClick={() => { const left = pays.filter((y) => y.key !== p.key); setPays(left.length === 1 ? [{ ...left[0], amount: null }] : left) }}><Icon name="close" /></button></div>)}
         {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}<input id={p.method === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={p.reference} onChange={(e) => setPays(pays.map((y) => (y.key === p.key ? { ...y, reference: e.target.value } : y)))} /></label>)}
         {pays.length === 1 && <button type="button" className="btn sm ghost" onClick={() => setPays([{ ...pays[0], amount: '' }, { key: crypto.randomUUID(), method: pays[0].method === 'cash' ? 'knet' : 'cash', amount: null, reference: '' }])}>{t('till.split')}</button>}

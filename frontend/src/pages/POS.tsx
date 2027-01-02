@@ -25,6 +25,7 @@ import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
+import { badAmount } from '../till/cart'
 import { sentPlace, wasSold } from '../till/sent'
 import { useCheckout } from '../till/useCheckout'
 import { cartKey, dropCart, loadCart, storeCart, withoutCustomer } from '../till/salonCart'
@@ -209,7 +210,8 @@ export default function POS() {
   }
   // the limit is on the sale itself: deposit included, tip left out
   const noCash = overCashLimit(quote.data?.total, salonSet?.cash_limit) && payments(mode, ref).some((p) => p.method === 'cash')
-  const splitOk = mode !== 'split' || safeFils(split.cash) + safeFils(split.card) === total
+  const splitBad = mode === 'split' && (badAmount(split.cash) || badAmount(split.card))
+  const splitOk = mode !== 'split' || !splitBad && safeFils(split.cash) + safeFils(split.card) === total
   const extra = cashExtra(payments(mode, ref), total, salonSet?.cash_rounding)
   const change = mode === 'cash' && tendered ? safeFils(tendered) - total - extra : null
   const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
@@ -371,6 +373,7 @@ export default function POS() {
             <label className="field">{t('pos.m.cash')}<input className="input" dir="ltr" inputMode="decimal" value={split.cash} onChange={(e) => setSplit({ ...split, cash: e.target.value })} /></label>
             <label className="field">{t('pos.m.knet')}<input className="input" dir="ltr" inputMode="decimal" value={split.card} onChange={(e) => setSplit({ ...split, card: e.target.value })} /></label>
           </div>}
+          {splitBad && <div className="notice bad" role="alert">{t('errors.invalid_amount')}</div>}
           <Rounding extra={extra} cash={(mode === 'split' ? safeFils(split.cash) : total) + extra} />
           {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n))) || ownMethods.some((m) => mode === `custom:${m.id}` && m.needs_reference)) && total > 0n &&
             <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : mode.startsWith('custom:') ? 'pos.txRef' : 'pos.knetRef')}<input id={mode === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}
