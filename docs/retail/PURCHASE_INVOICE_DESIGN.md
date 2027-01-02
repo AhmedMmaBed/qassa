@@ -53,6 +53,7 @@ Quantity and price are separate questions, and only the second is a price differ
   any dropped claim equal the paper to the fils. Only the tax of the billed part is claimed. Delivery goes whole with the first approval, over what had come by then, and the second says so.
 - **Broken goods that the supplier replaces:** after the return, those pieces are open again on their line, and the new ones are counted, approved and billed like any that were
   missing. Bills less credits equal the paper. Without that step the return is a credit, as always. A debit note is at the line's own price.
+  If the goods had been paid for, the credit they left is used on the bill of the new ones, so the paper never shows as owed twice.
 - A credit note that ends a claim makes no entry, and the same note cannot also be entered as a supplier return or a refund.
 - **Delivery** on the paper is an amount of the invoice. Approval makes the goods bill and a landed cost with its own bill, and both are shown as one invoice. A discount on the total
   is shared over the lines by value. A service or expense line is refused, with a message that says where it is entered.
@@ -136,7 +137,8 @@ The parsing of incoming messages in `platform/services/site_chat.py` is reused, 
 
 ## 6. Steps, each its own pull request
 1. a. The document, both approvals, bills, payment, comparison, permission (`services/invoices.py`, `tests/test_purchase_invoice.py`).
-   b. Web screens, files, cash from the drawer with its limit, closing checklist, one line per invoice in the supplier's statement, and the switch itself.
+   b. Web screens (`frontend/src/purchasing/Invoices.tsx`).
+   c. Files, cash from the drawer with its limit, closing checklist, one line per invoice in the supplier's statement, and the switch itself.
 2. Reading a photo, from the web and the handheld.
 3. WhatsApp.
 4. Print, and the approvals on the handheld.
