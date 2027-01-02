@@ -7,6 +7,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Fixed — a return says what went back to stock
 - In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
 - When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.
+### Added — staff paid a fixed salary, a commission, or both
+- On the Staff page, each employee is paid by commission, by a fixed monthly salary, or by both. With a salary alone no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
+- The salary is written down for reference and posts nothing: paying it is recorded in Expenses. Only whoever edits staff or sees the accounts can read the amount, and each change of pay is kept in the audit log.
+
+### Changed — receipts sold without internet
+- A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
+- The invoice search finds a receipt by the number printed while offline (OFF-…).
 ### Added — closing shifts (D-026), each off until turned on, for all branches or one
 - A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
 - Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.

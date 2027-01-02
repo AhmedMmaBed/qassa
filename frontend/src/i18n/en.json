@@ -213,6 +213,8 @@
     "lineDesc": "Line description"
   },
   "errors": {
+    "staff_rate_required": "Enter the commission rate, or choose “Fixed salary”.",
+    "staff_salary_required": "Enter the monthly salary.",
     "member_waiting": "This user can't be activated before they accept the invitation themselves",
     "join_sign_in": "Sign in to the invited account first, with its email and password",
     "join_other_first": "This account has an unfinished invitation from another company. Finish it first, or ask for an invitation to another email.",
@@ -576,6 +578,9 @@
     "serial_sold_before": "Piece {{serial}} was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
     "serial_in_claim": "Piece {{serial}} has an open warranty claim. Close it first",
     "serial_bought_back": "The company bought piece {{serial}} back from the customer, so it cannot be returned on the old invoice",
+    "piece_left_for_good": "Piece {{serial}} left for good (sold, sent back to the supplier, or given under warranty), so it cannot be entered as a found piece",
+    "piece_cost_needed": "The cost of piece {{serial}} is not known. Somebody with accounting rights enters it as a surplus, at the cost its document shows, or at zero without one",
+    "claim_replacement_same": "The warranty replacement must be the same product: {{product}}",
     "serial_invalid": "Invalid serial number: {{serial}}",
     "imei_invalid": "Invalid IMEI: {{serial}}",
     "serial_not_here": "Piece {{serial}} is not at this location",
@@ -847,6 +852,15 @@
     "openPriceHelp": "For services whose price depends on the client, e.g. colour by hair length. The cashier types the price on the invoice."
   },
   "staff": {
+    "pay": "Pay",
+    "payType": {
+      "commission": "Commission",
+      "salary": "Fixed salary",
+      "both": "Salary + commission"
+    },
+    "salary": "Monthly salary (KWD)",
+    "salaryOnlyHelp": "No commission is counted on new invoices; earlier commission not paid out yet stays due.",
+    "salaryHelp": "The salary here is for reference: record its payment in Expenses.",
     "sub": "Service providers: the branches they work in and the services they deliver",
     "add": "New staff member",
     "edit": "Edit staff member",

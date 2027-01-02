@@ -5,17 +5,28 @@ from apps.tenancy.scoping import TenantScopedModel
 
 
 class StaffMember(TenantScopedModel):
+    class PayType(models.TextChoices):
+        COMMISSION = "commission"
+        SALARY = "salary"       # a fixed monthly amount, and no commission
+        BOTH = "both"           # the fixed amount and a commission on top
+
     full_name_ar = models.CharField(max_length=120)
     full_name_en = models.CharField(max_length=120, blank=True)
     phone = models.CharField(max_length=16, blank=True)
     # % of the service line's net amount (after discount), earned when the invoice is issued (architecture default)
     commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    pay_type = models.CharField(max_length=10, choices=PayType.choices, default=PayType.COMMISSION, db_default=PayType.COMMISSION)
+    # KWD a month. Written down only: nothing is posted from it, the salary itself is recorded with the expenses
+    salary = models.DecimalField(max_digits=18, decimal_places=3, default=0, db_default=0)
     user = models.ForeignKey("identity.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_staff_tenant_id")]
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_staff_tenant_id"),
+                       models.CheckConstraint(condition=models.Q(pay_type="commission", salary=0) | models.Q(pay_type="salary", salary__gt=0, commission_percent=0)
+                                              | models.Q(pay_type="both", salary__gt=0, commission_percent__gt=0),
+                                              name="staff_pay_matches_type")]
 
 
 class StaffBranch(TenantScopedModel):

@@ -13,7 +13,7 @@ from apps.tenancy.models import Tenant
 ERASED = [
     "inventory_stocktask", "inventory_stockcountentry", "inventory_stockcountline", "inventory_stockcountmember", "inventory_stockcount",
     "inventory_stocktransferline", "inventory_stocktransfer", "inventory_warrantyevent", "inventory_warrantyclaim",
-    "inventory_stockmoveserial", "inventory_serial", "inventory_stockmovebatch", "inventory_batchlevel", "inventory_batch",
+    "inventory_layeruse", "inventory_stocklayer", "inventory_stockmoveserial", "inventory_serial", "inventory_stockmovebatch", "inventory_batchlevel", "inventory_batch",
     "loyalty_promotionuse", "pos_giftcardentry", "pos_giftcard", "pos_storecreditentry", "pos_quotation", "pos_heldsale", "pos_cashmovement",
     "pos_baddebtback", "pos_baddebt", "pos_installment", "pos_installmentplan", "pos_latecash", "pos_offlinesale", "pos_payment", "pos_creditnoteline", "pos_creditnote",
     "pos_invoiceline", "pos_invoice", "accounting_cashtransfer", "pos_cashsession",
@@ -23,7 +23,7 @@ ERASED = [
     "inventory_supplierpayment", "inventory_supplierreturn", "inventory_supplierbill", "inventory_goodsreceiptline", "inventory_goodsreceipt",
     "inventory_purchaseorderline", "inventory_purchaseorder", "inventory_supplierquoteline", "inventory_supplierquote", "inventory_rfqline", "inventory_rfq",
     "inventory_purchaserequestline", "inventory_purchaserequest",
-    "inventory_layeruse", "inventory_stocklayer", "inventory_stockvaluechange", "inventory_stockmove", "inventory_stocklevel",
+    "inventory_stockvaluechange", "inventory_stockmove", "inventory_stocklevel",
     "loyalty_loyaltyledger", "loyalty_loyaltymembership", "loyalty_pointsentry", "loyalty_customerpackage",
     "staff_commissionentry", "staff_tippayout",
     "finance_taxpayment", "finance_taxfiling", "finance_methodsettlement", "accounting_clearingsettlement", "accounting_reportversion", "accounting_expense", "accounting_fixedasset",
