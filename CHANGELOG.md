@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — closing shifts (D-026), each off until turned on, for all branches or one
+- A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
+- Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
+- An allowed drawer difference for each drawer and business day: up to it, differences are posted by themselves. A larger one waits for a manager, as before.
 ### Added — buying a sold piece back from the customer
 - A new purchase can take in a piece with a serial number that the shop sold before: choose "Bought from a customer" on its line. It comes in at the new price, also under another product.
 - The old invoice keeps its history. That piece can no longer be returned on it, nor claimed under its old warranty.

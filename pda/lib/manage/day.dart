@@ -185,7 +185,7 @@ List<Widget> _shifts(List<J> rows) => [
                     Text(['${x['cashier']}', '${x['register']}'].where((t) => t.isNotEmpty).join(' · '), style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text('${nameOf(x, 'branch_name')} · ${tr('since', {'d': when(x['opened_at'])})}', style: TextStyle(color: muted, fontSize: 13)),
                     const SizedBox(height: 4),
-                    Text(tr('inDrawer', {'n': '\u2066${amount(x['cash'])}\u2069'}), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    if (x['cash'] != null) Text(tr('inDrawer', {'n': '\u2066${amount(x['cash'])}\u2069'}), style: const TextStyle(fontWeight: FontWeight.w800)),
                   ]))),
       ];
 

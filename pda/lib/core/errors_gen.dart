@@ -106,6 +106,7 @@ const serverErrors = <String, List<String>>{
   "commission_own": ["لا يمكنك إلغاء حركة عمولة تخصك أو التنازل عنها. اطلبها من مالك الشركة", "You cannot cancel or waive a commission entry of your own. Ask the company's owner"],
   "contract_not_signed": ["يجب قبول العقد الموقّع قبل التفعيل.", "The signed contract must be accepted before activating."],
   "count_empty": ["لا توجد أصناف للجرد في هذا النطاق", "There is nothing to count in this selection"],
+  "count_first": ["عدّ الدرج واقفل الوردية أولًا، ثم يظهر التقرير", "Count the drawer and close the shift first, then the report shows"],
   "count_not_yours": ["الجرد ده مخصّص لموظفين آخرين", "This count is assigned to other people"],
   "count_out_of_scope": ["{{product}} خارج نطاق هذا الجرد", "{{product}} is not part of this count"],
   "count_price_label": ["ملصق الميزان ده بالسعر، اكتب الوزن بنفسك", "This scale label carries a price; type the weight instead"],
