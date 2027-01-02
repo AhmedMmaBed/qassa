@@ -10084,7 +10084,7 @@ paths:
     post:
       operationId: purchasing_invoices_step
       description: send, send-back (reason), cancel (reason), take-receipt (receipt_id),
-        drop-claim (line_id, reason).
+        replacement (return_id), drop-claim (line_id, reason).
       parameters:
       - in: path
         name: action
@@ -18070,6 +18070,8 @@ components:
           type: boolean
           default: false
         receipt_id:
+          type: integer
+        return_id:
           type: integer
         line_id:
           type: integer

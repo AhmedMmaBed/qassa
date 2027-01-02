@@ -19,7 +19,7 @@ ERASED = [
     "pos_invoiceline", "pos_invoice", "accounting_cashtransfer", "pos_cashsession",
     "payments_onlinerefund", "payments_onlinepayment", "payments_gatewayevent",
     "booking_appointmentitem", "booking_appointment",
-    "inventory_landedcostline", "inventory_landedcost", "inventory_supplierrefund", "inventory_supplierreturnline",
+    "inventory_landedcostline", "inventory_landedcost", "inventory_invoicereplacement", "inventory_supplierrefund", "inventory_supplierreturnline",
     "inventory_supplierpayment", "inventory_supplierreturn", "inventory_supplierbill", "inventory_invoicereceiptline", "inventory_invoicereceipt", "inventory_goodsreceiptline", "inventory_goodsreceipt",
     "inventory_purchaseinvoiceline", "inventory_purchaseinvoice",
     "inventory_purchaseorderline", "inventory_purchaseorder", "inventory_supplierquoteline", "inventory_supplierquote", "inventory_rfqline", "inventory_rfq",

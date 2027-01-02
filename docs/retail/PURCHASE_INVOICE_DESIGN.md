@@ -51,6 +51,8 @@ Quantity and price are separate questions, and only the second is a price differ
   accountant; it changes the profit's period on FIFO and actual cost only.
 - **The parts add up to the paper.** When an invoice is billed in parts, tax, discount and amounts are worked out on running totals, as `procurement.receive` does, so the bills and
   any dropped claim equal the paper to the fils. Only the tax of the billed part is claimed. Delivery goes whole with the first approval, over what had come by then, and the second says so.
+- **Broken goods that the supplier replaces:** after the return, those pieces are open again on their line, and the new ones are counted, approved and billed like any that were
+  missing. Bills less credits equal the paper. Without that step the return is a credit, as always. A debit note is at the line's own price.
 - A credit note that ends a claim makes no entry, and the same note cannot also be entered as a supplier return or a refund.
 - **Delivery** on the paper is an amount of the invoice. Approval makes the goods bill and a landed cost with its own bill, and both are shown as one invoice. A discount on the total
   is shared over the lines by value. A service or expense line is refused, with a message that says where it is entered.
@@ -86,6 +88,11 @@ The money has left, so it is recorded at once, but it is no way around the appro
 ### Dates and endings
 - The invoice's date is kept for the due date, the ageing and the supplier's statement. The **posting date** is the later of the invoice's date and that receipt's date, moved to
   the first open period when that one is closed; it is shown before approving, and the accountant may choose another open date. So no debt is in the books before its goods. An invoice dated in the future waits for its date.
+- **An approval that changes what stock is worth** (a price difference, delivery, free goods) is dated today and no other day: it is shared over what is left and what was sold by
+  now, so an earlier month would get a cost of sales for pieces it did not sell.
+- A difference that comes only from rounding the parts of one line is posted, and needs no reason and no extra right. It is known by its cause: the goods were received at the
+  line's own price and the line has not changed since. There is no tolerance.
+- **Tax while the company is not registered** is refused when the invoice is sent, before its goods are counted: it cannot be claimed back, so it belongs in the item prices.
 - **Closing checklist**, as warnings: invoices waiting for stock (the goods may be in the shop and in no books), invoices waiting for the accountant with their GRNI amount, and
   goods received and not invoiced, with their age.
 - **Price that enters stock:** with an order, the order's. Without one it is the draft's, possibly read from a photo: a price far from the last purchase price is marked and has to be
@@ -135,8 +142,10 @@ The parsing of incoming messages in `platform/services/site_chat.py` is reused, 
 4. Print, and the approvals on the handheld.
 
 ## 7. Open questions
-- Owner: the WhatsApp number; the cash limit (each company's owner enters it); whether a tolerance for small differences is wanted later.
-- Licensed accountant: money paid before the goods come (supplier advances), a supplier paid for more than came, free pieces of the same product, goods that are ours while still on the road, and the period in which input tax is claimed. None is in step 1.
+- Owner: the WhatsApp number.
+- Decided by the owner on 2 January 2027: each company sets its own cash limit, and the approvals cannot be switched on without one; a price difference is accepted only by
+  somebody who may post entries (the accountant, the finance manager and the company's owner, as their roles are now), with no tolerance.
+- Licensed accountant: money paid before the goods come (supplier advances), a supplier paid for more than came, free pieces of the same product, goods that are ours while still on the road, the period in which input tax is claimed, and whether a cost found after the month ended is accrued back into it. None is in step 1.
 
 ## 8. Tests
 8 of 10 received, then the other 2, and the 2 claimed; 10 received and 8 invoiced, in the three ways; price and quantity different together; tax; delivery; GRNI at zero for finished invoices; an invoice dated before its goods, across a month end, with that month open and closed; delivery with everything returned; free pieces on the three costing methods, partly sold before; an invoice of two receipts and delivery paid in cash at the cash-law limit, and in parts; a second bill that fails leaves nothing; "not invoiced yet" closed by a later invoice without touching quantities; +5 on one product and -5 on another; part already sold; a return between the approvals; an invoice from a closed month; cash at, above and split

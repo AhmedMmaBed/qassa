@@ -22,7 +22,8 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import ConflictError, DomainError
 from apps.core.money import cost, money
-from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, InvoiceReceipt, InvoiceReceiptLine, PurchaseInvoice, PurchaseInvoiceLine, PurchaseOrder, Supplier, SupplierBill, SupplierReturnLine
+from apps.finance.services.tax import check_input
+from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, InvoiceReceipt, InvoiceReceiptLine, InvoiceReplacement, PurchaseInvoice, PurchaseInvoiceLine, PurchaseOrder, Supplier, SupplierBill, SupplierReturnLine
 from apps.inventory.services import payables, procurement, products, purchasing
 from apps.inventory.services.duties import second_person
 
@@ -184,6 +185,12 @@ def send(inv, *, user, confirm_prices=False) -> PurchaseInvoice:
             raise DomainError(code="invoice_date_required")
         if inv.total != inv.goods + inv.delivery + inv.tax:
             raise DomainError(code="invoice_total_mismatch", details={"difference": str(money(inv.total - inv.goods - inv.delivery - inv.tax))})
+        if inv.tax and not inv.goods + inv.delivery:       # there would be no bill to carry it
+            raise DomainError(code="invoice_tax_alone")
+        try:                            # before the goods are in, not at the approval
+            check_input(inv.branch.legal_entity_id, max(inv.invoice_date, accounting_date()), inv.total, inv.tax)
+        except DomainError as e:
+            raise DomainError(code="invoice_tax_unregistered") if e.code == "tax_not_registered" else e
         _duplicate(inv)
         far = far_prices(inv)
         if far and not confirm_prices:
@@ -243,9 +250,12 @@ class _Pieces:
         return {"batches": batches, "serials": serials}
 
 
-def _value(ln, before, qty) -> Decimal:
-    """What `qty` pieces are worth on the paper after `before` of them: running totals, so the parts add up to the line."""
-    return money(ln.net * (before + qty) / ln.base_qty) - money(ln.net * before / ln.base_qty)
+def _value(ln, before, had, qty) -> Decimal:
+    """What `qty` pieces are worth on the paper after `before` of them that were worth `had`. Running totals, and the last piece takes what is
+    left, so the parts add up to the line."""
+    if before + qty == ln.base_qty:
+        return ln.net - had
+    return min(money(ln.net * (before + qty) / ln.base_qty) - money(ln.net * before / ln.base_qty), ln.net - had)
 
 
 def count(inv, *, user, lines, extras=(), warehouse=None) -> PurchaseInvoice:
@@ -257,6 +267,7 @@ def count(inv, *, user, lines, extras=(), warehouse=None) -> PurchaseInvoice:
         if (not lines and not extras) or len({x["line_id"] for x in lines}) != len(lines) or {x["line_id"] for x in lines} - set(mine):
             raise DomainError(code="order_line_unknown" if lines else "receipt_empty")
         by_order, by_invoice, above, links = [], [], [], {"order": [], "invoice": []}
+        so_far = compare(inv)["so_far"]      # valued as the approval will, so that rounding never looks like a price difference
         room = {}                          # two lines of the paper can stand for one line of the order
         if inv.order_id:
             PurchaseOrder.objects.select_for_update().get(id=inv.order_id)
@@ -267,6 +278,7 @@ def count(inv, *, user, lines, extras=(), warehouse=None) -> PurchaseInvoice:
             products.whole(ln.product, got.left)
             invoiced = min(got.left, ln.open_qty)
             ordered = min(invoiced, room.get(ln.order_line_id, ZERO))
+            n, had = so_far[ln.id]
             if ordered > 0:
                 if any(o["line_id"] == ln.order_line_id for o in by_order):
                     raise DomainError(code="invoice_order_line_twice", details={"product": ln.product.name_ar})
@@ -275,7 +287,8 @@ def count(inv, *, user, lines, extras=(), warehouse=None) -> PurchaseInvoice:
                 links["order"].append(ln)
             rest = invoiced - ordered
             if rest > 0:
-                v = _value(ln, ln.received + ordered, rest)
+                had += _value(ln, n, had, ordered) if ordered > 0 else ZERO
+                v = _value(ln, n + ordered, had, rest)
                 by_invoice.append(purchasing.ReceiptLineIn(product_id=ln.product_id, qty=rest, unit_cost=cost(v / rest), value=v, **got.take(rest)))
                 links["invoice"].append(ln)
             ln.received += invoiced
@@ -292,7 +305,7 @@ def count(inv, *, user, lines, extras=(), warehouse=None) -> PurchaseInvoice:
         if by_order:
             _link(inv, procurement.receive(inv.order, lines=by_order, **place), links["order"])
         if by_invoice:
-            _link(inv, purchasing.receive_goods(branch=inv.branch, supplier_id=inv.supplier_id, lines=by_invoice, **place), links["invoice"])
+            _link(inv, purchasing.receive_goods(branch=inv.branch, supplier_id=inv.supplier_id, lines=by_invoice, **place), links["invoice"], own_price=True)
         if above:
             _link(inv, purchasing.receive_goods(branch=inv.branch, supplier_id=inv.supplier_id, lines=above, **place), extra=True)
         inv.status, inv.counted_by, inv.counted_at, inv.version = S.ACCOUNTING, user, timezone.now(), inv.version + 1
@@ -301,10 +314,10 @@ def count(inv, *, user, lines, extras=(), warehouse=None) -> PurchaseInvoice:
     return inv
 
 
-def _link(inv, grn, lines=(), extra=False):
+def _link(inv, grn, lines=(), extra=False, own_price=False):
     InvoiceReceipt.objects.create(invoice=inv, receipt=grn, extra=extra)
     for got, ln in zip(grn.lines.order_by("id"), lines):
-        InvoiceReceiptLine.objects.create(receipt_line=got, invoice_line=ln)
+        InvoiceReceiptLine.objects.create(receipt_line=got, invoice_line=ln, **({"paper_net": ln.net, "paper_qty": ln.base_qty} if own_price else {}))
 
 
 def take_receipt(inv, receipt, *, user) -> PurchaseInvoice:
@@ -350,7 +363,7 @@ def waiting(inv):
 def compare(inv) -> dict:
     """What the approval would record now: per receipt, and per line in quantity and price. The same figures are used to record it."""
     lines = {ln.id: ln for ln in inv.lines.select_related("product")}
-    billed = {i: ln.billed for i, ln in lines.items()}
+    billed = {i: (ln.billed, ln.billed_value) for i, ln in lines.items()}
     receipts, goods, diff = [], ZERO, ZERO
     for grn in waiting(inv):
         rows = list(grn.lines.select_related("product", "paper").order_by("id"))
@@ -362,32 +375,42 @@ def compare(inv) -> dict:
         for got in rows:
             kept, was = got.qty - gone.get(got.id, ZERO), money(got.line_total - back[got.id])
             out["kept"] += kept
-            row = {"line": got, "kept": kept, "received_value": was, "invoiced_value": None, "difference": ZERO}
+            row = {"line": got, "kept": kept, "received_value": was, "invoiced_value": None, "difference": ZERO, "rounding": False}
             if not grn.paper.extra and hasattr(got, "paper"):       # without one, all of it had gone back before the invoice came
                 ln = lines[got.paper.invoice_line_id]
-                v = _value(ln, billed[ln.id], kept)
-                billed[ln.id] += kept
-                row |= {"invoiced_value": v, "difference": v - was, "invoice_line": ln.id}
+                n, had = billed[ln.id]
+                v = _value(ln, n, had, kept)
+                billed[ln.id] = n + kept, had + v
+                row |= {"invoiced_value": v, "difference": v - was, "invoice_line": ln.id,
+                        # received at this line's price, and the line has not changed: what differs is how the parts were rounded
+                        "rounding": (got.paper.paper_net, got.paper.paper_qty) == (ln.net, ln.base_qty)}
                 out["goods"] += v
             out["lines"].append(row)
         receipts.append(out)
         goods += out["goods"]
-        diff += sum((abs(x["difference"]) for x in out["lines"]), ZERO)
+        diff += sum((abs(x["difference"]) for x in out["lines"] if not x["rounding"]), ZERO)
     live = [r for r in receipts if r["kept"] > 0 and not r["extra"]]
     delivery = inv.delivery if live and not inv.bills.exists() else ZERO
     base = inv.goods + inv.delivery
     tax = money(inv.tax * (inv.taxed + goods + delivery) / base) - inv.tax_billed if base and live else ZERO
     claim = [(ln, money(ln.net - ln.net * (ln.base_qty - ln.open_qty) / ln.base_qty)) for ln in lines.values() if ln.open_qty > 0]
-    return {"receipts": receipts, "goods": goods, "delivery": delivery, "tax": tax, "amount": goods + delivery + tax, "difference": diff, "claim": claim,
+    return {"receipts": receipts, "goods": goods, "delivery": delivery, "tax": tax, "amount": goods + delivery + tax, "difference": diff, "claim": claim, "so_far": billed,
+            "revalues": bool(delivery or any(x["difference"] for r in receipts for x in r["lines"]) or any(r["extra"] and r["kept"] > 0 for r in receipts)),
             "extras": [r for r in receipts if r["extra"] and r["kept"] > 0]}
 
 
-def posting_date(inv, chosen=None):
-    """In the books on the later of the invoice and its goods; in the first open period after, when that one is closed."""
+def posting_date(inv, chosen=None, *, revalues):
+    """In the books on the later of the invoice and its goods; in the first open period after, when that one is closed.
+    revalues: the approval changes what stock is worth. That is shared over what is left and what was sold by now, so it belongs to today: dated
+    back, a month would get a cost of sales for pieces it did not sell."""
     today = accounting_date()
     first = max([inv.invoice_date, *waiting(inv).values_list("received_on", flat=True)])
     if first > today:
         raise DomainError(code="invoice_in_future")
+    if revalues:
+        first = chosen = chosen or today
+        if chosen != today:
+            raise DomainError(code="invoice_revalued_today")
     entity = inv.branch.legal_entity_id
     if chosen is not None:
         if not first <= chosen <= today:
@@ -421,7 +444,8 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
         undecided = [r["receipt"].number for r in plan["extras"] if extras.get(r["receipt"].id) not in ("free", "later")]
         if undecided:
             raise DomainError(code="invoice_extra_undecided", details={"receipts": undecided})
-        if plan["difference"] or any(extras[r["receipt"].id] == "free" for r in plan["extras"]):
+        free = any(extras[r["receipt"].id] == "free" for r in plan["extras"])
+        if plan["difference"] or free:
             if not may_accept:
                 raise DomainError(code="invoice_difference_right")
             _reason(reason)
@@ -429,7 +453,8 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
         if not live and inv.delivery and not inv.bills.exists():
             raise DomainError(code="invoice_delivery_alone")       # owed or not, it would be a cost of the period: there are no goods to carry it
         paper = {"supplier_ref": inv.supplier_ref, "bill_date": inv.invoice_date, "user": user, "invoice": inv, "due_date": _due(inv)}
-        on = posting_date(inv, posted_on) if live or plan["extras"] else None
+        revalues = free or bool(plan["delivery"]) or any(x["difference"] for r in live for x in r["lines"])
+        on = posting_date(inv, posted_on, revalues=revalues) if live or plan["extras"] else None
         taxed, worth = inv.taxed, {}
         base = inv.goods + inv.delivery
         for r in live:
@@ -437,13 +462,14 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
             tax = money(inv.tax * taxed / base) - inv.tax_billed if base else ZERO
             shares = {x["line"].id: x["difference"] for x in r["lines"]}
             differs = any(shares.values())
-            purchasing.record_bill(receipt=r["receipt"], amount=r["goods"] + tax, tax=tax, accept_difference=differs, note=reason, posted_on=on,
+            purchasing.record_bill(receipt=r["receipt"], amount=r["goods"] + tax, tax=tax, accept_difference=differs, note=reason or ("فرق تقريب / Rounding" if differs else ""), posted_on=on,
                                    shares=shares if differs else None, **paper)
             inv.tax_billed += tax
             worth |= {x["line"].id: x["invoiced_value"] or ZERO for x in r["lines"]}
             for x in r["lines"]:
                 if "invoice_line" in x:
-                    PurchaseInvoiceLine.objects.filter(id=x["invoice_line"]).update(billed=F("billed") + x["kept"])
+                    PurchaseInvoiceLine.objects.filter(id=x["invoice_line"]).update(billed=F("billed") + x["kept"], billed_value=F("billed_value") + x["invoiced_value"])
+                    InvoiceReceiptLine.objects.filter(receipt_line=x["line"]).update(value=x["invoiced_value"], qty=x["kept"])
         if plan["delivery"]:
             taxed += plan["delivery"]
             tax = money(inv.tax * taxed / base) - inv.tax_billed
@@ -493,6 +519,33 @@ def drop_claim(inv, *, user, line_id, reason) -> PurchaseInvoice:
         inv.version += 1
         inv.save()
         _log(inv, "claim_dropped", user, reason=reason, product=ln.product_id, qty=str(gone))
+    return inv
+
+
+def expect_replacement(inv, doc, *, user) -> PurchaseInvoice:
+    """The supplier replaces what went back instead of crediting it: those pieces are open again on their lines. Nothing is posted: the return
+    did that, and the new pieces are counted, approved and billed like any that were missing."""
+    with transaction.atomic():
+        inv = _lock(inv, S.ACCOUNTING, S.PARTIAL, S.APPROVED, S.CLOSED)
+        link = InvoiceReceipt.objects.filter(invoice=inv, receipt_id=doc.receipt_id, extra=False, created_at__lte=doc.created_at).first()
+        if link is None or InvoiceReplacement.objects.filter(supplier_return=doc).exists():
+            raise DomainError(code="invoice_not_replaced")
+        InvoiceReplacement.objects.create(invoice=inv, supplier_return=doc, created_by=user)
+        for back in doc.lines.select_related("receipt_line__paper"):
+            ln = PurchaseInvoiceLine.objects.get(id=back.receipt_line.paper.invoice_line_id)
+            ln.received -= back.qty
+            if not doc.before_bill:              # billed, and credited since
+                ln.billed -= back.qty
+                ln.billed_value -= back.amount
+                inv.taxed -= back.amount
+            ln.save()
+        if not doc.before_bill:
+            inv.tax_billed -= doc.tax
+        if inv.status != S.ACCOUNTING:
+            inv.status = S.PARTIAL
+        inv.version += 1
+        inv.save()
+        _log(inv, "replacement", user, supplier_return=doc.number)
     return inv
 
 

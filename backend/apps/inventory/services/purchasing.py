@@ -17,7 +17,7 @@ from apps.core.services.infra import next_number
 from apps.features.services import resolve
 from apps.finance.services.chart import role_or
 from apps.finance.services.tax import check_input
-from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, StockLayer, StockMove, Supplier, SupplierBill, SupplierPayment
+from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, Product, PurchaseInvoice, StockLayer, StockMove, Supplier, SupplierBill, SupplierPayment
 from apps.inventory.services import layers, products, stock
 
 INV_ROLE = {Product.Kind.RETAIL: "INVENTORY_RETAIL", Product.Kind.SUPPLY: "INVENTORY_SUPPLIES"}
@@ -343,6 +343,8 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
     if method == "transfer" and not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
+        if bill.invoice_id:      # two payments on two bills of one paper wait for each other: the cash law adds them up
+            PurchaseInvoice.objects.select_for_update().get(id=bill.invoice_id)
         bill = SupplierBill.objects.select_for_update(of=("self",)).select_related("receipt__branch", "receipt__supplier", "branch", "supplier", "invoice").get(id=bill.id)
         if amount <= 0 or amount > bill_balance(bill):
             raise DomainError(code="overpayment", details={"balance": str(bill_balance(bill))})

@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.accounting.api.banks import BankIn
@@ -14,7 +15,7 @@ from apps.inventory.api.procurement import COST, FEATURE, MONEY, QTY, _branch, _
 from apps.inventory.api.retail import _page
 from apps.inventory.api.stock import BatchIn, P, batch_rows, warehouse_for
 from apps.inventory.api.views import PieceIn
-from apps.inventory.models import GoodsReceipt, PurchaseInvoice
+from apps.inventory.models import GoodsReceipt, PurchaseInvoice, SupplierReturn
 from apps.inventory.services import invoices, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
@@ -92,6 +93,7 @@ class InvoiceStepIn(serializers.Serializer):
     reason = _text(max_length=200)
     confirm_prices = serializers.BooleanField(default=False)
     receipt_id = serializers.IntegerField(required=False)
+    return_id = serializers.IntegerField(required=False)
     line_id = serializers.IntegerField(required=False)
 
 
@@ -108,8 +110,17 @@ def _invoices():
 
 def _money_hidden(request, inv) -> bool:
     """Whoever only counts does not see what the paper says before the count is done."""
-    m = request.membership
-    return inv.status == S.COUNTING and inv.created_by_id != request.user.id and not any(m.has_perm(p) for p in SEE if p != "inventory.purchase")
+    return inv.status in (S.DRAFT, S.COUNTING) and _only_counts(request, inv)
+
+
+def _only_counts(request, inv) -> bool:
+    return inv.created_by_id != request.user.id and not any(request.membership.has_perm(p) for p in SEE if p != "inventory.purchase")
+
+
+def _may_write(request, inv) -> None:
+    """Somebody who only receives goods writes their own invoices, and never touches the paper they are to count."""
+    if _only_counts(request, inv) or not any(request.membership.has_perm(p) for p in WRITE):
+        raise PermissionDenied(f"Missing permission: {WRITE[0]}")
 
 
 def row(request, inv) -> dict:
@@ -128,7 +139,7 @@ def _step(who, at):
 def _compared(inv) -> dict:
     c = invoices.compare(inv)
     try:
-        on, why = invoices.posting_date(inv), None
+        on, why = invoices.posting_date(inv, revalues=c["revalues"]), None
     except DomainError as e:          # shown before the button is pressed, and refused again by it
         on, why = None, e.code
     return {"amount": str(c["amount"]), "goods": str(c["goods"]), "delivery": str(c["delivery"]), "tax": str(c["tax"]), "difference": str(c["difference"]),
@@ -198,6 +209,7 @@ class InvoiceView(TenantAPIView):
     @extend_schema(request=InvoiceEditIn, responses=dict)
     def put(self, request, pk):
         inv, v = _one(request, _invoices(), pk), _valid(InvoiceEditIn, request)
+        _may_write(request, inv)
         invoices.edit(inv, user=request.user, warehouse=warehouse_for(request, inv.branch, v.pop("warehouse_id", None)), **v)
         return _answer(request, inv)
 
@@ -244,7 +256,7 @@ class InvoicePayView(TenantAPIView):
 
 
 class InvoiceStepView(TenantAPIView):
-    """send, send-back (reason), cancel (reason), take-receipt (receipt_id), drop-claim (line_id, reason)."""
+    """send, send-back (reason), cancel (reason), take-receipt (receipt_id), replacement (return_id), drop-claim (line_id, reason)."""
     required_feature = FEATURE
     required_permissions = {"POST": SEE}        # each step asks for its own below
 
@@ -252,8 +264,8 @@ class InvoiceStepView(TenantAPIView):
     @idempotent
     def post(self, request, pk, action):
         inv, v, user, m = _one(request, _invoices(), pk), _valid(InvoiceStepIn, request), request.user, request.membership
-        if action in ("send", "cancel", "take-receipt") and not any(m.has_perm(p) for p in WRITE):
-            _need(request, WRITE[0])
+        if action in ("send", "cancel", "take-receipt", "replacement"):
+            _may_write(request, inv)
         if action == "send":
             invoices.send(inv, user=user, confirm_prices=v["confirm_prices"])
         elif action == "send-back":
@@ -264,6 +276,8 @@ class InvoiceStepView(TenantAPIView):
             invoices.cancel(inv, user=user, reason=v["reason"])
         elif action == "take-receipt":
             invoices.take_receipt(inv, _one(request, GoodsReceipt.objects.all(), v.get("receipt_id")), user=user)
+        elif action == "replacement":
+            invoices.expect_replacement(inv, _one(request, SupplierReturn.objects.select_related("receipt"), v.get("return_id"), lambda r: r.receipt.branch_id), user=user)
         elif action == "drop-claim":
             _need(request, ACCEPT)
             invoices.drop_claim(inv, user=user, line_id=v.get("line_id"), reason=v["reason"])

@@ -1066,12 +1066,13 @@ class PurchaseInvoiceLine(TenantScopedModel):
     net = models.DecimalField(**MONEY)
     received = models.DecimalField(**QTY, default=0)
     billed = models.DecimalField(**QTY, default=0)               # received less what went back before the approval
+    billed_value = models.DecimalField(**MONEY, default=0)       # its part of net in the bills, less what was credited for pieces that are replaced
     dropped = models.DecimalField(**QTY, default=0)              # never came, and is no longer claimed
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_purchaseinvoiceline_tenant_id"),
                        models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_factor__gt=0) & Q(unit_cost__gte=0) & Q(discount__gte=0) & Q(net__gte=0) & Q(billed__gte=0)
-                                              & Q(billed__lte=F("received")) & Q(dropped__gte=0) & Q(received__lte=F("qty") * F("unit_factor") - F("dropped")),
+                                              & Q(billed__lte=F("received")) & Q(billed_value__gte=0) & Q(billed_value__lte=F("net")) & Q(dropped__gte=0) & Q(received__lte=F("qty") * F("unit_factor") - F("dropped")),
                                               name="purchaseinvoiceline_quantities")]
         ordering = ["id"]
 
@@ -1089,11 +1090,24 @@ class InvoiceReceipt(TenantScopedModel):
     invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name="links")
     receipt = models.OneToOneField(GoodsReceipt, on_delete=models.PROTECT, related_name="paper")
     extra = models.BooleanField(default=False)      # pieces that came above what the invoice says
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class InvoiceReceiptLine(TenantScopedModel):
     receipt_line = models.OneToOneField(GoodsReceiptLine, on_delete=models.PROTECT, related_name="paper")
     invoice_line = models.ForeignKey(PurchaseInvoiceLine, on_delete=models.PROTECT, related_name="came")
+    value = models.DecimalField(**MONEY, null=True)      # what the bill charged for it, and for how many pieces; empty until it is billed
+    qty = models.DecimalField(**QTY, null=True)
+    paper_net = models.DecimalField(**MONEY, null=True)      # the line as it was when its price was taken for these goods; empty: another price was
+    paper_qty = models.DecimalField(**QTY, null=True)
+
+
+class InvoiceReplacement(TenantScopedModel):
+    """Goods sent back that the supplier replaces: they are open again on the invoice, and billed when the new ones come."""
+    invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name="replacements")
+    supplier_return = models.OneToOneField("SupplierReturn", on_delete=models.PROTECT, related_name="replacement")
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class LandedCost(TenantScopedModel):

@@ -19,7 +19,7 @@ from apps.core.errors import DomainError
 from apps.core.money import allocate, money
 from apps.core.services.infra import next_number
 from apps.finance.services.tax import check_input
-from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
+from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, InvoiceReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
                                    SupplierRefund, SupplierReturn, SupplierReturnLine)
 from apps.inventory.services import carrying, layers, purchasing, stock
 
@@ -121,6 +121,21 @@ def _own_serials(receipt, line, serials):
 def _billed_back(receipt, bill, gone, rows) -> tuple[list, Decimal]:
     """(value of each line, tax) of goods sent back after the invoice, at what the invoice charged for them, which may differ from
     the receipt. Running totals: when everything is back, the whole invoice is."""
+    papers = {x.receipt_line_id: x for x in InvoiceReceiptLine.objects.filter(receipt_line__receipt=receipt, value__isnull=False)}
+    if papers:                       # the invoice is known line by line: each piece goes back at its own price
+        charged, values, before = bill.amount - bill.tax, [], ZERO
+        early = dict(SupplierReturnLine.objects.filter(receipt_line__receipt=receipt, supplier_return__before_bill=True).values_list("receipt_line_id").annotate(s=Sum("qty")))
+
+        def worth(i, qty):
+            x = papers.get(i)
+            return money(x.value * (qty - early.get(i, ZERO)) / x.qty) if x and x.qty else ZERO
+        for i in papers:
+            before += worth(i, gone.get(i, ZERO)) if gone.get(i) else ZERO
+        for ln, qty, _, _ in rows:
+            was = gone.get(ln.id, ZERO)
+            values.append(worth(ln.id, was + qty) - (worth(ln.id, was) if was else ZERO))
+        ours = sum(values, ZERO)
+        return values, money(bill.tax * (before + ours) / charged) - money(bill.tax * before / charged) if charged else ZERO
     asked, ours = purchasing.expected_bill(receipt), sum((v for _, _, v, _ in rows), ZERO)
     if not asked:
         return [v for _, _, v, _ in rows], ZERO
