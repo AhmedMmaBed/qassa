@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — year-end estimates (part of the accounting policies, off until granted)
+- Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
+- Closing the year without an answer needs a written reason. A company can choose that an estimate does not apply to it.
+- The accounts these entries need can be added with one button.
 ### Changed — receipts sold without internet
 - A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
 - The invoice search finds a receipt by the number printed while offline (OFF-…).

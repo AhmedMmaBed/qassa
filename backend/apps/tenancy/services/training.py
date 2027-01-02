@@ -27,7 +27,7 @@ ERASED = [
     "loyalty_loyaltyledger", "loyalty_loyaltymembership", "loyalty_pointsentry", "loyalty_customerpackage",
     "staff_commissionentry", "staff_tippayout",
     "finance_taxpayment", "finance_taxfiling", "finance_methodsettlement", "accounting_clearingsettlement", "accounting_reportversion", "accounting_expense", "accounting_fixedasset",
-    "accounting_journalline", "accounting_journalentry",
+    "finance_estimatereview", "accounting_journalline", "accounting_journalentry",
     "notifications_feedback", "notifications_whatsappmessage", "notifications_alertread", "notifications_alert",
     "customers_otpchallenge", "customers_beneficiary", "customers_customeraddress", "customers_consentevent", "customers_customer",
     "core_numbersequence", "core_outboxevent",

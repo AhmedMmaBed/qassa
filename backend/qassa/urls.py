@@ -148,6 +148,8 @@ urlpatterns = [
     path(api + "accounting/policies", pol.PoliciesView.as_view()),
     path(api + "accounting/policies/<int:pk>/withdraw", pol.PolicyWithdrawView.as_view()),
     path(api + "accounting/policies/stock-method", pol.StockMethodView.as_view()),
+    path(api + "accounting/policies/estimates", pol.EstimatesView.as_view()),
+    path(api + "accounting/policies/estimates/accounts", pol.EstimateAccountsView.as_view()),
     path(api + "accounting/policies/approvals", pol.PolicyApprovalsView.as_view()),
     path(api + "accounting/policies/approvals/<int:pk>", pol.PolicyApprovalView.as_view()),
     path(api + "accounting/tax", ret.TaxView.as_view()),
