@@ -958,6 +958,76 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies/estimates:
+    post:
+      operationId: v1_accounting_policies_estimates_create
+      description: 'A year-end estimate is answered for: the number of the entry that
+        carries it, or why there is none.'
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EstimateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EstimateIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/estimates/accounts:
+    post:
+      operationId: v1_accounting_policies_estimates_accounts_create
+      description: Add the two accounts such an estimate is usually entered on. Only
+        when asked; an account already there is left alone.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateAccountsIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EstimateAccountsIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EstimateAccountsIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/policies/stock-method:
     post:
       operationId: v1_accounting_policies_stock_method_create
@@ -17016,6 +17086,32 @@ components:
       description: |-
         * `staging` - Staging
         * `production` - Production
+    EstimateAccountsIn:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+      required:
+      - key
+    EstimateIn:
+      type: object
+      properties:
+        year:
+          type: integer
+          minimum: 1
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+        entry:
+          type: string
+          default: ''
+          maxLength: 30
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - key
+      - year
     EveryEnum:
       enum:
       - month
@@ -18412,6 +18508,18 @@ components:
           maxLength: 500
       required:
       - token
+    KeyEnum:
+      enum:
+      - estimate_credit_losses
+      - estimate_warranty
+      - estimate_points
+      - estimate_end_of_service
+      type: string
+      description: |-
+        * `estimate_credit_losses` - estimate_credit_losses
+        * `estimate_warranty` - estimate_warranty
+        * `estimate_points` - estimate_points
+        * `estimate_end_of_service` - estimate_end_of_service
     KeysIn:
       type: object
       properties:

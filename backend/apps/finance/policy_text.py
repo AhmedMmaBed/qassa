@@ -2,7 +2,7 @@
 everyone. A line is a choice only if choosing it changes something. An approval keeps a copy of these texts, so changing any of
 them makes earlier approvals "changed since": change VERSION with them."""
 
-VERSION = "2026-12-31.2"
+VERSION = "2027-01-02.2"
 
 STATEMENT = ("راجعت السياسات المحاسبية المكتوبة في هذه الورقة، وهي السياسات المختارة لهذه الشركة.",
              "I have reviewed the accounting policies on this sheet. They are the policies chosen for this company.")
@@ -22,6 +22,34 @@ CHOICES = {
         ("الحساب الذي يُسجَّل فيه العربون يوم الاحتفاظ به. القيود السابقة لا تتغير.", "The account a deposit is entered on, the day it is kept. Earlier entries stay as they are."),
         {"other_income": ("إيرادات أخرى", "Other income"), "service_revenue": ("إيراد الخدمات", "Service revenue")}),
 }
+
+# Otherwise a cost is charged twice: when it is estimated, and again when the debt is written off or the replacement given.
+CHANGE_ONLY = ("المحاسب يقدّره، ويسجل بقيد الفرق فقط بين تقدير آخر هذه السنة ورصيد الحساب قبلها، حتى لا تُحسب التكلفة مرتين. ومن يصدر قوائم خلال السنة يراجعه لها أيضًا.",
+               "The accountant estimates it and enters only the difference between this year-end's estimate and the account's balance, so that no cost is charged twice. "
+               "Statements issued during the year need it too.")
+
+# Looked at once a year, before the year is closed (services/estimates.py). The system works out no amount: the accountant enters it, or writes why not.
+ESTIMATES = {
+    "estimate_credit_losses": (
+        ("تقدير خسائر ديون العملاء المتوقعة", "Expected losses on customers' debts"),
+        ("ديون قد لا يدفعها العملاء، حتى قبل إعدامها. النظام لا يحسب المبلغ. " + CHANGE_ONLY[0],
+         "Debts customers may not pay, before they are written off. The system works out no amount. " + CHANGE_ONLY[1])),
+    "estimate_warranty": (
+        ("تقدير تكلفة الضمان", "Warranty costs still to come"),
+        ("تكلفة استبدال أو إصلاح متوقعة لبضاعة بيعت وما زالت في ضمانها العادي، وليس ضمانًا يدفع العميل ثمنه وحده. النظام لا يحسب المبلغ. " + CHANGE_ONLY[0],
+         "Replacements or repairs expected for goods already sold and still under their ordinary warranty, not one the customer pays for separately. The system works out no amount. " + CHANGE_ONLY[1])),
+    "estimate_points": (
+        ("تقدير نقاط الولاء غير المستخدمة", "Loyalty points not used yet"),
+        ("النظام يسجل النقاط خصمًا وقت استخدامها، ولا يحسب التزامًا لما لم يُستخدم منها. " + CHANGE_ONLY[0],
+         "The system treats points as a discount when they are used, and works out no liability for those not used yet. " + CHANGE_ONLY[1])),
+    "estimate_end_of_service": (
+        ("تقدير مكافأة نهاية الخدمة", "End-of-service benefits"),
+        ("ما استحقه الموظفون حتى آخر السنة. ما يُستحق دفعه خلال السنة التالية التزام متداول. النظام لا يحسب المبلغ. " + CHANGE_ONLY[0],
+         "What employees have earned up to the end of the year. The part due within the next year is a current liability. The system works out no amount. " + CHANGE_ONLY[1])),
+}
+ASK, NOT_APPLICABLE = "ask", "none"
+CHOICES |= {key: (name, about, {ASK: ("يُراجع قبل إقفال كل سنة", "Looked at before each year is closed"), NOT_APPLICABLE: ("لا ينطبق على الشركة", "Does not apply to the company")})
+            for key, (name, about) in ESTIMATES.items()}
 
 # how goods are costed is not a choice with a first day: it is settled before the first goods arrive (services/policies.set_stock_method)
 STOCK_METHOD = ("طريقة تكلفة البضاعة", "How goods are costed")
@@ -53,13 +81,6 @@ FACTS = {
                         "إرجاع القيمة بتاريخ يومه، في حدود الخسارة المسجلة، وللقطع التي ما زالت في المخزون فقط.",
                         "Expired or slow goods are not written down automatically. A write-down is a document the accountant enters. If the price recovers later, the "
                         "value is given back on that day, up to the loss entered, and only for the pieces still in stock."),
-    "credit_losses": ("النظام لا يحسب مخصصًا للخسائر المتوقعة من ديون العملاء. المحاسب يقدّره ويسجله بقيد.",
-                      "The system calculates no allowance for expected losses on customers' debts. The accountant estimates it and enters it."),
-    "warranty": ("النظام لا يحسب مخصصًا للضمان. المحاسب يقدّره ويسجله بقيد.", "The system calculates no warranty provision. The accountant estimates it and enters it."),
-    "points": ("نقاط الولاء خصم وقت استخدامها، والنظام لا يحسب التزامًا للنقاط غير المستخدمة.",
-               "Loyalty points are a discount when they are used. The system calculates no liability for unused points."),
-    "end_of_service": ("النظام لا يحسب مكافأة نهاية الخدمة. المحاسب يقدّرها ويسجلها بقيد.",
-                       "The system does not calculate end-of-service benefits. The accountant estimates them and enters them."),
     "store_credit": ("رصيد العميل التزام على الشركة حتى يستخدمه.", "Store credit is a liability until the customer uses it."),
     "gift_cards": ("كارت الهدايا المنتهي يظل التزامًا على الشركة، ولا يتحول إلى إيراد.", "An expired gift card stays a liability. It is not released to income."),
     "opening_stock": ("بضاعة أول المدة تُقابَل بحساب الأرصدة الافتتاحية في حقوق الملكية.", "Opening stock is entered against opening balances in equity."),

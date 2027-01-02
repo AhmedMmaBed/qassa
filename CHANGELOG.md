@@ -12,6 +12,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - `/signup` asks one thing at a time: the trade, the names, the tools, the account, then the WhatsApp code and the password. Beside the steps (behind a button on a phone) a drawing shows the system with the name, branch and tools chosen so far, in the colours of that trade, with example figures.
 - The owner can name the first branch and leave out tools they do not need yet: bookings, packages, commissions, warehouses, sizes, expiry, serial numbers, loyalty, offers, installments. Only tools that come with their trade and plan are listed; the form cannot switch anything on. They turn them on again in the settings.
 - What was typed comes back after a refresh, in the same tab only. A refused name goes back to its own field.
+### Added — year-end estimates (part of the accounting policies, off until granted)
+- Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
+- Closing the year without an answer needs a written reason. A company can choose that an estimate does not apply to it.
+- The accounts these entries need can be added with one button.
+
 ### Added — online payments for subscribed companies, through more than one payment company (D-028)
 - The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
 - A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.

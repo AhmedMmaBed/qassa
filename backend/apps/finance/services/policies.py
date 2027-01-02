@@ -12,7 +12,7 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.finance.models import AccountingPolicy, PolicyApproval
-from apps.finance.policy_text import CHOICES, FACTS, FIFO_FACT, FIFO_RULES, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
+from apps.finance.policy_text import CHOICES, ESTIMATES, FACTS, FIFO_FACT, FIFO_RULES, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
 from apps.tenancy.models import LegalEntity
 
 FEATURE, FIFO = "accounting_policies", "fifo_costing"
@@ -198,7 +198,7 @@ def on_statement(entity, day: date | None = None) -> dict:
     """What is printed under a statement: whether the sheet was approved, for a company that uses it; and the choices in force on the
     statement's last day (`day`), always: they shape its figures even after the feature was switched off. Statements leave the company, so
     a user without a name stays unnamed: never the email."""
-    made = {key: chosen(entity.id, key, day) for key in CHOICES} if day else {}
+    made = {key: chosen(entity.id, key, day) for key in CHOICES if key not in ESTIMATES} if day else {}
     named = [{"name": list(CHOICES[k][0]), "value": list(CHOICES[k][2][v])} for k, v in made.items() if v]
     if (method := stock_method(entity.id)) != LegalEntity.StockMethod.AVERAGE:          # IAS 2.36; it never changed since the first goods
         named.append({"name": list(STOCK_METHOD), "value": list(STOCK_METHODS[method])})
