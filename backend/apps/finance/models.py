@@ -110,6 +110,23 @@ class AccountingPolicy(TenantScopedModel):
         indexes = [models.Index(fields=["legal_entity", "key", "valid_from"], name="policy_entity_key")]
 
 
+class EstimateReview(TenantScopedModel):
+    """A year-end estimate the accountant looked at: the entry that carries it, or why there is none. Never edited: a later row
+    takes the place of an earlier one (services/estimates.py)."""
+    legal_entity = _entity()
+    fiscal_year = models.ForeignKey("accounting.FiscalYear", on_delete=models.PROTECT, related_name="+")
+    key = models.CharField(max_length=30)
+    entry = models.ForeignKey("accounting.JournalEntry", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    note = models.CharField(max_length=500, blank=True)
+    created_by = _by()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["-id"]
+        constraints = [models.CheckConstraint(condition=Q(entry__isnull=False) | ~Q(note=""), name="estimatereview_entry_or_note")]
+        indexes = [models.Index(fields=["fiscal_year", "key"], name="estimate_year_key")]
+
+
 class PolicyApproval(TenantScopedModel):
     """The policy sheet as someone of the company approved it, word for word. Never edited."""
     class Capacity(models.TextChoices):

@@ -133,7 +133,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
         {membership?.support && <SupportBanner />}
         {membership && <><TrainingBanner /><TrialNotes /></>}
-        {membership && !membership.support && <OfflineBanner />}
+        {membership && !plat && !membership.support && <OfflineBanner />}
         <main>{children}</main>
       </div>
     </div>
@@ -314,7 +314,7 @@ function TenantApp() {
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
-    { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
+    { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: has('online_payments') && (can('org.manage') || can('pos.invoices.view')) },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
   ]
   // the till has a section of its own: what holds in each branch, and its devices
@@ -439,7 +439,7 @@ function TenantApp() {
     <Route path="/loyalty" element={<Loyalty />} />
     <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />
     <Route path="/feedback" element={<Feedback />} />
-    <Route path="/online-payments" element={<OnlinePayments />} />
+    {has('online_payments') && <Route path="/online-payments" element={<OnlinePayments />} />}
     <Route path="/commissions" element={<Commissions />} />
     <Route path="/users" element={<Users />} />
     <Route path="/support" element={<Support />} />

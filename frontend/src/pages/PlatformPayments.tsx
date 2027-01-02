@@ -8,9 +8,11 @@ import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
 import { formatKWD } from '../money'
 import { ACC_PILL, KYC_PILL, type KycItem } from './OnlinePayments'
 
-type Row = { tenant_id: number; tenant: string; slug: string; status: string; environment: string; docs: number; accepted: number; rejected: number; has_credentials: boolean; commission_percent: string; commission_fixed: string; submitted_at: string | null }
-type Detail = { tenant_id: number; status: string; review_note: string; environment: string; client_id: string; has_secret: boolean; merchant_token: string; commission_percent: string; commission_fixed: string; webhook_url: string; has_webhook_secret: boolean; webhook_secret?: string; checklist: KycItem[]; contract: { name: string; sent_at: string } | null; sent_to_officer_at: string | null }
-type Report = { month: string; rows: { tenant_id: number; tenant: string; paid_count: number; paid_amount: string; failed_count: number; failed_amount: string; refunded_amount: string; pending_count: number; review_count: number; commission_percent: string; commission_fixed: string; commission: string }[]; totals: { paid: string; commission: string; paid_n: number; failed_n: number } }
+type Row = { subscribed: boolean; accounts: { provider: string; status: string; chosen: boolean }[]; tenant_id: number; tenant: string; slug: string; status: string; environment: string; docs: number; accepted: number; rejected: number; has_credentials: boolean; commission_percent: string; commission_fixed: string; submitted_at: string | null }
+type Detail = { provider: string; own_keys: boolean; tenant_id: number; status: string; review_note: string; environment: string; client_id: string; has_secret: boolean; merchant_token: string; commission_percent: string; commission_fixed: string; webhook_url: string; has_webhook_secret: boolean; webhook_secret?: string; checklist: KycItem[]; contract: { name: string; sent_at: string } | null; sent_to_officer_at: string | null }
+type Report = { month: string; rows: { provider: string; tenant_id: number; tenant: string; paid_count: number; paid_amount: string; failed_count: number; failed_amount: string; refunded_amount: string; pending_count: number; review_count: number; commission_percent: string; commission_fixed: string; commission: string }[]; totals: { paid: string; commission: string; paid_n: number; failed_n: number } }
+const PROVIDERS: [string, string][] = [['klickpay', 'KlickPay'], ['upayments', 'UPayments']]   // the ones connected in services/gateways.py
+const providerName = (code: string) => PROVIDERS.find(([c]) => c === code)?.[1] ?? code
 const STATUSES = ['collecting', 'under_review', 'needs_changes', 'contract', 'active', 'suspended']
 
 /** Platform: open each salon's KlickPay account as their agent (review documents, enter credentials, set commission),
@@ -30,8 +32,8 @@ export default function PlatformPayments() {
         <button className={tab === 'report' ? 'on' : ''} onClick={() => setTab('report')}>{t('pp.report')}</button></div>
       {tab === 'accounts' && <div className="tw"><table><thead><tr><th>{t('platform.company')}</th><th>{t('org.status')}</th><th>{t('pp.docs')}</th><th>{t('pp.commission')}</th><th>{t('pp.env')}</th><th /></tr></thead>
         <tbody>{accounts.data?.accounts.map((r) => <tr key={r.tenant_id}>
-          <td><b>{r.tenant}</b><div className="cap muted">{r.slug}</div></td>
-          <td><span className={`pill ${ACC_PILL[r.status]}`}>{t(`pay.acc.${r.status}`)}</span></td>
+          <td><b>{r.tenant}</b><div className="cap muted">{r.slug}</div>{!r.subscribed && <span className="pill mute">{t('pp.notSubscribed')}</span>}</td>
+          <td>{r.accounts.length === 0 ? <span className="pill mute">{t('pay.acc.not_started')}</span> : r.accounts.map((x) => <div key={x.provider} className="small">{providerName(x.provider)} <span className={`pill ${ACC_PILL[x.status]}`}>{t(`pay.acc.${x.status}`)}</span></div>)}</td>
           <td className="small"><bdi>{r.docs}</bdi> / <bdi>{accounts.data.required_types}</bdi>{r.accepted > 0 && <> · <span className="pill good">{r.accepted}</span></>}{r.rejected > 0 && <> <span className="pill bad">{r.rejected}</span></>}</td>
           <td className="small"><bdi>{Number(r.commission_percent)}%</bdi>{Number(r.commission_fixed) > 0 && <> + {formatKWD(r.commission_fixed, lang)}</>}</td>
           <td className="small">{t(`pp.e.${r.environment}`)}</td>
@@ -45,7 +47,7 @@ export default function PlatformPayments() {
             <Stat label={t('pp.commissionDue')} value={formatKWD(report.data.totals.commission, lang)} />
           </div>
           <div className="tw" style={{ marginTop: 14 }}><table><thead><tr><th>{t('platform.company')}</th><th className="n">{t('pp.paidN')}</th><th className="n">{t('pp.paid')}</th><th className="n">{t('pp.failedN')}</th><th className="n">{t('pp.failedAmt')}</th><th className="n">{t('pp.pending')}</th><th className="n">{t('pp.refunded')}</th><th>{t('pp.commission')}</th><th className="n">{t('pp.commissionDue')}</th></tr></thead>
-            <tbody>{report.data.rows.map((r) => <tr key={r.tenant_id}><td><b>{r.tenant}</b>{r.review_count > 0 && <div className="cap" style={{ color: 'var(--danger, #c0392b)' }}>{t('pp.reviewN', { n: r.review_count })}</div>}</td>
+            <tbody>{report.data.rows.map((r) => <tr key={`${r.tenant_id}-${r.provider}`}><td><b>{r.tenant}</b><div className="cap muted">{providerName(r.provider)}</div>{r.review_count > 0 && <div className="cap" style={{ color: 'var(--danger, #c0392b)' }}>{t('pp.reviewN', { n: r.review_count })}</div>}</td>
               <td className="n"><bdi>{r.paid_count}</bdi></td><td className="n money">{formatKWD(r.paid_amount, lang)}</td>
               <td className="n"><bdi>{r.failed_count}</bdi></td><td className="n money">{formatKWD(r.failed_amount, lang)}</td><td className="n"><bdi>{r.pending_count}</bdi></td><td className="n money">{formatKWD(r.refunded_amount, lang)}</td>
               <td className="small"><bdi>{Number(r.commission_percent)}%</bdi>{Number(r.commission_fixed) > 0 && <> + {formatKWD(r.commission_fixed, lang)}</>}</td>
@@ -64,7 +66,8 @@ function AccountDialog({ tenantId, onClose }: { tenantId: number; onClose: () =>
   const lang = i18n.language as 'ar' | 'en'
   const toast = useToast()
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['pp-account', tenantId], queryFn: () => api<Detail>(`/platform/payments/accounts/${tenantId}`) })
+  const [provider, setProvider] = useState('klickpay')
+  const q = useQuery({ queryKey: ['pp-account', tenantId, provider], queryFn: () => api<Detail>(`/platform/payments/accounts/${tenantId}?provider=${provider}`) })
   const [f, setF] = useState<{ status?: string; review_note?: string; environment?: string; client_id?: string; client_secret?: string; merchant_token?: string; commission_percent?: string; commission_fixed?: string }>({})
   const [secret, setSecret] = useState<{ url: string; secret: string } | null>(null)
   const [notes, setNotes] = useState<Record<number, string>>({})
@@ -85,9 +88,10 @@ function AccountDialog({ tenantId, onClose }: { tenantId: number; onClose: () =>
   const v = <K extends keyof typeof f>(k: K, fallback: string) => f[k] ?? fallback
   return (
     <Dialog open wide title={t('pp.manage')} onClose={onClose} busy={save.busy}
-      onSubmit={() => save.save({ path: `/platform/payments/accounts/${tenantId}`, method: 'PATCH', body: f })}>
+      onSubmit={() => save.save({ path: `/platform/payments/accounts/${tenantId}?provider=${provider}`, method: 'PATCH', body: f })}>
+      <div className="tabs">{PROVIDERS.map(([c, n]) => <button type="button" key={c} className={provider === c ? 'on' : ''} onClick={() => { setProvider(c); setF({}); setSecret(null) }}>{n}</button>)}</div>
       {d && <>
-        <h3>{t('pp.docs')}</h3>
+        {!d.own_keys && <><h3>{t('pp.docs')}</h3>
         <div className="list">{d.checklist.map(({ type, doc }) => <div className="li" key={type.id} style={{ alignItems: 'flex-start' }}>
           <div className="grow"><b className="small">{lang === 'en' ? type.name_en : type.name_ar}</b>{!type.required && <span className="cap muted"> · {t('pay.optional')}</span>}
             {doc ? <div className="cap"><span className={`pill ${KYC_PILL[doc.status]}`}>{t(`pay.doc.${doc.status}`)}</span> {doc.name}{doc.note && ` · ${doc.note}`}</div>
@@ -109,7 +113,7 @@ function AccountDialog({ tenantId, onClose }: { tenantId: number; onClose: () =>
         {d.sent_to_officer_at && <div className="cap muted">{t('pp.officerLast', { d: new Date(d.sent_to_officer_at).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' }) })}</div>}
         {officer && !officer.sent && <div className="notice" style={{ display: 'block' }}><div className="small">{t('pp.officerManual')}</div>
           <a className="btn sm" style={{ color: '#25D366', marginTop: 6 }} target="_blank" rel="noreferrer" href={`https://wa.me/${officer.phone}?text=${encodeURIComponent(officer.text)}`}><Icon name="whatsapp" />{t('pp.officerOpen')}</a></div>}
-        <ErrorText error={sendOfficer.error} />
+        <ErrorText error={sendOfficer.error} /></>}
         <h3 style={{ marginTop: 12 }}>{t('pp.account')}</h3>
         <div className="two">
           <label className="field">{t('org.status')}<select className="input" value={v('status', d.status)} onChange={(e) => setF({ ...f, status: e.target.value })}>
@@ -123,16 +127,16 @@ function AccountDialog({ tenantId, onClose }: { tenantId: number; onClose: () =>
           <label className="field">client-secret<input className="input" dir="ltr" type="password" autoComplete="off" placeholder={d.has_secret ? '••••••••' : ''} value={f.client_secret ?? ''} onChange={(e) => setF({ ...f, client_secret: e.target.value })} />
             <small className="muted">{t('pp.secretHelp')}</small></label>
         </div>
-        <label className="field">merchant_token<input className="input" dir="ltr" value={v('merchant_token', d.merchant_token)} onChange={(e) => setF({ ...f, merchant_token: e.target.value })} /></label>
+        {!d.own_keys && <label className="field">merchant_token<input className="input" dir="ltr" value={v('merchant_token', d.merchant_token)} onChange={(e) => setF({ ...f, merchant_token: e.target.value })} /></label>}
         <div className="two">
           <label className="field">{t('pp.percent')}<input className="input" dir="ltr" inputMode="decimal" value={v('commission_percent', d.commission_percent)} onChange={(e) => setF({ ...f, commission_percent: e.target.value })} /></label>
           <label className="field">{t('pp.fixed')}<input className="input" dir="ltr" inputMode="decimal" value={v('commission_fixed', d.commission_fixed)} onChange={(e) => setF({ ...f, commission_fixed: e.target.value })} /></label>
         </div>
         <h3 style={{ marginTop: 12 }}>Webhook</h3>
-        <div className="small muted">{t('pp.webhookHelp')}</div>
+        <div className="small muted">{t(d.own_keys ? 'pp.webhookOwn' : 'pp.webhookHelp')}</div>
         {d.webhook_url && <input className="input" dir="ltr" readOnly value={d.webhook_url} onFocus={(e) => e.target.select()} />}
-        <button type="button" className="btn sm" disabled={save.busy} onClick={() => save.save({ path: `/platform/payments/accounts/${tenantId}`, method: 'PATCH', body: { new_webhook_secret: true } })}>
-          <Icon name="key" />{d.has_webhook_secret ? t('pp.rotate') : t('pp.makeSecret')}</button>
+        {!d.own_keys && <button type="button" className="btn sm" disabled={save.busy} onClick={() => save.save({ path: `/platform/payments/accounts/${tenantId}?provider=${provider}`, method: 'PATCH', body: { new_webhook_secret: true } })}>
+          <Icon name="key" />{d.has_webhook_secret ? t('pp.rotate') : t('pp.makeSecret')}</button>}
         {secret && <div className="notice" style={{ display: 'block' }}><div className="small">{t('pp.secretOnce')}</div>
           <input className="input" dir="ltr" readOnly value={secret.secret} onFocus={(e) => e.target.select()} /></div>}
         <ErrorText error={save.error} />

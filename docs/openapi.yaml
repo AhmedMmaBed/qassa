@@ -958,6 +958,76 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies/estimates:
+    post:
+      operationId: v1_accounting_policies_estimates_create
+      description: 'A year-end estimate is answered for: the number of the entry that
+        carries it, or why there is none.'
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EstimateIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EstimateIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounting/policies/estimates/accounts:
+    post:
+      operationId: v1_accounting_policies_estimates_accounts_create
+      description: Add the two accounts such an estimate is usually entered on. Only
+        when asked; an account already there is left alone.
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateAccountsIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EstimateAccountsIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EstimateAccountsIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/policies/stock-method:
     post:
       operationId: v1_accounting_policies_stock_method_create
@@ -5691,8 +5761,8 @@ paths:
   /api/v1/payments/account:
     get:
       operationId: v1_payments_account_retrieve
-      description: 'The salon''s KlickPay account: where the opening stands, the documents
-        checklist, and the booking-deposit policy.'
+      description: Where the salon stands with the payment companies, its KlickPay
+        documents checklist, and the booking-deposit policy.
       tags:
       - v1
       security:
@@ -5707,8 +5777,8 @@ paths:
           description: ''
     patch:
       operationId: v1_payments_account_partial_update
-      description: 'The salon''s KlickPay account: where the opening stands, the documents
-        checklist, and the booking-deposit policy.'
+      description: Where the salon stands with the payment companies, its KlickPay
+        documents checklist, and the booking-deposit policy.
       tags:
       - v1
       requestBody:
@@ -5821,12 +5891,71 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/payments/providers/{code}/choose:
+    post:
+      operationId: v1_payments_providers_choose_create
+      description: Which of its open accounts new links are made with. Links already
+        sent, and refunds, stay with the account they were made with.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/payments/providers/{code}/keys:
+    post:
+      operationId: v1_payments_providers_keys_create
+      description: |-
+        The salon already has an account at this payment company and enters its keys. They are never shown again, and nothing is taken
+        with them until the platform has switched the account on.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeysIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KeysIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KeysIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/payments/refunds/{id}/decide:
     post:
       operationId: v1_payments_refunds_decide_create
       description: |-
-        A refund KlickPay never answered: someone checks it at KlickPay and records what happened. It moves money in
-        the books, so it is for whoever manages the KlickPay account, and not for the platform's accountant.
+        A refund the payment company never answered: someone checks it there and records what happened. It moves money in
+        the books, so it is for whoever manages the company's account, and not for the platform's accountant.
       parameters:
       - in: path
         name: id
@@ -16957,6 +17086,32 @@ components:
       description: |-
         * `staging` - Staging
         * `production` - Production
+    EstimateAccountsIn:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+      required:
+      - key
+    EstimateIn:
+      type: object
+      properties:
+        year:
+          type: integer
+          minimum: 1
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+        entry:
+          type: string
+          default: ''
+          maxLength: 30
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - key
+      - year
     EveryEnum:
       enum:
       - month
@@ -18353,6 +18508,39 @@ components:
           maxLength: 500
       required:
       - token
+    KeyEnum:
+      enum:
+      - estimate_credit_losses
+      - estimate_warranty
+      - estimate_points
+      - estimate_end_of_service
+      type: string
+      description: |-
+        * `estimate_credit_losses` - estimate_credit_losses
+        * `estimate_warranty` - estimate_warranty
+        * `estimate_points` - estimate_points
+        * `estimate_end_of_service` - estimate_end_of_service
+    KeysIn:
+      type: object
+      properties:
+        client_id:
+          type: string
+          pattern: ^[!-~]*$
+          maxLength: 200
+        client_secret:
+          type: string
+          writeOnly: true
+          pattern: ^[!-~]*$
+          maxLength: 500
+        webhook_secret:
+          type: string
+          writeOnly: true
+          pattern: ^[!-~]*$
+          maxLength: 500
+      required:
+      - client_id
+      - client_secret
+      - webhook_secret
     LandedCostIn:
       type: object
       properties:
@@ -19648,15 +19836,27 @@ components:
         environment:
           $ref: '#/components/schemas/EnvironmentEnum'
         client_id:
-          type: string
-          maxLength: 200
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 200
+          - type: string
+            maxLength: 0
         client_secret:
-          type: string
           writeOnly: true
-          maxLength: 500
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 500
+          - type: string
+            maxLength: 0
         merchant_token:
-          type: string
-          maxLength: 200
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 200
+          - type: string
+            maxLength: 0
         commission_percent:
           type: string
           format: decimal

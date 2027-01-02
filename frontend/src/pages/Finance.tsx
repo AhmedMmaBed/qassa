@@ -51,7 +51,8 @@ function Checks({ rows }: { rows: Check[] }) {
       {c.items && <div className="cap muted num" dir="ltr">{c.items.join(' · ')}</div>}
       {c.difference && <div className="cap muted">{t('fin.chkDiff', { a: formatKWD(c.actual!, lang), e: formatKWD(c.expected!, lang), d: formatKWD(c.difference, lang) })}</div>}
       {c.amount && <div className="cap muted">{formatKWD(c.amount, lang)}</div>}</div>
-    <span className={`pill ${{ block: 'bad', reason: 'warn', info: 'mute' }[c.level]}`}>{t(`fin.lvl.${c.level}`)}</span></div>)}</div>
+    <span className={`pill ${{ block: 'bad', reason: 'warn', info: 'mute' }[c.level]}`}>{t(`fin.lvl.${c.level}`)}</span></div>)}
+    {rows.some((c) => c.code.startsWith('estimate_') && c.level === 'info') && <div className="small muted">{t('fin.estimatesReopen')}</div>}</div>
 }
 
 /** Take back a document entered by mistake: its entries are reversed, the document stays and is marked cancelled. */
