@@ -5,14 +5,15 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
+from apps.accounting.models import FiscalYear
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.core.services.infra import idempotent
 from apps.finance.api.views import ENTITY, _company, _valid
 from apps.finance.models import AccountingPolicy, PolicyApproval
 from apps.features.services import resolve
-from apps.finance.policy_text import FIFO_RULES, STOCK_METHOD, STOCK_METHODS
-from apps.finance.services import policies
+from apps.finance.policy_text import ESTIMATES, FIFO_RULES, STOCK_METHOD, STOCK_METHODS
+from apps.finance.services import estimates, policies
 from apps.tenancy.api.base import TenantAPIView
 from apps.tenancy.models import LegalEntity
 
@@ -37,6 +38,17 @@ class StockMethodIn(serializers.Serializer):
 
 class PolicyWithdrawIn(serializers.Serializer):
     reason = serializers.CharField(max_length=300)
+
+
+class EstimateIn(serializers.Serializer):
+    year = serializers.IntegerField(min_value=1)
+    key = serializers.ChoiceField(choices=list(ESTIMATES))
+    entry = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class EstimateAccountsIn(serializers.Serializer):
+    key = serializers.ChoiceField(choices=list(ESTIMATES))
 
 
 class PolicyRemarkIn(serializers.Serializer):
@@ -87,7 +99,8 @@ def out(request, e):
             "approvals": [approval_out(a) for a in PolicyApproval.objects.filter(legal_entity=e).select_related("created_by")[:50]],
             "history": [{"id": p.id, "key": p.key, "value": p.value, "valid_from": p.valid_from, "reason": p.reason, "withdraws": p.withdraws_id, "by": policies.person(p.created_by),
                          "created_at": p.created_at, "can_withdraw": p.withdraws_id is None and not hasattr(p, "withdrawn_by") and p.valid_from > today} for p in rows[:100]],
-            "may": {"choose": _theirs(request) and request.membership.has_perm("accounting.setup"),
+            "estimates": estimates.years(e),
+            "may": {"estimate": _theirs(request) and request.membership.has_perm("accounting.journal.post"), "choose": _theirs(request) and request.membership.has_perm("accounting.setup"),
                     "approve": _theirs(request) and request.membership.has_perm("accounting.policies.approve"),
                     "as_owner": request.membership.role.key == "owner"}}
 
@@ -132,6 +145,31 @@ class StockMethodView(_Policies):
         _by_the_company(request)
         e, v = _company(request), _valid(StockMethodIn, request)
         policies.set_stock_method(e, method=v["method"], accountant=v["accountant"], user=request.user)
+        return Response(out(request, e), status=status.HTTP_201_CREATED)
+
+
+class EstimatesView(_Policies):
+    """A year-end estimate is answered for: the number of the entry that carries it, or why there is none."""
+    required_permissions = {"POST": "accounting.journal.post"}
+
+    @extend_schema(parameters=[ENTITY], request=EstimateIn, responses={201: dict})
+    @idempotent
+    def post(self, request):
+        _by_the_company(request)
+        e, v = _company(request), _valid(EstimateIn, request)
+        fy = get_object_or_404(FiscalYear.objects.filter(legal_entity=e), pk=v["year"])
+        estimates.answer(fy, key=v["key"], number=v["entry"], note=v["note"], user=request.user)
+        return Response(out(request, e), status=status.HTTP_201_CREATED)
+
+
+class EstimateAccountsView(_Policies):
+    """Add the two accounts such an estimate is usually entered on. Only when asked; an account already there is left alone."""
+    @extend_schema(parameters=[ENTITY], request=EstimateAccountsIn, responses={201: dict})
+    @idempotent
+    def post(self, request):
+        _by_the_company(request)
+        e = _company(request)
+        estimates.add_accounts(e, key=_valid(EstimateAccountsIn, request)["key"], user=request.user)
         return Response(out(request, e), status=status.HTTP_201_CREATED)
 
 

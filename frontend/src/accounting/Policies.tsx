@@ -12,6 +12,7 @@ import { PrintSheet } from '../components/PrintSheet'
 import { Dialog, Head, Icon, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import { useEntity } from './common'
+import { Estimates, type EstimateState } from './Estimates'
 
 type Text = [string, string]
 type Choice = { code: string; name: Text; help: Text; values: Record<string, Text>; value: string; since: string | null; next: [string, string][] }
@@ -23,7 +24,8 @@ type Capacity = 'company' | 'licensed' | 'owner'
 export type PolicyState = 'never' | 'approved' | 'remarks' | 'changed'
 type State = { sheet: Sheet; seen: string; state: PolicyState; changes: { code: string; was: Text | null; now: Text | null }[]; today: string; year: { start: string; next_start: string }
   stock_method: { name: Text; values: Record<string, Text>; rules: Record<string, Text[]>; value: string; locked: boolean; may: boolean } | null
-  approvals: Approval[]; may: { choose: boolean; approve: boolean; as_owner: boolean }
+  estimates: EstimateState
+  approvals: Approval[]; may: { estimate: boolean; choose: boolean; approve: boolean; as_owner: boolean }
   history: { id: number; key: string; value: string; valid_from: string; reason: string; withdraws: number | null; by: string; created_at: string; can_withdraw: boolean }[] }
 
 const PILL: Record<PolicyState, string> = { never: 'warn', approved: 'good', remarks: 'info', changed: 'warn' }
@@ -90,6 +92,7 @@ export default function Policies() {
       {d.stock_method && <div className="card" style={{ marginBottom: 18 }}><div className="row sb" style={{ flexWrap: 'nowrap' }}><div className="grow"><b>{say(d.stock_method.name)}</b>
         <div style={{ margin: '6px 0' }}><span className="pill info">{say(d.stock_method.values[d.stock_method.value])}</span></div><div className="small muted">{t(d.stock_method.locked ? 'pol.method.locked' : 'pol.method.help')}</div></div>
         {d.stock_method.may && <button className="btn" onClick={() => { s.reset(); setMethod({ value: Object.keys(d.stock_method!.values).find((v) => v !== d.stock_method!.value)!, accountant: '', agreed: false }) }}>{t('acr.change')}</button>}</div></div>}
+      <Estimates x={d.estimates} q={q} names={Object.fromEntries(d.sheet.choices.map((c) => [c.code, say(c.name)]))} may={d.may} />
       <h2>{t('pol.facts')}</h2><p className="small muted">{t('pol.factsHelp')}</p>
       <div className="list" style={{ marginBottom: 18 }}>{d.sheet.facts.map((f) => <div className="li" key={f.code}><span className="grow small">{say(f.text)}</span></div>)}</div>
       {d.history.length > 0 && <><h2>{t('pol.history')}</h2><div className="tw" style={{ margin: '8px 0 18px' }}><table><thead><tr><th>{t('pol.policy')}</th><th>{t('pol.choice')}</th><th>{t('pol.start')}</th><th>{t('book.reason')}</th><th>{t('pol.who')}</th><th /></tr></thead>

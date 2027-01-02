@@ -8,6 +8,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
 - Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
 
+### Added — year-end estimates (part of the accounting policies, off until granted)
+- Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
+- Closing the year without an answer needs a written reason. A company can choose that an estimate does not apply to it.
+- The accounts these entries need can be added with one button.
+
 ### Added — online payments for subscribed companies, through more than one payment company (D-028)
 - The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
 - A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.
