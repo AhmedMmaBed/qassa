@@ -165,6 +165,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
                                 "signup": env("THROTTLE_SIGNUP", "5/hour"), "signup_step": env("THROTTLE_SIGNUP_STEP", "40/hour"),
                                 "send": env("THROTTLE_SEND", "60/hour"), "ticket": env("THROTTLE_TICKET", "20/hour"), "ticket_shot": env("THROTTLE_TICKET_SHOT", "20/hour"),
+                                "purchase_file": env("THROTTLE_PURCHASE_FILE", "120/hour"),
                                 "gift_check": "30/min", "social": env("THROTTLE_SOCIAL", "12/min"), "social_ai": "4/min", "social_read": "20/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }
 

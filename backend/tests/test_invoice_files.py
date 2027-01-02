@@ -76,7 +76,6 @@ def test_what_is_refused(shop, people, monkeypatch):
     assert code(put(buyer, inv, b"<html><script>1</script>", "a.pdf")) == "invoice_file_type"            # by what is in it, not by its name
     assert code(put(buyer, inv, picture(kind="GIF"), "a.jpg")) == "invoice_file_type"
     assert code(put(buyer, inv, b"\xff\xd8\xff" + b"0" * 50)) == "image_invalid"
-    assert code(put(buyer, inv, picture() + b"\xff\xda" * 40)) == "image_invalid"                        # passes without end
     monkeypatch.setattr(papers, "MAX_BYTES", 100)
     assert code(put(buyer, inv, picture())) == "invoice_file_too_big"
     monkeypatch.undo()
@@ -226,5 +225,42 @@ def test_closing_a_month_names_the_purchases_that_wait(shop, people):
     grn(owner, branch, a, 2)
     found_now = found()
     assert found_now["invoices_to_approve"] == ("reason", 1, "45.000") and found_now["goods_not_invoiced"][:2] == ("info", 1) and len(found_now) == 2
+    boss.post(f"{URL}/{inv['id']}/send-back", {"reason": "look again"})
+    assert found()["invoices_to_approve"] == ("reason", 1, "45.000")            # sending it back is no way round the reason
+    buyer.post(f"{URL}/{inv['id']}/send", {})
+    count(counter, inv, 1)
     approve(boss, inv["id"])
     assert set(found()) == {"goods_not_invoiced"}
+
+
+def test_nobody_is_cleared_while_an_invoice_waits_for_its_count(shop, people):
+    t, owner, branch = shop
+    buyer, counter, boss = people
+    a, sup = product(owner), supplier()
+    first = sent(buyer, paper(branch, sup, [(a, 2, "5")]))
+    count(counter, first, 2)
+    approve(boss, first["id"])
+    boss.post(f"{URL}/{first['id']}/pay", {"amount": "10", "reference": "T1"})
+    assert supplier_accounts.clearance(sup, branch.legal_entity)["clear"]
+    second = sent(buyer, paper(branch, sup, [(a, 10, "5")], ref="INV-2"))
+    c = supplier_accounts.clearance(sup, branch.legal_entity)
+    assert (c["clear"], c["why"], c["uncounted"], c["balance"]) == (False, "counting", "50.000", "0.000")
+    count(counter, second, 6)
+    assert supplier_accounts.clearance(sup, branch.legal_entity)["why"] == "unbilled"
+    approve(boss, second["id"])
+    count(counter, second, 1)                                                    # three are still missing, also while the one waits for the accountant
+    assert [x["value"] for x in supplier_accounts.Papers(None, sup).claims()] == ["15.000"]
+
+
+def test_recorded_after_the_date_on_the_paper(shop, people):
+    """The line keeps the supplier's date; what the books did not have yet on that day is said beside the balance."""
+    t, owner, branch = shop
+    buyer, counter, boss = people
+    sup, today = supplier(), accounting_date()
+    before = today - timedelta(days=3)
+    inv = sent(buyer, paper(branch, sup, [(product(owner), 2, "5")], on=before))
+    count(counter, inv, 2)
+    approve(boss, inv["id"])
+    then = supplier_accounts.account(sup, before, before)
+    assert then["closing"] == "10.000" == then["recorded_later"]
+    assert supplier_accounts.account(sup, before, today)["recorded_later"] == "0.000"

@@ -42,7 +42,7 @@ def _goods_in(entity_id, end) -> list[tuple]:
     counting = PurchaseInvoice.objects.filter(branch__legal_entity_id=entity_id, status="counting", invoice_date__lte=end, links__isnull=True).values_list("invoice_date", "total")
     p = Papers(set(Branch.objects.filter(legal_entity_id=entity_id).values_list("id", flat=True)))
     came = [(g, left) for g, left in p.unbilled() if g.received_on <= end]
-    with_accountant = set(p.waiting.filter(paper__invoice__status="accounting").values_list("id", flat=True))
+    with_accountant = set(p.waiting.filter(paper__isnull=False).values_list("id", flat=True))      # whatever its status: sending it back does not finish it
     return [("invoices_to_count", REASON, list(counting)),
             ("invoices_to_approve", REASON, [(g.received_on, left) for g, left in came if g.id in with_accountant]),
             ("goods_not_invoiced", INFO, [(g.received_on, left) for g, left in came if g.id not in with_accountant])]

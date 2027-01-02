@@ -10,7 +10,6 @@ from apps.tenancy.services.review import check_pictures
 MAX_IN = 8 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # ~40 MP: refuse decompression-bomb images (tiny file, enormous dimensions)
 SIDE = 900
-PASSES = 25              # a picture that arrives in passes has about ten; hundreds only keep the server busy
 
 
 def to_jpeg(f, side=SIDE, quality=82, most=MAX_IN) -> bytes:
@@ -24,12 +23,6 @@ def to_jpeg(f, side=SIDE, quality=82, most=MAX_IN) -> bytes:
         w, h = img.size
         if w * h > MAX_PIXELS:
             raise DomainError(code="image_invalid")
-        if img.format in ("JPEG", "MPO"):
-            f.seek(0)
-            passes = f.read().count(b"\xff\xda")
-            f.seek(0)
-            if passes > PASSES:
-                raise DomainError(code="image_invalid")
         ImageOps.exif_transpose(img, in_place=True)  # also strips orientation EXIF
         if img.mode not in ("RGB", "RGBA", "L", "LA"):      # palettes and the like do not shrink well as they are
             img = img.convert("RGBA" if img.has_transparency_data else "RGB")

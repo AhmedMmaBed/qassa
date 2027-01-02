@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from django.db.models import Q, Sum
 
+from apps.accounting.models import JournalEntry
 from apps.core.dates import accounting_date
 from apps.core.money import money, qty_text
 from apps.inventory.models import (GoodsReceipt, GoodsReceiptLine, PurchaseInvoice, PurchaseInvoiceLine, Supplier, SupplierBill, SupplierPayment, SupplierRefund, SupplierReturn, SupplierReturnLine)
@@ -43,9 +44,13 @@ class Papers:
 
     def claims(self) -> list[dict]:
         """Invoiced and never came. The supplier owes it to us in goods or a credit note, and it is in no balance: only what came is billed."""
-        rows = (PurchaseInvoiceLine.objects.filter(invoice__in=self.invoices.filter(status="partial")).select_related("invoice", "product").order_by("id"))
+        rows = (PurchaseInvoiceLine.objects.filter(invoice__in=self.invoices.filter(status__in=["partial", "accounting"])).select_related("invoice", "product").order_by("id"))
         return [{"number": x.invoice.number, "reference": x.invoice.supplier_ref, "date": x.invoice.invoice_date.isoformat(), "name_ar": x.product.name_ar, "name_en": x.product.name_en,
                  "qty": qty_text(x.open_qty), "value": str(x.claim)} for x in rows if x.open_qty > 0]
+
+    def uncounted(self) -> list[dict]:
+        """Sent and not counted: the goods may be in the shop already, and they are in no books."""
+        return [{"number": i.number, "reference": i.supplier_ref, "date": i.invoice_date.isoformat(), "value": str(i.total)} for i in self.invoices.filter(status="counting").order_by("id")]
 
     def unbilled(self) -> list[tuple]:
         """(receipt, value still waiting for an invoice): what went back before the invoice is not waited for."""
@@ -106,10 +111,13 @@ def account(supplier: Supplier, d_from: date, d_to: date, *, branches=None) -> d
     for b in bills:                 # what came and what bringing it cost, also where one invoice has both
         if d_from <= b.bill_date <= d_to:
             sums["goods" if b.receipt_id else "cost"] += b.amount
+    # the supplier's own date is on the line; an invoice approved later is in the books from that day, so payables on `d_to` were lower by this
+    entries = dict(JournalEntry.objects.filter(source_type="inventory.bill", source_id__in=[str(b.id) for b in bills if b.invoice_id and b.bill_date <= d_to]).values_list("source_id", "entry_date"))
+    later = sum((b.amount for b in bills if b.bill_date <= d_to < entries.get(str(b.id), date.min)), ZERO)
     early = p.early.select_related("receipt").order_by("returned_on", "id").filter(returned_on__range=(d_from, d_to))
     keys = ("goods", "cost", "return", "payment", "paid_cash", "paid_transfer", "refund")
-    return {"from": d_from.isoformat(), "to": d_to.isoformat(), "opening": str(money(opening)), "closing": str(money(balance)), "rows": out,
-            "totals": {k: str(money(sums[k])) for k in keys}, "goods": _goods(p, d_from, d_to), "claims": p.claims(),
+    return {"from": d_from.isoformat(), "to": d_to.isoformat(), "opening": str(money(opening)), "closing": str(money(balance)), "recorded_later": str(money(later)), "rows": out,
+            "totals": {k: str(money(sums[k])) for k in keys}, "goods": _goods(p, d_from, d_to), "claims": p.claims(), "uncounted": p.uncounted(),
             # went back before its invoice was recorded: the invoice was lower by it, so it is no movement of the account
             "returned_early": [{"number": n.number, "date": n.returned_on.isoformat(), "reference": n.receipt.number, "value": str(n.total)} for n in early],
             "unbilled": [{"number": g.number, "date": g.received_on.isoformat(), "branch": g.branch.name_ar, "branch_en": g.branch.name_en, "value": str(v)} for g, v in p.unbilled()]}
@@ -128,16 +136,17 @@ def _goods(p: Papers, d_from, d_to) -> list[dict]:
 
 def clearance(supplier: Supplier, entity, *, branches=None) -> dict:
     """Whether the supplier can sign that nothing is left between them and this legal entity, as of today and since the first day.
-    why: `partial` the reader does not see every branch of the entity · `unbilled` goods still wait for an invoice · `claim` goods they invoiced never came ·
+    why: `partial` the reader does not see every branch of the entity · `unbilled` goods still wait for an invoice · `counting` an invoice of theirs waits for its goods to be counted · `claim` goods they invoiced never came ·
     `owed` / `credit` money is still due to them / to us · `nothing` no dealings at all."""
     mine = set(Branch.objects.filter(legal_entity=entity).values_list("id", flat=True))
     today = accounting_date()
     a = account(supplier, date.min, date.max, branches=mine if branches is None else mine & branches)
     t, balance = a["totals"], Decimal(a["closing"])
     waiting = sum((Decimal(x["value"]) for x in a["unbilled"]), ZERO)
-    why = ("partial" if branches is not None and mine - branches else "nothing" if not a["rows"] and not a["unbilled"] and not a["claims"] else "unbilled" if waiting else "claim" if a["claims"]
+    why = ("partial" if branches is not None and mine - branches else "nothing" if not a["rows"] and not a["unbilled"] and not a["claims"] and not a["uncounted"] else "unbilled" if waiting
+           else "counting" if a["uncounted"] else "claim" if a["claims"]
            else "owed" if balance > 0 else "credit" if balance < 0 else "")
     return {"clear": not why, "why": why, "as_of": today.isoformat(), "bought": str(money(Decimal(t["goods"]) + Decimal(t["cost"]))), "returned": t["return"], "paid": t["payment"],
             "refunded": t["refund"], "balance": a["closing"], "unbilled": str(money(waiting)),
-            "claimed": str(money(sum((Decimal(x["value"]) for x in a["claims"]), ZERO))),
+            "claimed": str(money(sum((Decimal(x["value"]) for x in a["claims"]), ZERO))), "uncounted": str(money(sum((Decimal(x["value"]) for x in a["uncounted"]), ZERO))),
             "entity": {"id": entity.id, "name_ar": entity.name_ar, "name_en": entity.name_en, "registration": entity.commercial_registration, "address": entity.address}}
