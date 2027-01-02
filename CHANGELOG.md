@@ -20,6 +20,9 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Seen by whoever sent the request, whoever manages the company, and our support team. Every opening is in the audit log.
 - Deleted 30 days after the request is closed (90 days after the last message if nobody closes it), and never in the backups. **Update the backup service before the system itself**, so that no picture enters a copy.
 
+### Changed — pictures of products, services and posts
+- Accepted kinds are JPG, PNG, WebP, GIF, BMP and AVIF. A picture that is not put together in the ordinary way is refused.
+
 ### Fixed — a return says what went back to stock
 - In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
 - When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.

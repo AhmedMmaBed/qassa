@@ -6,6 +6,9 @@ These lock in the fixes from the comprehensive security hardening pass:
 - Identity-document officer links expire in hours, not days.
 - Image processing refuses decompression-bomb dimensions.
 """
+import io
+import struct
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -103,3 +106,80 @@ def test_image_store_rejects_non_image():
 def test_image_pixel_cap_is_configured():
     from apps.catalog.services import images
     assert images.MAX_PIXELS <= 50_000_000
+
+
+# ---------- how a picture is put together ----------
+
+def picture(fmt="JPEG", size=(240, 180), **kw) -> bytes:
+    from PIL import Image
+    out = io.BytesIO()
+    Image.effect_noise(size, 60).convert("RGB").save(out, fmt, **kw)
+    return out.getvalue()
+
+
+def redrawn(times, sep=b"", **kw) -> bytes:
+    """A picture whose last pass is there again and again."""
+    raw = picture(**kw)
+    last = raw.rindex(b"\xff\xda")
+    return raw[:-2] + (sep + raw[last:-2]) * times + raw[-2:]
+
+
+def small(raw):
+    from apps.catalog.services import images
+    return images.to_jpeg(SimpleUploadedFile("x.jpg", raw, content_type="image/jpeg"))
+
+
+@pytest.mark.parametrize("raw", [
+    lambda: redrawn(40, progressive=True),
+    lambda: redrawn(40),
+    lambda: redrawn(40, sep=b"\xff\xff\xff", progressive=True),      # padded: allowed between two parts
+    lambda: redrawn(40, sep=b"\xff\xd0", progressive=True),
+    lambda: redrawn(40, sep=b"\xff\xfe" + struct.pack(">H", 6) + b"\xff\xd9\xff\xd9", progressive=True),      # an "end" inside a comment is not the end
+    lambda: redrawn(5000, size=(16, 16), progressive=True),
+])
+def test_a_picture_of_too_many_passes_is_refused(raw):
+    with pytest.raises(DomainError) as e:
+        small(raw())
+    assert e.value.code == "image_invalid"
+
+
+def test_other_kinds_of_file_are_refused():
+    with pytest.raises(DomainError) as e:
+        small(picture("TIFF", compression="jpeg"))
+    assert e.value.code == "image_invalid"
+
+
+@pytest.mark.parametrize("raw", [
+    lambda: picture(),
+    lambda: picture(progressive=True),
+    lambda: picture(progressive=True, optimize=True, quality=95),
+    lambda: picture() + picture() * 40,                                  # a phone keeps other pictures or a film after the end
+    lambda: picture(exif=b"Exif\x00\x00" + picture(size=(8, 8)) * 40),     # and a preview in the header
+    lambda: picture("PNG"), lambda: picture("WEBP"), lambda: picture("GIF"), lambda: picture("BMP"), lambda: picture("AVIF"),
+])
+def test_ordinary_pictures_still_pass(raw):
+    from PIL import Image
+    assert Image.open(io.BytesIO(small(raw()))).size == (240, 180)
+
+
+def test_a_refused_picture_leaves_the_old_one(salon, settings, tmp_path):
+    """The owner can set a service's picture; a refused one changes nothing."""
+    settings.MEDIA_ROOT = tmp_path
+    from apps.catalog.models import Service
+    from apps.tenancy.context import tenant_context
+
+    def row():
+        with tenant_context(salon["t"].id):
+            return Service.objects.order_by("id").first()
+    s = row()
+    c = client_for(salon["owner"], salon["t"])
+
+    def send(raw):
+        return c.post(f"/api/v1/catalog/services/{s.id}/image", {"file": SimpleUploadedFile("x.jpg", raw, content_type="image/jpeg")}, format="multipart")
+    assert send(picture()).status_code in (200, 201)
+    before = row()
+    assert before.image
+    r = send(redrawn(40, progressive=True))
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "image_invalid")
+    after = row()
+    assert (after.image.name, after.image_version) == (before.image.name, before.image_version)
