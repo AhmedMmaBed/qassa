@@ -122,7 +122,7 @@ services:
     pids_limit: 128
     networks: [default, internal]
     <<: *logging
-  # The shops' cart and checkout (D-027): apart from the shops' pages because it writes orders, so it runs no theme.
+  # The shops' cart and checkout (D-028): apart from the shops' pages because it writes orders, so it runs no theme.
   checkout:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     volumes: [media_staging:/data/media:ro]

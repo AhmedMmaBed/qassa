@@ -44,7 +44,7 @@ def _certain(sale, session, amount) -> bool:
         others = CashSession.objects.filter(branch_id=session.branch_id, opened_at__lte=at).exclude(id=session.id)
         if others.exclude(closed_at__lte=at).exists():
             return False
-    return overage_left(session) >= amount and _open(session, accounting_date(session.closed_at))
+    return overage_left(session) >= amount and month_open(session, accounting_date(session.closed_at))
 
 
 def _time_fits(sale) -> bool:
@@ -55,7 +55,7 @@ def _time_fits(sale) -> bool:
             and not others.filter(seq__gt=sale.seq, created_at_client__lt=at).exists())
 
 
-def _open(session, day) -> bool:
+def month_open(session, day) -> bool:
     try:
         find_open_period(session.branch.legal_entity_id, day)
     except DomainError:
@@ -93,7 +93,7 @@ def approve(sale: OfflineSale, *, user) -> LateCash:
         # the day of the count, like the difference it belongs to; if that month is closed, today: a closed month is not reopened
         day = accounting_date(session.closed_at)
         late.approved_by = user
-        _post(late, session, day if _open(session, day) else accounting_date(), LateCash.Status.APPROVED, user)
+        _post(late, session, day if month_open(session, day) else accounting_date(), LateCash.Status.APPROVED, user)
         audit("cash.late_sale.approved", tenant_id=sale.tenant_id, actor=user, obj=late,
               data={"sale": sale.id, "session": session.id, "amount": str(late.amount), "posted_on": late.posted_on.isoformat()})
     return late

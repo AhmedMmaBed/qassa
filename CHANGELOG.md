@@ -28,6 +28,20 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — groundwork for online shops (docs/ecommerce/, nothing visible yet)
 - A plan for a shop for every retail company, themes, and a marketplace for themes.
 - The theme engine: templates written by strangers are rendered with our own filters, limits, a clean-up of the page and rules for the browser.
+
+### Changed — receipts sold without internet
+- A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
+- The invoice search finds a receipt by the number printed while offline (OFF-…).
+### Added — closing shifts (D-026), each off until turned on, for all branches or one
+- A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
+- Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
+- An allowed drawer difference for each drawer and business day: up to it, differences are posted by themselves. A larger one waits for a manager, as before.
+### Added — buying a sold piece back from the customer
+- A new purchase can take in a piece with a serial number that the shop sold before: choose "Bought from a customer" on its line. It comes in at the new price, also under another product.
+- The old invoice keeps its history. That piece can no longer be returned on it, nor claimed under its old warranty.
+- Bought back by mistake: return the purchase to who sold it, before the piece is sold again, and the customer's old sale and warranty are valid again.
+- The return screen warns when the shop has already bought a piece of the line back, so that its money is not given twice.
+
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.
@@ -38,7 +52,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A forgotten password can be reset with the mobile number as well as the email.
 
 ### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
-- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
+- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nothing changes for companies on average cost.
+- For such a company, opening stock can be imported with a row for each cost of a product, the oldest first; the product page lists what is left of each purchase and its cost; the stock valuation, batch and expiry reports and the settings page name the method.
+- The choice between average cost and FIFO is on the accounting policies page of companies the platform grants it to. It is made once, before the first goods arrive, by whoever manages the whole company.
+### Added — written-down goods whose price recovers
+- On the stock screen, a write-down can be given back when the goods can be sold for more again: up to what the pieces still there lost, with a reason and its own entry. For average cost as well.
+- The cost check lists goods still written down, or worth more than they were written down to, to look at before closing. It does not prevent closing.
+
 ### Added — several WhatsApp numbers for the platform
 - Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
 - A number is used only with the phone it was linked to, and the team is told when one is linked.

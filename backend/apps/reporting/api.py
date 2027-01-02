@@ -14,6 +14,7 @@ from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.features.services import resolve
 from apps.inventory.api.stock import may_use
+from apps.inventory.services import layers
 from apps.pos.api.report_views import _range, _SafeCsv, _scope
 from apps.reporting import buying, finance, insights, sales, sections, stock  # noqa: F401 -- each fills the list of reports
 from apps.reporting.core import COST, REPORTS, Col, Ctx, Pages, Report, ordered, plain
@@ -93,8 +94,11 @@ class RetailReportsView(TenantAPIView):
 
     @extend_schema(operation_id="retail_reports_list", responses={200: {"type": "array", "items": {"type": "object"}}})
     def get(self, request):
-        return Response([{"code": r.code, "group": r.group, "ar": r.ar, "en": r.en, "note_ar": r.note_ar, "note_en": r.note_en, "filters": r.filters}
-                         for r in REPORTS.values() if may_open(request, r)])
+        fifo = layers.costing() != "average"
+
+        def note(r):
+            return dict(zip(("note_ar", "note_en"), r.fifo_note if fifo and r.fifo_note else (r.note_ar, r.note_en), strict=True))
+        return Response([{"code": r.code, "group": r.group, "ar": r.ar, "en": r.en, **note(r), "filters": r.filters} for r in REPORTS.values() if may_open(request, r)])
 
 
 class RetailReportView(TenantAPIView):

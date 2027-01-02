@@ -94,7 +94,7 @@ services:
     depends_on: { backend: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"], interval: 15s, retries: 5, start_period: 30s }
     <<: *logging
-  # The shops' cart and checkout (D-027): apart from the shops' pages because it writes orders, so it runs no theme.
+  # The shops' cart and checkout (D-028): apart from the shops' pages because it writes orders, so it runs no theme.
   checkout:
     build: { context: ., dockerfile: deploy/backend.Dockerfile }
     volumes: [media:/data/media:ro]

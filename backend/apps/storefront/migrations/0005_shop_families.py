@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("storefront", "0004_design"),
-        ("tenancy", "0034_orders_permission"),
+        ("tenancy", "0035_orders_permission"),
     ]
 
     operations = [

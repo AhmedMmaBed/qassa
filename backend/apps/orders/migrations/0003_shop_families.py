@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
         ("inventory", "0027_layer_stands_for"),
         ("orders", "0002_same_company"),
         ("pos", "0025_cash_rounding"),
-        ("tenancy", "0034_orders_permission"),
+        ("tenancy", "0035_orders_permission"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

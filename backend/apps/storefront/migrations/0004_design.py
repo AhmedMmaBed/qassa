@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("storefront", "0003_shop_takes_orders"),
-        ("tenancy", "0034_orders_permission"),
+        ("tenancy", "0035_orders_permission"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

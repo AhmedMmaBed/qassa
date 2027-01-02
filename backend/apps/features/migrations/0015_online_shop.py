@@ -11,5 +11,5 @@ def off(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("features", "0012_accounting_policies")]
+    dependencies = [("features", "0014_open_fifo")]
     operations = [migrations.RunPython(on, off)]

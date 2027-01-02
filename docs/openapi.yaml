@@ -958,6 +958,41 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies/stock-method:
+    post:
+      operationId: v1_accounting_policies_stock_method_create
+      description: 'Average cost or first in, first out, before the first goods arrive.
+        For whoever manages the whole company: it is never changed again.'
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -4807,6 +4842,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Supplier'
           description: ''
+  /api/v1/inventory/write-back:
+    post:
+      operationId: v1_inventory_write_back_create
+      description: 'The market recovered: what was written down is given back, up
+        to what the pieces still there lost. Same rights as the write-down.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/inventory/write-down:
     post:
       operationId: v1_inventory_write_down_create
@@ -5500,6 +5564,539 @@ paths:
               schema:
                 $ref: '#/components/schemas/ManagerCard'
           description: ''
+  /api/v1/orders:
+    get:
+      operationId: v1_orders_retrieve
+      parameters:
+      - in: query
+        name: group
+        schema:
+          type: string
+          enum:
+          - ended
+          - new
+          - out
+          - work
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}:
+    get:
+      operationId: orders_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/accept:
+    post:
+      operationId: v1_orders_accept_create
+      description: One step of an order. Each has its own address and its own permission;
+        pressing twice does it once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/cancel:
+    post:
+      operationId: v1_orders_cancel_create
+      description: One step of an order. Each has its own address and its own permission;
+        pressing twice does it once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/change:
+    post:
+      operationId: v1_orders_change_create
+      description: One step of an order. Each has its own address and its own permission;
+        pressing twice does it once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/leave:
+    post:
+      operationId: v1_orders_leave_create
+      description: The goods go out and the invoice is issued, so this is selling.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/paid:
+    post:
+      operationId: v1_orders_paid_create
+      description: One step of an order. Each has its own address and its own permission;
+        pressing twice does it once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/ready:
+    post:
+      operationId: v1_orders_ready_create
+      description: One step of an order. Each has its own address and its own permission;
+        pressing twice does it once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/{id}/refused:
+    post:
+      operationId: v1_orders_refused_create
+      description: One step of an order. Each has its own address and its own permission;
+        pressing twice does it once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/quotes:
+    get:
+      operationId: v1_orders_quotes_retrieve
+      parameters:
+      - in: query
+        name: open
+        schema:
+          type: string
+          enum:
+          - 'no'
+          - 'yes'
+      - in: query
+        name: page
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/quotes/{id}/answer:
+    post:
+      operationId: v1_orders_quotes_answer_create
+      description: Becomes a quotation of the till, at prices a person typed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnswerIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnswerIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+          description: ''
+  /api/v1/orders/quotes/{id}/close:
+    post:
+      operationId: v1_orders_quotes_close_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+          description: ''
+  /api/v1/orders/slots:
+    get:
+      operationId: v1_orders_slots_list
+      description: A short list of settings of the shop, and adding to it.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+          description: ''
+    post:
+      operationId: v1_orders_slots_create
+      description: A short list of settings of the shop, and adding to it.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Slot'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Slot'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Slot'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Slot'
+          description: ''
+  /api/v1/orders/slots/{id}:
+    patch:
+      operationId: v1_orders_slots_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSlot'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSlot'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSlot'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Slot'
+          description: ''
+    delete:
+      operationId: v1_orders_slots_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/orders/trade:
+    get:
+      operationId: v1_orders_trade_retrieve
+      description: 'Who may see trade prices. A link is shown once, when it is made:
+        only its hash is kept.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_orders_trade_create
+      description: 'Who may see trade prices. A link is shown once, when it is made:
+        only its hash is kept.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TradeIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TradeIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TradeIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/orders/trade/{id}:
+    delete:
+      operationId: v1_orders_trade_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/orders/zones:
+    get:
+      operationId: v1_orders_zones_list
+      description: A short list of settings of the shop, and adding to it.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Zone'
+          description: ''
+    post:
+      operationId: v1_orders_zones_create
+      description: A short list of settings of the shop, and adding to it.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Zone'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Zone'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Zone'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+          description: ''
+  /api/v1/orders/zones/{id}:
+    patch:
+      operationId: v1_orders_zones_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedZone'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedZone'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedZone'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+          description: ''
+    delete:
+      operationId: v1_orders_zones_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/org:
     get:
       operationId: v1_org_retrieve
@@ -9673,6 +10270,30 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/v1/public/shop-pictures/{key}:
+    get:
+      operationId: v1_public_shop_pictures_retrieve
+      description: 'For the back-office''s own screens: an <img> cannot say which
+        company it is for, so the key alone opens it, as with product pictures.'
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/public/signup:
     get:
       operationId: v1_public_signup_retrieve
@@ -11988,6 +12609,559 @@ paths:
         required: true
       tags:
       - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop:
+    get:
+      operationId: v1_shop_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_shop_partial_update
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShop'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShop'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShop'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/charts:
+    get:
+      operationId: v1_shop_charts_list
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Chart'
+          description: ''
+    post:
+      operationId: v1_shop_charts_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Chart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Chart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Chart'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chart'
+          description: ''
+  /api/v1/shop/charts/{id}:
+    patch:
+      operationId: v1_shop_charts_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedChart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedChart'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chart'
+          description: ''
+    delete:
+      operationId: v1_shop_charts_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/shop/design:
+    get:
+      operationId: v1_shop_design_retrieve
+      description: The draft. Whoever may see the shop's settings may look at it;
+        the owner changes it.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: v1_shop_design_update
+      description: The draft. Whoever may see the shop's settings may look at it;
+        the owner changes it.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DesignIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DesignIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_shop_design_destroy
+      description: The draft. Whoever may see the shop's settings may look at it;
+        the owner changes it.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/shop/design/choices:
+    get:
+      operationId: v1_shop_design_choices_retrieve
+      description: 'What the editor offers: the themes, the kinds of sections, and
+        the company''s own categories and pictures.'
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/design/pictures:
+    post:
+      operationId: v1_shop_design_pictures_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/design/pictures/{id}:
+    delete:
+      operationId: v1_shop_design_pictures_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/shop/design/preview:
+    post:
+      operationId: v1_shop_design_preview_create
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/design/publish:
+    post:
+      operationId: v1_shop_design_publish_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevisionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RevisionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RevisionIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/design/versions/{id}/restore:
+    post:
+      operationId: v1_shop_design_versions_restore_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevisionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RevisionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RevisionIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/logo:
+    post:
+      operationId: v1_shop_logo_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_shop_logo_destroy
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/shop/photos/{id}:
+    patch:
+      operationId: v1_shop_photos_partial_update
+      description: Which colour the picture shows.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    delete:
+      operationId: v1_shop_photos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/shop/products:
+    get:
+      operationId: v1_shop_products_retrieve
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: listed
+        schema:
+          type: string
+          enum:
+          - 'no'
+          - 'yes'
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_shop_products_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ListingIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ListingIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/products/{id}/details:
+    get:
+      operationId: v1_shop_products_details_retrieve
+      description: 'Only for a product that is in the shop: taking it out forgets
+        these.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    patch:
+      operationId: v1_shop_products_details_partial_update
+      description: 'Only for a product that is in the shop: taking it out forgets
+        these.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDetails'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDetails'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDetails'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/shop/products/{id}/photos:
+    get:
+      operationId: v1_shop_products_photos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_shop_products_photos_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
       security:
       - cookieAuth: []
       responses:
@@ -14424,6 +15598,20 @@ components:
             type: integer
             minimum: 1
           maxItems: 200
+    AnswerIn:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotedIn'
+        valid_days:
+          type: integer
+          maximum: 365
+          minimum: 1
+          default: 7
+      required:
+      - lines
     AppDeviceIn:
       type: object
       properties:
@@ -15099,8 +16287,7 @@ components:
           type: string
         own:
           type: object
-          additionalProperties:
-            type: boolean
+          additionalProperties: {}
       required:
       - id
       - name_ar
@@ -15244,6 +16431,9 @@ components:
     BuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -15262,6 +16452,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           nullable: true
+      required:
+      - costing
     CancelIn:
       type: object
       properties:
@@ -15523,6 +16715,25 @@ components:
       description: |-
         * `knet` - knet
         * `gateway` - gateway
+    Chart:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        rows:
+          type: string
+          maxLength: 3000
+      required:
+      - id
+      - name_ar
+      - rows
     CheckIn:
       type: object
       properties:
@@ -16123,6 +17334,36 @@ components:
           pattern: ^\d{4}-\d{2}$
       required:
       - month
+    DesignIn:
+      type: object
+      properties:
+        revision:
+          type: integer
+          maximum: 2147483646
+          minimum: 0
+        theme:
+          type: string
+          maxLength: 40
+        look:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 20
+        options:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: string
+              maxLength: 20
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          maxItems: 15
+      required:
+      - revision
     DeviceEvent:
       type: object
       properties:
@@ -17291,6 +18532,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        bought_back:
+          type: array
+          items:
+            type: string
+          readOnly: true
         promotions:
           type: array
           items:
@@ -17329,6 +18575,7 @@ components:
           readOnly: true
       required:
       - batches
+      - bought_back
       - discount
       - id
       - kind
@@ -17966,6 +19213,30 @@ components:
         * `usb` - Usb
         * `bridge` - Bridge
         * `keyboard` - Keyboard
+    ListingIn:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 500
+          minItems: 1
+        everything:
+          type: boolean
+          default: false
+        search:
+          type: string
+          default: ''
+          maxLength: 60
+        category:
+          type: integer
+          minimum: 1
+        listed:
+          type: boolean
+        featured:
+          type: boolean
     Location:
       type: object
       properties:
@@ -18413,6 +19684,7 @@ components:
       - insight.expiry
       - insight.margin
       - insight.returns
+      - order.new
       - stock.low
       - task.mine
       type: string
@@ -18428,6 +19700,7 @@ components:
         * `insight.expiry` - insight.expiry
         * `insight.margin` - insight.margin
         * `insight.returns` - insight.returns
+        * `order.new` - order.new
         * `stock.low` - stock.low
         * `task.mine` - task.mine
     NewLocation:
@@ -19058,6 +20331,20 @@ components:
         till_card_close:
           type: boolean
           nullable: true
+        till_shift_end:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        till_blind_count:
+          type: boolean
+          nullable: true
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
     PatchedBranchWrite:
       type: object
       properties:
@@ -19122,6 +20409,9 @@ components:
     PatchedBuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -19177,6 +20467,21 @@ components:
         note:
           type: string
           maxLength: 200
+    PatchedChart:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        rows:
+          type: string
+          maxLength: 3000
     PatchedClaimStepIn:
       type: object
       properties:
@@ -19346,6 +20651,27 @@ components:
           type: integer
           maximum: 120
           minimum: 5
+    PatchedDetails:
+      type: object
+      properties:
+        specs_ar:
+          type: string
+          maxLength: 3000
+        specs_en:
+          type: string
+          maxLength: 3000
+        size_chart:
+          type: integer
+          nullable: true
+        min_qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+          nullable: true
+        on_request:
+          type: boolean
+        installs:
+          type: boolean
     PatchedDomainActivationIn:
       type: object
       properties:
@@ -19754,6 +21080,12 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+    PatchedPhotoIn:
+      type: object
+      properties:
+        option:
+          type: string
+          maxLength: 60
     PatchedPlan:
       type: object
       properties:
@@ -20367,6 +21699,16 @@ components:
           type: boolean
         till_card_close:
           type: boolean
+        till_shift_end:
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        till_blind_count:
+          type: boolean
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         transfer_limit:
           type: string
           format: decimal
@@ -20500,6 +21842,127 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+    PatchedShop:
+      type: object
+      properties:
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        about_ar:
+          type: string
+          maxLength: 1000
+        about_en:
+          type: string
+          maxLength: 1000
+        branch:
+          type: integer
+          nullable: true
+        licence_number:
+          type: string
+          maxLength: 40
+        phone:
+          type: string
+          maxLength: 20
+        whatsapp:
+          type: string
+          maxLength: 15
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        address:
+          type: string
+          maxLength: 300
+        returns_ar:
+          type: string
+          maxLength: 3000
+        returns_en:
+          type: string
+          maxLength: 3000
+        keep_back:
+          type: integer
+          maximum: 100
+          minimum: 0
+        is_open:
+          type: boolean
+        sells:
+          type: boolean
+        pickup:
+          type: boolean
+        delivers:
+          type: boolean
+        cod_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        hold_hours:
+          type: integer
+          maximum: 336
+          minimum: 1
+        pickup_branches:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 10
+        days_ahead:
+          type: integer
+          maximum: 30
+          minimum: 1
+        notice_hours:
+          type: integer
+          maximum: 168
+          minimum: 0
+        gift_wrap:
+          type: boolean
+        wrap_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        install_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        substitutes:
+          type: boolean
+        quotes:
+          type: boolean
+        hide_prices:
+          type: boolean
+    PatchedSlot:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        days:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+          minItems: 1
+        start:
+          type: string
+          format: time
+        end:
+          type: string
+          format: time
+        most:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+        is_active:
+          type: boolean
     PatchedStaff:
       type: object
       properties:
@@ -20676,6 +22139,33 @@ components:
         receives:
           type: boolean
           default: false
+    PatchedZone:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        minimum:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        free_from:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        is_active:
+          type: boolean
     PayEnum:
       enum:
       - later
@@ -21885,6 +23375,9 @@ components:
           items:
             $ref: '#/components/schemas/PieceIn'
           maxItems: 2000
+        buy_back:
+          type: boolean
+          default: false
       required:
       - qty
       - unit_cost
@@ -22067,6 +23560,58 @@ components:
         * `open` - Open
         * `sold` - Sold
         * `cancelled` - Cancelled
+    Quote:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        branch:
+          type: integer
+          readOnly: true
+        branch_name:
+          type: string
+        name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        customer:
+          type: integer
+          readOnly: true
+          nullable: true
+        lines:
+          readOnly: true
+        is_open:
+          type: boolean
+          readOnly: true
+        quotation:
+          type: integer
+          readOnly: true
+          nullable: true
+        quotation_number:
+          type: string
+          default: ''
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - branch
+      - branch_name
+      - created_at
+      - customer
+      - id
+      - is_open
+      - lines
+      - name
+      - note
+      - phone
+      - quotation
     QuotePickIn:
       type: object
       properties:
@@ -22089,6 +23634,20 @@ components:
       required:
       - line_id
       - unit_cost
+    QuotedIn:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 100
+          minimum: 0
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+      required:
+      - position
+      - price
     RateIn:
       type: object
       properties:
@@ -22443,6 +24002,15 @@ components:
           maxLength: 500
       required:
       - accept
+    RevisionIn:
+      type: object
+      properties:
+        revision:
+          type: integer
+          maximum: 2147483646
+          minimum: 0
+      required:
+      - revision
     RfqIn:
       type: object
       properties:
@@ -22711,6 +24279,16 @@ components:
           type: boolean
         till_card_close:
           type: boolean
+        till_shift_end:
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        till_blind_count:
+          type: boolean
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         transfer_limit:
           type: string
           format: decimal
@@ -22983,6 +24561,13 @@ components:
         expected_now:
           type: string
           nullable: true
+          description: None too for whoever counts this branch's drawer without being
+            told (D-026).
+          readOnly: true
+        close_due_at:
+          type: string
+          format: date-time
+          nullable: true
           readOnly: true
         opening_variance:
           type: string
@@ -22996,6 +24581,7 @@ components:
         opening_denominations: {}
       required:
       - branch
+      - close_due_at
       - expected_now
       - id
       - opened_at
@@ -23315,6 +24901,38 @@ components:
         * `exhibition` - Exhibition
         * `coop` - Co-operative or parallel market
         * `market` - Popular or consumer market
+    Slot:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        days:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+          minItems: 1
+        start:
+          type: string
+          format: time
+        end:
+          type: string
+          format: time
+        most:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+        is_active:
+          type: boolean
+      required:
+      - days
+      - end
+      - id
+      - start
     Staff:
       type: object
       properties:
@@ -23434,6 +25052,28 @@ components:
           default: ''
       required:
       - status
+    StockMethodIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/StockMethodInMethodEnum'
+        accountant:
+          type: string
+          maxLength: 120
+        agreed:
+          type: boolean
+      required:
+      - accountant
+      - agreed
+      - method
+    StockMethodInMethodEnum:
+      enum:
+      - average
+      - fifo
+      type: string
+      description: |-
+        * `average` - Average
+        * `fifo` - Fifo
     StockTaskIn:
       type: object
       properties:
@@ -24128,8 +25768,7 @@ components:
       properties:
         company:
           type: object
-          additionalProperties:
-            type: boolean
+          additionalProperties: {}
         branches:
           type: array
           items:
@@ -24137,6 +25776,18 @@ components:
       required:
       - branches
       - company
+    TillShiftEndEnum:
+      enum:
+      - day
+      - '6'
+      - '8'
+      - '12'
+      type: string
+      description: |-
+        * `day` - when the branch closes
+        * `6` - every 6 hours
+        * `8` - every 8 hours
+        * `12` - every 12 hours
     TimeOffIn:
       type: object
       properties:
@@ -24195,6 +25846,14 @@ components:
         * `friendly` - friendly
         * `formal` - formal
         * `short` - short
+    TradeIn:
+      type: object
+      properties:
+        customer:
+          type: integer
+          minimum: 1
+      required:
+      - customer
     TransferIn:
       type: object
       properties:
@@ -24657,6 +26316,37 @@ components:
           maxLength: 300
       required:
       - reason
+    Zone:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name_ar:
+          type: string
+          maxLength: 80
+        name_en:
+          type: string
+          maxLength: 80
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        minimum:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        free_from:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name_ar
+      - price
   securitySchemes:
     cookieAuth:
       type: apiKey
