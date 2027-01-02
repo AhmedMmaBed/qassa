@@ -45,7 +45,8 @@ const COVER = 'color:transparent!important;-webkit-text-fill-color:transparent;b
 const BOX = 'background:#b9c2d0;border-radius:8px'
 
 /** One number written over several elements, such as a code with a box for each digit: every piece is short, the whole is not. Only the
- *  nearest levels are looked at, so a code must not be built from parts further apart than that. */
+ *  nearest levels are looked at, and only when they hold nothing but digits: a code in pieces must not be
+ *  further apart than that, nor share its element with words. */
 function inPieces(n: Text) {
   if (!/^\s*\d{1,3}\s*$/.test(tidy(n.data))) return false
   let e = n.parentElement

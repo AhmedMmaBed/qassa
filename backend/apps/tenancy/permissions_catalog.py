@@ -24,6 +24,7 @@ PERMISSIONS = {
     "inventory.purchase": "Receive goods, record supplier bills and payments",
     "inventory.order": "Request purchases, ask suppliers for prices and write purchase orders",
     "inventory.order.approve": "Approve purchase requests and purchase orders",
+    "inventory.bill.approve": "Approve supplier invoices for the books",
     "pos.giftcards.manage": "Block, reopen and replace gift cards",
     "marketing.manage": "Manage packages, coupons and loyalty settings",
     "commission.pay": "Pay out staff commissions",
@@ -81,6 +82,7 @@ PIN_MANAGER_MAX = frozenset({
 ROLE_TEMPLATES = {
     "owner": {"name_ar": "مالك الشركة", "name_en": "Owner", "permissions": ALL},
     "operations_manager": {"name_ar": "مدير العمليات", "name_en": "Operations manager", "permissions": ALL - {
+        "inventory.bill.approve",
         "accounting.journal.post", "accounting.journal.reverse", "accounting.period.close", "accounting.setup",
         "accounting.policies.approve", "reporting.statements.approve", "qayd.export", "qayd.submission.record"}},
     "branch_manager": {"name_ar": "مدير الفرع", "name_en": "Branch manager", "permissions": {
@@ -99,10 +101,10 @@ ROLE_TEMPLATES = {
     "inventory_officer": {"name_ar": "مسؤول المخزون", "name_en": "Inventory officer", "permissions": {
         "inventory.adjust", "inventory.view", "inventory.purchase", "inventory.transfer", "inventory.count", "inventory.order", "org.view", "catalog.view"}},
     "accountant": {"name_ar": "محاسب", "name_en": "Accountant", "permissions": {
-        "org.view", "catalog.view", "pos.invoices.view", "accounting.view", "accounting.journal.post", "accounting.policies.approve", "report.view.cost_profit",
+        "org.view", "catalog.view", "pos.invoices.view", "inventory.bill.approve", "accounting.view", "accounting.journal.post", "accounting.policies.approve", "report.view.cost_profit",
         "commission.view.all", "qayd.export", "qayd.submission.record", "data.export"}},
     "finance_manager": {"name_ar": "المدير المالي", "name_en": "Finance manager", "permissions": {
-        "customers.credit", "customers.writeoff", "customers.view", "pos.giftcards.manage", "org.view", "pos.invoices.view", "inventory.view", "inventory.purchase", "inventory.order", "inventory.order.approve", "commission.pay",
+        "customers.credit", "customers.writeoff", "customers.view", "pos.giftcards.manage", "org.view", "pos.invoices.view", "inventory.view", "inventory.purchase", "inventory.order", "inventory.order.approve", "inventory.bill.approve", "commission.pay",
         "accounting.view", "accounting.journal.post", "accounting.journal.reverse",
         "accounting.period.close", "accounting.setup", "accounting.policies.approve", "reporting.statements.approve", "report.view.cost_profit",
         "commission.view.all", "cash.variance.approve", "qayd.export", "qayd.submission.record", "data.export",
