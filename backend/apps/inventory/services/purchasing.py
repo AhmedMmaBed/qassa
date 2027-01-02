@@ -221,9 +221,11 @@ def bill_difference(receipt: GoodsReceipt, diff: Decimal, user=None, shares=None
     return spread_lines(receipt, spread_cost(receipt, shares), "price difference", kind="bill", user=user)
 
 
-def needs_invoice(invoice, receipt=None) -> None:
-    """One place for the rule, whatever door is used: a company that approves its supplier invoices records no bill without one."""
-    if invoice is None and (BuyingSettings.current().invoice_approval or (receipt is not None and hasattr(receipt, "paper"))):
+def needs_invoice(invoice, branch, receipt=None) -> None:
+    """One place for the rule, whatever door is used: a company that approves its supplier invoices records no bill without one.
+    A branch without the purchasing screens has no invoices to approve, so its bills stay as they were."""
+    if invoice is None and ((receipt is not None and hasattr(receipt, "paper"))
+                            or (BuyingSettings.current().invoice_approval and resolve.has(branch.tenant_id, "purchase_orders", branch.id))):
         raise DomainError(code="bill_needs_approval")
 
 
@@ -233,7 +235,7 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
     (with a note): it is then split between stock still on hand and cost of what was already sold or used.
     tax: the sales tax inside `amount`; it is claimed back, so it is no part of what the goods cost.
     invoice, posted_on, shares: given by the approval of a purchase invoice: the paper, the date in the books, each line's own difference."""
-    needs_invoice(invoice, receipt)
+    needs_invoice(invoice, receipt.branch, receipt)
     amount, tax = money(amount), money(tax or 0)
     if hasattr(receipt, "bill"):
         raise DomainError(code="bill_exists")

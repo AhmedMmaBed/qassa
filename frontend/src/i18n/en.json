@@ -852,7 +852,21 @@
     "invoice_file_fixed": "The file cannot be removed after the invoice was sent or its goods received",
     "shot_type": "The picture could not be accepted. Send the request without it",
     "shot_too_big": "The picture is too large. Send the request without it",
-    "shot_not_now": "A picture cannot be added to this request"
+    "shot_not_now": "A picture cannot be added to this request",
+    "invoice_cash_first_only": "Cash before the approval is only for the first goods of an invoice, once they are counted",
+    "invoice_cash_undecided": "There is a price difference, something extra or an older credit here. The accountant approves it before it is paid",
+    "invoice_cash_today": "Cash before the approval is only possible on the day the goods are received",
+    "invoice_cash_paper": "Attach a picture of the invoice before paying cash",
+    "invoice_cash_limit": "This is above the cash allowed for this supplier today before the approval. KD {{left}} is left",
+    "invoice_cash_checked": "No cash waits to be checked on this invoice",
+    "invoice_cash_limit_needed": "Set the cash limits for a supplier and for the branch first. Type 0 to allow none",
+    "invoice_approval_waiting": "This cannot be switched off while invoices are unfinished ({{count}}). Approve or cancel them, or check their cash, first",
+    "invoice_cash_alone": "The same person wrote this invoice and counted its goods. Somebody else pays the cash, or the accountant approves it first",
+    "invoice_cash_drawer": "By the books the open drawer does not hold this much",
+    "invoice_cash_no_problem": "This invoice has no open cash problem",
+    "invoice_cash_new_supplier": "The accountant approves this supplier's first invoice before any cash is paid",
+    "invoice_cash_day_limit": "This is above what is left of the branch's cash today before the approval. KD {{left}} is left",
+    "invoice_cash_problem_first": "A cash problem with this supplier is still open. It is put right first, or the accountant approves this invoice"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -2294,10 +2308,12 @@
       "invoices_to_count": "Supplier invoices whose goods were not counted: {{n}}",
       "invoices_to_approve": "Goods received whose invoice awaits the accounts' approval: {{n}}",
       "goods_not_invoiced": "Goods received without an invoice: {{n}}",
+      "invoices_cash_to_check": "Invoices paid in cash before the approval and not checked: {{n}}",
       "estimate_credit_losses": "Expected losses on customers' debts: not looked at",
       "estimate_warranty": "Warranty costs still to come: not looked at",
       "estimate_points": "Loyalty points not used yet: not looked at",
-      "estimate_end_of_service": "End-of-service benefits: not looked at"
+      "estimate_end_of_service": "End-of-service benefits: not looked at",
+      "invoices_cash_problem": "Cash problems on supplier invoices not put right: {{n}}"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -3885,7 +3901,8 @@
       "open": "Open",
       "count": "To count",
       "approve": "To approve",
-      "done": "Finished"
+      "done": "Finished",
+      "cash": "Cash to follow up"
     },
     "find": "Number or supplier",
     "st": {
@@ -3910,7 +3927,8 @@
       "created": "Written by",
       "sent": "Sent by",
       "counted": "Counted by",
-      "approved": "Approved by"
+      "approved": "Approved by",
+      "cash": "Paid cash"
     },
     "alone": "Approved by the same person who wrote or received it, because nobody else could.",
     "blind": "Count what came. The quantities on the invoice are hidden until you finish.",
@@ -3923,7 +3941,11 @@
       "cancel": "Cancel invoice",
       "take-receipt": "These goods are already in stock",
       "replacement": "The supplier is replacing returned goods",
-      "drop-claim": "Stop asking for the missing goods"
+      "drop-claim": "Stop asking for the missing goods",
+      "cash": "Pay cash now",
+      "cash-ok": "Cash is right",
+      "cash-problem": "There is a problem",
+      "cash-settled": "Problem put right"
     },
     "countRest": "The rest has come",
     "came": "Came",
@@ -3958,7 +3980,16 @@
     "sending": "Uploading…",
     "paper": "Picture of the invoice",
     "paperHelp": "A picture or PDF up to 10 MB. More pages can be attached after saving.",
-    "attachFailed": "The invoice is saved but its picture was not uploaded. Attach it from the invoice."
+    "attachFailed": "The invoice is saved but its picture was not uploaded. Attach it from the invoice.",
+    "cashToCheck": "Cash not checked",
+    "cashWaits": "Paid from the drawer before the accounting approval, and waits for a check.",
+    "cashOk": "The cash was checked and is right",
+    "cashBad": "A problem with the cash",
+    "cashProblemHelp": "No entry changes. Put it right with a supplier return and a refund.",
+    "cashAsk": "The whole amount is paid from the open drawer and recorded at once. The accountant checks it afterwards.",
+    "cashLeft": "Cash left for this supplier today",
+    "cashSettled": "Put right",
+    "cashBranchLeft": "Left of the branch's cash today"
   },
   "pur": {
     "buyBack": "Bought from a customer: a piece we sold before",
@@ -5280,7 +5311,14 @@
     "fifo": "First in, first out (FIFO)",
     "fifoHelp": "Each piece leaves at the cost of the oldest purchase still in stock, for each storage place on its own.",
     "mixed": "Differs between companies",
-    "mixedHelp": "Some of your companies use the weighted average, others first in, first out (FIFO)."
+    "mixedHelp": "Some of your companies use the weighted average, others first in, first out (FIFO).",
+    "invoice_approval": "Supplier invoices need approval",
+    "invoice_approvalHelp": "An invoice is written, its goods are counted, then the accountant or the owner approves it before it is recorded. One-step purchases, bills on a receipt and separate freight or customs bills stop, so a company that imports should not turn it on yet.",
+    "cash_limit": "Cash before the approval (KD)",
+    "cash_limitHelp": "The most that may be paid from the drawer to one supplier in a day when goods arrive, before the accounting approval. Type 0 for none. Needed before approvals are switched on.",
+    "useInvoices": "Supplier invoices need approval. Write the invoice in Purchasing → Supplier invoices.",
+    "cash_day_limit": "Branch cash in a day before the approval (KD)",
+    "cash_day_limitHelp": "The most that may leave each branch's drawers in a day for all suppliers together, before the accounting approval. Type 0 for none. Needed before approvals are switched on."
   },
   "su": {
     "title": "Open your trial account",

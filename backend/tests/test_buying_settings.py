@@ -18,7 +18,7 @@ from tests.test_retail_products import API, client_for, product, shop  # noqa: F
 from tests.test_retail_stock import second_branch
 
 URL, HOUSES = API + "stock/settings", API + "stock/warehouses"
-DEFAULTS = {"costing": "average", "pay_first": "later", "ref_required": False, "expiry_days": 30, "count_blind": True, "base_unit": None, "reorder_level": None, "invoice_approval": False}
+DEFAULTS = {"costing": "average", "pay_first": "later", "ref_required": False, "expiry_days": 30, "count_blind": True, "base_unit": None, "reorder_level": None, "invoice_approval": False, "cash_limit": None, "cash_day_limit": None}
 
 
 def test_defaults_are_what_the_system_did_and_reading_saves_nothing(shop):  # noqa: F811

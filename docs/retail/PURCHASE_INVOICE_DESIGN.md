@@ -1,6 +1,7 @@
 # Purchase invoice: from request to the accountant's approval, and reading it from a photo
 
-Status: steps 1a to 1c (the document, its two approvals, bills and payment, the web screens, files, the supplier's account and the closing checklist) are built. No company can switch it on until step 1d is done.
+Status: step 1 (the document, its two approvals, bills and payment, the web screens, files, the supplier's account, the closing checklist, cash on arrival and the switch) is built. Each company
+switches it on for itself; it starts switched off. Steps 2 to 4 are not built.
 
 ## 1. What the owner asked for
 One professional purchase file that starts with a request and goes through three approvals: the **order**, the **stock**, and the **accounting invoice**
@@ -74,7 +75,8 @@ Quantity and price are separate questions, and only the second is a price differ
 
 ### Switch
 `BuyingSettings.invoice_approval`, **off for every company** until its owner turns it on, so the present one-step purchase stays. With it on, the old doors obey it too:
-the bill on a receipt, the bill inside an order's receipt, the one-step purchase, landed costs and the handheld. The rule is in the service, in one place, not in the screens. It cannot be turned off while documents are waiting.
+the bill on a receipt, the bill inside an order's receipt, the one-step purchase, landed costs and the handheld. The rule is in the service, in one place, not in the screens. It cannot be turned off while documents are waiting. A branch without the purchasing screens (`purchase_orders` off) has nowhere to write an invoice, so its bills
+stay as they were. Known limit: while it is on, a freight or customs bill from somebody else than the supplier cannot be recorded; only the delivery on the invoice itself.
 
 ### Cash from the drawer
 The money has left, so it is recorded at once, but it is no way around the approval:
@@ -84,6 +86,13 @@ The money has left, so it is recorded at once, but it is no way around the appro
 - it waits in the accountant's list with its age and ends as accepted, or as a problem with a reason. Neither changes an entry: a problem is corrected by a supplier return
   and a refund. Unchecked ones are a warning in the month's closing;
 - never more than the bill of what came: 50.000 handed over for 8 pieces at 5.000 is refused, or the supplier gives 10.000 back on the spot;
+- the whole first delivery or nothing: a part payment would put a debt in the books that nobody approved. No price difference, nothing extra; the rest of an invoice goes the ordinary way;
+- never one person from the first line to the drawer, as long as somebody else there could do a part of it; a shop of one person may, and the invoice is marked;
+- never more than the open drawer holds by the books;
+- a problem noted at the check stays on the list and in the closing checklist (a reason is needed) until somebody who may approve writes what was done about it, and until then no cash goes to that supplier before an approval;
+- the limit counts a supplier's cash in the whole company, and is read with the supplier locked. It does not see one real supplier written under two names;
+- so there is also one total for all suppliers in a day, for each branch, read with the branch locked, and the first invoice of a supplier is never paid before the accounts approved one
+  or found its cash right. Suppliers from before the switch also wait once. Decided by the owner on 2 January 2027;
 - cash paid for goods that have not come needs a supplier-advance account, which does not exist: refused in step 1.
 
 ### Dates and endings

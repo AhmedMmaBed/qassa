@@ -4,8 +4,13 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — supplier invoices that need approval (each company switches it on)
+- In the purchase settings. An invoice is written, its goods are counted, and the accountant or the owner approves it before it reaches the accounts. It starts switched off, and needs its cash limits first.
+- Up to a limit for one supplier and one for the whole branch in a day, goods may be paid from the open drawer when they arrive, with a picture of the invoice, except a supplier's first invoice. It is recorded at once and waits for the accountant's check; closing a month names the unchecked ones.
+- While it is on, one-step purchases, bills written straight on a receipt and separate freight bills are refused. It cannot be switched off while invoices are unfinished.
+
 ### Changed — a supplier's invoice is one line, with its paper
-- Pictures and PDFs can be kept with a supplier invoice (still switched off for every company).
+- Pictures and PDFs can be kept with a supplier invoice.
 - In the supplier's account, statement and ageing an invoice with several bills is one line, and one payment over them is one payment. Goods that were invoiced and never came, and goods returned before the invoice was recorded, are shown beside the balance; a clearance is not given while invoiced goods are missing.
 - Closing a month names supplier invoices waiting for a count or for the accounts (a reason is needed) and, for information, goods received without an invoice.
 

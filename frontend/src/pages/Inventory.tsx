@@ -58,6 +58,7 @@ export default function Inventory() {
   const houses = useWarehouses(branch?.id, !!branch && has('warehouses'))
   const showCost = can('report.view.cost_profit')
   const purchase = can('inventory.purchase')
+  const papers = settings.invoice_approval && has('purchase_orders')      // bills are written and approved in /purchasing
   const changePrice = can('catalog.price.change')
   const editProduct = purchase && ['inventory.adjust', 'catalog.price.change', 'accounting.setup'].some(can)
   // a browser cannot draw a hundred thousand rows: past ROWS the list is searched
@@ -70,9 +71,10 @@ export default function Inventory() {
     <>
       <Head title={t('nav.inventory')} sub={t('inv2.sub')}>
         {tab === 'products' && purchase && <button className="btn primary" onClick={() => { pSave.reset(); setPForm({ sku: '', name_ar: '', name_en: '', kind: 'retail', unit: 'pcs', sale_price: '', open_price: false, is_active: true }) }}><Icon name="plus" />{t('inv2.addProduct')}</button>}
-        {(tab === 'receipts' || tab === 'products') && purchase && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: settings.pay_first, reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }], buy: [] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
+        {(tab === 'receipts' || tab === 'products') && purchase && !papers && <button className={tab === 'receipts' ? 'btn primary' : 'btn'} onClick={() => { gSave.reset(); setGrn({ supplier: '', supplier_ref: '', pay: settings.pay_first, reference: '', notes: '', lines: [{ name: '', kind: 'retail', qty: '1', unit_cost: '' }], buy: [] }) }}><Icon name="truck" />{t('inv2.newPurchase')}</button>}
         {tab === 'suppliers' && purchase && <button className="btn primary" onClick={() => { sSave.reset(); setSup({ name: '', phone: '', code: '' }) }}><Icon name="plus" />{t('inv2.addSupplier')}</button>}
       </Head>
+      {papers && tab === 'receipts' && <div className="notice info"><Icon name="info" />{t('bset.useInvoices')}</div>}
       <div className="tabs">{(['products', ...(purchase || showCost ? ['receipts' as Tab] : []), 'suppliers', 'moves', ...(showCost ? ['payables' as Tab] : [])] as Tab[]).map((x) => <button key={x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`inv2.tab.${x}`)}</button>)}</div>
 
       {tab === 'products' && big && <div className="row" style={{ marginBottom: 12 }}><input className="input" style={{ maxWidth: 320 }} type="search" aria-label={t('inv2.find')} placeholder={t('inv2.find')} value={find} onChange={(e) => setFind(e.target.value)} />
@@ -96,7 +98,7 @@ export default function Inventory() {
           <td className="small">{r.lines.map((l) => `${l.name_ar} ×${Number(l.qty)}`).join('، ')}</td>
           <td className="n money">{formatKWD(r.total, lang)}</td>
           <td>{r.bill ? <><span className="code">{r.bill.supplier_ref}</span> {r.bill.balance === '0.000' ? <span className="pill good">{t('inv.paid')}</span> : <span className="pill warn">{formatKWD(r.bill.balance, lang)}</span>}</> : <span className="pill mute">{t('inv2.noBill')}</span>}</td>
-          <td>{purchase && !r.bill && <button className="btn sm" onClick={() => { gSave.reset(); setBill({ receipt: r, supplier_ref: '', amount: r.total, due_date: '', accept_difference: false, note: '' }) }}>{t('inv2.recordBill')}</button>}
+          <td>{purchase && !r.bill && !papers && <button className="btn sm" onClick={() => { gSave.reset(); setBill({ receipt: r, supplier_ref: '', amount: r.total, due_date: '', accept_difference: false, note: '' }) }}>{t('inv2.recordBill')}</button>}
             {purchase && r.bill && r.bill.balance !== '0.000' && <button className="btn sm" onClick={() => { gSave.reset(); setPay({ receipt: r, amount: r.bill!.balance, method: 'cash', reference: '' }) }}>{t('inv2.pay')}</button>}</td></tr>)}
           {receipts.data?.length === 0 && <tr><td colSpan={7} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
 
