@@ -75,6 +75,13 @@ export async function openFile(path: string) {
   if (w) w.location.href = url; else window.open(url, '_blank')
 }
 
+/** A private file, to be shown inside the page. */
+export async function file(path: string): Promise<Blob> {
+  const res = await fetch('/api/v1' + path, { credentials: 'include', headers: tenantId ? { 'X-Tenant': String(tenantId) } : {} })
+  if (!res.ok) throw failed('GET', path, res.status, (await res.json().catch(() => ({})))?.error)
+  return res.blob()
+}
+
 /** Save a file the server makes, with the session and tenant like api(). */
 export async function download(path: string, name: string) {
   const headers: Record<string, string> = {}

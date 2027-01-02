@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — a picture of the page with a support request
+- The help button takes a picture of the open page. Names, phones, codes, photos and typed text are covered on the device before anything is sent: only the system's own words, amounts and dates stay readable. The person sees it first, can cover more, or leaves it out.
+- Seen by whoever sent the request, whoever manages the company, and our support team. Every opening is in the audit log.
+- Deleted 30 days after the request is closed (90 days after the last message if nobody closes it), and never in the backups. **Update the backup service before the system itself**, so that no picture enters a copy.
+
 ### Added — a help button on every page of the dashboard and the web till
 - It checks the page without changing anything (connection, sign-in, company status, version, recent errors; on the till also the shift, the register, the printer and invoices not sent yet), says what to do, sends a support request, and shows the answers.
 - Every employee can open a request and sees only their own. Whoever manages the company sees all of them.

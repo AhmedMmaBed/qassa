@@ -1,4 +1,6 @@
 """Platform subscription plans. Billing collection waits for the payment provider (deferred, see DECISIONS)."""
+import uuid
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -105,6 +107,11 @@ class PlatformInvoice(models.Model):
         ordering = ["-period_start", "-id"]
 
 
+def shot_path(ticket, _name):
+    """A name nobody can guess, in a folder the backup leaves out (deploy/backup/qassa_backup.py, NOT_COPIED)."""
+    return f"support/{ticket.tenant_id}/{uuid.uuid4().hex}.jpg"
+
+
 class SupportTicket(models.Model):
     class Status(models.TextChoices):
         OPEN = "open"          # waiting for the platform
@@ -125,6 +132,7 @@ class SupportTicket(models.Model):
     # from the help button: page, version, device, the check's result and the last errors as codes (services/tickets.py, DetailsIn).
     # Never free text, so no customer's data or password can be in it
     details = models.JSONField(default=dict, db_default={}, blank=True)
+    shot = models.FileField(upload_to=shot_path, max_length=200, blank=True, default="", db_default="")      # a picture of the page (services/shots.py)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

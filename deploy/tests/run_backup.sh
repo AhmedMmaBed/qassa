@@ -16,7 +16,7 @@ insert into pos_invoice(total,note) select g/7.0, md5(g::text)||md5((g*3)::text)
 insert into payments_kycdocument(file) values ('kyc/1/a.pdf'),('kyc/1/عقد.pdf');
 create role qassa_backup login password 'ro' bypassrls; grant pg_read_all_data to qassa_backup;
 Q
-docker run --rm -v $ID-m:/m -v $ID-w:/w --user 0 --entrypoint sh $IMG -c 'mkdir -p /m/kyc/1; head -c 300000 /dev/urandom >/m/kyc/1/a.pdf; echo contract >"/m/kyc/1/عقد.pdf"; chown postgres /w'
+docker run --rm -v $ID-m:/m -v $ID-w:/w --user 0 --entrypoint sh $IMG -c 'mkdir -p /m/kyc/1; head -c 300000 /dev/urandom >/m/kyc/1/a.pdf; echo contract >"/m/kyc/1/عقد.pdf"; mkdir -p /m/support/1 /m/kyc/support; echo private >/m/support/1/shot.jpg; echo kept >/m/kyc/support/x.pdf; chown postgres /w'
 docker run --rm --entrypoint age-keygen $IMG >"$T/owner.key" 2>/dev/null; PUB=$(grep -o 'age1[a-z0-9]*' "$T/owner.key")
 cat >"$T/env" <<V
 PGHOST=$ID-db
@@ -89,6 +89,8 @@ q -c 'create database back' ; docker exec -i $ID-db pg_restore -U qassa -d back 
 [ "$(q -d back -c 'select count(*),sum(total) from pos_invoice')" = "$(q -c 'select count(*),sum(total) from pos_invoice')" ] && echo "ok   restored with the owner's key: same invoices"
 docker run --rm -v "$T:/k:ro" --entrypoint age $IMG -d -i /k/owner.key /k/media.age | tar -xO kyc/1/a.pdf | sha256sum >"$T/a"
 docker run --rm -v $ID-m:/m --entrypoint cat $IMG /m/kyc/1/a.pdf | sha256sum | cmp - "$T/a" && echo "ok   an uploaded file came back the same"
+docker run --rm -v "$T:/k:ro" --entrypoint age $IMG -d -i /k/owner.key /k/media.age | tar -t >"$T/names"
+grep -q kyc/support/x.pdf "$T/names" && ! grep -q '^support' "$T/names" && echo "ok   pictures sent to support are not in the copy" || exit 1
 ! grep -aq 'PGDMP' "$T/db.age" && echo "ok   the stored copy is encrypted"
 
 echo garbage >"$T/other"; docker run --rm --entrypoint age-keygen $IMG >"$T/other" 2>/dev/null
