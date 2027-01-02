@@ -13,6 +13,8 @@ from apps.core.dates import business_date
 from apps.core.models import OutboxEvent
 from apps.core.services.infra import process_outbox
 from apps.core.visitor import VisitorRateThrottle, visitor_ip
+from apps.features.models import TenantFeature
+from apps.features.services.resolve import resolve
 from apps.identity.models import User
 from apps.notifications import whatsapp
 from apps.platform.models import Lead, Plan, PlatformInvoice, PlatformSettings, SignUp, SignUpCode, Subscription, TenantDomain
@@ -125,6 +127,47 @@ def test_what_the_form_does_not_offer_is_ignored(site):
 
 def test_salon_owners_get_a_salon_plan(site):
     assert opened(activity="mens_salon").subscription.plan.business == "salon"
+
+
+def _usable(t):
+    with tenant_context(t.id):
+        return resolve(t.id).usable
+
+
+def test_the_first_branch_and_the_tools_left_out(site):
+    offered = {a["code"]: a["tools"] for a in APIClient().get(API).json()["activities"]}
+    assert {"loyalty", "offers", "installments", "variants"} <= set(offered["gifts"]) and "booking" not in offered["gifts"]
+    assert "booking" in offered["mens_salon"] and not {"variants", "stores"} & set(offered["mens_salon"])
+    t = opened(branch_name=" السالمية ", tools_off=["offers", "variants", "booking"])      # a shop has no booking to leave out
+    with tenant_context(t.id):
+        assert Branch.objects.get().name_ar == "السالمية"
+    on = _usable(t)
+    assert not {"coupons", "promotions", "gift_cards", "variants"} & on and {"loyalty", "retail_pos", "barcode", "accounting"} <= on
+    assert not TenantFeature.objects.filter(tenant=t, feature__code="appointments").exists()
+    c = client_for(owner(t), t)
+    r = c.patch("/api/v1/features/settings", {"feature": "variants", "enabled": True}, format="json")      # the owner changes their mind
+    assert r.status_code == 200 and "variants" in _usable(t)
+
+
+def test_leaving_nothing_out_opens_the_same_company_as_before(site):
+    t = opened()
+    assert not TenantFeature.objects.filter(tenant=t).exists()
+    with tenant_context(t.id):
+        assert Branch.objects.get().name_en == "Main branch"
+
+
+def test_tools_can_only_be_left_out(site):
+    assert not any(f.startswith(("social", "fifo", "accounting_pol")) for codes in signup.TOOLS.values() for f in codes)
+    for bad in (["social_marketing"], ["accounting"], "offers", ["offers"] * 50):
+        r = post("start", FORM | {"tools_off": bad})
+        assert r.status_code == 400 and err(r) == "invalid"
+    assert not SignUp.objects.exists() and not site
+
+
+def test_a_bad_name_says_which(site):
+    for field in ("full_name", "business_name", "branch_name"):
+        r = post("start", FORM | {field: "ادخل https://x.test"})
+        assert err(r) == "name_invalid" and r.json()["error"]["details"]["field"] == field
 
 
 @pytest.mark.parametrize("change,code", [

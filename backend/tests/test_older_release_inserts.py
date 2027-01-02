@@ -4,11 +4,12 @@ import datetime
 import pytest
 from django.db import connection
 
-from apps.platform.models import Plan, PlatformSettings, Subscription
+from apps.platform.models import Plan, PlatformSettings, SignUp, Subscription
 from apps.tenancy.models import Tenant
 
 TENANT = {"in_review": False, "self_opened": False}
 SUBSCRIPTION = {"trial_closes": False}
+SIGN_UP = {"branch_name": "", "tools_off": []}
 SETTINGS = {"signup_open": False, "signup_daily_limit": 20, "lead_numbers": [], "support_numbers": [], "chat_facts": "", "chat_number": "", "chat_on": False}
 
 
@@ -41,3 +42,9 @@ def test_a_company_and_its_subscription():
 def test_the_platform_settings():
     PlatformSettings.objects.all().delete()
     assert filled(PlatformSettings, insert_without(PlatformSettings(pk=1), SETTINGS), SETTINGS) == SETTINGS
+
+
+@pytest.mark.django_db
+def test_a_sign_up():
+    pk = insert_without(SignUp(secret_hash="x", phone="96555512345", full_name="A", business_name="B", activity="gifts", terms_version="1"), SIGN_UP)
+    assert filled(SignUp, pk, SIGN_UP) == SIGN_UP

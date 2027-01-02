@@ -24,6 +24,8 @@ class StartIn(serializers.Serializer):
     activity = serializers.SlugField(max_length=40)
     email = serializers.EmailField(required=False, allow_blank=True, default="")
     wanted_name = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    branch_name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    tools_off = serializers.ListField(child=serializers.ChoiceField(choices=list(signup.TOOLS)), required=False, default=list, max_length=len(signup.TOOLS))
     language = serializers.ChoiceField(choices=["ar", "en"], default="ar")
     accept_terms = serializers.BooleanField()
     website = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)   # people never see it, so only programs fill it in
@@ -77,9 +79,12 @@ class SignUpInfoView(SignUpView):
         s = PlatformSettings.get()
         if not signup.is_open(s):
             return Response({"open": False, "trial_days": s.trial_days or 30, "check": "", "activities": []})
+        acts = signup.activities()
+        tools = signup.tools_for(acts)
         return Response({"open": True, "trial_days": s.trial_days or 30, "check": settings.QASSA["TURNSTILE_SITE_KEY"] if turnstile.ready() else "", "activities": [
-            {"code": a.code, "name_ar": a.name_ar, "name_en": a.name_en, "group_ar": a.industry.name_ar, "group_en": a.industry.name_en}
-            for a in signup.activities()]})
+            {"code": a.code, "name_ar": a.name_ar, "name_en": a.name_en, "group_ar": a.industry.name_ar, "group_en": a.industry.name_en,
+             "group": a.industry.code, "business_type": a.business_type, "tools": tools[a.code]}
+            for a in acts]})
 
 
 class SignUpStartView(SignUpView):

@@ -48,6 +48,15 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - On the Staff page, each employee is paid by commission, by a fixed monthly salary, or by both. With a salary alone no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
 - The salary is written down for reference and posts nothing: paying it is recorded in Expenses. Only whoever edits staff or sees the accounts can read the amount, and each change of pay is kept in the audit log.
 
+### Added — the newest features on the site and the blog
+- Site: one-press paying, closing shifts, receiving by the carton, buying a piece back, and the help button, with screens in both languages.
+- Blog, Arabic and English: counting the drawer without the expected figure, receiving goods by the carton, and buying a used device back. The articles on fast cash checkout and staff commission are updated.
+
+### Changed — opening a trial company, in steps with a drawing of the result
+- `/signup` asks one thing at a time: the trade, the names, the tools, the account, then the WhatsApp code and the password. Beside the steps (behind a button on a phone) a drawing shows the system with the name, branch and tools chosen so far, in the colours of that trade, with example figures.
+- The owner can name the first branch and leave out tools they do not need yet: bookings, packages, commissions, warehouses, sizes, expiry, serial numbers, loyalty, offers, installments. Only tools that come with their trade and plan are listed; the form cannot switch anything on. They turn them on again in the settings.
+- What was typed comes back after a refresh, in the same tab only. A refused name goes back to its own field.
+
 ### Changed — receipts sold without internet
 - A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
 - The invoice search finds a receipt by the number printed while offline (OFF-…).

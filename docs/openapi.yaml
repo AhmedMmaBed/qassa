@@ -24616,6 +24616,15 @@ components:
           type: string
           default: ''
           maxLength: 40
+        branch_name:
+          type: string
+          default: ''
+          maxLength: 120
+        tools_off:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolsOffEnum'
+          maxItems: 10
         language:
           allOf:
           - $ref: '#/components/schemas/LangEnum'
@@ -25468,6 +25477,30 @@ components:
         * `friendly` - friendly
         * `formal` - formal
         * `short` - short
+    ToolsOffEnum:
+      enum:
+      - booking
+      - packages
+      - commissions
+      - stores
+      - variants
+      - expiry
+      - serials
+      - loyalty
+      - offers
+      - installments
+      type: string
+      description: |-
+        * `booking` - booking
+        * `packages` - packages
+        * `commissions` - commissions
+        * `stores` - stores
+        * `variants` - variants
+        * `expiry` - expiry
+        * `serials` - serials
+        * `loyalty` - loyalty
+        * `offers` - offers
+        * `installments` - installments
     TransferIn:
       type: object
       properties:
