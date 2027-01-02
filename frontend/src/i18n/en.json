@@ -809,7 +809,8 @@
     "in_review": "This opens once our team has reviewed your account.",
     "in_review_limit": "You have reached what is available before your account is reviewed.",
     "not_in_review": "This company was already reviewed.",
-    "tenant_suspended": "The company is suspended. Reactivate it first."
+    "tenant_suspended": "The company is suspended. Reactivate it first.",
+    "screen_broken": "This page could not be shown. Reload it; if it happens again, send the problem from the help button"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -1784,7 +1785,7 @@
     "reply": "Reply",
     "autoPending": "Automatic: waiting for the salon",
     "autoOpen": "Automatic: open",
-    "waNotice": "The owner also gets the reply on WhatsApp from the platform number, when available.",
+    "waNotice": "The answer goes on WhatsApp to whoever opened the ticket, or to the company's owner if they have no number, when the platform number is available.",
     "tk": {
       "open": "Open",
       "pending": "Waiting for salon",
@@ -1953,7 +1954,9 @@
     "liveReview": "Approve the company first, from the leads page.",
     "liveHelp": "This company was opened by its owner, so our team goes live for it once agreed with them.",
     "liveSure": "I agreed this with the owner of {{name}}, and I understand the practice data is erased for good",
-    "yourPassword": "Your own password"
+    "yourPassword": "Your own password",
+    "supportNumbers": "WhatsApp numbers told about support tickets",
+    "supportNumbersHelp": "These numbers hear of each new support ticket, and of the customer's reply after yours. If the list is empty, the sales number is told."
   },
   "pbk": {
     "title": "Finance department",
@@ -5140,5 +5143,78 @@
     "saleHelp": "You are in training mode, so mistakes do not matter.",
     "live": "Go live",
     "liveHelp": "Message us when you are ready and we do it with you. Practice sales are erased and your setup stays."
+  },
+  "help": {
+    "button": "Help",
+    "buttonNew": "Help: support has answered you",
+    "title": "How can we help?",
+    "check": "Check this page",
+    "checkSub": "Find what is wrong in seconds",
+    "send": "Send a problem to support",
+    "sendSub": "Write what happened and the KUW1 team gets it",
+    "mine": "My requests",
+    "mineSub": "Follow support's answers",
+    "mineNew": "Support has answered you",
+    "checking": "Checking…",
+    "found": "We found something that needs your attention",
+    "fine": "Everything we checked is fine",
+    "still": "Still a problem? Send it to support",
+    "readsOnly": "The check only reads. It changes no data.",
+    "what": "What happened?",
+    "whatHint": "Example: I press Pay and an error shows",
+    "goesAlong": "Sent with it: the page and branch, the system version and type of device, the check's result and the codes of the last errors. Do not write passwords.",
+    "sendNow": "Send to support",
+    "open": "Open the page",
+    "at": "This error showed at {{time}}",
+    "sentWith": "Sent with the ticket",
+    "page": "Page",
+    "version": "System version",
+    "device": "Device",
+    "c": {
+      "server": {
+        "ok": "The connection to the system works",
+        "bad": "No connection to the system",
+        "badDo": "Check the internet, then check again."
+      },
+      "session": {
+        "ok": "You are signed in",
+        "bad": "Your sign-in has ended",
+        "badDo": "Sign out, then sign in again."
+      },
+      "company": {
+        "warn": "A subscription payment is due",
+        "warnDo": "See the subscription page.",
+        "bad": "The company's account is read-only or suspended",
+        "badDo": "Nothing can be saved now. The company's owner should check the subscription."
+      },
+      "version": {
+        "ok": "The system is up to date",
+        "warn": "There is a newer version of the system",
+        "warnDo": "Finish what you are doing, then reload the page."
+      },
+      "register": {
+        "bad": "You have not picked the register you work at",
+        "badDo": "Pick it at the top of the till page."
+      },
+      "shift": {
+        "ok": "The shift is open",
+        "bad": "The shift is closed",
+        "badDo": "Nothing can be sold until the shift is opened."
+      },
+      "printer": {
+        "ok": "The printing program works and knows the printer",
+        "bad": "The printer cannot be reached",
+        "badDo": "Make sure the printer and the printing program are on, then see the devices page."
+      },
+      "waiting": {
+        "ok": "No invoices waiting to be sent",
+        "warn": "Invoices waiting to be sent: {{n}}",
+        "warnDo": "They go by themselves when the internet is back. Do not clear the browser's data."
+      },
+      "refused": {
+        "warn": "Invoices sent that need review: {{n}}",
+        "warnDo": "See them on the offline receipts page."
+      }
+    }
   }
 }

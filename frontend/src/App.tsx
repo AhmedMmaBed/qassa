@@ -70,6 +70,8 @@ import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import SignUp from './signup/SignUp'
 import { TrialNotes } from './signup/TrialNotes'
+import { CrashGuard } from './support/CrashGuard'
+import { HelpButton, HelpProvider } from './support/Help'
 import Rate from './pages/Rate'
 import Pay from './pages/Pay'
 import OnlinePayments from './pages/OnlinePayments'
@@ -107,6 +109,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
     <div className="app">
       <aside className={`nav${plat ? ' plat' : ''}${open ? ' open' : ''}`}>
         {brand}
+        <HelpButton className="" />
         {!plat && <BranchSelect />}
         {groups.map(([g, items]) => {
           const vis = items.filter((x) => x.show)
@@ -125,7 +128,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
       </aside>
       <div>
         <div className={`topbar${plat ? ' plat' : ''}`}>{brand}
-          <button className="btn sm" onClick={() => setOpen(!open)} aria-label={t('common.menu')}><Icon name="menu" /></button></div>
+          <div className="row" style={{ flexWrap: 'nowrap' }}><HelpButton className="btn sm" /><button className="btn sm" onClick={() => setOpen(!open)} aria-label={t('common.menu')}><Icon name="menu" /></button></div></div>
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
         {membership?.support && <SupportBanner />}
@@ -271,7 +274,7 @@ export default function App() {
   }
 
   if (!membership) return <TenantPicker />
-  return <BranchProvider mainFirst={membership.tenant_business_type === 'retail'} canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><TenantApp /></OfflineProvider></BranchProvider>
+  return <BranchProvider mainFirst={membership.tenant_business_type === 'retail'} canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><HelpProvider><TenantApp /></HelpProvider></OfflineProvider></BranchProvider>
 }
 
 function TenantApp() {
@@ -405,7 +408,7 @@ function TenantApp() {
   const blocked = (!listed && here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash) || (loc.pathname === '/bookings' && !has('appointments'))
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   const out = blocked ? <Navigate to={home} replace /> : null
-  const pages = (at?: Loc) => <Routes location={at}>
+  const pages = (at?: Loc) => <CrashGuard at={(at ?? loc).pathname}><Routes location={at}>
     <Route path="/pos" element={<TillRoute />} />
     <Route path="/quotations" element={<Quotations />} />
     <Route path="/offline-receipts" element={<OfflineReceipts />} />
@@ -462,7 +465,7 @@ function TenantApp() {
     <Route path="/accounting/settlements" element={<Settlements />} />
     <Route path="/accounting/periods" element={<Periods />} />
     <Route path="*" element={<Navigate to={shop && membership.role === 'cashier' && can('pos.sell') ? '/pos' : home} replace />} />
-  </Routes>
+  </Routes></CrashGuard>
   return (
     <Frame biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups} modules={shop ? { modules, till, home, blocked: out, pages } : undefined}>
       {out ?? pages()}

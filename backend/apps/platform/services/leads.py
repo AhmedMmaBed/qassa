@@ -45,16 +45,26 @@ def save_lead(fields: dict, ip) -> Lead:
 
 def team_numbers() -> list[str]:
     """Who is told: the sales number and the others the owner listed, each once."""
-    s = PlatformSettings.get()
-    numbers = ["".join(c for c in n if c.isdigit()) for n in [s.sales_whatsapp or settings.QASSA["SALES_WHATSAPP"], *s.lead_numbers]]
+    return digits_once([sales_number(), *PlatformSettings.get().lead_numbers])
+
+
+def sales_number() -> str:
+    return PlatformSettings.get().sales_whatsapp or settings.QASSA["SALES_WHATSAPP"]
+
+
+def digits_once(numbers) -> list[str]:
+    numbers = ["".join(c for c in n if c.isdigit()) for n in numbers]
     return list(dict.fromkeys(n for n in numbers if n))
 
 
+def line(v, most=200) -> str:
+    """Typed text on one line, so that it cannot pass for a line of ours."""
+    v = " ".join(str(v).split())
+    return v if len(v) <= most else v[:most].rstrip() + "…"
+
+
 def _text(lead: Lead) -> str:
-    """One line for each thing the person filled in. Typed text is put on one line, so that it cannot pass for a line of ours."""
-    def line(v, most=200):
-        v = " ".join(str(v).split())
-        return v if len(v) <= most else v[:most].rstrip() + "…"
+    """One line for each thing the person filled in."""
     plan = Plan.objects.filter(code=lead.plan_code).values_list("name_ar", flat=True).first() if lead.plan_code else ""
     rows = [("الاسم", lead.contact_name), ("النشاط", lead.salon_name), ("الجوال", f"+{lead.phone.lstrip('+')}"), ("البريد", lead.email),
             ("نوع النشاط", INDUSTRY.get(lead.industry, "")), ("عدد الفروع", lead.branches), ("المدينة", lead.city),
