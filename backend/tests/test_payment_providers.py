@@ -340,6 +340,38 @@ def test_the_companys_word_wins_over_not_done(salon, up):
         assert Payment.objects.filter(direction="out", method="online").count() == 1
 
 
+@pytest.mark.parametrize("meanwhile", ["nothing", "cash", "online"])
+def test_a_refund_sent_after_it_was_recorded_as_not_done(salon, up, meanwhile):
+    """It is asked about all the same: the books follow the money, once, and a person is told when it went back twice."""
+    from datetime import timedelta
+    from apps.pos.models import Payment
+    s = salon
+    r = refund_all(s, up)
+    OutboxEvent.objects.filter(topic="refund.look").delete()      # as after the three weeks
+    OnlineRefund.unscoped.filter(id=r.id).update(created_at=r.created_at - timedelta(days=30))
+    assert decide(s, r).json()["status"] == "failed"
+    assert OutboxEvent.objects.filter(topic="refund.look", payload__refund_id=r.id).count() == 1
+    with tenant_context(s["t"].id):
+        url = API + f"pos/invoices/{OnlinePayment.objects.get(id=r.online_payment_id).invoice_id}"
+    m = client_for(s["manager"], s["t"])
+    if meanwhile == "cash":
+        assert m.post(f"{url}/refunds", {"method": "cash", "amount": "15.000"}, format="json", HTTP_IDEMPOTENCY_KEY="c").status_code in (200, 201)
+    if meanwhile == "online":
+        assert m.post(f"{url}/online-refund", {"amount": "15.000", "reason": "x"}, format="json", HTTP_IDEMPOTENCY_KEY="o").status_code == 200
+    up.refunded = True
+    for _ in range(3):
+        OutboxEvent.objects.filter(topic="refund.look").update(available_at="2020-01-01T00:00Z")
+        process_outbox()
+    rows = list(OnlineRefund.unscoped.order_by("id").values_list("status", "detail"))
+    if meanwhile == "online":      # they refund a payment once: it is the one under way
+        assert [x[0] for x in rows] == ["failed", "success"]
+    else:
+        assert rows == [("success", "paid_twice" if meanwhile == "cash" else "")]
+    with tenant_context(s["t"].id):
+        assert Payment.objects.filter(direction="out", method="online").count() == 1
+    assert m.get(url).json()["state"]["balance"] == ("15.000" if meanwhile == "cash" else "0.000")
+
+
 def test_a_test_link_paid_after_the_site_went_live_waits_for_a_person(salon, up, settings):
     from apps.pos.models import Payment
     s = salon

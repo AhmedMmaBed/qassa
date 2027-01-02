@@ -229,6 +229,6 @@ def accept_upayments(acc, body: dict):
         if op.status in OnlinePayment.PAYABLE:
             request_check(op)
         from apps.payments.services import refunds
-        for r in op.refunds.filter(status__in=refunds.WAITING):
+        for r in refunds.to_look_at().filter(online_payment=op):
             refunds.look(r)
         return "ok"
