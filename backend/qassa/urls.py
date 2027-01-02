@@ -285,6 +285,7 @@ urlpatterns = [
     path(api + "payments/kyc/submit", pay.KycSubmitView.as_view()),
     path(api + "payments/kyc/<int:pk>/file", pay.KycFileView.as_view()),
     path(api + "payments/online", pay.OnlinePaymentsView.as_view()),
+    path(api + "payments/refunds/<int:pk>/decide", pay.RefundDecisionView.as_view()),
     path(api + "pos/invoices/<int:pk>/pay-link", pay.InvoicePayLinkView.as_view()),
     path(api + "pos/invoices/<int:pk>/online-refund", pay.InvoiceOnlineRefundView.as_view()),
     path(api + "public/pay/<str:ref>", pay.PublicPayResultView.as_view()),
