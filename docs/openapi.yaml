@@ -2813,21 +2813,22 @@ paths:
   /api/v1/auth/pin:
     post:
       operationId: v1_auth_pin_create
-      description: The signed-in member chooses (or changes) their own PIN for this
-        salon.
+      description: |-
+        The signed-in member chooses (or changes) their own PIN for this salon. `current` is the account's password; it may be
+        left out only in the first ten minutes after signing in with it, as the till tablet does.
       tags:
       - v1
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PinIn'
+              $ref: '#/components/schemas/SetPinIn'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PinIn'
+              $ref: '#/components/schemas/SetPinIn'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PinIn'
+              $ref: '#/components/schemas/SetPinIn'
         required: true
       security:
       - cookieAuth: []
@@ -21710,14 +21711,6 @@ components:
       required:
       - product_id
       - qty
-    PinIn:
-      type: object
-      properties:
-        pin:
-          type: string
-          pattern: ^\d{4,6}$
-      required:
-      - pin
     PinLoginIn:
       type: object
       properties:
@@ -23941,6 +23934,17 @@ components:
       - password
       - token
       - uid
+    SetPinIn:
+      type: object
+      properties:
+        pin:
+          type: string
+          pattern: ^\d{4,6}$
+        current:
+          type: string
+          maxLength: 128
+      required:
+      - pin
     Settings:
       type: object
       properties:
