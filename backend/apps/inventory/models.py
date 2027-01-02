@@ -303,6 +303,7 @@ class BuyingSettings(TenantScopedModel):
     ref_required = models.BooleanField(default=False)             # a quick purchase needs the supplier's invoice number
     expiry_days = models.PositiveSmallIntegerField(default=30)    # how long before its date a batch counts as near expiry
     invoice_approval = models.BooleanField(default=False, db_default=False)     # supplier invoices wait for a stock and an accounting approval
+    cash_limit = models.DecimalField(**MONEY, null=True, blank=True)            # with it: cash handed to one supplier in a day before the accounting approval
     count_blind = models.BooleanField(default=True)               # a new count starts with the recorded quantity hidden
     base_unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # a new product starts with it
     reorder_level = models.DecimalField(**QTY, null=True, blank=True)                                          # and with this
@@ -320,6 +321,8 @@ class BuyingSettings(TenantScopedModel):
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant"], name="uniq_buying_settings"),
                        models.CheckConstraint(condition=Q(expiry_days__gte=1) & Q(expiry_days__lte=365), name="buying_expiry_days"),
+                       models.CheckConstraint(condition=Q(cash_limit__isnull=True) | Q(cash_limit__gte=0), name="buying_cash_limit_non_negative"),
+                       models.CheckConstraint(condition=Q(invoice_approval=False) | Q(cash_limit__isnull=False), name="buying_approval_needs_limit"),
                        models.CheckConstraint(condition=Q(reorder_level__isnull=True) | Q(reorder_level__gte=0), name="buying_reorder_non_negative")]
 
 
@@ -1047,12 +1050,23 @@ class PurchaseInvoice(TenantScopedModel):
     approved_by = _by()
     approved_at = models.DateTimeField(null=True)
     alone = models.BooleanField(default=False)                  # approved by somebody who also wrote or counted it: nobody else could
+    # paid from the drawer when the goods came, before the approval: in the books at once, and looked at afterwards
+    cash_paid = models.DecimalField(**MONEY, default=0, db_default=0)
+    cash_on = models.DateField(null=True, blank=True)
+    cash_by = _by()
+    checked_by = _by()
+    checked_at = models.DateTimeField(null=True, blank=True)
+    cash_problem = models.BooleanField(default=False, db_default=False)
+    check_note = models.CharField(max_length=200, blank=True, default="", db_default="")
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_purchaseinvoice_tenant_id"),
                        models.UniqueConstraint(fields=["tenant", "number"], name="uniq_purchaseinvoice_number"),
                        models.CheckConstraint(condition=Q(discount__gte=0) & Q(goods__gte=0) & Q(delivery__gte=0) & Q(tax__gte=0) & Q(total__gte=0)
                                               & Q(taxed__gte=0) & Q(tax_billed__gte=0) & Q(tax_billed__lte=F("tax")), name="purchaseinvoice_amounts"),
+                       models.CheckConstraint(condition=Q(cash_paid=0, cash_on__isnull=True, cash_by__isnull=True, checked_by__isnull=True, cash_problem=False)
+                                              | Q(cash_paid__gt=0, cash_on__isnull=False, cash_by__isnull=False), name="purchaseinvoice_cash"),
+                       models.CheckConstraint(condition=Q(cash_problem=False) | (Q(checked_by__isnull=False) & ~Q(check_note="")), name="purchaseinvoice_cash_problem"),
                        models.CheckConstraint(condition=Q(status__in=["draft", "cancelled"]) | (~Q(supplier_ref="") & Q(invoice_date__isnull=False)
                                               & Q(total=F("goods") + F("delivery") + F("tax"))), name="purchaseinvoice_complete")]
         indexes = [models.Index(fields=["tenant", "status"]), models.Index(fields=["supplier"])]

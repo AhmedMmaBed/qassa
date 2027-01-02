@@ -8,6 +8,7 @@ import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Icon, nameOf, useToast } from '../components/ui'
+import { useBuyingSettings } from '../stock/settings'
 import { useFeatures } from '../features'
 import { formatKWD } from '../money'
 import { batchBody, Pager, TrackOut, type BatchRow, type Page } from '../stock/common'
@@ -111,6 +112,8 @@ export function LandedCosts({ branch }: { branch: Branch }) {
   const [page, setPage] = useState(1)
   const [q, setQ] = useState('')
   const { has } = useFeatures(branch.id)
+  const { settings } = useBuyingSettings()
+  const papers = settings.invoice_approval && has('purchase_orders')
   const [form, setForm] = useState<{ receipts: Grn[]; supplier: string; ref: string; kind: string; method: string; amount: string; tax: string } | null>(null)
   const [view, setView] = useState<Landed | null>(null)
   const [idem, setIdem] = useState(() => crypto.randomUUID())
@@ -118,7 +121,8 @@ export function LandedCosts({ branch }: { branch: Branch }) {
   const list = useQuery({ queryKey: ['landed', branch.id, page], placeholderData: keepPreviousData, queryFn: () => api<Page<Landed>>(`/purchasing/landed-costs?branch_id=${branch.id}&page=${page}`) })
   const save = useSave<Landed>([['landed'], ['receipts'], ['stock-levels'], ['payables']], (c) => { toast(t('common.saved')); setForm(null); setIdem(crypto.randomUUID()); setView(c) })
   return <>
-    <div className="row" style={{ marginBottom: 12 }}><span className="grow small muted">{t('pur.landedHelp')}</span>{can('inventory.purchase') && <button className="btn primary" onClick={() => { save.reset(); setForm({ receipts: [], supplier: '', ref: '', kind: 'freight', method: 'value', amount: '', tax: '' }) }}><Icon name="plus" />{t('pur.newLanded')}</button>}</div>
+    <div className="row" style={{ marginBottom: 12 }}><span className="grow small muted">{t('pur.landedHelp')}</span>{can('inventory.purchase') && !papers && <button className="btn primary" onClick={() => { save.reset(); setForm({ receipts: [], supplier: '', ref: '', kind: 'freight', method: 'value', amount: '', tax: '' }) }}><Icon name="plus" />{t('pur.newLanded')}</button>}</div>
+    {papers && <div className="notice info"><Icon name="info" />{t('bset.useInvoices')}</div>}
     <ErrorText error={list.error} />
     <div className="tw"><table><thead><tr><th>{t('inv.number')}</th><th>{t('inv2.kind')}</th><th>{t('inv2.supplier')}</th><th>{t('pur.receipt')}</th><th className="n">{t('pur.amount')}</th><th className="n">{t('pur.toStock')}</th></tr></thead>
       <tbody>{list.data?.results.map((c) => <tr key={c.id} className="click" onClick={() => setView(c)}><td className="num">{c.number}</td><td>{t(`pur.kind.${c.kind}`)}</td><td>{c.supplier} <bdi className="cap muted">{c.supplier_ref}</bdi></td><td className="num">{c.receipts.join(' ')}</td><td className="n money">{formatKWD(c.amount, lang)}</td><td className="n money">{formatKWD(c.to_stock, lang)}</td></tr>)}

@@ -93,6 +93,11 @@ class InvoiceApproveIn(serializers.Serializer):
     extras = InvoiceExtraIn(many=True, required=False, default=list)
 
 
+class InvoiceCashIn(serializers.Serializer):
+    version = serializers.IntegerField()
+    amount = serializers.DecimalField(**MONEY)
+
+
 class InvoiceStepIn(serializers.Serializer):
     reason = _text(max_length=200)
     confirm_prices = serializers.BooleanField(default=False)
@@ -108,7 +113,7 @@ class InvoicePayIn(BankIn):
 
 
 def _invoices():
-    return (PurchaseInvoice.objects.select_related("branch", "warehouse", "supplier", "order", "created_by", "sent_by", "counted_by", "approved_by")
+    return (PurchaseInvoice.objects.select_related("branch", "warehouse", "supplier", "order", "created_by", "sent_by", "counted_by", "approved_by", "cash_by", "checked_by")
             .prefetch_related("lines__product__base_unit", "links__receipt", "bills__landed_cost", "files__created_by").order_by("-id"))
 
 
@@ -132,7 +137,7 @@ def row(request, inv) -> dict:
            "status": inv.status, "supplier_ref": inv.supplier_ref, "invoice_date": inv.invoice_date, "due_date": inv.due_date, "at": inv.created_at,
            "order": {"id": inv.order_id, "number": inv.order.number} if inv.order else None}
     if not _money_hidden(request, inv):
-        out["total"] = str(inv.total)
+        out |= {"total": str(inv.total), "cash_to_check": inv.cash_on is not None and inv.checked_by_id is None}
     return out
 
 
@@ -152,6 +157,16 @@ def _compared(inv) -> dict:
                           "lines": [{**_product(x["line"].product), "line_id": x.get("invoice_line"), "qty": qty_text(x["line"].qty), "kept": qty_text(x["kept"]),
                                      "received_value": str(x["received_value"]), "invoiced_value": None if x["invoiced_value"] is None else str(x["invoiced_value"]),
                                      "difference": str(x["difference"])} for x in r["lines"]]} for r in c["receipts"]]}
+
+
+def _cash(inv) -> dict:
+    """Whether it may be paid from the drawer now, before the approval, and why not."""
+    try:
+        invoices.cash_allowed(inv, invoices.compare(inv))
+        why = None
+    except DomainError as e:
+        why = e.code
+    return {"problem": why, "left": str(invoices.cash_left(inv))}
 
 
 def _may_take(inv) -> list[dict]:
@@ -189,7 +204,9 @@ def invoice_out(request, inv) -> dict:
             "files": [{"id": f.id, "name": f.name, "kind": f.kind, "size": f.size, "by": _who(f.created_by), "at": f.created_at} for f in inv.files.all()],
             "may_take": _may_take(inv), "returns": _may_replace(inv),
             "far_prices": invoices.far_prices(inv) if inv.status == S.DRAFT else [],
-            "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None,
+            "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None, "cash": _cash(inv) if inv.status == S.ACCOUNTING else None,
+            "cash_paid": {**_step(inv.cash_by, inv.cash_on), "amount": str(inv.cash_paid), "checked": _step(inv.checked_by, inv.checked_at), "problem": inv.cash_problem,
+                          "note": inv.check_note} if inv.cash_on else None,
             "receipts": [{"id": g.id, "number": g.number, "received_on": g.received_on, "total": str(g.total), "extra": x.extra} for x in inv.links.all() for g in [x.receipt]],
             "bills": [{"id": b.id, "kind": "goods" if b.receipt_id else "delivery", "amount": str(b.amount), "tax": str(b.tax), "due_date": b.due_date,
                        "balance": str(purchasing.bill_balance(b))} for b in inv.bills.all()]}
@@ -203,11 +220,13 @@ class InvoicesView(TenantAPIView):
     required_feature = FEATURE
     required_permissions = {"GET": SEE, "POST": WRITE}
 
-    @extend_schema(operation_id="purchasing_invoices_all", parameters=[P("branch_id", int), P("status"), P("q")], responses=dict)
+    @extend_schema(operation_id="purchasing_invoices_all", parameters=[P("branch_id", int), P("status"), P("q"), P("cash")], responses=dict)
     def get(self, request):
         qs, q = _mine(request, _invoices()), request.query_params.get("q", "").strip()
         if q:
             qs = qs.filter(Q(number__icontains=q) | Q(supplier__name__icontains=q) | Q(supplier_ref__icontains=q))
+        if request.query_params.get("cash") == "unchecked":
+            qs = qs.filter(id__in=invoices.unchecked())
         return Response(_page(request, qs, lambda rows: [row(request, i) for i in rows]))
 
     @extend_schema(request=InvoiceIn, responses={201: dict})
@@ -277,16 +296,30 @@ class InvoicePayView(TenantAPIView):
         return _answer(request, inv, status.HTTP_201_CREATED)
 
 
+class InvoiceCashView(TenantAPIView):
+    """Cash from the open drawer when the goods come, before the accounting approval and up to the company's limit."""
+    required_feature = FEATURE
+    required_permissions = {"POST": "inventory.purchase"}
+
+    @extend_schema(request=InvoiceCashIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk):
+        inv, v = _one(request, _invoices(), pk), _valid(InvoiceCashIn, request)
+        invoices.pay_on_arrival(inv, user=request.user, **v)
+        return _answer(request, inv, status.HTTP_201_CREATED)
+
+
 class InvoiceFilesView(TenantAPIView):
     """A picture or a PDF of the paper."""
     required_feature = FEATURE
-    required_permissions = {"POST": SEE}        # whoever writes the invoice or approves it, checked below
+    required_permissions = {"POST": SEE}        # whoever writes the invoice, approves it or has counted its goods, checked below
     parser_classes = [MultiPartParser]
 
     @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses={201: dict})
     def post(self, request, pk):
         inv = _one(request, _invoices(), pk)
-        if not request.membership.has_perm(invoices.APPROVE):
+        counted = inv.status not in (S.DRAFT, S.COUNTING) and request.membership.has_perm("inventory.purchase")      # they may be paying for it at the door
+        if not counted and not request.membership.has_perm(invoices.APPROVE):
             _may_write(request, inv)
         papers.attach(inv, request.FILES.get("file"), user=request.user)
         return _answer(request, inv, status.HTTP_201_CREATED)
@@ -324,7 +357,8 @@ class InvoiceFileView(TenantAPIView):
 
 
 class InvoiceStepView(TenantAPIView):
-    """send, send-back (reason), cancel (reason), take-receipt (receipt_id), replacement (return_id), drop-claim (line_id, reason)."""
+    """send, send-back (reason), cancel (reason), take-receipt (receipt_id), replacement (return_id), drop-claim (line_id, reason),
+    cash-ok and cash-problem (reason): the check of cash paid before the approval."""
     required_feature = FEATURE
     required_permissions = {"POST": SEE}        # each step asks for its own below
 
@@ -346,6 +380,9 @@ class InvoiceStepView(TenantAPIView):
             invoices.take_receipt(inv, _one(request, GoodsReceipt.objects.all(), v.get("receipt_id")), user=user)
         elif action == "replacement":
             invoices.expect_replacement(inv, _one(request, SupplierReturn.objects.select_related("receipt"), v.get("return_id"), lambda r: r.receipt.branch_id), user=user)
+        elif action in ("cash-ok", "cash-problem"):
+            _need(request, invoices.APPROVE)
+            invoices.check_cash(inv, user=user, problem=action == "cash-problem", note=v["reason"])
         elif action == "drop-claim":
             _need(request, ACCEPT)
             invoices.drop_claim(inv, user=user, line_id=v.get("line_id"), reason=v["reason"])

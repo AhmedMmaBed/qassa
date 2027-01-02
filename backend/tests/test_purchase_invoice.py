@@ -31,7 +31,7 @@ def shop(base_shop):  # noqa: F811
     t, owner, branch = base_shop
     for f in ("purchase_orders", "landed_cost", "units", "warehouses", "serials", "batches"):
         TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code=f), defaults={"enabled": True})
-    BuyingSettings.objects.create(invoice_approval=True)
+    BuyingSettings.objects.create(invoice_approval=True, cash_limit=D(20))
     return t, owner, branch
 
 
@@ -307,8 +307,6 @@ def test_switched_off_nothing_changes(shop, people):
     assert boss.post(API + "inventory/purchases", body).status_code == 201
     g = GoodsReceipt.objects.get(paper__isnull=False)                     # its receipt still waits for its own approval
     assert code(boss.post(API + f"inventory/receipts/{g.id}/bill", {"supplier_ref": "Y", "amount": "5"})) == "bill_needs_approval"
-    boss.patch(API + "stock/settings", {"invoice_approval": True}, format="json")
-    assert boss.get(API + "stock/settings").json()["invoice_approval"] is False         # shown, and nobody can turn it on yet
     approve(boss, inv["id"])
     books_ok(t)
 
@@ -726,15 +724,6 @@ def test_the_screen_is_told_what_can_be_linked(shop, people):
     seen = buyer.get(f"{URL}/{other['id']}").json()["returns"]
     assert len(seen) == 1 and not seen[0]["replaced"]
     assert buyer.post(f"{URL}/{other['id']}/replacement", {"return_id": seen[0]["id"]}).json()["returns"][0]["replaced"]
-
-
-def test_the_switch_is_shown_and_cannot_be_turned(shop):
-    t, owner, _ = shop
-    c = client_for(owner, t)
-    assert c.get(API + "stock/settings").json()["invoice_approval"] is True
-    assert c.patch(API + "stock/settings", {"invoice_approval": False}, format="json").status_code == 200
-    with tenant_context(t.id):
-        assert BuyingSettings.current().invoice_approval is True
 
 
 @pytest.mark.parametrize("refunded", ["0", "4"])

@@ -52,12 +52,13 @@ def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, 
                     invoice=None, bill_date=None, posted_on=None, worth=None) -> LandedCost:
     """amount: the whole bill. The tax inside it is claimed back, so only the rest is carried by the goods.
     invoice, bill_date, posted_on, worth: given when it is the delivery on a purchase invoice."""
-    purchasing.needs_invoice(invoice)
     amount, tax = money(amount), money(tax or 0)
     if amount <= 0 or kind not in LandedCost.Kind.values or method not in LandedCost.Method.values:
         raise DomainError(code="amount_invalid")
     if not receipts or len({r.branch.legal_entity_id for r in receipts}) != 1:
         raise DomainError(code="landed_one_company")
+    for branch in {r.branch for r in receipts}:
+        purchasing.needs_invoice(invoice, branch)
     supplier = Supplier.objects.filter(id=supplier_id, is_active=True).first() or _raise("supplier_unknown")
     if not supplier_ref.strip():
         raise DomainError(code="bill_ref_required")

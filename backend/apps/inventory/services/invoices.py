@@ -3,6 +3,7 @@
   draft → counting      the writer sends it
   counting → accounting the goods are counted in: the ordinary receipts are made (Dr inventory / Cr goods received not invoiced)
   accounting → approved the ordinary bills are made, for what came (Dr goods received not invoiced / Cr payables)
+                        or, up to the company's own limit, they are made and paid in cash when the goods come, and checked afterwards
   partial               some of it has not come: a claim on the supplier, beside the books
 
 Nothing is posted here: receipts, bills, landed costs and payments are those of purchasing.py and payables.py. Each receipt has one bill, and
@@ -12,7 +13,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Sum
 from django.utils import timezone
 
 from apps.accounting.models import FiscalPeriod
@@ -450,46 +451,55 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
             if not may_accept:
                 raise DomainError(code="invoice_difference_right")
             _reason(reason)
-        live = [r for r in plan["receipts"] if r["kept"] > 0 and not r["extra"]]
-        if not live and inv.delivery and not inv.bills.exists():
-            raise DomainError(code="invoice_delivery_alone")       # owed or not, it would be a cost of the period: there are no goods to carry it
-        paper = {"supplier_ref": inv.supplier_ref, "bill_date": inv.invoice_date, "user": user, "invoice": inv, "due_date": _due(inv)}
-        revalues = free or plan["revalues"]
-        on = posting_date(inv, posted_on, revalues=revalues) if live or plan["extras"] else None
-        taxed, worth = inv.taxed, {}
-        base = inv.goods + inv.delivery
-        for r in live:
-            taxed += r["goods"]
-            tax = money(inv.tax * taxed / base) - inv.tax_billed if base else ZERO
-            shares = {x["line"].id: x["difference"] for x in r["lines"]}
-            differs = any(shares.values())
-            purchasing.record_bill(receipt=r["receipt"], amount=r["goods"] + tax, tax=tax, accept_difference=differs, note=reason or ("فرق تقريب / Rounding" if differs else ""), posted_on=on,
-                                   shares=shares if differs else None, **paper)
-            inv.tax_billed += tax
-            worth |= {x["line"].id: x["invoiced_value"] or ZERO for x in r["lines"]}
-            for x in r["lines"]:
-                if "invoice_line" in x:
-                    PurchaseInvoiceLine.objects.filter(id=x["invoice_line"]).update(billed=F("billed") + x["kept"], billed_value=F("billed_value") + x["invoiced_value"])
-                    InvoiceReceiptLine.objects.filter(receipt_line=x["line"]).update(value=x["invoiced_value"], qty=x["kept"])
-        if plan["delivery"]:
-            taxed += plan["delivery"]
-            tax = money(inv.tax * taxed / base) - inv.tax_billed
-            payables.add_landed_cost(receipts=[r["receipt"] for r in live], supplier_id=inv.supplier_id, kind="freight", amount=plan["delivery"] + tax, tax=tax,
-                                     method="value" if any(worth.values()) else "qty", worth=worth, posted_on=on, note=inv.number, **paper)
-            inv.tax_billed += tax
-        for r in plan["extras"]:
-            if extras[r["receipt"].id] == "free":
-                purchasing.record_bill(receipt=r["receipt"], amount=ZERO, accept_difference=True, note=reason, posted_on=on, **paper)
-            else:                                                   # its own invoice takes it later
-                InvoiceReceipt.objects.filter(receipt=r["receipt"]).delete()
-        _settle_replaced(inv, user)
-        inv.taxed, inv.approved_by, inv.approved_at, inv.alone = taxed, user, timezone.now(), inv.alone or alone
-        inv.status = S.PARTIAL if plan["claim"] else S.APPROVED if inv.bills.exists() else S.CLOSED
-        inv.version += 1
+        on = _book(inv, plan, user=user, extras=extras, reason=reason, posted_on=posted_on)
+        inv.approved_by, inv.approved_at, inv.alone = user, timezone.now(), inv.alone or alone
         inv.save()
         _log(inv, "approved", user, reason=reason, amount=str(plan["amount"]), difference=str(plan["difference"]), claim=str(sum((v for _, v in plan["claim"]), ZERO)), alone=alone,
              posted_on=str(on), extras={r["receipt"].number: extras[r["receipt"].id] for r in plan["extras"]})
     return inv
+
+
+def _book(inv, plan, *, user, extras, reason, posted_on):
+    """The bills of what came, as `plan` says. The caller has locked the invoice and decided that they may be made."""
+    free = any(extras[r["receipt"].id] == "free" for r in plan["extras"])
+    live = [r for r in plan["receipts"] if r["kept"] > 0 and not r["extra"]]
+    if not live and inv.delivery and not inv.bills.exists():
+        raise DomainError(code="invoice_delivery_alone")       # owed or not, it would be a cost of the period: there are no goods to carry it
+    paper = {"supplier_ref": inv.supplier_ref, "bill_date": inv.invoice_date, "user": user, "invoice": inv, "due_date": _due(inv)}
+    revalues = free or plan["revalues"]
+    on = posting_date(inv, posted_on, revalues=revalues) if live or plan["extras"] else None
+    taxed, worth = inv.taxed, {}
+    base = inv.goods + inv.delivery
+    for r in live:
+        taxed += r["goods"]
+        tax = money(inv.tax * taxed / base) - inv.tax_billed if base else ZERO
+        shares = {x["line"].id: x["difference"] for x in r["lines"]}
+        differs = any(shares.values())
+        purchasing.record_bill(receipt=r["receipt"], amount=r["goods"] + tax, tax=tax, accept_difference=differs, note=reason or ("فرق تقريب / Rounding" if differs else ""), posted_on=on,
+                               shares=shares if differs else None, **paper)
+        inv.tax_billed += tax
+        worth |= {x["line"].id: x["invoiced_value"] or ZERO for x in r["lines"]}
+        for x in r["lines"]:
+            if "invoice_line" in x:
+                PurchaseInvoiceLine.objects.filter(id=x["invoice_line"]).update(billed=F("billed") + x["kept"], billed_value=F("billed_value") + x["invoiced_value"])
+                InvoiceReceiptLine.objects.filter(receipt_line=x["line"]).update(value=x["invoiced_value"], qty=x["kept"])
+    if plan["delivery"]:
+        taxed += plan["delivery"]
+        tax = money(inv.tax * taxed / base) - inv.tax_billed
+        payables.add_landed_cost(receipts=[r["receipt"] for r in live], supplier_id=inv.supplier_id, kind="freight", amount=plan["delivery"] + tax, tax=tax,
+                                 method="value" if any(worth.values()) else "qty", worth=worth, posted_on=on, note=inv.number, **paper)
+        inv.tax_billed += tax
+    for r in plan["extras"]:
+        if extras[r["receipt"].id] == "free":
+            purchasing.record_bill(receipt=r["receipt"], amount=ZERO, accept_difference=True, note=reason, posted_on=on, **paper)
+        else:                                                   # its own invoice takes it later
+            InvoiceReceipt.objects.filter(receipt=r["receipt"]).delete()
+    _settle_replaced(inv, user)
+    inv.taxed = taxed
+    inv.status = S.PARTIAL if plan["claim"] else S.APPROVED if inv.bills.exists() else S.CLOSED
+    inv.version += 1
+    inv.save()
+    return on
 
 
 def _settle_replaced(inv, user) -> None:
@@ -582,3 +592,74 @@ def pay(inv, *, user, amount, method="transfer", reference="", bank_id=None) -> 
                 left -= part
         _log(inv, "paid", user, amount=str(money(amount)), method=method)
     return inv
+
+
+# ---------- cash when the goods come ----------
+def cash_left(inv) -> Decimal:
+    """What may still be handed to this supplier today without an approval, in the whole company."""
+    used = PurchaseInvoice.objects.filter(supplier_id=inv.supplier_id, cash_on=accounting_date()).aggregate(s=Sum("cash_paid"))["s"] or ZERO
+    return max(ZERO, (BuyingSettings.current().cash_limit or ZERO) - used)
+
+
+def cash_allowed(inv, plan) -> None:
+    """The money leaves before anybody has approved, so nothing may be left to decide: the whole first delivery, received today, at the prices it was
+    received at, with its paper attached and inside the day's limit. The whole bill, because a part would put a debt in the books that nobody approved."""
+    live = [r for r in plan["receipts"] if r["kept"] > 0]
+    if inv.status != S.ACCOUNTING or inv.bills.exists() or not live or plan["amount"] <= 0:
+        raise DomainError(code="invoice_cash_first_only")
+    if plan["extras"] or plan["difference"]:
+        raise DomainError(code="invoice_cash_undecided")
+    if any(r["receipt"].received_on != accounting_date() for r in live):
+        raise DomainError(code="invoice_cash_today")
+    if not inv.files.exists():
+        raise DomainError(code="invoice_cash_paper")
+    if plan["amount"] > (left := cash_left(inv)):
+        raise DomainError(code="invoice_cash_limit", details={"left": str(left)})
+
+
+def pay_on_arrival(inv, *, user, version, amount) -> PurchaseInvoice:
+    """Cash from the open drawer for goods that have just been counted in. In the books at once, because the money has left; it then waits for the
+    accountant's check, which changes no entry."""
+    _switched_on()
+    with transaction.atomic():
+        inv = _lock(inv, S.ACCOUNTING)
+        Supplier.objects.select_for_update().get(id=inv.supplier_id)            # two at once would both see the same limit
+        list(GoodsReceipt.objects.select_for_update(of=("self",)).filter(paper__invoice=inv).order_by("id"))
+        plan = compare(inv)
+        if version != inv.version or money(amount) != plan["amount"]:
+            raise ConflictError(code="invoice_changed", details={"amount": str(plan["amount"])})
+        cash_allowed(inv, plan)
+        _duplicate(inv)
+        _book(inv, plan, user=user, extras={}, reason="", posted_on=None)
+        if balance(inv) != plan["amount"]:                   # a credit of this supplier covered some of it
+            raise DomainError(code="invoice_cash_undecided")
+        inv.cash_paid, inv.cash_on, inv.cash_by = plan["amount"], accounting_date(), user
+        inv.save()
+        _log(inv, "cash_on_arrival", user, amount=str(plan["amount"]))
+        return pay(inv, user=user, amount=plan["amount"], method="cash")
+
+
+def unchecked():
+    return PurchaseInvoice.objects.filter(cash_on__isnull=False, checked_by__isnull=True)
+
+
+def check_cash(inv, *, user, problem, note="") -> PurchaseInvoice:
+    """Looked at by somebody who neither wrote, counted nor paid it. A problem is put right by a supplier return and a refund, not here."""
+    note = _reason(note) if problem else note.strip()
+    with transaction.atomic():
+        inv = _lock(inv, S.PARTIAL, S.APPROVED, S.ACCOUNTING, S.CLOSED)
+        if inv.cash_on is None or inv.checked_by_id:
+            raise DomainError(code="invoice_cash_checked")
+        alone = second_person(inv.tenant_id, user, _hands(inv) | {inv.cash_by_id}, APPROVE, places=[(inv.branch_id, inv.warehouse_id)])
+        inv.checked_by, inv.checked_at, inv.cash_problem, inv.check_note, inv.alone = user, timezone.now(), problem, note, inv.alone or alone
+        inv.version += 1
+        inv.save()
+        _log(inv, "cash_checked", user, reason=note, problem=problem, alone=alone)
+    return inv
+
+
+def may_switch_off() -> None:
+    """Nothing may be left half way: with the switch off, nobody could finish it."""
+    n = PurchaseInvoice.objects.filter(status__in=[S.DRAFT, S.COUNTING, S.ACCOUNTING, S.PARTIAL]).count() + unchecked().exclude(status__in=[S.ACCOUNTING, S.PARTIAL]).count()
+    if n:
+        raise DomainError(code="invoice_approval_waiting", details={"count": n})

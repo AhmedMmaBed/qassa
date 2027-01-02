@@ -48,7 +48,7 @@ export default function BuyingSettings() {
   const receiveIn = (id: string) => { if (id !== into) place.save({ path: `/stock/warehouses/${id || into}`, method: 'PATCH', body: { receives: !!id } }) }
   const active = units.data?.filter((u) => u.is_active) ?? []
   const uncounted = has('units') ? active.filter((u) => u.size == null && !u.decimals && !['pc', 'g'].includes(u.code) && u.id !== s.base_unit) : []
-  const sw = (k: 'ref_required' | 'count_blind') => <label className="chk"><span>{t(`bset.${k}`)}<small>{t(`bset.${k}Help`)}</small></span>
+  const sw = (k: 'ref_required' | 'count_blind' | 'invoice_approval') => <label className="chk"><span>{t(`bset.${k}`)}<small>{t(`bset.${k}Help`)}</small></span>
     <input type="checkbox" className="sw" disabled={off} checked={s[k]} onChange={(e) => set({ [k]: e.target.checked })} /></label>
   return <>
     <Head title={t('bset.title')} sub={t('bset.sub')} />
@@ -69,6 +69,8 @@ export default function BuyingSettings() {
         <div className="field">{t('bset.pay_first')}<div className="seg">{(['later', 'cash', 'transfer'] as const).map((p) => <button type="button" key={p} disabled={off} className={s.pay_first === p ? 'on' : ''} onClick={() => p !== s.pay_first && set({ pay_first: p })}>{t(`inv2.pay_${p}`)}</button>)}</div>
           <span className="cap muted">{t('bset.pay_firstHelp')}</span></div>
         {sw('ref_required')}
+        {has('purchase_orders') && <><Num label={t('bset.cash_limit')} help={t('bset.cash_limitHelp')} required={s.invoice_approval} value={s.cash_limit == null ? '' : String(Number(s.cash_limit))} disabled={off} onSave={(v) => set({ cash_limit: v || null })} />
+          {sw('invoice_approval')}</>}
       </section>}
       {tab === 'stock' && <>
         <section className="card" style={CARD}><h2>{t('bset.tab.stock')}</h2>

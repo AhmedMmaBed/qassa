@@ -20,7 +20,7 @@ from apps.features.services import resolve
 from apps.inventory.api.retail import Ref, _page, _sees_cost
 from apps.inventory.models import (Batch, BatchLevel, BuyingSettings, Product, ProductLocation, Serial, StockCount, StockLevel, StockLocation, StockMove, StockMoveBatch,
                                    StockTransfer, Unit, Warehouse, WarrantyClaim)
-from apps.inventory.services import counts, layers, stock, transfers, warranty
+from apps.inventory.services import counts, invoices, layers, stock, transfers, warranty
 from apps.platform.services.limits import check_limit
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.api.till import whole_company
@@ -190,9 +190,8 @@ class BuyingSettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BuyingSettings
-        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level", "invoice_approval"]
-        read_only_fields = ["invoice_approval"]          # shown to the screens; nobody can turn it on yet
-        extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}}
+        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level", "invoice_approval", "cash_limit"]
+        extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}, "cash_limit": {"min_value": 0}}
 
     def validate_base_unit(self, v):
         if v is not None and not v.is_active:
@@ -220,6 +219,12 @@ class BuyingSettingsView(TenantAPIView):
             was = BuyingSettingsSerializer(obj).data
             for k, v in s.validated_data.items():
                 setattr(obj, k, v)
+            if obj.invoice_approval and obj.cash_limit is None:
+                raise DomainError(code="invoice_cash_limit_needed")
+            if obj.invoice_approval and not was["invoice_approval"] and "purchase_orders" not in resolve.anywhere(request.tenant_id):
+                resolve.require(request.tenant_id, "purchase_orders")         # says why
+            if was["invoice_approval"] and not obj.invoice_approval:
+                invoices.may_switch_off()
             obj.save()
             now = BuyingSettingsSerializer(obj).data
             audit("inventory.buying_settings", tenant_id=request.tenant_id, actor=request.user, obj=obj, data={k: [was[k], now[k]] for k in now if was[k] != now[k]})

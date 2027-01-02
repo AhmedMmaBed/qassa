@@ -10050,6 +10050,10 @@ paths:
         schema:
           type: integer
       - in: query
+        name: cash
+        schema:
+          type: string
+      - in: query
         name: q
         schema:
           type: string
@@ -10151,8 +10155,9 @@ paths:
   /api/v1/purchasing/invoices/{id}/{action}:
     post:
       operationId: purchasing_invoices_step
-      description: send, send-back (reason), cancel (reason), take-receipt (receipt_id),
-        replacement (return_id), drop-claim (line_id, reason).
+      description: |-
+        send, send-back (reason), cancel (reason), take-receipt (receipt_id), replacement (return_id), drop-claim (line_id, reason),
+        cash-ok and cash-problem (reason): the check of cash paid before the approval.
       parameters:
       - in: path
         name: action
@@ -10210,6 +10215,41 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/InvoiceApproveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}/cash:
+    post:
+      operationId: v1_purchasing_invoices_cash_create
+      description: Cash from the open drawer when the goods come, before the accounting
+        approval and up to the company's limit.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCashIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceCashIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceCashIn'
         required: true
       security:
       - cookieAuth: []
@@ -15782,10 +15822,13 @@ components:
           nullable: true
         invoice_approval:
           type: boolean
-          readOnly: true
+        cash_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
       required:
       - costing
-      - invoice_approval
     CancelIn:
       type: object
       properties:
@@ -17871,6 +17914,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InvoiceExtraIn'
+      required:
+      - amount
+      - version
+    InvoiceCashIn:
+      type: object
+      properties:
+        version:
+          type: integer
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
       required:
       - amount
       - version
@@ -20028,7 +20083,11 @@ components:
           nullable: true
         invoice_approval:
           type: boolean
-          readOnly: true
+        cash_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
     PatchedCashRule:
       type: object
       properties:
