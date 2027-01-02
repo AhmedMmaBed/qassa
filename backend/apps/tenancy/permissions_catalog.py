@@ -91,7 +91,7 @@ ROLE_TEMPLATES = {
         "inventory.transfer", "inventory.transfer.approve", "inventory.count", "inventory.count.approve", "inventory.order",
         "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return",
         "cash.session.open", "cash.variance.approve", "commission.view.all", "data.export",
-        "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards", "loyalty.adjust_balance"}},
+        "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards", "loyalty.adjust_balance", "audit.view"}},
     "cashier": {"name_ar": "كاشير واستقبال", "name_en": "Cashier / reception", "permissions": {
         "catalog.view", "staff.view", "customers.view", "customers.manage",
         "booking.view", "booking.manage", "pos.invoices.view", "inventory.view", "inventory.purchase",

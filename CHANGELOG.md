@@ -40,6 +40,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — the history of an invoice
 - A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
 - Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
+- Branch managers see it too, for the invoices of their own branches.
 
 ### Fixed — support answers on WhatsApp
 - Our answer to a support request never left on WhatsApp, and nothing said so. It now goes to whoever asked, or to the owner when that person has no number.
