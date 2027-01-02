@@ -127,6 +127,9 @@ class OnlinePayment(TenantScopedModel):
         VOIDED = "voided"
         NEEDS_REVIEW = "review"  # paid at KlickPay but could not be applied (amount mismatch / invoice already settled)
 
+    # money may still arrive: a declined card is tried again on the same link, a deposit is paid after its hold ended
+    PAYABLE = (Status.CREATED, Status.DECLINED, Status.FAILED, Status.VOIDED)
+
     class Purpose(models.TextChoices):
         INVOICE = "invoice"
         DEPOSIT = "deposit"   # booking deposit from the customer app

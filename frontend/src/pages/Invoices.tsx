@@ -149,7 +149,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const [onl, setOnl] = useState<{ amount: string; reason: string } | null>(null)
   const onlineRefund = useSave<{ refunds: { status: string; detail: string }[]; not_refunded: string }>([['invoice', id], ['invoices']], (r) => {
     setOnl(null); const st = r.refunds[0]?.status
-    toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
+    toast(st === 'success' ? t('inv.onlineRefunded') : st === 'pending' ? t('inv.onlineRefundPending') : st === 'requested' ? t('inv.onlineRefundWaiting') : `${t('inv.onlineRefundFailed')} ${r.refunds[0]?.detail ?? ''}`)
   })
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
   const card = useManagerCard(q.data?.branch)

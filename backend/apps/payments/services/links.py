@@ -73,8 +73,9 @@ def request_check(op):
 
 
 def confirm(op) -> OnlinePayment:
-    """Ask KlickPay, then apply. Safe to call any number of times."""
-    if op.status != OnlinePayment.Status.CREATED:
+    """Ask KlickPay, then apply. Safe to call any number of times. A failed or released payment is asked about again:
+    money that arrived must never be ignored."""
+    if op.status not in OnlinePayment.PAYABLE:
         return op
     acc = GatewayAccount.objects.get()
     data = klickpay.payment_status(acc, op.gateway_id)
@@ -86,8 +87,10 @@ def confirm(op) -> OnlinePayment:
             return deposits.apply_paid(op, money(Decimal(str(data.get("amount") or "0"))), op.method)
         return _apply_paid(op, money(Decimal(str(data.get("amount") or "0"))), op.method)
     if status in FAILED:
-        op.status, op.detail, op.settled_at = FAILED[status], str(data.get("result", ""))[:300], timezone.now()
-        op.save(update_fields=["status", "detail", "method", "settled_at"])
+        # only while it is open: a payment recorded meanwhile stays paid
+        OnlinePayment.objects.filter(id=op.id, status=OnlinePayment.Status.CREATED).update(
+            status=FAILED[status], detail=str(data.get("result", ""))[:300], method=op.method, settled_at=timezone.now())
+        op.refresh_from_db()
     return op
 
 
@@ -98,7 +101,7 @@ def _apply_paid(op, amount, method="") -> OnlinePayment:
     from apps.pos.services.sales import fully_paid, invoice_state
     with transaction.atomic():
         op = OnlinePayment.objects.select_for_update().get(id=op.id)
-        if op.status != OnlinePayment.Status.CREATED:
+        if op.status not in OnlinePayment.PAYABLE:
             return op
         inv = Invoice.objects.select_for_update().get(id=op.invoice_id)
         state = invoice_state(inv)
@@ -116,8 +119,8 @@ def _apply_paid(op, amount, method="") -> OnlinePayment:
                                      received_by=op.created_by)
         ledger.post_payment(pay, inv, op.created_by)
         bad_debts.recovered(inv, [pay], balance, user=op.created_by)
-        op.status, op.payment = OnlinePayment.Status.PAID, pay
-        op.save(update_fields=["status", "payment", "method", "settled_at"])
+        op.status, op.payment, op.detail = OnlinePayment.Status.PAID, pay, ""
+        op.save(update_fields=["status", "payment", "detail", "method", "settled_at"])
         if inv.customer_id and fully_paid(inv):
             pts.earn(inv.customer, inv)
         audit("payments.paid", tenant_id=op.tenant_id, obj=op, data={"invoice": inv.number, "amount": str(amount), "method": op.method})
@@ -164,6 +167,6 @@ def accept_webhook(acc, body: dict, header_event: str):
             from apps.payments.services import refunds
             refunds.on_webhook(body, event)
         if event.startswith("payment."):
-            for op in OnlinePayment.objects.filter(gateway_id__in=ids, status=OnlinePayment.Status.CREATED):
+            for op in OnlinePayment.objects.filter(gateway_id__in=ids, status__in=OnlinePayment.PAYABLE):
                 request_check(op)
         return result
