@@ -465,23 +465,56 @@ def adjust(*, branch, product_id, qty_delta, reason, user, cause="count", wareho
 def write_down(*, branch, product_id, unit_value, reason, user, warehouse=None) -> Decimal:
     """Goods worth less than they cost (damaged, out of season) are carried at what they can be sold for, less the cost of selling
     them; the loss is booked now, not when they are sold. The pieces stay in stock. Returns the loss."""
+    unit_value = Decimal(unit_value)
+    with transaction.atomic():
+        lvl = _valued(branch, product_id, warehouse, reason)
+        loss = lvl.value - money(lvl.qty * unit_value) if lvl else Decimal("0")
+        if unit_value < 0 or loss <= 0:
+            raise DomainError(code="write_down_not_lower")
+        stock.write_down(lvl, unit_value, loss, user=user, reason=reason.strip())
+        _book_value(lvl, -loss, unit_value, reason, user, event="stock.written_down", note="inventory.written_down")
+    return loss
+
+
+def write_back(*, branch, product_id, unit_value, reason, user, warehouse=None) -> Decimal:
+    """Written-down goods can be sold for more again: the loss is given back, never past what they cost and only for the pieces still
+    there (IAS 2.33). It belongs to today, also when the loss was booked in an earlier year. Returns the amount given back."""
+    from apps.inventory.services import carrying
+    unit_value = Decimal(unit_value)
+    with transaction.atomic():
+        lvl = _valued(branch, product_id, warehouse, reason)
+        down = carrying.standing([lvl]).get(lvl.id) if lvl else None
+        lost = money(down.lost) if down else Decimal("0")
+        if lost <= 0:
+            raise DomainError(code="write_back_nothing")
+        gain = min(money(lvl.qty * unit_value) - lvl.value, lost)
+        if gain <= 0:
+            raise DomainError(code="write_back_not_higher")
+        stock.write_back(lvl, unit_value, gain, user=user, reason=reason.strip())
+        _book_value(lvl, gain, unit_value, reason, user, event="stock.written_back", note="inventory.written_back")
+    return gain
+
+
+def _valued(branch, product_id, warehouse, reason):
+    """The place whose goods are valued anew, locked; None when nothing is there."""
+    from apps.inventory.models import StockLevel
     if not reason.strip():
         raise DomainError(code="reason_required")
     if warehouse is not None and warehouse.branch_id != branch.id:
         raise DomainError(code="warehouse_unknown")
-    from apps.inventory.models import StockLevel
-    with transaction.atomic():
-        lvl = StockLevel.objects.select_for_update(of=("self",)).select_related("product").filter(branch=branch, product_id=product_id, warehouse=warehouse).first()
-        loss = lvl.value - money(lvl.qty * Decimal(unit_value)) if lvl and lvl.qty > 0 else Decimal("0")
-        if Decimal(unit_value) < 0 or loss <= 0:
-            raise DomainError(code="write_down_not_lower")
-        stock.write_down(lvl, Decimal(unit_value), loss, user=user, reason=reason.strip())
-        change = lvl.product.value_changes.filter(kind="writedown").order_by("-id").first()
-        post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
-                   source_type="inventory.write_down", source_id=str(change.id), event_type="stock.written_down", memo=reason.strip(),
-                   lines=[Line("INVENTORY_LOSSES", debit=loss, branch_id=branch.id, description=lvl.product.sku), Line(INV_ROLE[lvl.product.kind], credit=loss, branch_id=branch.id)])
-        audit("inventory.written_down", tenant_id=branch.tenant_id, actor=user, obj=lvl.product, reason=reason, data={"loss": str(loss), "unit_value": str(unit_value), "qty": str(lvl.qty)})
-    return loss
+    lvl = StockLevel.objects.select_for_update(of=("self",)).select_related("product").filter(branch=branch, product_id=product_id, warehouse=warehouse).first()
+    return lvl if lvl and lvl.qty > 0 else None
+
+
+def _book_value(lvl, amount, unit_value, reason, user, *, event, note) -> None:
+    """The entry of a write-down (amount below nothing) or of its recovery, and its line in the log."""
+    branch, change, size = lvl.branch, lvl.product.value_changes.filter(kind="writedown").order_by("-id").first(), abs(amount)
+    debit, credit = ("INVENTORY_LOSSES", INV_ROLE[lvl.product.kind]) if amount < 0 else (INV_ROLE[lvl.product.kind], "INVENTORY_LOSSES")
+    post_entry(legal_entity_id=branch.legal_entity_id, entry_date=accounting_date(), user=user, kind="auto", branch_id=branch.id,
+               source_type="inventory.write_down", source_id=str(change.id), event_type=event, memo=reason.strip(),
+               lines=[Line(debit, debit=size, branch_id=branch.id, description=lvl.product.sku), Line(credit, credit=size, branch_id=branch.id, description=lvl.product.sku)])
+    audit(note, tenant_id=branch.tenant_id, actor=user, obj=lvl.product, reason=reason,
+          data={"gain" if amount > 0 else "loss": str(size), "unit_value": str(unit_value), "qty": str(lvl.qty)})
 
 
 def _raise(code):

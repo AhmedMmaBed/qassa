@@ -958,6 +958,41 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies/stock-method:
+    post:
+      operationId: v1_accounting_policies_stock_method_create
+      description: 'Average cost or first in, first out, before the first goods arrive.
+        For whoever manages the whole company: it is never changed again.'
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -4807,6 +4842,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Supplier'
           description: ''
+  /api/v1/inventory/write-back:
+    post:
+      operationId: v1_inventory_write_back_create
+      description: 'The market recovered: what was written down is given back, up
+        to what the pieces still there lost. Same rights as the write-down.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/inventory/write-down:
     post:
       operationId: v1_inventory_write_down_create
@@ -5805,6 +5869,42 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/KeysIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/payments/refunds/{id}/decide:
+    post:
+      operationId: v1_payments_refunds_decide_create
+      description: |-
+        A refund the payment company never answered: someone checks it there and records what happened. It moves money in
+        the books, so it is for whoever manages the company's account, and not for the platform's accountant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundDecisionIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefundDecisionIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefundDecisionIn'
         required: true
       security:
       - cookieAuth: []
@@ -14326,14 +14426,6 @@ components:
       required:
       - email
       - full_name
-    ActionEnum:
-      enum:
-      - pay
-      - void
-      type: string
-      description: |-
-        * `pay` - pay
-        * `void` - void
     ActionIn:
       type: object
       properties:
@@ -15303,6 +15395,9 @@ components:
     BuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -15321,6 +15416,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           nullable: true
+      required:
+      - costing
     CancelIn:
       type: object
       properties:
@@ -17281,7 +17378,7 @@ components:
       type: object
       properties:
         action:
-          $ref: '#/components/schemas/ActionEnum'
+          $ref: '#/components/schemas/InvoiceActionInActionEnum'
         method:
           allOf:
           - $ref: '#/components/schemas/InvoiceActionInMethodEnum'
@@ -17296,6 +17393,14 @@ components:
           maxLength: 300
       required:
       - action
+    InvoiceActionInActionEnum:
+      enum:
+      - pay
+      - void
+      type: string
+      description: |-
+        * `pay` - pay
+        * `void` - void
     InvoiceActionInMethodEnum:
       enum:
       - bank
@@ -19214,6 +19319,9 @@ components:
     PatchedBuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -22241,6 +22349,31 @@ components:
         * `bank` - bank
         * `payroll` - payroll
         * `waived` - waived
+    RefundDecisionIn:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/RefundDecisionInActionEnum'
+        reference:
+          type: string
+          default: ''
+          maxLength: 80
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - action
+    RefundDecisionInActionEnum:
+      enum:
+      - done
+      - not_done
+      - again
+      type: string
+      description: |-
+        * `done` - done
+        * `not_done` - not_done
+        * `again` - again
     RefundIn:
       type: object
       properties:
@@ -23526,6 +23659,28 @@ components:
           default: ''
       required:
       - status
+    StockMethodIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/StockMethodInMethodEnum'
+        accountant:
+          type: string
+          maxLength: 120
+        agreed:
+          type: boolean
+      required:
+      - accountant
+      - agreed
+      - method
+    StockMethodInMethodEnum:
+      enum:
+      - average
+      - fifo
+      type: string
+      description: |-
+        * `average` - Average
+        * `fifo` - Fifo
     StockTaskIn:
       type: object
       properties:

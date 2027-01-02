@@ -19,5 +19,5 @@ def seed(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("features", "0012_accounting_policies"), ("payments", "0010_kyc_access_integrity")]
+    dependencies = [("features", "0014_open_fifo"), ("payments", "0010_kyc_access_integrity")]
     operations = [migrations.RunPython(seed, migrations.RunPython.noop)]

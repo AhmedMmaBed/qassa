@@ -5,8 +5,8 @@ import { useFeatures } from '../features'
 import type { Warehouse } from './common'
 
 export type Pay = 'later' | 'cash' | 'transfer'
-export type BuyingSettings = { pay_first: Pay; ref_required: boolean; expiry_days: number; count_blind: boolean; base_unit: number | null; reorder_level: string | null }
-export const START: BuyingSettings = { pay_first: 'later', ref_required: false, expiry_days: 30, count_blind: true, base_unit: null, reorder_level: null }
+export type BuyingSettings = { costing: 'average' | 'fifo' | 'mixed'; pay_first: Pay; ref_required: boolean; expiry_days: number; count_blind: boolean; base_unit: number | null; reorder_level: string | null }
+export const START: BuyingSettings = { costing: 'average', pay_first: 'later', ref_required: false, expiry_days: 30, count_blind: true, base_unit: null, reorder_level: null }
 
 export function useBuyingSettings() {
   const { has } = useFeatures()

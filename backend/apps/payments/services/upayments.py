@@ -15,7 +15,7 @@ from django.conf import settings
 from apps.core.errors import DomainError
 from apps.core.secrets import decrypt
 from apps.payments.services import transport
-from apps.payments.services.transport import GatewayUnavailable
+from apps.payments.services.transport import GatewayUnavailable, NoAnswer
 
 WINDOW = 60                 # seconds: older signed messages are refused, as their documentation says
 
@@ -38,7 +38,7 @@ def call(acc, method, path, body=None) -> dict:
                                     {"Authorization": f"Bearer {key}", "X-Timestamp": at, "X-Signature": _sign(secret, at, method, path, data or b"")}, data)
     if status in (401, 403):
         raise GatewayUnavailable(code="gateway_auth_failed", message=f"UPayments refused the keys ({status})")
-    if status >= 500:
+    if status >= 500 or (status < 400 and "status" not in answer):
         raise GatewayUnavailable(message=f"UPayments error {status}")
     if status >= 400 or not answer.get("status"):
         raise DomainError(code="gateway_link_failed" if path == "charge" else "gateway_status_failed", message=str(answer.get("message") or status)[:200])
@@ -77,7 +77,7 @@ def refund(acc, op, amount, full) -> dict:
         d = call(acc, "POST", "create-refund", {"orderId": op.gateway_order, "totalPrice": float(amount), "reference": op.reference, "notifyUrl": hook_url(acc)})
     except DomainError as e:
         if e.code == GatewayUnavailable.code:        # it may have arrived: the amount stays reserved
-            raise
+            raise NoAnswer(message=str(e)[:200]) from e
         return {"state": "failed", "reference": "", "detail": str(e) or e.code}
     return {"state": "pending", "reference": str(d.get("refundOrderId") or ""), "detail": "sent to UPayments"}
 

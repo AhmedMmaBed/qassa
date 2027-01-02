@@ -271,3 +271,82 @@ def test_a_payment_that_had_its_refund_is_passed_over(salon, up, monkeypatch):
         assert [(x.online_payment_id, x.amount) for x in OnlineRefund.objects.order_by("id")] == [(old.id, Decimal("5.000")), (new.id, Decimal("10.000"))]
     sent = len(up.calls)
     assert m.post(path, body, format="json", HTTP_IDEMPOTENCY_KEY="k2").json()["error"]["code"] == "refund_once_only" and len(up.calls) == sent
+
+
+def refund_all(s, up, code=200):
+    """A paid link, its invoice returned, and the money asked back while UPayments answers with `code`."""
+    open_upayments(s)
+    inv, op = link(s)
+    up.paid()
+    check(s, op)
+    m = client_for(s["manager"], s["t"])
+    r = m.post(API + f"pos/invoices/{inv['id']}/credit-notes", {"lines": [{"invoice_line_id": inv["lines"][0]["id"], "amount": "15.000"}], "reason": "تجربة"}, format="json",
+               HTTP_IDEMPOTENCY_KEY="ret")
+    assert r.status_code in (200, 201), r.content
+    up.code = code
+    r = m.post(API + f"pos/invoices/{inv['id']}/online-refund", {"amount": "15.000", "reason": "تجربة"}, format="json", HTTP_IDEMPOTENCY_KEY="back")
+    assert r.status_code == 200, r.content
+    up.code = 200
+    return OnlineRefund.unscoped.get(online_payment_id=op.id)
+
+
+def decide(s, r, action="not_done", key="d", who="owner", **more):
+    return client_for(s[who], s["t"]).post(API + f"payments/refunds/{r.id}/decide", {"action": action, "note": "راجعت اللوحة", **more}, format="json", HTTP_IDEMPOTENCY_KEY=key)
+
+
+def test_no_answer_to_a_refund_keeps_it_reserved_and_asks(salon, up):
+    s = salon
+    r = refund_all(s, up, code=502)
+    sent = [c for c in up.calls if c[1] == "create-refund"]
+    assert r.status == "requested" and len(sent) == 1
+    assert OutboxEvent.objects.filter(topic="refund.look", payload__refund_id=r.id).count() == 1
+    up.refunded = True
+    OutboxEvent.objects.filter(topic="refund.look").update(available_at=r.created_at)
+    process_outbox()
+    r.refresh_from_db()
+    assert r.status == "success" and len([c for c in up.calls if c[1] == "create-refund"]) == 1     # never sent again by itself
+
+
+@pytest.mark.parametrize("code", [200, 502])
+def test_a_person_frees_it_only_when_the_company_says_it_did_not_go(salon, up, code):
+    from datetime import timedelta
+    s = salon
+    r = refund_all(s, up, code=code)
+    o = client_for(s["owner"], s["t"])
+    shown = lambda: o.get(API + "payments/online").json()[0]["refunds"][0]["decide"]      # noqa: E731
+    assert shown() is (code == 502)
+    assert decide(s, r, key="early").json()["error"]["code"] == "refund_in_progress"      # they send refunds every few hours: not yet is not no
+    OnlineRefund.unscoped.filter(id=r.id).update(created_at=r.created_at - timedelta(days=2))
+    assert shown() is True
+    assert decide(s, r, key="m", who="manager").status_code == 403
+    up.code = 502
+    assert decide(s, r, key="down").json()["error"]["code"] == "gateway_unavailable"      # cannot ask: nothing is decided
+    up.code = 200
+    assert decide(s, r, key="no").json()["status"] == "failed"
+    with tenant_context(s["t"].id):
+        assert refunds.refundable(OnlinePayment.objects.get(id=r.online_payment_id)) == Decimal("15.000")
+
+
+def test_the_companys_word_wins_over_not_done(salon, up):
+    from datetime import timedelta
+    from apps.pos.models import Payment
+    s = salon
+    r = refund_all(s, up)
+    OnlineRefund.unscoped.filter(id=r.id).update(created_at=r.created_at - timedelta(days=2))
+    up.refunded = True
+    assert decide(s, r).json()["status"] == "success"
+    assert decide(s, r, key="again").json()["error"]["code"] == "refund_not_waiting"
+    with tenant_context(s["t"].id):
+        assert Payment.objects.filter(direction="out", method="online").count() == 1
+
+
+def test_a_test_link_paid_after_the_site_went_live_waits_for_a_person(salon, up, settings):
+    from apps.pos.models import Payment
+    s = salon
+    open_upayments(s)
+    inv, op = link(s)
+    up.paid()
+    settings.ENVIRONMENT = "production"
+    assert check(s, op).status == "review"
+    with tenant_context(s["t"].id):
+        assert not Payment.objects.filter(invoice_id=inv["id"], method="online").exists()

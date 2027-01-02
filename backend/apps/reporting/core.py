@@ -129,15 +129,16 @@ class Report:
     whole_company: bool = False     # only for members of every branch
     note_ar: str = ""
     note_en: str = ""
+    fifo_note: tuple[str, str] | None = None      # read instead of the note when a company of the tenant costs first in, first out
 
 
 REPORTS: dict[str, Report] = {}
 
 
-def report(code, group, ar, en, *, perms, filters=(), feature="", whole_company=False, note=("", "")):
+def report(code, group, ar, en, *, perms, filters=(), feature="", whole_company=False, note=("", ""), fifo_note=None):
     def add(fn):
         assert code not in REPORTS
-        REPORTS[code] = Report(code, group, ar, en, fn, perms if isinstance(perms, tuple) else (perms,), tuple(filters), feature, whole_company, *note)
+        REPORTS[code] = Report(code, group, ar, en, fn, perms if isinstance(perms, tuple) else (perms,), tuple(filters), feature, whole_company, *note, fifo_note)
         return fn
     return add
 

@@ -7,6 +7,7 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 ### Added — online payments for subscribed companies, through more than one payment company (D-028)
 - The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
 - A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.
+- A refund that got no answer stays reserved and is never sent twice. UPayments is asked about it by itself; after a day someone can record what happened, and what UPayments says decides.
 - UPayments has not been tried with a real test account yet, so it works in their sandbox only until `UPAYMENTS_PRODUCTION_URL` is set.
 
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
@@ -19,7 +20,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A forgotten password can be reset with the mobile number as well as the email.
 
 ### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
-- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
+- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nothing changes for companies on average cost.
+- For such a company, opening stock can be imported with a row for each cost of a product, the oldest first; the product page lists what is left of each purchase and its cost; the stock valuation, batch and expiry reports and the settings page name the method.
+- The choice between average cost and FIFO is on the accounting policies page of companies the platform grants it to. It is made once, before the first goods arrive, by whoever manages the whole company.
+### Added — written-down goods whose price recovers
+- On the stock screen, a write-down can be given back when the goods can be sold for more again: up to what the pieces still there lost, with a reason and its own entry. For average cost as well.
+- The cost check lists goods still written down, or worth more than they were written down to, to look at before closing. It does not prevent closing.
+
 ### Added — several WhatsApp numbers for the platform
 - Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
 - A number is used only with the phone it was linked to, and the team is told when one is linked.

@@ -17,7 +17,7 @@ from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.core.services.infra import enqueue, outbox_handler
-from apps.payments.models import GatewayAccount, GatewayEvent, OnlinePayment, OnlineRefund
+from apps.payments.models import GatewayAccount, GatewayEvent, OnlinePayment
 from apps.payments.services import gateways
 from apps.tenancy.context import tenant_context
 
@@ -108,8 +108,9 @@ def look_later(op):
 
 
 def confirm(op) -> OnlinePayment:
-    """Ask the payment company, then apply. Safe to call any number of times."""
-    if op.status != OnlinePayment.Status.CREATED:
+    """Ask the payment company, then apply. Safe to call any number of times. A failed or released payment is asked about again:
+    money that arrived must never be ignored."""
+    if op.status not in OnlinePayment.PAYABLE:
         return op
     acc = account_of(op)
     found = gateways.of(acc).status(acc, op)
@@ -117,15 +118,21 @@ def confirm(op) -> OnlinePayment:
     if found["order"] and found["order"] != op.gateway_order:
         op.gateway_order = found["order"][:80]
         op.save(update_fields=["gateway_order"])
-    if found["state"] == gateways.PAID:
+    if found["state"] == gateways.PAID and gateways.sandbox_on_live(acc):     # a link from before the account was closed here
+        OnlinePayment.objects.filter(id=op.id, status__in=OnlinePayment.PAYABLE).update(
+            status=OnlinePayment.Status.NEEDS_REVIEW, detail="test payment on the live site: no money came in", method=op.method, settled_at=timezone.now())
+        op.refresh_from_db()
+    elif found["state"] == gateways.PAID:
         amount = gateways.amount_of(found["amount"])
         if op.purpose == OnlinePayment.Purpose.DEPOSIT:
             from apps.payments.services import deposits
             return deposits.apply_paid(op, amount, op.method)
         return _apply_paid(op, amount, op.method)
     if found["state"] in FAILED:
-        op.status, op.detail, op.settled_at = FAILED[found["state"]], found["detail"][:300], timezone.now()
-        op.save(update_fields=["status", "detail", "method", "settled_at"])
+        # only while it is open: a payment recorded meanwhile stays paid
+        OnlinePayment.objects.filter(id=op.id, status=OnlinePayment.Status.CREATED).update(
+            status=FAILED[found["state"]], detail=found["detail"][:300], method=op.method, settled_at=timezone.now())
+        op.refresh_from_db()
     return op
 
 
@@ -136,7 +143,7 @@ def _apply_paid(op, amount, method="") -> OnlinePayment:
     from apps.pos.services.sales import fully_paid, invoice_state
     with transaction.atomic():
         op = OnlinePayment.objects.select_for_update().get(id=op.id)
-        if op.status != OnlinePayment.Status.CREATED:
+        if op.status not in OnlinePayment.PAYABLE:
             return op
         inv = Invoice.objects.select_for_update().get(id=op.invoice_id)
         state = invoice_state(inv)
@@ -154,8 +161,8 @@ def _apply_paid(op, amount, method="") -> OnlinePayment:
                                      received_by=op.created_by)
         ledger.post_payment(pay, inv, op.created_by)
         bad_debts.recovered(inv, [pay], balance, user=op.created_by)
-        op.status, op.payment = OnlinePayment.Status.PAID, pay
-        op.save(update_fields=["status", "payment", "method", "settled_at"])
+        op.status, op.payment, op.detail = OnlinePayment.Status.PAID, pay, ""
+        op.save(update_fields=["status", "payment", "detail", "method", "settled_at"])
         if inv.customer_id and fully_paid(inv):
             pts.earn(inv.customer, inv)
         audit("payments.paid", tenant_id=op.tenant_id, obj=op, data={"invoice": inv.number, "amount": str(amount), "method": op.method})
@@ -202,7 +209,7 @@ def accept_webhook(acc, body: dict, header_event: str):
             from apps.payments.services import refunds
             refunds.on_webhook(body, event)
         if event.startswith("payment."):
-            for op in OnlinePayment.objects.filter(Q(account=acc) | Q(account=None), gateway_id__in=ids, status=OnlinePayment.Status.CREATED):
+            for op in OnlinePayment.objects.filter(Q(account=acc) | Q(account=None), gateway_id__in=ids, status__in=OnlinePayment.PAYABLE):
                 request_check(op)
         return result
 
@@ -219,9 +226,9 @@ def accept_upayments(acc, body: dict):
                                             ref=f"{acc.provider}:{body.get('track_id', '')}"[:80], body=body)
         except IntegrityError:
             pass       # told twice; asking again costs nothing
-        if op.status == OnlinePayment.Status.CREATED:
+        if op.status in OnlinePayment.PAYABLE:
             request_check(op)
         from apps.payments.services import refunds
-        for r in op.refunds.filter(status=OnlineRefund.Status.PENDING_BALANCE):
+        for r in op.refunds.filter(status__in=refunds.WAITING):
             refunds.look(r)
         return "ok"

@@ -17,6 +17,10 @@ class GatewayUnavailable(DomainError):
     code = "gateway_unavailable"
 
 
+class NoAnswer(GatewayUnavailable):
+    """The instruction may have been carried out: it must not be sent again before someone knows."""
+
+
 def send(method, url, headers, data: bytes | None = None) -> tuple[int, dict]:
     req = urllib.request.Request(url, method=method, data=data, headers={"Accept": "application/json", "Content-Type": "application/json",
                                                                          "User-Agent": USER_AGENT, **headers})

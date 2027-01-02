@@ -20,13 +20,15 @@ OPEN, PAID, DECLINED, FAILED, VOIDED = "open", "paid", "declined", "failed", "vo
 class Gateway:
     """create_link(acc, *, reference, amount, client_name, client_email, client_phone, success, error, items, hook, minutes) -> {"payment_id", "payment_url"}
     status(acc, op) -> {"state", "amount", "method", "detail", "order"}: the state is one of the five above
-    refund(acc, op, amount, full) -> {"state": success | pending | failed, "reference", "detail"}"""
+    refund(acc, op, amount, full) -> {"state": success | pending | failed, "reference", "detail"}. It raises NoAnswer once the
+    instruction may have arrived; any other GatewayUnavailable means that nothing was sent"""
     create_link: callable
     status: callable
     refund: callable
     configured: callable                # can it be reached in this environment (staging / production)
     keys: tuple = ()                    # (column of GatewayAccount, label): what the shop copies from the company's dashboard
     partial_refunds: bool = True        # False: one refund for each payment
+    refund_done: callable = None        # (acc, op) -> bool, for a company that sends refunds later and has to be asked
 
 
 @dataclass(frozen=True)
@@ -66,7 +68,7 @@ PROVIDERS = {p.code: p for p in [
     Provider(KLICKPAY, "كي ليك باي", "KlickPay", "https://www.klick-pay.com",
              Gateway(_klickpay_link, _klickpay_status, _klickpay_refund, klickpay.configured)),
     Provider("upayments", "يوبيمنتس", "UPayments", "https://www.upayments.com",
-             Gateway(upayments.create_link, upayments.status, upayments.refund, upayments.configured, partial_refunds=False,
+             Gateway(upayments.create_link, upayments.status, upayments.refund, upayments.configured, partial_refunds=False, refund_done=upayments.refund_done,
                      keys=(("client_id", "Merchant ID"), ("client_secret", "API Key"), ("webhook_secret", "Secret Key (HMAC)")))),
     Provider("tap", "تاب بيمنتس", "Tap Payments", "https://www.tap.company"),
     Provider("hesabe", "حسابي", "Hesabe", "https://www.hesabe.com"),

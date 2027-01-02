@@ -7,6 +7,7 @@ import { useBranch } from '../branch'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Head, Icon, nameOf, Stat } from '../components/ui'
+import { useBuyingSettings } from '../stock/settings'
 
 type Kind = { code: string; needs_branch: boolean; all_or_nothing: boolean; columns: { key: string; name_ar: string; name_en: string; required: boolean }[] }
 type Job = {
@@ -59,6 +60,7 @@ function JobView({ id, kinds, onClose }: { id: number; kinds: Kind[]; onClose: (
   const [map, setMap] = useState<Record<string, number> | null>(null)
   const [update, setUpdate] = useState(false)
   const [repeat, setRepeat] = useState(false)
+  const { settings } = useBuyingSettings()
   const [err, setErr] = useState<unknown>(null)
   const { save, busy, error } = useSave<Job>([['r-products'], ['r-cats'], ['r-brands'], ['r-units'], ['products'], ['suppliers'], ['customers']], (j) => qc.setQueryData(['imp-job', id], j))
   const j = q.data, kind = kinds.find((k) => k.code === j?.kind)
@@ -86,6 +88,7 @@ function JobView({ id, kinds, onClose }: { id: number; kinds: Kind[]; onClose: (
       {j.sample.length > 0 && <div className="tw" style={{ marginBlock: 10 }}><table><thead><tr>{j.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>{j.sample.slice(0, 5).map((r, i) => <tr key={i}>{r.map((v, n) => <td key={n}><bdi>{v}</bdi></td>)}</tr>)}</tbody></table></div>}
       {j.kind === 'products' && <label className="chk">{t('impc.update')}<input type="checkbox" className="sw" checked={update} onChange={(e) => setUpdate(e.target.checked)} /></label>}
       <label className="chk">{t('impc.repeat')}<input type="checkbox" className="sw" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /></label>
+      {j.kind === 'opening_stock' && settings.costing !== 'average' && <p className="small muted">{t('impc.oldestFirst')}</p>}
       {kind.needs_branch && branch && <p className="small">{t('impc.toBranch', { name: nameOf(branch, lang) })}</p>}
       {missing.length > 0 && <p className="small" style={{ color: 'var(--danger)' }}>{t('impc.missing', { names: missing.map((c) => nameOf(c, lang)).join('، ') })}</p>}
       <div className="row"><button className={j.status === 'checked' ? 'btn' : 'btn primary'} disabled={working || missing.length > 0} onClick={check}>{t('impc.check')}</button>
