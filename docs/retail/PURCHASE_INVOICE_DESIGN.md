@@ -142,7 +142,7 @@ The parsing of incoming messages in `platform/services/site_chat.py` is reused, 
 4. Print, and the approvals on the handheld.
 
 ## 7. Open questions
-- Owner: the WhatsApp number.
+- Decided by the owner on 2 January 2027: one WhatsApp number of KUW1 for purchase invoices, separate from the number that sends sign-in codes.
 - Decided by the owner on 2 January 2027: each company sets its own cash limit, and the approvals cannot be switched on without one; a price difference is accepted only by
   somebody who may post entries (the accountant, the finance manager and the company's owner, as their roles are now), with no tolerance.
 - Licensed accountant: money paid before the goods come (supplier advances), a supplier paid for more than came, free pieces of the same product, goods that are ours while still on the road, the period in which input tax is claimed, and whether a cost found after the month ended is accrued back into it. None is in step 1.
