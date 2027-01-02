@@ -190,7 +190,8 @@ class BuyingSettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BuyingSettings
-        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level"]
+        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level", "invoice_approval"]
+        read_only_fields = ["invoice_approval"]          # shown to the screens; nobody can turn it on yet
         extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}}
 
     def validate_base_unit(self, v):

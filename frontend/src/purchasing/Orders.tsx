@@ -23,7 +23,8 @@ export const emptyOrder = (request_id?: number, want: Want[] = []): OrderForm =>
   lines: want.map((w) => ({ ...w, units: [], unit_id: '', unit_cost: '', piece_cost: '', discount: '' })) })
 const FILTER = { open: 'draft,submitted,approved,partial', approve: 'submitted', done: 'received,closed,cancelled' }
 
-export function Orders({ branch, start, onStarted }: { branch: Branch; start?: OrderForm | null; onStarted: () => void }) {
+/** onInvoice: this shop's supplier invoices wait for approvals, so an order's goods come in with their invoice and not from here. */
+export function Orders({ branch, start, onStarted, onInvoice }: { branch: Branch; start?: OrderForm | null; onStarted: () => void; onInvoice?: (o: FullOrder) => void }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const { can } = useAuth()
@@ -47,7 +48,7 @@ export function Orders({ branch, start, onStarted }: { branch: Branch; start?: O
         {!list.data?.results.length && <tr><td colSpan={6} className="empty">{list.isPending ? t('common.loading') : t('common.empty')}</td></tr>}</tbody></table></div>
     <Pager page={list.data} onPage={setPage} />
     {form && <OrderEdit branch={branch} form={form} onClose={() => setForm(null)} onSaved={(o) => { setForm(null); setId(o.id) }} />}
-    {id && <OrderView key={id} id={id} branch={branch} onClose={() => setId(null)} onEdit={(f) => { setId(null); setForm(f) }} />}
+    {id && <OrderView key={id} id={id} branch={branch} onInvoice={onInvoice} onClose={() => setId(null)} onEdit={(f) => { setId(null); setForm(f) }} />}
   </>
 }
 
@@ -92,7 +93,7 @@ function OrderEdit({ branch, form, onClose, onSaved }: { branch: Branch; form: O
 }
 
 type Got = { qty: string; batches: BatchRow[]; serials: string[] }
-function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch; onClose: () => void; onEdit: (f: OrderForm) => void }) {
+function OrderView({ id, branch, onClose, onEdit, onInvoice }: { id: number; branch: Branch; onClose: () => void; onEdit: (f: OrderForm) => void; onInvoice?: (o: FullOrder) => void }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const { can, membership } = useAuth()
@@ -146,15 +147,16 @@ function OrderView({ id, branch, onClose, onEdit }: { id: number; branch: Branch
     {o.receipts.length > 0 && <div className="list">{o.receipts.map((r) => <div className="li" key={r.id}><span className="grow"><bdi>{r.number}</bdi> · <bdi>{r.received_on}</bdi></span><span className="money">{formatKWD(r.total, lang)}</span>
       <span className={`pill ${r.bill ? 'good' : 'warn'}`}>{r.bill ? <>{t('inv2.bill')} <bdi>{r.bill.supplier_ref}</bdi></> : t('inv2.noBill')}</span></div>)}</div>}
     {mode === 'receive' && <>{!!houses.data?.length && <PlaceSelect label={t('pur.receiveInto')} value={into} onChange={setPlace} warehouses={houses.data} />}
-      <div className="two"><label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={bill.ref} onChange={(e) => setBill({ ...bill, ref: e.target.value })} /></label>
-        {bill.ref.trim() && <label className="field">{t('inv2.howPaid')}<select className="input" value={pay} onChange={(e) => setBill({ ...bill, pay: e.target.value })}>{['later', 'cash', 'transfer'].map((p) => <option key={p} value={p}>{t(`inv2.pay_${p}`)}</option>)}</select></label>}</div>
+      {!onInvoice && <div className="two"><label className="field">{t('inv2.supplierRefOpt')}<input className="input" dir="ltr" value={bill.ref} onChange={(e) => setBill({ ...bill, ref: e.target.value })} /></label>
+        {bill.ref.trim() && <label className="field">{t('inv2.howPaid')}<select className="input" value={pay} onChange={(e) => setBill({ ...bill, pay: e.target.value })}>{['later', 'cash', 'transfer'].map((p) => <option key={p} value={p}>{t(`inv2.pay_${p}`)}</option>)}</select></label>}</div>}
       {has('tax') && bill.ref.trim() && <label className="field" style={{ maxWidth: 220 }}>{t('tax.onBill')}<input className="input" dir="ltr" inputMode="decimal" placeholder="0.000" value={bill.tax} onChange={(e) => setBill({ ...bill, tax: e.target.value })} /></label>}
       {pay === 'transfer' && <label className="field">{t('pur.reference')}<input className="input" dir="ltr" value={bill.reference} onChange={(e) => setBill({ ...bill, reference: e.target.value })} required /></label>}
       {pay === 'transfer' && <BankPick entity={branch.legal_entity} value={bill.bank_id} onChange={(bank_id) => setBill({ ...bill, bank_id })} />}</>}
     {(mode === 'close' || mode === 'send-back') && <label className="field">{t('book.reason')}<input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} required /></label>}
     <ErrorText error={save.error} />
     {mode ? <button type="button" className="btn sm ghost" onClick={() => { setMode(''); save.reset() }}>{t('common.back')}</button> : <div className="row">
-      {canGet && <button type="button" className="btn primary" onClick={() => setMode('receive')}><Icon name="truck" />{t('pur.do.receive')}</button>}
+      {onInvoice && (write || can('inventory.purchase')) && ['approved', 'partial', 'received'].includes(o.status) && <button type="button" className="btn primary" onClick={() => onInvoice(o)}><Icon name="receipt" />{t('pinv.fromOrder')}</button>}
+      {canGet && <button type="button" className={onInvoice ? 'btn' : 'btn primary'} onClick={() => setMode('receive')}><Icon name="truck" />{t('pur.do.receive')}</button>}
       {o.status === 'draft' && write && <button type="button" className="btn" onClick={edit}><Icon name="edit" />{t('common.edit')}</button>}
       {o.status !== 'draft' && o.status !== 'cancelled' && <button type="button" className="btn" onClick={() => setPrinting(true)}><Icon name="printer" />{t('inv.print')}</button>}
       {boss && (o.status === 'submitted' || o.status === 'approved') && <button type="button" className="btn ghost" onClick={() => setMode('send-back')}>{t('pur.do.send-back')}</button>}

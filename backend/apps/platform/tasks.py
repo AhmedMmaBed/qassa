@@ -25,3 +25,9 @@ def site_chat():
 def forget_old_chats():
     from apps.platform.services.site_chat import forget_old
     return forget_old()
+
+
+@shared_task
+def forget_old_shots():
+    from apps.platform.services.shots import forget_old
+    return forget_old()

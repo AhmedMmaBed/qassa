@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("platform", "0019_support_details"),
+        ("platform", "0020_support_shot"),
     ]
 
     operations = [
