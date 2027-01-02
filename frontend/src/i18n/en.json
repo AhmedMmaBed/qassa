@@ -861,7 +861,9 @@
     "invoice_cash_checked": "No cash waits to be checked on this invoice",
     "invoice_cash_limit_needed": "Set the cash limit before the approval first. Type 0 to allow none",
     "invoice_approval_waiting": "This cannot be switched off while invoices are unfinished ({{count}}). Approve or cancel them, or check their cash, first",
-    "invoice_cash_alone": "The same person wrote this invoice and counted its goods. Somebody else pays the cash, or the accountant approves it first"
+    "invoice_cash_alone": "The same person wrote this invoice and counted its goods. Somebody else pays the cash, or the accountant approves it first",
+    "invoice_cash_drawer": "By the books the open drawer does not hold this much",
+    "invoice_cash_no_problem": "This invoice has no open cash problem"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -2307,7 +2309,8 @@
       "estimate_credit_losses": "Expected losses on customers' debts: not looked at",
       "estimate_warranty": "Warranty costs still to come: not looked at",
       "estimate_points": "Loyalty points not used yet: not looked at",
-      "estimate_end_of_service": "End-of-service benefits: not looked at"
+      "estimate_end_of_service": "End-of-service benefits: not looked at",
+      "invoices_cash_problem": "Cash problems on supplier invoices not put right: {{n}}"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -3896,7 +3899,7 @@
       "count": "To count",
       "approve": "To approve",
       "done": "Finished",
-      "cash": "Cash to check"
+      "cash": "Cash to follow up"
     },
     "find": "Number or supplier",
     "st": {
@@ -3938,7 +3941,8 @@
       "drop-claim": "Stop asking for the missing goods",
       "cash": "Pay cash now",
       "cash-ok": "Cash is right",
-      "cash-problem": "There is a problem"
+      "cash-problem": "There is a problem",
+      "cash-settled": "Problem put right"
     },
     "countRest": "The rest has come",
     "came": "Came",
@@ -3980,7 +3984,8 @@
     "cashBad": "A problem with the cash",
     "cashProblemHelp": "No entry changes. Put it right with a supplier return and a refund.",
     "cashAsk": "The whole amount is paid from the open drawer and recorded at once. The accountant checks it afterwards.",
-    "cashLeft": "Cash left for this supplier today"
+    "cashLeft": "Cash left for this supplier today",
+    "cashSettled": "Put right"
   },
   "pur": {
     "buyBack": "Bought from a customer: a piece we sold before",

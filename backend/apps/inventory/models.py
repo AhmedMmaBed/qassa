@@ -1058,6 +1058,9 @@ class PurchaseInvoice(TenantScopedModel):
     checked_at = models.DateTimeField(null=True, blank=True)
     cash_problem = models.BooleanField(default=False, db_default=False)
     check_note = models.CharField(max_length=200, blank=True, default="", db_default="")
+    settled_by = _by()                                          # the problem was put right: until then it stays on the list
+    settled_at = models.DateTimeField(null=True, blank=True)
+    settled_note = models.CharField(max_length=200, blank=True, default="", db_default="")
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_purchaseinvoice_tenant_id"),
@@ -1067,6 +1070,8 @@ class PurchaseInvoice(TenantScopedModel):
                        models.CheckConstraint(condition=Q(cash_paid=0, cash_on__isnull=True, cash_by__isnull=True, checked_by__isnull=True, cash_problem=False)
                                               | Q(cash_paid__gt=0, cash_on__isnull=False, cash_by__isnull=False), name="purchaseinvoice_cash"),
                        models.CheckConstraint(condition=Q(cash_problem=False) | (Q(checked_by__isnull=False) & ~Q(check_note="")), name="purchaseinvoice_cash_problem"),
+                       models.CheckConstraint(condition=Q(settled_by__isnull=True, settled_at__isnull=True, settled_note="")
+                                              | (Q(cash_problem=True, settled_by__isnull=False, settled_at__isnull=False) & ~Q(settled_note="")), name="purchaseinvoice_cash_settled"),
                        models.CheckConstraint(condition=Q(status__in=["draft", "cancelled"]) | (~Q(supplier_ref="") & Q(invoice_date__isnull=False)
                                               & Q(total=F("goods") + F("delivery") + F("tax"))), name="purchaseinvoice_complete")]
         indexes = [models.Index(fields=["tenant", "status"]), models.Index(fields=["supplier"])]

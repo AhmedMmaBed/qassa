@@ -36,7 +36,7 @@ def _missing_depreciation(entity_id, end) -> list[str]:
 def _goods_in(entity_id, end) -> list[tuple]:
     """Purchases of this period that are not finished: (code, level, [(date, amount)]). Invoices sent and not counted may be goods in the shop and in no
     books, and an approval that comes later changes stock only from its own day, so someone says why those wait."""
-    from apps.inventory.services.invoices import unchecked
+    from apps.inventory.services.invoices import problems, unchecked
     from apps.inventory.services.supplier_accounts import Papers
     from apps.tenancy.models import Branch
     p = Papers(set(Branch.objects.filter(legal_entity_id=entity_id).values_list("id", flat=True)))
@@ -46,6 +46,7 @@ def _goods_in(entity_id, end) -> list[tuple]:
     return [("invoices_to_count", REASON, counting),
             ("invoices_to_approve", REASON, [(g.received_on, left) for g, left in came if g.id in with_accountant]),
             ("invoices_cash_to_check", REASON, list(unchecked().filter(branch__legal_entity_id=entity_id, cash_on__lte=end).values_list("cash_on", "cash_paid"))),
+            ("invoices_cash_problem", INFO, list(problems().filter(branch__legal_entity_id=entity_id, cash_on__lte=end).values_list("cash_on", "cash_paid"))),
             ("goods_not_invoiced", INFO, [(g.received_on, left) for g, left in came if g.id not in with_accountant])]
 
 

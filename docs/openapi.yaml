@@ -10286,7 +10286,7 @@ paths:
       operationId: purchasing_invoices_step
       description: |-
         send, send-back (reason), cancel (reason), take-receipt (receipt_id), replacement (return_id), drop-claim (line_id, reason),
-        cash-ok and cash-problem (reason): the check of cash paid before the approval.
+        cash-ok and cash-problem (reason): the check of cash paid before the approval; cash-settled (reason): what was done about a problem.
       parameters:
       - in: path
         name: action

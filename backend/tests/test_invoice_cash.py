@@ -6,7 +6,7 @@ from decimal import Decimal as D
 import pytest
 from django.db import connection
 
-from apps.accounting.models import JournalEntry
+from apps.accounting.models import FiscalPeriod, JournalEntry
 from apps.accounting.services.closing import checklist
 from apps.audit.models import AuditLog
 from apps.core.dates import accounting_date
@@ -63,6 +63,16 @@ def test_paid_at_the_door_and_checked_afterwards(shop, people, drawer):  # noqa:
     seen = boss.post(f"{URL}/{inv['id']}/cash-problem", {"reason": "the paper says another shop"}).json()
     assert seen["cash_paid"]["problem"] and seen["cash_paid"]["note"] == "the paper says another shop" and not seen["cash_to_check"]
     assert code(boss.post(f"{URL}/{inv['id']}/cash-ok", {})) == "invoice_cash_checked"
+    period = FiscalPeriod.objects.get(legal_entity=branch.legal_entity, start_date__lte=accounting_date(), end_date__gte=accounting_date())
+    told = lambda: [(f["level"], f["amount"]) for f in checklist(period) if f["code"] == "invoices_cash_problem"]                   # noqa: E731
+    assert seen["cash_problem_open"] and told() == [("info", "13.000")]
+    assert [x["id"] for x in boss.get(f"{URL}?cash=open").json()["results"]] == [inv["id"]]
+    assert code(boss.patch(API + "stock/settings", {"invoice_approval": False})) == "invoice_approval_waiting"
+    assert counter.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "done"}).status_code == 403
+    assert code(boss.post(f"{URL}/{inv['id']}/cash-settled", {})) == "reason_required"
+    over = boss.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "the shop gave it back"}).json()
+    assert over["cash_paid"]["settled"] and over["cash_paid"]["problem"] and not over["cash_problem_open"] and told() == []
+    assert code(boss.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "again"})) == "invoice_cash_no_problem"
     assert JournalEntry.objects.count() == posted and not boss.get(f"{URL}?cash=unchecked").json()["results"]
     assert AuditLog.objects.filter(action="inventory.invoice_cash_on_arrival").exists() and AuditLog.objects.filter(action="inventory.invoice_cash_checked").exists()
 
@@ -264,3 +274,17 @@ def test_a_branch_without_the_screens_keeps_its_bills(shop, people):  # noqa: F8
     assert code(boss.post(API + f"inventory/receipts/{g.id}/bill", bill)) == "bill_needs_approval"
     TenantFeature.objects.filter(feature__code="purchase_orders").update(enabled=False)
     assert boss.post(API + f"inventory/receipts/{g.id}/bill", bill).status_code == 201
+
+
+def test_never_more_than_the_drawer_holds(shop, people):  # noqa: F811
+    t, owner, branch = shop
+    counter = people[1]
+    open_session(branch, D("9.999"), owner, source="owner")
+    a = product(owner)
+    inv = came(people, branch, supplier(), a)
+    r = hand(counter, inv)
+    assert code(r) == "invoice_cash_drawer" and not r.json()["error"].get("details")      # the amount is not told
+    assert not SupplierBill.objects.exists() and balance("GRNI") == D("-10")
+    assert hand(counter, came(people, branch, supplier("Other"), a, qty=1, ref="INV-2", pic="red")).status_code == 201
+    assert code(hand(counter, inv)) == "invoice_cash_drawer"                             # 4.999 left
+    books_ok(t)

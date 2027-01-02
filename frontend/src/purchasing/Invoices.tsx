@@ -19,7 +19,7 @@ import { lineTotal, packed, paperTotal, plus, type Packed } from './buy'
 import { costText, PackFields, PackNote, SupplierPick, type FullOrder, type Named, type Unit } from './common'
 
 type Status = 'draft' | 'counting' | 'accounting' | 'partial' | 'approved' | 'closed' | 'cancelled'
-type Row = { id: number; number: string; supplier_id: number; supplier: string; status: Status; supplier_ref: string; invoice_date: string | null; due_date: string | null; warehouse_id: number | null; total?: string; cash_to_check?: boolean
+type Row = { id: number; number: string; supplier_id: number; supplier: string; status: Status; supplier_ref: string; invoice_date: string | null; due_date: string | null; warehouse_id: number | null; total?: string; cash_to_check?: boolean; cash_problem_open?: boolean
   order: { id: number; number: string } | null }
 type Step = { by: string; at: string } | null
 type Line = Named & { id: number; unit_name: string; unit_factor: string; received: string
@@ -31,7 +31,7 @@ type Waiting = { amount: string; goods: string; delivery: string; tax: string; d
 /** What is missing after `lines` is kept from whoever only counts, until the count is done. */
 type Full = Row & { version: number; note: string; reason: string; alone: boolean; amount_hidden: boolean; created: Step; sent: Step; counted: Step; approved: Step; lines: Line[]
   ref_note?: string; discount?: string; delivery?: string; tax?: string; balance?: string; far_prices?: { product: string; price: string; last: string }[]; waiting?: Waiting | null
-  cash?: { problem: string | null; left: string } | null; cash_paid?: { by: string; at: string; amount: string; checked: Step; problem: boolean; note: string } | null
+  cash?: { problem: string | null; left: string } | null; cash_paid?: { by: string; at: string; amount: string; checked: Step; problem: boolean; note: string; settled: Step; settled_note: string } | null
   receipts?: (Receipt & { extra: boolean })[]; files?: PaperFile[]; may_take?: Receipt[]; returns?: { id: number; number: string; returned_on: string; total: string; replaced: boolean; credit: string }[] }
 
 type FormLine = Packed & { key: string; id?: number; order_line_id?: number | null; product_id: number; sku: string; name_ar: string; name_en: string; discount: string }
@@ -47,14 +47,14 @@ export const fromOrder = (o: FullOrder): InvoiceForm => ({ ...emptyInvoice(), or
 const fromInvoice = (i: Full): InvoiceForm => ({ id: i.id, order_id: i.order?.id, supplier_id: String(i.supplier_id), warehouse_id: String(i.warehouse_id ?? ''), supplier_ref: i.supplier_ref, ref_note: i.ref_note ?? '', invoice_date: i.invoice_date ?? '',
   due_date: i.due_date ?? '', discount: plain(i.discount), delivery: plain(i.delivery), tax: plain(i.tax), total: plain(i.total), note: i.note, lines: i.lines.map((l) => ({ ...formLine(l, l.order_line_id), id: l.id })) })
 
-const FILTER = { open: 'draft,counting,accounting,partial', count: 'counting', approve: 'accounting', cash: '&cash=unchecked', done: 'approved,closed,cancelled' }
+const FILTER = { open: 'draft,counting,accounting,partial', count: 'counting', approve: 'accounting', cash: '&cash=open', done: 'approved,closed,cancelled' }
 const TONE: Record<Status, string> = { draft: 'mute', counting: 'info', accounting: 'info', partial: 'warn', approved: 'good', closed: 'mute', cancelled: 'mute' }
 
 /** Paid at the door is not approved: nobody has looked at it yet. */
 function Stands({ i }: { i: Row }) {
   const { t } = useTranslation()
   return <span className="row" style={{ gap: 4 }}>{!(i.cash_to_check && i.status === 'approved') && <span className={`pill ${TONE[i.status]}`}>{t(`pinv.st.${i.status}`)}</span>}
-    {i.cash_to_check && <span className="pill warn">{t('pinv.cashToCheck')}</span>}</span>
+    {i.cash_to_check && <span className="pill warn">{t('pinv.cashToCheck')}</span>}{i.cash_problem_open && <span className="pill bad">{t('pinv.cashBad')}</span>}</span>
 }
 
 export function Invoices({ branch, start, onStarted }: { branch: Branch; start: InvoiceForm | null; onStarted: () => void }) {
@@ -128,7 +128,7 @@ function InvoiceEdit({ branch, form, onClose, onSaved }: { branch: Branch; form:
   </Dialog>
 }
 
-type Mode = '' | 'count' | 'approve' | 'pay' | 'send-back' | 'cancel' | 'take-receipt' | 'replacement' | 'drop-claim' | 'cash' | 'cash-problem'
+type Mode = '' | 'count' | 'approve' | 'pay' | 'send-back' | 'cancel' | 'take-receipt' | 'replacement' | 'drop-claim' | 'cash' | 'cash-problem' | 'cash-settled'
 const sendPaper = (id: number, f: File) => { const body = new FormData(); body.append('file', f); return upload<Full>(`/purchasing/invoices/${id}/files`, body) }
 const PAPER = 'image/jpeg,image/png,image/webp,application/pdf'
 
@@ -177,7 +177,7 @@ function InvoiceView({ id, branch, onClose, onEdit }: { id: number; branch: Bran
   const far = i.far_prices ?? [], missing = i.lines.filter((l) => Number(l.open) > 0), returns = (i.returns ?? []).filter((r) => !r.replaced), takes = i.may_take ?? []
   const options = mode === 'take-receipt' ? takes.map((r) => ({ id: r.id, text: `${r.number} · ${r.received_on} · ${formatKWD(r.total, lang)}` })) : mode === 'replacement' ? returns.map((r) => ({ id: r.id, text: `${r.number} · ${r.returned_on} · ${formatKWD(r.total, lang)}` }))
     : missing.map((l) => ({ id: l.id, text: `${nameOf(l, lang)} · ${l.open} ${l.unit}` }))
-  const picks = mode in PICKS, why = mode === 'send-back' || mode === 'cancel' || mode === 'drop-claim' || mode === 'cash-problem'
+  const picks = mode in PICKS, why = mode === 'send-back' || mode === 'cancel' || mode === 'drop-claim' || mode === 'cash-problem' || mode === 'cash-settled'
   const field = { 'take-receipt': 'receipt_id', replacement: 'return_id', 'drop-claim': 'line_id' }[mode as keyof typeof PICKS]
   const sends = i.status === 'draft' && write
   const main = mode ? { label: t(`pinv.do.${mode}`), run: () => post(mode, { ...(why ? { reason } : {}), ...(picks ? { [field]: Number(pick) } : {}) }) } : sends ? { label: t('pinv.do.send'), run: () => post('send', { confirm_prices: sure }) } : null
@@ -185,9 +185,9 @@ function InvoiceView({ id, branch, onClose, onEdit }: { id: number; branch: Bran
     <div className="row sb"><span><b>{i.supplier}</b> <bdi className="muted">{i.supplier_ref}</bdi> {i.invoice_date && <bdi className="small muted">{i.invoice_date}</bdi>}</span><Stands i={i} /></div>
     <div className="row small muted">{(['created', 'sent', 'counted', 'approved'] as const).filter((s) => i[s]).map((s) => <span key={s}>{t(`pinv.step.${s}`)}: {i[s]!.by} · {when(i[s]!.at, lang)}</span>)}{i.order && <span>{t('pur.order')} <bdi>{i.order.number}</bdi></span>}</div>
     {i.reason && <div className="notice">{i.reason}</div>}{i.note && <div className="small">{i.note}</div>}{i.alone && <div className="notice">{t('pinv.alone')}</div>}
-    {i.cash_paid && <div className={`notice ${i.cash_paid.checked ? (i.cash_paid.problem ? 'bad' : 'info') : ''}`}><div><b>{t(i.cash_paid.checked ? (i.cash_paid.problem ? 'pinv.cashBad' : 'pinv.cashOk') : 'pinv.cashWaits')}</b>
+    {i.cash_paid && <div className={`notice ${i.cash_paid.checked ? (i.cash_problem_open ? 'bad' : 'info') : ''}`}><div><b>{t(i.cash_paid.checked ? (i.cash_paid.problem ? 'pinv.cashBad' : 'pinv.cashOk') : 'pinv.cashWaits')}</b>
       <div className="cap"><span className="money">{formatKWD(i.cash_paid.amount, lang)}</span> · {t('pinv.step.cash')}: {i.cash_paid.by} · <bdi>{i.cash_paid.at}</bdi>{i.cash_paid.checked && <> · {i.cash_paid.checked.by} · {when(i.cash_paid.checked.at, lang)}</>}</div>
-      {i.cash_paid.note && <div>{i.cash_paid.note}</div>}{i.cash_paid.problem && <div className="cap">{t('pinv.cashProblemHelp')}</div>}</div></div>}
+      {i.cash_paid.note && <div>{i.cash_paid.note}</div>}{i.cash_problem_open && <div className="cap">{t('pinv.cashProblemHelp')}</div>}{i.cash_paid.settled && <div>{t('pinv.cashSettled')}: {i.cash_paid.settled_note} <span className="cap">· {i.cash_paid.settled.by} · {when(i.cash_paid.settled.at, lang)}</span></div>}</div></div>}
     {!i.amount_hidden && !mode && <Papers i={i} add={i.status !== 'cancelled' && (write || books || (buys && !['draft', 'counting'].includes(i.status)))} remove={sends && !i.receipts?.length} />}
     {i.amount_hidden ? <><p className="small muted">{t('pinv.blind')}</p><div className="list">{i.lines.map((l) => <div className="li" key={l.id}><span className="grow"><b>{nameOf(l, lang)}</b> <bdi className="cap muted">{l.sku}</bdi></span></div>)}</div></>
       : <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('pinv.onPaper')}</th><th className="n">{t('inv2.unitCost')}</th><th className="n">{t('pur.net')}</th><th className="n">{t('pinv.came')}</th><th className="n">{t('pinv.billed')}</th></tr></thead>
@@ -209,6 +209,7 @@ function InvoiceView({ id, branch, onClose, onEdit }: { id: number; branch: Bran
       {books && i.status === 'accounting' && <button type="button" className="btn primary" onClick={() => open('approve')}><Icon name="check" />{t('pinv.do.approve')}</button>}
       {buys && i.cash && <button type="button" className="btn" onClick={() => open('cash')}><Icon name="wallet" />{t('pinv.do.cash')}</button>}
       {books && i.cash_to_check && <><button type="button" className="btn primary" disabled={save.busy} onClick={() => post('cash-ok')}><Icon name="check" />{t('pinv.do.cash-ok')}</button><button type="button" className="btn danger" onClick={() => open('cash-problem')}>{t('pinv.do.cash-problem')}</button></>}
+      {books && i.cash_problem_open && <button type="button" className="btn primary" onClick={() => open('cash-settled')}>{t('pinv.do.cash-settled')}</button>}
       {buys && Number(i.balance) > 0 && i.status !== 'draft' && <button type="button" className="btn" onClick={() => open('pay')}><Icon name="wallet" />{t('pinv.do.pay')}</button>}
       {sends && <button type="button" className="btn" onClick={() => onEdit(fromInvoice(i))}><Icon name="edit" />{t('common.edit')}</button>}
       {write && takes.length > 0 && <button type="button" className="btn ghost" onClick={() => open('take-receipt')}>{t('pinv.do.take-receipt')}</button>}

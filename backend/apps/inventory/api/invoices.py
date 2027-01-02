@@ -113,7 +113,7 @@ class InvoicePayIn(BankIn):
 
 
 def _invoices():
-    return (PurchaseInvoice.objects.select_related("branch", "warehouse", "supplier", "order", "created_by", "sent_by", "counted_by", "approved_by", "cash_by", "checked_by")
+    return (PurchaseInvoice.objects.select_related("branch", "warehouse", "supplier", "order", "created_by", "sent_by", "counted_by", "approved_by", "cash_by", "checked_by", "settled_by")
             .prefetch_related("lines__product__base_unit", "links__receipt", "bills__landed_cost", "files__created_by").order_by("-id"))
 
 
@@ -137,7 +137,8 @@ def row(request, inv) -> dict:
            "status": inv.status, "supplier_ref": inv.supplier_ref, "invoice_date": inv.invoice_date, "due_date": inv.due_date, "at": inv.created_at,
            "order": {"id": inv.order_id, "number": inv.order.number} if inv.order else None}
     if not _money_hidden(request, inv):
-        out |= {"total": str(inv.total), "cash_to_check": inv.cash_on is not None and inv.checked_by_id is None}
+        out |= {"total": str(inv.total), "cash_to_check": inv.cash_on is not None and inv.checked_by_id is None,
+                "cash_problem_open": inv.cash_problem and inv.settled_by_id is None}
     return out
 
 
@@ -206,7 +207,7 @@ def invoice_out(request, inv) -> dict:
             "far_prices": invoices.far_prices(inv) if inv.status == S.DRAFT else [],
             "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None, "cash": _cash(request, inv) if inv.status == S.ACCOUNTING else None,
             "cash_paid": {**_step(inv.cash_by, inv.cash_on), "amount": str(inv.cash_paid), "checked": _step(inv.checked_by, inv.checked_at), "problem": inv.cash_problem,
-                          "note": inv.check_note} if inv.cash_on else None,
+                          "note": inv.check_note, "settled": _step(inv.settled_by, inv.settled_at), "settled_note": inv.settled_note} if inv.cash_on else None,
             "receipts": [{"id": g.id, "number": g.number, "received_on": g.received_on, "total": str(g.total), "extra": x.extra} for x in inv.links.all() for g in [x.receipt]],
             "bills": [{"id": b.id, "kind": "goods" if b.receipt_id else "delivery", "amount": str(b.amount), "tax": str(b.tax), "due_date": b.due_date,
                        "balance": str(purchasing.bill_balance(b))} for b in inv.bills.all()]}
@@ -227,6 +228,8 @@ class InvoicesView(TenantAPIView):
             qs = qs.filter(Q(number__icontains=q) | Q(supplier__name__icontains=q) | Q(supplier_ref__icontains=q))
         if request.query_params.get("cash") == "unchecked":
             qs = qs.filter(id__in=invoices.unchecked())
+        elif request.query_params.get("cash") == "open":       # not checked, or checked and not put right
+            qs = qs.filter(id__in=invoices.unchecked() | invoices.problems())
         return Response(_page(request, qs, lambda rows: [row(request, i) for i in rows]))
 
     @extend_schema(request=InvoiceIn, responses={201: dict})
@@ -359,7 +362,7 @@ class InvoiceFileView(TenantAPIView):
 
 class InvoiceStepView(TenantAPIView):
     """send, send-back (reason), cancel (reason), take-receipt (receipt_id), replacement (return_id), drop-claim (line_id, reason),
-    cash-ok and cash-problem (reason): the check of cash paid before the approval."""
+    cash-ok and cash-problem (reason): the check of cash paid before the approval; cash-settled (reason): what was done about a problem."""
     required_feature = FEATURE
     required_permissions = {"POST": SEE}        # each step asks for its own below
 
@@ -384,6 +387,9 @@ class InvoiceStepView(TenantAPIView):
         elif action in ("cash-ok", "cash-problem"):
             _need(request, invoices.APPROVE)
             invoices.check_cash(inv, user=user, problem=action == "cash-problem", note=v["reason"])
+        elif action == "cash-settled":
+            _need(request, invoices.APPROVE)
+            invoices.settle_cash(inv, user=user, note=v["reason"])
         elif action == "drop-claim":
             _need(request, ACCEPT)
             invoices.drop_claim(inv, user=user, line_id=v.get("line_id"), reason=v["reason"])

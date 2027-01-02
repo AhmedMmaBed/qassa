@@ -627,6 +627,7 @@ def cash_allowed(inv, plan, user) -> bool:
 def pay_on_arrival(inv, *, user, version, amount) -> PurchaseInvoice:
     """Cash from the open drawer for goods that have just been counted in. In the books at once, because the money has left; it then waits for the
     accountant's check, which changes no entry."""
+    from apps.pos.services.sales import expected_cash, open_session_for
     _switched_on()
     with transaction.atomic():
         inv = _lock(inv, S.ACCOUNTING)
@@ -640,6 +641,11 @@ def pay_on_arrival(inv, *, user, version, amount) -> PurchaseInvoice:
         _book(inv, plan, user=user, extras={}, reason="", posted_on=None)
         if balance(inv) != plan["amount"]:                   # a credit of this supplier covered some of it
             raise DomainError(code="invoice_cash_undecided")
+        session = open_session_for(inv.branch_id, lock=True)
+        if session is None:
+            raise DomainError(code="no_open_session")
+        if plan["amount"] > expected_cash(session):          # no amount in the answer: whoever counts the drawer blind may be the one who pays
+            raise DomainError(code="invoice_cash_drawer")
         inv.cash_paid, inv.cash_on, inv.cash_by, inv.alone = plan["amount"], accounting_date(), user, inv.alone or alone
         inv.save()
         _log(inv, "cash_on_arrival", user, amount=str(plan["amount"]), alone=alone)
@@ -665,8 +671,28 @@ def check_cash(inv, *, user, problem, note="") -> PurchaseInvoice:
     return inv
 
 
+def problems():
+    """Found at the check and not put right yet."""
+    return PurchaseInvoice.objects.filter(cash_problem=True, settled_by__isnull=True)
+
+
+def settle_cash(inv, *, user, note) -> PurchaseInvoice:
+    """What was done about the problem, in words. The return and the refund are documents of their own; this posts nothing."""
+    note = _reason(note)
+    with transaction.atomic():
+        inv = _lock(inv, S.PARTIAL, S.APPROVED, S.ACCOUNTING, S.CLOSED)
+        if not inv.cash_problem or inv.settled_by_id:
+            raise DomainError(code="invoice_cash_no_problem")
+        alone = second_person(inv.tenant_id, user, _hands(inv) | {inv.cash_by_id}, APPROVE, places=[(inv.branch_id, inv.warehouse_id)])
+        inv.settled_by, inv.settled_at, inv.settled_note, inv.alone = user, timezone.now(), note, inv.alone or alone
+        inv.version += 1
+        inv.save()
+        _log(inv, "cash_settled", user, reason=note, alone=alone)
+    return inv
+
+
 def may_switch_off() -> None:
     """Nothing may be left half way: with the switch off, nobody could finish it."""
-    n = PurchaseInvoice.objects.filter(status__in=[S.DRAFT, S.COUNTING, S.ACCOUNTING, S.PARTIAL]).count() + unchecked().exclude(status__in=[S.ACCOUNTING, S.PARTIAL]).count()
+    n = PurchaseInvoice.objects.filter(status__in=[S.DRAFT, S.COUNTING, S.ACCOUNTING, S.PARTIAL]).count() + (unchecked() | problems()).exclude(status__in=[S.ACCOUNTING, S.PARTIAL]).count()
     if n:
         raise DomainError(code="invoice_approval_waiting", details={"count": n})
