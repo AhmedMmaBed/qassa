@@ -213,6 +213,7 @@
     "lineDesc": "Line description"
   },
   "errors": {
+    "staff_salary_required": "Enter the monthly salary.",
     "member_waiting": "This user can't be activated before they accept the invitation themselves",
     "join_sign_in": "Sign in to the invited account first, with its email and password",
     "join_other_first": "This account has an unfinished invitation from another company. Finish it first, or ask for an invitation to another email.",
@@ -847,6 +848,13 @@
     "openPriceHelp": "For services whose price depends on the client, e.g. colour by hair length. The cashier types the price on the invoice."
   },
   "staff": {
+    "pay": "Pay",
+    "payType": {
+      "commission": "Commission",
+      "salary": "Fixed salary"
+    },
+    "salary": "Monthly salary (KWD)",
+    "salaryHelp": "No commission is counted on new invoices; earlier commission not paid out yet stays due. The salary here is for reference: record its payment in Expenses.",
     "sub": "Service providers: the branches they work in and the services they deliver",
     "add": "New staff member",
     "edit": "Edit staff member",

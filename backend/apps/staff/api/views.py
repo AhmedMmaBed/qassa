@@ -7,6 +7,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.accounting.api.banks import BankIn
+from apps.audit.services.log import record as audit
 from apps.catalog.models import Service
 from apps.core.errors import DomainError
 from apps.core.money import money
@@ -23,10 +24,25 @@ class StaffSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = StaffMember
-        fields = ["id", "full_name_ar", "full_name_en", "phone", "commission_percent", "is_active", "branch_ids", "service_ids"]
+        fields = ["id", "full_name_ar", "full_name_en", "phone", "commission_percent", "pay_type", "salary", "is_active", "branch_ids", "service_ids"]
+
+    def validate(self, d):
+        """One way or the other: what is sent for the other way is dropped, so an older app cannot bring a commission back."""
+        now = self.instance or StaffMember()
+        if d.get("pay_type", now.pay_type) == StaffMember.PayType.SALARY:
+            if d.get("salary", now.salary) <= 0:
+                raise DomainError(code="staff_salary_required")
+            d["commission_percent"] = 0
+        else:
+            d["salary"] = 0
+        return d
 
     def to_representation(self, obj):
         data = super().to_representation(obj)
+        # the till reads this list too: what someone is paid is for whoever sets it, and for the books
+        m = self.context["membership"]
+        if not (m.has_perm("staff.manage") or m.has_perm("accounting.view")):
+            data["salary"] = None
         data["branch_ids"] = sorted(link.branch_id for link in obj.branch_links.all())
         data["service_ids"] = sorted(link.service_id for link in obj.skill_links.all())
         return data
@@ -63,16 +79,24 @@ def _my_staff(request, qs):
     return qs if mine is None else qs.filter(id__in=StaffBranch.objects.filter(branch_id__in=mine).values("staff_id"))
 
 
+def _pay(staff):
+    return {"pay_type": str(staff.pay_type), "salary": str(money(staff.salary)), "commission_percent": f"{staff.commission_percent:.2f}"}
+
+
+def _pay_changed(request, staff, before):
+    audit("staff.pay_changed", tenant_id=staff.tenant_id, actor=request.user, obj=staff, data={"before": before, "after": _pay(staff)})
+
+
 class StaffListView(TenantAPIView):
     required_permissions = {"GET": "staff.view", "POST": "staff.manage"}
 
     @extend_schema(responses=StaffSerializer(many=True))
     def get(self, request):
-        return Response(StaffSerializer(_my_staff(request, _staff_qs()), many=True).data)
+        return Response(StaffSerializer(_my_staff(request, _staff_qs()), many=True, context={"membership": request.membership}).data)
 
     @extend_schema(request=StaffSerializer, responses={201: StaffSerializer})
     def post(self, request):
-        s = StaffSerializer(data=request.data)
+        s = StaffSerializer(data=request.data, context={"membership": request.membership})
         s.is_valid(raise_exception=True)
         with transaction.atomic():
             check_limit(request.tenant_id, "staff", lambda: StaffMember.objects.filter(is_active=True).count())
@@ -80,7 +104,9 @@ class StaffListView(TenantAPIView):
             service_ids = s.validated_data.pop("service_ids", [])
             staff = StaffMember.objects.create(**s.validated_data)
             _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
-        return Response(StaffSerializer(_staff_qs().get(id=staff.id)).data, status=status.HTTP_201_CREATED)
+            if staff.pay_type == StaffMember.PayType.SALARY:
+                _pay_changed(request, staff, None)
+        return Response(StaffSerializer(_staff_qs().get(id=staff.id), context={"membership": request.membership}).data, status=status.HTTP_201_CREATED)
 
 
 class StaffDetailView(TenantAPIView):
@@ -89,7 +115,8 @@ class StaffDetailView(TenantAPIView):
     @extend_schema(request=StaffSerializer, responses=StaffSerializer)
     def patch(self, request, pk):
         staff = get_object_or_404(_my_staff(request, StaffMember.objects.all()), pk=pk)
-        s = StaffSerializer(staff, data=request.data, partial=True)
+        s = StaffSerializer(staff, data=request.data, partial=True, context={"membership": request.membership})
+        before = _pay(staff)
         s.is_valid(raise_exception=True)
         with transaction.atomic():
             branch_ids = s.validated_data.pop("branch_ids", None)
@@ -100,7 +127,9 @@ class StaffDetailView(TenantAPIView):
                 setattr(staff, k, v)
             staff.save()
             _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
-        return Response(StaffSerializer(_staff_qs().get(id=pk)).data)
+            if _pay(staff) != before:
+                _pay_changed(request, staff, before)
+        return Response(StaffSerializer(_staff_qs().get(id=pk), context={"membership": request.membership}).data)
 
 
 # ---------- commissions ----------
@@ -126,7 +155,7 @@ class CommissionsView(TenantAPIView):
         for s in people:
             entries = CommissionEntry.objects.filter(staff=s).select_related("cancelled_by").order_by("-id")
             earned = Q(kind__in=("accrual", "reversal"))
-            rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent),
+            rows.append({"staff_id": s.id, "name_ar": s.full_name_ar, "name_en": s.full_name_en, "rate": str(s.commission_percent), "pay_type": s.pay_type,
                          "balance": str(commissions.balance(s)), "month": str(money(month[s.id])),
                          "recent": [_entry(e) for e in entries[:10]],
                          # apart, or a busy employee's services would push a payout to be cancelled off the list
