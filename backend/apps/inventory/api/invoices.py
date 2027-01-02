@@ -11,12 +11,12 @@ from apps.accounting.api.banks import BankIn
 from apps.core.errors import DomainError
 from apps.core.money import money, qty_text
 from apps.core.services.infra import idempotent
-from apps.inventory.api.procurement import COST, FEATURE, MONEY, QTY, _branch, _mine, _need, _one, _orders, _product, _text, _valid, _who
+from apps.inventory.api.procurement import COST, FEATURE, MONEY, QTY, _branch, _buy_units, _mine, _need, _one, _orders, _product, _text, _valid, _who
 from apps.inventory.api.retail import _page
 from apps.inventory.api.stock import BatchIn, P, batch_rows, warehouse_for
 from apps.inventory.api.views import PieceIn
 from apps.inventory.models import GoodsReceipt, PurchaseInvoice, SupplierReturn
-from apps.inventory.services import invoices, purchasing
+from apps.inventory.services import invoices, payables, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 ACCEPT = "accounting.journal.post"
@@ -143,11 +143,27 @@ def _compared(inv) -> dict:
     except DomainError as e:          # shown before the button is pressed, and refused again by it
         on, why = None, e.code
     return {"amount": str(c["amount"]), "goods": str(c["goods"]), "delivery": str(c["delivery"]), "tax": str(c["tax"]), "difference": str(c["difference"]),
-            "posted_on": on, "posting_problem": why,
+            "posted_on": on, "posting_problem": why, "today_only": c["revalues"],
             "receipts": [{"id": r["receipt"].id, "number": r["receipt"].number, "received_on": r["receipt"].received_on, "extra": r["extra"], "received_value": str(r["expected"]),
                           "lines": [{**_product(x["line"].product), "line_id": x.get("invoice_line"), "qty": qty_text(x["line"].qty), "kept": qty_text(x["kept"]),
                                      "received_value": str(x["received_value"]), "invoiced_value": None if x["invoiced_value"] is None else str(x["invoiced_value"]),
                                      "difference": str(x["difference"])} for x in r["lines"]]} for r in c["receipts"]]}
+
+
+def _may_take(inv) -> list[dict]:
+    """Goods of this supplier that are in stock and were never invoiced."""
+    if inv.status not in (S.COUNTING, S.ACCOUNTING, S.PARTIAL):
+        return []
+    rows = GoodsReceipt.objects.filter(branch_id=inv.branch_id, supplier_id=inv.supplier_id, bill__isnull=True, paper__isnull=True).order_by("-id")[:50]
+    return [{"id": g.id, "number": g.number, "received_on": g.received_on, "total": str(g.total)} for g in rows]
+
+
+def _may_replace(inv) -> list[dict]:
+    """Returns of this invoice's goods, and whether the supplier is sending new ones instead of crediting them."""
+    links = {x.receipt_id: x for x in inv.links.all() if not x.extra}
+    rows = SupplierReturn.objects.filter(receipt_id__in=links).select_related("replacement").order_by("id") if links and inv.status != S.CANCELLED else []
+    return [{"id": r.id, "number": r.number, "returned_on": r.returned_on, "total": str(r.total), "replaced": hasattr(r, "replacement"), "credit": str(payables.open_credit(r))}
+            for r in rows if r.created_at >= links[r.receipt_id].created_at]
 
 
 def invoice_out(request, inv) -> dict:
@@ -156,7 +172,7 @@ def invoice_out(request, inv) -> dict:
     for ln in inv.lines.all():
         mine = {"id": ln.id, **_product(ln.product), "unit_name": ln.unit_name, "unit_factor": qty_text(ln.unit_factor), "received": qty_text(ln.received)}
         if not hidden:
-            mine |= {"order_line_id": ln.order_line_id, "qty": qty_text(ln.qty), "base_qty": qty_text(ln.base_qty), "unit_cost": str(ln.unit_cost), "discount": str(ln.discount),
+            mine |= {"order_line_id": ln.order_line_id, "units": _buy_units(ln.product), "qty": qty_text(ln.qty), "base_qty": qty_text(ln.base_qty), "unit_cost": str(ln.unit_cost), "discount": str(ln.discount),
                      "net": str(ln.net), "billed": qty_text(ln.billed), "dropped": qty_text(ln.dropped), "open": qty_text(ln.open_qty),
                      "claim": str(money(ln.net - ln.net * (ln.base_qty - ln.open_qty) / ln.base_qty))}
         lines.append(mine)
@@ -166,6 +182,7 @@ def invoice_out(request, inv) -> dict:
     if hidden:
         return out
     return {**out, "ref_note": inv.ref_note, "discount": str(inv.discount), "goods": str(inv.goods), "delivery": str(inv.delivery), "tax": str(inv.tax), "balance": str(invoices.balance(inv)),
+            "may_take": _may_take(inv), "returns": _may_replace(inv),
             "far_prices": invoices.far_prices(inv) if inv.status == S.DRAFT else [],
             "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None,
             "receipts": [{"id": g.id, "number": g.number, "received_on": g.received_on, "total": str(g.total), "extra": x.extra} for x in inv.links.all() for g in [x.receipt]],

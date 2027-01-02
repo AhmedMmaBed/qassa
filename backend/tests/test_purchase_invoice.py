@@ -307,7 +307,8 @@ def test_switched_off_nothing_changes(shop, people):
     assert boss.post(API + "inventory/purchases", body).status_code == 201
     g = GoodsReceipt.objects.get(paper__isnull=False)                     # its receipt still waits for its own approval
     assert code(boss.post(API + f"inventory/receipts/{g.id}/bill", {"supplier_ref": "Y", "amount": "5"})) == "bill_needs_approval"
-    assert "invoice_approval" not in boss.get(API + "stock/settings").json()
+    boss.patch(API + "stock/settings", {"invoice_approval": True}, format="json")
+    assert boss.get(API + "stock/settings").json()["invoice_approval"] is False         # shown, and nobody can turn it on yet
     approve(boss, inv["id"])
     books_ok(t)
 
@@ -671,7 +672,7 @@ def test_what_changes_stock_value_is_dated_today(costed, people, monkeypatch, wh
     monkeypatch.undo()
     sell(t, owner, branch, [{"product_id": a.id, "qty": "4"}])
     w = boss.get(f"{URL}/{inv['id']}").json()["waiting"]
-    assert w["posted_on"] == str(accounting_date())
+    assert w["posted_on"] == str(last if why == "free" else accounting_date())      # the extras can still be for a later invoice
     extra = {"extras": [{"receipt_id": r["id"], "action": "free"} for r in w["receipts"] if r["extra"]], "reason": "agreed"}
     assert code(approve(boss, inv["id"], ok=False, posted_on=str(last), **extra)) == "invoice_revalued_today"
     approve(boss, inv["id"], **extra)
@@ -705,3 +706,54 @@ def test_tax_of_an_unregistered_company_is_refused_before_the_goods(shop, people
     t, owner, branch = shop
     pk = people[0].post(URL, paper(branch, supplier(), [(product(owner), 1, "5")], tax="1")).json()["id"]
     assert code(people[0].post(f"{URL}/{pk}/send", {})) == "invoice_tax_unregistered"
+
+
+def test_the_screen_is_told_what_can_be_linked(shop, people):
+    """Receipts without an invoice and returns that may be replaced: of this supplier and branch only, and nothing while the count is blind."""
+    t, owner, branch = shop
+    buyer, counter, boss = people
+    a, sup = product(owner), supplier()
+    extra = count(counter, sent(buyer, paper(branch, sup, [(a, 1, "5")])), 2)
+    bonus = next(r for r in extra["waiting"]["receipts"] if r["extra"])
+    approve(boss, extra["id"], extras=[{"receipt_id": bonus["id"], "action": "later"}])
+    inv = sent(buyer, paper(branch, sup, [(a, 1, "5")], ref="INV-2"))
+    assert [r["id"] for r in buyer.get(f"{URL}/{inv['id']}").json()["may_take"]] == [bonus["id"]]
+    assert not {"may_take", "returns", "total"} & set(counter.get(f"{URL}/{inv['id']}").json())
+    other = sent(buyer, paper(branch, supplier("Other"), [(a, 1, "5")]))
+    assert buyer.get(f"{URL}/{other['id']}").json()["may_take"] == []
+    grn_id = count(counter, other, 1)["receipts"][0]["id"]
+    send_goods_back(grn_id, owner, 1)
+    seen = buyer.get(f"{URL}/{other['id']}").json()["returns"]
+    assert len(seen) == 1 and not seen[0]["replaced"]
+    assert buyer.post(f"{URL}/{other['id']}/replacement", {"return_id": seen[0]["id"]}).json()["returns"][0]["replaced"]
+
+
+def test_the_switch_is_shown_and_cannot_be_turned(shop):
+    t, owner, _ = shop
+    c = client_for(owner, t)
+    assert c.get(API + "stock/settings").json()["invoice_approval"] is True
+    assert c.patch(API + "stock/settings", {"invoice_approval": False}, format="json").status_code == 200
+    with tenant_context(t.id):
+        assert BuyingSettings.current().invoice_approval is True
+
+
+@pytest.mark.parametrize("refunded", ["0", "4"])
+def test_a_paid_paper_is_not_owed_again_for_replaced_goods(shop, people, refunded):
+    """50 paid, two of ten go back and two new ones come: nothing is owed, except what the supplier gave back meanwhile."""
+    t, owner, branch = shop
+    buyer, counter, boss = people
+    a = product(owner)
+    inv = sent(buyer, paper(branch, supplier(), [(a, 10, "5")]))
+    first = count(counter, inv, 10)["receipts"][0]["id"]
+    approve(boss, inv["id"])
+    assert boss.post(f"{URL}/{inv['id']}/pay", {"amount": "50", "reference": "T1"}).status_code == 201
+    send_goods_back(first, owner, 2)
+    doc = SupplierReturn.objects.get()
+    if D(refunded):
+        payables.refund(doc=doc, amount=D(refunded), method="transfer", reference="R1", user=owner)
+    assert D(buyer.post(f"{URL}/{inv['id']}/replacement", {"return_id": doc.id}).json()["returns"][0]["credit"]) == 10 - D(refunded)
+    count(counter, inv, 2)
+    done = approve(boss, inv["id"])
+    assert D(done["balance"]) == D(refunded) == -balance("AP_SUPPLIERS") and D(done["returns"][0]["credit"]) == 0
+    assert code(boss.post(f"{URL}/{inv['id']}/pay", {"amount": "5", "reference": "T2"})) == "overpayment"
+    books_ok(t)

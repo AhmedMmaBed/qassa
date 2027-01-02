@@ -15,8 +15,9 @@ ALLOWED = {".pdf", ".jpg", ".jpeg", ".png", ".webp"}
 MAX_BYTES = 8 * 1024 * 1024
 
 
-def account() -> GatewayAccount:
-    return GatewayAccount.objects.first() or GatewayAccount.objects.create()
+def account(provider="klickpay") -> GatewayAccount:
+    found = GatewayAccount.objects.filter(provider=provider).first()
+    return found or GatewayAccount.objects.create(provider=provider, chosen=not GatewayAccount.objects.filter(chosen=True).exists())
 
 
 def ensure_types():
@@ -36,7 +37,7 @@ def ensure_types():
 def checklist(acc=None):
     """KYC documents, plus the signed contract once the platform has sent the contract."""
     ensure_types()
-    acc = acc or GatewayAccount.objects.first()
+    acc = acc or GatewayAccount.objects.filter(provider="klickpay").first()
     current = {d.doc_type_id: d for d in KycDocument.objects.filter(is_current=True)}
     types = KycDocumentType.objects.filter(is_active=True).order_by("sort", "id")
     if not (acc and acc.contract_sent_at):

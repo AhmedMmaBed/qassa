@@ -7,9 +7,11 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
@@ -20,7 +22,7 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
-from apps.platform.services import billing, tickets
+from apps.platform.services import billing, shots, tickets
 from apps.platform.services.leads import save_lead
 from apps.platform.services.signup import REVIEW_AFTER_DAYS
 from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView, branch_for
@@ -201,10 +203,14 @@ class TicketOut(serializers.ModelSerializer):
     branch_name_ar = serializers.CharField(source="branch.name_ar", default="")
     branch_name_en = serializers.CharField(source="branch.name_en", default="")
     messages = MessageOut(many=True)
+    has_shot = serializers.SerializerMethodField()
+
+    def get_has_shot(self, t) -> bool:
+        return bool(t.shot)
 
     class Meta:
         model = SupportTicket
-        fields = ["id", "tenant", "tenant_name", "branch_name_ar", "branch_name_en", "subject", "priority", "status", "details", "created_at", "updated_at",
+        fields = ["id", "tenant", "tenant_name", "branch_name_ar", "branch_name_en", "subject", "priority", "status", "details", "has_shot", "created_at", "updated_at",
                   "messages"]
 
 
@@ -288,6 +294,15 @@ class PlatformTicketReplyView(APIView):
         return _reply(request, get_object_or_404(SupportTicket.objects.all(), pk=pk), from_platform=True)
 
 
+class PlatformTicketShotView(APIView):
+    """The picture that came with a ticket, for our team. Every opening is in the company's audit log."""
+    permission_classes = [IsPlatformStaff]
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request, pk):
+        return shots.show(get_object_or_404(SupportTicket.objects.all(), pk=pk), request.user)
+
+
 class EachPerson(ScopedRateThrottle):
     """Counted for each person: a whole shop is often behind one address."""
     def get_ident(self, request):
@@ -297,9 +312,10 @@ class EachPerson(ScopedRateThrottle):
 class WritesThrottled(TenantAPIView):
     """Reading is free; what is written here reaches our team's phones."""
     throttle_classes = [EachPerson]
+    post_scope = "ticket"
 
     def get_throttles(self):
-        self.throttle_scope = "ticket" if self.request.method == "POST" else None
+        self.throttle_scope = self.post_scope if self.request.method == "POST" else None
         return super().get_throttles()
 
 
@@ -329,6 +345,22 @@ class MyTicketReplyView(WritesThrottled):
     @extend_schema(request=ReplyIn, responses=TicketOut)
     def post(self, request, pk):
         return _reply(request, get_object_or_404(tickets.visible(request.membership), pk=pk), from_platform=False)
+
+
+class MyTicketShotView(WritesThrottled):
+    """The picture of the page. No permission is required, for the same reason: whoever may see the ticket may see it, and only whoever
+    opened the ticket may add it (services/shots.py)."""
+    parser_classes = [MultiPartParser]
+    post_scope = "ticket_shot"
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request, pk):
+        return shots.show(get_object_or_404(tickets.visible(request.membership), pk=pk), request.user)
+
+    @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses={201: TicketOut})
+    def post(self, request, pk):
+        t = shots.attach(get_object_or_404(tickets.visible(request.membership), pk=pk), request.user, request.FILES.get("file"))
+        return Response(TicketOut(_full(SupportTicket.objects).get(id=t.id)).data, status=status.HTTP_201_CREATED)
 
 
 class MyInvoicesView(TenantAPIView):
