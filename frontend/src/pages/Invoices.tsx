@@ -22,6 +22,7 @@ import { refundBody, refundDue, suggested, type Way } from '../refund'
 import { overCashLimit } from '../cashLimit'
 import { printReceipt } from '../print'
 import { BoughtBack, PieceChoice } from '../till/dialogs'
+import { goodsOf, restockOf } from '../till/goodsBack'
 import { InvoiceInstallments } from '../installments'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
@@ -137,12 +138,13 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const [pay, setPay] = useState({ method: 'cash', amount: '', reference: '' })
   const [ret, setRet] = useState<Record<number, string>>({})
   const [restock, setRestock] = useState<Record<number, string>>({})
+  const [notBack, setNotBack] = useState<Record<number, boolean>>({})
   const [pieces, setPieces] = useState<Record<number, string[]>>({})
   const [reason, setReason] = useState('')
   const [refund, setRefund] = useState<{ way: Way; amount: string | null }>({ way: 'cash', amount: null })   // null: follow what is owed
   const [missing, setMissing] = useState(false)
   const [key, setKey] = useState(() => crypto.randomUUID())
-  const done = () => { toast(t('common.saved')); setMode('view'); setKey(crypto.randomUUID()); setRet({}); setRestock({}); setPieces({}); setReason('') }
+  const done = () => { toast(t('common.saved')); setMode('view'); setKey(crypto.randomUUID()); setRet({}); setRestock({}); setNotBack({}); setPieces({}); setReason('') }
   const collect = useSave<Invoice>([['invoice', id], ['invoices'], ['session'], ['account'], ['statement'], ['debtors']], done)
   const [onl, setOnl] = useState<{ amount: string; reason: string } | null>(null)
   const onlineRefund = useSave<{ refunds: { status: string; detail: string }[]; not_refunded: string }>([['invoice', id], ['invoices']], (r) => {
@@ -173,6 +175,9 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const whole = [safeFils(inv.state.balance), safeFils(inv.state.balance) + writtenOff].find((v) => v === safeFils(pay.amount)) ?? -1n
   const extra = mode === 'collect' ? cashExtra([pay], whole, salonSet?.cash_rounding) : 0n
   const asked = safeFils(typed), outDue = asked < due.byHand ? asked : due.byHand, out = refund.way === 'cash' ? cashBack(inv.payments, outDue, inv.tip, salonSet?.cash_rounding) : outDue
+  const returning = inv.lines.filter((l) => safeFils(ret[l.id]) > 0n)
+  const shelf = (l: Invoice['lines'][number]) => restockOf(l, ret[l.id] ?? '', restock[l.id], !!notBack[l.id], pieces[l.id] ?? [])
+  const unsaid = mode === 'return' && returning.some((l) => shelf(l) === null)
   const submit = mode === 'collect'
     ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
       ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : roundCash([pay], whole, salonSet?.cash_rounding)[0]], ...(recover ? { recover: true } : {}) } })
@@ -180,11 +185,11 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     : mode === 'unwrite' ? () => collect.save({ path: `/pos/bad-debts/${lost.doc}/cancel`, idempotencyKey: key, body: { reason } })
     : mode === 'return'
       ? () => card.ask('return', (headers) => credit.saveAsync({ path: `/pos/invoices/${id}/credit-notes`, idempotencyKey: key, headers, body: {
-        reason, lines: Object.entries(ret).filter(([, v]) => safeFils(v) > 0n).map(([lid, amount]) => ({ invoice_line_id: Number(lid), amount, restock_qty: restock[Number(lid)] || '0', serials: pieces[Number(lid)] ?? [] })),
+        reason, lines: returning.map((l) => ({ invoice_line_id: l.id, amount: ret[l.id], restock_qty: shelf(l) ?? '0', serials: notBack[l.id] ? [] : pieces[l.id] ?? [] })),
         refund: giving } }).catch((e) => { if (Object.keys(headers).length) throw e }))
       : mode === 'giveback' ? () => { if (giving && giving !== 'missing') credit.save({ path: `/pos/invoices/${id}/refunds`, idempotencyKey: key, body: { method: giving.method, amount: giving.amount } }) }
       : undefined
-  const checked = submit && (() => { const stop = (mode === 'return' || mode === 'giveback') && giving === 'missing'; setMissing(stop); if (!stop) submit() })
+  const checked = submit && (() => { const stop = (mode === 'return' || mode === 'giveback') && giving === 'missing'; setMissing(stop); if (!stop && !unsaid) submit() })
   return (
     <Dialog open wide title={inv.number} onClose={onClose} onSubmit={checked} busy={collect.busy || credit.busy}
       submitLabel={mode === 'collect' ? t('inv.collect') : mode === 'writeoff' ? t('inv.writeOff') : mode === 'unwrite' ? t('inv.writeOffCancel') : mode === 'giveback' ? t('inv.giveBackGo') : t('inv.issueReturn')}>
@@ -201,8 +206,10 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
             {!!l.serials?.length && <div className="cap muted"><bdi>{l.serials.map((s) => s.serial).join(', ')}</bdi></div>}{!!l.batches?.length && <div className="cap muted">{t('stk.batchNo')}: <bdi>{l.batches.map((b) => b.number).join(', ')}</bdi></div>}{mode === 'return' && <BoughtBack line={l} />}</td>
           <td><bdi>{l.qty}</bdi></td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.discount, lang)}</td><td className="n money">{formatKWD(l.line_total, lang)}</td>
           {mode === 'return' && <td className="n"><input className="input" dir="ltr" inputMode="decimal" placeholder={left} style={{ width: 100 }} value={ret[l.id] ?? ''} onChange={(e) => setRet({ ...ret, [l.id]: e.target.value })} />
-            {l.kind === 'product' && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} step="any" readOnly={!!l.serials?.length} style={{ width: 64 }} value={restock[l.id] ?? ''} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}
-            {!!l.serials?.length && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => { setPieces({ ...pieces, [l.id]: v }); setRestock({ ...restock, [l.id]: v.length ? String(v.length) : '' }) }} />}</td>}
+            {l.kind === 'product' && safeFils(ret[l.id]) > 0n && <>
+              {!notBack[l.id] && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} step="any" readOnly={!!l.serials?.length} style={{ width: 64 }} value={l.serials?.length ? pieces[l.id]?.length || '' : restock[l.id] ?? goodsOf(l, ret[l.id])} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}
+              {!notBack[l.id] && !!l.serials?.length && <PieceChoice line={l} value={pieces[l.id] ?? []} onChange={(v) => setPieces({ ...pieces, [l.id]: v })} />}
+              <label className="cap row"><input type="checkbox" checked={!!notBack[l.id]} onChange={(e) => setNotBack({ ...notBack, [l.id]: e.target.checked })} />{t('inv.notBack')}</label></>}</td>}
         </tr> })}</tbody></table></div>
       <div className="list">
         {inv.payments.map((p) => <div className="li" key={p.id}><Icon name={p.direction === 'in' ? 'wallet' : 'undo'} /><div className="grow small">{p.direction === 'out' && `${t('inv.refund')} · `}{methodLabel(p, t, lang)}{p.reference && <> · <span className="code">{p.reference}</span></>}{p.direction === 'out' && safeFils(p.rounding ?? '0') !== 0n && <> · {t('till.rounding')} <span className="money">{formatKWD(p.rounding!, lang)}</span></>}<div className="cap muted">{dt(p.received_at, lang)}</div></div><b className="money">{p.direction === 'out' ? '-' : ''}{formatKWD(p.amount, lang)}</b></div>)}
@@ -255,6 +262,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       {mode === 'return' && <>
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
         <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
+        {unsaid && <div className="notice warn" role="status"><Icon name="alert" /><span>{t('inv.sayRestock')}</span></div>}
         {retTotal > 0n && due.now <= 0n && <div className="notice info"><Icon name="info" /><span>{t('inv.nothingBack')}</span></div>}
       </>}
       {mode === 'giveback' && <div className="small muted">{t('inv.giveBackHelp')}</div>}

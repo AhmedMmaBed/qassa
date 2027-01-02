@@ -1162,6 +1162,8 @@
     "refundAmount": "Amount refunded",
     "returnHelp": "A return issues a credit note; the original invoice never changes. Cash refunds need an open drawer.",
     "restock": "Back to stock",
+    "notBack": "Damaged or not returned",
+    "sayRestock": "Enter how much of each item goes back to stock, or tick \"Damaged or not returned\".",
     "pointsUsed": "Points redeemed",
     "waSent": "Receipt sent to the customer on WhatsApp from the salon’s number",
     "waSentShort": "Sent ✓",
