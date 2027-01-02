@@ -1,0 +1,99 @@
+group,code,name_ar,name_en,type,parent,postable
+rename,1105,مستحق من شركات التوصيل ووسائل دفع أخرى,Delivery companies and other payment methods,asset,11,yes
+rename,1120,مخزون منتجات جاهزة للبيع,Ready goods for resale,asset,11,yes
+rename,1121,مخزون المواد الغذائية والتغليف,Food and packaging inventory,asset,11,yes
+rename,4101,مبيعات الوجبات,Meal sales,revenue,4,yes
+rename,4201,مبيعات المنتجات الجاهزة,Ready goods sales,revenue,4,yes
+rename,5101,تكلفة المنتجات الجاهزة المباعة,Cost of ready goods sold,expense,5,yes
+rename,5102,تكلفة المواد الغذائية المستهلكة,Food cost (ingredients used),expense,5,yes
+rename,5303,عمولات شركات التوصيل والدفع الإلكتروني,Delivery company and payment fees,expense,5,yes
+asset_classes,12011,أثاث وتجهيزات,Furniture and fixtures,asset,1201,yes
+asset_classes,12012,سيارات,Vehicles,asset,1201,yes
+asset_classes,12013,آلات ومعدات المطبخ,Machinery and equipment,asset,1201,yes
+asset_classes,12014,كمبيوتر وبرامج,Computers and software,asset,1201,yes
+asset_classes,12015,إلكترونيات,Electronics,asset,1201,yes
+asset_classes,12091,مجمع إهلاك أثاث وتجهيزات,Acc. dep. Furniture and fixtures,asset,1209,yes
+asset_classes,12092,مجمع إهلاك سيارات,Acc. dep. Vehicles,asset,1209,yes
+asset_classes,12093,مجمع إهلاك آلات ومعدات المطبخ,Acc. dep. Machinery and equipment,asset,1209,yes
+asset_classes,12094,مجمع إهلاك كمبيوتر وبرامج,Acc. dep. Computers and software,asset,1209,yes
+asset_classes,12095,مجمع إهلاك إلكترونيات,Acc. dep. Electronics,asset,1209,yes
+asset_classes,53041,إهلاك أثاث وتجهيزات,Furniture and fixtures depreciation,expense,5304,yes
+asset_classes,53042,إهلاك سيارات,Vehicles depreciation,expense,5304,yes
+asset_classes,53043,إهلاك آلات ومعدات المطبخ,Machinery and equipment depreciation,expense,5304,yes
+asset_classes,53044,إهلاك كمبيوتر وبرامج,Computers and software depreciation,expense,5304,yes
+asset_classes,53045,إهلاك إلكترونيات,Electronics depreciation,expense,5304,yes
+base,11301,إيجار مدفوع مقدمًا,Prepaid rent,asset,1130,yes
+base,11302,تأمين مدفوع مقدمًا,Prepaid insurance,asset,1130,yes
+base,11303,اتصالات مدفوعة مقدمًا,Prepaid telecommunication,asset,1130,yes
+base,11304,اشتراكات مدفوعة مقدمًا,Prepaid subscriptions,asset,1130,yes
+base,11305,تسويق مدفوع مقدمًا,Prepaid marketing,asset,1130,yes
+base,1170,ذمم مدينة أخرى,Other receivables,asset,11,yes
+base,1171,مستحق من أطراف ذات علاقة,Due from related parties,asset,11,yes
+base,1180,دفعات مقدمة للموردين,Advances to suppliers,asset,11,yes
+base,1190,أصول متداولة أخرى,Other current assets,asset,11,yes
+base,21301,إعلانات مستحقة,Accrued advertisement fees,liability,2130,yes
+base,21302,أتعاب تدقيق مستحقة,Accrued audit fees,liability,2130,yes
+base,21303,أتعاب مهنية مستحقة,Accrued professional fees,liability,2130,yes
+base,21304,إيجار مستحق,Accrued rent,liability,2130,yes
+base,2132,مخصص إجازات الموظفين,Provision for staff leave,liability,21,yes
+base,2133,مستحقات أخرى للموظفين,Staff payable,liability,21,yes
+base,2134,تأمينات اجتماعية مستحقة,Social security payable,liability,21,yes
+base,2170,أرصدة دائنة أخرى,Other credit balances,liability,21,yes
+base,2171,مستحق لأطراف ذات علاقة,Due to related parties,liability,21,yes
+base,2173,قروض قصيرة الأجل,Short-term loans,liability,21,yes
+base,22,الالتزامات غير المتداولة,Non-current liabilities,liability,2,no
+base,2201,مخصص مكافأة نهاية الخدمة,End-of-service benefits provision,liability,22,yes
+base,2203,قروض طويلة الأجل,Long-term loans,liability,22,yes
+base,2290,التزامات أخرى,Other liabilities,liability,22,yes
+base,51021,تغليف وعبوات,Packaging,expense,5102,yes
+base,5104,بضاعة منتهية الصلاحية,Expired goods,expense,5,yes
+base,5105,فروق الجرد,Stock count differences,expense,5,yes
+base,5106,بضاعة مفقودة في النقل,Goods lost in transit,expense,5,yes
+base,5203,تأمينات اجتماعية,Social security,expense,5,yes
+base,5204,إجازات الموظفين,Employee leave,expense,5,yes
+base,5205,تذاكر سفر الموظفين,Staff air tickets,expense,5,yes
+base,5206,تأمين طبي,Medical insurance,expense,5,yes
+base,5207,رسوم استقدام,Recruitment fees,expense,5,yes
+base,5208,بدل مواصلات,Transportation allowance,expense,5,yes
+base,5209,بدل سكن,House allowance,expense,5,yes
+base,5210,بدلات أخرى,Other allowances,expense,5,yes
+base,5211,مكافآت,Staff bonus,expense,5,yes
+base,5212,عمل إضافي,Overtime,expense,5,yes
+base,5213,سكن الموظفين,Staff accommodation,expense,5,yes
+base,5214,رواتب الإدارة,Administrative salaries,expense,5,yes
+base,5215,حوافز المبيعات,Sales incentives,expense,5,yes
+base,53081,تليفون وإنترنت,Telephone and internet,expense,5308,yes
+base,53091,استشارات,Consultants,expense,5309,yes
+base,53092,مصروفات قانونية,Legal expenses,expense,5309,yes
+base,5311,نقل وتوصيل,Transport and delivery,expense,5,yes
+base,5312,تبريد وصيانة ثلاجات,Refrigeration,expense,5,yes
+base,5315,ديون معدومة,Bad debts,expense,5,yes
+base,5316,سيارات ووقود,Vehicles and fuel,expense,5,yes
+base,5320,مصروف مكافأة نهاية الخدمة,End-of-service benefits,expense,5,yes
+base,5330,تأمين,Insurance,expense,5,yes
+base,5331,نظافة,Cleaning,expense,5,yes
+base,5332,مصروفات ومستلزمات مكتبية,Office expenses and supplies,expense,5,yes
+base,5333,رسوم حكومية,Government fees,expense,5,yes
+base,5334,قرطاسية ومطبوعات,Stationery and printing,expense,5,yes
+base,5335,رسوم امتياز (فرنشايز),Franchise fees,expense,5,yes
+base,5336,تقنية معلومات,I.T. expenses,expense,5,yes
+base,5337,هوية وعلامة تجارية,Branding,expense,5,yes
+base,5338,ضيافة ووجبات,Meals and entertainment,expense,5,yes
+base,5339,سفر,Travel,expense,5,yes
+base,5340,تحميل وتنزيل,Loading,expense,5,yes
+base,5341,تطوير المنيو,Research and development,expense,5,yes
+base,5350,رسوم بنكية,Bank fees,expense,5,yes
+base,5351,فوائد قروض,Interest expense,expense,5,yes
+base,5352,مصروفات تمويل أخرى,Other finance charges,expense,5,yes
+base,5354,فروق عملة,Foreign exchange gain or loss,expense,5,yes
+key_money,1210,خلو الرجل,Key money,asset,12,yes
+key_money,1219,مجمع إطفاء خلو الرجل,Acc. amortization key money,asset,12,yes
+key_money,5360,إطفاء خلو الرجل,Key money amortization,expense,5,yes
+leases,1220,أصول حق الاستخدام (إيجار),Right-of-use assets,asset,12,yes
+leases,1229,مجمع إهلاك أصول حق الاستخدام,Acc. dep. right-of-use assets,asset,12,yes
+leases,2172,التزام الإيجار، الجزء المتداول,"Lease liability, current",liability,21,yes
+leases,2202,التزام الإيجار، الجزء غير المتداول,"Lease liability, non-current",liability,22,yes
+leases,5353,فوائد التزام الإيجار,Interest on lease liability,expense,5,yes
+leases,5361,إهلاك أصول حق الاستخدام,Right-of-use depreciation,expense,5,yes
+reserves,3202,احتياطي قانوني,Statutory reserve,equity,3,yes
+reserves,3203,احتياطي اختياري,Voluntary reserve,equity,3,yes
