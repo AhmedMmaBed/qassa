@@ -25,12 +25,14 @@ import { cashBack, cashExtra, roundCash } from '../till/rounding'
 import { OfflineSetup } from '../offline/OfflineSetup'
 import { usePayMethods } from '../payMethods'
 import { RegisterPicker, useRegister } from '../register'
-import { addProduct, addQty, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
+import { addProduct, addQty, badAmount, balanced, goodQty, keyName, lineBody, lineReady, loadKeys, paymentsBody, piecesMissing, saveKeys, settle, trimQty, withSerials, type Action, type CartLine, type Payment } from '../till/cart'
 import { ApprovalDialog, CustomerBox, ExchangeDialog, HeldDialog, InvoiceFinder, KeysDialog, PiecesDialog, useHeld, VariantDialog, type Exchange, type HeldCart } from '../till/dialogs'
 import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, oneRow, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
+import { sentPlace } from '../till/sent'
+import { useCheckout } from '../till/useCheckout'
 import { Together } from '../till/Together'
 import { Receipt } from './Invoices'
 import { safeFils, useOpenSession } from './POS'
@@ -204,8 +206,8 @@ export default function RetailPOS() {
     setLines([]); setCards([]); setGiftErr(null); setGiftLeft(null); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
     setAgeOk(0); setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
   }, [])
-  const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
-  const sale = useSave<Invoice>(refresh, (inv) => { setThanks({ total: inv.total, change: back !== null && back > 0n ? fromFils(back) : '0.000' }); if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
+  const refresh = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
+  const sale = useCheckout(sentPlace(membership?.tenant_id, branch?.id), refresh, (inv) => { setThanks({ total: inv.total, change: back !== null && back > 0n ? fromFils(back) : '0.000' }); if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
   const hold = useSave<unknown>([['held']], () => { toast(t('till.heldDone')); reset() })
   const saveQuote = useSave<Quotation>([['quotations']], (d) => { toast(t('till.quoteDone', { n: d.number })); reset(); nav('/quotations', { state: { open: d.id } }) })
   const bossNeeded = [sale.error, saveQuote.error].some((e) => e instanceof ApiError && NEEDS_BOSS.includes(e.code)) && !can('pos.discount.override')
@@ -232,8 +234,9 @@ export default function RetailPOS() {
   }
   const send = (pays: Payment[]) => {
     const body = { ...cartBody, expected_total: q!.total, note, approval: noteFor('sale'), payments: roundCash(paymentsBody(pays, due), due, settings?.cash_rounding), age_checked: age > 0 && ageOk >= age }
-    if (exchange) boss.ask('return', (headers) => sale.saveAsync({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, headers, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } }).catch((e) => { if (Object.keys(headers).length && !(e instanceof ApiError && NEEDS_BOSS.includes(e.code))) throw e }))
-    else sale.save({ path: '/pos/checkout', idempotencyKey: key, body })
+    const secret = cards.length > 0 || pays.some((p) => p.method === 'gift')      // a gift card's number is never written on the device
+    if (exchange) boss.ask('return', (headers) => sale.saveAsync({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, headers, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } }, fromFils(due), secret).catch((e) => { if (Object.keys(headers).length && !(e instanceof ApiError && NEEDS_BOSS.includes(e.code))) throw e }))
+    else sale.save({ path: '/pos/checkout', idempotencyKey: key, body }, q!.total, secret)
   }
   const resume = async (c: HeldCart) => {
     // what is on the counter now is put aside, not lost
@@ -288,7 +291,7 @@ export default function RetailPOS() {
     scan: () => { scanRef.current?.focus(); scanRef.current?.select() }, customer: () => document.getElementById('till-customer')?.focus(),
     hold: () => { if (has('held_sales') && lines.length && !cards.length && !quoteDoc && !exchange) setWin('hold') }, held: () => { if (has('held_sales')) setWin('held') }, invoices: () => { if (can('pos.invoices.view')) setWin('invoices') },
     cash: () => one('cash'), knet: () => one('knet'), pay: checkout, removeLast: () => { if (!locked && lines.length) remove(lines[lines.length - 1]) }, clear }
-  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(boss.open || typing || win || receipt || sold || newCard || model || exchangeFrom || pieces) }
+  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(sale.busy || boss.open || typing || win || receipt || sold || newCard || model || exchangeFrom || pieces) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const { acts: a, keys: k, busy } = latest.current
@@ -403,6 +406,7 @@ export default function RetailPOS() {
           {split && rows.map((p) => <div className="row" key={p.key} style={{ flexWrap: 'nowrap' }}><span className="grow small">{methods.find(([m]) => m === p.method)?.[1]}</span>
             <input className="input mini" dir="ltr" inputMode="decimal" aria-label={t('inv.amount')} value={p.amount ?? fromFils(p.fils)} onChange={(e) => setPays(pays.map((x) => (x.key === p.key ? { ...x, amount: e.target.value } : x)))} />
             <button type="button" className="btn ghost sm" aria-label={t('till.remove')} onClick={() => { const left = pays.filter((x) => x.key !== p.key); setPays(left.length === 1 ? [{ ...left[0], amount: null }] : left) }}><Icon name="close" /></button></div>)}
+          {pays.some((p) => badAmount(p.amount)) && <div className="notice bad" role="alert">{t('errors.invalid_amount')}</div>}
           {rows.filter((p) => p.fils > 0n && refNeeded(p.method)).map((p) => p.method === 'gift' ? <div className="field" key={p.key}>{t('gift.number')}<div className="row" style={{ flexWrap: 'nowrap' }}><input className="input grow" dir="ltr" autoFocus autoComplete="off" aria-label={t('gift.number')} value={p.reference} onChange={(e) => { setGiftErr(null); setGiftLeft(null); setPays(pays.map((x) => (x.key === p.key ? { ...x, reference: e.target.value } : x))) }} onKeyDown={(e) => { if (e.key === 'Enter' && p.reference.trim()) { e.preventDefault(); takeCard(p.reference.trim()) } }} />
               <button type="button" className="btn sm" disabled={!p.reference.trim()} onClick={() => takeCard(p.reference.trim())}>{t('gift.check')}</button></div>{giftLeft !== null && <small>{t('gift.balance')}: <b className="money">{formatKWD(giftLeft, lang)}</b></small>}<ErrorText error={giftErr} /></div>
             : <label className="field" key={p.key}>{t(p.method === 'transfer' ? 'pos.transferRef' : p.method === 'knet' ? 'pos.knetRef' : 'pos.txRef')}

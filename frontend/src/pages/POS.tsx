@@ -9,7 +9,6 @@ import { OfflineSetup } from '../offline/OfflineSetup'
 import { useBranch } from '../branch'
 import { overCashLimit } from '../cashLimit'
 import { ErrorText } from '../components/ErrorText'
-import { useSave } from '../components/hooks'
 import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
 import { formatKWD, fromFils, toFils, safeFils } from '../money'
 import { Rounding } from '../till/Rounding'
@@ -26,6 +25,9 @@ import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
+import { badAmount } from '../till/cart'
+import { sentPlace, wasSold } from '../till/sent'
+import { useCheckout } from '../till/useCheckout'
 import { cartKey, dropCart, loadCart, storeCart, withoutCustomer } from '../till/salonCart'
 
 type Kind = 'service' | 'product' | 'package'
@@ -143,6 +145,7 @@ export default function POS() {
     Promise.all([c.appointment ? api<Appointment>(`/booking/appointments/${c.appointment}`).catch(gone) : null, c.customer ? api<Customer>(`/customers/${c.customer}`).catch(gone) : null]).then(([a, cust]) => {
       if (!live) return
       setKept(place)
+      if (wasSold(c.key)) { dropCart(place); return }                   // its answer came while this was being read
       // a booking paid or cancelled meanwhile must not be paid again as an ordinary sale
       if (c.appointment && (!a || a.invoice_id || ['invoiced', 'cancelled', 'no_show'].includes(a.status))) { dropCart(place); toast(t('pos.cartBookingDone')); return }
       const x = cust ? c : withoutCustomer(c)
@@ -207,18 +210,19 @@ export default function POS() {
   }
   // the limit is on the sale itself: deposit included, tip left out
   const noCash = overCashLimit(quote.data?.total, salonSet?.cash_limit) && payments(mode, ref).some((p) => p.method === 'cash')
-  const splitOk = mode !== 'split' || safeFils(split.cash) + safeFils(split.card) === total
+  const splitBad = mode === 'split' && (badAmount(split.cash) || badAmount(split.card))
+  const splitOk = mode !== 'split' || !splitBad && safeFils(split.cash) + safeFils(split.card) === total
   const extra = cashExtra(payments(mode, ref), total, salonSet?.cash_rounding)
   const change = mode === 'cash' && tendered ? safeFils(tendered) - total - extra : null
   const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
-  const { save, busy, error } = useSave<Invoice>([['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
+  const { save, busy, error } = useCheckout(sentPlace(membership?.tenant_id, branch?.id), [['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
     setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset()
   })
   const printer = useHardware().receipt
   const finished = useAutoPrint(salonSet?.till_auto_print ? printer : null)
   const checkout = (how: Mode = mode, number = ref) => save({ path: '/pos/checkout', idempotencyKey: key, body: {
     ...cartBody, appointment_id: appointment?.id ?? null, beneficiary_id: beneficiary, expected_total: quote.data!.total,
-    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: roundCash(payments(how, number), total, salonSet?.cash_rounding) } })
+    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: roundCash(payments(how, number), total, salonSet?.cash_rounding) } }, totalStr)
   const ready = lines.length > 0 && !busy && fresh && !lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) && !needsDrawer && !(safeFils(tip) > 0n && !tipStaff)
   const onePress = (m: Quick) => {
     const number = m === 'knet' ? knetNumber(mode, ref) : ''
@@ -369,6 +373,7 @@ export default function POS() {
             <label className="field">{t('pos.m.cash')}<input className="input" dir="ltr" inputMode="decimal" value={split.cash} onChange={(e) => setSplit({ ...split, cash: e.target.value })} /></label>
             <label className="field">{t('pos.m.knet')}<input className="input" dir="ltr" inputMode="decimal" value={split.card} onChange={(e) => setSplit({ ...split, card: e.target.value })} /></label>
           </div>}
+          {splitBad && <div className="notice bad" role="alert">{t('errors.invalid_amount')}</div>}
           <Rounding extra={extra} cash={(mode === 'split' ? safeFils(split.cash) : total) + extra} />
           {(mode === 'transfer' || (knetRef && (mode === 'knet' || (mode === 'split' && safeFils(split.card) > 0n))) || ownMethods.some((m) => mode === `custom:${m.id}` && m.needs_reference)) && total > 0n &&
             <label className="field">{t(mode === 'transfer' ? 'pos.transferRef' : mode.startsWith('custom:') ? 'pos.txRef' : 'pos.knetRef')}<input id={mode === 'knet' ? 'knet-ref' : undefined} className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RProduct } from '../pages/Products'
-import { addProduct, addQty, allowedKey, balanced, goodQty, keyName, lineBody, lineReady, paymentsBody, piecesMissing, settle, withSerials, type Payment } from './cart'
+import { addProduct, addQty, allowedKey, badAmount, balanced, goodQty, keyName, lineBody, lineReady, paymentsBody, piecesMissing, settle, withSerials, type Payment } from './cart'
 
 const p = (id: number, o: Partial<RProduct> = {}) => ({ id, sku: `S${id}`, name_ar: 'x', name_en: '', sale_price: '1.000', open_price: false, image_url: '', decimals: 0, unit_name: '', unit_name_en: '',
   units: [{ id: 9, unit: 1, name_ar: 'كرتون', name_en: 'Carton', factor: '12', decimals: 0, price: null, for_sale: true, for_purchase: true }], stock: '5', stocked: true, attributes: {}, ...o }) as RProduct
@@ -60,4 +60,14 @@ describe('products sold piece by piece', () => {
     expect(piecesMissing(withSerials(l, ['B', 'C']))).toBe(0)
     expect(withSerials(l, ['B', 'C']).qty).toBe('2')
   })
+})
+
+it('an amount that cannot be read stops the payment, and the other method does not fill itself in', () => {
+  const split = (v: string): Payment[] => [{ key: 'a', method: 'cash', amount: v, reference: '' }, { key: 'b', method: 'knet', amount: null, reference: '1' }]
+  for (const v of ['-1', 'abc', '1.0005']) {
+    expect(badAmount(v)).toBe(true)
+    expect(balanced(split(v), 4000n)).toBe(false)
+    expect(settle(split(v), 4000n)[1].fils).toBe(0n)
+  }
+  for (const v of ['', '0', '1.5']) { expect(badAmount(v)).toBe(false); expect(balanced(split(v), 4000n)).toBe(true) }
 })

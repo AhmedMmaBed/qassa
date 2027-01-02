@@ -24,6 +24,10 @@ import OfflinePOS from './pages/OfflinePOS'
 import CustomerDisplay from './display/CustomerDisplay'
 import Devices from './hardware/Devices'
 import TillSettings from './till/TillSettings'
+import { LostAnswer, ParkedSales } from './till/LostAnswer'
+import { cartKey, dropCart } from './till/salonCart'
+import { sentPlace } from './till/sent'
+import { useSent } from './till/useCheckout'
 import HardwareHost from './hardware/HardwareHost'
 import Labels from './hardware/Labels'
 import OfflineReceipts from './pages/OfflineReceipts'
@@ -161,8 +165,14 @@ function TillRoute() {
   const { branch } = useBranch()
   const { has, mode, ready } = useFeatures(branch?.id)
   const [busy, setBusy] = useState(false)      // a receipt made offline is still on the screen: let the cashier finish with it
-  if (online && !busy && !ready) return null
-  return !online || busy ? <OfflinePOS onBusy={setBusy} /> : has('retail_pos') && mode !== 'salon' ? <RetailPOS /> : <POS />
+  const { me, membership } = useAuth()
+  const [n, setN] = useState(0)
+  const place = sentPlace(membership?.tenant_id, branch?.id)
+  // a sale on its way keeps its screen: the offline till would hold the same goods, and sell them a second time
+  const held = useSent(place).some((x) => !x.parked) && ready && !busy
+  const next = () => { dropCart(`qassa.till.${membership?.tenant_id}.${branch?.id}`); dropCart(cartKey(membership?.tenant_id, branch?.id, me?.id)); setN(n + 1) }
+  return <><ParkedSales place={place} online={online} /><LostAnswer place={place} onPark={next} />
+    {online && !busy && !ready ? null : (!online && !held) || busy ? <OfflinePOS key={n} onBusy={setBusy} /> : has('retail_pos') && mode !== 'salon' ? <RetailPOS key={n} /> : <POS key={n} />}</>
 }
 
 function TrainingBanner() {

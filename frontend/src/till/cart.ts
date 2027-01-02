@@ -41,9 +41,13 @@ export const lineReady = (l: CartLine) => goodQty(l.qty, l.unit_id ? l.product.u
   && (l.unit_price === undefined || safe(l.unit_price) > 0n) && (l.override_price === undefined || safe(l.override_price) > 0n)
 
 /** What each payment row comes to, in fils; the row without an amount takes the rest. "credit" is money not paid yet. */
+/** Typed, and not an amount that can be paid: a word, a minus, a fourth decimal. Empty is simply not typed yet. */
+export const badAmount = (v: string | null) => { if (!v?.trim()) return false; try { return toFils(v) < 0n } catch { return true } }
+
 export function settle(pays: Payment[], total: bigint): (Payment & { fils: bigint })[] {
   const fixed = pays.reduce((a, p) => a + (p.amount === null ? 0n : safe(p.amount)), 0n)
-  const rest = total > fixed ? total - fixed : 0n
+  // with one that cannot be read, nobody knows what is left: the other method must not fill itself in
+  const rest = total > fixed && !pays.some((p) => badAmount(p.amount)) ? total - fixed : 0n
   let given = false
   return pays.map((p) => { if (p.amount !== null) return { ...p, fils: safe(p.amount) }; const fils = given ? 0n : rest; given = true; return { ...p, fils } })
 }
@@ -54,7 +58,7 @@ export function paymentsBody(pays: Payment[], total: bigint) {
 }
 
 /** Settled when the rows come to exactly the total. */
-export const balanced = (pays: Payment[], total: bigint) => settle(pays, total).reduce((a, p) => a + p.fils, 0n) === total
+export const balanced = (pays: Payment[], total: bigint) => !pays.some((p) => badAmount(p.amount)) && settle(pays, total).reduce((a, p) => a + p.fils, 0n) === total
 
 export type Action = 'scan' | 'customer' | 'hold' | 'held' | 'invoices' | 'pay' | 'cash' | 'knet' | 'removeLast' | 'clear'
 export const DEFAULT_KEYS: Record<Action, string> = { scan: 'F2', customer: 'F3', hold: 'F4', held: 'F6', invoices: 'F7', cash: 'F8', knet: 'F9', pay: 'F10', removeLast: 'Ctrl+Backspace', clear: 'Ctrl+Delete' }
