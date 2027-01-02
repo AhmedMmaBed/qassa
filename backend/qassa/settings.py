@@ -267,6 +267,8 @@ QASSA["COOLIFY_WILDCARD"] = env("COOLIFY_WILDCARD", "")   # names right under th
 # D-017 KlickPay. Production URL is not published by KlickPay yet: keep staging until they confirm in writing.
 QASSA["KLICKPAY_URLS"] = {"staging": env("KLICKPAY_STAGING_URL", "https://api.staging.klick-pay.com/v3"),
                           "production": env("KLICKPAY_PRODUCTION_URL", "")}
+QASSA["UPAYMENTS_URLS"] = {"staging": "https://sandboxapi.upayments.com/api/v1",     # production: after one full round in their sandbox
+                           "production": env("UPAYMENTS_PRODUCTION_URL", "")}
 # Social media marketing: an outside service. Without both values the feature says it is not available. Limits are per company and month.
 QASSA["SOCIAL_API_URL"] = env("SOCIAL_API_URL", "")
 QASSA["SOCIAL_PARTNER_KEY"] = env("SOCIAL_PARTNER_KEY", "")
