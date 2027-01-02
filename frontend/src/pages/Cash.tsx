@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, type CashSession } from '../api/client'
 import { useAuth } from '../auth'
@@ -85,7 +85,7 @@ function ShiftReport({ id, onClose }: { id: number; onClose: () => void }) {
     {r.tips !== '0.000' && row(t('pos.tip'), formatKWD(r.tips, lang))}
     {r.returns_count > 0 && row(t('shift.returns', { n: r.returns_count }), '-' + formatKWD(r.returns_total, lang))}
     <hr /><b className="small">{t('shift.byMethod')}</b>
-    {r.payments.map((p) => row(`${methodLabel(p, t, lang)} (${p.count})`, formatKWD(p.net, lang)))}
+    {r.payments.map((p) => <Fragment key={p.method}>{row(`${methodLabel(p, t, lang)} (${p.count})`, formatKWD(p.net, lang))}</Fragment>)}
     {r.payments.length === 0 && <div className="cap muted">—</div>}
     {(r.cash_rounding ?? '0.000') !== '0.000' && row(t('till.rounding'), formatKWD(r.cash_rounding!, lang))}
     <hr /><b className="small">{t('shift.drawer')}</b>
