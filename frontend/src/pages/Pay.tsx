@@ -9,7 +9,7 @@ import { formatKWD } from '../money'
 
 type Info = { status: string; amount: string; invoice: string; salon: string; retail?: boolean }
 
-/** Where KlickPay sends the customer back (/pay/<ref>). The state comes from our server, which checks with KlickPay. */
+/** Where the payment company sends the customer back (/pay/<ref>). The state comes from our server, which checks with that company. */
 export default function Pay() {
   const { t, i18n } = useTranslation()
   const ref = here().split('/')[2] || ''

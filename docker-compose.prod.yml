@@ -46,6 +46,7 @@ services:
       QASSA_FCM_SERVICE_ACCOUNT: ${QASSA_FCM_SERVICE_ACCOUNT:-}   # notifications on phones: off while empty
       QASSA_APP_MIN_VERSIONS: ${QASSA_APP_MIN_VERSIONS:-}         # e.g. {"kuw1": "1.1.0"}; empty stops no version
       KLICKPAY_PRODUCTION_URL: ${KLICKPAY_PRODUCTION_URL:-}       # set only once KlickPay confirms it in writing
+      UPAYMENTS_PRODUCTION_URL: ${UPAYMENTS_PRODUCTION_URL:-}     # https://uapi.upayments.com/api/v1, once it was tried in their sandbox
       COOLIFY_API_URL: ${COOLIFY_API_URL:-}      # D-016 (optional): new company domains are added to this app in Coolify
       COOLIFY_API_TOKEN: ${COOLIFY_API_TOKEN:-}
       COOLIFY_APP_UUID: ${COOLIFY_APP_UUID:-}

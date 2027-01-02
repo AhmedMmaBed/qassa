@@ -17,6 +17,7 @@ from apps.tenancy.context import tenant_context
 from apps.tenancy.models import Tenant
 from apps.tenancy.services.training import ERASED, KEPT
 from tests.conftest import client_for, make_company
+from tests.test_klickpay import subscribe
 from tests.test_offline import device, receipt, sync
 from tests.test_phase3_operations import book, checkout, open_drawer, salon, soon  # noqa: F401
 from tests.test_phase4 import make_product, receive
@@ -139,6 +140,7 @@ def test_nothing_reaches_customers_while_training(salon, monkeypatch):
     with tenant_context(s["t"].id):
         with pytest.raises(whatsapp.TrainingMode):
             whatsapp.send_text("96555551111", "x", kind="receipt")
+    subscribe(s)
     inv = practise(s)
     r = client_for(s["manager"], s["t"]).post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {"send": False}, format="json")
     assert r.status_code == 422 and r.json()["error"]["code"] == "training_no_online_payment"

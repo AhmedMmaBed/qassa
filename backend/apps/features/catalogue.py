@@ -45,6 +45,7 @@ FEATURES = [
     ("accounting_policies", "اعتماد السياسات المحاسبية", "Accounting policies", "finance", ["accounting"], ""),
     ("fifo_costing", "تكلفة البضاعة: الأقدم أولًا", "First in, first out costing", "finance", ["accounting_policies", "product_catalogue"], ""),
     ("bad_debts", "إعدام الديون", "Bad debts", "finance", ["accounting"], ""),
+    ("online_payments", "الدفع الأونلاين", "Online payments", "finance", [], ""),
     ("credit_limits", "حدود الائتمان", "Customer credit limits", "finance", ["customer_groups"], ""),
     ("promotions", "العروض المتقدمة", "Advanced promotions", "marketing", ["product_catalogue"], ""),
     ("gift_cards", "كروت الهدايا", "Gift cards", "marketing", [], ""),

@@ -10,6 +10,7 @@ import { BillLines } from '../components/BillLines'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
+import { ShotView } from '../support/Shot'
 import { TicketDetails, type Details } from '../support/TicketDetails'
 import { formatKWD } from '../money'
 import { dayText } from '../signup/steps'
@@ -23,7 +24,7 @@ type Dash = {
 export type SubInvoice = { id: number; number: string; tenant: number; tenant_name: string; plan_name_ar: string; plan_name_en: string; period_start: string; period_end: string
   kind: 'period' | 'added'; lines: BillLine[]; amount: string; due_on: string; status: 'issued' | 'paid' | 'void'; overdue: boolean; paid_at: string | null; paid_method: string; paid_reference: string }
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
-  branch_name_ar: string; branch_name_en: string; details: Details
+  branch_name_ar: string; branch_name_en: string; details: Details; has_shot: boolean
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
   city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected' | 'suspect'; notes: string; created_at: string
@@ -146,6 +147,7 @@ export function TicketThread({ ticket, replyPath, platform, onClose }: { ticket:
       {ticket && <>
         {platform && <div className="cap muted">{ticket.tenant_name}</div>}
         {platform && <TicketDetails d={ticket.details} branch={nameOf({ name_ar: ticket.branch_name_ar, name_en: ticket.branch_name_en }, i18n.language)} />}
+        {ticket.has_shot && <ShotView key={ticket.id} path={replyPath.replace(/reply$/, 'shot')} />}
         <div className="list">{ticket.messages.map((m) => <div key={m.id} className="card" style={{ boxShadow: 'none', background: m.from_platform ? 'var(--brand-soft)' : 'var(--surface-2)' }}>
           <div className="cap muted">{m.from_platform ? t('pc.platformTeam') : m.author_name} · <bdi>{fmtDate(m.created_at, i18n.language)}</bdi></div>
           <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div></div>)}</div>
