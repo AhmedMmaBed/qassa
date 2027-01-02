@@ -227,6 +227,8 @@ const _t = <String, List<String>>{
   'returnAll': ['إرجاع الكل', 'Return everything'],
   'left': ['المتبقي', 'Left'],
   'restockQty': ['يعود للمخزون', 'Back to stock'],
+  'notBack': ['تالف أو لم يرجع', 'Damaged or not returned'],
+  'sayRestock': ['اكتب كم رجع للمخزون لكل صنف، أو علّم «تالف أو لم يرجع»', 'Enter how much of each item goes back to stock, or tick "Damaged or not returned"'],
   'refundHow': ['طريقة الاسترداد', 'Refund method'],
   'refundAmt': ['المبلغ المسترد للعميل', 'Amount paid back'],
   'noRefund': ['بدون استرداد (رصيد على الفاتورة)', 'No refund (left as credit)'],
