@@ -308,6 +308,7 @@ const _t = <String, List<String>>{
   'n_approval.count': ['جرد ينتظر الموافقة', 'A stock count waits for approval'],
   'n_approval.drawer': ['وردية أُغلقت بفرق', 'A shift closed with a difference'],
   'n_task.mine': ['مهمة جديدة لك', 'A new task for you'],
+  'n_order.new': ['طلب جديد من المتجر الإلكتروني', 'A new order from the online shop'],
   'n_stock.low': ['منتجات وصلت إلى حد إعادة الطلب', 'Products at their reorder level'],
   'n_day.summary': ['ملخص اليوم السابق جاهز', 'The day’s summary is ready'],
   'n_insight.expiry': ['بضاعة قد تنتهي قبل بيعها', 'Goods that may expire unsold'],

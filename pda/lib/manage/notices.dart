@@ -64,7 +64,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
             final what = '${data['number'] ?? data['count'] ?? data['date'] ?? ''}', target = _target(n);
             return Card(
                 child: ListTile(
-                    leading: Icon(kind == 'approval.drawer' ? Icons.point_of_sale : kind.startsWith('approval.') ? Icons.rule : kind == 'task.mine' ? Icons.assignment_ind_outlined : kind == 'stock.low' ? Icons.inventory_2_outlined : kind.startsWith('insight.') ? Icons.lightbulb_outline : Icons.insights,
+                    leading: Icon(kind == 'approval.drawer' ? Icons.point_of_sale : kind.startsWith('approval.') ? Icons.rule : kind == 'task.mine' ? Icons.assignment_ind_outlined : kind == 'order.new' ? Icons.local_shipping_outlined : kind == 'stock.low' ? Icons.inventory_2_outlined : kind.startsWith('insight.') ? Icons.lightbulb_outline : Icons.insights,
                         color: !fresh ? muted : n['severity'] == 'urgent' ? red : accent),
                     title: Text(known('n_$kind') ? tr('n_$kind') : kind, style: TextStyle(fontWeight: fresh ? FontWeight.w800 : FontWeight.w500)),
                     subtitle: Text([if (what.isNotEmpty) '\u2066$what\u2069', nameOf(n, 'branch_name'), when(n['created_at'])].where((x) => x.isNotEmpty).join(' · ')),

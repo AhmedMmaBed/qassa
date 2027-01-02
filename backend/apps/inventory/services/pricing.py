@@ -110,6 +110,16 @@ class Pricer:
             return Price(amount, rule)
         return normal
 
+    def steps(self, p: Product) -> list[tuple[Decimal, Decimal]]:
+        """(from this quantity, each costs): where buying more changes the price of one, in the product's own unit."""
+        out, before = [], self.price(p).amount
+        for q in sorted({it.min_qty for _, _, it in self._candidates(p, None, Decimal("Infinity"), Decimal("Infinity"))} if self.lists else ()):
+            amount = self.price(p, q).amount if q > 1 else before
+            if amount is not None and amount != before:
+                out.append((q, amount))
+                before = amount
+        return out
+
 
 def base_unit_floor(p: Product, factor) -> Decimal | None:
     return money(p.min_price * factor) if p.min_price is not None else None

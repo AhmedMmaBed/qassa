@@ -12,6 +12,7 @@ from apps.audit.services.log import record as audit
 from apps.core.errors import DomainError
 from django.conf import settings
 
+from apps.platform.middleware import on_shop_domain
 from apps.platform.models import Plan, Subscription, TenantDomain
 from apps.identity.models import User
 from apps.tenancy.context import tenant_context
@@ -94,7 +95,7 @@ def onboard_tenant(spec: OnboardingSpec, actor=None) -> Tenant:
             if not plan.custom_domain:
                 raise DomainError(code="plan_no_custom_domain", details={"plan": plan.code})
             host = spec.custom_domain.strip().lower().rstrip(".")
-            if host.endswith("." + settings.TENANT_BASE_DOMAIN) or host in settings.PLATFORM_HOSTS or host == settings.TENANT_BASE_DOMAIN:
+            if host.endswith("." + settings.TENANT_BASE_DOMAIN) or host in settings.PLATFORM_HOSTS or host == settings.TENANT_BASE_DOMAIN or on_shop_domain(host):
                 raise DomainError(code="domain_reserved")
             if TenantDomain.objects.filter(host=host).exists():
                 raise DomainError(code="domain_taken")

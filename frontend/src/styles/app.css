@@ -194,3 +194,6 @@ body.tablet .mbar,body.tablet .mtabs{display:none}
 .li.secgo{flex-direction:row;align-items:center;width:100%;border-width:0 0 1px;background:none}
 .secbar{padding:7px 0}.secbar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .secdays bdi{white-space:nowrap}
+/* the shop's designer: what to change beside what it looks like */
+.designer{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;height:calc(100dvh - 170px);min-height:520px}
+@media(max-width:900px){.designer{grid-template-columns:minmax(0,1fr);height:auto}.designer>div:nth-child(2){height:80dvh!important}}

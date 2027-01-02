@@ -57,7 +57,7 @@ def sold(ctx: Ctx) -> dict[int, dict]:
 def stock_now(ctx, compare=""):
     q = levels(ctx).filter(qty__gt=0).select_related("product", "branch", "warehouse").order_by("product__name_ar", "product_id", "branch_id", F("warehouse_id").asc(nulls_first=True))
     a = q.order_by().aggregate(q=Sum("qty"), r=Sum("reserved"), v=Sum("value"))
-    return Table([NAME("المنتج", "Product"), SKU, BRANCH, PLACE, ON_HAND, Col("reserved", "qty", "محجوز لتحويل", "Held for a transfer"),
+    return Table([NAME("المنتج", "Product"), SKU, BRANCH, PLACE, ON_HAND, Col("reserved", "qty", "محجوز لتحويل أو طلب", "Held for a transfer or an order"),
                   Col("cost", "money", "متوسط التكلفة", "Average cost", cost=True), VALUE],
                  Pages(q, lambda x: {"_key": x.product_id, "name": name(x.product.name_ar, x.product.name_en), "sku": x.product.sku, "branch": name(x.branch.name_ar, x.branch.name_en),
                                      "place": place_name(x.warehouse), "on_hand": x.qty, "reserved": x.reserved, "cost": x.avg_cost, "value": x.value}),

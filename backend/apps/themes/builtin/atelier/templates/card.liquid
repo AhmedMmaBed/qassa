@@ -1,0 +1,2 @@
+<article class="card{% if p.state == 'out' %} gone{% endif %}"><a href="{{ p.url }}">{% render 'picture', p: p, t: t %}
+<h3>{{ p.name | truncate: 60 }}</h3>{% render 'price', p: p, t: t %}{% if p.options.size > 0 %}<span class="sizes">{% for o in p.options %}{% if forloop.index <= 6 %}{% if forloop.first != true %} · {% endif %}{% if o.state == "out" %}<s>{{ o.name }}</s>{% else %}{{ o.name }}{% endif %}{% endif %}{% endfor %}{% if p.options.size > 6 %} …{% endif %}</span>{% endif %}</a></article>

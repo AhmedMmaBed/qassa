@@ -21,6 +21,7 @@ from apps.tenancy.api.public import PublicManifestView, PublicSalonView
 from apps.booking.api import views as bk
 from apps.catalog.api import views as cat
 from apps.imports.api import views as imp
+from apps.orders.api import views as orders
 from apps.pos.api import bad_debts, cards, display, hardware
 from apps.pos.api import retail as till
 from apps.pos.api import gift_cards as gift
@@ -56,6 +57,7 @@ from apps.staff.api import mine as stf_me
 from apps.staff.api import views as stf
 from apps.features.api import views as feat
 from apps.social.api import views as soc
+from apps.storefront.api import views as shop
 
 api = "api/v1/"
 
@@ -486,6 +488,42 @@ urlpatterns = [
     path(api + "staff/<int:pk>/schedule", stf.StaffScheduleView.as_view()),
     path(api + "staff/<int:pk>/time-off", stf.StaffTimeOffView.as_view()),
     path(api + "staff/<int:pk>/time-off/<int:off_id>", stf.StaffTimeOffDetailView.as_view()),
+    # online shop: the company's side. Visitors are served by another service (qassa/shop_settings.py)
+    # orders of the online shop
+    path(api + "orders", orders.OrdersView.as_view()),
+    path(api + "orders/zones", orders.ZonesView.as_view()),
+    path(api + "orders/zones/<int:pk>", orders.ZoneView.as_view()),
+    path(api + "orders/<int:pk>", orders.OrderView.as_view()),
+    path(api + "orders/<int:pk>/accept", orders.OrderAcceptView.as_view()),
+    path(api + "orders/<int:pk>/ready", orders.OrderReadyView.as_view()),
+    path(api + "orders/<int:pk>/cancel", orders.OrderCancelView.as_view()),
+    path(api + "orders/slots", orders.SlotsView.as_view()),
+    path(api + "orders/slots/<int:pk>", orders.SlotView.as_view()),
+    path(api + "orders/trade", orders.TradeView.as_view()),
+    path(api + "orders/trade/<int:pk>", orders.TradeKeyView.as_view()),
+    path(api + "orders/quotes", orders.QuotesView.as_view()),
+    path(api + "orders/quotes/<int:pk>/answer", orders.QuoteAnswerView.as_view()),
+    path(api + "orders/quotes/<int:pk>/close", orders.QuoteCloseView.as_view()),
+    path(api + "orders/<int:pk>/change", orders.OrderChangeView.as_view()),
+    path(api + "orders/<int:pk>/leave", orders.OrderLeaveView.as_view()),
+    path(api + "orders/<int:pk>/paid", orders.OrderPaidView.as_view()),
+    path(api + "orders/<int:pk>/refused", orders.OrderRefusedView.as_view()),
+    path(api + "shop", shop.ShopView.as_view()),
+    path(api + "shop/logo", shop.ShopLogoView.as_view()),
+    path(api + "shop/products", shop.ShopProductsView.as_view()),
+    path(api + "shop/products/<int:pk>/photos", shop.ProductPhotosView.as_view()),
+    path(api + "shop/products/<int:pk>/details", shop.ListingDetailsView.as_view()),
+    path(api + "shop/charts", shop.SizeChartsView.as_view()),
+    path(api + "shop/charts/<int:pk>", shop.SizeChartView.as_view()),
+    path(api + "shop/photos/<int:pk>", shop.PhotoView.as_view()),
+    path(api + "shop/design", shop.DesignView.as_view()),
+    path(api + "shop/design/choices", shop.DesignChoicesView.as_view()),
+    path(api + "shop/design/publish", shop.DesignPublishView.as_view()),
+    path(api + "shop/design/versions/<int:pk>/restore", shop.DesignGoBackView.as_view()),
+    path(api + "shop/design/preview", shop.DesignPreviewView.as_view()),
+    path(api + "shop/design/pictures", shop.DesignPicturesView.as_view()),
+    path(api + "shop/design/pictures/<int:pk>", shop.DesignPictureView.as_view()),
+    path(api + "public/shop-pictures/<uuid:key>", shop.PublicPictureView.as_view()),
     # customer app
     path(api + "app/otp/request", capp.OtpRequestView.as_view()),
     path(api + "app/otp/verify", capp.OtpVerifyView.as_view()),

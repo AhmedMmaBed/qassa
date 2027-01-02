@@ -4,7 +4,7 @@ export type Page = NavItem & { at?: 'company' | 'branch' }
 export type Module = { id: string; icon: string; pages: Page[] }
 
 export const MODULES: [id: string, icon: string, paths: string[]][] = [
-  ['sales', 'receipt', ['/invoices', '/treasury', '/bookings', '/quotations', '/installments']],
+  ['sales', 'receipt', ['/invoices', '/orders', '/shop', '/treasury', '/bookings', '/quotations', '/installments']],
   ['till', 'cart', ['/till-settings', '/cash', '/offline-receipts', '/devices']],
   ['stock', 'box', ['/products', '/inventory', '/stock', '/labels', '/services', '/imports']],
   ['buying', 'truck', ['/purchasing', '/supplier-accounts', '/accounting/payables', '/buying-settings']],

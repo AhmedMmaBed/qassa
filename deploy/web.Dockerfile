@@ -23,4 +23,6 @@ COPY deploy/pwa /usr/share/nginx/html/pwa
 COPY deploy/proxy.inc /etc/nginx/proxy.inc
 # nginx's entrypoint renders templates with envsubst (PLATFORM_HOST) into conf.d/default.conf
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
+# a name nobody can own, until the shops' domain is set
+ENV SHOP_DOMAIN=shops.invalid
 RUN rm -f /etc/nginx/conf.d/default.conf

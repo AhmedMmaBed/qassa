@@ -4,6 +4,31 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — what each kind of online shop needs (docs/ecommerce/SHOPS.md; each part off until the company turns it on)
+- Clothes: a picture for each colour and size charts. Electronics: specifications, and up to 4 products side by side.
+- Groceries: delivery times with a limit, goods by weight, substitutes, and ordering the same again. Gifts: wrapping and a card message. Home: installation, and collecting from other branches.
+- Wholesale: a private link shows a customer their own prices and an order sheet. Prices can be hidden from everyone else. Visitors can ask for a price, and the answer is a quotation.
+- While preparing an order the shop can record the real weight, take something out, or send a substitute that costs no more. The customer sees what changed.
+### Added — the design of online shops (docs/ecommerce/SHOPS.md; off until the platform grants the feature)
+- Six themes, one for each kind of shop: home, fashion, grocery, electronics, beauty and gifts, wholesale. A shop opens with the one for its activity and may change it; nothing on the page is lost.
+- An editor beside a live preview on a phone or a computer: theme, colour, font, corners, and the sections of the home page, which are dragged into order.
+- Changes are saved as a draft that visitors do not see until it is published. The last 20 published designs can be brought back.
+### Added — orders in online shops, paid on receipt (docs/ecommerce/SHOPS.md; off until the company turns it on)
+- Visitors fill a cart and order for delivery or pickup, without an account. They see the whole price before confirming, follow the order on a page of its own, and may cancel until the shop accepts.
+- Goods are held as soon as an order arrives, and let go if nobody accepts or collects it in time.
+- A new screen, "Shop orders": accept, prepare, hand to the driver, take the money, or record that the customer did not take it. The invoice is issued when the goods leave. A new permission, "See and prepare the online shop's orders".
+- Delivery zones with a price, a smallest order and free delivery from an amount. A limit on what may be paid to the driver.
+- The management app tells the shop about a new order.
+- Do not turn it on for a real shop before a licensed accountant has approved how the driver's money is recorded.
+- One more service to deploy, `checkout`. Its cart and checkout never run a theme.
+### Added — online shops to look at (docs/ecommerce/SHOPS.md; off until the platform grants the feature)
+- A company chooses products and opens a shop in Arabic and English, with its till's prices and stock, categories, search, more photos and an order button on WhatsApp. No cart or payment yet.
+- The shops run as a service of their own with a processor limit, on a separate domain that never serves the back-office. Needs `QASSA_SHOP_DOMAIN`.
+
+### Added — groundwork for online shops (docs/ecommerce/, nothing visible yet)
+- A plan for a shop for every retail company, themes, and a marketplace for themes.
+- The theme engine: templates written by strangers are rendered with our own filters, limits, a clean-up of the page and rules for the browser.
+
 ### Changed — receipts sold without internet
 - A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
 - The invoice search finds a receipt by the number printed while offline (OFF-…).

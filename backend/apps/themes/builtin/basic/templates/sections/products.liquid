@@ -1,0 +1,1 @@
+<div class="wrap"><div class="cap"><h2>{{ s.title }}</h2>{% if s.products.size > 0 %}<a href="{{ s.url }}">{{ t.all }}</a>{% endif %}</div>{% render 'grid', products: s.products, t: t, site: site %}</div>

@@ -1,0 +1,6 @@
+{"name": "depot", "base": "basic", "name_ar": "المستودع", "name_en": "Depot", "version": "1.0.0",
+ "for_ar": "الجملة والتوزيع ومواد البناء", "for_en": "Wholesale, distribution and building materials",
+ "activities": ["wholesale", "distribution", "building_materials"],
+ "look": {"colour": "#9a3f0a", "font": "plain", "corners": "square"}, "start": ["hero", "products", "categories", "contact"],
+ "options": [{"key": "thumbs", "label_ar": "صور في القائمة", "label_en": "Pictures in the list", "values": ["on", "off"], "names_ar": ["تظهر", "مخفية"], "names_en": ["Shown", "Hidden"]}],
+ "pages": ["home", "list", "product", "compare", "message"]}

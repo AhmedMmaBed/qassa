@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useAuth } from '../auth'
 import { useBranch } from '../branch'
+import { dayName, flip, WEEK } from '../components/week'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
@@ -28,8 +29,6 @@ const BLANK: Form = { name_ar: '', name_en: '', kind: 'percent', value: '10', bu
 const isPercent = (k: Kind) => ['percent', 'buy_get', 'basket_percent'].includes(k)
 const isBasket = (k: Kind) => k.startsWith('basket')
 /** Monday is 0, as the server counts them; the week is shown from Saturday. */
-const WEEK = [5, 6, 0, 1, 2, 3, 4]
-const dayName = (d: number, lang: string) => new Date(Date.UTC(2024, 0, 1 + d)).toLocaleDateString(lang === 'ar' ? 'ar-KW' : 'en-GB', { weekday: 'short', timeZone: 'UTC' })
 
 export default function Promotions() {
   const { t, i18n } = useTranslation()
@@ -95,7 +94,6 @@ function Editor({ start, onClose }: { start: Form; onClose: () => void }) {
   const { save, busy, error } = useSave<unknown>([['promotions']], () => { toast(t('common.saved')); onClose() })
   const del = useSave<unknown>([['promotions']], onClose)
   const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }))
-  const flip = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
   const num = (key: 'max_uses' | 'max_uses_per_customer' | 'max_times', label: string) => <label className="field">{label}<input className="input" type="number" min={1} placeholder="∞" value={f[key] ?? ''} onChange={(e) => set({ [key]: e.target.value ? Number(e.target.value) : null })} /></label>
   const kd = (key: 'budget' | 'max_discount', label: string) => <label className="field">{label}<input className="input" dir="ltr" inputMode="decimal" placeholder="∞" value={f[key] ?? ''} onChange={(e) => set({ [key]: e.target.value || null })} /></label>
   const yes = (key: 'combine' | 'with_coupon' | 'on_special_price' | 'below_minimum' | 'needs_code' | 'is_active', label: string, help?: string) =>

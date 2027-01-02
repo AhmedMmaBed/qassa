@@ -1,0 +1,6 @@
+{"name": "basic", "name_ar": "البيت", "name_en": "Home", "version": "2.0.0",
+ "for_ar": "المنزل والألعاب والقرطاسية وأي محل", "for_en": "Home, toys, stationery and any shop",
+ "activities": ["furniture", "home_supplies", "toys", "stationery", "hardware_store", "general_retail", "retail_chain", "pharmacy"],
+ "look": {"colour": "#0b6e4f", "font": "plain", "corners": "soft"}, "start": ["hero", "categories", "products"],
+ "options": [{"key": "pictures", "label_ar": "صور المنتجات", "label_en": "Product pictures", "values": ["whole", "fill"], "names_ar": ["كاملة", "تملأ الإطار"], "names_en": ["Whole", "Fill the frame"]}],
+ "pages": ["home", "list", "product", "compare", "message"]}

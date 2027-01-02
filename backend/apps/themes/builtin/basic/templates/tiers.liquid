@@ -1,0 +1,1 @@
+{% if product.tiers.size > 0 %}<h2>{{ t.tiers }}</h2><ul class="options">{% for x in product.tiers %}<li><span>{{ t.from_qty }} <b>{{ x.from }}</b>{% if product.unit != "" %} {{ product.unit }}{% endif %}</span><span class="price">{{ x.price | money }} <small>{{ t.currency }}</small></span></li>{% endfor %}</ul>{% endif %}

@@ -17,7 +17,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST, SITE, PWA = ROOT / "frontend/dist", ROOT / "frontend/site-dist", ROOT / "deploy/pwa"
-PLATFORM, SALON = "kuw1.com", "cut.kuw1.com"
+PLATFORM, SALON, SHOPS = "kuw1.com", "cut.kuw1.com", "shops.test"
 EXPIRED = 2.2   # the test keeps live pieces for 1 s, and nginx counts whole seconds
 NOINDEX = {"/ar/terms", "/en/terms", "/ar/trial-terms", "/en/trial-terms"}   # still under legal review
 PAGES = ["/"] + ["/" + p.relative_to(SITE).with_suffix("").as_posix() for p in SITE.rglob("*.html") if p.stem not in ("index", "404")]
@@ -37,6 +37,8 @@ class Backend(http.server.BaseHTTPRequestHandler):
                 body, status = "Traceback: secret", 500
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        if self.path.startswith("/_p/"):
+            self.send_header("Cache-Control", "no-store")      # as the shops' service answers for a draft
         self.send_header("Content-Length", str(len(body.encode())))
         self.end_headers()
         self.wfile.write(body.encode())
@@ -61,9 +63,10 @@ class NginxTest(unittest.TestCase):
         threading.Thread(target=cls.backend.serve_forever, daemon=True).start()
         cls.port = free_port()
         (cls.tmp / "cache").mkdir()
+        (cls.tmp / "cache-shops").mkdir()
         (cls.tmp / "proxy.inc").write_text((ROOT / "deploy/proxy.inc").read_text().replace("backend:8000", f"127.0.0.1:{cls.backend.server_port}"))
-        conf = (ROOT / "deploy/nginx.conf.template").read_text().replace("${PLATFORM_HOST}", f"{PLATFORM} www.{PLATFORM}")
-        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"),
+        conf = (ROOT / "deploy/nginx.conf.template").read_text().replace("${PLATFORM_HOST}", f"{PLATFORM} www.{PLATFORM}").replace("${SHOP_DOMAIN}", SHOPS)
+        for a, b in [("listen 80", f"listen 127.0.0.1:{cls.port}"), ("/etc/nginx/proxy.inc", f"{cls.tmp}/proxy.inc"), ("/var/cache/nginx/site", f"{cls.tmp}/cache"), ("/var/cache/nginx/shops", f"{cls.tmp}/cache-shops"), ("storefront:8000", f"127.0.0.1:{cls.backend.server_port}"), ("checkout:8000", f"127.0.0.1:{cls.backend.server_port}"),
                      ("/usr/share/nginx/html/admin", str(DIST)), ("/usr/share/nginx/html/site", str(SITE)), ("/usr/share/nginx/html/pwa", str(PWA)),
                      ("proxy_cache_valid 200 1m", "proxy_cache_valid 200 1s")]:
             assert a in conf, a
@@ -332,6 +335,51 @@ class NginxTest(unittest.TestCase):
         self.assertEqual(self.get("/api/v1/public/salon", SALON)[2], "backend:/api/v1/public/salon")
         self.assertEqual(self.get("/main.dart.js", SALON)[0], 200)
         self.assertEqual(self.get("/_q/sw.js", SALON)[0], 200)
+
+    # ---- online shops, on their own domain ----
+    def test_a_shop_address_leads_to_the_shops_and_nowhere_else(self):
+        for host in (f"noor.{SHOPS}", SHOPS):
+            for path in ["/x1", "/dashboard", "/dashboard/pos", "/login", "/api/v1/auth/me", "/admin/", "/_q/sw.js", "/manifest.json", "/main.dart.js", "/privacy"]:
+                with self.subTest(host + path):
+                    s, h, body = self.get(path, host)
+                    self.assertEqual((s, body), (200, f"backend:{path}"))      # answered by the shops' service, not by a file of the back-office
+                    self.assertNotIn("x-qassa-shell", h)
+        self.assertEqual(self.get("/x1", f"noor.{SHOPS}", method="POST")[0], 403)
+
+    def test_shop_pages_are_kept_apart_and_cookies_dropped(self):
+        noor, other = f"noor.{SHOPS}", f"other.{SHOPS}"
+        Backend.seen.clear()
+        for path in ("/p/7", "/p/7?utm=1", "/p/7?utm=2"):
+            self.get(path, noor, Cookie="sessionid=abc")
+        self.assertEqual(len(Backend.seen), 1)       # one page, whatever is added to its address
+        self.assertNotIn("Cookie", Backend.seen[0][1])
+        self.get("/p/7", other)
+        self.get("/products?page=2", noor)
+        self.get("/search?q=a", noor)
+        self.get("/search?q=b", noor)
+        self.assertEqual(len(Backend.seen), 5)
+        self.assertEqual(Backend.seen[1][1]["Host"], other)
+
+    def test_a_draft_is_never_kept_and_orders_nothing(self):
+        noor = f"noor.{SHOPS}"
+        Backend.seen.clear()
+        for _ in range(3):
+            self.assertEqual(self.get("/_p/0b0e/?n=1", noor)[0], 200)
+        self.assertEqual(len(Backend.seen), 3)
+        self.assertEqual(self.get("/_p/0b0e/cart", noor, method="POST")[0], 403)
+
+    def test_the_cart_and_the_checkout_are_a_service_of_their_own(self):
+        noor = f"noor.{SHOPS}"
+        for path in ("/cart", "/en/cart", "/cart/abc.css", "/checkout", "/en/checkout", "/o/Tok_en-1", "/en/o/Tok_en-1", "/quote", "/en/quote", "/trade", "/trade/Tok_en-1", "/en/trade"):
+            with self.subTest(path):
+                Backend.seen.clear()
+                for method in ("GET", "GET", "POST"):
+                    self.assertEqual(self.get(path, noor, method=method, Cookie="cart=1-2", X_Forwarded_For="5.5.5.5")[0], 200)
+                self.assertEqual(len(Backend.seen), 3)       # never kept
+                self.assertEqual((Backend.seen[0][1]["Cookie"], Backend.seen[0][1]["X-Forwarded-For"]), ("cart=1-2", "5.5.5.5, 127.0.0.1"))
+                self.assertEqual(self.get(path, noor, method="DELETE")[0], 403)
+        for path in ("/cartoon", "/order", "/p/1", "/en/checkouts", "/compare/1-2", "/quotes", "/trader"):
+            self.assertEqual(self.get(path, noor, method="POST")[0], 403, path)
 
 
 if __name__ == "__main__":

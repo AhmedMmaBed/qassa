@@ -1,0 +1,21 @@
+{% include "orders/_top.html" %}<main><h1>{{ w.checkout }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ base }}/checkout">
+<fieldset class="box"><legend>{{ w.how }}</legend>
+{% for x in ways %}<label class="pick"><input type="radio" name="how" id="{{ x }}" value="{{ x }}" required{% if v.how == x %} checked{% endif %}><span>{% if x == "delivery" %}{{ w.way_delivery }}{% else %}{{ w.way_pickup }}{% endif %}</span></label>{% endfor %}{% if places %}<label class="pickup">{{ w.pickup_at }}<select name="branch">{% for b in places %}<option value="{{ b.id }}"{% if v.branch == b.id|stringformat:"d" %} selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></label>{% endif %}</fieldset>
+<div class="box"><div class="two">
+<label>{{ w.name }}<input name="name" value="{{ v.name }}" maxlength="80" autocomplete="name" required{% if "name" in wrong %} class="wrong"{% endif %}></label>
+<label>{{ w.phone }}<input name="phone" type="tel" dir="ltr" value="{{ v.phone }}" maxlength="20" autocomplete="tel" required{% if "phone" in wrong %} class="wrong"{% endif %}></label></div></div>
+{% if "delivery" in ways %}<fieldset class="box delivery"><legend>{{ w.address_for }}</legend>
+<label>{{ w.zone }}<select name="zone"><option value="">{{ w.choose }}</option>{% for z in zones %}<option value="{{ z.id }}"{% if v.zone == z.id|stringformat:"d" %} selected{% endif %}>{{ z.name }} · {% if z.price %}{{ z.price }} {{ w.currency }}{% else %}{{ w.free }}{% endif %}{% if z.minimum %} · {{ w.minimum }} {{ z.minimum }}{% endif %}{% if z.free_from is not None and z.price %} · {{ w.free_from }} {{ z.free_from }}{% endif %}</option>{% endfor %}</select></label>
+<div class="two"><label>{{ w.area }}<input name="area" value="{{ v.area }}" maxlength="60" autocomplete="address-level2"{% if "area" in wrong %} class="wrong"{% endif %}></label>
+<label>{{ w.block }}<input name="block" value="{{ v.block }}" maxlength="20"{% if "block" in wrong %} class="wrong"{% endif %}></label>
+<label>{{ w.street }}<input name="street" value="{{ v.street }}" maxlength="80"{% if "street" in wrong %} class="wrong"{% endif %}></label>
+<label>{{ w.building }}<input name="building" value="{{ v.building }}" maxlength="80"{% if "building" in wrong %} class="wrong"{% endif %}></label></div>
+{% if times %}<label>{{ w.time }}<select name="slot"><option value="">{{ w.choose }}</option>{% for c in times %}<option value="{{ c.id }}"{% if v.slot == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% elif no_time %}<p class="error">{{ w.no_time }}</p>{% endif %}
+{% if x.install %}<label class="pick"><input type="checkbox" name="install" value="1"{% if v.install == "1" %} checked{% endif %}><span>{{ w.install }} · {% if x.install_price %}<bdi>{{ x.install_price }}</bdi> {{ w.currency }}{% else %}{{ w.free }}{% endif %}</span></label>{% endif %}</fieldset>{% endif %}
+{% if x.gift %}<fieldset class="box gift"><label class="pick"><input type="checkbox" id="gift" name="gift" value="1"{% if v.gift == "1" %} checked{% endif %}><span>{{ w.gift }} · {% if x.wrap_price %}<bdi>{{ x.wrap_price }}</bdi> {{ w.currency }}{% else %}{{ w.free }}{% endif %}</span></label>
+<label class="card">{{ w.gift_message }}<textarea name="gift_message" rows="2" maxlength="200">{{ v.gift_message }}</textarea></label></fieldset>{% endif %}
+{% if x.missing %}<div class="box"><label>{{ w.missing }}<select name="missing">{% for k, text in w.missing_ways.items %}<option value="{{ k }}"{% if v.missing == k %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label></div>{% endif %}
+<div class="box"><label>{{ w.note }}<textarea name="note" rows="2" maxlength="300">{{ v.note }}</textarea></label><p class="sum"><span>{{ w.goods }}</span><b><bdi>{{ goods }}</bdi> {{ w.currency }}</b></p></div>
+<div class="acts"><button type="submit">{{ w.review }}</button><a class="go plain" href="{{ base }}/cart">{{ w.cart }}</a></div></form></main>

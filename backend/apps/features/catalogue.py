@@ -56,7 +56,7 @@ FEATURES = [
     ("retail_reports", "تقارير التجزئة", "Retail reports", "reports", ["product_catalogue"], ""),
     ("insights", "التنبيهات والاقتراحات", "Alerts and suggestions", "reports", ["retail_reports"], ""),
     ("delivery", "التوصيل", "Delivery", "channels", ["ecommerce"], "n"),
-    ("ecommerce", "البيع أونلاين", "Online channels", "channels", ["product_catalogue"], "n"),
+    ("ecommerce", "البيع أونلاين", "Online channels", "channels", ["product_catalogue"], ""),
     ("pharmacy", "صرف الأدوية", "Pharmacy dispensing", "stock", ["batches", "expiry"], "rn"),
 ]
 

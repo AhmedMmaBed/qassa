@@ -1,0 +1,2 @@
+<div class="wrap"><div class="hello{% if s.image != "" %} has{% endif %}"><div><h1>{{ s.title }}</h1>{% if s.text != "" %}<p>{{ s.text | newline_to_br }}</p>{% endif %}
+<p class="acts"><a class="go" href="{{ s.url }}">{{ s.button }}</a></p></div>{% if s.image != "" %}<img src="{{ s.image }}" alt="" width="900" height="600" fetchpriority="high">{% endif %}</div></div>

@@ -1,0 +1,6 @@
+{"name": "fresh", "base": "basic", "name_ar": "طازج", "name_en": "Fresh", "version": "1.0.0",
+ "for_ar": "البقالة والسوبرماركت والمخابز ومستلزمات الحيوانات", "for_en": "Groceries, supermarkets, bakeries and pets",
+ "activities": ["grocery", "minimarket", "supermarket", "hypermarket", "convenience", "bakery", "pets"],
+ "look": {"colour": "#17692f", "font": "clear", "corners": "round"}, "start": ["categories", "products", "hero"],
+ "options": [{"key": "quick", "label_ar": "زر الإضافة على كل منتج", "label_en": "Add button on every product", "values": ["on", "off"], "names_ar": ["يظهر", "مخفي"], "names_en": ["Shown", "Hidden"]}],
+ "pages": ["home", "list", "product", "compare", "message"]}

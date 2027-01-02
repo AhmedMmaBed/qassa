@@ -1,0 +1,2 @@
+{% render 'top', site: site, t: t %}
+<main class="wrap note"><h1>{{ title }}</h1>{% if message != title %}<p>{{ message | newline_to_br }}</p>{% endif %}<p><a class="go plain" href="{{ site.home_url }}">{{ t.back }}</a></p></main>

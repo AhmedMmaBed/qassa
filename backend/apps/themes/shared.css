@@ -1,0 +1,11 @@
+@font-face{font-family:Alexandria;src:url(/_t/fonts/alexandria-arabic.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Alexandria;src:url(/_t/fonts/alexandria-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+20AC}
+@font-face{font-family:"Noto Arabic";src:url(/_t/fonts/noto-arabic-400.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:"Noto Arabic";src:url(/_t/fonts/noto-arabic-700.woff2) format("woff2");font-weight:600 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Manrope;src:url(/_t/fonts/manrope.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+20AC}
+@font-face{font-family:Amiri;src:url(/_t/fonts/amiri-arabic.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Amiri;src:url(/_t/fonts/amiri-latin.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+20AC}
+body{--body:"Segoe UI",Tahoma,"Noto Sans Arabic","Geeza Pro",sans-serif;--head:var(--body);--r:10px;--r-big:16px}
+body[data-font=modern]{--body:Alexandria,"Segoe UI",Tahoma,sans-serif}body[data-font=clear]{--body:"Noto Arabic",Manrope,"Segoe UI",Tahoma,sans-serif}body[data-font=classic]{--head:Amiri,"Times New Roman",serif}
+body[data-corners=square]{--r:0;--r-big:0}body[data-corners=round]{--r:20px;--r-big:28px}
+.kw-preview{position:sticky;top:0;z-index:50;margin:0;padding:6px 16px;background:#111;color:#fff;font:600 13px/1.5 Tahoma,sans-serif;text-align:center}

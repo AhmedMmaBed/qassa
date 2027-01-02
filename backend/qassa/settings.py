@@ -26,6 +26,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-only-insecure-key" if ENVIRONMENT in 
 PLATFORM_HOSTS = [h for h in env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 ALLOWED_HOSTS = ["*"]
 TENANT_BASE_DOMAIN = env("QASSA_TENANT_BASE_DOMAIN", "localhost")  # company subdomains: <slug>.<base>
+SHOP_DOMAIN = env("QASSA_SHOP_DOMAIN", "").strip().lower()   # online shops: <slug>.<this>, a domain of its own (D-027). Empty: no shops
 # names a salon can never get as <slug>.<base>: our own, and any the base domain already uses for other services
 RESERVED_SUBDOMAINS = {"www", "api", "app", "admin", "dashboard", "mail", "smtp", "ftp", "static", "cdn", "cool", "status", "help",
                        "support", "blog", "docs", "qassa", "test", "demo", "fleet", "queue", "postiz",
@@ -61,7 +62,7 @@ INSTALLED_APPS = [
     "apps.pos",
     "apps.platform",
     "apps.payments",
-    "apps.features", "apps.imports", "apps.finance", "apps.social",
+    "apps.features", "apps.imports", "apps.finance", "apps.social", "apps.storefront", "apps.orders",
 ]
 
 MIDDLEWARE = [
@@ -164,7 +165,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(env("TRUSTED_PROXY_COUNT")) if env("TRUSTED_PROXY_COUNT") else None,
     "DEFAULT_THROTTLE_RATES": {"login": env("THROTTLE_LOGIN", "10/min"), "mfa": "10/min", "public": env("THROTTLE_PUBLIC", "60/min"), "lead": env("THROTTLE_LEAD", "5/hour"),
                                 "signup": env("THROTTLE_SIGNUP", "5/hour"), "signup_step": env("THROTTLE_SIGNUP_STEP", "40/hour"),
-                                "send": env("THROTTLE_SEND", "60/hour"),
+                                "send": env("THROTTLE_SEND", "60/hour"), "shop_form": "60/min", "shop_order": env("THROTTLE_SHOP_ORDER", "20/hour"),
                                 "gift_check": "30/min", "social": env("THROTTLE_SOCIAL", "12/min"), "social_ai": "4/min", "social_read": "20/min", "display": env("THROTTLE_DISPLAY", "600/min")},
 }
 

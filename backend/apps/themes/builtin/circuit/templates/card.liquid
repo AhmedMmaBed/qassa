@@ -1,0 +1,1 @@
+<article class="card{% if p.state == 'out' %} gone{% endif %}"><a href="{{ p.url }}">{% render 'picture', p: p, t: t %}<div class="say">{% if p.brand != "" %}<span class="maker">{{ p.brand }}</span>{% endif %}<h3>{{ p.name | truncate: 80 }}</h3>{% render 'price', p: p, t: t %}</div></a></article>

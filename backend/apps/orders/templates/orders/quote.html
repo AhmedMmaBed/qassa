@@ -1,0 +1,8 @@
+{% include "orders/_top.html" %}<main><h1>{{ w.ask }}</h1><p>{{ w.ask_help }}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="box">{% for r in rows %}<div class="line"><span><b>{{ r.name }}</b>{% if r.options %} <small>{{ r.options }}</small>{% endif %}</span><b>× <bdi>{{ r.qty }}</bdi></b></div>{% endfor %}</div>
+<form method="post" action="{{ base }}/quote"><input type="hidden" name="attempt" value="{{ attempt }}"><div class="box"><div class="two">
+<label>{{ w.name }}<input name="name" value="{{ v.name }}" maxlength="80" autocomplete="name" required{% if "name" in wrong %} class="wrong"{% endif %}></label>
+<label>{{ w.phone }}<input name="phone" type="tel" dir="ltr" value="{{ v.phone }}" maxlength="20" autocomplete="tel" required{% if "phone" in wrong %} class="wrong"{% endif %}></label></div>
+<label>{{ w.note }}<textarea name="note" rows="2" maxlength="300">{{ v.note }}</textarea></label></div>
+<div class="acts"><button type="submit">{{ w.ask_send }}</button><a class="go plain" href="{{ base }}/cart">{{ w.cart }}</a></div></form></main>

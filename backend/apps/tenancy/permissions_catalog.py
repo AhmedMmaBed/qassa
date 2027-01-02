@@ -30,6 +30,7 @@ PERMISSIONS = {
     "commission.correct": "Cancel a commission payout or recovery, and waive what an employee owes",   # not with commission.pay: a finance manager gets it by choice
     # POS & operations (implemented in phase 3)
     "pos.sell": "Sell at the POS",
+    "orders.manage": "See and prepare the online shop's orders",
     "pos.discount.line": "Apply discounts within the role limit",
     "pos.discount.override": "Approve discounts above the limit",
     "pos.credit_sale": "Create credit (deferred payment) invoices",
@@ -74,7 +75,7 @@ ALL = set(PERMISSIONS)
 PIN_MANAGER_MAX = frozenset({
     "catalog.view", "staff.view", "customers.view", "customers.manage", "booking.view", "booking.manage",
     "pos.invoices.view", "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return",
-    "cash.session.open", "cash.variance.approve", "inventory.view", "inventory.purchase", "inventory.transfer", "inventory.count",
+    "cash.session.open", "cash.variance.approve", "inventory.view", "inventory.purchase", "inventory.transfer", "inventory.count", "orders.manage",
     "inventory.order", "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards",
 })
 
@@ -87,17 +88,17 @@ ROLE_TEMPLATES = {
         "org.view", "catalog.view", "staff.view", "customers.view", "customers.manage",
         "booking.view", "booking.manage", "pos.invoices.view", "inventory.view", "inventory.purchase",
         "inventory.transfer", "inventory.transfer.approve", "inventory.count", "inventory.count.approve", "inventory.order",
-        "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return",
+        "pos.sell", "pos.discount.line", "pos.discount.override", "pos.credit_sale", "pos.return", "orders.manage",
         "cash.session.open", "cash.variance.approve", "commission.view.all", "data.export",
         "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards", "loyalty.adjust_balance"}},
     "cashier": {"name_ar": "كاشير واستقبال", "name_en": "Cashier / reception", "permissions": {
         "catalog.view", "staff.view", "customers.view", "customers.manage",
         "booking.view", "booking.manage", "pos.invoices.view", "inventory.view", "inventory.purchase",
-        "pos.sell", "pos.discount.line", "cash.session.open",
+        "pos.sell", "pos.discount.line", "cash.session.open", "orders.manage",
         "loyalty.view", "loyalty.earn_rewards", "loyalty.redeem_rewards"}},
     "service_provider": {"name_ar": "مقدم خدمة", "name_en": "Service provider", "permissions": {"catalog.view", "booking.view"}},
     "inventory_officer": {"name_ar": "مسؤول المخزون", "name_en": "Inventory officer", "permissions": {
-        "inventory.adjust", "inventory.view", "inventory.purchase", "inventory.transfer", "inventory.count", "inventory.order", "org.view", "catalog.view"}},
+        "inventory.adjust", "inventory.view", "inventory.purchase", "inventory.transfer", "inventory.count", "inventory.order", "org.view", "catalog.view", "orders.manage"}},
     "accountant": {"name_ar": "محاسب", "name_en": "Accountant", "permissions": {
         "org.view", "catalog.view", "pos.invoices.view", "accounting.view", "accounting.journal.post", "accounting.policies.approve", "report.view.cost_profit",
         "commission.view.all", "qayd.export", "qayd.submission.record", "data.export"}},

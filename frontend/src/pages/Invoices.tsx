@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { fillReceipt } from '../receiptText'
-import { methodLabel, usePayMethods } from '../payMethods'
+import { methodLabel } from '../payMethods'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError, type Invoice } from '../api/client'
@@ -17,9 +17,9 @@ import { useSalonSettings, useTraining } from './Settings'
 import { TaxLines } from '../accounting/TaxLines'
 import { formatKWD, fromFils, safeFils } from '../money'
 import { Rounding } from '../till/Rounding'
-import { cashBack, cashExtra, roundCash, roundingOf } from '../till/rounding'
+import { cashBack, roundingOf } from '../till/rounding'
+import { PaymentFields, usePayBody } from '../till/PaymentFields'
 import { refundBody, refundDue, suggested, type Way } from '../refund'
-import { overCashLimit } from '../cashLimit'
 import { printReceipt } from '../print'
 import { BoughtBack, PieceChoice } from '../till/dialogs'
 import { InvoiceInstallments } from '../installments'
@@ -152,14 +152,15 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const credit = useSave<Invoice>([['invoice', id], ['invoices'], ['session']], done)
   const card = useManagerCard(q.data?.branch)
   const salonSet = useSalonSettings().data
-  const knetRef = salonSet?.knet_reference !== false
-  const ownMethods = (usePayMethods().data ?? []).filter((m) => m.is_active)
   const { has } = useFeatures(q.data?.branch)
   const inv = q.data
+  // rounding is for the cash that leaves nothing owed, with or without what was written off
+  const owed = safeFils(inv?.state.balance ?? '0'), withLost = owed + safeFils(inv?.state.written_off ?? '0')
+  const whole = [owed, withLost].find((v) => v === safeFils(pay.amount)) ?? -1n
+  const payBody = usePayBody(pay, whole).body
   if (!inv) return <Dialog open title={t('common.loading')} onClose={onClose}><ErrorText error={q.error} /></Dialog>
   if (mode === 'receipt') return <Receipt invoice={inv} gift={has('retail_pos')} onClose={() => setMode('view')} />
   if (mode === 'cards') return <InvoiceCards invoice={id} onClose={() => setMode('view')} />
-  const noCash = overCashLimit(inv.total, salonSet?.cash_limit)
   const retTotal = Object.values(ret).reduce((a, v) => a + safeFils(v), 0n)
   const writtenOff = safeFils(inv.state.written_off ?? '0')
   // a return first undoes the written-off part: only what is over it goes back to the customer
@@ -169,13 +170,9 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
   const online = inv.payments.some((p) => p.method === 'online' && p.direction === 'in')
   // paid by link: the way back is a real choice, so nothing is chosen for the employee
   const start = (m: 'return' | 'giveback') => { setRefund({ way: online ? '' : 'cash', amount: null }); setMissing(false); credit.reset(); setMode(m) }
-  // rounding is for the cash that leaves nothing owed, with or without what was written off
-  const whole = [safeFils(inv.state.balance), safeFils(inv.state.balance) + writtenOff].find((v) => v === safeFils(pay.amount)) ?? -1n
-  const extra = mode === 'collect' ? cashExtra([pay], whole, salonSet?.cash_rounding) : 0n
   const asked = safeFils(typed), outDue = asked < due.byHand ? asked : due.byHand, out = refund.way === 'cash' ? cashBack(inv.payments, outDue, inv.tip, salonSet?.cash_rounding) : outDue
   const submit = mode === 'collect'
-    ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [pay.method.startsWith('custom:')
-      ? { method: 'custom', method_id: Number(pay.method.slice(7)), amount: pay.amount, reference: pay.reference } : roundCash([pay], whole, salonSet?.cash_rounding)[0]], ...(recover ? { recover: true } : {}) } })
+    ? () => collect.save({ path: `/pos/invoices/${id}/payments`, idempotencyKey: key, body: { payments: [payBody], ...(recover ? { recover: true } : {}) } })
     : mode === 'writeoff' ? () => collect.save({ path: `/pos/invoices/${id}/bad-debts`, idempotencyKey: key, body: { amount: lost.amount, reason } })
     : mode === 'unwrite' ? () => collect.save({ path: `/pos/bad-debts/${lost.doc}/cancel`, idempotencyKey: key, body: { reason } })
     : mode === 'return'
@@ -243,15 +240,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       {mode === 'unwrite' && <><label className="field">{t('book.reason')}<input className="input" autoFocus required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <div className="notice info"><Icon name="info" /><span>{t('inv.writeOffCancelHelp', { amount: formatKWD(lost.amount || '0', lang) })}</span></div></>}
       {mode === 'collect' && recover && <div className="notice info"><Icon name="info" /><span>{t('inv.collectWrittenOffHelp')}</span></div>}
-      {mode === 'collect' && <div className="two">
-        <label className="field">{t('inv.method')}<select className="input" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
-          {(['cash', 'knet', 'transfer'] as const).map((m) => <option key={m} value={m}>{t(`pos.m.${m}`)}</option>)}
-          {ownMethods.map((m) => <option key={m.id} value={`custom:${m.id}`}>{(lang === 'en' && m.name_en) || m.name_ar}</option>)}</select></label>
-        <label className="field">{t('inv.amount')}<input className="input" dir="ltr" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} required /></label>
-        {pay.method !== 'cash' && !(pay.method === 'knet' && !knetRef) && !(pay.method.startsWith('custom:') && !ownMethods.find((m) => `custom:${m.id}` === pay.method)?.needs_reference) && <label className="field">{t('pos.knetRef')}<input className="input" dir="ltr" value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} required /></label>}
-      </div>}
-      <Rounding extra={extra} cash={safeFils(pay.amount) + extra} />
-      {mode === 'collect' && pay.method === 'cash' && noCash && <div className="notice bad">{t('errors.cash_over_limit')}</div>}
+      {mode === 'collect' && <PaymentFields pay={pay} onChange={setPay} whole={whole} total={inv.total} />}
       {mode === 'return' && <>
         <div className="tot"><span className="muted">{t('inv.returnTotal')}</span><b className="money">{formatKWD(fromFils(retTotal), lang)}</b></div>
         <label className="field">{t('book.reason')}<input className="input" value={reason} onChange={(e) => setReason(e.target.value)} required /></label>
