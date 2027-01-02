@@ -4,6 +4,7 @@ Who did what, and when, on each record. Everything is read from the one audit lo
 
 ## How it works
 - `GET /api/v1/history/<kind>/<id>` returns the history of one record with what belongs to it, newest first. Needs `audit.view`, the permission of the record's own screen, and its branch.
+- Roles that have `audit.view`: owner, operations manager, finance manager, auditor, and branch manager (a manager limited to some branches sees only theirs).
 - `apps/audit/services/history.py` decides what leaves the log:
   - `ACTIONS`: the values of each action that may be shown. Anything not named there is not returned. An action that is not listed comes back as "other": someone, some time, no values.
   - `KINDS`: which records have a history, how the record is opened, which other records belong to it, and what the record says itself when the log has no row (marked "from the record").

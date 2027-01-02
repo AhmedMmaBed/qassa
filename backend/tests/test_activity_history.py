@@ -1,10 +1,12 @@
 """The history of a record: who may read it, what it says, and what it never says."""
+import importlib
 import json
 import re
 from decimal import Decimal as D
 from pathlib import Path
 
 import pytest
+from django.apps import apps
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
@@ -13,7 +15,7 @@ from apps.audit.services.log import record, verify_chain
 from apps.identity.models import User
 from apps.pos.models import Invoice
 from apps.pos.services import cards
-from apps.tenancy.models import Branch, Membership
+from apps.tenancy.models import Branch, Membership, Role
 from tests.conftest import add_member, client_for
 from tests.test_features import make_shop
 from tests.test_manager_card import give_back, till, turn  # noqa: F401 -- fixture
@@ -79,6 +81,28 @@ def test_another_branch(till):  # noqa: F811
     here, there = reader(till.t, "here@shop.test", b), reader(till.t, "there@shop.test", far)
     assert client_for(here, till.t).get(url(till.inv)).status_code == 200
     assert client_for(there, till.t).get(url(till.inv)).status_code == 403
+
+
+def test_a_branch_manager_sees_their_own_branch_only(till):  # noqa: F811
+    b = till.branch
+    far = Branch.objects.create(legal_entity=b.legal_entity, name_ar="فرع آخر", code="FAR", business_type=b.business_type)
+    here = add_member(till.t, "manager@shop.test", "branch_manager", b)
+    there = add_member(till.t, "far.manager@shop.test", "branch_manager", far)
+    assert one(rows(here, till), "pos.invoice.issued")
+    assert client_for(there, till.t).get(url(till.inv)).status_code == 403
+
+
+def test_branch_managers_from_before_get_it(till):  # noqa: F811
+    move = importlib.import_module("apps.tenancy.migrations.0036_branch_manager_history")
+    roles = Role.objects.filter(is_system=True)
+    before = {}
+    for role in roles:
+        role.permissions = sorted(set(role.permissions) - {"audit.view"})
+        role.save(update_fields=["permissions"])
+        before[role.key] = role.permissions
+    move.grant(apps, None)
+    for role in roles.all():
+        assert set(role.permissions) - set(before[role.key]) == ({"audit.view"} if role.key == "branch_manager" else set())
 
 
 def test_an_invoice_with_its_return_and_approval(till):  # noqa: F811
