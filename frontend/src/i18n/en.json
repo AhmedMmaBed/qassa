@@ -576,6 +576,9 @@
     "serial_sold_before": "Piece {{serial}} was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
     "serial_in_claim": "Piece {{serial}} has an open warranty claim. Close it first",
     "serial_bought_back": "The company bought piece {{serial}} back from the customer, so it cannot be returned on the old invoice",
+    "piece_left_for_good": "Piece {{serial}} left for good (sold, sent back to the supplier, or given under warranty), so it cannot be entered as a found piece",
+    "piece_cost_needed": "The cost of piece {{serial}} is not known. Somebody with accounting rights enters it as a surplus, at the cost its document shows, or at zero without one",
+    "claim_replacement_same": "The warranty replacement must be the same product: {{product}}",
     "serial_invalid": "Invalid serial number: {{serial}}",
     "imei_invalid": "Invalid IMEI: {{serial}}",
     "serial_not_here": "Piece {{serial}} is not at this location",
@@ -787,6 +790,7 @@
     "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
     "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
     "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount.",
+    "count_first": "Count the drawer and close the shift first, then the report shows",
     "otp_throttled": "Too many tries with this code. Ask for a new one.",
     "bot_check_failed": "The security check was not completed. Wait a moment and try again.",
     "signup_closed": "Online sign-up is not available now. Request a trial and our team will contact you.",
@@ -1257,7 +1261,14 @@
       "expenses": "Expenses",
       "moved_in": "Moved in",
       "moved_out": "Moved out"
-    }
+    },
+    "dueNow": "Time to close the shift (since {{at}}).",
+    "dueAt": "Close at",
+    "goClose": "Close the shift",
+    "blindHelp": "Count everything in the drawer. The difference shows after closing.",
+    "emptyDrawer": "The drawer is empty, no cash in it",
+    "withinLimit": "Within the limit",
+    "hidden": "After the count"
   },
   "wa": {
     "sub": "Your company's WhatsApp number for login codes and customer messages",
@@ -3395,7 +3406,22 @@
     "same": "As all branches",
     "own": "Own settings: {{n}}",
     "edit": "Branch settings",
-    "locked": "Changed only by the owner or someone who manages every branch."
+    "locked": "Changed only by the owner or someone who manages every branch.",
+    "closing": "Closing the shift",
+    "till_shift_end": "When to close the shift",
+    "till_shift_endHelp": "A notice at the till when it is time. Selling does not stop.",
+    "end": {
+      "none": "No reminder",
+      "day": "End of the day (when the branch closes)",
+      "6": "Every 6 hours",
+      "8": "Every 8 hours",
+      "12": "Every 12 hours"
+    },
+    "till_blind_count": "Count without the expected amount",
+    "till_blind_countHelp": "The cashier counts the drawer without seeing what it should hold. The difference shows after closing. Whoever approves differences or sees the books always sees it.",
+    "till_variance_limit": "Allowed drawer difference",
+    "till_variance_limitHelp": "Over and short added up, for one drawer in one day. Up to this is posted by itself; beyond it waits for a manager.",
+    "everyDiff": "Every difference waits"
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",

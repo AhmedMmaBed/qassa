@@ -308,6 +308,31 @@ void main() {
     expect(sv.synced.where((x) => x['total'] == '2.000').map((x) => x['uuid']).toSet(), hasLength(1));
   });
 
+  test('what the server has not taken yet goes again before anything newer', () async {
+    final (a, _, sv) = await start();
+    for (var i = 0; i < 230; i++) { await a.store.add({'lines': []}, '1.000'); }
+    final taken = <int>[];
+    var request = 0, room = 0;
+    sv.sync = (s) {
+      if (request != sv.synced.length) { request = sv.synced.length; room = 60; }      // another request: the server takes sixty of each
+      if (room-- <= 0) return {};
+      taken.add(s['seq'] as int);
+      return {'uuid': s['uuid'], 'status': 'synced'};
+    };
+    await a.loadDevice();
+    while (a.pending > 0) { await a.syncNow(); }
+    expect(taken, [for (var i = 1; i <= 230; i++) i]);
+  });
+
+  test('when the server takes nothing, it is asked once and everything stays', () async {
+    final (a, _, sv) = await start();
+    for (var i = 0; i < 3; i++) { await a.store.add({'lines': []}, '1.000'); }
+    sv.sync = (_) => {};
+    await a.loadDevice();
+    await a.syncNow();
+    expect([a.pending, a.failed, sv.synced.length], [3, 0, 3]);
+  });
+
   test('a sale made while others are being sent is not lost', () async {
     final (a, _, _) = await start();
     await a.store.add({'lines': []}, '1.000');

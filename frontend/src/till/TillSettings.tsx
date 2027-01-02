@@ -11,8 +11,11 @@ import { Head, Icon, nameOf, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import { useBranch } from '../branch'
 import { ManagerCards } from './ManagerCard'
-import { branchValue, inForce, type BranchTill, type Switches } from './branchTill'
+import { branchValue, inForce, type BranchTill, type Switches, type TillChoice } from './branchTill'
+import { formatKWD } from '../money'
 import type { TillSwitch } from '../pages/Settings'
+
+const CHOICES: Record<TillChoice, string[]> = { till_shift_end: ['', 'day', '6', '8', '12'], till_variance_limit: ['0.000', '0.100', '0.250', '0.500', '1.000', '2.000', '5.000'] }
 
 export default function TillSettings() {
   const { t, i18n } = useTranslation()
@@ -29,10 +32,18 @@ export default function TillSettings() {
   const shop = membership?.tenant_business_type === 'retail'
   const rows: TillSwitch[] = shop ? ['till_quick_cash', 'till_one_press', 'till_together', 'till_card', 'till_card_void', 'till_card_close', 'till_card_pin']
     : ['till_keep_cart', 'till_quick_cash', 'till_one_press', 'till_auto_print', 'till_card', 'till_card_close', 'till_card_pin']
+  const closing: (TillSwitch | TillChoice)[] = ['till_shift_end', 'till_blind_count', 'till_variance_limit']
   const now = q.data && inForce(q.data.company, at)
-  const set = (k: TillSwitch, on: boolean) => s.save(at ? { path: `/till-settings/${at.id}`, method: 'PATCH', body: { [k]: branchValue(q.data!.company, k, on) } } : { path: '/salon-settings', method: 'PATCH', body: { [k]: on } })
+  const set = (k: TillSwitch | TillChoice, on: boolean | string) => s.save(at ? { path: `/till-settings/${at.id}`, method: 'PATCH', body: { [k]: branchValue(q.data!.company, k, on) } } : { path: '/salon-settings', method: 'PATCH', body: { [k]: on } })
   const go = (id: number | null) => { s.reset(); setPicked(id) }
-  const own = (b: BranchTill) => rows.filter((k) => k in b.own).length
+  const own = (b: BranchTill) => [...rows, ...closing].filter((k) => k in b.own).length
+  const pill = (k: TillSwitch | TillChoice) => at && k in at.own && <span className="pill warn">{t('tset.ownPill')}</span>
+  const toggle = (k: TillSwitch) => { const waits = k === 'till_auto_print' && !has('hardware'), under = k.startsWith('till_card_') && !now?.[k] && !now?.till_card; return <label className="chk" key={k}><span>{t(`tset.${k}`)} {pill(k)}<small>{t(`tset.${k}Help`)}{waits && ` ${t('tset.needsHardware')}`}</small></span>
+    <input type="checkbox" className="sw" disabled={!manage || s.busy || (waits && !now?.[k]) || under} checked={!!now?.[k]} onChange={(e) => set(k, e.target.checked)} /></label> }
+  const said = (k: TillChoice, v: string) => (k === 'till_shift_end' ? t(`tset.end.${v || 'none'}`) : v === '0.000' ? t('tset.everyDiff') : formatKWD(v, i18n.language as 'ar' | 'en'))
+  const choice = (k: TillChoice) => { const v = now?.[k] ?? CHOICES[k][0]; return <label className="chk" key={k}><span>{t(`tset.${k}`)} {pill(k)}<small>{t(`tset.${k}Help`)}</small></span>
+    <select className="input" style={{ width: 'auto', maxWidth: '50%' }} disabled={!manage || s.busy} value={v} onChange={(e) => set(k, e.target.value)}>
+      {[...new Set([...CHOICES[k], v])].map((x) => <option key={x} value={x}>{said(k, x)}</option>)}</select></label> }
   return <>
     <Head title={t('tset.title')} sub={t('tset.sub')} />
     {several && <div className="tabs" aria-label={t('tset.where')}>{all && <button type="button" className={at ? '' : 'on'} onClick={() => go(null)}>{t('tset.company')}</button>}
@@ -40,9 +51,10 @@ export default function TillSettings() {
     <ErrorText error={q.error || s.error} />
     {now && <div className="card" style={{ maxWidth: 620 }}>
       {several && <p className="small muted" style={{ marginBottom: 8 }}>{at ? t('tset.branchHelp', { name: nameOf(at, i18n.language) }) : t('tset.companyHelp')}</p>}
-      {rows.map((k) => { const waits = k === 'till_auto_print' && !has('hardware'), under = k.startsWith('till_card_') && !now[k] && !now.till_card; return <label className="chk" key={k}><span>{t(`tset.${k}`)} {at && k in at.own && <span className="pill warn">{t('tset.ownPill')}</span>}<small>{t(`tset.${k}Help`)}{waits && ` ${t('tset.needsHardware')}`}</small></span>
-        <input type="checkbox" className="sw" disabled={!manage || s.busy || (waits && !now[k]) || under} checked={!!now[k]} onChange={(e) => set(k, e.target.checked)} /></label> })}
-      {at && manage && own(at) > 0 && <button type="button" className="btn sm" style={{ margin: '10px 0' }} disabled={s.busy} onClick={() => s.save({ path: `/till-settings/${at.id}`, method: 'PATCH', body: Object.fromEntries(rows.map((k) => [k, null])) })}><Icon name="undo" />{t('tset.reset')}</button>}
+      {rows.map(toggle)}
+      <h3 style={{ margin: '14px 0 4px' }}>{t('tset.closing')}</h3>
+      {closing.map((k) => (k in CHOICES ? choice(k as TillChoice) : toggle(k as TillSwitch)))}
+      {at && manage && own(at) > 0 && <button type="button" className="btn sm" style={{ margin: '10px 0' }} disabled={s.busy} onClick={() => s.save({ path: `/till-settings/${at.id}`, method: 'PATCH', body: Object.fromEntries([...rows, ...closing].map((k) => [k, null])) })}><Icon name="undo" />{t('tset.reset')}</button>}
       <div className="notice info"><Icon name="info" />{manage ? t('tset.soon') : t('tset.locked')}</div>
     </div>}
     {several && !at && q.data && <div className="card" style={{ maxWidth: 620, marginTop: 14 }}><h3>{t('tset.branches')}</h3>

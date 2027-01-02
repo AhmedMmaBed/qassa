@@ -1,7 +1,12 @@
 """Receipts sold without internet are taken in short turns (services/sync_turns.py): one company at a time, whoever waits goes first,
 and a receipt that was not taken has no answer, so the device keeps it."""
+import threading
+import time
+from contextlib import nullcontext
+
 import pytest
 from django.core.cache import cache
+from django.db import connection
 
 from apps.accounting.models import JournalEntry
 from apps.accounting.services.finance import cancelled
@@ -9,6 +14,7 @@ from apps.core.slots import slot
 from apps.pos.models import Invoice, OfflineSale, PosDevice
 from apps.pos.services import sync_turns
 from apps.tenancy.context import tenant_context
+from tests.conftest import client_for
 from tests.test_offline import device, drawer, receipt, sync
 from tests.test_phase3_operations import salon  # noqa: F401
 
@@ -119,3 +125,63 @@ def test_cancelled_documents_are_found_and_the_other_entries_are_not(salon):
         reverse_entry(JournalEntry.objects.get(source_id="7", source_type="expense"), on=accounting_date(), user=s["manager"], reason="wrong", by_source=True)
         assert cancelled("expense", "recorded") == cancelled("expense") == [7]
         assert cancelled("expense", "paid") == cancelled("asset") == []
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("turns", [True, False])
+def test_five_tills_of_a_branch_come_back_at_once_while_a_sixth_sells(salon, monkeypatch, turns):
+    """No two invoices share a number, none is missing, and each receipt is there once. With the turns off, the locks alone keep it so."""
+    s = salon
+    drawer(s)
+    if not turns:
+        monkeypatch.setattr(sync_turns, "turn", lambda tenant: nullcontext(lambda: True))
+    devs = [device(s) for _ in range(5)]
+    sold = {d["id"]: items(s, d, 4) for d in devs}
+    wrong, gate = [], threading.Barrier(6)
+
+    def till(d):
+        left = list(sold[d["id"]])
+        for _ in range(300):
+            answered = {x["uuid"] for x in sync(s, d, *left)}
+            left = [x for x in left if x["payload"]["uuid"] not in answered]
+            if not left:
+                return
+            time.sleep(.02)
+        wrong.append(f"{len(left)} receipts never taken")
+
+    def live():
+        c = client_for(s["cashier"], s["t"])
+        for i in range(4):
+            r = c.post("/api/v1/pos/checkout", {"branch_id": s["b"]["HAW"].id, "lines": [{"service_id": s["cut"].id, "staff_id": s["staff"][0].id, "qty": 1}],
+                                                "payments": [{"method": "cash", "amount": "5.000"}]}, format="json", HTTP_IDEMPOTENCY_KEY=f"live-{i}")
+            assert r.status_code == 201, r.content
+
+    def run(work, *a):
+        try:
+            gate.wait(20)
+            work(*a)
+        except Exception as e:  # noqa: BLE001
+            wrong.append(repr(e))
+        finally:
+            connection.close()
+    threads = [threading.Thread(target=run, args=(till, d)) for d in devs] + [threading.Thread(target=run, args=(live,))]
+    [x.start() for x in threads]
+    [x.join() for x in threads]
+    assert wrong == []
+    for d in devs:
+        sync(s, d, *sold[d["id"]])                    # everything once more: nothing new
+    with tenant_context(s["t"].id):
+        numbers = sorted(int(n.rsplit("-", 1)[1]) for n in Invoice.objects.values_list("number", flat=True))
+        assert numbers == list(range(numbers[0], numbers[0] + 24))
+        assert sorted(Invoice.objects.exclude(offline_ref="").values_list("offline_ref", flat=True)) == sorted(f"OFF-{d['id']}-{n}" for d in devs for n in range(1, 5))
+
+
+def test_the_number_printed_offline_finds_the_invoice(salon):
+    s = salon
+    drawer(s)
+    dev = device(s)
+    done = sync(s, dev, *items(s, dev, 2))
+    c = client_for(s["manager"], s["t"])
+    find = lambda q: [x["number"] for x in c.get("/api/v1/pos/invoices", {"q": q}).json()]      # noqa: E731
+    assert find(f"off-{dev['id']}-2") == [done[1]["invoice_number"]]
+    assert find(f"OFF-{dev['id']}-3") == []

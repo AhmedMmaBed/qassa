@@ -120,3 +120,18 @@ def test_two_switches_at_once_are_both_kept(two):
     [x.join() for x in both]
     with tenant_context(t.id):
         assert got == [200, 200] and BranchTillSettings.objects.get(branch=a).own == {"till_card": True, "till_quick_cash": True}
+
+
+def test_saving_one_setting_does_not_undo_another(two, monkeypatch):
+    """The owner turns a switch on between the reading and the saving of someone else's receipt text."""
+    t, owner, *_ = two
+    owner.get(API + "salon-settings")
+    save = SalonSettings.save
+
+    def late(self, *a, **kw):
+        SalonSettings.objects.filter(pk=self.pk).update(till_card=True)
+        save(self, *a, **kw)
+    monkeypatch.setattr(SalonSettings, "save", late)
+    assert owner.patch(API + "salon-settings", {"receipt_footer_en": "Thanks"}, format="json").status_code == 200
+    got = owner.get(API + "salon-settings").json()
+    assert got["till_card"] is True and got["receipt_footer_en"] == "Thanks"
