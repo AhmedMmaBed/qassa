@@ -8,6 +8,7 @@ class StaffMember(TenantScopedModel):
     class PayType(models.TextChoices):
         COMMISSION = "commission"
         SALARY = "salary"       # a fixed monthly amount, and no commission
+        BOTH = "both"           # the fixed amount and a commission on top
 
     full_name_ar = models.CharField(max_length=120)
     full_name_en = models.CharField(max_length=120, blank=True)
@@ -23,8 +24,9 @@ class StaffMember(TenantScopedModel):
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_staff_tenant_id"),
-                       models.CheckConstraint(condition=models.Q(pay_type="commission", salary=0) | models.Q(pay_type="salary", salary__gt=0, commission_percent=0),
-                                              name="staff_pay_one_way")]
+                       models.CheckConstraint(condition=models.Q(pay_type="commission", salary=0) | models.Q(pay_type="salary", salary__gt=0, commission_percent=0)
+                                              | models.Q(pay_type="both", salary__gt=0, commission_percent__gt=0),
+                                              name="staff_pay_matches_type")]
 
 
 class StaffBranch(TenantScopedModel):

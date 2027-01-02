@@ -27,14 +27,18 @@ class StaffSerializer(serializers.ModelSerializer):
         fields = ["id", "full_name_ar", "full_name_en", "phone", "commission_percent", "pay_type", "salary", "is_active", "branch_ids", "service_ids"]
 
     def validate(self, d):
-        """One way or the other: what is sent for the other way is dropped, so an older app cannot bring a commission back."""
+        """What does not belong to the way of pay is dropped, so an older app cannot bring a commission back."""
         now = self.instance or StaffMember()
-        if d.get("pay_type", now.pay_type) == StaffMember.PayType.SALARY:
-            if d.get("salary", now.salary) <= 0:
-                raise DomainError(code="staff_salary_required")
-            d["commission_percent"] = 0
-        else:
+        pay = d.get("pay_type", now.pay_type)
+        if pay == StaffMember.PayType.COMMISSION:
             d["salary"] = 0
+            return d
+        if d.get("salary", now.salary) <= 0:
+            raise DomainError(code="staff_salary_required")
+        if pay == StaffMember.PayType.SALARY:
+            d["commission_percent"] = 0
+        elif d.get("commission_percent", now.commission_percent) <= 0:
+            raise DomainError(code="staff_rate_required")
         return d
 
     def to_representation(self, obj):
@@ -104,7 +108,7 @@ class StaffListView(TenantAPIView):
             service_ids = s.validated_data.pop("service_ids", [])
             staff = StaffMember.objects.create(**s.validated_data)
             _save_links(staff, branch_ids, service_ids, request.membership.branch_ids())
-            if staff.pay_type == StaffMember.PayType.SALARY:
+            if staff.pay_type != StaffMember.PayType.COMMISSION:
                 _pay_changed(request, staff, None)
         return Response(StaffSerializer(_staff_qs().get(id=staff.id), context={"membership": request.membership}).data, status=status.HTTP_201_CREATED)
 

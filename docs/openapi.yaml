@@ -20830,10 +20830,12 @@ components:
       enum:
       - commission
       - salary
+      - both
       type: string
       description: |-
         * `commission` - Commission
         * `salary` - Salary
+        * `both` - Both
     PaymentMethod:
       type: object
       properties:

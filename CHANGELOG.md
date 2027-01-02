@@ -4,8 +4,8 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
-### Added — staff paid a fixed salary instead of a commission
-- On the Staff page, each employee is paid by commission or by a fixed monthly salary. With a salary no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
+### Added — staff paid a fixed salary, a commission, or both
+- On the Staff page, each employee is paid by commission, by a fixed monthly salary, or by both. With a salary alone no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
 - The salary is written down for reference and posts nothing: paying it is recorded in Expenses. Only whoever edits staff or sees the accounts can read the amount, and each change of pay is kept in the audit log.
 
 ### Changed — receipts sold without internet

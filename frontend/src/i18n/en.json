@@ -213,6 +213,7 @@
     "lineDesc": "Line description"
   },
   "errors": {
+    "staff_rate_required": "Enter the commission rate, or choose “Fixed salary”.",
     "staff_salary_required": "Enter the monthly salary.",
     "member_waiting": "This user can't be activated before they accept the invitation themselves",
     "join_sign_in": "Sign in to the invited account first, with its email and password",
@@ -851,10 +852,12 @@
     "pay": "Pay",
     "payType": {
       "commission": "Commission",
-      "salary": "Fixed salary"
+      "salary": "Fixed salary",
+      "both": "Salary + commission"
     },
     "salary": "Monthly salary (KWD)",
-    "salaryHelp": "No commission is counted on new invoices; earlier commission not paid out yet stays due. The salary here is for reference: record its payment in Expenses.",
+    "salaryOnlyHelp": "No commission is counted on new invoices; earlier commission not paid out yet stays due.",
+    "salaryHelp": "The salary here is for reference: record its payment in Expenses.",
     "sub": "Service providers: the branches they work in and the services they deliver",
     "add": "New staff member",
     "edit": "Edit staff member",

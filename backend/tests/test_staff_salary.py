@@ -1,4 +1,4 @@
-"""A fixed salary instead of a commission (staff page)."""
+"""A fixed salary instead of a commission, or with one (staff page)."""
 from decimal import Decimal as D
 
 import pytest
@@ -84,3 +84,16 @@ def test_an_older_release_still_adds_staff(salon):  # noqa: F811
     with tenant_context(salon["t"].id):
         pk = insert_without(StaffMember(tenant_id=salon["t"].id, full_name_ar="قديم"), new)
         assert filled(StaffMember, pk, new) == new
+
+
+def test_a_salary_with_a_commission_on_top(earned):  # noqa: F811
+    s, st, _ = earned
+    r = edit(owner(s), st, pay_type="both", salary="200.000").json()   # the rate they had stays
+    assert (r["pay_type"], r["salary"], r["commission_percent"]) == ("both", "200.000", "10.00")
+    sale = checkout(s, s["cashier"], [{"service_id": s["wash"].id, "staff_id": st.id}], [{"method": "cash", "amount": "15.000"}], key="second")
+    assert sale.status_code == 201, sale.content
+    assert row(s, st)["balance"] == "3.000"
+    assert edit(owner(s), st, commission_percent="0").json()["error"]["code"] == "staff_rate_required"
+    assert edit(owner(s), st, salary="0").json()["error"]["code"] == "staff_salary_required"
+    assert listed(client_for(s["cashier"], s["t"]), st)["salary"] is None
+    assert edit(owner(s), st, pay_type="salary").json()["commission_percent"] == "0.00"
