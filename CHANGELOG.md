@@ -4,9 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
-### Added — the history of an invoice
-- A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
-- Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
+### Added — the help button checks more pages
+- Stock, products and purchasing: expired, nearly expired and held batches, items at their reorder level, transfers and counts not finished.
+- Accounting: entries with a problem, documents without an entry, balances that differ, offline sales that are not in the books. It uses the same check as closing the month, and needs the same permissions. Anything found is checked twice before it is shown.
+- Cash: shifts with a difference waiting for approval or past their closing time. Bookings: whether WhatsApp is connected. Devices, labels and invoices: whether the printer can be reached.
+- It only reads. A part that does not answer is said to be unchecked, never fine. A request to support carries the result's name, not the figures.
 
 ### Added — year-end estimates (part of the accounting policies, off until granted)
 - Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
@@ -34,6 +36,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A request carries the page, branch, version, kind of device, check result and recent error codes. It carries no customer data, passwords or tokens, and the server refuses anything else.
 - Our team is told of a new request on WhatsApp, on the support numbers in the platform settings (empty: the sales number), at most 10 messages an hour for one company.
 - A page that breaks shows a message with the help button instead of a blank screen.
+
+### Added — the history of an invoice
+- A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
+- Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
 
 ### Fixed — support answers on WhatsApp
 - Our answer to a support request never left on WhatsApp, and nothing said so. It now goes to whoever asked, or to the owner when that person has no number.
