@@ -958,6 +958,41 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies/stock-method:
+    post:
+      operationId: v1_accounting_policies_stock_method_create
+      description: 'Average cost or first in, first out, before the first goods arrive.
+        For whoever manages the whole company: it is never changed again.'
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -23471,6 +23506,28 @@ components:
           default: ''
       required:
       - status
+    StockMethodIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/StockMethodInMethodEnum'
+        accountant:
+          type: string
+          maxLength: 120
+        agreed:
+          type: boolean
+      required:
+      - accountant
+      - agreed
+      - method
+    StockMethodInMethodEnum:
+      enum:
+      - average
+      - fifo
+      type: string
+      description: |-
+        * `average` - Average
+        * `fifo` - Fifo
     StockTaskIn:
       type: object
       properties:

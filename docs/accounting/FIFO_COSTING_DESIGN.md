@@ -1,6 +1,6 @@
 # FIFO costing: design
 
-Status: **accepted by the finance review; steps 1 to 3 of section 12 are built.** Nobody can choose FIFO yet: there is no screen or address for it. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
+Status: **accepted by the finance review; all steps of section 12 are built.** Nobody can choose FIFO yet: the feature `fifo_costing` is inactive for every company, also one it is granted to. Costing stays weighted average for everybody (`INVENTORY_COSTING.md`).
 Points marked **(A)** need a licensed accountant.
 
 ## 1. Scope of the first version
@@ -188,7 +188,8 @@ From the accounting review:
 3. **Built.** Transfers and transit; supplier returns; late costs; write-downs. `check_books` also lists receipt lines that break rule 5.
 4. a. **Built.** The time of a sale, what the reports and the product card say, and several rows of opening stock for one product.
    b. **Built.** The write-down lists of section 6 and the recovery of a write-down.
-   c. The choice, in the policies sheet, behind a feature that starts switched off.
+   c. **Built.** The choice, in the policies sheet (`policies.set_stock_method`), behind the feature `fifo_costing`, which is inactive for everybody. A later migration opens it
+      (`is_active`), after a licensed accountant has agreed to the worked examples; then the platform grants it company by company.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at
 once, a repeated request, random runs that check every rule of section 4, also with falling prices, and the time of a 30-line sale before and after (limit: 20% slower). For step 3, also: a customer's return and
@@ -209,6 +210,10 @@ took in one statement (`layers.Held`). Every line still checks that the layers a
 7. A customer's return at the old cost where the place holds written-down goods: explained at closing, not written down by itself.
 8. Freight for a whole shipment, part of which goes back to the supplier: is the returned pieces' share a cost whichever document came first?
 9. Giving a write-down back when prices recover: who decides, and on what evidence? Is today the right date when the loss was booked in an earlier year?
+   Today one person may write down and write back; both are in the audit log. On FIFO the new value then also limits dearer layers that were never written
+   down: later freight on them is a loss. Is that right?
 10. An exchange that corrects a sale of a year whose statements are not issued yet: when is the amount large enough to adjust that year (IAS 10)?
 11. Should the year-end closing ask somebody to confirm that written-down goods were looked at again, or is the list enough?
 12. Pieces a customer brings back after a write-down: may their share of the loss be given back too? FIFO allows it, average cost does not.
+13. IAS 2.36(a) asks for the cost formula to be disclosed. Under the statements the program names it for FIFO companies only: should it also name the
+    average for every company whose goods have moved, or are the notes to the statements enough?

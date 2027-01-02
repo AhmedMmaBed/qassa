@@ -2,7 +2,7 @@
 everyone. A line is a choice only if choosing it changes something. An approval keeps a copy of these texts, so changing any of
 them makes earlier approvals "changed since": change VERSION with them."""
 
-VERSION = "2026-12-31"
+VERSION = "2026-12-31.2"
 
 STATEMENT = ("راجعت السياسات المحاسبية المكتوبة في هذه الورقة، وهي السياسات المختارة لهذه الشركة.",
              "I have reviewed the accounting policies on this sheet. They are the policies chosen for this company.")
@@ -23,10 +23,21 @@ CHOICES = {
         {"other_income": ("إيرادات أخرى", "Other income"), "service_revenue": ("إيراد الخدمات", "Service revenue")}),
 }
 
+# how goods are costed is not a choice with a first day: it is settled before the first goods arrive (services/policies.set_stock_method)
+STOCK_METHOD = ("طريقة تكلفة البضاعة", "How goods are costed")
+STOCK_METHODS = {
+    "average": ("المتوسط المرجح", "Weighted average"),
+    "fifo": ("الأقدم يخرج أولًا (FIFO)", "First in, first out (FIFO)"),
+}
+FIFO_FACT = ("تكلفة البضاعة بطريقة الأقدم يخرج أولًا (FIFO)، حسب ترتيب استلامها، لكل مكان تخزين على حدة.",
+             "Goods are costed first in, first out, in the order they were received, for each storage place on its own.")
+
 FACTS = {
     "average_cost": ("تكلفة البضاعة بالمتوسط المرجح، لكل مكان تخزين على حدة.", "Goods are costed at the weighted average, for each storage place on its own."),
-    "stock_writedown": ("البضاعة المنتهية أو البطيئة لا تنخفض قيمتها تلقائيًا. التخفيض مستند يسجله المحاسب.",
-                        "Expired or slow goods are not written down automatically. A write-down is a document the accountant enters."),
+    "stock_writedown": ("البضاعة المنتهية أو البطيئة لا تنخفض قيمتها تلقائيًا. التخفيض مستند يسجله المحاسب. إذا تحسن السعر بعده، يُسجَّل "
+                        "إرجاع القيمة بتاريخ يومه، في حدود الخسارة المسجلة، وللقطع التي ما زالت في المخزون فقط.",
+                        "Expired or slow goods are not written down automatically. A write-down is a document the accountant enters. If the price recovers later, the "
+                        "value is given back on that day, up to the loss entered, and only for the pieces still in stock."),
     "credit_losses": ("النظام لا يحسب مخصصًا للخسائر المتوقعة من ديون العملاء. المحاسب يقدّره ويسجله بقيد.",
                       "The system calculates no allowance for expected losses on customers' debts. The accountant estimates it and enters it."),
     "warranty": ("النظام لا يحسب مخصصًا للضمان. المحاسب يقدّره ويسجله بقيد.", "The system calculates no warranty provision. The accountant estimates it and enters it."),
