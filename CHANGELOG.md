@@ -9,6 +9,11 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - In the supplier's account, statement and ageing an invoice with several bills is one line, and one payment over them is one payment. Goods that were invoiced and never came, and goods returned before the invoice was recorded, are shown beside the balance; a clearance is not given while invoiced goods are missing.
 - Closing a month names supplier invoices waiting for a count or for the accounts (a reason is needed) and, for information, goods received without an invoice.
 
+### Added — a picture of the page with a support request
+- The help button takes a picture of the open page. Names, phones, codes, photos and typed text are covered on the device before anything is sent: only the system's own words, amounts and dates stay readable. The person sees it first, can cover more, or leaves it out.
+- Seen by whoever sent the request, whoever manages the company, and our support team. Every opening is in the audit log.
+- Deleted 30 days after the request is closed (90 days after the last message if nobody closes it), and never in the backups. **Update the backup service before the system itself**, so that no picture enters a copy.
+
 ### Fixed — a return says what went back to stock
 - In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
 - When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.

@@ -25,6 +25,10 @@ LIMIT = 5 * 1000**3          # one upload; larger needs parts, and by then the f
 FILE_COLUMNS = (("payments_kycdocument", "file"), ("payments_gatewayaccount", "contract_file"),
                 ("catalog_service", "image"), ("inventory_product", "image"), ("inventory_purchaseinvoicefile", "file"))
 
+# Folders left out, with the columns that name their files: pictures sent to support. People are told that these are deleted 30 days after
+# the ticket closes, and a copy here would stay for over a year. After a restore the picture is simply gone.
+NOT_COPIED = {"support": ("platform_supportticket", "shot")}
+
 
 class Failed(Exception):
     pass
@@ -168,6 +172,8 @@ def media_files():
     def stop(e):
         raise e           # a folder that cannot be read is a failure, not an empty folder
     for d, dirs, names in os.walk(MEDIA, onerror=stop):
+        if Path(d) == MEDIA:
+            dirs[:] = [x for x in dirs if x not in NOT_COPIED]
         dirs.sort()
         for n in sorted(names):
             p = Path(d, n)

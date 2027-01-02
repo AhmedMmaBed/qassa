@@ -7479,6 +7479,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/TicketOut'
           description: ''
+  /api/v1/platform/tickets/{id}/shot:
+    get:
+      operationId: v1_platform_tickets_shot_retrieve
+      description: The picture that came with a ticket, for our team. Every opening
+        is in the company's audit log.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/platform/whatsapp/numbers:
     get:
       operationId: v1_platform_whatsapp_numbers_list
@@ -14249,6 +14272,58 @@ paths:
       - cookieAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketOut'
+          description: ''
+  /api/v1/support/tickets/{id}/shot:
+    get:
+      operationId: v1_support_tickets_shot_retrieve
+      description: |-
+        The picture of the page. No permission is required, for the same reason: whoever may see the ticket may see it, and only whoever
+        opened the ticket may add it (services/shots.py).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    post:
+      operationId: v1_support_tickets_shot_create
+      description: |-
+        The picture of the page. No permission is required, for the same reason: whoever may see the ticket may see it, and only whoever
+        opened the ticket may add it (services/shots.py).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
           content:
             application/json:
               schema:
@@ -25058,6 +25133,9 @@ components:
         status:
           $ref: '#/components/schemas/TicketStatusEnum'
         details: {}
+        has_shot:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -25072,6 +25150,7 @@ components:
             $ref: '#/components/schemas/MessageOut'
       required:
       - created_at
+      - has_shot
       - id
       - messages
       - subject
