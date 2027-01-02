@@ -395,6 +395,8 @@ urlpatterns = [
     path(api + "purchasing/invoices/<int:pk>/count", pinv.InvoiceCountView.as_view()),
     path(api + "purchasing/invoices/<int:pk>/approve", pinv.InvoiceApproveView.as_view()),
     path(api + "purchasing/invoices/<int:pk>/pay", pinv.InvoicePayView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/files", pinv.InvoiceFilesView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/files/<int:file_id>", pinv.InvoiceFileView.as_view()),
     path(api + "purchasing/invoices/<int:pk>/<str:action>", pinv.InvoiceStepView.as_view()),
     path(api + "purchasing/receipts/<int:pk>", proc.ReceiptView.as_view()),
     path(api + "purchasing/returns", proc.SupplierReturnsView.as_view()),

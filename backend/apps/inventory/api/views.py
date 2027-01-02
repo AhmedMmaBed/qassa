@@ -16,7 +16,7 @@ from apps.features.services import resolve
 from apps.inventory.api.retail import SEE_PURCHASES
 from apps.inventory.api.stock import BatchIn, batch_rows, my_places, warehouse_for
 from apps.inventory.models import GoodsReceipt, Product, StockLevel, StockMove, Supplier, SupplierBill
-from apps.inventory.services import products, purchasing
+from apps.inventory.services import invoices, products, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 
@@ -330,7 +330,10 @@ class BillPaymentView(TenantAPIView):
         branch_for(request, bill.place.id)
         s = BillPayIn(data=request.data)
         s.is_valid(raise_exception=True)
-        purchasing.pay_bill(bill=bill, user=request.user, **s.validated_data)
+        if bill.invoice_id:              # a part of an invoice: what is paid is the invoice
+            invoices.pay(bill.invoice, user=request.user, **s.validated_data)
+        else:
+            purchasing.pay_bill(bill=bill, user=request.user, **s.validated_data)
         if not bill.receipt_id:          # freight, customs …: there are no goods to show
             return Response({"bill": {"id": bill.id, "supplier_ref": bill.supplier_ref, "amount": str(bill.amount), "due_date": bill.due_date,
                                       "balance": str(purchasing.bill_balance(bill))}}, status=status.HTTP_201_CREATED)

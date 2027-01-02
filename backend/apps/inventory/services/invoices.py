@@ -24,7 +24,7 @@ from apps.core.errors import ConflictError, DomainError
 from apps.core.money import cost, money
 from apps.finance.services.tax import check_input
 from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, InvoiceReceipt, InvoiceReceiptLine, InvoiceReplacement, PurchaseInvoice, PurchaseInvoiceLine, PurchaseOrder, Supplier, SupplierBill, SupplierReturnLine
-from apps.inventory.services import payables, procurement, products, purchasing
+from apps.inventory.services import papers, payables, procurement, products, purchasing
 from apps.inventory.services.duties import second_person
 
 ZERO = Decimal("0")
@@ -223,6 +223,7 @@ def cancel(inv, *, user, reason) -> PurchaseInvoice:
             raise DomainError(code="invoice_has_goods")
         inv.status, inv.reason = S.CANCELLED, reason
         inv.save()
+        papers.let_go(inv)
         _log(inv, "cancelled", user, reason=reason)
     return inv
 
@@ -572,10 +573,12 @@ def pay(inv, *, user, amount, method="transfer", reference="", bank_id=None) -> 
         left, owed = money(amount), balance(inv)
         if left <= 0 or left > owed:
             raise DomainError(code="overpayment", details={"balance": str(owed)})
+        first = None
         for b in inv.bills.order_by("id"):
             part = min(left, purchasing.bill_balance(b))
             if part > 0:
-                purchasing.pay_bill(bill=b, amount=part, reference=reference, user=user, method=method, bank_id=bank_id)
+                paid = purchasing.pay_bill(bill=b, amount=part, reference=reference, user=user, method=method, bank_id=bank_id, part_of=first)
+                first = first or paid
                 left -= part
         _log(inv, "paid", user, amount=str(money(amount)), method=method)
     return inv

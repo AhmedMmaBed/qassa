@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — a supplier's invoice is one line, with its paper
+- Pictures and PDFs can be kept with a supplier invoice (still switched off for every company).
+- In the supplier's account, statement and ageing an invoice with several bills is one line, and one payment over them is one payment. Goods that were invoiced and never came, and goods returned before the invoice was recorded, are shown beside the balance; a clearance is not given while invoiced goods are missing.
+- Closing a month names supplier invoices waiting for a count or for the accounts (a reason is needed) and, for information, goods received without an invoice.
+
 ### Fixed — a return says what went back to stock
 - In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
 - When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.

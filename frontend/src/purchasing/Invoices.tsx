@@ -1,9 +1,9 @@
 /** A supplier's invoice: written, its goods counted in, then approved for the books by somebody else, then paid.
  *  Shown amounts only: the server works out what is recorded, and the approver sends back the amount they saw. */
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api, type Branch } from '../api/client'
+import { api, openFile, upload, type Branch } from '../api/client'
 import { useAuth } from '../auth'
 import { BankPick } from '../components/BankPick'
 import { ErrorText } from '../components/ErrorText'
@@ -25,12 +25,13 @@ type Step = { by: string; at: string } | null
 type Line = Named & { id: number; unit_name: string; unit_factor: string; received: string
   order_line_id?: number | null; units?: Unit[]; qty?: string; base_qty?: string; unit_cost?: string; discount?: string; net?: string; billed?: string; dropped?: string; open?: string; claim?: string }
 type Receipt = { id: number; number: string; received_on: string; total: string }
+type PaperFile = { id: number; name: string; kind: string; by: string; at: string }
 type Waiting = { amount: string; goods: string; delivery: string; tax: string; difference: string; posted_on: string | null; posting_problem: string | null; today_only: boolean
   receipts: { id: number; number: string; extra: boolean; received_value: string; lines: (Named & { line_id: number | null; kept: string; received_value: string; invoiced_value: string | null; difference: string })[] }[] }
 /** What is missing after `lines` is kept from whoever only counts, until the count is done. */
 type Full = Row & { version: number; note: string; reason: string; alone: boolean; amount_hidden: boolean; created: Step; sent: Step; counted: Step; approved: Step; lines: Line[]
   ref_note?: string; discount?: string; delivery?: string; tax?: string; balance?: string; far_prices?: { product: string; price: string; last: string }[]; waiting?: Waiting | null
-  receipts?: (Receipt & { extra: boolean })[]; may_take?: Receipt[]; returns?: { id: number; number: string; returned_on: string; total: string; replaced: boolean; credit: string }[] }
+  receipts?: (Receipt & { extra: boolean })[]; files?: PaperFile[]; may_take?: Receipt[]; returns?: { id: number; number: string; returned_on: string; total: string; replaced: boolean; credit: string }[] }
 
 type FormLine = Packed & { key: string; id?: number; order_line_id?: number | null; product_id: number; sku: string; name_ar: string; name_en: string; discount: string }
 export type InvoiceForm = { id?: number; order_id?: number; supplier_id: string; warehouse_id?: string; supplier_ref: string; ref_note: string; invoice_date: string; due_date: string; discount: string; delivery: string
@@ -82,7 +83,9 @@ function InvoiceEdit({ branch, form, onClose, onSaved }: { branch: Branch; form:
   const houses = useWarehouses(branch.id)
   const [f, setF] = useState(form)
   const [idem] = useState(() => crypto.randomUUID())
-  const save = useSave<Full>([['supplier-invoices']], (i) => { toast(t('common.saved')); onSaved(i) })
+  const [file, setFile] = useState<File | null>(null)
+  // the draft is saved whatever happens to its picture; it can be attached again from the invoice itself
+  const save = useSave<Full>([['supplier-invoices']], async (i) => { if (file) await sendPaper(i.id, file).then(() => toast(t('common.saved')), () => toast(t('pinv.attachFailed'))); else toast(t('common.saved')); onSaved(i) })
   const set = (key: string, v: Partial<FormLine>) => setF((x) => ({ ...x, lines: x.lines.map((l) => (l.key === key ? { ...l, ...v } : l)) }))
   const add = (p: RProduct, scan?: Scan) => setF((x) => { const n = packed(p, scan), have = x.lines.find((l) => l.product_id === p.id && l.unit_id === n.unit_id)
     return { ...x, lines: have ? x.lines.map((l) => (l === have ? { ...l, qty: plus(l.qty, n.qty) } : l)) : [...x.lines, { ...n, key: crypto.randomUUID(), product_id: p.id, sku: p.sku, name_ar: p.name_ar, name_en: p.name_en, discount: '' }] } })
@@ -112,11 +115,32 @@ function InvoiceEdit({ branch, form, onClose, onSaved }: { branch: Branch; form:
     {off !== 0n && <div className="notice" role="status">{t('pinv.off', { v: formatKWD(off < 0n ? -off : off, lang) })}</div>}
     <label className="field">{t('cust.notes')}<input className="input" maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
     <details open={!!f.ref_note}><summary className="small muted">{t('pinv.refNote')}</summary><label className="field"><span className="cap muted">{t('pinv.refNoteHelp')}</span><input className="input" maxLength={200} aria-label={t('pinv.refNote')} value={f.ref_note} onChange={(e) => setF({ ...f, ref_note: e.target.value })} /></label></details>
+    {!f.id && <label className="field">{t('pinv.paper')}<input className="input" type="file" accept={PAPER} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><span className="cap muted">{t('pinv.paperHelp')}</span></label>}
     <ErrorText error={save.error} />
   </Dialog>
 }
 
 type Mode = '' | 'count' | 'approve' | 'pay' | 'send-back' | 'cancel' | 'take-receipt' | 'replacement' | 'drop-claim'
+const sendPaper = (id: number, f: File) => { const body = new FormData(); body.append('file', f); return upload<Full>(`/purchasing/invoices/${id}/files`, body) }
+const PAPER = 'image/jpeg,image/png,image/webp,application/pdf'
+
+/** The supplier's paper as it is: pictures and PDFs. They open through the signed-in session only. */
+function Papers({ i, add, remove }: { i: Full; add: boolean; remove: boolean }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const run = async (job: () => Promise<unknown>) => { setBusy(true); setError(null); try { await job(); await qc.invalidateQueries({ queryKey: ['supplier-invoices'] }) } catch (e) { setError(e) } finally { setBusy(false) } }
+  const pick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(() => sendPaper(i.id, f)) }
+  const files = i.files ?? []
+  if (!files.length && !add) return null
+  return <div className="row" style={{ flexWrap: 'wrap' }}>
+    {files.map((f) => <span className="row" key={f.id} style={{ gap: 2 }}><button type="button" className="btn sm" title={`${f.by} · ${f.name}`} onClick={() => openFile(`/purchasing/invoices/${i.id}/files/${f.id}`).catch(setError)}><Icon name="file" /><bdi style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</bdi></button>
+      {remove && <button type="button" className="btn ghost sm danger" disabled={busy} aria-label={`${t('till.remove')} ${f.name}`} onClick={() => void run(() => api(`/purchasing/invoices/${i.id}/files/${f.id}`, { method: 'DELETE' }))}><Icon name="close" /></button>}</span>)}
+    {add && <label className="btn sm"><Icon name="plus" />{t(busy ? 'pinv.sending' : 'pinv.attach')}<input type="file" hidden accept={PAPER} disabled={busy} onChange={pick} /></label>}
+    <ErrorText error={error} /></div>
+}
+
 const PICKS = { 'take-receipt': 'pinv.pickReceipt', replacement: 'pinv.pickReturn', 'drop-claim': 'pinv.pickLine' }
 
 function InvoiceView({ id, branch, onClose, onEdit }: { id: number; branch: Branch; onClose: () => void; onEdit: (f: InvoiceForm) => void }) {
@@ -152,6 +176,7 @@ function InvoiceView({ id, branch, onClose, onEdit }: { id: number; branch: Bran
     <div className="row sb"><span><b>{i.supplier}</b> <bdi className="muted">{i.supplier_ref}</bdi> {i.invoice_date && <bdi className="small muted">{i.invoice_date}</bdi>}</span><span className={`pill ${TONE[i.status]}`}>{t(`pinv.st.${i.status}`)}</span></div>
     <div className="row small muted">{(['created', 'sent', 'counted', 'approved'] as const).filter((s) => i[s]).map((s) => <span key={s}>{t(`pinv.step.${s}`)}: {i[s]!.by} · {when(i[s]!.at, lang)}</span>)}{i.order && <span>{t('pur.order')} <bdi>{i.order.number}</bdi></span>}</div>
     {i.reason && <div className="notice">{i.reason}</div>}{i.note && <div className="small">{i.note}</div>}{i.alone && <div className="notice">{t('pinv.alone')}</div>}
+    {!i.amount_hidden && !mode && <Papers i={i} add={i.status !== 'cancelled' && (write || books)} remove={sends && !i.receipts?.length} />}
     {i.amount_hidden ? <><p className="small muted">{t('pinv.blind')}</p><div className="list">{i.lines.map((l) => <div className="li" key={l.id}><span className="grow"><b>{nameOf(l, lang)}</b> <bdi className="cap muted">{l.sku}</bdi></span></div>)}</div></>
       : <div className="tw"><table><thead><tr><th>{t('inv2.product')}</th><th className="n">{t('pinv.onPaper')}</th><th className="n">{t('inv2.unitCost')}</th><th className="n">{t('pur.net')}</th><th className="n">{t('pinv.came')}</th><th className="n">{t('pinv.billed')}</th></tr></thead>
         <tbody>{i.lines.map((l) => <tr key={l.id}><td><b>{nameOf(l, lang)}</b> <bdi className="cap muted">{l.sku}</bdi></td><td className="n"><bdi>{l.qty}</bdi> {l.unit_name || l.unit}{l.unit_name && <div className="cap muted"><bdi>{l.base_qty}</bdi> {l.unit}</div>}</td>
