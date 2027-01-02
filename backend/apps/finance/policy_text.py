@@ -31,6 +31,21 @@ STOCK_METHODS = {
 }
 FIFO_FACT = ("تكلفة البضاعة بطريقة الأقدم يخرج أولًا (FIFO)، حسب ترتيب استلامها، لكل مكان تخزين على حدة.",
              "Goods are costed first in, first out, in the order they were received, for each storage place on its own.")
+# shown before FIFO is chosen, and lines of the sheet of a company that chose it: its accountant agrees to these
+FIFO_RULES = {
+    "fifo_example": ("مثال: 10 قطع بدينار، ثم 10 قطع بدينارين، وبيعت 12 قطعة. التكلفة بطريقة FIFO هي 14.000 والباقي 16.000. بالمتوسط تكون التكلفة 18.000 والباقي 12.000.",
+                     "Example: 10 pieces at 1.000, then 10 at 2.000, and 12 are sold. By FIFO they cost 14.000 and 16.000 is left. By average they cost 18.000 and 12.000 is left."),
+    "fifo_order": ("التكلفة تتبع ترتيب الاستلام، حتى لو كانت التشغيلة أو القطعة المسلّمة للعميل معروفة.",
+                   "The cost follows the order of receipt, even when the batch or the piece handed over is known."),
+    "fifo_returns": ("مرتجع العميل يرجع بتكلفة آخر ما خرج في فاتورته.", "A customer's return comes back at the cost of the last pieces that left on that invoice."),
+    "fifo_losses": ("التالف والمنتهي والناقص في الجرد يخرج بالتكلفة الأقدم. والزائد في الجرد يدخل بمتوسط تكلفة الموجود، أو بآخر تكلفة معروفة إذا لم يبق شيء، أو بصفر إذا لم يدخل المنتج هذا المكان من قبل.",
+                    "Damaged, expired and missing pieces leave at the oldest cost. Pieces found in a count come in at the average cost of what is there, or at the last known cost when nothing is left, or at zero where the product was never in stock."),
+    "fifo_writedown": ("تخفيض القيمة يُحسب على كل كمية المنتج في المكان، وليس على كل عملية شراء وحدها.",
+                       "A write-down is worked out on all the pieces of the product in a place, not on each purchase."),
+    "fifo_supplier": ("إذا رجعت للمورد قطع سبق احتساب خروجها، يُسجَّل فرق التكلفة يوم المرتجع على حساب الحركة التي خرجت بها، وهو عادةً تكلفة المبيعات. الفواتير السابقة لا تتغير.",
+                      "When pieces already counted as gone are sent back to the supplier, the difference in cost is entered on the day of the return, on the account of the movement they left by, usually cost of sales. "
+                      "Earlier invoices stay as they are."),
+}
 
 FACTS = {
     "average_cost": ("تكلفة البضاعة بالمتوسط المرجح، لكل مكان تخزين على حدة.", "Goods are costed at the weighted average, for each storage place on its own."),

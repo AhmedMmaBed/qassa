@@ -12,7 +12,7 @@ from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.finance.models import AccountingPolicy, PolicyApproval
-from apps.finance.policy_text import CHOICES, FACTS, FIFO_FACT, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
+from apps.finance.policy_text import CHOICES, FACTS, FIFO_FACT, FIFO_RULES, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
 from apps.tenancy.models import LegalEntity
 
 FEATURE, FIFO = "accounting_policies", "fifo_costing"
@@ -115,7 +115,8 @@ def set_stock_method(entity, *, method: str, accountant: str, user) -> None:
 def sheet(entity) -> dict:
     """What is approved: every choice as it stands with what is already decided for later, and every fact, in the words shown."""
     today, rows = accounting_date(), {}
-    facts = FACTS | ({"average_cost": FIFO_FACT} if stock_method(entity.id) == LegalEntity.StockMethod.FIFO else {})       # the same line of the sheet
+    fifo = stock_method(entity.id) == LegalEntity.StockMethod.FIFO
+    facts = {"average_cost": FIFO_FACT} | FIFO_RULES | {c: v for c, v in FACTS.items() if c != "average_cost"} if fifo else FACTS       # the same line of the sheet
     for p in _live(entity.id).order_by("valid_from", "id"):
         rows.setdefault(p.key, []).append(p)
     out = []
@@ -138,8 +139,6 @@ def approve(entity, *, seen: str, name: str, capacity: str, licence: str, remark
         raise DomainError(code="policy_licence_required")
     remarks = [{"code": r["code"], "agree": r["agree"], "note": r["note"].strip()} for r in remarks if not r["agree"] or r["note"].strip()]
     codes = [r["code"] for r in remarks]
-    if not {*CHOICES, *FACTS}.issuperset(codes) or len(codes) != len(set(codes)):
-        raise DomainError(code="policy_unknown")
     if any(not r["note"] for r in remarks):
         raise DomainError(code="policy_note_required")
     with transaction.atomic():
@@ -147,6 +146,8 @@ def approve(entity, *, seen: str, name: str, capacity: str, licence: str, remark
         content = sheet(entity)
         if digest(content) != seen:
             raise DomainError(code="policy_sheet_changed")
+        if not {x["code"] for x in content["choices"] + content["facts"]}.issuperset(codes) or len(codes) != len(set(codes)):
+            raise DomainError(code="policy_unknown")
         a = PolicyApproval.objects.create(legal_entity=entity, sheet=content, sha256=seen, name=name, capacity=capacity, remarks=remarks, created_by=user,
                                           licence=licence if capacity == PolicyApproval.Capacity.LICENSED else "", with_remarks=any(not r["agree"] for r in remarks))
         audit("accounting.policies_approved", tenant_id=entity.tenant_id, actor=user, obj=a,
