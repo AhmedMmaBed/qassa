@@ -21154,6 +21154,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        pay_type:
+          $ref: '#/components/schemas/PayTypeEnum'
+        salary:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         is_active:
           type: boolean
         branch_ids:
@@ -21354,6 +21360,16 @@ components:
         send:
           type: boolean
           default: false
+    PayTypeEnum:
+      enum:
+      - commission
+      - salary
+      - both
+      type: string
+      description: |-
+        * `commission` - Commission
+        * `salary` - Salary
+        * `both` - Both
     PaymentMethod:
       type: object
       properties:
@@ -23990,6 +24006,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        pay_type:
+          $ref: '#/components/schemas/PayTypeEnum'
+        salary:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         is_active:
           type: boolean
         branch_ids:
