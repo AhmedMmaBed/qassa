@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the history of an invoice
+- A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
+- Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
+
 ### Fixed — a return says what went back to stock
 - In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
 - When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.

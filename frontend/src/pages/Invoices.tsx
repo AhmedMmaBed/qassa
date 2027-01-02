@@ -24,6 +24,7 @@ import { printReceipt } from '../print'
 import { BoughtBack, PieceChoice } from '../till/dialogs'
 import { goodsOf, restockOf } from '../till/goodsBack'
 import { InvoiceInstallments } from '../installments'
+import { HistoryButton } from '../history/History'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
 const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
@@ -224,6 +225,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
       </div>
       {mode === 'view' && <div className="row">
         <button type="button" className="btn" onClick={() => setMode('receipt')}><Icon name="printer" />{t('inv.receipt')}</button>
+        <HistoryButton kind="invoice" id={id} />
         {has('gift_cards') && can('pos.sell') && inv.lines.some((l) => l.kind === 'giftcard') && <button type="button" className="btn" onClick={() => setMode('cards')}><Icon name="gift" />{t('gift.title')}</button>}
         {can('pos.sell') && inv.state.balance !== '0.000' && !inv.state.balance.startsWith('-') && <button type="button" className="btn primary" onClick={() => { setPay({ method: 'cash', amount: inv.state.balance, reference: '' }); setRecover(false); setMode('collect') }}>{t('inv.collect')}</button>}
         {can('pos.sell') && writtenOff > 0n && inv.state.balance === '0.000' && <button type="button" className="btn" onClick={() => { setPay({ method: 'cash', amount: inv.state.written_off!, reference: '' }); setRecover(true); setMode('collect') }}><Icon name="wallet" />{t('inv.collectWrittenOff')}</button>}

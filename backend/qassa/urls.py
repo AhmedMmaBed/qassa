@@ -8,6 +8,7 @@ from apps.accounting.api import views as acc
 from apps.accounting.api import finance_views as fin
 from apps.accounting.api import treasury_views as trs
 from apps.accounting.api.banks import BanksView
+from apps.audit.api.views import RecordHistoryView
 from apps.finance.api import policies as pol
 from apps.finance.api import views as ret
 from apps.identity.api import views as auth
@@ -74,6 +75,7 @@ urlpatterns = [
     *([path("admin/", admin.site.urls)] if settings.DEBUG or settings.ENVIRONMENT in {"development", "test"} else []),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularRedocView.as_view(url_name="schema")),
+    path(api + "history/<slug:kind>/<int:pk>", RecordHistoryView.as_view()),
     # social media marketing
     path(api + "social", soc.SocialView.as_view()),
     path(api + "social/start", soc.SocialStartView.as_view()),
