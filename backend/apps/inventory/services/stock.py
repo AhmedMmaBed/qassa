@@ -140,9 +140,10 @@ def _pieces_back(sales, pieces, *, branch_id, product_id, **kw) -> StockMove:
     """Actual cost: each piece comes back at what it cost itself, with the costs that came after the sale. A piece given under warranty in place of a sold one
     is worth its own cost; the sale gives back what the first piece cost. Move.replaced: [(the replacement's movement, the difference)], for the
     entry; without a movement it is what a write-down takes of the later costs, or gives back."""
+    from apps.inventory.services import purchasing
     with transaction.atomic():
         _level(branch_id, product_id)
-        rows, replaced = [], []
+        rows, replaced, sold = [], [], set(sales.values_list("id", flat=True))
         for s in pieces:
             u = layers.last_use(s)
             if u is None:
@@ -150,13 +151,13 @@ def _pieces_back(sales, pieces, *, branch_id, product_id, **kw) -> StockMove:
             row, _, loss = layers.came_from(u)
             rows.append(row)
             replaced.append((None, -loss))
-            first = s
-            while claim := WarrantyClaim.objects.filter(replacement=first, outcome=WarrantyClaim.Outcome.REPLACED).order_by("-id").first():
-                first = claim.serial
-            if first != s:
-                was = LayerUse.objects.filter(move__in=sales, layer__serial=first).select_related("layer").order_by("-id").first()
-                if was is None:
-                    raise DomainError(code="stock_layers_differ", details={"product": product_id})
+            was = u                       # back from claim to claim, by how each piece left the time before, to the one that was sold
+            while was is not None and was.move.source_type == purchasing.WARRANTY:
+                broken = WarrantyClaim.objects.get(id=was.move.source_id).serial_id
+                was = LayerUse.objects.filter(layer__serial=broken, id__lt=was.id).select_related("layer", "move").order_by("-id").first()
+            if was is None or was.move_id not in sold:
+                raise DomainError(code="stock_layers_differ", details={"product": product_id})
+            if was.id != u.id:
                 replaced.append((u.move, u.value - was.value - layers.later(was)))
         value = sum((r.value for r in rows), ZERO)
         m = receive(branch_id=branch_id, product_id=product_id, qty=Decimal(len(rows)), unit_cost=layers.unit(value, len(rows)) if rows else ZERO, value=value, rows=rows,

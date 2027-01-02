@@ -202,6 +202,49 @@ def test_a_replacement_of_a_replacement(used):
 
 
 @inside
+def test_a_piece_that_was_a_replacement_once_is_sold_in_its_own_right(used):
+    """What matters is how it left the last time, not every claim it was ever in."""
+    buy(used, ("X", 100), ("Y", 140), ("Z", 50))
+    first = sell(used, "X")
+    replace(used, "X", "Y")
+    give_back(used, first, "Y")
+    second = sell(used, "Y")
+    give_back(used, second, "Y")
+    assert worth(used) == {"Y": 140, "Z": 50} and money(used) == (190, 0, 100)
+    second = sell(used, "Y")
+    replace(used, "Y", "Z")
+    give_back(used, second, "Z")
+    assert worth(used) == {"Z": 50} and money(used) == (50, 0, 240)
+    explained(used)
+
+
+@inside
+def test_sold_on_the_same_invoice_and_then_its_replacement(used):
+    buy(used, ("X", 100), ("Y", 140))
+    inv = sell(used, "X", "Y")
+    give_back(used, inv, "Y")
+    replace(used, "X", "Y")
+    give_back(used, inv, "Y")
+    assert worth(used) == {"Y": 140} and money(used) == (140, 0, 100)
+    explained(used)
+
+
+@inside
+def test_the_broken_piece_is_bought_again_before_its_replacement_returns(used):
+    """Repaired and bought again from the provider, then sold: the old sale still gives back what the piece cost then."""
+    buy(used, ("X", 100), ("Y", 140))
+    first = sell(used, "X")
+    replace(used, "X", "Y")
+    buy(used, ("X", 30))
+    second = sell(used, "X")
+    give_back(used, first, "Y")
+    assert worth(used) == {"Y": 140} and money(used) == (140, 30, 100)
+    give_back(used, second, "X")
+    assert worth(used) == {"X": 30, "Y": 140} and money(used) == (170, 0, 100)
+    explained(used)
+
+
+@inside
 def test_a_replacement_is_the_same_product(used):
     abc(used)
     sell(used, "A")
@@ -392,7 +435,7 @@ def test_random_days_with_all_methods(used, seed):
             grns.append(buy(s, (got, price)))
             cost |= {x: [price, D(0), None] for x in got}
             purchasing.receive_goods(branch=s["b"]["HAW"], supplier_id=s["sup"].id, user=s["owner"], lines=[ReceiptLineIn(product_id=plain, qty=D(3), unit_cost=price)])
-        elif what < .5:
+        elif what < .47:
             sold[n] = sales.checkout(sales.CheckoutIn(branch=s["b"]["HAW"], lines=[LineIn(product_id=plain, qty=1), LineIn(product_id=mine, qty=1, serials=[n])],
                                                       payments=[PaymentIn("cash", D(2))]), user=s["owner"], membership=s["m"])
         elif what < .6 and sold:
@@ -400,14 +443,14 @@ def test_random_days_with_all_methods(used, seed):
             ln = sold.pop(x).lines.get(product_id=mine)
             sales.credit_note(ln.invoice, lines=[(ln.id, ln.unit_price, 1, [x])], reason="رجع", refund=None, user=s["owner"])
             assert worth(s)[x] == cost[x][0]
-        elif what < .65 and sold:
+        elif what < .69 and sold:
             x = r.choice(list(sold))
             replace(s, x, n)
             sold[n] = sold.pop(x)
-        elif what < .72:
+        elif what < .74:
             change(s, n)
             lost.append(n)
-        elif what < .78 and lost:
+        elif what < .79 and lost:
             change(s, lost.pop(), into=True, cause="count")
         elif what < .86:
             back(s, next(g for g in grns if g.lines.get().move.serials.filter(serial__serial=n).exists()), n)
