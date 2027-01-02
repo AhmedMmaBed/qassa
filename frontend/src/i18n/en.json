@@ -809,6 +809,10 @@
     "policy_date_past": "A choice cannot start on a past day",
     "policy_date_closed": "That day is in a closed month",
     "policy_same": "This choice is already in force on that day",
+    "estimate_entry_or_note": "Give the entry number, or the reason there is no entry",
+    "estimate_too_early": "The year's estimates can be answered from the first day of its last month",
+    "estimate_not_asked": "The company chose that this does not apply to it",
+    "estimate_entry_unknown": "There is no manual entry in force with this number in this year",
     "policy_withdrawn": "This choice was already withdrawn",
     "policy_started": "This choice has already begun. Enter a new choice instead.",
     "policy_licence_required": "Enter the accountant's licence number",
@@ -2259,6 +2263,7 @@
     "closeMonthQ": "Close {{n}}?",
     "closeWhy": "Reason (kept in the audit log and the closing report)",
     "closeBlocked": "The items in red must be resolved before closing.",
+    "estimatesReopen": "Once this month is closed, entering any of these estimates needs it reopened.",
     "checksClear": "All checks passed",
     "chkDiff": "Books {{a}}, documents {{e}}, difference {{d}}",
     "lvl": {
@@ -2288,7 +2293,11 @@
       "policies_changed": "The accounting policies changed after the last approval",
       "invoices_to_count": "Supplier invoices whose goods were not counted: {{n}}",
       "invoices_to_approve": "Goods received whose invoice awaits the accounts' approval: {{n}}",
-      "goods_not_invoiced": "Goods received without an invoice: {{n}}"
+      "goods_not_invoiced": "Goods received without an invoice: {{n}}",
+      "estimate_credit_losses": "Expected losses on customers' debts: not looked at",
+      "estimate_warranty": "Warranty costs still to come: not looked at",
+      "estimate_points": "Loyalty points not used yet: not looked at",
+      "estimate_end_of_service": "End-of-service benefits: not looked at"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -5148,6 +5157,29 @@
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   },
   "pol": {
+    "estimates": {
+      "title": "Year-end estimates",
+      "help": "Before the year is closed, the accountant gives the entry number for each item, or writes why there is none. The system works out no amount and makes no entry.",
+      "year": "Year {{n}}",
+      "opens": "Answers open on {{d}}",
+      "waiting": "Not looked at yet",
+      "entry": "Entry {{n}}",
+      "noEntry": "No entry",
+      "reversed": "Entry {{n}} was reversed in the same year. A new answer is needed",
+      "balance": "{{a}} at the year's end: {{v}}",
+      "notAsked": "Does not apply to the company",
+      "answer": "Answer",
+      "again": "Answer again",
+      "how": "Answer",
+      "withEntry": "Entered",
+      "without": "No entry",
+      "number": "Entry number",
+      "numberHelp": "A posted manual entry dated in this year.",
+      "why": "Reason",
+      "note": "Note (optional)",
+      "addAccounts": "Add the accounts",
+      "accountsHelp": "These accounts are added to the chart of accounts, without any entry. Go over them with your accountant first."
+    },
     "method": {
       "help": "Chosen once, before the first goods arrive, and never changed after that.",
       "locked": "Goods have already moved, so the method can no longer change.",
