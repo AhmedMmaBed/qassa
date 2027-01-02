@@ -15690,8 +15690,12 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           nullable: true
+        invoice_approval:
+          type: boolean
+          readOnly: true
       required:
       - costing
+      - invoice_approval
     CancelIn:
       type: object
       properties:
@@ -19936,6 +19940,9 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           nullable: true
+        invoice_approval:
+          type: boolean
+          readOnly: true
     PatchedCashRule:
       type: object
       properties:
