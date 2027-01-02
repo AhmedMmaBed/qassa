@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.db.models import Q
@@ -15,25 +15,36 @@ from apps.core.money import qty_number, qty_text
 from apps.core.services.infra import again_after_deadlock, idempotent
 from apps.pos.models import BadDebt, CashSession, Invoice
 from apps.pos.services import sales
-from apps.pos.services import cards
+from apps.pos.services import cards, shift_rules
 from apps.pos.services.approval import approved
 from apps.tenancy.api.base import TenantAPIView, branch_for
+from apps.tenancy.services.till import switches
 
 AMOUNT = dict(max_digits=18, decimal_places=3)
 
 
 class SessionOut(serializers.ModelSerializer):
     expected_now = serializers.SerializerMethodField()
+    close_due_at = serializers.SerializerMethodField()
     register_name = serializers.CharField(source="register.name", default="", read_only=True)
 
     class Meta:
         model = CashSession
         fields = ["id", "branch", "register", "register_name", "z_number", "status", "opened_by", "opened_at", "opening_float", "closed_by", "closed_at",
                   "expected_cash", "counted_cash", "denominations", "variance", "variance_status", "variance_approved_by", "notes",
-                  "expected_now", "opening_variance", "opening_status", "float_source", "opening_denominations"]
+                  "expected_now", "close_due_at", "opening_variance", "opening_status", "float_source", "opening_denominations"]
 
     def get_expected_now(self, obj) -> str | None:
-        return str(sales.expected_cash(obj)) if obj.status == CashSession.Status.OPEN else None
+        """None too for whoever counts this branch's drawer without being told (D-026)."""
+        return str(sales.expected_cash(obj)) if obj.status == CashSession.Status.OPEN and not self.context["hidden"] else None
+
+    def get_close_due_at(self, obj) -> datetime | None:
+        return shift_rules.due_at(obj.opened_at, obj.branch.closes_at, self.context["every"]) if obj.status == CashSession.Status.OPEN else None
+
+
+def session_out(request, branch, rows, **kw):
+    ctx = {"hidden": shift_rules.hidden_from(request.membership, branch.id), "every": switches(branch.id)["till_shift_end"]}
+    return SessionOut(rows, context=ctx, **kw).data
 
 
 class OpenIn(serializers.Serializer):
@@ -64,16 +75,17 @@ class SessionsView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=SessionOut(many=True))
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        return Response(SessionOut(CashSession.objects.select_related("register").filter(branch=branch).order_by("-id")[:30], many=True).data)
+        return Response(session_out(request, branch, CashSession.objects.select_related("register", "branch").filter(branch=branch).order_by("-id")[:30], many=True))
 
     @extend_schema(request=OpenIn, responses={201: SessionOut})
     def post(self, request):
         s = OpenIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        session = sales.open_session(branch_for(request, v["branch_id"]), v["opening_float"], request.user, source=v["float_source"],
+        branch = branch_for(request, v["branch_id"])
+        session = sales.open_session(branch, v["opening_float"], request.user, source=v["float_source"],
                                      membership=request.membership, denominations=v["denominations"])
-        return Response(SessionOut(session).data, status=status.HTTP_201_CREATED)
+        return Response(session_out(request, branch, session), status=status.HTTP_201_CREATED)
 
 
 class SessionCloseView(TenantAPIView):
@@ -89,7 +101,7 @@ class SessionCloseView(TenantAPIView):
         with cards.approved(request, branch, "close", needed=cards.on(branch, "till_card_close"), obj=session) as boss:
             done = sales.close_session(session, v.get("counted_cash"), request.user, v["notes"], denominations=v["denominations"],
                                        approved_by=boss.user if boss else None)
-        return Response(SessionOut(done).data)
+        return Response(session_out(request, branch, done))
 
 
 class SessionReportView(TenantAPIView):
@@ -100,7 +112,9 @@ class SessionReportView(TenantAPIView):
     def get(self, request, pk):
         from apps.pos.services.shift_report import shift_report
         session = get_object_or_404(CashSession.objects.select_related("branch", "opened_by", "closed_by"), pk=pk)
-        branch_for(request, session.branch_id)
+        branch = branch_for(request, session.branch_id)
+        if session.status == CashSession.Status.OPEN and shift_rules.hidden_from(request.membership, branch.id):
+            raise DomainError(code="count_first")
         return Response(shift_report(session))
 
 
@@ -110,8 +124,8 @@ class SessionApproveView(TenantAPIView):
     @extend_schema(request=None, responses=SessionOut)
     def post(self, request, pk):
         session = get_object_or_404(CashSession.objects.all(), pk=pk)
-        branch_for(request, session.branch_id)
-        return Response(SessionOut(sales.approve_variance(session, request.user, request.membership)).data)
+        branch = branch_for(request, session.branch_id)
+        return Response(session_out(request, branch, sales.approve_variance(session, request.user, request.membership)))
 
 
 @extend_schema_field(float)
@@ -139,7 +153,10 @@ class DrawerView(TenantAPIView):
     @extend_schema(parameters=[OpenApiParameter("branch_id", int, required=True)], responses=dict)
     def get(self, request):
         branch = branch_for(request, request.query_params.get("branch_id"))
-        return Response({"held": str(drawer_holds(branch.id, till.id if (till := sales._register(branch)) else None))})
+        register = till.id if (till := sales._register(branch)) else None
+        busy = CashSession.objects.filter(branch=branch, register_id=register, status=CashSession.Status.OPEN).exists()
+        hidden = busy and shift_rules.hidden_from(request.membership, branch.id)
+        return Response({"held": None if hidden else str(drawer_holds(branch.id, register))})
 
 
 class SessionApproveOpeningView(TenantAPIView):
@@ -148,10 +165,10 @@ class SessionApproveOpeningView(TenantAPIView):
     @extend_schema(request=OpeningIn, responses=SessionOut)
     def post(self, request, pk):
         session = get_object_or_404(CashSession.objects.select_related("branch"), pk=pk)
-        branch_for(request, session.branch_id)
+        branch = branch_for(request, session.branch_id)
         s = OpeningIn(data=request.data)
         s.is_valid(raise_exception=True)
-        return Response(SessionOut(approve_opening(session, user=request.user, membership=request.membership, source=s.validated_data["source"])).data)
+        return Response(session_out(request, branch, approve_opening(session, user=request.user, membership=request.membership, source=s.validated_data["source"])))
 
 
 class SaleLineIn(serializers.Serializer):
@@ -233,6 +250,7 @@ class InvoiceLineOut(serializers.Serializer):
     unit_name = serializers.CharField()
     batches = serializers.ListField(child=serializers.DictField())
     serials = serializers.ListField(child=serializers.DictField())
+    bought_back = serializers.SerializerMethodField()    # numbers of its pieces the shop bought again from the customer: nothing more to return
     promotions = serializers.ListField(child=serializers.DictField())
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
@@ -243,6 +261,9 @@ class InvoiceLineOut(serializers.Serializer):
     returned = serializers.SerializerMethodField()
     staff_name_ar = serializers.SerializerMethodField()
     staff_name_en = serializers.SerializerMethodField()
+
+    def get_bought_back(self, obj) -> list[str]:
+        return list(obj.serial_items.filter(bought_back=True, status="sold").order_by("id").values_list("serial", flat=True)) if obj.serials else []
 
     def get_staff_name_ar(self, obj) -> str:   # printed on the receipt when the salon turns that on
         return obj.staff.full_name_ar if obj.staff_id else ""
@@ -402,7 +423,8 @@ class InvoicesView(TenantAPIView):
             if allowed is not None:
                 qs = qs.filter(branch_id__in=allowed)
         if q := request.query_params.get("q", "").strip():
-            qs = qs.filter(Q(number__icontains=q) | Q(customer__full_name__icontains=q) | Q(customer__phone__contains=q))
+            qs = qs.filter(Q(number__icontains=q) | Q(customer__full_name__icontains=q) | Q(customer__phone__contains=q)
+                           | Q(offline_ref__istartswith=q))      # OFF-7-12: what the customer's paper says when it was sold without internet
         elif request.query_params.get("unpaid") == "true":
             qs = qs.filter(is_credit=True)
         else:

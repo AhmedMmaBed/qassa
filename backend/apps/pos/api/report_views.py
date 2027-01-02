@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.pos.services import reports
+from apps.tenancy.api.till import till_field
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 
@@ -88,6 +89,9 @@ class SalonSettingsSerializer(serializers.Serializer):
     till_card_pin = serializers.BooleanField(required=False)
     till_card_void = serializers.BooleanField(required=False)
     till_card_close = serializers.BooleanField(required=False)
+    till_shift_end = till_field("till_shift_end")
+    till_blind_count = till_field("till_blind_count")
+    till_variance_limit = till_field("till_variance_limit")
     transfer_limit = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=0, required=False, allow_null=True)
     phone_country_code = serializers.RegexField(r"^[1-9]\d{0,3}$", required=False)
     cash_limit = serializers.SerializerMethodField()   # set by the platform for every salon; a shop follows cash_rules of its branch
@@ -126,7 +130,7 @@ class SalonSettingsView(TenantAPIView):
             whole_company(request)          # these hold in every branch (a till switch: in each that did not decide for itself)
         for k, v in s.validated_data.items():
             setattr(obj, k, v)
-        obj.save()
+        obj.save(update_fields=list(s.validated_data))      # only what was sent: someone else may be changing another setting now
         audit("org.salon_settings", tenant_id=request.tenant_id, actor=request.user, obj=obj,
               data={k: str(v) if isinstance(v, Decimal) else v for k, v in s.validated_data.items()})
         return Response(SalonSettingsSerializer(obj, context=_shop(request)).data)

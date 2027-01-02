@@ -36,6 +36,7 @@ import { Receipt } from './Invoices'
 import { safeFils, useOpenSession } from './POS'
 import { catTree, useCategories, type RProduct } from './Products'
 import { useSalonSettings } from './Settings'
+import { ShiftDueNotice } from '../till/ShiftDueNotice'
 import type { Quotation } from './Quotations'
 
 const NEEDS_BOSS = ['discount_over_limit', 'price_override_forbidden', 'price_below_minimum']
@@ -355,6 +356,7 @@ export default function RetailPOS() {
       {session.data === null && <Pop id="shift-closed" tone="bad" icon="alert" keep>{reg.on && reg.rows.length > 0 && !reg.id ? t('till.pickFirst') : <>{t('pos.shiftClosed')}{can('cash.session.open') && <> <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></>}</>}</Pop>}
       <OfflineSetup />
     </PopStack>
+    <ShiftDueNotice shift={session.data} />
     <div className="pos">
       <div className="tleft">
         {scanBox}

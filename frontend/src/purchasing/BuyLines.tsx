@@ -9,7 +9,7 @@ import { ProductPick, TrackIn, batchBody, type BatchRow } from '../stock/common'
 import { addTo, baseQty, lineTotal, looksLikeCode, newLine, plus, type BuyLine, type Fresh } from './buy'
 import { PackFields, PackNote } from './common'
 
-export type Bought = BuyLine & { batches?: BatchRow[]; serials?: string[] }
+export type Bought = BuyLine & { batches?: BatchRow[]; serials?: string[]; buy_back?: boolean }
 /** A scanner ends every code with Enter; inside a line that must not save the page. */
 export const noEnter = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault() }
 
@@ -17,7 +17,7 @@ export const noEnter = (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target
 export const buyBody = (lines: Bought[]) => lines.map((l) => ({
   ...(l.product ? { product_id: l.product.id } : { new_product: { name_ar: l.name_ar, kind: l.fresh!.kind, sale_price: l.fresh!.sale_price || null, barcode: l.fresh!.barcode } }),
   unit_id: Number(l.unit_id) || null, qty: l.qty, unit_cost: l.unit_cost,
-  ...(l.product?.track_batch ? { batches: batchBody(l.product, l.batches ?? [], baseQty(l)) } : {}), ...(l.product?.track_serial ? { serials: l.serials ?? [] } : {}) }))
+  ...(l.product?.track_batch ? { batches: batchBody(l.product, l.batches ?? [], baseQty(l)) } : {}), ...(l.product?.track_serial ? { serials: l.serials ?? [], buy_back: !!l.buy_back } : {}) }))
 
 export function BuyLines({ branch, lines, catalogue, onChange }: { branch: number; lines: Bought[]; catalogue: Product[]; onChange: (v: (lines: Bought[]) => Bought[]) => void }) {
   const { t, i18n } = useTranslation()
@@ -40,7 +40,8 @@ export function BuyLines({ branch, lines, catalogue, onChange }: { branch: numbe
       <span className="money" style={{ minWidth: 80 }}>{formatKWD(lineTotal(l) || '0', lang)}</span>
       <button type="button" className="btn ghost sm danger" aria-label={t('till.remove')} onClick={() => onChange((all) => all.filter((x) => x.key !== l.key))}><Icon name="close" /></button>
       {l.product && (l.product.track_batch || l.product.track_serial) && <div style={{ flexBasis: '100%' }}><TrackIn product={{ ...l.product, track_expiry: catalogue.find((p) => p.id === l.product!.id)?.track_expiry }} qty={baseQty(l)}
-        batches={l.batches ?? []} serials={l.serials ?? []} onChange={(v) => set(l.key, v)} /></div>}</div>)}
+        batches={l.batches ?? []} serials={l.serials ?? []} onChange={(v) => set(l.key, v)} />
+        {l.product.track_serial && <label className="chk small">{t('pur.buyBack')}<input type="checkbox" className="sw" checked={!!l.buy_back} onChange={(e) => set(l.key, { buy_back: e.target.checked })} /></label>}</div>}</div>)}
       {!lines.length && <p className="small muted">{t('pur.scanFirst')}</p>}</div>
     <Dialog open={!!ask} title={ask?.scanned ? t('pur.unknownCode') : t('pur.unknownName')} onClose={() => setAsk(null)} busy={!name || taken} submitLabel={t('pur.addFresh')}
       onSubmit={() => { const { kind, sale_price, barcode } = ask!; if (!name || taken) return

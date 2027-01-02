@@ -12,11 +12,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 
+from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.features.services import resolve
-from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange
+from apps.inventory.models import Batch, BatchLevel, LayerUse, Product, Serial, StockLayer, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange, WarrantyClaim
 from apps.inventory.services import layers
 
 COST_Q = Decimal("0.000001")
@@ -64,7 +65,7 @@ def _worth(lvl, value) -> None:
 
 
 def tracking(product_id) -> dict:
-    return Product.objects.values("track_batch", "track_expiry", "track_serial", "name_ar").get(id=product_id)
+    return Product.objects.values("track_batch", "track_expiry", "track_serial", "actual_cost", "name_ar").get(id=product_id)
 
 
 def _write(lvl, *, kind, qty, unit_cost, value, source, user, reason, batches=(), serials=()) -> StockMove:
@@ -80,10 +81,11 @@ def _write(lvl, *, kind, qty, unit_cost, value, source, user, reason, batches=()
 
 
 def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=("", ""), user=None, reason="",
-            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None, rows=None) -> StockMove:
+            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None, rows=None, buy_back=False) -> StockMove:
     """Stock in at a cost; the average cost is re-weighted. batches: [{batch | number, expires_on, made_on, supplier_ref, qty}];
     serials: Serial rows coming back, or texts / {serial, serial2} for new ones.
-    value: the exact amount, when it is not qty × unit_cost rounded. rows: the layers these pieces already belong to (layers.New)."""
+    value: the exact amount, when it is not qty × unit_cost rounded. rows: the layers these pieces already belong to (layers.New).
+    buy_back: pieces we sold may come in again, bought from the customer."""
     qty, unit_cost = Decimal(qty), Decimal(unit_cost)
     value = money(qty * unit_cost if value is None else value)
     if qty <= 0 or unit_cost < 0 or value < 0:
@@ -94,10 +96,14 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         lvl.qty += qty
         _worth(lvl, lvl.value + value)
         got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
-        items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
+        items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST), buy_back=buy_back)
         m = _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=value, source=source, user=user, reason=reason,
                    batches=got, serials=items)
         if lvl.layered:
+            if track["actual_cost"]:
+                rows = rows or layers.each(items, value)
+                for r, s in zip(rows, items, strict=True):           # a piece that is new to the program has its row only now
+                    r.serial_id = r.serial_id or s.id
             layers.add(lvl, m, rows or [layers.New(qty, value)])
         return m
 
@@ -107,6 +113,8 @@ def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", b
     from apps.pos.models import CreditNote
     mine = StockMove.objects.filter(product_id=product_id, branch_id=invoice.branch_id)
     sales = mine.filter(kind=Kind.SALE, source_type="pos.invoice", source_id=str(invoice.id))
+    if tracking(product_id)["actual_cost"]:
+        return _pieces_back(sales, serials or [], branch_id=invoice.branch_id, product_id=product_id, kind=Kind.RETURN, source=source, user=user, reason=reason, batches=batches)
     if StockLevel.objects.filter(branch_id=invoice.branch_id, product_id=product_id, warehouse__isnull=True, layered=True).exists():
         with transaction.atomic():
             _level(invoice.branch_id, product_id)
@@ -128,6 +136,36 @@ def take_back(*, invoice, product_id, qty, unit_cost, source, user, reason="", b
                    user=user, reason=reason, batches=batches, serials=serials, value=value)
 
 
+def _pieces_back(sales, pieces, *, branch_id, product_id, **kw) -> StockMove:
+    """Actual cost: each piece comes back at what it cost itself, with the costs that came after the sale. A piece given under warranty in place of a sold one
+    is worth its own cost; the sale gives back what the first piece cost. Move.replaced: [(the replacement's movement, the difference)], for the
+    entry; without a movement it is what a write-down takes of the later costs, or gives back."""
+    from apps.inventory.services import purchasing
+    with transaction.atomic():
+        _level(branch_id, product_id)
+        rows, replaced, sold = [], [], set(sales.values_list("id", flat=True))
+        for s in pieces:
+            u = layers.last_use(s)
+            if u is None:
+                raise DomainError(code="stock_layers_differ", details={"product": product_id})
+            row, _, loss = layers.came_from(u)
+            rows.append(row)
+            replaced.append((None, -loss))
+            was = u                       # back from claim to claim, by how each piece left the time before, to the one that was sold
+            while was is not None and was.move.source_type == purchasing.WARRANTY:
+                broken = WarrantyClaim.objects.get(id=was.move.source_id).serial_id
+                was = LayerUse.objects.filter(layer__serial=broken, id__lt=was.id).select_related("layer", "move").order_by("-id").first()
+            if was is None or was.move_id not in sold:
+                raise DomainError(code="stock_layers_differ", details={"product": product_id})
+            if was.id != u.id:
+                replaced.append((u.move, u.value - was.value - layers.later(was)))
+        value = sum((r.value for r in rows), ZERO)
+        m = receive(branch_id=branch_id, product_id=product_id, qty=Decimal(len(rows)), unit_cost=layers.unit(value, len(rows)) if rows else ZERO, value=value, rows=rows,
+                    serials=pieces, **kw)
+        m.replaced = replaced
+        return m
+
+
 def revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
     """The pieces stay and their value changes. The caller holds the level's lock, posts the entry, and takes no more than there is."""
     if lvl.layered:                       # the caller has to say which layers: revalue_layer, write_down
@@ -147,11 +185,20 @@ def revalue_layer(layer, amount, *, kind, user, source="", reason="") -> Decimal
     return loss
 
 
-def write_down(lvl, unit_value, loss, *, user, reason) -> None:
+def write_down(lvl, unit_value, loss, *, user, reason, piece=None) -> None:
     """Every piece of the place is carried at no more than unit_value, `loss` in all. The caller holds the lock and posts the entry."""
     if lvl.layered:
-        layers.write_down(lvl, unit_value, loss)
+        layers.write_down(lvl, unit_value, loss, piece)
     _revalue(lvl, -loss, kind=StockValueChange.Kind.WRITE_DOWN, user=user, reason=reason)
+    if lvl.layered:
+        layers.verify(lvl)
+
+
+def write_back(lvl, unit_value, gain, *, user, reason, piece=None) -> None:
+    """The other way: `gain` of an earlier write-down is given back. The caller keeps it within what is still written down."""
+    if lvl.layered:
+        layers.write_back(lvl, unit_value, gain, piece)
+    _revalue(lvl, gain, kind=StockValueChange.Kind.WRITE_DOWN, user=user, reason=reason)
     if lvl.layered:
         layers.verify(lvl)
 
@@ -163,11 +210,12 @@ def _revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
 
 
 def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=None, reason="",
-          warehouse_id=None, batches=None, serials=None, release=ZERO, only=None, root=None) -> StockMove:
+          warehouse_id=None, batches=None, serials=None, release=ZERO, only=None, root=None, held=None) -> StockMove:
     """Stock out at the current average cost, or that of the oldest layers. Refuses to go below zero, or below what is reserved for somebody else.
     release: how much of the reservation this very issue uses. batches: [{batch, qty}]; left out, the batch that expires
     first goes first, and expired or blocked ones are never picked.
-    With layers: only (a Q) says which of them may leave; root is the receipt movement whose own pieces go back to the supplier (layers.recall)."""
+    With layers: only (a Q) says which of them may leave; root is the receipt movement whose own pieces go back to the supplier (layers.recall);
+    held: layers.Held, for a document with many lines; the caller writes it."""
     qty = Decimal(qty)
     if qty <= 0:
         raise DomainError(code="stock_qty_invalid")
@@ -182,8 +230,13 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
         items = _serials_out(lvl, track, qty, serials, kind) if track["track_serial"] else []
         if lvl.layered:
             swaps = []
-            if root is None:
-                uses = layers.take(lvl, qty, only)         # with the level as it was
+            if track["actual_cost"]:                         # the pieces named, and no others
+                own = Q(serial__in=items) if root is None else Q(serial__in=items, root_id=root)
+                if StockLayer.objects.filter(own, level=lvl, qty__gt=0).count() != qty:
+                    raise DomainError(code="return_pieces_not_found" if root else "stock_layers_differ", details={"product": product_id})
+                uses = layers.take(lvl, qty, own, held)
+            elif root is None:
+                uses = layers.take(lvl, qty, only, held)         # with the level as it was
             else:
                 uses, swaps = layers.recall(lvl, root, qty)
                 if fix := -sum(s.change for s in swaps):   # this place gets the receipt's pieces for its own
@@ -195,7 +248,7 @@ def issue(*, branch_id, product_id, qty, kind=Kind.SALE, source=("", ""), user=N
                 lvl.avg_cost = layers.unit(lvl.value, lvl.qty)
             lvl.save(update_fields=["qty", "reserved", "avg_cost", "value"])
             m = _write(lvl, kind=kind, qty=-qty, unit_cost=layers.unit(out, qty), value=-out, source=source, user=user, reason=reason, batches=taken, serials=items)
-            layers.record(m, uses)
+            layers.record(m, uses, held)
             m.took_layers, m.swaps = uses, swaps
             if root is not None:
                 _exchange(m, user, str(source[1]), reason)
@@ -351,7 +404,8 @@ def find_serial(text) -> Serial | None:
         s = clean_serial(text)
     except DomainError:
         return None
-    return Serial.objects.filter(serial=s).first() or Serial.objects.filter(serial2=s).first()
+    now = Serial.objects.filter(bought_back=False)
+    return now.filter(serial=s).first() or now.filter(serial2=s).first()
 
 
 def _pair(x):
@@ -360,7 +414,35 @@ def _pair(x):
     return clean_serial(x), ""
 
 
-def _serials_in(lvl, track, qty, rows, *, new):
+def _bought_back(old: Serial, first, second) -> tuple[str, str]:
+    """The customer's piece is ours again: the sold row stays as the history of that sale. Returns the numbers of the piece's new row."""
+    busy = DomainError(code="serial_in_claim", details={"serial": old.serial})
+    if old.claims.exclude(status=WarrantyClaim.Status.DONE).exists():      # before the lock too: a claim being closed holds the piece and waits for the shelf
+        raise busy
+    old = Serial.objects.select_for_update().get(id=old.id)
+    if old.bought_back or old.status != Serial.Status.SOLD or (second and {first, second} != {old.serial, old.serial2 or second}):
+        raise DomainError(code="serial_exists", details={"serial": first})
+    if old.claims.exclude(status=WarrantyClaim.Status.DONE).exists():
+        raise busy
+    Serial.objects.filter(id=old.id).update(bought_back=True)
+    return old.serial, old.serial2 or second
+
+
+def cancel_buy_back(pieces, *, source, user) -> None:
+    """Pieces that go back out on the purchase that brought them in (source), that never left otherwise since (sold, or given as a warranty replacement): when that purchase was a buy-back, it was a mistake or was
+    called off. The customer has the old sale again, with its return and warranty."""
+    for s in pieces:
+        moves = StockMove.objects.filter(serials__serial=s).order_by("id")
+        old = Serial.objects.filter(serial=s.serial, bought_back=True, status=Serial.Status.SOLD, id__lt=s.id).order_by("-id").first()
+        first = moves.first()
+        if old is None or (first.source_type, first.source_id) != (source[0], str(source[1])) or moves.filter(qty__lt=0).exclude(kind=Kind.TRANSFER).count() > 1:
+            continue
+        Serial.objects.filter(id=s.id).update(bought_back=True)
+        Serial.objects.filter(id=old.id).update(bought_back=False)
+        audit("inventory.buy_back_cancelled", tenant_id=s.tenant_id, actor=user, obj=old, data={"serial": s.serial})
+
+
+def _serials_in(lvl, track, qty, rows, *, new, buy_back=False):
     if not track["track_serial"]:
         return []
     rows = list(rows or ())
@@ -373,11 +455,17 @@ def _serials_in(lvl, track, qty, rows, *, new):
         else:
             first, second = _pair(x)
             s = find_serial(first) or (find_serial(second) if second else None)
+            if new and s is not None and s.status == Serial.Status.SOLD:
+                if not buy_back:
+                    raise DomainError(code="serial_sold_before", details={"serial": first})
+                (first, second), s = _bought_back(s, first, second), None
             if s is not None and not (new and s.status == Serial.Status.OUT and s.product_id == lvl.product_id):
+                raise DomainError(code="serial_exists", details={"serial": first})
+            if s is not None and not Serial.objects.select_for_update().filter(id=s.id, status=Serial.Status.OUT).exists():     # somebody else has just entered it
                 raise DomainError(code="serial_exists", details={"serial": first})
             if s is None and any(len(n) == 15 and n.isdigit() and not valid_imei(n) for n in (first, second)) and resolve.has(lvl.tenant_id, "imei", lvl.branch_id):
                 raise DomainError(code="imei_invalid", details={"serial": first})        # a mistyped digit is caught here, not at the repair desk
-            if second and (second == first or (s is None and Serial.objects.filter(serial2=second).exists())):
+            if second and (second == first or (s is None and find_serial(second))):
                 raise DomainError(code="serial_exists", details={"serial": second})
             if s is None:
                 try:

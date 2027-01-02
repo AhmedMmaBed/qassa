@@ -12,7 +12,7 @@ import { formatKWD, fromFils, toFils } from '../money'
 import { useRegister } from '../register'
 
 type Kind = 'drawer' | 'safe' | 'petty' | 'bank' | 'owner'
-type Place = { kind: Kind; branch: number | null; register?: number | null; name?: string; bank?: number | null; name_ar?: string; name_en?: string; amount: string }
+type Place = { kind: Kind; branch: number | null; register?: number | null; name?: string; bank?: number | null; name_ar?: string; name_en?: string; amount: string | null }
 type Transfer = { id: number; from_kind: Kind; from_branch: number | null; from_register: number | null; from_bank: number | null; to_kind: Kind; to_branch: number | null; to_register: number | null; to_bank: number | null; amount: string; moved_on: string
   status: 'pending' | 'in_transit' | 'done' | 'cancelled'; reference: string; note: string; confirmed_on: string | null; created_by_name: string
   approved_by_name: string; opening_session: number | null; cancel_reason: string }
@@ -97,7 +97,7 @@ export default function Treasury() {
     </Head>
     <ErrorText error={q.error || (!ask && act.error)} />
     <div className="grid stats" style={{ marginBottom: 14 }}>
-      {q.data?.places.filter((p) => p.kind !== 'petty' || p.amount !== '0.000').map((p) => <Stat key={`${p.kind}:${p.branch}:${p.register}:${p.bank}`} label={p.kind === 'bank' ? (banks?.length ?? 0) > 1 ? t('trs.oneBank', { a: nameOf({ name_ar: p.name_ar ?? '', name_en: p.name_en ?? '' }, lang) }) : t('trs.bankBooks') : name(p.kind, p.branch, p.register)} value={formatKWD(p.amount, lang)} />)}
+      {q.data?.places.filter((p) => p.kind !== 'petty' || p.amount !== '0.000').map((p) => <Stat key={`${p.kind}:${p.branch}:${p.register}:${p.bank}`} label={p.kind === 'bank' ? (banks?.length ?? 0) > 1 ? t('trs.oneBank', { a: nameOf({ name_ar: p.name_ar ?? '', name_en: p.name_en ?? '' }, lang) }) : t('trs.bankBooks') : name(p.kind, p.branch, p.register)} value={p.amount === null ? t('cash.hidden') : formatKWD(p.amount, lang)} />)}
       {transit !== '0.000' && <Stat label={t('trs.transit')} value={formatKWD(transit, lang)} />}
     </div>
     <h2 style={{ margin: '18px 0 10px' }}>{t('trs.log')}</h2>

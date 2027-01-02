@@ -12,7 +12,7 @@ import { useBranch } from '../branch'
 import { useSales } from './Reports'
 import { formatKWD } from '../money'
 
-type Form = { id?: number; full_name_ar: string; full_name_en: string; phone: string; commission_percent: string; is_active: boolean; branch_ids: number[]; service_ids: number[] }
+type Form = { id?: number; full_name_ar: string; full_name_en: string; phone: string; commission_percent: string; pay_type: StaffT['pay_type']; salary: string; is_active: boolean; branch_ids: number[]; service_ids: number[] }
 
 export default function Staff() {
   const { t, i18n } = useTranslation()
@@ -32,9 +32,10 @@ export default function Staff() {
     setForm({ ...form!, [k]: form![k].includes(id) ? form![k].filter((x) => x !== id) : [...form![k], id] })
   // someone without a branch or a service never shows at the till, so a new person starts in every branch and saving says what is missing
   const [missing, setMissing] = useState<string | null>(null)
-  const open = (s?: StaffT) => { reset(); setMissing(null); setForm(s ? { ...s } : { full_name_ar: '', full_name_en: '', phone: '', commission_percent: '0', is_active: true, branch_ids: org.data?.branches.filter((b) => b.is_active).map((b) => b.id) ?? [], service_ids: [] }) }
+  const open = (s?: StaffT) => { reset(); setMissing(null); setForm(s ? { ...s, salary: Number(s.salary) ? s.salary! : '' } : { full_name_ar: '', full_name_en: '', phone: '', commission_percent: '0', pay_type: 'commission', salary: '', is_active: true, branch_ids: org.data?.branches.filter((b) => b.is_active).map((b) => b.id) ?? [], service_ids: [] }) }
   const submit = () => {
-    const { id, ...body } = form!
+    const { id, ...rest } = form!
+    const body = { ...rest, ...(rest.pay_type === 'salary' && { commission_percent: '0' }), ...(rest.pay_type === 'commission' && { salary: '0' }) }
     if (body.is_active && body.branch_ids.length === 0) { setMissing(t('staff.needBranch')); return }
     setMissing(null)
     save({ path: id ? `/staff/${id}` : '/staff', method: id ? 'PATCH' : 'POST', body })
@@ -52,13 +53,13 @@ export default function Staff() {
       <Head title={t('nav.staff')} sub={t('staff.sub')}>
         {can('staff.manage') && <button className="btn primary" onClick={() => open()}><Icon name="plus" />{t('staff.add')}</button>}
       </Head>
-      <div className="tw"><table><thead><tr><th>{t('staff.name')}</th><th>{t('acc.branch')}</th><th>{t('staff.skills')}</th><th>{t('org.phone')}</th><th className="n">{t('staff.rate')}</th><th className="n">{t('staff.monthCount')}</th><th className="n">{t('staff.monthSales')}</th><th className="n">{t('staff.monthCom')}</th><th className="n">{t('staff.due')}</th><th>{t('org.status')}</th><th></th></tr></thead>
+      <div className="tw"><table><thead><tr><th>{t('staff.name')}</th><th>{t('acc.branch')}</th><th>{t('staff.skills')}</th><th>{t('org.phone')}</th><th className="n">{t('staff.pay')}</th><th className="n">{t('staff.monthCount')}</th><th className="n">{t('staff.monthSales')}</th><th className="n">{t('staff.monthCom')}</th><th className="n">{t('staff.due')}</th><th>{t('org.status')}</th><th></th></tr></thead>
         <tbody>{people?.map((s) => <tr key={s.id}>
           <td><b>{lang === 'en' && s.full_name_en ? s.full_name_en : s.full_name_ar}</b></td>
           <td>{s.branch_ids.map(branchName).join('، ') || '—'}</td>
           <td><bdi>{s.service_ids.length}</bdi> {t('staff.servicesCount')}</td>
           <td className="num">{s.phone || '—'}</td>
-          <td className="n"><bdi>{Number(s.commission_percent)}%</bdi></td>
+          <td className="n">{s.pay_type !== 'commission' && <div>{t('staff.payType.salary')}{s.salary && <div className="money">{formatKWD(s.salary, lang as 'ar' | 'en')}</div>}</div>}{s.pay_type !== 'salary' && <><bdi>{Number(s.commission_percent)}%</bdi> {t('staff.payType.commission')}</>}</td>
           <td className="n"><bdi>{perf(s.id)?.count ?? '—'}</bdi></td>
           <td className="n money">{perf(s.id) ? formatKWD(perf(s.id)!.total, lang as 'ar' | 'en') : '—'}</td>
           <td className="n money">{com(s.id, 'month')}</td>
@@ -76,10 +77,13 @@ export default function Staff() {
             <label className="field">{t('common.nameAr')}<input className="input" value={form.full_name_ar} onChange={(e) => setForm({ ...form, full_name_ar: e.target.value })} required /></label>
             <label className="field">{t('common.nameEn')}<input className="input" dir="ltr" value={form.full_name_en} onChange={(e) => setForm({ ...form, full_name_en: e.target.value })} /></label>
           </div>
+          <div className="field">{t('staff.pay')}<div className="seg">{(['commission', 'salary', 'both'] as const).map((p) => <button key={p} type="button" aria-pressed={form.pay_type === p} className={form.pay_type === p ? 'on' : ''} onClick={() => setForm({ ...form, pay_type: p })}>{t(`staff.payType.${p}`)}</button>)}</div></div>
           <div className="two">
             <label className="field">{t('org.phone')}<input className="input" dir="ltr" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-            <label className="field">{t('com.rate')} %<input className="input" type="number" min={0} max={100} step="0.5" value={form.commission_percent} onChange={(e) => setForm({ ...form, commission_percent: e.target.value })} /></label>
+            {form.pay_type !== 'salary' && <label className="field">{t('com.rate')} %<input className="input" type="number" min={form.pay_type === 'both' ? 0.5 : 0} max={100} step="0.5" value={form.commission_percent} onChange={(e) => setForm({ ...form, commission_percent: e.target.value })} /></label>}
+            {form.pay_type !== 'commission' && <label className="field">{t('staff.salary')}<input className="input" dir="ltr" inputMode="decimal" required pattern="\d+([.]\d{1,3})?" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} /></label>}
           </div>
+          {form.pay_type !== 'commission' && <div className="small muted">{form.pay_type === 'salary' && t('staff.salaryOnlyHelp')} {t('staff.salaryHelp')}</div>}
           <div className="field">{t('staff.branches')}<div className="chips">
             {org.data?.branches.map((b) => <label key={b.id}><input type="checkbox" checked={form.branch_ids.includes(b.id)} onChange={() => toggle('branch_ids', b.id)} />{nameOf(b, lang)}</label>)}</div></div>
           <div className="field">{t('staff.skills')}<div className="chips">

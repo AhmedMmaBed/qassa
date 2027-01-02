@@ -17,6 +17,7 @@ import { cashExtra, roundCash } from '../till/rounding'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
+import { ShiftDueNotice } from '../till/ShiftDueNotice'
 import { usePayMethods } from '../payMethods'
 import { useRegister } from '../register'
 import { useHardware } from '../hardware/hardware'
@@ -248,6 +249,7 @@ export default function POS() {
         {session.data === null && <Pop id="shift-closed" tone="bad" icon="alert" keep>{t('pos.shiftClosed')}{can('cash.session.open') && <> <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></>}</Pop>}
         <OfflineSetup />
       </PopStack>
+      <ShiftDueNotice shift={session.data} />
       <div className="pos">
         <div className="tleft">
           <div className="tsearch tonly"><input className="input" placeholder={t('pos.search')} value={q} onChange={(e) => setQ(e.target.value)} /></div>

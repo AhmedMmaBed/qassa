@@ -98,6 +98,7 @@ class Product(TenantScopedModel):
     track_serial = models.BooleanField(default=False)
     track_batch = models.BooleanField(default=False)
     track_expiry = models.BooleanField(default=False)
+    actual_cost = models.BooleanField(default=False, db_default=False)      # each piece leaves at what it cost itself (docs/accounting/ACTUAL_COST_DESIGN.md); locked by the first movement
     warranty_months = models.PositiveSmallIntegerField(default=0)
     restricted = models.CharField(max_length=10, blank=True, choices=[("tobacco", "tobacco"), ("energy", "energy")])   # see features/services/goods.py
     plu = models.CharField(max_length=8, blank=True)          # the item number a scale prints inside its barcode
@@ -118,6 +119,7 @@ class Product(TenantScopedModel):
             models.UniqueConstraint(fields=["tenant", "plu"], condition=~Q(plu=""), name="uniq_product_plu"),
             models.CheckConstraint(condition=Q(parent__isnull=True) | ~Q(type="variable"), name="product_variant_not_variable"),
             models.CheckConstraint(condition=~Q(track_expiry=True) | Q(track_batch=True), name="product_expiry_needs_batch"),
+            models.CheckConstraint(condition=Q(actual_cost=False) | Q(track_serial=True), name="product_actual_cost_needs_serial"),
             models.CheckConstraint(condition=(Q(min_price__isnull=True) | Q(min_price__gte=0)) & (Q(wholesale_price__isnull=True) | Q(wholesale_price__gte=0))
                                    & (Q(max_discount_percent__isnull=True) | Q(max_discount_percent__gte=0, max_discount_percent__lte=100)),
                                    name="product_price_rules"),
@@ -346,7 +348,7 @@ class StockLevel(TenantScopedModel):
     reserved = models.DecimalField(**QTY, default=0)     # promised to a transfer: still here, not for sale
     avg_cost = models.DecimalField(**COST, default=0)     # what one piece costs when it leaves
     value = models.DecimalField(**MONEY, default=0, db_default=0)   # what the shelf is worth in the ledger, to the fils
-    layered = models.BooleanField(default=False, db_default=False)  # first in, first out: set by the database from the legal entity's stock_method
+    layered = models.BooleanField(default=False, db_default=False)  # costed by layers: first in, first out, or piece by piece. Set by the database from the legal entity's stock_method and the product's actual_cost
 
     @property
     def available(self):
@@ -432,6 +434,8 @@ class StockLayer(TenantScopedModel):
     unit_cost = models.DecimalField(**COST)            # changes with a change of value, not when pieces leave
     written_down = models.DecimalField(**MONEY, default=0)     # loss already booked on the pieces left
     floor = models.DecimalField(**MONEY, null=True, blank=True)   # what a piece was written down to
+    serial = models.ForeignKey("Serial", on_delete=models.PROTECT, null=True, blank=True, related_name="layers")       # actual cost: this very piece
+    late = models.DecimalField(**MONEY, default=0, db_default=0)   # actual cost: later costs charged to cost of sales after the piece had left. They come back with it
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
@@ -439,6 +443,8 @@ class StockLayer(TenantScopedModel):
             models.CheckConstraint(condition=Q(came_qty__gt=0, came_value__gte=0, came_written_down__gte=0), name="stocklayer_came_with_something"),
             models.CheckConstraint(condition=Q(qty__gte=0, value__gte=0, written_down__gte=0, unit_cost__gte=0) & Q(qty__lte=F("came_qty")), name="stocklayer_not_negative"),
             models.CheckConstraint(condition=Q(qty__gt=0) | Q(value=0, written_down=0), name="stocklayer_empty_is_worth_nothing"),
+            models.CheckConstraint(condition=Q(serial__isnull=True, late=0) | Q(serial__isnull=False, came_qty=1), name="stocklayer_serial_is_one_piece"),
+            models.UniqueConstraint(fields=["serial"], condition=Q(qty__gt=0), name="uniq_stocklayer_open_serial"),
         ]
         indexes = [models.Index(fields=["level", "root", "id"], condition=Q(qty__gt=0), name="stocklayer_open")]
 
@@ -644,12 +650,14 @@ class Serial(TenantScopedModel):
     sold_line = models.ForeignKey("pos.InvoiceLine", on_delete=models.PROTECT, null=True, blank=True, related_name="serial_items")
     sold_on = models.DateField(null=True, blank=True)
     warranty_until = models.DateField(null=True, blank=True)
+    bought_back = models.BooleanField(default=False, db_default=False)      # this row's story is over and its number is free: sold and bought again (the piece goes on in a new row), or a buy-back that was cancelled (out)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_serial_tenant_id"),
-                       models.UniqueConstraint(fields=["tenant", "serial"], name="uniq_serial"),
-                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2=""), name="uniq_serial2")]
+                       models.UniqueConstraint(fields=["tenant", "serial"], condition=Q(bought_back=False), name="uniq_serial"),
+                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2="") & Q(bought_back=False), name="uniq_serial2"),
+                       models.CheckConstraint(condition=Q(bought_back=False) | Q(status__in=["sold", "out"]), name="serial_bought_back_is_gone")]
         indexes = [models.Index(fields=["tenant", "product", "status"])]
 
 
