@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { RProduct } from '../pages/Products'
-import { addTo, baseQty, costFor, inUnit, lineTotal, looksLikeCode, packed, pieceCost, plus, totalOf } from './buy'
+import { addTo, baseQty, costFor, inUnit, lineTotal, looksLikeCode, packed, paperTotal, pieceCost, plus, totalOf } from './buy'
 
 const carton = { id: 5, unit: 2, name_ar: 'كرتونة', name_en: 'Carton', factor: '12', decimals: 0, price: null, for_sale: true, for_purchase: true }
 const box = { ...carton, id: 6, factor: '6', for_purchase: false }
@@ -35,3 +35,9 @@ it('moves the suggested price with the packing and clears a typed one', () => {
 })
 it('adds quantities exactly', () => { expect(plus('0.1', '0.2')).toBe('0.3'); expect(plus('9', '1')).toBe('10'); expect(plus('', '100')).toBe('100') })
 it('knows a code from a name', () => { expect(looksLikeCode('6291041500213')).toBe(true); expect(looksLikeCode('Tea 500')).toBe(false) })
+
+it('adds up a supplier invoice in fils', () => {
+  const line = (qty: string, unit_cost: string, discount = '') => ({ units: [], unit_id: '', qty, unit_cost, piece_cost: '', discount })
+  expect(paperTotal([line('3', '3.333', '0.001'), line('2', '0.1')], { discount: '0.5', delivery: '1', tax: '' })).toBe(10698n)
+  expect(paperTotal([line('', '')], { discount: '', delivery: '', tax: '' })).toBe(0n)
+})

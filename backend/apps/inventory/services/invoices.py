@@ -395,7 +395,7 @@ def compare(inv) -> dict:
     tax = money(inv.tax * (inv.taxed + goods + delivery) / base) - inv.tax_billed if base and live else ZERO
     claim = [(ln, money(ln.net - ln.net * (ln.base_qty - ln.open_qty) / ln.base_qty)) for ln in lines.values() if ln.open_qty > 0]
     return {"receipts": receipts, "goods": goods, "delivery": delivery, "tax": tax, "amount": goods + delivery + tax, "difference": diff, "claim": claim, "so_far": billed,
-            "revalues": bool(delivery or any(x["difference"] for r in receipts for x in r["lines"]) or any(r["extra"] and r["kept"] > 0 for r in receipts)),
+            "revalues": bool(delivery or any(x["difference"] for r in receipts for x in r["lines"])),        # calling extras free does so too
             "extras": [r for r in receipts if r["extra"] and r["kept"] > 0]}
 
 
@@ -453,7 +453,7 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
         if not live and inv.delivery and not inv.bills.exists():
             raise DomainError(code="invoice_delivery_alone")       # owed or not, it would be a cost of the period: there are no goods to carry it
         paper = {"supplier_ref": inv.supplier_ref, "bill_date": inv.invoice_date, "user": user, "invoice": inv, "due_date": _due(inv)}
-        revalues = free or bool(plan["delivery"]) or any(x["difference"] for r in live for x in r["lines"])
+        revalues = free or plan["revalues"]
         on = posting_date(inv, posted_on, revalues=revalues) if live or plan["extras"] else None
         taxed, worth = inv.taxed, {}
         base = inv.goods + inv.delivery
@@ -481,6 +481,7 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
                 purchasing.record_bill(receipt=r["receipt"], amount=ZERO, accept_difference=True, note=reason, posted_on=on, **paper)
             else:                                                   # its own invoice takes it later
                 InvoiceReceipt.objects.filter(receipt=r["receipt"]).delete()
+        _settle_replaced(inv, user)
         inv.taxed, inv.approved_by, inv.approved_at, inv.alone = taxed, user, timezone.now(), inv.alone or alone
         inv.status = S.PARTIAL if plan["claim"] else S.APPROVED if inv.bills.exists() else S.CLOSED
         inv.version += 1
@@ -488,6 +489,16 @@ def approve(inv, *, user, version, amount, may_accept, reason="", posted_on=None
         _log(inv, "approved", user, reason=reason, amount=str(plan["amount"]), difference=str(plan["difference"]), claim=str(sum((v for _, v in plan["claim"]), ZERO)), alone=alone,
              posted_on=str(on), extras={r["receipt"].number: extras[r["receipt"].id] for r in plan["extras"]})
     return inv
+
+
+def _settle_replaced(inv, user) -> None:
+    """Goods that went back after their bill was paid left a credit with the supplier. The bill of the goods that replaced them is its other side:
+    without this the paper would show as owed again, and could be paid twice."""
+    for x in inv.replacements.select_related("supplier_return").order_by("id"):
+        for b in inv.bills.order_by("id"):
+            use = min(payables.open_credit(x.supplier_return), purchasing.bill_balance(b))
+            if use > 0:
+                payables.use_credit(doc=x.supplier_return, bill=b, amount=use, user=user)
 
 
 def _hands(inv) -> set:
