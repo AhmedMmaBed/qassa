@@ -1,0 +1,272 @@
+"""Supplier invoices with a stock and an accounting approval (services/invoices.py)."""
+from decimal import Decimal
+
+from django.db.models import Q
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers, status
+from rest_framework.response import Response
+
+from apps.accounting.api.banks import BankIn
+from apps.core.errors import DomainError
+from apps.core.money import money, qty_text
+from apps.core.services.infra import idempotent
+from apps.inventory.api.procurement import COST, FEATURE, MONEY, QTY, _branch, _mine, _need, _one, _orders, _product, _text, _valid, _who
+from apps.inventory.api.retail import _page
+from apps.inventory.api.stock import BatchIn, P, batch_rows, warehouse_for
+from apps.inventory.api.views import PieceIn
+from apps.inventory.models import GoodsReceipt, PurchaseInvoice
+from apps.inventory.services import invoices, purchasing
+from apps.tenancy.api.base import TenantAPIView, branch_for
+
+ACCEPT = "accounting.journal.post"
+WRITE = ("inventory.order", "inventory.purchase")
+SEE = (*WRITE, invoices.APPROVE, "report.view.cost_profit")
+S = PurchaseInvoice.Status
+
+
+class InvoiceLineIn(serializers.Serializer):
+    id = serializers.IntegerField(required=False, allow_null=True)
+    product_id = serializers.IntegerField()
+    order_line_id = serializers.IntegerField(required=False, allow_null=True)
+    unit_id = serializers.IntegerField(required=False, allow_null=True)
+    qty = serializers.DecimalField(**QTY)
+    unit_cost = serializers.DecimalField(**COST)
+    discount = serializers.DecimalField(**MONEY, required=False, default=0)
+
+
+class InvoiceEditIn(serializers.Serializer):
+    supplier_id = serializers.IntegerField()
+    warehouse_id = serializers.IntegerField(required=False, allow_null=True)
+    supplier_ref = _text(max_length=60)
+    ref_note = _text(max_length=200)
+    invoice_date = serializers.DateField(required=False, allow_null=True)
+    due_date = serializers.DateField(required=False, allow_null=True)
+    discount = serializers.DecimalField(**MONEY, required=False, default=0)
+    delivery = serializers.DecimalField(**MONEY, required=False, default=0)
+    tax = serializers.DecimalField(**MONEY, required=False, default=0)
+    total = serializers.DecimalField(**MONEY, required=False, default=0)      # as printed on the paper
+    note = _text(max_length=300)
+    lines = InvoiceLineIn(many=True, max_length=300)
+
+
+class InvoiceIn(InvoiceEditIn):
+    branch_id = serializers.IntegerField()
+    order_id = serializers.IntegerField(required=False, allow_null=True)
+
+
+class CountedIn(serializers.Serializer):
+    qty = serializers.DecimalField(**QTY)
+    batches = BatchIn(many=True, required=False, default=list)
+    serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)
+
+
+class CountedLineIn(CountedIn):
+    line_id = serializers.IntegerField()
+
+
+class CountedExtraIn(CountedIn):
+    product_id = serializers.IntegerField()
+    unit_cost = serializers.DecimalField(**COST)
+
+
+class InvoiceCountIn(serializers.Serializer):
+    warehouse_id = serializers.IntegerField(required=False, allow_null=True)
+    lines = CountedLineIn(many=True, required=False, default=list)
+    extras = CountedExtraIn(many=True, required=False, default=list)
+
+
+class InvoiceExtraIn(serializers.Serializer):
+    receipt_id = serializers.IntegerField()
+    action = serializers.ChoiceField(choices=["free", "later"])
+
+
+class InvoiceApproveIn(serializers.Serializer):
+    version = serializers.IntegerField()
+    amount = serializers.DecimalField(**MONEY)
+    posted_on = serializers.DateField(required=False, allow_null=True)
+    reason = _text(max_length=200)
+    extras = InvoiceExtraIn(many=True, required=False, default=list)
+
+
+class InvoiceStepIn(serializers.Serializer):
+    reason = _text(max_length=200)
+    confirm_prices = serializers.BooleanField(default=False)
+    receipt_id = serializers.IntegerField(required=False)
+    line_id = serializers.IntegerField(required=False)
+
+
+class InvoicePayIn(BankIn):
+    amount = serializers.DecimalField(max_digits=18, decimal_places=3, min_value=Decimal("0.001"))
+    method = serializers.ChoiceField(choices=["transfer", "cash"], default="transfer")
+    reference = _text(max_length=60)
+
+
+def _invoices():
+    return (PurchaseInvoice.objects.select_related("branch", "warehouse", "supplier", "order", "created_by", "sent_by", "counted_by", "approved_by")
+            .prefetch_related("lines__product__base_unit", "links__receipt", "bills__landed_cost").order_by("-id"))
+
+
+def _money_hidden(request, inv) -> bool:
+    """Whoever only counts does not see what the paper says before the count is done."""
+    m = request.membership
+    return inv.status == S.COUNTING and inv.created_by_id != request.user.id and not any(m.has_perm(p) for p in SEE if p != "inventory.purchase")
+
+
+def row(request, inv) -> dict:
+    out = {"id": inv.id, "number": inv.number, **_branch(inv.branch), "warehouse_id": inv.warehouse_id, "supplier_id": inv.supplier_id, "supplier": inv.supplier.name,
+           "status": inv.status, "supplier_ref": inv.supplier_ref, "invoice_date": inv.invoice_date, "due_date": inv.due_date, "at": inv.created_at,
+           "order": {"id": inv.order_id, "number": inv.order.number} if inv.order else None}
+    if not _money_hidden(request, inv):
+        out["total"] = str(inv.total)
+    return out
+
+
+def _step(who, at):
+    return {"by": _who(who), "at": at} if who else None
+
+
+def _compared(inv) -> dict:
+    c = invoices.compare(inv)
+    try:
+        on, why = invoices.posting_date(inv), None
+    except DomainError as e:          # shown before the button is pressed, and refused again by it
+        on, why = None, e.code
+    return {"amount": str(c["amount"]), "goods": str(c["goods"]), "delivery": str(c["delivery"]), "tax": str(c["tax"]), "difference": str(c["difference"]),
+            "posted_on": on, "posting_problem": why,
+            "receipts": [{"id": r["receipt"].id, "number": r["receipt"].number, "received_on": r["receipt"].received_on, "extra": r["extra"], "received_value": str(r["expected"]),
+                          "lines": [{**_product(x["line"].product), "line_id": x.get("invoice_line"), "qty": qty_text(x["line"].qty), "kept": qty_text(x["kept"]),
+                                     "received_value": str(x["received_value"]), "invoiced_value": None if x["invoiced_value"] is None else str(x["invoiced_value"]),
+                                     "difference": str(x["difference"])} for x in r["lines"]]} for r in c["receipts"]]}
+
+
+def invoice_out(request, inv) -> dict:
+    hidden = _money_hidden(request, inv)
+    lines = []
+    for ln in inv.lines.all():
+        mine = {"id": ln.id, **_product(ln.product), "unit_name": ln.unit_name, "unit_factor": qty_text(ln.unit_factor), "received": qty_text(ln.received)}
+        if not hidden:
+            mine |= {"order_line_id": ln.order_line_id, "qty": qty_text(ln.qty), "base_qty": qty_text(ln.base_qty), "unit_cost": str(ln.unit_cost), "discount": str(ln.discount),
+                     "net": str(ln.net), "billed": qty_text(ln.billed), "dropped": qty_text(ln.dropped), "open": qty_text(ln.open_qty),
+                     "claim": str(money(ln.net - ln.net * (ln.base_qty - ln.open_qty) / ln.base_qty))}
+        lines.append(mine)
+    out = {**row(request, inv), "version": inv.version, "note": inv.note, "reason": inv.reason, "lines": lines, "alone": inv.alone, "amount_hidden": hidden,
+           "created": _step(inv.created_by, inv.created_at), "sent": _step(inv.sent_by, inv.sent_at), "counted": _step(inv.counted_by, inv.counted_at),
+           "approved": _step(inv.approved_by, inv.approved_at)}
+    if hidden:
+        return out
+    return {**out, "ref_note": inv.ref_note, "discount": str(inv.discount), "goods": str(inv.goods), "delivery": str(inv.delivery), "tax": str(inv.tax), "balance": str(invoices.balance(inv)),
+            "far_prices": invoices.far_prices(inv) if inv.status == S.DRAFT else [],
+            "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None,
+            "receipts": [{"id": g.id, "number": g.number, "received_on": g.received_on, "total": str(g.total), "extra": x.extra} for x in inv.links.all() for g in [x.receipt]],
+            "bills": [{"id": b.id, "kind": "goods" if b.receipt_id else "delivery", "amount": str(b.amount), "tax": str(b.tax), "due_date": b.due_date,
+                       "balance": str(purchasing.bill_balance(b))} for b in inv.bills.all()]}
+
+
+def _answer(request, inv, code=status.HTTP_200_OK):
+    return Response(invoice_out(request, _invoices().get(id=inv.id)), status=code)
+
+
+class InvoicesView(TenantAPIView):
+    required_feature = FEATURE
+    required_permissions = {"GET": SEE, "POST": WRITE}
+
+    @extend_schema(operation_id="purchasing_invoices_all", parameters=[P("branch_id", int), P("status"), P("q")], responses=dict)
+    def get(self, request):
+        qs, q = _mine(request, _invoices()), request.query_params.get("q", "").strip()
+        if q:
+            qs = qs.filter(Q(number__icontains=q) | Q(supplier__name__icontains=q) | Q(supplier_ref__icontains=q))
+        return Response(_page(request, qs, lambda rows: [row(request, i) for i in rows]))
+
+    @extend_schema(request=InvoiceIn, responses={201: dict})
+    @idempotent
+    def post(self, request):
+        v = _valid(InvoiceIn, request)
+        branch, order_id = branch_for(request, v.pop("branch_id")), v.pop("order_id", None)
+        order = _one(request, _orders(), order_id) if order_id else None
+        inv = invoices.create(branch=branch, user=request.user, order=order, warehouse=warehouse_for(request, branch, v.pop("warehouse_id", None)), **v)
+        return _answer(request, inv, status.HTTP_201_CREATED)
+
+
+class InvoiceView(TenantAPIView):
+    required_feature = FEATURE
+    required_permissions = {"GET": SEE, "PUT": WRITE}
+
+    @extend_schema(operation_id="purchasing_invoices_one", responses=dict)
+    def get(self, request, pk):
+        return Response(invoice_out(request, _one(request, _invoices(), pk)))
+
+    @extend_schema(request=InvoiceEditIn, responses=dict)
+    def put(self, request, pk):
+        inv, v = _one(request, _invoices(), pk), _valid(InvoiceEditIn, request)
+        invoices.edit(inv, user=request.user, warehouse=warehouse_for(request, inv.branch, v.pop("warehouse_id", None)), **v)
+        return _answer(request, inv)
+
+
+class InvoiceCountView(TenantAPIView):
+    """The stock approval: what really came."""
+    required_feature = FEATURE
+    required_permissions = {"POST": "inventory.purchase"}
+
+    @extend_schema(request=InvoiceCountIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk):
+        inv, v = _one(request, _invoices(), pk), _valid(InvoiceCountIn, request)
+        place = warehouse_for(request, inv.branch, v.get("warehouse_id") or inv.warehouse_id)
+        invoices.count(inv, user=request.user, warehouse=place, lines=[{**x, "batches": batch_rows(x["batches"])} for x in v["lines"]],
+                       extras=[{**x, "batches": batch_rows(x["batches"])} for x in v["extras"]])
+        return _answer(request, inv, status.HTTP_201_CREATED)
+
+
+class InvoiceApproveView(TenantAPIView):
+    """The accounting approval."""
+    required_feature = FEATURE
+    required_permissions = {"POST": invoices.APPROVE}
+
+    @extend_schema(request=InvoiceApproveIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk):
+        inv, v = _one(request, _invoices(), pk), _valid(InvoiceApproveIn, request)
+        invoices.approve(inv, user=request.user, version=v["version"], amount=v["amount"], posted_on=v.get("posted_on"), reason=v["reason"],
+                         may_accept=request.membership.has_perm(ACCEPT), extras={x["receipt_id"]: x["action"] for x in v["extras"]})
+        return _answer(request, inv, status.HTTP_201_CREATED)
+
+
+class InvoicePayView(TenantAPIView):
+    required_feature = FEATURE
+    required_permissions = {"POST": "inventory.purchase"}
+
+    @extend_schema(request=InvoicePayIn, responses={201: dict})
+    @idempotent
+    def post(self, request, pk):
+        inv, v = _one(request, _invoices(), pk), _valid(InvoicePayIn, request)
+        invoices.pay(inv, user=request.user, **v)
+        return _answer(request, inv, status.HTTP_201_CREATED)
+
+
+class InvoiceStepView(TenantAPIView):
+    """send, send-back (reason), cancel (reason), take-receipt (receipt_id), drop-claim (line_id, reason)."""
+    required_feature = FEATURE
+    required_permissions = {"POST": SEE}        # each step asks for its own below
+
+    @extend_schema(operation_id="purchasing_invoices_step", request=InvoiceStepIn, responses=dict)
+    @idempotent
+    def post(self, request, pk, action):
+        inv, v, user, m = _one(request, _invoices(), pk), _valid(InvoiceStepIn, request), request.user, request.membership
+        if action in ("send", "cancel", "take-receipt") and not any(m.has_perm(p) for p in WRITE):
+            _need(request, WRITE[0])
+        if action == "send":
+            invoices.send(inv, user=user, confirm_prices=v["confirm_prices"])
+        elif action == "send-back":
+            if inv.status == S.ACCOUNTING or not m.has_perm("inventory.purchase"):      # whoever counts may return it before the count
+                _need(request, invoices.APPROVE)
+            invoices.send_back(inv, user=user, reason=v["reason"])
+        elif action == "cancel":
+            invoices.cancel(inv, user=user, reason=v["reason"])
+        elif action == "take-receipt":
+            invoices.take_receipt(inv, _one(request, GoodsReceipt.objects.all(), v.get("receipt_id")), user=user)
+        elif action == "drop-claim":
+            _need(request, ACCEPT)
+            invoices.drop_claim(inv, user=user, line_id=v.get("line_id"), reason=v["reason"])
+        else:
+            raise DomainError(code="bad_action")
+        return _answer(request, inv)

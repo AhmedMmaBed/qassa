@@ -206,10 +206,13 @@ def spread_lines(receipt, parts, memo, *, kind, user) -> list:
     return out
 
 
-def bill_difference(receipt: GoodsReceipt, diff: Decimal, user=None) -> list:
+def bill_difference(receipt: GoodsReceipt, diff: Decimal, user=None, shares=None) -> list:
     """Where a bill/receipt price difference goes (accountant's review): per receipt line in proportion to its value; the part
-    matching what is still in stock goes to inventory (and its average cost), the part already sold or used to cost of sales."""
+    matching what is still in stock goes to inventory (and its average cost), the part already sold or used to cost of sales.
+    shares: each line's own difference, when the invoice is known line by line."""
     from apps.core.money import allocate
+    if shares is not None:
+        return spread_lines(receipt, spread_cost(receipt, {i: v for i, v in shares.items() if v}), "price difference", kind="bill", user=user)
     lines = list(receipt.lines.all())
     gone = returned_qty(lines)
     # goods received free and billed after all: shared by quantity, there is no value to go by
@@ -218,11 +221,19 @@ def bill_difference(receipt: GoodsReceipt, diff: Decimal, user=None) -> list:
     return spread_lines(receipt, spread_cost(receipt, shares), "price difference", kind="bill", user=user)
 
 
+def needs_invoice(invoice, receipt=None) -> None:
+    """One place for the rule, whatever door is used: a company that approves its supplier invoices records no bill without one."""
+    if invoice is None and (BuyingSettings.current().invoice_approval or (receipt is not None and hasattr(receipt, "paper"))):
+        raise DomainError(code="bill_needs_approval")
+
+
 def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, due_date=None, user,
-                accept_difference=False, note="", tax=0) -> SupplierBill:
+                accept_difference=False, note="", tax=0, invoice=None, posted_on=None, shares=None) -> SupplierBill:
     """Supplier bill against a receipt. A different amount is refused unless the accountant accepts the difference
     (with a note): it is then split between stock still on hand and cost of what was already sold or used.
-    tax: the sales tax inside `amount`; it is claimed back, so it is no part of what the goods cost."""
+    tax: the sales tax inside `amount`; it is claimed back, so it is no part of what the goods cost.
+    invoice, posted_on, shares: given by the approval of a purchase invoice: the paper, the date in the books, each line's own difference."""
+    needs_invoice(invoice, receipt)
     amount, tax = money(amount), money(tax or 0)
     if hasattr(receipt, "bill"):
         raise DomainError(code="bill_exists")
@@ -233,31 +244,33 @@ def record_bill(*, receipt: GoodsReceipt, supplier_ref, amount, bill_date=None, 
     if diff and not accept_difference:
         raise DomainError(code="bill_amount_mismatch", message="Bill differs from the received value — refer to the accountant",
                           details={"received": str(expected + tax), "difference": str(diff)})
-    if diff and not note.strip():
+    differs = diff or any((shares or {}).values())        # +5 on one line and -5 on another are two differences, not none
+    if differs and not note.strip():
         raise DomainError(code="reason_required")
     bill_date = bill_date or accounting_date()
-    check_input(receipt.branch.legal_entity_id, bill_date, amount, tax)
+    posted_on = posted_on or bill_date
+    check_input(receipt.branch.legal_entity_id, posted_on, amount, tax)
     if due_date is None and receipt.supplier.credit_days is not None:
         due_date = bill_date + timedelta(days=receipt.supplier.credit_days)
     with transaction.atomic():
         GoodsReceipt.objects.select_for_update().get(id=receipt.id)       # a return of these goods waits, and sees the bill
         if expected_bill(receipt) != expected:
             raise ConflictError(code="receipt_changed")
-        bill = SupplierBill.objects.create(receipt=receipt, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax,
+        bill = SupplierBill.objects.create(receipt=receipt, invoice=invoice, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax,
                                            bill_date=bill_date, due_date=due_date, created_by=user)
         br = receipt.branch_id
         lines = [Line("GRNI", debit=expected, branch_id=br)] if expected > 0 else []
-        if diff:
-            lines += bill_difference(receipt, diff, user)
+        if differs:
+            lines += bill_difference(receipt, diff, user, shares)
         if tax:
             lines.append(Line("TAX_INPUT", debit=tax, branch_id=br))
         if amount > 0:
             lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=br))
         if lines:
-            post_entry(legal_entity_id=receipt.branch.legal_entity_id, entry_date=bill.bill_date, user=user, kind="auto",
+            post_entry(legal_entity_id=receipt.branch.legal_entity_id, entry_date=posted_on, user=user, kind="auto",
                        branch_id=br, source_type="inventory.bill", source_id=str(bill.id), event_type="bill.recorded",
                        memo=f"{receipt.supplier.name} {bill.supplier_ref}" + (f" — difference {diff}: {note.strip()}" if diff else ""), lines=lines)
-        if diff:
+        if differs:
             audit("inventory.bill_difference", tenant_id=receipt.tenant_id, actor=user, obj=bill, reason=note.strip(),
                   data={"received": str(expected), "billed": str(amount), "difference": str(diff)})
     return bill
@@ -330,13 +343,16 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
     if method == "transfer" and not reference.strip():
         raise DomainError(code="payment_reference_required")
     with transaction.atomic():
-        bill = SupplierBill.objects.select_for_update(of=("self",)).select_related("receipt__branch", "receipt__supplier", "branch", "supplier").get(id=bill.id)
+        bill = SupplierBill.objects.select_for_update(of=("self",)).select_related("receipt__branch", "receipt__supplier", "branch", "supplier", "invoice").get(id=bill.id)
         if amount <= 0 or amount > bill_balance(bill):
             raise DomainError(code="overpayment", details={"balance": str(bill_balance(bill))})
         br = bill.place
         if method == "cash":
             from apps.features.services import cash as law
-            if bad := law.broken(law.rules(br, buying=True), bill.amount, amount + (bill.payments.filter(method="cash").aggregate(s=Sum("amount"))["s"] or Decimal("0"))):
+            whole = SupplierBill.objects.filter(invoice_id=bill.invoice_id) if bill.invoice_id else SupplierBill.objects.filter(id=bill.id)
+            paid = SupplierPayment.objects.filter(bill__in=whole, method="cash").aggregate(s=Sum("amount"))["s"] or Decimal("0")
+            # the law looks at the paper, not at the parts it is billed in
+            if bad := law.broken(law.rules(br, buying=True), bill.invoice.total if bill.invoice_id else bill.amount, amount + paid):
                 raise DomainError(code=bad[0], details=bad[1])
         session = None
         if method == "cash":

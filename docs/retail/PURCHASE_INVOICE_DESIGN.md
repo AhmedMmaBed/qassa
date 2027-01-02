@@ -1,6 +1,6 @@
 # Purchase invoice: from request to the accountant's approval, and reading it from a photo
 
-Status: design. Nothing here is built yet.
+Status: step 1a (the document, its two approvals, its bills and payment, on the server) is built. No company can switch it on until step 1b is done.
 
 ## 1. What the owner asked for
 One professional purchase file that starts with a request and goes through three approvals: the **order**, the **stock**, and the **accounting invoice**
@@ -128,7 +128,8 @@ The parsing of incoming messages in `platform/services/site_chat.py` is reused, 
 - **Reply:** supplier, number, total and how many lines need attention, or that the picture could not be read.
 
 ## 6. Steps, each its own pull request
-1. Purchase invoice, stock and accounting approvals, files, comparison, web screens, permission and switch.
+1. a. The document, both approvals, bills, payment, comparison, permission (`services/invoices.py`, `tests/test_purchase_invoice.py`).
+   b. Web screens, files, cash from the drawer with its limit, closing checklist, one line per invoice in the supplier's statement, and the switch itself.
 2. Reading a photo, from the web and the handheld.
 3. WhatsApp.
 4. Print, and the approvals on the handheld.
