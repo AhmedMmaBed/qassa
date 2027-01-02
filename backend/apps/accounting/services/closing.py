@@ -46,7 +46,7 @@ def _goods_in(entity_id, end) -> list[tuple]:
     return [("invoices_to_count", REASON, counting),
             ("invoices_to_approve", REASON, [(g.received_on, left) for g, left in came if g.id in with_accountant]),
             ("invoices_cash_to_check", REASON, list(unchecked().filter(branch__legal_entity_id=entity_id, cash_on__lte=end).values_list("cash_on", "cash_paid"))),
-            ("invoices_cash_problem", INFO, list(problems().filter(branch__legal_entity_id=entity_id, cash_on__lte=end).values_list("cash_on", "cash_paid"))),
+            ("invoices_cash_problem", REASON, list(problems().filter(branch__legal_entity_id=entity_id, cash_on__lte=end).values_list("cash_on", "cash_paid"))),
             ("goods_not_invoiced", INFO, [(g.received_on, left) for g, left in came if g.id not in with_accountant])]
 
 

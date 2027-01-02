@@ -65,7 +65,7 @@ def test_paid_at_the_door_and_checked_afterwards(shop, people, drawer):  # noqa:
     assert code(boss.post(f"{URL}/{inv['id']}/cash-ok", {})) == "invoice_cash_checked"
     period = FiscalPeriod.objects.get(legal_entity=branch.legal_entity, start_date__lte=accounting_date(), end_date__gte=accounting_date())
     told = lambda: [(f["level"], f["amount"]) for f in checklist(period) if f["code"] == "invoices_cash_problem"]                   # noqa: E731
-    assert seen["cash_problem_open"] and told() == [("info", "13.000")]
+    assert seen["cash_problem_open"] and told() == [("reason", "13.000")]
     assert [x["id"] for x in boss.get(f"{URL}?cash=open").json()["results"]] == [inv["id"]]
     assert code(boss.patch(API + "stock/settings", {"invoice_approval": False})) == "invoice_approval_waiting"
     assert counter.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "done"}).status_code == 403

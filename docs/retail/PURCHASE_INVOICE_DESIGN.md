@@ -89,7 +89,7 @@ The money has left, so it is recorded at once, but it is no way around the appro
 - the whole first delivery or nothing: a part payment would put a debt in the books that nobody approved. No price difference, nothing extra; the rest of an invoice goes the ordinary way;
 - never one person from the first line to the drawer, as long as somebody else there could do a part of it; a shop of one person may, and the invoice is marked;
 - never more than the open drawer holds by the books;
-- a problem noted at the check stays on the list and in the closing checklist (for information) until somebody who may approve writes what was done about it;
+- a problem noted at the check stays on the list and in the closing checklist (a reason is needed) until somebody who may approve writes what was done about it;
 - the limit counts a supplier's cash in the whole company, and is read with the supplier locked. It does not see one real supplier written under two names;
 - cash paid for goods that have not come needs a supplier-advance account, which does not exist: refused in step 1.
 
