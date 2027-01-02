@@ -26,6 +26,7 @@ from apps.pos.api import retail as till
 from apps.pos.api import gift_cards as gift
 from apps.customers.api import crm
 from apps.inventory.api import retail
+from apps.inventory.api import invoices as pinv
 from apps.inventory.api import procurement as proc
 from apps.inventory.api import supplier_accounts as sacc
 from apps.inventory.api import handheld as hh
@@ -389,6 +390,12 @@ urlpatterns = [
     path(api + "purchasing/orders/<int:pk>", proc.OrderView.as_view()),
     path(api + "purchasing/orders/<int:pk>/receive", proc.OrderReceiveView.as_view()),
     path(api + "purchasing/orders/<int:pk>/<str:action>", proc.OrderStepView.as_view()),
+    path(api + "purchasing/invoices", pinv.InvoicesView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>", pinv.InvoiceView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/count", pinv.InvoiceCountView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/approve", pinv.InvoiceApproveView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/pay", pinv.InvoicePayView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/<str:action>", pinv.InvoiceStepView.as_view()),
     path(api + "purchasing/receipts/<int:pk>", proc.ReceiptView.as_view()),
     path(api + "purchasing/returns", proc.SupplierReturnsView.as_view()),
     path(api + "purchasing/returns/<int:pk>/apply", proc.ReturnApplyView.as_view()),
