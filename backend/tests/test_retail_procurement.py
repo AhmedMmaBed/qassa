@@ -551,7 +551,7 @@ def test_any_mix_of_retail_movements_keeps_the_account_equal_to_the_shelves(shop
             with transaction.atomic():
                 return f()
         except DomainError as e:
-            assert e.code in ("stock_insufficient", "return_too_much", "write_down_not_lower", "landed_nothing_to_carry", "receipt_all_returned"), e.code
+            assert e.code in ("stock_insufficient", "return_too_much", "write_down_not_lower", "write_back_nothing", "write_back_not_higher", "landed_nothing_to_carry", "receipt_all_returned"), e.code
 
     for i in range(45):
         p, act = rnd.choice(ps), rnd.choice(["get", "sell", "sell", "kit", "back", "move", "return", "freight", "bill", "down", "adjust"])
@@ -583,6 +583,7 @@ def test_any_mix_of_retail_movements_keeps_the_account_equal_to_the_shelves(shop
                 attempt(lambda: purchasing.record_bill(receipt=g, supplier_ref=f"B{i}", amount=max(g.total + D(rnd.randint(-900, 900)) / 1000, D(0)), user=owner, accept_difference=True, note="diff"))
         elif act == "down":
             attempt(lambda: purchasing.write_down(branch=branch, product_id=p.id, unit_value=cost(), reason="old", user=owner, warehouse=wh))
+            attempt(lambda: purchasing.write_back(branch=branch, product_id=p.id, unit_value=cost(), reason="back", user=owner, warehouse=wh))
         elif act == "adjust":
             attempt(lambda: purchasing.adjust(branch=branch, product_id=p.id, qty_delta=rnd.choice(["-0.250", "2.5"]), reason="count", user=owner))
         ledger_ok()

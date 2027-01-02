@@ -14,10 +14,11 @@ S, O = WarrantyClaim.Status, WarrantyClaim.Outcome
 
 
 def open_claim(*, branch, serial: Serial, problem, user) -> WarrantyClaim:
-    if serial.status != Serial.Status.SOLD:
-        raise DomainError(code="serial_not_sold", details={"serial": serial.serial})
     try:
         with transaction.atomic():
+            serial = Serial.objects.select_for_update().get(id=serial.id)
+            if serial.status != Serial.Status.SOLD or serial.bought_back:
+                raise DomainError(code="serial_not_sold", details={"serial": serial.serial})
             year = accounting_date().year
             c = WarrantyClaim.objects.create(number=f"WR-{year}-{next_number(branch.tenant_id, f'warranty:{year}'):06d}", branch=branch, serial=serial,
                                              problem=problem.strip(), created_by=user,

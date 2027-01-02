@@ -958,6 +958,41 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/accounting/policies/stock-method:
+    post:
+      operationId: v1_accounting_policies_stock_method_create
+      description: 'Average cost or first in, first out, before the first goods arrive.
+        For whoever manages the whole company: it is never changed again.'
+      parameters:
+      - in: query
+        name: legal_entity_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockMethodIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/accounting/report-versions:
     get:
       operationId: v1_accounting_report_versions_list
@@ -4806,6 +4841,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Supplier'
+          description: ''
+  /api/v1/inventory/write-back:
+    post:
+      operationId: v1_inventory_write_back_create
+      description: 'The market recovered: what was written down is given back, up
+        to what the pieces still there lost. Same rights as the write-down.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/inventory/write-down:
     post:
@@ -15099,8 +15163,7 @@ components:
           type: string
         own:
           type: object
-          additionalProperties:
-            type: boolean
+          additionalProperties: {}
       required:
       - id
       - name_ar
@@ -15244,6 +15307,9 @@ components:
     BuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -15262,6 +15328,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
           nullable: true
+      required:
+      - costing
     CancelIn:
       type: object
       properties:
@@ -17291,6 +17359,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        bought_back:
+          type: array
+          items:
+            type: string
+          readOnly: true
         promotions:
           type: array
           items:
@@ -17329,6 +17402,7 @@ components:
           readOnly: true
       required:
       - batches
+      - bought_back
       - discount
       - id
       - kind
@@ -19058,6 +19132,20 @@ components:
         till_card_close:
           type: boolean
           nullable: true
+        till_shift_end:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        till_blind_count:
+          type: boolean
+          nullable: true
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
     PatchedBranchWrite:
       type: object
       properties:
@@ -19122,6 +19210,9 @@ components:
     PatchedBuyingSettings:
       type: object
       properties:
+        costing:
+          type: string
+          readOnly: true
         pay_first:
           $ref: '#/components/schemas/PayFirstEnum'
         ref_required:
@@ -20367,6 +20458,16 @@ components:
           type: boolean
         till_card_close:
           type: boolean
+        till_shift_end:
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        till_blind_count:
+          type: boolean
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         transfer_limit:
           type: string
           format: decimal
@@ -21885,6 +21986,9 @@ components:
           items:
             $ref: '#/components/schemas/PieceIn'
           maxItems: 2000
+        buy_back:
+          type: boolean
+          default: false
       required:
       - qty
       - unit_cost
@@ -22711,6 +22815,16 @@ components:
           type: boolean
         till_card_close:
           type: boolean
+        till_shift_end:
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        till_blind_count:
+          type: boolean
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         transfer_limit:
           type: string
           format: decimal
@@ -22983,6 +23097,13 @@ components:
         expected_now:
           type: string
           nullable: true
+          description: None too for whoever counts this branch's drawer without being
+            told (D-026).
+          readOnly: true
+        close_due_at:
+          type: string
+          format: date-time
+          nullable: true
           readOnly: true
         opening_variance:
           type: string
@@ -22996,6 +23117,7 @@ components:
         opening_denominations: {}
       required:
       - branch
+      - close_due_at
       - expected_now
       - id
       - opened_at
@@ -23434,6 +23556,28 @@ components:
           default: ''
       required:
       - status
+    StockMethodIn:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/StockMethodInMethodEnum'
+        accountant:
+          type: string
+          maxLength: 120
+        agreed:
+          type: boolean
+      required:
+      - accountant
+      - agreed
+      - method
+    StockMethodInMethodEnum:
+      enum:
+      - average
+      - fifo
+      type: string
+      description: |-
+        * `average` - Average
+        * `fifo` - Fifo
     StockTaskIn:
       type: object
       properties:
@@ -24128,8 +24272,7 @@ components:
       properties:
         company:
           type: object
-          additionalProperties:
-            type: boolean
+          additionalProperties: {}
         branches:
           type: array
           items:
@@ -24137,6 +24280,18 @@ components:
       required:
       - branches
       - company
+    TillShiftEndEnum:
+      enum:
+      - day
+      - '6'
+      - '8'
+      - '12'
+      type: string
+      description: |-
+        * `day` - when the branch closes
+        * `6` - every 6 hours
+        * `8` - every 8 hours
+        * `12` - every 12 hours
     TimeOffIn:
       type: object
       properties:

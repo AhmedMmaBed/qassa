@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from apps.core.errors import DomainError
 from apps.inventory.models import Batch, Serial
-from apps.inventory.services.stock import find_serial
+from apps.inventory.services.stock import clean_serial, find_serial
 
 ZERO = Decimal("0")
 
@@ -63,6 +63,10 @@ def serials_back(rows, line, qty: Decimal, given) -> list[Serial]:
     if not rows:
         return []
     out = list(Serial.objects.select_for_update().filter(sold_line=line, product__in=Serial.objects.filter(id__in=[r["id"] for r in rows]).values("product_id"), status=Serial.Status.SOLD).order_by("id"))
+    ours = [s for s in out if s.bought_back]              # bought again from the customer: no longer theirs to return
+    out = [s for s in out if not s.bought_back]
+    if ours and (len(out) < qty or {clean_serial(x) for x in given or ()} & {n for s in ours for n in (s.serial, s.serial2) if n}):
+        raise DomainError(code="serial_bought_back", details={"serial": ours[0].serial})
     if given:
         ids = {s.id for s in (find_serial(x) for x in given) if s}
         chosen = [s for s in out if s.id in ids]

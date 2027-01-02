@@ -573,6 +573,9 @@
     "not_tracked": "This product is not tracked this way",
     "serial_counted": "This serial number was already counted",
     "serial_exists": "Serial number {{serial}} is already recorded",
+    "serial_sold_before": "Piece {{serial}} was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
+    "serial_in_claim": "Piece {{serial}} has an open warranty claim. Close it first",
+    "serial_bought_back": "The company bought piece {{serial}} back from the customer, so it cannot be returned on the old invoice",
     "serial_invalid": "Invalid serial number: {{serial}}",
     "imei_invalid": "Invalid IMEI: {{serial}}",
     "serial_not_here": "Piece {{serial}} is not at this location",
@@ -628,6 +631,8 @@
     "gift_card_code_taken": "This card number is already in use",
     "gift_card_expired": "The card expired on {{on}}",
     "gift_card_extend_later": "Choose a day after the present last day",
+    "write_back_nothing": "Nothing is still written down on these goods in this place",
+    "write_back_not_higher": "The goods are already carried at this value or more. If their price fell, enter a write-down",
     "write_down_not_lower": "Enter a value below the present cost of a piece",
     "return_pieces_not_found": "The pieces of this receipt cannot be found, so nothing was returned. Contact support",
     "stock_layers_differ": "The cost records of this product do not match, so nothing was done. Contact support",
@@ -766,6 +771,8 @@
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
     "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "stock_method_locked": "Goods have already moved in this company, so the costing method can no longer change",
+    "policy_accountant_required": "Enter the name of the accountant who agreed",
     "policy_unknown": "This policy or choice does not exist",
     "policy_date_past": "A choice cannot start on a past day",
     "policy_date_closed": "That day is in a closed month",
@@ -780,6 +787,7 @@
     "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
     "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
     "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount.",
+    "count_first": "Count the drawer and close the shift first, then the report shows",
     "otp_throttled": "Too many tries with this code. Ask for a new one.",
     "bot_check_failed": "The security check was not completed. Wait a moment and try again.",
     "signup_closed": "Online sign-up is not available now. Request a trial and our team will contact you.",
@@ -1123,6 +1131,7 @@
     "txRef": "Transaction number"
   },
   "inv": {
+    "boughtBack": "The shop bought piece {{s}} back from the customer and paid for it. Money returned for it here would be paid twice",
     "sub": "Invoices, collections and returns",
     "search": "Invoice no. or customer",
     "unpaidOnly": "Unpaid only",
@@ -1249,7 +1258,14 @@
       "expenses": "Expenses",
       "moved_in": "Moved in",
       "moved_out": "Moved out"
-    }
+    },
+    "dueNow": "Time to close the shift (since {{at}}).",
+    "dueAt": "Close at",
+    "goClose": "Close the shift",
+    "blindHelp": "Count everything in the drawer. The difference shows after closing.",
+    "emptyDrawer": "The drawer is empty, no cash in it",
+    "withinLimit": "Within the limit",
+    "hidden": "After the count"
   },
   "wa": {
     "sub": "Your company's WhatsApp number for login codes and customer messages",
@@ -3244,10 +3260,16 @@
       "cost_landed": "Freight and customs",
       "cost_bill": "Supplier bill difference",
       "cost_return": "Effect of a supplier return",
+      "cost_writeback": "Write-down recovered",
       "cost_writedown": "Write-down",
       "became": "to",
       "avgAfter": "Average cost after",
       "worth": "Stock value",
+      "layers": "Purchases still in stock and their cost",
+      "layersHelp": "The oldest leaves first, so the first row of each place is the cost of the next piece. The oldest 20 are shown for each place.",
+      "boughtOn": "Bought on",
+      "left": "Left",
+      "pieceCost": "Cost of one",
       "byPlace": "Average cost in each place"
     },
     "pickSupplier": "Choose the supplier",
@@ -3273,6 +3295,7 @@
     "notCounted": "No stock is counted for this type."
   },
   "impc": {
+    "oldestFirst": "If you bought a product at more than one cost, write a row for each cost, the oldest purchase first: they leave in that order.",
     "title": "Import from Excel",
     "sub": "Nothing is saved until you review the result and agree",
     "what": "What to import",
@@ -3338,6 +3361,7 @@
       "tracked_product": "This product is tracked: fill in the batch or serial number column",
       "date_invalid": "The date is not valid",
       "serial_exists": "Serial number is already recorded",
+      "serial_sold_before": "Piece was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
       "serials_required": "Choose the serial numbers for",
       "batch_required": "Enter the batch number for",
       "expiry_required": "Enter the expiry date for",
@@ -3379,7 +3403,22 @@
     "same": "As all branches",
     "own": "Own settings: {{n}}",
     "edit": "Branch settings",
-    "locked": "Changed only by the owner or someone who manages every branch."
+    "locked": "Changed only by the owner or someone who manages every branch.",
+    "closing": "Closing the shift",
+    "till_shift_end": "When to close the shift",
+    "till_shift_endHelp": "A notice at the till when it is time. Selling does not stop.",
+    "end": {
+      "none": "No reminder",
+      "day": "End of the day (when the branch closes)",
+      "6": "Every 6 hours",
+      "8": "Every 8 hours",
+      "12": "Every 12 hours"
+    },
+    "till_blind_count": "Count without the expected amount",
+    "till_blind_countHelp": "The cashier counts the drawer without seeing what it should hold. The difference shows after closing. Whoever approves differences or sees the books always sees it.",
+    "till_variance_limit": "Allowed drawer difference",
+    "till_variance_limitHelp": "Over and short added up, for one drawer in one day. Up to this is posted by itself; beyond it waits for a manager.",
+    "everyDiff": "Every difference waits"
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -3500,6 +3539,7 @@
     "cashOut": "Cash to give back"
   },
   "stk": {
+    "boughtBack": "Bought back",
     "title": "Stock control",
     "sub": "Balances, transfers, counts, expiry and warranty",
     "tab": {
@@ -3521,6 +3561,8 @@
     "floorHelp": "What the till sells from",
     "place": "Place",
     "allPlaces": "All places",
+    "writeBack": "Recover a write-down",
+    "writeBackHelp": "For goods written down whose price has recovered. Only what was written down comes back, and only for the pieces still here. Say in the reason what changed in the market. If the write-down itself was a mistake, ask your accountant.",
     "writeDown": "Write down",
     "writeDownHelp": "For damaged or stale goods: the pieces stay in stock and the difference is booked as a loss now.",
     "unitValue": "What one piece can be sold for, less the cost of selling it",
@@ -3738,6 +3780,7 @@
     "receives": "Receives goods"
   },
   "pur": {
+    "buyBack": "Bought from a customer: a piece we sold before",
     "title": "Purchasing",
     "sub": "From the request to the supplier's account",
     "tab": {
@@ -4247,6 +4290,11 @@
       "above_price": "Cost above price",
       "far_from_last": "Far from last purchase"
     },
+    "written": "Goods written down",
+    "writtenHelp": "To look at before closing; it does not prevent it: do they still sell for this? If less, enter a new write-down; if the price recovered, enter a recovery, on the stock places screen.",
+    "writtenTo": "Estimated value of one",
+    "writtenLost": "Still written down",
+    "writtenAbove": "Above the estimate",
     "costOk": "Nothing to review",
     "first": "Only the first {{n}} are shown",
     "checkHelp": "Every document is compared with its entry, and every account with its documents. It shows differences and never corrects them.",
@@ -4916,6 +4964,16 @@
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   },
   "pol": {
+    "method": {
+      "help": "Chosen once, before the first goods arrive, and never changed after that.",
+      "locked": "Goods have already moved, so the method can no longer change.",
+      "to": "New method",
+      "once": "After the first stock movement this cannot be undone.",
+      "before": "If the company's earlier books, outside this system, used another method, this is a change of accounting policy (IAS 8). Ask your accountant before saving.",
+      "accountant": "Name of the accountant who agreed",
+      "rules": "How this method works. Show it to your accountant before saving:",
+      "agreed": "I confirm that the company's accountant has read these rules and agreed to them"
+    },
     "title": "Accounting policies",
     "sub": "What the company chose, what the system does, and the accountant's approval",
     "open": "Open the sheet",
@@ -5002,7 +5060,11 @@
     "count_blindHelp": "How each new count starts. It can be changed when starting one.",
     "costing": "Costing method",
     "average": "Weighted average",
-    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own."
+    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own.",
+    "fifo": "First in, first out (FIFO)",
+    "fifoHelp": "Each piece leaves at the cost of the oldest purchase still in stock, for each storage place on its own.",
+    "mixed": "Differs between companies",
+    "mixedHelp": "Some of your companies use the weighted average, others first in, first out (FIFO)."
   },
   "su": {
     "title": "Open your trial account",

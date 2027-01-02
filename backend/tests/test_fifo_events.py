@@ -294,6 +294,8 @@ def test_random_days(two, seed):
             value = (lv.value / lv.qty * r.randint(20, 95) / 100).quantize(D("0.001"))
             if lv.value - (value * lv.qty) > D("0.01"):
                 purchasing.write_down(branch=s["b"]["HAW"], product_id=s["p"], unit_value=value, reason="موسم", user=s["owner"], warehouse=wh)
+                if r.random() < 0.5:
+                    purchasing.write_back(branch=s["b"]["HAW"], product_id=s["p"], unit_value=value * 2 + D("0.001"), reason="تحسن", user=s["owner"], warehouse=wh)
         explained(s)
     for inv in invoices:
         ln = inv.lines.get()

@@ -16,7 +16,7 @@ type Row = {
   counted: string | null; expected: string | null; product_id: number; name_ar: string; name_en: string; branch_name: string; branch_name_en: string; place: string; by: string
   avg_after: string | null; field: string; old: string | null; new: string | null
 }
-type Place = { product_id: number; name_ar: string; name_en: string; branch_id: number; branch_name: string; branch_name_en: string; place: string; qty: string; average: string; value: string }
+type Place = { product_id: number; name_ar: string; name_en: string; branch_id: number; branch_name: string; branch_name_en: string; place: string; qty: string; average: string; value: string; layers: { on: string; qty: string; unit_cost: string; value: string }[] | null }
 type History = {
   count: number; results: Row[]
   costs?: { average: string | null; value: string; places: Place[] } | null      // only for whoever may see costs
@@ -25,7 +25,7 @@ type History = {
 const GROUPS = ['all', 'sales', 'purchases', 'adjustments', 'counts', 'transfers', 'costs'] as const
 const TONE: Record<string, string> = { sale: 'info', return: 'warn', receipt: 'good', supplier: 'warn', damage: 'bad', expiry: 'bad', count: 'mute', adjust: 'warn', price: 'info' }
 const SIZE = 50
-const NAMED = ['count', 'opening', 'price', 'cost_landed', 'cost_bill', 'cost_return', 'cost_writedown']
+const NAMED = ['count', 'opening', 'price', 'cost_landed', 'cost_bill', 'cost_return', 'cost_writedown', 'cost_writeback']
 const fils = (v: string) => Number(v).toFixed(3)      // a cost is kept to six places and shown to the fils
 const signed = (q: string) => (Number(q) > 0 ? `+${q}` : q)
 
@@ -54,6 +54,7 @@ export default function ProductView() {
   const counts = group === 'counts', balance = group === 'all' && s?.on_hand != null, model = x.type === 'variable'
   const amounts = !!h.data?.results.some((r) => r.amount != null)
   const averages = balance && !!h.data?.results.some((r) => r.avg_after != null), costs = h.data?.costs
+  const layered = costs?.places.filter((c) => c.layers?.length) ?? []
   const priceOf = (x: string) => (x.startsWith('unit:') || x.startsWith('list:') ? x.slice(5) : t(`ret.field.${x}`))
   const cols = 5 + (model ? 1 : 0) + (averages ? 1 : 0) + (counts ? 2 : 0) + (balance ? 1 : 0) + (amounts ? 1 : 0)
   return <>
@@ -72,6 +73,11 @@ export default function ProductView() {
       <div className="tw" style={{ marginTop: 8 }}><table><thead><tr>{model && <th>{t('ret.variant')}</th>}<th>{t('stk.place')}</th><th className="n">{t('stk.onHand')}</th><th className="n">{t('ret.avgCost')}</th><th className="n">{t('inv2.value')}</th></tr></thead>
         <tbody>{costs.places.map((c, i) => <tr key={i}>{model && <td>{nameOf(c, lang)}</td>}<td>{c.place || t('stk.floor')}<div className="small muted">{lang === 'en' ? c.branch_name_en || c.branch_name : c.branch_name}</div></td>
           <td className="n"><bdi>{c.qty}</bdi></td><td className="n money">{formatKWD(fils(c.average), lang)}</td><td className="n money">{formatKWD(c.value, lang)}</td></tr>)}</tbody></table></div></details>}
+    {layered.length > 0 && <details className="card" style={{ marginBottom: 14 }}><summary><b>{t('ret.log.layers')}</b></summary>
+      <p className="small muted">{t('ret.log.layersHelp')}</p>
+      <div className="tw"><table><thead><tr>{model && <th>{t('ret.variant')}</th>}<th>{t('stk.place')}</th><th>{t('ret.log.boughtOn')}</th><th className="n">{t('ret.log.left')}</th><th className="n">{t('ret.log.pieceCost')}</th><th className="n">{t('inv2.value')}</th></tr></thead>
+        <tbody>{layered.flatMap((c) => c.layers!.map((l, i) => <tr key={`${c.product_id}-${c.branch_id}-${c.place}-${i}`}>{model && <td>{nameOf(c, lang)}</td>}<td>{c.place || t('stk.floor')}<div className="small muted">{lang === 'en' ? c.branch_name_en || c.branch_name : c.branch_name}</div></td>
+          <td className="num">{l.on}</td><td className="n"><bdi>{l.qty}</bdi></td><td className="n money">{formatKWD(fils(l.unit_cost), lang)}</td><td className="n money">{formatKWD(l.value, lang)}</td></tr>))}</tbody></table></div></details>}
     <div className="tabs">{GROUPS.map((g) => <button key={g} className={group === g ? 'on' : ''} onClick={() => { setPage(1); setParams({ tab: g }, { replace: true }) }}>{t(`ret.log.g.${g}`)}</button>)}</div>
     <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
       <label className="row small">{t('ret.from')}<input type="date" className="input" style={{ width: 'auto' }} value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1) }} /></label>

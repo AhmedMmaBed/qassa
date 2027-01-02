@@ -52,6 +52,7 @@ Every entry goes through `post_entry`: balanced, idempotent per source document,
 * A settlement cannot be dated before the sales it settles, counted for that payment method alone.
 * **Written-down goods** (`services/carrying.py`): freight or a dearer bill that lands on them is Dr Inventory losses, a cheaper bill Cr Inventory losses, up to the write-down still inside
   them. Sent back to the supplier, they give back the loss of the pieces that go (own cost less what they were written down to). The goods of a later receipt are not concerned.
+  When their price recovers, the loss is given back up to what the pieces still there lost: Dr Inventory, Cr Inventory losses, dated the day it is entered.
 * **Return to the supplier:** the difference between the debit note and the average cost corrects the goods that shared that average, wherever they were moved since (other places, on the road,
   other branches of the same company). Only the share of what was sold or used goes to cost of sales.
 * **Bad debts** (`pos/services/bad_debts.py`): a write-off is a document on one invoice, never above what is still owed. It is an operating expense, outside cost of sales and gross profit. Revenue

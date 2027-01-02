@@ -122,7 +122,7 @@ export function Serials({ branch }: { branch: Branch }) {
     <ErrorText error={list.error} />
     <div className="tw"><table><thead><tr><th>{t('stk.serial')}</th><th>{t('inv2.product')}</th><th>{t('stk.place')}</th><th>{t('stk.warrantyTo')}</th><th>{t('org.status')}</th></tr></thead>
       <tbody>{list.data?.results.map((s) => <tr key={s.id} className="click" onClick={() => setId(s.id)}><td className="num">{s.serial}{s.serial2 && <div className="cap muted">{s.serial2}</div>}</td><td><b>{nameOf(s, lang)}</b> <bdi className="cap muted">{s.sku}</bdi></td>
-        <td>{s.status === 'in_stock' ? `${either(s.branch, s.branch_en, lang)} · ${s.place || t('stk.floor')}` : '—'}</td><td>{s.warranty_until ? <><bdi className="num">{s.warranty_until}</bdi> {!s.in_warranty && <span className="pill mute">{t('stk.ended')}</span>}</> : '—'}</td><td><span className={`pill ${PIECE[s.status]}`}>{t(`stk.ps.${s.status}`)}</span></td></tr>)}
+        <td>{s.status === 'in_stock' ? `${either(s.branch, s.branch_en, lang)} · ${s.place || t('stk.floor')}` : '—'}</td><td>{s.warranty_until ? <><bdi className="num">{s.warranty_until}</bdi> {!s.in_warranty && <span className="pill mute">{t('stk.ended')}</span>}</> : '—'}</td><td><span className={`pill ${PIECE[s.status]}`}>{t(`stk.ps.${s.status}`)}</span>{s.bought_back && <> <span className="pill info">{t('stk.boughtBack')}</span></>}</td></tr>)}
         {!list.data?.results.length && <tr><td colSpan={5} className="empty">{list.isPending ? t('common.loading') : t('common.empty')}</td></tr>}</tbody></table></div>
     <Pager page={list.data} onPage={setPage} />
     {id && <SerialDialog id={id} branch={branch} onClose={() => setId(null)} />}{assign && <Assign kind="serial" branch={branch} onClose={() => setAssign(false)} />}
@@ -140,11 +140,11 @@ function SerialDialog({ id, branch, onClose }: { id: number; branch: Branch; onC
   const s = q.data
   if (claim && s) return <NewClaim branch={branch} serial={s.serial} onClose={() => setClaim(false)} />
   return <Dialog open title={s ? s.serial : t('common.loading')} onClose={onClose}><ErrorText error={q.error} />
-    {s && <><div className="row"><b className="grow">{nameOf(s, lang)}</b><span className={`pill ${PIECE[s.status]}`}>{t(`stk.ps.${s.status}`)}</span></div>
+    {s && <><div className="row"><b className="grow">{nameOf(s, lang)}</b><span className={`pill ${PIECE[s.status]}`}>{t(`stk.ps.${s.status}`)}</span>{s.bought_back && <> <span className="pill info">{t('stk.boughtBack')}</span></>}</div>
       {s.serial2 && <div className="small muted">IMEI 2: <bdi>{s.serial2}</bdi></div>}
       {s.invoice && <button type="button" className="li btn ghost" style={{ textAlign: 'start' }} onClick={() => nav(`/invoices?open=${s.invoice!.id}`)}><Icon name="receipt" /><span className="grow"><b><bdi>{s.invoice.number}</bdi></b> <span className="cap muted"><bdi>{s.sold_on}</bdi>{s.invoice.customer && ` · ${s.invoice.customer}`}</span></span></button>}
-      {s.warranty_until && <div className={`notice ${s.in_warranty ? 'info' : 'bad'}`}><Icon name="shield" />{t(s.in_warranty ? 'stk.inWarranty' : 'stk.outWarranty', { d: s.warranty_until })}</div>}
-      {has('warranty') && s.status === 'sold' && can('pos.sell') && <button type="button" className="btn" onClick={() => setClaim(true)}><Icon name="shield" />{t('stk.newClaim')}</button>}
+      {s.warranty_until && !s.bought_back && <div className={`notice ${s.in_warranty ? 'info' : 'bad'}`}><Icon name="shield" />{t(s.in_warranty ? 'stk.inWarranty' : 'stk.outWarranty', { d: s.warranty_until })}</div>}
+      {has('warranty') && s.status === 'sold' && !s.bought_back && can('pos.sell') && <button type="button" className="btn" onClick={() => setClaim(true)}><Icon name="shield" />{t('stk.newClaim')}</button>}
       {s.claims.map((c) => <div className="li small" key={c.id}><span className="grow"><b><bdi>{c.number}</bdi></b> · {c.problem}</span><span className="pill mute">{t(`stk.wc.${c.status}`)}</span></div>)}
       <h3>{t('stk.history')}</h3><div className="list">{s.moves.map((m) => <div className="li small" key={m.id}><Icon name={m.in ? 'plus' : 'undo'} /><span className="grow">{t(`inv2.mk.${m.kind}`)} · {either(m.branch, m.branch_en, lang)}{m.place && ` · ${m.place}`}<span className="cap muted" style={{ display: 'block' }}>{when(m.at, lang)}{m.reason && ` · ${m.reason}`}</span></span></div>)}</div></>}
   </Dialog>
