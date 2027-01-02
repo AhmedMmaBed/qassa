@@ -27,40 +27,83 @@ nothing that is waiting can appear in them.
 | Waiting for stock | sent by the writer | nothing |
 | Stock approved | `inventory.purchase` at that place: enters what was really counted, with batches and serial numbers | the existing receipt: Dr inventory / Cr GRNI. With an order, through `procurement.receive`, so the order's quantities and prices hold |
 | Waiting for the accountant | automatic | nothing |
-| Approved | `inventory.bill.approve` (new: owner, finance manager, accountant) | the existing `record_bill`: Dr GRNI, tax / Cr payables |
+| Approved | `inventory.bill.approve` (new: owner, finance manager, accountant; given to the existing roles by a migration) | the existing `record_bill`: Dr GRNI, tax / Cr payables, for what was received |
 | Sent back | either approver, with a reason | nothing; what was received stays received |
+| Closed without a bill | all goods were returned before the approval | nothing more |
 | Cancelled | before the stock approval only | nothing; afterwards goods leave by a supplier return |
 
-- **Three-way comparison** for the accountant: ordered, received, invoiced, per line, with quantity and price differences. An invoice for more than was received
-  cannot be approved for the missing goods: they are either received, or left out of the amount with a claim on the supplier.
-- **Second person** as for orders (`duties.second_person`): the writer does not approve, unless nobody else in the company can.
-- **Same invoice twice:** the same supplier and invoice number, or the same file, is refused with the number of the first.
-- **Dates:** the invoice's own date is kept; a closed period is refused as today.
+### Invoice and goods do not agree
+Quantity and price are separate questions, and only the second is a price difference.
+- **Invoiced more than was received.** Received 8 of 10 at 5.000, invoice 50.000: 40.000 is recorded, and 10.000 stays as an open **claim on the supplier** beside the
+  books, with its line and quantity, shown next to the supplier's balance. It ends when the goods come (a second receipt and bill under the same invoice number, for the
+  remaining quantity and no more), when a credit note comes, or when it is dropped with a reason. It makes no entry and never goes through `accept_difference`.
+- **Price difference** = received quantity x (invoice price - receipt price), **line by line**, and each line's own amount goes to that line through `spread_cost`. Only what
+  belongs to the whole invoice, such as a general discount, is shared by value. Without this, +5 on one product and -5 on another would vanish.
+- **Invoiced less than was received.** The accountant says which: free or a discount (a price difference, with a reason), or "the rest will be invoiced later". The second
+  needs several bills for a receipt, which does not exist: step 1 refuses it clearly. The same for one invoice over several receipts.
+- **Freight, customs and services** on the paper are landed cost or an expense, never spread into the goods silently.
+- The sum of the lines equals the paper to the fils; a rounding difference is shown. An invoice in another currency stops for a person.
+
+### Who
+- The writer and the person who counted do not approve the invoice, unless the server finds nobody else who could (`duties.second_person`). Such an approval is marked on
+  the document, in the timeline and in the audit log, and listed for the owner.
+- `inventory.bill.approve` approves an invoice that agrees. Whoever approves always sees the differences, per line. **Accepting** one still needs `accounting.journal.post` and a
+  reason; without it they send it back or pass it on.
+- An approval is of one version: a change to lines or amounts after the stock approval takes the accounting approval away. Every step that posts takes a row lock and an
+  `Idempotency-Key`.
+- The person who counts does not see the invoiced quantity.
+
+### Switch
+`BuyingSettings.invoice_approval`, **off for every company** until its owner turns it on, so the present one-step purchase stays. With it on, the old doors obey it too:
+the bill on a receipt, the bill inside an order's receipt, the one-step purchase and the handheld. It cannot be turned off while documents are waiting.
+
+### Cash from the drawer
+The money has left, so it is recorded at once, but it is no way around the approval:
+- cash from an open drawer only, goods received at that moment, full price known, picture of the paper attached, duplicate check applied; a transfer waits for approval;
+- up to a limit the owner sets, per supplier and day so that it is not split. The switch cannot be turned on without a limit. Above it: refused until approved. The cash-law
+  check stays;
+- it waits in the accountant's list with its age and ends as accepted, or as a problem with a reason. Neither changes an entry: a problem is corrected by a supplier return
+  and a refund. Unchecked ones are a warning in the month's closing;
+- cash paid for goods that have not come needs a supplier-advance account, which does not exist: refused in step 1.
+
+### Dates and endings
+- The invoice's date is kept for the due date and the supplier's statement. The **posting date** is proposed and shown, and is in an open period: an invoice dated in a closed
+  month is posted in the first open one.
+- Goods received and not invoiced are a debt in GRNI; the closing checklist lists them with their age.
+- A supplier return between the two approvals changes what is expected: it is compared again at approval. All of it returned: the document ends as "closed without a bill".
+- **Same invoice twice:** supplier and number, after cleaning spaces and Arabic digits, against this document and `SupplierBill`. The remaining quantity of the same invoice is
+  allowed. The same number in another year passes with the accountant's reason. The same file is found by a hash unique inside the company; nothing is said about others.
 - **Payment** only after the accountant's approval.
-- **Switch:** `BuyingSettings.invoice_approval`, off by default, so present companies keep their one-step purchase. With it on, goods that were paid for in cash
-  from the drawer are still recorded at once, because the money has left, and appear in the accountant's list to be checked afterwards.
 - **Timeline and print:** every step with its person and time; an A4 order and invoice with the company's name, tax number and logo, in Arabic or English.
 
-## 4. Reading a photo
-1. A JPG, PNG, WebP or PDF, up to 10 MB and 5 pages. Checked by content, stored privately, served only to those who may see the purchase.
-2. Claude reads it into fixed fields: supplier, number, date, lines (text, code, quantity, unit, price, discount), tax, total. A field it cannot read stays empty.
-3. The server matches, not the model: supplier by its name, phone or earlier invoices; product by barcode, by the supplier's code (`SupplierItem.code`), then by name as
-   a suggestion only. A confirmed match is remembered for the next invoice.
-4. Amounts are `Decimal` and checked here: lines against the total. What does not add up, or was not matched, is marked and has to be settled before it is sent on.
-5. It is always a draft. Reading creates no product or supplier, moves no stock and posts nothing.
+## 4. Files and reading a photo
+**Files.** JPG, PNG, WebP or PDF, checked by content (`core/files.py`), with limits on bytes (10 MB), pages (5) and pixels. Location and other picture metadata are removed. A random
+stored name under the company's folder; served by a view that checks permission **and branch** every time, as a download. PDFs are not rendered in the web process. A file is kept as
+long as its invoice; a draft cancelled without one loses its file after 90 days; erasing training data erases them. New tables are listed in `tenancy/services/training.py`.
 
-Text in a picture is data, never an instruction: the reader has no tools and its answer is accepted only in the fixed shape.
-Limits per company and day, because each reading is paid for. When reading is off or fails, the file is still attached to an empty draft.
-The picture is sent to Anthropic's API; the company is told so when it turns this on.
+**Reading** is off for every company until it turns it on, after a clear text that the picture is sent to Anthropic's API. The public privacy page changes before the first company
+uses it. Without it the draft is typed by hand.
+1. The request only stores the file; the outbox does the reading. Claude fills fixed fields: supplier, number, date, currency, lines (text, code, quantity, unit, price, discount),
+   tax, total. What it cannot read stays empty. Lengths and the number of lines are capped.
+2. The server suggests matches: supplier by earlier invoices, name or phone; product by barcode, the supplier's code (`SupplierItem.code`), then name. Every one is a suggestion until
+   somebody who may buy accepts it, and only then is it remembered.
+3. Amounts are `Decimal` and checked here. What does not add up or was not matched is marked, and settled before the draft is sent on.
+4. Reading creates no product or supplier, changes no supplier's phone or bank details, moves no stock and posts nothing.
+
+Text in a picture can still try to change values, although the reader has no tools: that is why every value waits for a person. The texts are untrusted on the screen, in print, in
+WhatsApp and in exports. The daily allowance is taken before the call, per company and per person, under a ceiling for the whole platform. The key stays on the server; no picture or
+answer is logged. If reading is off or fails, the file is attached to an empty draft.
 
 ## 5. WhatsApp
-The gateway and a webhook for incoming messages exist (`platform/services/site_chat.py`); the parsing is reused.
-- **Who:** the employee links their phone once with a short code from their account. An unlinked number gets no answer about any company.
-- **Right and place:** `inventory.order` or `inventory.purchase`, checked again at each message. One branch: the draft goes there. Several: the reply asks which, by number.
+The parsing of incoming messages in `platform/services/site_chat.py` is reused, with an authenticated webhook.
+- **Number (owner's decision):** one KUW1 number for purchases, **apart from the one that sends sign-in codes**, so that a block never stops anybody from signing in. Each company's own
+  number would pass us all its customers' chats.
+- **Linking:** the signed-in employee gets a code (random, 8 characters or more, kept hashed, one use, 10 minutes) and sends it **from the phone** to our number. Attempts are limited by
+  number and overall. The link belongs to the membership, is seen and removed by the person and the owner, is audited, and ends when they leave the company or change the number.
+- **Each message:** the sender from the gateway's own field; its id unique in the database; then the link and the right (`inventory.order` or `inventory.purchase`) are checked, and only
+  then is the file fetched, from the configured gateway only, with the size limit while reading. Groups are ignored. An unlinked number gets one neutral answer, limited, or none.
+- **Branch:** one branch, the draft goes there. Several: the reply asks which. The question expires, and the answer is checked against the branches the person has at that moment.
 - **Reply:** supplier, number, total and how many lines need attention, or that the picture could not be read.
-- A message delivered twice makes one draft. Groups are ignored.
-- **Which number (owner's decision):** a KUW1 number for purchases serves every company and sees only what employees send it. Using each company's own number would
-  make the gateway pass us all its customers' chats, only to throw them away. Recommended: the KUW1 number.
 
 ## 6. Steps, each its own pull request
 1. Purchase invoice, stock and accounting approvals, files, comparison, web screens, permission and switch.
@@ -68,6 +111,11 @@ The gateway and a webhook for incoming messages exist (`platform/services/site_c
 3. WhatsApp.
 4. Print, and the approvals on the handheld.
 
-## 7. For the reviewers
-- CFO and accounting: section 3, above all invoice for more than was received, and cash paid before approval.
-- Security: files, the reader, linking a phone, who sees what.
+## 7. Open questions
+- Owner: the WhatsApp number; the cash limit (each company's owner enters it); whether a tolerance for small differences is wanted later.
+- Licensed accountant: money paid before the goods come (supplier advances), a supplier paid for more than came, and goods that are ours while still on the road. None is in step 1.
+
+## 8. Tests
+8 of 10 received, then the other 2; +5 on one product and -5 on another; part already sold; a return between the approvals; an invoice from a closed month; cash at, above and split
+below the limit; every old door with the switch on; two approvals at once; `check_books` after each, on average cost, FIFO and actual cost. Another company's and another branch's file,
+draft and link; a picture with instructions in it; a message repeated and two at once; a used, expired and guessed code; a member removed after linking.
