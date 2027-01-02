@@ -23,14 +23,14 @@ export function Estimates({ x, q, names, may }: { x: EstimateState; q: string; n
   return <><h2>{t('pol.estimates.title')}</h2><p className="small muted">{t('pol.estimates.help')}</p>
     {x.years.map((y) => <div className="card" key={y.id} style={{ marginBottom: 14 }}><div className="row sb"><b>{t('pol.estimates.year', { n: y.name })}</b>
       {y.closed ? <span className="pill mute">{t('fin.ps.closed')}</span> : !y.open && <span className="cap muted">{t('pol.estimates.opens', { d: y.opens })}</span>}</div>
-      <div className="list">{y.rows.map((r) => { const at = stand(r), a = r.answer; return <div className="li" key={r.key}><div className="grow small"><b>{names[r.key]}</b>
+      {(y.open || y.rows.some((r) => r.answer)) && <div className="list">{y.rows.map((r) => { const at = stand(r), a = r.answer; return <div className="li" key={r.key}><div className="grow small"><b>{names[r.key]}</b>
         <div>{at === 'notAsked' ? <span className="muted">{t('pol.estimates.notAsked')}</span> : at === 'waiting' ? <span className={`pill ${y.open ? 'warn' : 'mute'}`}>{t('pol.estimates.waiting')}</span>
           : at === 'reversed' ? <span className="pill warn">{t('pol.estimates.reversed', { n: a!.entry })}</span>
             : <span className="pill good">{a!.entry ? t('pol.estimates.entry', { n: a!.entry }) : t('pol.estimates.noEntry')}</span>}</div>
         {at !== 'notAsked' && a && <div className="cap muted">{[a.note, a.by].filter(Boolean).join(' · ')}</div>}</div>
-        {y.open && r.asked && may.choose && x.missing_accounts[r.key]?.length > 0 && <button className="btn ghost sm" onClick={() => { s.reset(); setAdd(r.key) }}>{t('pol.estimates.addAccounts')}</button>}
+        {y.open && at !== 'done' && r.asked && may.choose && x.missing_accounts[r.key]?.length > 0 && <button className="btn ghost sm" onClick={() => { s.reset(); setAdd(r.key) }}>{t('pol.estimates.addAccounts')}</button>}
         {y.open && r.asked && may.estimate && <button className="btn sm" onClick={() => { s.reset(); setForm({ year: y, key: r.key, has: true, entry: '', note: '' }) }}>{t(at === 'done' ? 'pol.estimates.again' : 'pol.estimates.answer')}</button>}
-      </div> })}</div></div>)}
+      </div> })}</div>}</div>)}
     <Dialog open={!!form} title={form ? names[form.key] : ''} onClose={() => setForm(null)} busy={s.busy}
       onSubmit={() => s.save({ path: `/accounting/policies/estimates${q}`, body: { year: form!.year.id, key: form!.key, entry: form!.has ? form!.entry : '', note: form!.note } })}>
       {form && <><p className="small muted">{t('pol.estimates.year', { n: form.year.name })}</p>
