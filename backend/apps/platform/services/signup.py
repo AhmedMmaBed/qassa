@@ -21,7 +21,8 @@ from apps.core import turnstile
 from apps.core.errors import DomainError
 from apps.core.services.infra import enqueue, outbox_handler
 from apps.customers.services.phone import normalize_phone
-from apps.features.models import Activity
+from apps.features.models import Activity, Feature
+from apps.features.services import manage
 from apps.identity.models import User
 from apps.identity.services import accounts
 from apps.notifications import whatsapp
@@ -46,6 +47,11 @@ REVIEW_AFTER_DAYS = 90              # after the trial, a person decides about th
 KUWAIT_MOBILE = re.compile(r"965[4569]\d{7}")
 LINK = re.compile(r"://|www\.|[a-z0-9-]\.(?:com|net|org|info|biz|xyz|top|shop|store|site|online|app|io|co|me|ly|link|click|ru|cn|kw|dev)(?![a-z])", re.I)
 
+# What an owner may leave out at the start, and the features each one switches off (what needs them goes with them). The form can only
+# switch off: what a company may use comes from its plan and its trade. The owner switches them on again in the settings.
+TOOLS = {"booking": ["appointments"], "packages": ["packages"], "commissions": ["commissions"], "stores": ["warehouses"], "variants": ["variants"],
+         "expiry": ["batches"], "serials": ["serials"], "loyalty": ["loyalty"], "offers": ["coupons", "promotions", "gift_cards"], "installments": ["installments"]}
+
 
 class Busy(DomainError):
     status_code = 429
@@ -56,12 +62,12 @@ class Unknown(DomainError):
     code = "signup_unknown"
 
 
-def clean_name(raw: str) -> str:
+def clean_name(raw: str, field: str) -> str:
     """One line of plain text. These names are later written in messages of ours, so nothing in them may pass for a link or a new line."""
     out = "".join(" " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c for c in raw or "" if unicodedata.category(c) != "Cf")
     out = " ".join(out.split())
     if len(out) < 2 or not any(c.isalpha() for c in out) or "<" in out or ">" in out or LINK.search(out):
-        raise DomainError(code="name_invalid")
+        raise DomainError(code="name_invalid", details={"field": field})
     return out
 
 
@@ -78,6 +84,16 @@ def _kind(business_type: str) -> str:
 
 def plan_for(business_type: str) -> Plan | None:
     return Plan.objects.filter(is_active=True, business=_kind(business_type)).order_by("-highlight", "sort", "id").first()
+
+
+def tools_for(acts) -> dict[str, list[str]]:
+    """By activity code: the tools its company starts with and may leave out."""
+    feats = {f.code: f for f in Feature.objects.filter(is_active=True)}
+    sold = {}
+    for kind in {_kind(a.business_type) for a in acts}:
+        plan = next(p for p in (plan_for(a.business_type) for a in acts if _kind(a.business_type) == kind))
+        sold[kind] = set(plan.plan_features.values_list("feature__code", flat=True)) | {c for c, f in feats.items() if f.baseline}
+    return {a.code: [t for t, codes in TOOLS.items() if any(c in feats and c in a.features and c in sold[_kind(a.business_type)] for c in codes)] for a in acts}
 
 
 def _activity(code: str) -> Activity | None:
@@ -139,11 +155,12 @@ def pretend() -> dict:
     return {"token": secrets.token_urlsafe(32), "resend_after": int(COOLDOWN.total_seconds()), "expires_in": int(CODE_TTL.total_seconds())}
 
 
-def start(*, full_name, business_name, phone, activity, email="", wanted_name="", language="ar", ip=None, check="") -> dict:
+def start(*, full_name, business_name, phone, activity, email="", wanted_name="", branch_name="", tools_off=(), language="ar", ip=None, check="") -> dict:
     phone = normalize_phone(phone)
     if not KUWAIT_MOBILE.fullmatch(phone):
         raise DomainError(code="signup_kuwait_only")
-    full_name, business_name = clean_name(full_name), clean_name(business_name)
+    full_name, business_name = clean_name(full_name, "full_name"), clean_name(business_name, "business_name")
+    branch_name = clean_name(branch_name, "branch_name") if branch_name.strip() else ""
     wanted_name = wanted_name.strip().lower()
     if wanted_name and not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,38}[a-z0-9]", wanted_name):
         raise DomainError(code="subdomain_invalid")
@@ -158,7 +175,7 @@ def start(*, full_name, business_name, phone, activity, email="", wanted_name=""
     with transaction.atomic():
         _check_open(_locked_settings())
         signup = SignUp.objects.create(secret_hash=_hash(token), phone=phone, full_name=full_name, business_name=business_name, activity=act.code,
-                                       email=email.lower(), wanted_name=wanted_name, language=language, terms_version=TERMS_VERSION, ip=ip)
+                                       email=email.lower(), wanted_name=wanted_name, branch_name=branch_name, tools_off=sorted(set(tools_off)), language=language, terms_version=TERMS_VERSION, ip=ip)
         _, code = _new_code(signup)
     return {"token": token, **_send(signup, code)}
 
@@ -230,8 +247,10 @@ def finish(token: str, password: str) -> dict:
         tenant = onboard_tenant(OnboardingSpec(
             tenant_name=signup.business_name, legal_name_ar=signup.business_name, owner_name=signup.full_name, owner_phone=signup.phone,
             owner_email=accounts.placeholder_email(), owner_password=password, business_type=act.business_type, activity=act.code, plan_code=plan.code,
-            branches=[BranchSpec(name_ar="الفرع الرئيسي", name_en="Main branch", code="MAIN", business_type=act.business_type)],
+            branches=[BranchSpec(name_ar=signup.branch_name or "الفرع الرئيسي", name_en=signup.branch_name or "Main branch", code="MAIN", business_type=act.business_type)],
             subdomain=f"new-{secrets.token_hex(5)}", training=True, in_review=True))
+        for code in sorted({c for t in signup.tools_off for c in TOOLS.get(t, []) if c in act.features}):
+            manage.set_tenant_feature(tenant, code, actor=None, enabled=False, reason="signup")
         User.objects.filter(memberships__tenant=tenant).update(preferred_language=signup.language)
         signup.tenant, signup.completed_at = tenant, timezone.now()
         signup.save(update_fields=["tenant", "completed_at"])

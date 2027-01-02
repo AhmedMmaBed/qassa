@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — opening a trial company, in steps with a drawing of the result
+- `/signup` asks one thing at a time: the trade, the names, the tools, the account, then the WhatsApp code and the password. Beside the steps (behind a button on a phone) a drawing shows the system with the name, branch and tools chosen so far, in the colours of that trade, with example figures.
+- The owner can name the first branch and leave out tools they do not need yet: bookings, packages, commissions, warehouses, sizes, expiry, serial numbers, loyalty, offers, installments. Only tools that come with their trade and plan are listed; the form cannot switch anything on. They turn them on again in the settings.
+- What was typed comes back after a refresh, in the same tab only. A refused name goes back to its own field.
+
 ### Added — a help button on every page of the dashboard and the web till
 - It checks the page without changing anything (connection, sign-in, company status, version, recent errors; on the till also the shift, the register, the printer and invoices not sent yet), says what to do, sends a support request, and shows the answers.
 - Every employee can open a request and sees only their own. Whoever manages the company sees all of them.

@@ -243,6 +243,8 @@ class SignUp(models.Model):
     activity = models.CharField(max_length=40)
     email = models.EmailField(blank=True)                    # as typed: nobody proved it, so it signs nobody in
     wanted_name = models.CharField(max_length=40, blank=True)   # of the company's address; given by our team, not by this form
+    branch_name = models.CharField(max_length=120, blank=True, default="", db_default="")
+    tools_off = models.JSONField(default=list, blank=True, db_default=[])    # of services/signup.py TOOLS: what the owner does not want to start with
     language = models.CharField(max_length=2, default="ar")
     terms_version = models.CharField(max_length=10)
     ip = models.GenericIPAddressField(null=True, blank=True)
