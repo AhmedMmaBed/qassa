@@ -9,7 +9,6 @@ import { OfflineSetup } from '../offline/OfflineSetup'
 import { useBranch } from '../branch'
 import { overCashLimit } from '../cashLimit'
 import { ErrorText } from '../components/ErrorText'
-import { useSave } from '../components/hooks'
 import { Head, Icon, Logo, nameOf, useToast, Pop, PopStack } from '../components/ui'
 import { formatKWD, fromFils, toFils, safeFils } from '../money'
 import { Rounding } from '../till/Rounding'
@@ -26,6 +25,8 @@ import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
+import { sentPlace, wasSold } from '../till/sent'
+import { useCheckout } from '../till/useCheckout'
 import { cartKey, dropCart, loadCart, storeCart, withoutCustomer } from '../till/salonCart'
 
 type Kind = 'service' | 'product' | 'package'
@@ -143,6 +144,7 @@ export default function POS() {
     Promise.all([c.appointment ? api<Appointment>(`/booking/appointments/${c.appointment}`).catch(gone) : null, c.customer ? api<Customer>(`/customers/${c.customer}`).catch(gone) : null]).then(([a, cust]) => {
       if (!live) return
       setKept(place)
+      if (wasSold(c.key)) { dropCart(place); return }                   // its answer came while this was being read
       // a booking paid or cancelled meanwhile must not be paid again as an ordinary sale
       if (c.appointment && (!a || a.invoice_id || ['invoiced', 'cancelled', 'no_show'].includes(a.status))) { dropCart(place); toast(t('pos.cartBookingDone')); return }
       const x = cust ? c : withoutCustomer(c)
@@ -211,14 +213,14 @@ export default function POS() {
   const extra = cashExtra(payments(mode, ref), total, salonSet?.cash_rounding)
   const change = mode === 'cash' && tendered ? safeFils(tendered) - total - extra : null
   const needsDrawer = session.data === null   // no sale of any kind while the shift is closed
-  const { save, busy, error } = useSave<Invoice>([['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
+  const { save, busy, error } = useCheckout(sentPlace(membership?.tenant_id, branch?.id), [['appointments'], ['invoices'], ['session'], ['products'], ['wallet']], (inv) => {
     setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset()
   })
   const printer = useHardware().receipt
   const finished = useAutoPrint(salonSet?.till_auto_print ? printer : null)
   const checkout = (how: Mode = mode, number = ref) => save({ path: '/pos/checkout', idempotencyKey: key, body: {
     ...cartBody, appointment_id: appointment?.id ?? null, beneficiary_id: beneficiary, expected_total: quote.data!.total,
-    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: roundCash(payments(how, number), total, salonSet?.cash_rounding) } })
+    tip: tip || '0', tip_staff_id: safeFils(tip) > 0n ? tipStaff : null, payments: roundCash(payments(how, number), total, salonSet?.cash_rounding) } }, totalStr)
   const ready = lines.length > 0 && !busy && fresh && !lines.some((l) => l.unit_price !== undefined && !(Number(l.unit_price) > 0)) && !needsDrawer && !(safeFils(tip) > 0n && !tipStaff)
   const onePress = (m: Quick) => {
     const number = m === 'knet' ? knetNumber(mode, ref) : ''

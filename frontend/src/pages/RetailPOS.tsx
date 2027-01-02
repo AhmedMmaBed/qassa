@@ -31,6 +31,8 @@ import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, oneRow, type Quick } from '../till/onePress'
 import { QuickCash } from '../till/QuickCash'
+import { sentPlace } from '../till/sent'
+import { useCheckout } from '../till/useCheckout'
 import { Together } from '../till/Together'
 import { Receipt } from './Invoices'
 import { safeFils, useOpenSession } from './POS'
@@ -204,8 +206,8 @@ export default function RetailPOS() {
     setLines([]); setCards([]); setGiftErr(null); setGiftLeft(null); setCustomer(null); setNote(''); setCoupon(''); setPoints(''); setPays(cashOnly()); setTendered(''); setQuoteDoc(null); setQuotePieces({}); setPieces(null); setExchange(null); setLeftover('cash')
     setAgeOk(0); setApproval(null); setKey(crypto.randomUUID()); setLabel(''); setScanErr(null); setWin(null); scanRef.current?.focus()
   }, [])
-  const refresh: (string | number)[][] = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
-  const sale = useSave<Invoice>(refresh, (inv) => { setThanks({ total: inv.total, change: back !== null && back > 0n ? fromFils(back) : '0.000' }); if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
+  const refresh = [['invoices'], ['session'], ['till-tiles'], ['till-search'], ['store-credit'], ['wallet'], ['held'], ['quotations'], ['account'], ['gift-cards']]
+  const sale = useCheckout(sentPlace(membership?.tenant_id, branch?.id), refresh, (inv) => { setThanks({ total: inv.total, change: back !== null && back > 0n ? fromFils(back) : '0.000' }); if (inv.lines.some((l) => l.kind === 'giftcard')) setSold(inv.id); setReceipt(inv); toast(t('pos.done', { n: inv.number })); reset() })
   const hold = useSave<unknown>([['held']], () => { toast(t('till.heldDone')); reset() })
   const saveQuote = useSave<Quotation>([['quotations']], (d) => { toast(t('till.quoteDone', { n: d.number })); reset(); nav('/quotations', { state: { open: d.id } }) })
   const bossNeeded = [sale.error, saveQuote.error].some((e) => e instanceof ApiError && NEEDS_BOSS.includes(e.code)) && !can('pos.discount.override')
@@ -232,8 +234,9 @@ export default function RetailPOS() {
   }
   const send = (pays: Payment[]) => {
     const body = { ...cartBody, expected_total: q!.total, note, approval: noteFor('sale'), payments: roundCash(paymentsBody(pays, due), due, settings?.cash_rounding), age_checked: age > 0 && ageOk >= age }
-    if (exchange) boss.ask('return', (headers) => sale.saveAsync({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, headers, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } }).catch((e) => { if (Object.keys(headers).length && !(e instanceof ApiError && NEEDS_BOSS.includes(e.code))) throw e }))
-    else sale.save({ path: '/pos/checkout', idempotencyKey: key, body })
+    const secret = cards.length > 0 || pays.some((p) => p.method === 'gift')      // a gift card's number is never written on the device
+    if (exchange) boss.ask('return', (headers) => sale.saveAsync({ path: `/pos/invoices/${exchange.invoice.id}/exchange`, idempotencyKey: key, headers, body: { returns: exchange.returns, reason: exchange.reason, leftover, cart: body } }, fromFils(due), secret).catch((e) => { if (Object.keys(headers).length && !(e instanceof ApiError && NEEDS_BOSS.includes(e.code))) throw e }))
+    else sale.save({ path: '/pos/checkout', idempotencyKey: key, body }, q!.total, secret)
   }
   const resume = async (c: HeldCart) => {
     // what is on the counter now is put aside, not lost
@@ -288,7 +291,7 @@ export default function RetailPOS() {
     scan: () => { scanRef.current?.focus(); scanRef.current?.select() }, customer: () => document.getElementById('till-customer')?.focus(),
     hold: () => { if (has('held_sales') && lines.length && !cards.length && !quoteDoc && !exchange) setWin('hold') }, held: () => { if (has('held_sales')) setWin('held') }, invoices: () => { if (can('pos.invoices.view')) setWin('invoices') },
     cash: () => one('cash'), knet: () => one('knet'), pay: checkout, removeLast: () => { if (!locked && lines.length) remove(lines[lines.length - 1]) }, clear }
-  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(boss.open || typing || win || receipt || sold || newCard || model || exchangeFrom || pieces) }
+  const latest = useRef({ acts, keys, busy: false }); latest.current = { acts, keys, busy: !!(sale.busy || boss.open || typing || win || receipt || sold || newCard || model || exchangeFrom || pieces) }
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const { acts: a, keys: k, busy } = latest.current

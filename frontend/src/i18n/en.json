@@ -3483,6 +3483,18 @@
     "till_variance_limitHelp": "Over and short added up, for one drawer in one day. Up to this is posted by itself; beyond it waits for a manager.",
     "everyDiff": "Every difference waits"
   },
+  "lost": {
+    "title": "No answer for the last invoice",
+    "what": "The invoice may or may not be saved. Do not sell it again.",
+    "safe": "The till asks the server again with the same attempt number, so the invoice is never saved twice.",
+    "again": "Check now",
+    "next": "Next customer",
+    "nextHint": "“Next customer” puts this invoice aside; the till checks it by itself once the internet is back.",
+    "saved": "Invoice {{n}} is confirmed",
+    "waiting": "An invoice of {{total}} at {{time}} is waiting to be confirmed. Do not sell it again.",
+    "refused": "An invoice of {{total}} at {{time}} was not saved and has to be entered again.",
+    "read": "Done"
+  },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
     "register": "Register",
