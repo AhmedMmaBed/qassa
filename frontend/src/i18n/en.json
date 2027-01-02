@@ -865,7 +865,8 @@
     "invoice_cash_drawer": "By the books the open drawer does not hold this much",
     "invoice_cash_no_problem": "This invoice has no open cash problem",
     "invoice_cash_new_supplier": "The accountant approves this supplier's first invoice before any cash is paid",
-    "invoice_cash_day_limit": "This is above what is left of the branch's cash today before the approval. KD {{left}} is left"
+    "invoice_cash_day_limit": "This is above what is left of the branch's cash today before the approval. KD {{left}} is left",
+    "invoice_cash_problem_first": "A cash problem with this supplier is still open. It is put right first, or the accountant approves this invoice"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

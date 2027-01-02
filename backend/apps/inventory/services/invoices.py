@@ -623,6 +623,8 @@ def cash_allowed(inv, plan, user) -> bool:
         raise DomainError(code="invoice_cash_first_only")
     if not known_supplier(inv):
         raise DomainError(code="invoice_cash_new_supplier")
+    if problems().filter(supplier_id=inv.supplier_id).exists():
+        raise DomainError(code="invoice_cash_problem_first")
     if plan["extras"] or plan["difference"]:
         raise DomainError(code="invoice_cash_undecided")
     if any(r["receipt"].received_on != accounting_date() for r in live):

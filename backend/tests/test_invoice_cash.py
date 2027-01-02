@@ -82,6 +82,11 @@ def test_paid_at_the_door_and_checked_afterwards(shop, people, drawer):  # noqa:
     assert code(boss.patch(API + "stock/settings", {"invoice_approval": False})) == "invoice_approval_waiting"
     assert counter.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "done"}).status_code == 403
     assert code(boss.post(f"{URL}/{inv['id']}/cash-settled", {})) == "reason_required"
+    assert JournalEntry.objects.count() == posted                                        # the check posts nothing
+    sup = PurchaseInvoice.objects.get(id=inv["id"]).supplier
+    more = came(people, branch, sup, product(owner, "Second"), qty=1, ref="INV-2", pic="red")
+    posted = JournalEntry.objects.count()                                                # with the receipt of the second invoice
+    assert code(hand(counter, more)) == "invoice_cash_problem_first"                     # no more cash to this supplier until it is put right
     over = boss.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "the shop gave it back"}).json()
     assert over["cash_paid"]["settled"] and over["cash_paid"]["problem"] and not over["cash_problem_open"] and told() == []
     assert code(boss.post(f"{URL}/{inv['id']}/cash-settled", {"reason": "again"})) == "invoice_cash_no_problem"

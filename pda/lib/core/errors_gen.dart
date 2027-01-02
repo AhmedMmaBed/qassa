@@ -254,6 +254,7 @@ const serverErrors = <String, List<String>>{
   "invoice_cash_new_supplier": ["أول فاتورة لهذا المورد لازم يعتمدها المحاسب قبل أي دفع كاش", "The accountant approves this supplier's first invoice before any cash is paid"],
   "invoice_cash_no_problem": ["مفيش مشكلة كاش مفتوحة على الفاتورة دي", "This invoice has no open cash problem"],
   "invoice_cash_paper": ["أرفق صورة الفاتورة قبل الدفع كاش", "Attach a picture of the invoice before paying cash"],
+  "invoice_cash_problem_first": ["فيه مشكلة كاش مع هذا المورد لم تُحل. تُحل أولًا أو يعتمد المحاسب الفاتورة", "A cash problem with this supplier is still open. It is put right first, or the accountant approves this invoice"],
   "invoice_cash_today": ["الدفع كاش قبل الاعتماد يوم استلام البضاعة فقط", "Cash before the approval is only possible on the day the goods are received"],
   "invoice_cash_undecided": ["في الفاتورة فرق سعر أو زيادة أو رصيد سابق مع المورد. لازم المحاسب يعتمدها قبل الدفع", "There is a price difference, something extra or an older credit here. The accountant approves it before it is paid"],
   "invoice_changed": ["تغيرت الفاتورة أو بضاعتها. راجع المبلغ الجديد: {{amount}}", "The invoice or its goods changed. Check the new amount: {{amount}}"],
