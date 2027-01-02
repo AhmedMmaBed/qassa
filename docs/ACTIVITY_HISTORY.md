@@ -7,8 +7,16 @@ Who did what, and when, on each record. Everything is read from the one audit lo
 - `apps/audit/services/history.py` decides what leaves the log:
   - `ACTIONS`: the values of each action that may be shown. Anything not named there is not returned. An action that is not listed comes back as "other": someone, some time, no values.
   - `KINDS`: which records have a history, how the record is opened, which other records belong to it, and what the record says itself when the log has no row (marked "from the record").
+- `GET /api/v1/history` is the company's whole log, newest first, for the page "Activity" (`/activity`); `GET /api/v1/history/choices` gives the people and kinds it can be narrowed to. `apps/audit/services/company.py` decides what each person sees:
+  - `AREAS`: every action belongs to one area and asks for the permission of its own screen. An action in no area is "other", for whoever runs the whole company (`org.manage`, all branches).
+  - `RECORDS`: where the branch of each record is, and its number or name. A row whose branch is unknown is not shown to someone limited to branches, and stock rows are not shown to someone limited to some stores.
+  - The automatic entries of invoices and purchases are left out: the invoice or purchase is there itself. Manual entries are shown.
+  - Days are calendar days in Kuwait, like the times shown.
+  - Measured on 1,000,000 made-up rows of one company: first page 9 ms, slowest filter 0.25 s. No new index.
 - IP addresses, the platform's own actions and the names of platform staff are never returned. Platform staff appear as "platform support".
 - The web has one component: `<HistoryButton kind="invoice" id={id} />` (`frontend/src/history/History.tsx`). Words are in `hist` of `ar.json` and `en.json`.
+
+A new action: its name in `ACTIONS` and in an area of `AREAS`, and its words in both languages; tests fail when one of them is missing.
 
 To add a record: an entry in `KINDS`, its actions in `ACTIONS`, their words in both languages, the component on its page, and tests like those of `tests/test_activity_history.py`.
 
@@ -46,6 +54,6 @@ Found by following the code of each write endpoint to `record()`; a row is check
 
 ## Order of the work
 1. The endpoint, the component and invoices.
-2. The company's whole log, with filters. `AuditLog` has no branch: the branch comes from the record, and a row whose branch is unknown is not shown to someone limited to branches.
+2. The company's whole log, with filters. Most actions have a name only; their values come with the page of each, below.
 3. Cash and shifts, products and prices, purchasing.
 4. Customers, staff, users, accounts, settings. The missing rows in bold come first.
