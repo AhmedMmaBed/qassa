@@ -501,14 +501,16 @@ def _day(row, key):
 
 def run_opening_stock(rows, ctx):
     """What is on the shelf on the first day, at cost: stock moves and one entry (Dr inventory / Cr opening balances) through the
-    usual posting service. Only for products that never had a movement in the branch, so it cannot count anything twice."""
+    usual posting service. Only for products that never had a movement in the branch, so it cannot count anything twice.
+    First in, first out: a product bought at several costs has a row for each, and the rows are its layers in their order, the oldest first."""
     from apps.accounting.services.posting import Line, post_entry
     from apps.core.dates import accounting_date
     from apps.inventory.models import StockMove
-    from apps.inventory.services import stock
+    from apps.inventory.services import layers, stock
     from apps.inventory.services.purchasing import INV_ROLE
     from apps.tenancy.models import Branch
-    branch = Branch.objects.get(id=ctx.options["branch_id"])
+    branch = Branch.objects.select_related("legal_entity").get(id=ctx.options["branch_id"])
+    several = layers.used(branch.legal_entity)
     source = ("inventory.opening", ctx.options["job_id"])
     values = {}
     moved, seen = set(StockMove.objects.filter(branch=branch).values_list("product_id", flat=True)), set()
@@ -525,7 +527,7 @@ def run_opening_stock(rows, ctx):
         piece, lot = row.get("serial", ""), row.get("batch", "")
         if (p.track_serial and not piece) or (p.track_batch and not lot):
             raise Bad("tracked_product", p.sku)
-        if p.id in moved or (p.id in seen and not (p.track_serial or p.track_batch)):      # one row per batch or per piece
+        if p.id in moved or (p.id in seen and not (several or p.track_serial or p.track_batch)):      # one row per batch or per piece
             raise Bad("stock_already_moved", p.sku)
         if unit is not None:
             qty, cost = qty * unit.factor, cost / unit.factor

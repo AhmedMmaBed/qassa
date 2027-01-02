@@ -623,7 +623,7 @@ def _customer(pk) -> Customer | None:
 
 
 def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None = None) -> Invoice:
-    from apps.inventory.services import stock, tracked
+    from apps.inventory.services import layers, stock, tracked
     from apps.loyalty.models import CustomerPackage
     from apps.loyalty.services import points as pts, promotions
     from apps.staff.services import commissions
@@ -738,13 +738,16 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             tip_staff_id=data.tip_staff_id if tip > 0 else None, note=data.note.strip())
         if promised:
             quotations.sold(promised, inv)
-        lines, cost_out = [], ZERO
-        stock.lock_levels({item.id for p in planned for item, _ in p.get("needs", ())}, (branch.id, None))
+        lines, cost_out, held = [], ZERO, layers.Held()
+        goods = {item.id for p in planned for item, _ in p.get("needs", ())}
+        stock.lock_levels(goods, (branch.id, None))
+        if goods and layers.used(branch.legal_entity):
+            held.read(branch_id=branch.id, warehouse=None, product_id__in=goods)
         for p in planned:
             ln = p["ln"]
             cost, parts, pieces, own = ZERO, [], [], {"batches": [], "serials": []}
             for item, need in p.get("needs", ()):
-                move = stock.issue(branch_id=branch.id, product_id=item.id, qty=need, source=("pos.invoice", inv.id), user=user,
+                move = stock.issue(branch_id=branch.id, product_id=item.id, qty=need, source=("pos.invoice", inv.id), user=user, held=held,
                                    serials=tracked.of_product(ln.serials, item) if item.track_serial else None)
                 cost_out -= move.value
                 cost, track = move.unit_cost, tracked.snapshot(move, item, today)
@@ -775,6 +778,7 @@ def checkout(data: CheckoutIn, *, user, membership, offline: OfflineCtx | None =
             if "package" in p:
                 CustomerPackage.objects.filter(id=p["package"].id).update(sessions_left=F("sessions_left") - int(ln.qty))
             lines.append(line)
+        held.write()
         ledger.post_invoice(inv, lines, user)
         if age:       # who confirmed and when; never the ID number itself
             audit("pos.age_checked", tenant_id=inv.tenant_id, actor=user, obj=inv, data={"age": age})

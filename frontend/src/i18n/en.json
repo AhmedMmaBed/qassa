@@ -3248,6 +3248,11 @@
       "became": "to",
       "avgAfter": "Average cost after",
       "worth": "Stock value",
+      "layers": "Purchases still in stock and their cost",
+      "layersHelp": "The oldest leaves first, so the first row of each place is the cost of the next piece. The oldest 20 are shown for each place.",
+      "boughtOn": "Bought on",
+      "left": "Left",
+      "pieceCost": "Cost of one",
       "byPlace": "Average cost in each place"
     },
     "pickSupplier": "Choose the supplier",
@@ -3273,6 +3278,7 @@
     "notCounted": "No stock is counted for this type."
   },
   "impc": {
+    "oldestFirst": "If you bought a product at more than one cost, write a row for each cost, the oldest purchase first: they leave in that order.",
     "title": "Import from Excel",
     "sub": "Nothing is saved until you review the result and agree",
     "what": "What to import",
@@ -5002,7 +5008,11 @@
     "count_blindHelp": "How each new count starts. It can be changed when starting one.",
     "costing": "Costing method",
     "average": "Weighted average",
-    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own."
+    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own.",
+    "fifo": "First in, first out (FIFO)",
+    "fifoHelp": "Each piece leaves at the cost of the oldest purchase still in stock, for each storage place on its own.",
+    "mixed": "Differs between companies",
+    "mixedHelp": "Some of your companies use the weighted average, others first in, first out (FIFO)."
   },
   "su": {
     "title": "Open your trial account",

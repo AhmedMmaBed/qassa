@@ -5,14 +5,19 @@ to undo them is locked after the levels, in order of id. Layers decide cost only
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.db import connection
 from django.db.models import Q, Sum, Window
+from django.db.models.functions import RowNumber
 
+from apps.core.dates import business_date
 from apps.core.errors import DomainError
-from apps.core.money import money
+from apps.core.money import money, qty_text
 from apps.inventory.models import LayerUse, StockLayer, StockMove
+from apps.tenancy.models import LegalEntity
 
 COST_Q = Decimal("0.000001")
 ZERO = Decimal("0")
+FEW = 5          # layers read at first: a sale seldom needs more
 
 
 @dataclass
@@ -32,6 +37,7 @@ class Use:
     qty: Decimal
     value: Decimal
     written_down: Decimal
+    saved: bool = True          # False: the layer itself is still to be written, by record()
 
 
 @dataclass
@@ -58,40 +64,87 @@ def add(lvl, move, rows: list[New]) -> None:
     verify(lvl)
 
 
-def take(lvl, qty, only: Q | None = None) -> list[Use]:
+TAKE = """WITH took AS (SELECT * FROM unnest(%s::bigint[], %s::bigint[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[], %s::numeric[])
+              AS t (move, layer, qty, value, down, left_qty, left_value, left_down)),
+     shelf AS (UPDATE inventory_stocklayer s SET qty = left_qty, value = left_value, written_down = left_down FROM took WHERE s.id = took.layer AND s.tenant_id = %s)
+INSERT INTO inventory_layeruse (tenant_id, move_id, layer_id, qty, value, written_down, created_at) SELECT %s, move, layer, qty, value, down, now() FROM took"""
+
+
+class Held:
+    """What the lines of one document take, read in one question and written in one at its end: each costs a long sale time. The caller locks the levels,
+    may call read(), passes this to every issue() and calls write() after the last. Until then nothing but take() may read the layers; a second line of the
+    same product first writes what the earlier ones took."""
+
+    def __init__(self):
+        self.rows, self.found = [], {}
+
+    def read(self, **levels) -> None:
+        """The oldest layers of every level (a filter on StockLevel), with the totals of each."""
+        for x in _oldest(StockLayer.objects.filter(**{f"level__{k}": v for k, v in levels.items()}), partition_by="level_id").annotate(
+                nth=Window(RowNumber(), partition_by="level_id", order_by=("root_id", "id"))).filter(nth__lte=FEW):
+            self.found.setdefault(x.level_id, []).append(x)
+
+    def covers(self, lvl) -> bool:
+        return any(u.layer.level_id == lvl.id for _, u in self.rows)
+
+    def write(self) -> None:
+        if not self.rows:
+            return
+        columns = zip(*((m.pk, u.layer.pk, u.qty, u.value, u.written_down, u.layer.qty, u.layer.value, u.layer.written_down) for m, u in self.rows), strict=True)
+        tenant = self.rows[0][0].tenant_id
+        with connection.cursor() as c:
+            c.execute(TAKE, [*map(list, columns), tenant, tenant])
+        self.rows = []
+
+
+def _oldest(rows, **window):
+    return rows.filter(qty__gt=0).annotate(all_qty=Window(Sum("qty"), **window), all_value=Window(Sum("value"), **window)).order_by("root_id", "id")
+
+
+def take(lvl, qty, only: Q | None = None, held: Held | None = None) -> list[Use]:
     """The oldest pieces of the place leave. What stays in a layer is worth qty × unit cost and the rest leaves, so nothing is lost in rounding.
     The same query proves that the layers add up to the level before anything leaves; what leaves is then taken from both.
-    only: which of its layers may leave."""
+    only: which of its layers may leave. Nothing is written before record(), which needs the movement."""
+    if held is not None and held.covers(lvl):
+        held.write()
     if only is not None:
         verify(lvl)
-        return _from(lvl, StockLayer.objects.filter(only, level=lvl, qty__gt=0).order_by("root_id", "id"), qty)
-    rows = StockLayer.objects.filter(level=lvl, qty__gt=0).annotate(all_qty=Window(Sum("qty")), all_value=Window(Sum("value"))).order_by("root_id", "id")
-    few = 5
-    found = list(rows[:few])
+        return _from(lvl, StockLayer.objects.filter(only, level=lvl, qty__gt=0).order_by("root_id", "id"), qty, save=False)
+    found = held.found.pop(lvl.id, None) if held is not None else None         # read once, for the first line of the product only
+    if found is None:
+        found = list(_oldest(StockLayer.objects.filter(level=lvl))[:FEW])
     if not found or (found[0].all_qty, found[0].all_value) != (lvl.qty, lvl.value):
         raise _differ(lvl)
-    if len(found) == few and sum(x.qty for x in found) < qty:
-        found += rows[few:]
-    return _from(lvl, found, qty)
+    if len(found) == FEW and sum(x.qty for x in found) < qty:
+        found += _oldest(StockLayer.objects.filter(level=lvl))[FEW:]
+    return _from(lvl, found, qty, save=False)
 
 
-def _from(lvl, rows, qty) -> list[Use]:
+def _from(lvl, rows, qty, save=True) -> list[Use]:
     need, out = qty, []
     for x in rows:
         q = min(need, x.qty)
         left = x.qty - q
         value = min(money(left * x.unit_cost), x.value) if left else ZERO
         down = min(money(x.written_down * left / x.qty), x.written_down) if left else ZERO
-        out.append(Use(x, q, x.value - value, x.written_down - down))
+        out.append(Use(x, q, x.value - value, x.written_down - down, save))
         x.qty, x.value, x.written_down = left, value, down
-        StockLayer.objects.filter(pk=x.pk).update(qty=left, value=value, written_down=down)
+        if save:
+            StockLayer.objects.filter(pk=x.pk).update(qty=left, value=value, written_down=down)
         need -= q
         if need <= 0:
             return out
     raise _differ(lvl)
 
 
-def record(move, uses: list[Use]) -> None:
+def record(move, uses: list[Use], held: Held | None = None) -> None:
+    """What a movement took. What take() found is written with its layers in one statement."""
+    if uses and not uses[0].saved:
+        now = Held() if held is None else held
+        now.rows += [(move, u) for u in uses]
+        if held is None:
+            now.write()
+        return
     LayerUse.objects.bulk_create([LayerUse(tenant_id=move.tenant_id, move=move, layer=u.layer, qty=u.qty, value=u.value, written_down=u.written_down) for u in uses])
 
 
@@ -252,6 +305,21 @@ def verify(lvl) -> None:
 
 def _differ(lvl) -> DomainError:
     return DomainError(code="stock_layers_differ", details={"product": lvl.product_id})
+
+
+def shown(level_ids, most=20) -> dict:
+    """level → its layers for a person to read, the next to be sold first: [{on, qty, unit_cost, value}]."""
+    out = {pk: [] for pk in level_ids}
+    rows = StockLayer.objects.filter(level_id__in=level_ids, qty__gt=0).annotate(nth=Window(RowNumber(), partition_by="level_id", order_by=("root_id", "id")))
+    for x in rows.filter(nth__lte=most).select_related("root").order_by("level_id", "root_id", "id") if level_ids else ():
+        out[x.level_id].append({"on": business_date(x.root.created_at).isoformat(), "qty": qty_text(x.qty), "unit_cost": str(unit(x.value, x.qty)), "value": str(x.value)})
+    return out
+
+
+def costing() -> str:
+    """How this tenant's companies cost their goods: average, fifo or mixed."""
+    found = set(LegalEntity.objects.values_list("stock_method", flat=True).distinct())
+    return found.pop() if len(found) == 1 else "mixed" if found else LegalEntity.StockMethod.AVERAGE.value
 
 
 def used(entity) -> bool:

@@ -66,7 +66,9 @@ def stock_now(ctx, compare=""):
 
 @report("stock_value", STOCK, "تقييم المخزون", "Stock valuation", perms=COST, filters=HERE,
         note=("القيمة بالمتوسط المرجّح للتكلفة، وهي نفسها في حساب المخزون. سعر البيع هو السعر الأساسي قبل أي عرض.",
-              "Valued at weighted average cost, as in the stock account. The selling value uses the basic price, before offers."))
+              "Valued at weighted average cost, as in the stock account. The selling value uses the basic price, before offers."),
+        fifo_note=("القيمة هي تكلفة القطع الباقية، والأقدم يخرج أولًا، وهي نفسها في حساب المخزون. سعر البيع هو السعر الأساسي قبل أي عرض.",
+                   "Valued at what the pieces left really cost, the oldest leaving first, as in the stock account. The selling value uses the basic price, before offers."))
 def stock_value(ctx, compare=""):
     rows = []
     q = (levels(ctx).filter(qty__gt=0).order_by().values("product__category_id", "product__category__name_ar", "product__category__name_en")
@@ -296,6 +298,10 @@ BATCH = [NAME("المنتج", "Product"), SKU, Col("batch", "text", "التشغ�
 STATE = {"active": ("سليمة", "Active"), "blocked": ("موقوفة", "Blocked"), "recalled": ("مسحوبة", "Recalled")}
 
 
+BATCH_COST = ("الأقدم شراءً يخرج أولًا، والتشغيلات لا تحدد التكلفة. قيمة كل تشغيلة هنا بمتوسط تكلفة الموجود في مكانها.",
+              "The oldest purchase leaves first, and batches do not decide the cost. Each batch is shown here at the average cost of what is left in its place.")
+
+
 def _batch_table(q, cols=None):
     today = business_date()
     a = q.order_by().aggregate(q=Sum("qty"), v=Sum(F("qty") * F("level__avg_cost"), output_field=NUM))
@@ -306,18 +312,18 @@ def _batch_table(q, cols=None):
         {"on_hand": a["q"] or ZERO, "value": a["v"] or ZERO})
 
 
-@report("expiry_near", STOCK, "قرب انتهاء الصلاحية", "Near-expiry products", perms=VIEW, filters=(*HERE, "days"), feature="expiry")
+@report("expiry_near", STOCK, "قرب انتهاء الصلاحية", "Near-expiry products", perms=VIEW, filters=(*HERE, "days"), feature="expiry", fifo_note=BATCH_COST)
 def near(ctx, compare=""):
     today = business_date()
     return _batch_table(_batches(ctx, Q(batch__expires_on__gte=today, batch__expires_on__lte=today + timedelta(days=ctx.days))))
 
 
-@report("expiry_past", STOCK, "منتهية الصلاحية", "Expired products", perms=VIEW, filters=HERE, feature="expiry")
+@report("expiry_past", STOCK, "منتهية الصلاحية", "Expired products", perms=VIEW, filters=HERE, feature="expiry", fifo_note=BATCH_COST)
 def past(ctx, compare=""):
     return _batch_table(_batches(ctx, Q(batch__expires_on__lt=business_date())))
 
 
-@report("batches", STOCK, "التشغيلات", "Batches", perms=VIEW, filters=HERE, feature="batches")
+@report("batches", STOCK, "التشغيلات", "Batches", perms=VIEW, filters=HERE, feature="batches", fifo_note=BATCH_COST)
 def batches(ctx, compare=""):
     return _batch_table(_batches(ctx), [*BATCH, Col("state", "name", "الحالة", "Status")])
 
