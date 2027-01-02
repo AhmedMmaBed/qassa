@@ -16,7 +16,7 @@ from apps.audit.models import AuditLog
 from apps.payments.models import KycAccessLink, KycDocument
 from apps.payments.services import kyc
 from apps.tenancy.context import tenant_context
-from tests.test_klickpay import kp, ops, pdf  # noqa: F401
+from tests.test_klickpay import kp, ops, pdf, subscribe  # noqa: F401
 from tests.test_phase3_operations import salon  # noqa: F401
 
 
@@ -29,6 +29,7 @@ def _submit_and_send(s):
     """Upload the required KYC docs, set the officer phone, send; return (platform_client, first_token)."""
     from apps.platform.models import PlatformSettings
     from tests.conftest import client_for
+    subscribe(s)
     owner = client_for(s["owner"], s["t"])
     a = owner.get("/api/v1/payments/account").json()
     for i in a["checklist"]:

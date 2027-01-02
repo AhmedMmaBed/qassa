@@ -1,9 +1,9 @@
 /** The help button every page has: check this page, send a problem, my requests. */
 import { useQuery } from '@tanstack/react-query'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, upload } from '../api/client'
 import { useAuth } from '../auth'
 import { here } from '../base'
 import { useBranch } from '../branch'
@@ -14,9 +14,11 @@ import { useHardware } from '../hardware/hardware'
 import { useOffline } from '../offline/OfflineProvider'
 import type { Ticket } from '../pages/PlatformConsole'
 import { useRegister } from '../register'
+import { finished, takePicture } from './capture'
 import { detailsOf, look, type Check } from './checks'
 import { plain, seenOn, type SeenError } from './errorLog'
 import { MyTickets } from './MyTickets'
+import { ShotEditor, type Picture } from './Shot'
 import { CheckRow, useErrorWords } from './TicketDetails'
 
 const Ctx = createContext<{ open: () => void; waiting: boolean } | null>(null)
@@ -44,25 +46,51 @@ type View = 'menu' | 'check' | 'send' | 'mine'
 function Panel({ page, waiting, close }: { page: string; waiting: boolean; close: () => void }) {
   const { t } = useTranslation()
   const [view, setView] = useState<View>('menu')
-  useEffect(() => { if (page) setView('menu') }, [page])
+  const [shot, setShot] = useState<Picture>({ state: 'none', covers: [] })
+  const turn = useRef(0)      // a picture that comes after the panel was closed belongs to nobody
+  useEffect(() => { turn.current++; setShot({ state: 'none', covers: [] }); if (page) setView('menu') }, [page])
   const toast = useToast()
   const { branch, company } = useBranch()
   const { checks, errors, run } = useCheck(page)
   const [body, setBody] = useState('')
-  const s = useSave<Ticket>([['mytickets']], () => { setBody(''); close(); toast(t('pc.ticketSent')) })
-  const go = (v: View) => { s.reset(); if (v === 'check' || (v === 'send' && !checks)) void run(); setView(v) }
+  const take = () => {
+    const mine = ++turn.current
+    const show = (p: Picture) => { if (mine === turn.current) setShot(p) }
+    setShot({ state: 'taking', covers: [] })
+    takePicture().then((canvas) => show({ state: 'ready', canvas, covers: [] }), () => show({ state: 'failed', covers: [] }))
+  }
+  // the request goes first: a picture that fails must not hold it back
+  const addShot = async (k: Ticket) => {
+    if (shot.state !== 'ready' || !shot.canvas) return true
+    try {
+      const blob = await finished(shot.canvas, shot.covers)
+      if (!blob) return false
+      const form = new FormData()
+      form.append('file', blob, 'page.jpg')
+      await upload(`/support/tickets/${k.id}/shot`, form)
+      return true
+    } catch { return false }
+  }
+  const [adding, setAdding] = useState(false)
+  const s = useSave<Ticket>([['mytickets']], async (k) => {
+    setAdding(true)
+    const whole = await addShot(k)
+    setAdding(false); setBody(''); close(); toast(t(whole ? 'pc.ticketSent' : 'help.shotNotSent'))
+  })
+  const go = (v: View) => { s.reset(); if (v === 'check' || (v === 'send' && !checks)) void run(); if (v === 'send' && shot.state === 'none') take(); setView(v) }
   const send = () => {
     const text = body.trim()
     s.save({ path: '/support/tickets', body: { subject: [...text.split('\n')[0]].slice(0, 80).join(''), body: text, ...(branch && !company ? { branch_id: branch.id } : {}), details: detailsOf(page, checks ?? [], errors) } })
   }
   const option = (v: View, icon: string, dot = false) => <button type="button" className="helpopt" onClick={() => go(v)}><span className="ic"><Icon name={icon} /></span>
     <span><b>{t(`help.${v}`)}</b><span className="small muted">{t(dot ? 'help.mineNew' : `help.${v}Sub`)}</span></span>{dot && <i className="dot" />}</button>
-  return <Dialog open={!!page} wide={view === 'mine'} title={t(view === 'menu' ? 'help.title' : `help.${view}`)} onClose={close} busy={s.busy || !body.trim()} submitLabel={t('help.sendNow')} onSubmit={view === 'send' ? send : undefined}>
+  return <Dialog open={!!page} wide={view === 'mine'} title={t(view === 'menu' ? 'help.title' : `help.${view}`)} onClose={close} busy={s.busy || adding || shot.state === 'taking' || !body.trim()} submitLabel={t('help.sendNow')} onSubmit={view === 'send' ? send : undefined}>
     {view === 'menu' && <>{option('check', 'shield')}{option('send', 'send')}{option('mine', 'message', waiting)}</>}
     {view === 'check' && <><Results checks={checks} errors={errors} close={close} />
       <button type="button" className="btn primary" onClick={() => go('send')}><Icon name="send" />{t('help.still')}</button>
       <div className="cap muted">{t('help.readsOnly')}</div></>}
     {view === 'send' && <><label className="field">{t('help.what')}<textarea className="input" rows={4} maxLength={5000} autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('help.whatHint')} required /></label>
+      <ShotEditor p={shot} change={setShot} take={take} />
       <div className="cap muted">{t('help.goesAlong')}</div><ErrorText error={s.error} /></>}
     {view === 'mine' && <MyTickets />}
     {view !== 'menu' && <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => go('menu')}>{t('common.back')}</button>}

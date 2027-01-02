@@ -24,4 +24,5 @@ app.conf.beat_schedule = {
     "platform-numbers": {"task": "apps.notifications.tasks.check_platform_numbers", "schedule": 300.0},
     "site-chat": {"task": "apps.platform.tasks.site_chat", "schedule": 5.0},
     "forget-old-chats": {"task": "apps.platform.tasks.forget_old_chats", "schedule": crontab(hour=1, minute=25)},
+    "forget-old-shots": {"task": "apps.platform.tasks.forget_old_shots", "schedule": crontab(hour=1, minute=35)},
 }
