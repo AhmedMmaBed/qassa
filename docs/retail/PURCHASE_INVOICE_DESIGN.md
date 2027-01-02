@@ -39,9 +39,12 @@ Quantity and price are separate questions, and only the second is a price differ
   remaining quantity and no more), when a credit note comes, or when it is dropped with a reason. It makes no entry and never goes through `accept_difference`.
 - **Price difference** = received quantity x (invoice price - receipt price), **line by line**, and each line's own amount goes to that line through `spread_cost`. Only what
   belongs to the whole invoice, such as a general discount, is shared by value. Without this, +5 on one product and -5 on another would vanish.
-- **Invoiced less than was received.** The accountant says which: free or a discount (a price difference, with a reason), or "the rest will be invoiced later". The second
-  needs several bills for a receipt, which does not exist: step 1 refuses it clearly. The same for one invoice over several receipts.
-- **Freight, customs and services** on the paper are landed cost or an expense, never spread into the goods silently.
+- **One invoice holds one or more receipts, and each receipt keeps its one bill**, as the books and their checks expect today. The duplicate check is on the invoice, so the second
+  bill of the same invoice passes.
+- **Received more than was invoiced.** At the stock approval the server puts the extra pieces on a receipt of their own, so the invoiced ones can be approved alone. The accountant then
+  says what the extra is: **free** (that receipt is billed at zero, with a reason), **not invoiced yet** (it stays in GRNI and waits for its invoice), or **sent back** (supplier return).
+- **Delivery** on the paper is an amount of the invoice. Approval makes the goods bill and a landed cost with its own bill, and both are shown as one invoice. A discount on the total
+  is shared over the lines by value. A service or expense line is refused, with a message that says where it is entered.
 - The sum of the lines equals the paper to the fils; a rounding difference is shown. An invoice in another currency stops for a person.
 
 ### Who
@@ -49,13 +52,14 @@ Quantity and price are separate questions, and only the second is a price differ
   the document, in the timeline and in the audit log, and listed for the owner.
 - `inventory.bill.approve` approves an invoice that agrees. Whoever approves always sees the differences, per line. **Accepting** one still needs `accounting.journal.post` and a
   reason; without it they send it back or pass it on.
-- An approval is of one version: a change to lines or amounts after the stock approval takes the accounting approval away. Every step that posts takes a row lock and an
+- After the stock approval the counted quantities never change; only a supplier return changes them. Price, number, dates and tax may, when the invoice is sent back.
+- An approval is of one version: any such change takes the accounting approval away. Every step that posts takes a row lock and an
   `Idempotency-Key`.
 - The person who counts does not see the invoiced quantity.
 
 ### Switch
 `BuyingSettings.invoice_approval`, **off for every company** until its owner turns it on, so the present one-step purchase stays. With it on, the old doors obey it too:
-the bill on a receipt, the bill inside an order's receipt, the one-step purchase and the handheld. It cannot be turned off while documents are waiting.
+the bill on a receipt, the bill inside an order's receipt, the one-step purchase, landed costs and the handheld. The rule is in the service, in one place, not in the screens. It cannot be turned off while documents are waiting.
 
 ### Cash from the drawer
 The money has left, so it is recorded at once, but it is no way around the approval:
@@ -69,9 +73,12 @@ The money has left, so it is recorded at once, but it is no way around the appro
 ### Dates and endings
 - The invoice's date is kept for the due date and the supplier's statement. The **posting date** is proposed and shown, and is in an open period: an invoice dated in a closed
   month is posted in the first open one.
-- Goods received and not invoiced are a debt in GRNI; the closing checklist lists them with their age.
+- **Closing checklist**, as warnings: invoices waiting for stock (the goods may be in the shop and in no books), invoices waiting for the accountant with their GRNI amount, and
+  goods received and not invoiced, with their age.
+- **Price that enters stock:** with an order, the order's. Without one it is the draft's, possibly read from a photo: a price far from the last purchase price is marked and has to be
+  confirmed before the stock approval, because it reaches stock value and cost of sales before the accountant sees it.
 - A supplier return between the two approvals changes what is expected: it is compared again at approval. All of it returned: the document ends as "closed without a bill".
-- **Same invoice twice:** supplier and number, after cleaning spaces and Arabic digits, against this document and `SupplierBill`. The remaining quantity of the same invoice is
+- **Same invoice twice:** supplier and number, after cleaning spaces, leading zeros and Arabic digits, against this document and `SupplierBill`. Cancelled drafts do not count. The remaining quantity of the same invoice is
   allowed. The same number in another year passes with the accountant's reason. The same file is found by a hash unique inside the company; nothing is said about others.
 - **Payment** only after the accountant's approval.
 - **Timeline and print:** every step with its person and time; an A4 order and invoice with the company's name, tax number and logo, in Arabic or English.
@@ -113,9 +120,9 @@ The parsing of incoming messages in `platform/services/site_chat.py` is reused, 
 
 ## 7. Open questions
 - Owner: the WhatsApp number; the cash limit (each company's owner enters it); whether a tolerance for small differences is wanted later.
-- Licensed accountant: money paid before the goods come (supplier advances), a supplier paid for more than came, and goods that are ours while still on the road. None is in step 1.
+- Licensed accountant: money paid before the goods come (supplier advances), a supplier paid for more than came, goods that are ours while still on the road, and the period in which input tax is claimed. None is in step 1.
 
 ## 8. Tests
-8 of 10 received, then the other 2; +5 on one product and -5 on another; part already sold; a return between the approvals; an invoice from a closed month; cash at, above and split
+8 of 10 received, then the other 2, and the 2 claimed; 10 received and 8 invoiced, in the three ways; price and quantity different together; tax; delivery; GRNI at zero for finished invoices; +5 on one product and -5 on another; part already sold; a return between the approvals; an invoice from a closed month; cash at, above and split
 below the limit; every old door with the switch on; two approvals at once; `check_books` after each, on average cost, FIFO and actual cost. Another company's and another branch's file,
 draft and link; a picture with instructions in it; a message repeated and two at once; a used, expired and guessed code; a member removed after linking.
