@@ -11,6 +11,7 @@ A line is a **choice** only if choosing it changes something. Everything else is
 |---|---|---|
 | `inventory_losses` | `count_only`, `all` | Presentation only. A statement follows the choice in force on its last day, also for the period beside it: income statement, profit reports, dashboards, ministry form. Losses are damaged, expired and written-down goods and goods lost in transit, each on its own account or not. Warranty costs with an account of their own are not among them |
 | `kept_deposit` | `other_income`, `service_revenue` | The entry of a deposit kept from that day on |
+| `estimate_credit_losses`, `estimate_warranty`, `estimate_points`, `estimate_end_of_service` | `ask`, `none` | Whether closing a year asks about this estimate. They are not named under statements |
 
 - A choice starts today or later, never in a closed month. One that has not begun can be withdrawn; one that has is followed by another. Rows are never edited or deleted (database triggers).
 - What undoes an entry uses the accounts of that entry, not today's choice.
@@ -32,5 +33,15 @@ Shown as a card of its own only where the feature `fifo_costing` is on. It is in
 - Without an approval nothing stops. The month's closing checks show it; closing the year needs a written reason.
 - The sheet says that the person reviewed the policies. It says nothing about the platform's responsibility or about a licensed accountant having approved the defaults.
 
+## Year-end estimates
+Expected losses on customers' debts, warranty, unused loyalty points, end of service. Rules: `backend/apps/finance/services/estimates.py`.
+- The system works out no amount and posts nothing. The accountant answers for each: the number of an entry, or why there is none.
+- The entry has to be manual, posted, dated in that year, not a reversal, and not reversed inside that year. A reversal dated in the next year changes nothing: the entry was in force at the year's end. One entry may carry several estimates. If it is reversed inside the year, the estimate waits for an answer again. Its accounts and amounts are shown beside the answer; the system does not judge them.
+- Only the change is entered: this year-end's estimate less what the account holds. Otherwise a debt written off or a replacement given would be charged a second time. The balance of the suggested account on the year's last day is shown beside each estimate.
+- Answers open on the first day of the year's last month and end when the year is closed. They need `accounting.journal.post`; platform staff and members limited to branches cannot answer. Rows are never edited or deleted: a later answer takes the place of an earlier one.
+- Without an answer, closing the year needs a written reason, kept in the audit log. Closing the year's last month only shows it, and says that entering an estimate afterwards needs the month reopened. Other months are not asked.
+- `none` (does not apply) follows the choice in force on the year's last day: choosing it in January does not reach the year that ended.
+- Two accounts for each estimate can be added with a button (`accounting.setup`), never by themselves. The allowance for customers' debts stands beside receivables, which only invoices may change. In the ministry form the accountant maps the new accounts.
+
 ## Not built
-Marking period-end estimates (expected credit losses, warranty, points, end of service) as done for a period; commission on collection; fees at the sale; release of expired gift cards; a rounding tolerance.
+Commission on collection; fees at the sale; release of expired gift cards; a rounding tolerance.

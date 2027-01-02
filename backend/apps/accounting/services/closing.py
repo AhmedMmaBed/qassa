@@ -58,6 +58,12 @@ def policy_findings(entity, year=False) -> list[dict]:
     return [] if state in policies.APPROVED else [{"code": f"policies_{state}", "level": REASON if year else INFO, "count": None}]
 
 
+def estimate_findings(fy, year=False) -> list[dict]:
+    """Year-end estimates nobody answered for yet. The system works out no amount; closing the year without an answer needs a reason."""
+    from apps.finance.services import estimates
+    return [{"code": key, "level": REASON if year else INFO, "count": None} for key in estimates.waiting(fy)]
+
+
 def checklist(period: FiscalPeriod, books=None, year=False) -> list[dict]:
     """The findings for this period, most serious first. `books`: a check_books() result already at hand (closing a year)."""
     from apps.accounting.services.finance import balance_of, cancelled
@@ -105,6 +111,8 @@ def checklist(period: FiscalPeriod, books=None, year=False) -> list[dict]:
     for code, level, found in _goods_in(entity_id, end):
         add(level, code, len(found), amount=str(sum(v for _, v in found)), oldest=min((d for d, _ in found), default=end).isoformat())
     out += policy_findings(period.legal_entity, year)
+    if end == period.fiscal_year.end_date:       # the month in which the year's estimates are entered
+        out += estimate_findings(period.fiscal_year, year)
     return sorted(out, key=lambda f: (BLOCK, REASON, INFO).index(f["level"]))
 
 
