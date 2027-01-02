@@ -19,7 +19,7 @@ from apps.identity.models import User
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import Branch, LegalEntity
 from tests.conftest import add_member
-from tests.test_accounting_policies import URL, Books, b  # noqa: F401 -- fixture
+from tests.test_accounting_policies import DAY, URL, Books, b  # noqa: F401 -- fixture
 from tests.test_accounting_review_fixes import clock  # noqa: F401 -- fixture
 from tests.test_bad_debts import switch
 from tests.test_concurrency import run_parallel
@@ -92,6 +92,28 @@ def test_reversing_the_entry_asks_again(y):
     reverse_entry(je, on=y.fy.end_date, user=y.owner, reason="خطأ")
     assert DEBTS in dict(asked(y)) and y.get().json()["estimates"]["years"][1]["rows"][0]["answer"]["reversed"]
     assert say(y, note="لا ديون متأخرة").status_code == 201 and DEBTS not in dict(asked(y)) and EstimateReview.objects.count() == 2
+
+
+def test_an_accrual_turned_back_next_year_still_counts(y):
+    je, later = entry(y), y.fy.end_date + DAY
+    say(y, entry=je.number)
+    reverse_entry(je, on=later, user=y.owner, reason="عكس الاستحقاق")
+    assert DEBTS not in dict(asked(y)) and not y.get().json()["estimates"]["years"][1]["rows"][0]["answer"]["reversed"]
+    assert say(y, WARRANTY, entry=je.number).status_code == 201 and WARRANTY not in dict(asked(y))         # also when it was reversed before the answer
+
+
+def test_the_entry_and_the_balance_are_shown(y):
+    def row(year=1):
+        return y.get().json()["estimates"]["years"][year]["rows"][0]
+    assert row()["balance"] is None
+    estimates.add_accounts(y.e, key=DEBTS, user=y.owner)
+    acc = {a.name_en: a for a in Account.objects.filter(legal_entity=y.e)}
+    cost, held = acc["Expected losses on customers' debts"], acc["Allowance for customers' debts"]
+    je = post_entry(legal_entity_id=y.e.id, entry_date=y.fy.end_date, user=y.owner, lines=[Line(cost, debit=7), Line(held, credit=7)])
+    post_entry(legal_entity_id=y.e.id, entry_date=y.fy.end_date + DAY, user=y.owner, lines=[Line(held, debit=2), Line(cost, credit=2)])
+    say(y, entry=je.number)
+    assert row()["balance"] == "7.000" and row(0)["balance"] == "5.000"                 # each on its own year's last day
+    assert [(x["code"], x["debit"], x["credit"]) for x in row()["answer"]["lines"]] == [(cost.code, "7.000", "0.000"), (held.code, "0.000", "7.000")]
 
 
 def test_what_an_answer_needs(y):

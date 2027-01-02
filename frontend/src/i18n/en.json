@@ -2219,6 +2219,7 @@
     "closeMonthQ": "Close {{n}}?",
     "closeWhy": "Reason (kept in the audit log and the closing report)",
     "closeBlocked": "The items in red must be resolved before closing.",
+    "estimatesReopen": "Once this month is closed, entering any of these estimates needs it reopened.",
     "checksClear": "All checks passed",
     "chkDiff": "Books {{a}}, documents {{e}}, difference {{d}}",
     "lvl": {
@@ -4994,7 +4995,8 @@
       "waiting": "Not looked at yet",
       "entry": "Entry {{n}}",
       "noEntry": "No entry",
-      "reversed": "Entry {{n}} was reversed. A new answer is needed",
+      "reversed": "Entry {{n}} was reversed in the same year. A new answer is needed",
+      "balance": "{{a}} at the year's end: {{v}}",
       "notAsked": "Does not apply to the company",
       "answer": "Answer",
       "again": "Answer again",

@@ -36,9 +36,10 @@ Shown as a card of its own only where the feature `fifo_costing` is on. It is in
 ## Year-end estimates
 Expected losses on customers' debts, warranty, unused loyalty points, end of service. Rules: `backend/apps/finance/services/estimates.py`.
 - The system works out no amount and posts nothing. The accountant answers for each: the number of an entry, or why there is none.
-- The entry has to be manual, posted, dated in that year, and neither reversed nor a reversal. One entry may carry several estimates. If it is reversed later, the estimate waits for an answer again.
+- The entry has to be manual, posted, dated in that year, not a reversal, and not reversed inside that year. A reversal dated in the next year changes nothing: the entry was in force at the year's end. One entry may carry several estimates. If it is reversed inside the year, the estimate waits for an answer again. Its accounts and amounts are shown beside the answer; the system does not judge them.
+- Only the change is entered: this year-end's estimate less what the account holds. Otherwise a debt written off or a replacement given would be charged a second time. The balance of the suggested account on the year's last day is shown beside each estimate.
 - Answers open on the first day of the year's last month and end when the year is closed. They need `accounting.journal.post`; platform staff and members limited to branches cannot answer. Rows are never edited or deleted: a later answer takes the place of an earlier one.
-- Without an answer, closing the year needs a written reason, kept in the audit log. Closing the year's last month only shows it. Other months are not asked.
+- Without an answer, closing the year needs a written reason, kept in the audit log. Closing the year's last month only shows it, and says that entering an estimate afterwards needs the month reopened. Other months are not asked.
 - `none` (does not apply) follows the choice in force on the year's last day: choosing it in January does not reach the year that ended.
 - Two accounts for each estimate can be added with a button (`accounting.setup`), never by themselves. The allowance for customers' debts stands beside receivables, which only invoices may change. In the ministry form the accountant maps the new accounts.
 

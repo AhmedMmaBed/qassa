@@ -2,7 +2,7 @@
 everyone. A line is a choice only if choosing it changes something. An approval keeps a copy of these texts, so changing any of
 them makes earlier approvals "changed since": change VERSION with them."""
 
-VERSION = "2027-01-02.1"
+VERSION = "2027-01-02.2"
 
 STATEMENT = ("راجعت السياسات المحاسبية المكتوبة في هذه الورقة، وهي السياسات المختارة لهذه الشركة.",
              "I have reviewed the accounting policies on this sheet. They are the policies chosen for this company.")
@@ -23,24 +23,29 @@ CHOICES = {
         {"other_income": ("إيرادات أخرى", "Other income"), "service_revenue": ("إيراد الخدمات", "Service revenue")}),
 }
 
+# Otherwise a cost is charged twice: when it is estimated, and again when the debt is written off or the replacement given.
+CHANGE_ONLY = ("المحاسب يقدّره، ويسجل بقيد الفرق فقط بين تقدير آخر هذه السنة ورصيد الحساب قبلها، حتى لا تُحسب التكلفة مرتين. ومن يصدر قوائم خلال السنة يراجعه لها أيضًا.",
+               "The accountant estimates it and enters only the difference between this year-end's estimate and the account's balance, so that no cost is charged twice. "
+               "Statements issued during the year need it too.")
+
 # Looked at once a year, before the year is closed (services/estimates.py). The system works out no amount: the accountant enters it, or writes why not.
 ESTIMATES = {
     "estimate_credit_losses": (
         ("تقدير خسائر ديون العملاء المتوقعة", "Expected losses on customers' debts"),
-        ("ديون قد لا يدفعها العملاء، حتى قبل إعدامها. النظام لا يحسب المبلغ. المحاسب يقدّره ويسجله بقيد.",
-         "Debts customers may not pay, before they are written off. The system works out no amount. The accountant estimates it and enters it.")),
+        ("ديون قد لا يدفعها العملاء، حتى قبل إعدامها. النظام لا يحسب المبلغ. " + CHANGE_ONLY[0],
+         "Debts customers may not pay, before they are written off. The system works out no amount. " + CHANGE_ONLY[1])),
     "estimate_warranty": (
         ("تقدير تكلفة الضمان", "Warranty costs still to come"),
-        ("تكلفة استبدال أو إصلاح متوقعة لبضاعة بيعت وما زالت في الضمان. النظام لا يحسب المبلغ. المحاسب يقدّره ويسجله بقيد.",
-         "Replacements or repairs expected for goods already sold and still under warranty. The system works out no amount. The accountant estimates it and enters it.")),
+        ("تكلفة استبدال أو إصلاح متوقعة لبضاعة بيعت وما زالت في ضمانها العادي، وليس ضمانًا يدفع العميل ثمنه وحده. النظام لا يحسب المبلغ. " + CHANGE_ONLY[0],
+         "Replacements or repairs expected for goods already sold and still under their ordinary warranty, not one the customer pays for separately. The system works out no amount. " + CHANGE_ONLY[1])),
     "estimate_points": (
         ("تقدير نقاط الولاء غير المستخدمة", "Loyalty points not used yet"),
-        ("النظام يسجل النقاط خصمًا وقت استخدامها، ولا يحسب التزامًا لما لم يُستخدم منها. المحاسب يقدّره ويسجله بقيد.",
-         "The system treats points as a discount when they are used, and works out no liability for those not used yet. The accountant estimates it and enters it.")),
+        ("النظام يسجل النقاط خصمًا وقت استخدامها، ولا يحسب التزامًا لما لم يُستخدم منها. " + CHANGE_ONLY[0],
+         "The system treats points as a discount when they are used, and works out no liability for those not used yet. " + CHANGE_ONLY[1])),
     "estimate_end_of_service": (
         ("تقدير مكافأة نهاية الخدمة", "End-of-service benefits"),
-        ("ما استحقه الموظفون حتى آخر السنة. النظام لا يحسب المبلغ. المحاسب يقدّره ويسجله بقيد.",
-         "What employees have earned up to the end of the year. The system works out no amount. The accountant estimates it and enters it.")),
+        ("ما استحقه الموظفون حتى آخر السنة. ما يُستحق دفعه خلال السنة التالية التزام متداول. النظام لا يحسب المبلغ. " + CHANGE_ONLY[0],
+         "What employees have earned up to the end of the year. The part due within the next year is a current liability. The system works out no amount. " + CHANGE_ONLY[1])),
 }
 ASK, NOT_APPLICABLE = "ask", "none"
 CHOICES |= {key: (name, about, {ASK: ("يُراجع قبل إقفال كل سنة", "Looked at before each year is closed"), NOT_APPLICABLE: ("لا ينطبق على الشركة", "Does not apply to the company")})
