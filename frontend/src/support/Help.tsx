@@ -1,0 +1,105 @@
+/** The help button every page has: check this page, send a problem, my requests. */
+import { useQuery } from '@tanstack/react-query'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../api/client'
+import { useAuth } from '../auth'
+import { here } from '../base'
+import { useBranch } from '../branch'
+import { ErrorText } from '../components/ErrorText'
+import { useSave } from '../components/hooks'
+import { Dialog, Icon, useToast } from '../components/ui'
+import { useHardware } from '../hardware/hardware'
+import { useOffline } from '../offline/OfflineProvider'
+import type { Ticket } from '../pages/PlatformConsole'
+import { useRegister } from '../register'
+import { detailsOf, look, type Check } from './checks'
+import { plain, seenOn, type SeenError } from './errorLog'
+import { MyTickets } from './MyTickets'
+import { CheckRow, useErrorWords } from './TicketDetails'
+
+const Ctx = createContext<{ open: () => void; waiting: boolean } | null>(null)
+
+/** Around the company's pages. Our own team's read-only visit has no button: it cannot write. */
+export function HelpProvider({ children }: { children: ReactNode }) {
+  const { membership } = useAuth()
+  const on = !!membership && !membership.support
+  const [page, setPage] = useState('')      // the page it was opened on; "" = closed
+  const answered = useQuery({ queryKey: ['mytickets', 'pending'], enabled: on, refetchInterval: 300_000, staleTime: 60_000, retry: false, queryFn: () => api<Ticket[]>('/support/tickets?status=pending') })
+  return <Ctx.Provider value={on ? { open: () => setPage(plain(here())), waiting: !!answered.data?.length } : null}>
+    {children}{on && <Panel page={page} waiting={!!answered.data?.length} close={() => setPage('')} />}</Ctx.Provider>
+}
+
+export function HelpButton({ className = 'btn' }: { className?: string }) {
+  const { t } = useTranslation()
+  const help = useContext(Ctx)
+  if (!help) return null
+  const name = t(help.waiting ? 'help.buttonNew' : 'help.button')
+  return <button type="button" className={`${className} helpbtn`} aria-label={name} title={name} onClick={help.open}><Icon name="support" /><span className="wide">{t('help.button')}</span>{help.waiting && <i className="dot" />}</button>
+}
+
+type View = 'menu' | 'check' | 'send' | 'mine'
+
+function Panel({ page, waiting, close }: { page: string; waiting: boolean; close: () => void }) {
+  const { t } = useTranslation()
+  const [view, setView] = useState<View>('menu')
+  useEffect(() => { if (page) setView('menu') }, [page])
+  const toast = useToast()
+  const { branch, company } = useBranch()
+  const { checks, errors, run } = useCheck(page)
+  const [body, setBody] = useState('')
+  const s = useSave<Ticket>([['mytickets']], () => { setBody(''); close(); toast(t('pc.ticketSent')) })
+  const go = (v: View) => { s.reset(); if (v === 'check' || (v === 'send' && !checks)) void run(); setView(v) }
+  const send = () => {
+    const text = body.trim()
+    s.save({ path: '/support/tickets', body: { subject: [...text.split('\n')[0]].slice(0, 80).join(''), body: text, ...(branch && !company ? { branch_id: branch.id } : {}), details: detailsOf(page, checks ?? [], errors) } })
+  }
+  const option = (v: View, icon: string, dot = false) => <button type="button" className="helpopt" onClick={() => go(v)}><span className="ic"><Icon name={icon} /></span>
+    <span><b>{t(`help.${v}`)}</b><span className="small muted">{t(dot ? 'help.mineNew' : `help.${v}Sub`)}</span></span>{dot && <i className="dot" />}</button>
+  return <Dialog open={!!page} wide={view === 'mine'} title={t(view === 'menu' ? 'help.title' : `help.${view}`)} onClose={close} busy={s.busy || !body.trim()} submitLabel={t('help.sendNow')} onSubmit={view === 'send' ? send : undefined}>
+    {view === 'menu' && <>{option('check', 'shield')}{option('send', 'send')}{option('mine', 'message', waiting)}</>}
+    {view === 'check' && <><Results checks={checks} errors={errors} close={close} />
+      <button type="button" className="btn primary" onClick={() => go('send')}><Icon name="send" />{t('help.still')}</button>
+      <div className="cap muted">{t('help.readsOnly')}</div></>}
+    {view === 'send' && <><label className="field">{t('help.what')}<textarea className="input" rows={4} maxLength={5000} autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('help.whatHint')} required /></label>
+      <div className="cap muted">{t('help.goesAlong')}</div><ErrorText error={s.error} /></>}
+    {view === 'mine' && <MyTickets />}
+    {view !== 'menu' && <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => go('menu')}>{t('common.back')}</button>}
+  </Dialog>
+}
+
+function useCheck(page: string) {
+  const { membership, can } = useAuth()
+  const { branch, company } = useBranch()
+  const off = useOffline()
+  const reg = useRegister()
+  const { receipt } = useHardware()
+  const [found, setFound] = useState<{ checks: Check[] | null; errors: SeenError[] }>({ checks: null, errors: [] })
+  useEffect(() => { setFound({ checks: null, errors: [] }) }, [page])
+  const run = async () => {
+    setFound({ checks: null, errors: seenOn(page) })
+    const checks = await look({ tenant: membership!.tenant_id, manager: can('org.manage'), waiting: off.pendingCount, refused: off.lastSync ? off.lastSync.review + off.lastSync.conflict + off.lastSync.rejected : 0,
+      till: page === '/pos' && branch && !company ? { branch: branch.id, register: reg.id, pickRegister: reg.on && reg.rows.length > 0 && !reg.id, maySeeShift: can('cash.session.open'), printer: receipt } : undefined })
+    setFound((f) => ({ ...f, checks }))
+  }
+  return { ...found, run }
+}
+
+function Results({ checks, errors, close }: { checks: Check[] | null; errors: SeenError[]; close: () => void }) {
+  const { t, i18n } = useTranslation()
+  const nav = useNavigate()
+  const words = useErrorWords()
+  if (!checks) return <div className="muted" role="status">{t('help.checking')}</div>
+  const wrong = checks.filter((c) => c.level !== 'ok')
+  const fix = (c: Check) => { const k = `help.c.${c.id}.${c.level}Do`; return i18n.exists(k) ? t(k, { n: c.n }) : '' }
+  return <>
+    <div className={`notice ${wrong.length || errors.length ? '' : 'good'}`} role="status" style={{ margin: 0 }}><Icon name={wrong.length || errors.length ? 'alert' : 'circle-check'} /><b>{t(wrong.length || errors.length ? 'help.found' : 'help.fine')}</b></div>
+    <div>
+      {wrong.map((c) => <CheckRow key={c.id} level={c.level} title={t(`help.c.${c.id}.${c.level}`, { n: c.n })}>{fix(c)}
+        {c.to && <> <button type="button" className="btn sm" onClick={() => { close(); nav(c.to!) }}>{t('help.open')}</button></>}</CheckRow>)}
+      {errors.slice(0, 3).map((e) => <CheckRow key={e.at + e.path} level={e.status >= 500 || e.code === 'screen_broken' ? 'bad' : 'warn'} title={words(e.code)}>{t('help.at', { time: new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuwait' }) })}</CheckRow>)}
+      {checks.filter((c) => c.level === 'ok').map((c) => <CheckRow key={c.id} level="ok" title={t(`help.c.${c.id}.ok`)} />)}
+    </div>
+  </>
+}

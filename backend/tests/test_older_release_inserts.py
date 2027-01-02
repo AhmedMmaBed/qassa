@@ -9,7 +9,7 @@ from apps.tenancy.models import Tenant
 
 TENANT = {"in_review": False, "self_opened": False}
 SUBSCRIPTION = {"trial_closes": False}
-SETTINGS = {"signup_open": False, "signup_daily_limit": 20, "lead_numbers": [], "chat_facts": "", "chat_number": "", "chat_on": False}
+SETTINGS = {"signup_open": False, "signup_daily_limit": 20, "lead_numbers": [], "support_numbers": [], "chat_facts": "", "chat_number": "", "chat_on": False}
 
 
 def insert_without(obj, unknown):

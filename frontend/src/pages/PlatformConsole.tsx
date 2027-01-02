@@ -9,7 +9,8 @@ import { useAuth } from '../auth'
 import { BillLines } from '../components/BillLines'
 import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
-import { Dialog, Head, Icon, Stat, useToast } from '../components/ui'
+import { Dialog, Head, Icon, nameOf, Stat, useToast } from '../components/ui'
+import { TicketDetails, type Details } from '../support/TicketDetails'
 import { formatKWD } from '../money'
 import { dayText } from '../signup/steps'
 
@@ -22,6 +23,7 @@ type Dash = {
 export type SubInvoice = { id: number; number: string; tenant: number; tenant_name: string; plan_name_ar: string; plan_name_en: string; period_start: string; period_end: string
   kind: 'period' | 'added'; lines: BillLine[]; amount: string; due_on: string; status: 'issued' | 'paid' | 'void'; overdue: boolean; paid_at: string | null; paid_method: string; paid_reference: string }
 export type Ticket = { id: number; tenant: number; tenant_name: string; subject: string; priority: 'low' | 'mid' | 'high'; status: 'open' | 'pending' | 'closed'
+  branch_name_ar: string; branch_name_en: string; details: Details
   created_at: string; updated_at: string; messages: { id: number; from_platform: boolean; author_name: string; body: string; created_at: string }[] }
 type Lead = { id: number; salon_name: string; contact_name: string; phone: string; email: string; business_type: string; branches: number; plan_code: string
   city: string; message: string; industry: string; product: string; current_system: string; contact_method: string; language: string; source_landing: string; source_page: string; source_referrer: string; source_campaign: string; status: 'new' | 'contacted' | 'converted' | 'rejected' | 'suspect'; notes: string; created_at: string
@@ -143,6 +145,7 @@ export function TicketThread({ ticket, replyPath, platform, onClose }: { ticket:
       onSubmit={() => s.save({ path: replyPath, body: { body, ...(st ? { status: st } : {}) } })}>
       {ticket && <>
         {platform && <div className="cap muted">{ticket.tenant_name}</div>}
+        {platform && <TicketDetails d={ticket.details} branch={nameOf({ name_ar: ticket.branch_name_ar, name_en: ticket.branch_name_en }, i18n.language)} />}
         <div className="list">{ticket.messages.map((m) => <div key={m.id} className="card" style={{ boxShadow: 'none', background: m.from_platform ? 'var(--brand-soft)' : 'var(--surface-2)' }}>
           <div className="cap muted">{m.from_platform ? t('pc.platformTeam') : m.author_name} · <bdi>{fmtDate(m.created_at, i18n.language)}</bdi></div>
           <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div></div>)}</div>
@@ -275,18 +278,18 @@ export function SupportAccessDialog({ tenant, onClose }: { tenant: { id: number;
   )
 }
 
-type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; chat_facts?: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string; signup_open: boolean; signup_daily_limit: number; signup_check_ready: boolean }
+type PSettings = { support_email: string; sales_whatsapp: string; lead_numbers?: string[]; support_numbers?: string[]; chat_facts?: string; headline_ar: string; headline_en: string; sub_ar: string; sub_en: string; trial_days: number ; klickpay_officer_whatsapp: string; cash_limit: string; signup_open: boolean; signup_daily_limit: number; signup_check_ready: boolean }
 
-/** More WhatsApp numbers that receive each request from the site, beside the sales number. */
-function LeadNumbers({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+/** WhatsApp numbers that are told about something: each request from the site (beside the sales number), each support ticket. */
+function NumberList({ name, help, value, onChange }: { name: string; help: string; value: string[]; onChange: (v: string[]) => void }) {
   const { t } = useTranslation()
   return (
-    <div className="field">{t('pc.leadNumbers')}
+    <div className="field">{name}
       {value.map((n, i) => <div key={i} style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-        <input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" aria-label={`${t('pc.leadNumbers')} ${i + 1}`} value={n} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} />
+        <input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" aria-label={`${name} ${i + 1}`} value={n} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} />
         <button type="button" className="btn" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t('common.delete')}</button></div>)}
       {value.length < 10 && <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => onChange([...value, ''])}><Icon name="plus" />{t('pc.leadNumberAdd')}</button>}
-      <div className="cap muted">{t('pc.leadNumbersHelp')}</div></div>
+      <div className="cap muted">{help}</div></div>
   )
 }
 
@@ -411,7 +414,8 @@ export function PlatformSettingsPage() {
         <div className="card"><h2>{t('pc.identity')}</h2>
           <label className="field">{t('pc.supportEmail')}<input className="input" dir="ltr" type="email" value={f.support_email} onChange={(e) => setF({ ...f, support_email: e.target.value })} /></label>
           <label className="field">{t('pc.salesWa')}<input className="input" dir="ltr" inputMode="tel" placeholder="5xxxxxxx" value={f.sales_whatsapp} onChange={(e) => setF({ ...f, sales_whatsapp: e.target.value })} /></label>
-          <LeadNumbers value={f.lead_numbers ?? []} onChange={(lead_numbers) => setF({ ...f, lead_numbers })} />
+          <NumberList name={t('pc.leadNumbers')} help={t('pc.leadNumbersHelp')} value={f.lead_numbers ?? []} onChange={(lead_numbers) => setF({ ...f, lead_numbers })} />
+          <NumberList name={t('pc.supportNumbers')} help={t('pc.supportNumbersHelp')} value={f.support_numbers ?? []} onChange={(support_numbers) => setF({ ...f, support_numbers })} />
           <label className="field">{t('pc.trialDays')}<input className="input" type="number" min={0} max={90} value={f.trial_days} onChange={(e) => setF({ ...f, trial_days: Number(e.target.value) })} /></label>
           <div className="cap muted">{t('pc.trialHelp')}</div>
           <label className="field">{t('pc.cashLimit')}<input className="input" dir="ltr" inputMode="decimal" value={f.cash_limit} onChange={(e) => setF({ ...f, cash_limit: e.target.value })} /></label>
