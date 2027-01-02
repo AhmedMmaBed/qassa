@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Fixed — a return says what went back to stock
+- In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
+- When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.
+
 ### Added — a help button on every page of the dashboard and the web till
 - It checks the page without changing anything (connection, sign-in, company status, version, recent errors; on the till also the shift, the register, the printer and invoices not sent yet), says what to do, sends a support request, and shows the answers.
 - Every employee can open a request and sees only their own. Whoever manages the company sees all of them.
