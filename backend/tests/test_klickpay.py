@@ -50,6 +50,12 @@ def kp(monkeypatch):
     return fake
 
 
+def subscribe(s):
+    """The company bought online payments."""
+    from apps.features.services import manage
+    manage.grant(s["t"], "online_payments", source="addon", actor=s["owner"])
+
+
 def ops():
     return client_for(User.objects.create_user("ops@k.test", "Ops-Pass-2026!!", is_platform_staff=True))
 
@@ -60,6 +66,7 @@ def pdf(name="doc.pdf"):
 
 def test_documents_review_and_activation(salon, kp):
     s = salon
+    subscribe(s)
     owner = client_for(s["owner"], s["t"])
     a = owner.get("/api/v1/payments/account").json()
     assert a["status"] == "not_started" and len(a["checklist"]) == KycDocumentType.objects.filter(stage="kyc").count() >= 4
@@ -96,6 +103,7 @@ def test_documents_review_and_activation(salon, kp):
 
 
 def _activate(s):
+    subscribe(s)
     p = ops()
     r = p.patch(f"/api/v1/platform/payments/accounts/{s['t'].id}", {"client_id": "cid", "client_secret": "csecret", "new_webhook_secret": True,
                                                                  "commission_percent": "2.00", "commission_fixed": "0.100", "status": "active"},
@@ -191,9 +199,58 @@ def test_declined_payment_counts_as_failed(salon, kp):
 
 def test_link_needs_an_active_account(salon, kp):
     s = salon
+    subscribe(s)
     inv = _credit_invoice(s)
     r = client_for(s["manager"], s["t"]).post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {}, format="json")
     assert r.json()["error"]["code"] == "gateway_not_active"
+
+
+def _unsubscribe(s):
+    from apps.features.services import manage
+    manage.end_grant(s["t"], "online_payments", actor=s["owner"], reason="ended")
+
+
+def test_only_a_subscribed_company_opens_it(salon, kp):
+    s = salon
+    o, m, inv = client_for(s["owner"], s["t"]), client_for(s["manager"], s["t"]), _credit_invoice(s)
+    asks = [("get", "payments/account"), ("patch", "payments/account"), ("post", "payments/kyc"), ("post", "payments/kyc/submit"),
+            ("get", "payments/contract"), ("get", "payments/kyc/1/file"), ("post", f"pos/invoices/{inv['id']}/pay-link")]
+    for method, path in asks:
+        r = getattr(o, method)("/api/v1/" + path)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "feature_disabled", path
+    subscribe(s)
+    assert o.get("/api/v1/payments/account").json()["status"] == "not_started"
+    assert m.post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {}, format="json").json()["error"]["code"] == "gateway_not_active"
+
+
+def test_money_already_on_its_way_arrives_after_the_subscription_ends(salon, kp):
+    s = salon
+    p, token, secret = _activate(s)
+    inv, m = _credit_invoice(s), client_for(s["manager"], s["t"])
+    ref = m.post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {}, format="json").json()["reference"]
+    _unsubscribe(s)
+    assert m.post(f"/api/v1/pos/invoices/{inv['id']}/pay-link", {}, format="json").json()["error"]["code"] == "feature_disabled"
+    kp.status = {"status": "paid", "result": "CAPTURED", "amount": "15.000", "payment_method": "KNET"}
+    raw, h = _signed(secret, {"event_type": "payment.success", "payment_id": "QI123ABC"})
+    assert APIClient().post(f"/api/v1/payments/klickpay/webhook/{token}", raw, content_type="application/json", **h).status_code == 200
+    process_outbox()
+    row = m.get("/api/v1/payments/online").json()[0]
+    assert (row["reference"], row["status"], row["refundable"]) == (ref, "paid", "15.000")
+
+
+def test_a_company_that_had_it_keeps_it(salon):
+    import importlib
+    from django.apps import apps
+    from apps.features.services.resolve import has
+    s, mig = salon, importlib.import_module("apps.features.migrations.0015_online_payments")
+    with tenant_context(s["t"].id):
+        acc = GatewayAccount.objects.create()
+        mig.seed(apps, None)
+        assert not has(s["t"].id, "online_payments")      # opened the page once, nothing more
+        GatewayAccount.objects.filter(id=acc.id).update(status="active")
+        mig.seed(apps, None)
+        mig.seed(apps, None)
+        assert has(s["t"].id, "online_payments")
 
 
 # ---------- refunds ----------
@@ -808,6 +865,7 @@ def test_no_deposit_when_policy_off(salon, kpr):
 def test_contract_cycle_and_officer_links(salon, kp):
     from apps.platform.models import PlatformSettings
     s = salon
+    subscribe(s)
     owner = client_for(s["owner"], s["t"])
     a = owner.get("/api/v1/payments/account").json()
     assert all(i["type"]["stage"] == "kyc" for i in a["checklist"]) and a["contract"] is None   # no contract item yet

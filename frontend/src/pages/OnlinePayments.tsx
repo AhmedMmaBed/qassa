@@ -11,8 +11,9 @@ import { formatKWD } from '../money'
 export type KycItem = { type: { id: number; code: string; stage: 'kyc' | 'contract'; name_ar: string; name_en: string; help_ar: string; help_en: string; required: boolean }
   doc: { id: number; status: 'uploaded' | 'accepted' | 'rejected'; note: string; name: string; uploaded_at: string } | null }
 type Deposit = { mode: 'off' | 'fixed' | 'percent'; value: string; refund_hours: number; hold_minutes: number }
-type Account = { status: string; review_note: string; active: boolean; checklist: KycItem[]; deposit: Deposit; contract: { name: string; sent_at: string } | null }
-export type OnlinePay = { id: number; reference: string; purpose: 'invoice' | 'deposit'; invoice: string; invoice_id: number | null; appointment_id: number | null; refundable: string; refunds: { id: number; amount: string; status: string; detail: string }[]; amount: string; status: string; method: string; detail: string; created_at: string; customer: string }
+type Provider = { code: string; name_ar: string; name_en: string; website: string; ready: boolean; status: string; chosen: boolean; review_note: string; keys: { key: string; label: string; filled: boolean }[] }
+type Account = { providers: Provider[]; status: string; review_note: string; active: boolean; checklist: KycItem[]; deposit: Deposit; contract: { name: string; sent_at: string } | null }
+export type OnlinePay = { id: number; reference: string; purpose: 'invoice' | 'deposit'; invoice: string; invoice_id: number | null; appointment_id: number | null; refundable: string; refunds: { id: number; amount: string; status: string; detail: string; decide: boolean }[]; amount: string; status: string; method: string; detail: string; created_at: string; customer: string }
 
 export const KYC_PILL: Record<string, string> = { uploaded: 'info', accepted: 'good', rejected: 'bad' }
 export const ACC_PILL: Record<string, string> = { not_started: 'mute', collecting: 'info', under_review: 'warn', needs_changes: 'bad', active: 'good', suspended: 'mute' }
@@ -21,7 +22,7 @@ export const PAY_PILL: Record<string, string> = { created: 'info', paid: 'good',
 
 const PAID_TWICE = 'paid_twice'   // payments/services/refunds.py
 
-/** Online payments (KlickPay, D-017): open the merchant account through us (documents), then see every payment link. */
+/** Online payments (D-017, D-028): pick the payment company, open the account, then see every payment link. */
 export default function OnlinePayments() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
@@ -48,7 +49,8 @@ export default function OnlinePayments() {
   return (
     <>
       <Head title={t('nav.onlinePay')} sub={t('pay.sub')} />
-      {a && !a.active && <div className="card" style={{ marginBottom: 14 }}>
+      {a && <Providers list={a.providers} />}
+      {a && a.status !== 'active' && !a.active && <div className="card" style={{ marginBottom: 14 }}>
         <div className="row sb"><h2>{t('pay.openTitle')}</h2><span className={`pill ${ACC_PILL[a.status]}`}>{t(`pay.acc.${a.status}`)}</span></div>
         <div className="small muted" style={{ margin: '6px 0 10px' }}>{t('pay.openHelp')}</div>
         {a.review_note && <div className="notice"><Icon name="alert" />{a.review_note}</div>}
@@ -86,7 +88,38 @@ export default function OnlinePayments() {
   )
 }
 
-/** A refund KlickPay never answered: record what its dashboard shows. A failed deposit refund: send it again. */
+/** The licensed payment companies: which one takes the money now, and the keys of one the company already has an account with. */
+function Providers({ list }: { list: Provider[] }) {
+  const { t, i18n } = useTranslation()
+  const toast = useToast()
+  const [open, setOpen] = useState<Provider | null>(null)
+  const [f, setF] = useState<Record<string, string>>({})
+  const choose = useSave<unknown>([['pay-account']], () => toast(t('common.saved')))
+  const keys = useSave<unknown>([['pay-account']], () => { toast(t('pay.keysSent')); setOpen(null); setF({}) })
+  const name = (p: Provider) => i18n.language === 'en' ? p.name_en : p.name_ar
+  return <div className="card" style={{ marginBottom: 14 }}>
+    <h2>{t('pay.companies')}</h2>
+    <div className="small muted" style={{ margin: '4px 0 10px' }}>{t('pay.companiesHelp')}</div>
+    <div className="list">{list.map((p) => <div className="li" key={p.code}>
+      <div className="grow"><b className="small">{name(p)}</b>{p.review_note && <div className="cap muted">{p.review_note}</div>}</div>
+      {!p.ready ? <span className="pill mute">{t('pay.soon')}</span> : <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {p.chosen ? <span className="pill good">{t('pay.inUse')}</span> : p.status !== 'not_started' && <span className={`pill ${ACC_PILL[p.status]}`}>{t(`pay.acc.${p.status}`)}</span>}
+        {p.status === 'active' && !p.chosen && <button className="btn sm" disabled={choose.busy} onClick={() => choose.save({ path: `/payments/providers/${p.code}/choose` })}>{t('pay.use')}</button>}
+        {p.keys.length > 0 && !['active', 'suspended'].includes(p.status) && <button className="btn sm" onClick={() => { setF({}); setOpen(p) }}><Icon name="key" />{t('pay.keys')}</button>}
+      </div>}
+    </div>)}</div>
+    <ErrorText error={choose.error} />
+    <Dialog open={!!open} title={open ? t('pay.keysTitle', { n: name(open) }) : ''} onClose={() => setOpen(null)} busy={keys.busy}
+      onSubmit={() => keys.save({ path: `/payments/providers/${open?.code}/keys`, body: f })}>
+      <div className="small muted">{t('pay.keysHelp')}</div>
+      {open?.keys.map((k) => <label className="field" key={k.key}>{k.label}<input className="input" dir="ltr" required autoComplete="off" type={k.key === 'client_id' ? 'text' : 'password'}
+        placeholder={k.filled && k.key !== 'client_id' ? '••••••••' : ''} value={f[k.key] ?? ''} onChange={(e) => setF({ ...f, [k.key]: e.target.value })} /></label>)}
+      <ErrorText error={keys.error} />
+    </Dialog>
+  </div>
+}
+
+/** A refund the payment company never answered, or has not sent for a day: record what its dashboard shows. A failed deposit refund: send it again. */
 function RefundActions({ refund, payment }: { refund: OnlinePay['refunds'][number]; payment: OnlinePay }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -96,7 +129,7 @@ function RefundActions({ refund, payment }: { refund: OnlinePay['refunds'][numbe
   const path = `/payments/refunds/${refund.id}/decide`
   if (refund.status === 'failed' && payment.purpose === 'deposit' && Number(payment.refundable) >= Number(refund.amount))
     return <> <button type="button" className="btn sm" disabled={save.busy} onClick={() => save.save({ path, body: { action: 'again' } })}>{t('pay.settle.again')}</button><div className="muted" style={{ whiteSpace: 'normal' }}>{t('pay.settle.againHelp')}</div><ErrorText error={save.error} /></>
-  if (refund.status !== 'requested') return null
+  if (!refund.decide) return null
   const missing = f.action === 'done' ? !f.reference.trim() : !f.note.trim()
   return (
     <> <button type="button" className="btn sm" onClick={() => { save.reset(); setOpen(true) }}>{t('pay.settle.open')}</button>
