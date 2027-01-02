@@ -9,6 +9,17 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - The till settings list what managers allowed in the last 30 days: who, for which cashier, and what.
 - An invoice names the manager who allowed its prices.
 
+### Added — the help button checks more pages
+- Stock, products and purchasing: expired, nearly expired and held batches, items at their reorder level, transfers and counts not finished.
+- Accounting: entries with a problem, documents without an entry, balances that differ, offline sales that are not in the books. It uses the same check as closing the month, and needs the same permissions. Anything found is checked twice before it is shown.
+- Cash: shifts with a difference waiting for approval or past their closing time. Bookings: whether WhatsApp is connected. Devices, labels and invoices: whether the printer can be reached.
+- It only reads. A part that does not answer is said to be unchecked, never fine. A request to support carries the result's name, not the figures.
+
+### Added — year-end estimates (part of the accounting policies, off until granted)
+- Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
+- Closing the year without an answer needs a written reason. A company can choose that an estimate does not apply to it.
+- The accounts these entries need can be added with one button.
+
 ### Added — online payments for subscribed companies, through more than one payment company (D-028)
 - The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
 - A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.

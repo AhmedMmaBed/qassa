@@ -33,7 +33,7 @@ export function TicketDetails({ d, branch }: { d: Details; branch?: string }) {
   return <div className="card" style={{ boxShadow: 'none' }}>
     <h3>{t('help.sentWith')}</h3>
     {rows.filter((r) => r[1]).map(([k, v]) => <div key={String(k)} className="small"><span className="muted">{k}:</span> {v}</div>)}
-    {d.checks?.map((c) => <CheckRow key={c.id} level={c.level} title={i18n.exists(`help.c.${c.id}.${c.level}`) ? t(`help.c.${c.id}.${c.level}`) : c.id} />)}
+    {d.checks?.map((c) => <CheckRow key={c.id} level={c.level} title={i18n.exists(`help.c.${c.id}.${c.level}`) ? t(`help.c.${c.id}.${c.level}`, { n: '' }).replace(/:\s*$/, '') : c.id} />)}
     {d.errors?.map((e, i) => <CheckRow key={i} level="bad" title={words(e.code)}>
       <bdi>{new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kuwait' })}</bdi> · <bdi dir="ltr">{e.method} {e.path} · {e.status} · {e.code}</bdi></CheckRow>)}
   </div>

@@ -19,6 +19,18 @@ TAX = [
     ("2151", "ضريبة مستحقة للجهة الضريبية", "Tax due to the authority", "liability", "21", False, "TAX_PAYABLE"),
 ]
 
+# For the year-end estimates (services/estimates.py). Receivables belong to customers' invoices alone, so the allowance stands beside them.
+ESTIMATE_ACCOUNTS = {
+    "estimate_credit_losses": [("1119", "مخصص خسائر ديون العملاء", "Allowance for customers' debts", "asset", "11", False, None),
+                               ("5318", "خسائر ديون العملاء المتوقعة", "Expected losses on customers' debts", "expense", "5", False, None)],
+    "estimate_warranty": [("2160", "مخصص الضمان", "Warranty provision", "liability", "21", False, None),
+                          ("5319", "مصروف مخصص الضمان", "Warranty provision expense", "expense", "5", False, None)],
+    "estimate_points": [("2161", "التزام نقاط الولاء", "Loyalty points liability", "liability", "21", False, None),
+                        ("4803", "إيراد مؤجل لنقاط الولاء", "Revenue deferred for loyalty points", "revenue", "4", False, None)],
+    "estimate_end_of_service": [("2201", "مخصص مكافأة نهاية الخدمة", "End-of-service benefits provision", "liability", "2", False, None),
+                                ("5320", "مصروف مكافأة نهاية الخدمة", "End-of-service benefits", "expense", "5", False, None)],
+}
+
 TEMPLATES = {
     "retail": ("تجزئة عامة", "General retail", [*LOSSES, *STORE]),
     "food": ("أغذية وبقالة", "Food and grocery", [*LOSSES, *STORE, ("5312", "تبريد وصيانة ثلاجات", "Refrigeration", "expense", "5", False, None)]),
