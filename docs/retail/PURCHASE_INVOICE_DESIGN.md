@@ -1,6 +1,6 @@
 # Purchase invoice: from request to the accountant's approval, and reading it from a photo
 
-Status: step 1a (the document, its two approvals, its bills and payment, on the server) is built. No company can switch it on until step 1b is done.
+Status: steps 1a to 1c (the document, its two approvals, bills and payment, the web screens, files, the supplier's account and the closing checklist) are built. No company can switch it on until step 1d is done.
 
 ## 1. What the owner asked for
 One professional purchase file that starts with a request and goes through three approvals: the **order**, the **stock**, and the **accounting invoice**
@@ -94,8 +94,8 @@ The money has left, so it is recorded at once, but it is no way around the appro
 - A difference that comes only from rounding the parts of one line is posted, and needs no reason and no extra right. It is known by its cause: the goods were received at the
   line's own price and the line has not changed since. There is no tolerance.
 - **Tax while the company is not registered** is refused when the invoice is sent, before its goods are counted: it cannot be claimed back, so it belongs in the item prices.
-- **Closing checklist**, as warnings: invoices waiting for stock (the goods may be in the shop and in no books), invoices waiting for the accountant with their GRNI amount, and
-  goods received and not invoiced, with their age.
+- **Closing checklist**: invoices waiting for stock (the goods may be in the shop and in no books) and goods whose invoice waits for the accountant need a written reason; goods
+  received and not invoiced are shown only. Each with its amount and oldest date.
 - **Price that enters stock:** with an order, the order's. Without one it is the draft's, possibly read from a photo: a price far from the last purchase price is marked and has to be
   confirmed before the stock approval, because it reaches stock value and cost of sales before the accountant sees it.
 - A supplier return between the two approvals changes what is expected: it is compared again at approval. All of it returned: the document ends as "closed without a bill".
@@ -107,7 +107,8 @@ The money has left, so it is recorded at once, but it is no way around the appro
 - **Timeline and print:** every step with its person and time; an A4 order and invoice with the company's name, tax number and logo, in Arabic or English.
 
 ## 4. Files and reading a photo
-**Files.** JPG, PNG, WebP or PDF, checked by content (`core/files.py`), with limits on bytes (10 MB), pages (5) and pixels. Location and other picture metadata are removed. A random
+**Files.** JPG, PNG, WebP or PDF, checked by content (`core/files.py`), up to 10 files of 10 MB, with a limit on pixels; the pages of a PDF are limited when it is read. Location and other
+picture metadata are removed; a PDF is kept as it came. Whoever is still to count does not see the files, because they say how much was invoiced. A random
 stored name under the company's folder; served by a view that checks permission **and branch** every time, as a download. PDFs are not rendered in the web process. A file is kept as
 long as its invoice; a draft cancelled without one loses its file after 90 days; erasing training data erases them. New tables are listed in `tenancy/services/training.py`.
 
@@ -138,7 +139,8 @@ The parsing of incoming messages in `platform/services/site_chat.py` is reused, 
 ## 6. Steps, each its own pull request
 1. a. The document, both approvals, bills, payment, comparison, permission (`services/invoices.py`, `tests/test_purchase_invoice.py`).
    b. Web screens (`frontend/src/purchasing/Invoices.tsx`).
-   c. Files, cash from the drawer with its limit, closing checklist, one line per invoice in the supplier's statement, and the switch itself.
+   c. Files (`services/papers.py`), closing checklist, one line per invoice in the supplier's statement and ageing, claims beside the balance.
+   d. Cash from the drawer with its limit, the old doors, and the switch itself.
 2. Reading a photo, from the web and the handheld.
 3. WhatsApp.
 4. Print, and the approvals on the handheld.

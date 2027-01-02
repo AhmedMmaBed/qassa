@@ -5,7 +5,7 @@ from celery import Celery
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "qassa.settings")
 app = Celery("qassa")
 app.config_from_object("django.conf:settings", namespace="CELERY")
-app.autodiscover_tasks(["apps.core", "apps.platform", "apps.notifications", "apps.loyalty", "apps.imports", "apps.accounting", "apps.social"])
+app.autodiscover_tasks(["apps.core", "apps.platform", "apps.notifications", "apps.loyalty", "apps.imports", "apps.accounting", "apps.social", "apps.inventory"])
 from celery.schedules import crontab  # noqa: E402
 
 app.conf.beat_schedule = {
@@ -24,5 +24,6 @@ app.conf.beat_schedule = {
     "platform-numbers": {"task": "apps.notifications.tasks.check_platform_numbers", "schedule": 300.0},
     "site-chat": {"task": "apps.platform.tasks.site_chat", "schedule": 5.0},
     "forget-old-chats": {"task": "apps.platform.tasks.forget_old_chats", "schedule": crontab(hour=1, minute=25)},
+    "forget-old-papers": {"task": "apps.inventory.tasks.forget_old_papers", "schedule": crontab(hour=1, minute=50)},
     "forget-old-shots": {"task": "apps.platform.tasks.forget_old_shots", "schedule": crontab(hour=1, minute=35)},
 }

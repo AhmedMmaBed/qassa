@@ -12,9 +12,9 @@ MAX_PIXELS = 40_000_000  # ~40 MP: refuse decompression-bomb images (tiny file, 
 SIDE = 900
 
 
-def to_jpeg(f, side=SIDE, quality=82) -> bytes:
+def to_jpeg(f, side=SIDE, quality=82, most=MAX_IN) -> bytes:
     """Check and resize a picture and write it afresh, so nothing hidden in the file (place, phone model) goes along."""
-    if f.size > MAX_IN:
+    if f.size > most:
         raise DomainError(code="image_too_big")
     from PIL import Image, ImageOps, UnidentifiedImageError
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS  # Pillow raises DecompressionBombError beyond this

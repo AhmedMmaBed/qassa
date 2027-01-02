@@ -280,6 +280,18 @@ def bill_balance(bill) -> Decimal:
     return money(bill.amount - (bill.payments.aggregate(s=Sum("amount"))["s"] or 0))
 
 
+def one_paper(bills) -> list[list[SupplierBill]]:
+    """A supplier's invoice may be billed in several parts (goods, later goods, delivery); it is one line wherever people read it."""
+    out = {}
+    for b in bills:
+        out.setdefault(("invoice", b.invoice_id, b.bill_date, b.due_date) if b.invoice_id else ("bill", b.id), []).append(b)
+    return list(out.values())
+
+
+def paper_number(bill) -> str:
+    return bill.invoice.number if bill.invoice_id else bill.receipt.number if bill.receipt_id else bill.landed_cost.number
+
+
 def payables(as_of=None, branch_ids=None) -> dict:
     """Accounts-payable aging: what the salon still owes each supplier, bucketed by how overdue each open
     bill is. A bill's age is measured from its due_date (or its bill_date when no due date is set) relative
@@ -287,17 +299,18 @@ def payables(as_of=None, branch_ids=None) -> dict:
     from collections import defaultdict
     today = as_of or business_date()
     paid = dict(SupplierPayment.objects.values_list("bill_id").annotate(s=Sum("amount")).values_list("bill_id", "s"))
-    bills = sorted(SupplierBill.objects.select_related("receipt__supplier", "supplier", "landed_cost"), key=lambda b: (b.party.name, b.bill_date))
+    bills = sorted(SupplierBill.objects.select_related("receipt__supplier", "supplier", "branch", "landed_cost", "invoice"), key=lambda b: (b.party.name, b.bill_date))
     if branch_ids is not None:
         bills = [b for b in bills if b.place.id in branch_ids]
     BUCKETS = ("not_due", "d0_30", "d31_60", "d61_90", "d90_plus")
     by_sup = {}
     totals = {b: Decimal("0") for b in BUCKETS}
     grand = Decimal("0")
-    for bill in bills:
-        bal = money(bill.amount - (paid.get(bill.id) or 0))
-        if bal <= 0:
+    for same in one_paper(bills):
+        open_ = [(b, left) for b in same if (left := money(b.amount - (paid.get(b.id) or 0))) > 0]
+        if not open_:
             continue
+        bill, bal = open_[0][0], sum((left for _, left in open_), Decimal("0"))
         due = bill.due_date or bill.bill_date
         overdue = (today - due).days          # >0 = overdue, <=0 = not yet due
         if overdue <= 0:
@@ -318,10 +331,10 @@ def payables(as_of=None, branch_ids=None) -> dict:
         row["total"] += bal
         row["buckets"][bucket] += bal
         row["bills"].append({"bill_id": bill.id, "receipt_id": bill.receipt_id,
-                             "number": bill.receipt.number if bill.receipt_id else bill.landed_cost.number,
+                             "number": paper_number(bill), "invoice_id": bill.invoice_id,
                              "supplier_ref": bill.supplier_ref, "bill_date": bill.bill_date.isoformat(),
                              "due_date": bill.due_date.isoformat() if bill.due_date else None,
-                             "amount": str(bill.amount), "balance": str(bal),
+                             "amount": str(sum((b.amount for b in same), Decimal("0"))), "balance": str(bal),
                              "overdue_days": overdue if overdue > 0 else 0, "bucket": bucket})
         totals[bucket] += bal
         grand += bal
@@ -333,7 +346,7 @@ def payables(as_of=None, branch_ids=None) -> dict:
             "totals": {b: str(money(v)) for b, v in totals.items()}, "grand_total": str(money(grand))}
 
 
-def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer", bank_id=None) -> SupplierPayment:
+def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer", bank_id=None, part_of=None) -> SupplierPayment:
     """Pay a supplier bill: by transfer (with a reference) or in cash from the branch's open drawer
     (the drawer's expected cash goes down by the same amount, so the count still balances)."""
     from apps.pos.services.sales import open_session_for
@@ -360,7 +373,7 @@ def pay_bill(*, bill: SupplierBill, amount, reference="", user, method="transfer
         if method == "cash":
             session = open_session_for(br.id, lock=True) or _raise("no_open_session")
         pay = SupplierPayment.objects.create(bill=bill, amount=amount, paid_on=accounting_date(), method=method, cash_session=session,
-                                             reference=reference.strip(), created_by=user)
+                                             reference=reference.strip(), part_of=part_of, created_by=user)
         post_entry(legal_entity_id=br.legal_entity_id, entry_date=pay.paid_on, user=user, kind="auto", branch_id=br.id,
                    source_type="inventory.supplier_payment", source_id=str(pay.id), event_type="supplier.paid",
                    memo=f"{bill.party.name} {reference or 'cash'}",

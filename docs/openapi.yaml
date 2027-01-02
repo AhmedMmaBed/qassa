@@ -10410,6 +10410,80 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/purchasing/invoices/{id}/files:
+    post:
+      operationId: v1_purchasing_invoices_files_create
+      description: A picture or a PDF of the paper.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}/files/{file_id}:
+    get:
+      operationId: v1_purchasing_invoices_files_retrieve
+      parameters:
+      - in: path
+        name: file_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    delete:
+      operationId: v1_purchasing_invoices_files_destroy
+      parameters:
+      - in: path
+        name: file_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/purchasing/invoices/{id}/pay:
     post:
       operationId: v1_purchasing_invoices_pay_create

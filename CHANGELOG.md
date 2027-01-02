@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — a supplier's invoice is one line, with its paper
+- Pictures and PDFs can be kept with a supplier invoice (still switched off for every company).
+- In the supplier's account, statement and ageing an invoice with several bills is one line, and one payment over them is one payment. Goods that were invoiced and never came, and goods returned before the invoice was recorded, are shown beside the balance; a clearance is not given while invoiced goods are missing.
+- Closing a month names supplier invoices waiting for a count or for the accounts (a reason is needed) and, for information, goods received without an invoice.
+
 ### Added — the help button checks more pages
 - Stock, products and purchasing: expired, nearly expired and held batches, items at their reorder level, transfers and counts not finished.
 - Accounting: entries with a problem, documents without an entry, balances that differ, offline sales that are not in the books. It uses the same check as closing the month, and needs the same permissions. Anything found is checked twice before it is shown.

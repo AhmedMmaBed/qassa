@@ -329,8 +329,8 @@ def refund(*, doc: SupplierReturn, amount, method, user, reference="", bank_id=N
 # ---------- one supplier ----------
 def statement(papers, d_from: date, d_to: date) -> dict:
     """papers: supplier_accounts.Papers, the documents the reader may see. Bills raise what is owed; payments and debit notes lower it; money given back raises it again."""
-    rows = [(b.bill_date, b.created_at, "bill", b.supplier_ref, b.amount) for b in papers.bills]
-    rows += [(p.paid_on, p.created_at, "payment", p.reference, -p.amount) for p in papers.payments]
+    rows = [(b[0].bill_date, b[0].created_at, "bill", b[0].supplier_ref, sum((x.amount for x in b), ZERO)) for b in purchasing.one_paper(papers.bills.order_by("id"))]
+    rows += [(p[0].paid_on, p[0].created_at, "payment", p[0].reference, -sum((x.amount for x in p), ZERO)) for p in papers.paid(papers.payments)]
     rows += [(n.returned_on, n.created_at, "debit_note", n.number, -n.total) for n in papers.returns]
     rows += [(r.received_on, r.created_at, "refund", r.reference or r.supplier_return.number, r.amount)
              for r in papers.refunds.select_related("supplier_return")]

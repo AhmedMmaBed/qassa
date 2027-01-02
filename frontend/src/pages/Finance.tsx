@@ -20,7 +20,7 @@ type Asset = { id: number; name: string; acquired_on: string; cost: string; resi
 type Row = { account_id: number; code: string; name_ar: string; name_en: string; amount: string }
 type Income = OnSheet & { from: string; to: string; revenue: Row[]; total_revenue: string; expenses: Row[]; total_expenses: string; gross_profit: string; net_profit: string }
 type Balance = OnSheet & { as_of: string; assets: Row[]; total_assets: string; liabilities: Row[]; total_liabilities: string; equity: Row[]; unclosed_profit: string; total_equity: string; balanced: boolean }
-type Check = { code: string; level: 'block' | 'reason' | 'info'; count: number | null; items?: string[]; role?: string; amount?: string; expected?: string; actual?: string; difference?: string }
+type Check = { code: string; level: 'block' | 'reason' | 'info'; count: number | null; items?: string[]; role?: string; amount?: string; oldest?: string; expected?: string; actual?: string; difference?: string }
 type Moves = Record<'opening' | 'received' | 'refunded' | 'other' | 'closing' | 'documents' | 'difference', string> & { earned?: string; used?: string; kept?: string; expired?: string }
 type Deferred = { packages: Moves; deposits: Moves
   open_packages: { id: number; customer: string; name_ar: string; name_en: string; invoice: string; sold: string; sessions: number; left: number; owed: string; expires_on: string; expired: boolean }[]
@@ -50,7 +50,7 @@ function Checks({ rows }: { rows: Check[] }) {
     <div className="grow small"><div>{name(c)}{c.role && <> — {t(`fin.role.${c.role}`)}</>}</div>
       {c.items && <div className="cap muted num" dir="ltr">{c.items.join(' · ')}</div>}
       {c.difference && <div className="cap muted">{t('fin.chkDiff', { a: formatKWD(c.actual!, lang), e: formatKWD(c.expected!, lang), d: formatKWD(c.difference, lang) })}</div>}
-      {c.amount && <div className="cap muted">{formatKWD(c.amount, lang)}</div>}</div>
+      {c.amount && <div className="cap muted">{formatKWD(c.amount, lang)}{c.oldest && <> · {t('fin.chkOldest')} <bdi>{c.oldest}</bdi></>}</div>}</div>
     <span className={`pill ${{ block: 'bad', reason: 'warn', info: 'mute' }[c.level]}`}>{t(`fin.lvl.${c.level}`)}</span></div>)}
     {rows.some((c) => c.code.startsWith('estimate_') && c.level === 'info') && <div className="small muted">{t('fin.estimatesReopen')}</div>}</div>
 }

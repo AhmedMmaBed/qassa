@@ -2,21 +2,25 @@
 from decimal import Decimal
 
 from django.db.models import Q
+from django.http import Http404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
 from apps.accounting.api.banks import BankIn
 from apps.core.errors import DomainError
-from apps.core.money import money, qty_text
+from apps.core.files import secure_file_response
+from apps.core.money import qty_text
 from apps.core.services.infra import idempotent
 from apps.inventory.api.procurement import COST, FEATURE, MONEY, QTY, _branch, _buy_units, _mine, _need, _one, _orders, _product, _text, _valid, _who
 from apps.inventory.api.retail import _page
 from apps.inventory.api.stock import BatchIn, P, batch_rows, warehouse_for
 from apps.inventory.api.views import PieceIn
 from apps.inventory.models import GoodsReceipt, PurchaseInvoice, SupplierReturn
-from apps.inventory.services import invoices, payables, purchasing
+from apps.inventory.services import invoices, papers, payables, purchasing
 from apps.tenancy.api.base import TenantAPIView, branch_for
 
 ACCEPT = "accounting.journal.post"
@@ -105,7 +109,7 @@ class InvoicePayIn(BankIn):
 
 def _invoices():
     return (PurchaseInvoice.objects.select_related("branch", "warehouse", "supplier", "order", "created_by", "sent_by", "counted_by", "approved_by")
-            .prefetch_related("lines__product__base_unit", "links__receipt", "bills__landed_cost").order_by("-id"))
+            .prefetch_related("lines__product__base_unit", "links__receipt", "bills__landed_cost", "files__created_by").order_by("-id"))
 
 
 def _money_hidden(request, inv) -> bool:
@@ -174,7 +178,7 @@ def invoice_out(request, inv) -> dict:
         if not hidden:
             mine |= {"order_line_id": ln.order_line_id, "units": _buy_units(ln.product), "qty": qty_text(ln.qty), "base_qty": qty_text(ln.base_qty), "unit_cost": str(ln.unit_cost), "discount": str(ln.discount),
                      "net": str(ln.net), "billed": qty_text(ln.billed), "dropped": qty_text(ln.dropped), "open": qty_text(ln.open_qty),
-                     "claim": str(money(ln.net - ln.net * (ln.base_qty - ln.open_qty) / ln.base_qty))}
+                     "claim": str(ln.claim)}
         lines.append(mine)
     out = {**row(request, inv), "version": inv.version, "note": inv.note, "reason": inv.reason, "lines": lines, "alone": inv.alone, "amount_hidden": hidden,
            "created": _step(inv.created_by, inv.created_at), "sent": _step(inv.sent_by, inv.sent_at), "counted": _step(inv.counted_by, inv.counted_at),
@@ -182,6 +186,7 @@ def invoice_out(request, inv) -> dict:
     if hidden:
         return out
     return {**out, "ref_note": inv.ref_note, "discount": str(inv.discount), "goods": str(inv.goods), "delivery": str(inv.delivery), "tax": str(inv.tax), "balance": str(invoices.balance(inv)),
+            "files": [{"id": f.id, "name": f.name, "kind": f.kind, "size": f.size, "by": _who(f.created_by), "at": f.created_at} for f in inv.files.all()],
             "may_take": _may_take(inv), "returns": _may_replace(inv),
             "far_prices": invoices.far_prices(inv) if inv.status == S.DRAFT else [],
             "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None,
@@ -270,6 +275,53 @@ class InvoicePayView(TenantAPIView):
         inv, v = _one(request, _invoices(), pk), _valid(InvoicePayIn, request)
         invoices.pay(inv, user=request.user, **v)
         return _answer(request, inv, status.HTTP_201_CREATED)
+
+
+class InvoiceFilesView(TenantAPIView):
+    """A picture or a PDF of the paper."""
+    required_feature = FEATURE
+    required_permissions = {"POST": SEE}        # whoever writes the invoice or approves it, checked below
+    parser_classes = [MultiPartParser]
+    throttle_scope = "purchase_file"
+
+    @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses={201: dict})
+    def post(self, request, pk):
+        inv = _one(request, _invoices(), pk)
+        if not request.membership.has_perm(invoices.APPROVE):
+            _may_write(request, inv)
+        papers.attach(inv, request.FILES.get("file"), user=request.user)
+        return _answer(request, inv, status.HTTP_201_CREATED)
+
+
+class InvoiceFileView(TenantAPIView):
+    required_feature = FEATURE
+    required_permissions = {"GET": SEE, "DELETE": WRITE}
+
+    def _file(self, request, pk, file_id):
+        """It says how much was invoiced, so whoever is still to count does not see it."""
+        inv = _one(request, _invoices(), pk)
+        if _money_hidden(request, inv):
+            raise PermissionDenied("Hidden until the goods are counted")
+        row = inv.files.filter(id=file_id).first()
+        if row is None:
+            raise Http404
+        return inv, row
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request, pk, file_id):
+        inv, row = self._file(request, pk, file_id)
+        try:
+            f = row.file.open("rb")
+        except FileNotFoundError as e:
+            raise Http404 from e
+        return secure_file_response(f, filename=f"{inv.number}-{row.id}.{row.kind}", content_type="application/pdf" if row.kind == "pdf" else "image/jpeg")
+
+    @extend_schema(responses=dict)
+    def delete(self, request, pk, file_id):
+        inv, row = self._file(request, pk, file_id)
+        _may_write(request, inv)
+        papers.detach(row, user=request.user)
+        return _answer(request, inv)
 
 
 class InvoiceStepView(TenantAPIView):

@@ -1,8 +1,11 @@
 """Products, stock per branch at weighted-average cost, suppliers and purchasing (architecture §6.2 examples 2, 8).
 Stock never goes negative (policy default). Moves are immutable; corrections are new moves."""
+import uuid
+
 from django.db import models, transaction
 from django.db.models import F, Q
 
+from apps.core.money import money
 from apps.tenancy.scoping import TenantScopedModel
 
 MONEY = dict(max_digits=18, decimal_places=3)
@@ -579,11 +582,13 @@ class SupplierPayment(TenantScopedModel):
     cash_session = models.ForeignKey("pos.CashSession", on_delete=models.PROTECT, null=True, blank=True, related_name="supplier_payments")
     reference = models.CharField(max_length=60, blank=True)
     supplier_return = models.ForeignKey("SupplierReturn", on_delete=models.PROTECT, null=True, blank=True, related_name="applied")
+    part_of = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="parts")      # one payment of an invoice with several bills
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="supplierpayment_positive"),
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_supplierpayment_tenant_id"),
+                       models.CheckConstraint(condition=Q(amount__gt=0), name="supplierpayment_positive"),
                        models.CheckConstraint(condition=Q(method="debit", supplier_return__isnull=False) | (~Q(method="debit") & Q(supplier_return__isnull=True)),
                                               name="supplierpay_debit_needs_return"),
                        models.CheckConstraint(condition=~Q(method="cash") | Q(cash_session__isnull=False), name="supplierpay_cash_needs_session"),
@@ -1083,6 +1088,38 @@ class PurchaseInvoiceLine(TenantScopedModel):
     @property
     def open_qty(self):
         return self.base_qty - self.received - self.dropped
+
+    @property
+    def claim(self):
+        """What the pieces that have not come are worth on the paper."""
+        return money(self.net - self.net * (self.base_qty - self.open_qty) / self.base_qty)
+
+
+def paper_path(obj, _name):
+    """A name nobody can guess; the one it came with is kept in the row."""
+    return f"purchases/{obj.tenant_id}/{uuid.uuid4().hex}.{obj.kind}"
+
+
+class PurchaseInvoiceFile(TenantScopedModel):
+    """A picture or a PDF of the supplier's paper (services/papers.py)."""
+    class Kind(models.TextChoices):
+        JPG = "jpg"
+        PDF = "pdf"
+
+    invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name="files")
+    file = models.FileField(upload_to=paper_path, max_length=200)
+    kind = models.CharField(max_length=3, choices=Kind.choices)
+    name = models.CharField(max_length=120)
+    size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64, blank=True)       # of the file as it was sent; empty once its invoice is cancelled, so the paper can be used again
+    forget_on = models.DateField(null=True, blank=True)        # set when the invoice is cancelled
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "sha256"], condition=~Q(sha256=""), name="uniq_invoice_file")]
+        indexes = [models.Index(fields=["forget_on"], condition=Q(forget_on__isnull=False), name="invoice_file_forget")]
+        ordering = ["id"]
 
 
 class InvoiceReceipt(TenantScopedModel):

@@ -33,6 +33,20 @@ def _missing_depreciation(entity_id, end) -> list[str]:
     return sorted(missing)
 
 
+def _goods_in(entity_id, end) -> list[tuple]:
+    """Purchases of this period that are not finished: (code, level, [(date, amount)]). Invoices sent and not counted may be goods in the shop and in no
+    books, and an approval that comes later changes stock only from its own day, so someone says why those wait."""
+    from apps.inventory.services.supplier_accounts import Papers
+    from apps.tenancy.models import Branch
+    p = Papers(set(Branch.objects.filter(legal_entity_id=entity_id).values_list("id", flat=True)))
+    counting = [(day, i.total) for i, day in p.sent() if day <= end and not i.links.exists()]
+    came = [(g, left) for g, left in p.unbilled() if g.received_on <= end]
+    with_accountant = set(p.waiting.filter(paper__isnull=False).values_list("id", flat=True))      # whatever its status: sending it back does not finish it
+    return [("invoices_to_count", REASON, counting),
+            ("invoices_to_approve", REASON, [(g.received_on, left) for g, left in came if g.id in with_accountant]),
+            ("goods_not_invoiced", INFO, [(g.received_on, left) for g, left in came if g.id not in with_accountant])]
+
+
 def policy_findings(entity, year=False) -> list[dict]:
     """The policy sheet is not approved as it stands. It never holds up a month; closing a year over it needs a reason."""
     from apps.finance.services import policies
@@ -92,6 +106,8 @@ def checklist(period: FiscalPeriod, books=None, year=False) -> list[dict]:
         Q(paid_on__isnull=True) | Q(paid_on__gt=end)).exclude(id__in=cancelled("expense", "recorded"))
     add(INFO, "expenses_unpaid", owed.count(), amount=str(owed.aggregate(s=Sum("amount"))["s"] or 0))
     add(INFO, "earlier_periods_open", FiscalPeriod.objects.filter(legal_entity_id=entity_id, end_date__lt=period.start_date, status="open").count())
+    for code, level, found in _goods_in(entity_id, end):
+        add(level, code, len(found), amount=str(sum(v for _, v in found)), oldest=min((d for d, _ in found), default=end).isoformat())
     out += policy_findings(period.legal_entity, year)
     if end == period.fiscal_year.end_date:       # the month in which the year's estimates are entered
         out += estimate_findings(period.fiscal_year, year)

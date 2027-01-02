@@ -23,7 +23,7 @@ KUWAIT = dt.timezone(dt.timedelta(hours=3))
 LOCK_DAYS = {"hourly": 3, "daily": 8, "weekly": 32, "monthly": 370, "predeploy": 32}
 LIMIT = 5 * 1000**3          # one upload; larger needs parts, and by then the files need another method
 FILE_COLUMNS = (("payments_kycdocument", "file"), ("payments_gatewayaccount", "contract_file"),
-                ("catalog_service", "image"), ("inventory_product", "image"))
+                ("catalog_service", "image"), ("inventory_product", "image"), ("inventory_purchaseinvoicefile", "file"))
 
 # Folders left out, with the columns that name their files: pictures sent to support. People are told that these are deleted 30 days after
 # the ticket closes, and a copy here would stay for over a year. After a restore the picture is simply gone.

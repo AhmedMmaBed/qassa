@@ -845,6 +845,11 @@
     "refund_once_only": "Only one refund per payment is possible with this company here. Pay the rest back another way.",
     "gateway_sandbox_on_live": "This is a test account and cannot be used on the live site. Switch the environment to live with the real account’s details.",
     "screen_broken": "This page could not be shown. Reload it; if it happens again, send the problem from the help button",
+    "invoice_file_type": "The file must be a picture (JPG, PNG or WebP) or a PDF",
+    "invoice_file_too_big": "The file is over 10 MB",
+    "invoice_file_used": "This file is already attached to invoice {{number}}",
+    "invoice_files_many": "An invoice can have at most {{limit}} files",
+    "invoice_file_fixed": "The file cannot be removed after the invoice was sent or its goods received",
     "shot_type": "The picture could not be accepted. Send the request without it",
     "shot_too_big": "The picture is too large. Send the request without it",
     "shot_not_now": "A picture cannot be added to this request"
@@ -2286,6 +2291,9 @@
       "transfers_waiting": "Cash moves waiting for approval: {{n}}",
       "policies_never": "The company's accountant has not approved the accounting policies yet",
       "policies_changed": "The accounting policies changed after the last approval",
+      "invoices_to_count": "Supplier invoices whose goods were not counted: {{n}}",
+      "invoices_to_approve": "Goods received whose invoice awaits the accounts' approval: {{n}}",
+      "goods_not_invoiced": "Goods received without an invoice: {{n}}",
       "estimate_credit_losses": "Expected losses on customers' debts: not looked at",
       "estimate_warranty": "Warranty costs still to come: not looked at",
       "estimate_points": "Loyalty points not used yet: not looked at",
@@ -2330,7 +2338,8 @@
       "until": "Expiry / visit date",
       "isExpired": "Expired",
       "deposit": "Booking deposit"
-    }
+    },
+    "chkOldest": "oldest"
   },
   "sheet": {
     "print": "Print / PDF",
@@ -3944,7 +3953,12 @@
     "pickReturn": "Which return?",
     "pickLine": "Which item?",
     "replacing": "replacement expected",
-    "receipts": "Receipts"
+    "receipts": "Receipts",
+    "attach": "Attach a picture or PDF",
+    "sending": "Uploading…",
+    "paper": "Picture of the invoice",
+    "paperHelp": "A picture or PDF up to 10 MB. More pages can be attached after saving.",
+    "attachFailed": "The invoice is saved but its picture was not uploaded. Attach it from the invoice."
   },
   "pur": {
     "buyBack": "Bought from a customer: a piece we sold before",
@@ -4931,14 +4945,18 @@
       "credit": "This supplier owes you {{v}} today. The clearance comes after it is settled; you can print a balance confirmation now.",
       "unbilled": "Goods worth {{v}} have no invoice recorded. Record and pay the invoice to issue the clearance.",
       "partial": "You see only some branches of this company, and a clearance needs all of them.",
-      "nothing": "There are no dealings with this supplier."
+      "nothing": "There are no dealings with this supplier.",
+      "claim": "Goods worth {{v}} on their invoices never came. The clearance comes after they arrive or are no longer claimed.",
+      "counting": "An invoice worth {{v}} waits for its goods to be counted. The clearance comes after it is finished."
     },
     "text": {
       "clear": "We, {{supplier}}, confirm that we have received from {{company}} everything due to us for supplies and dealings between us up to {{date}}, that neither party owes the other any amount for them, and we give this clearance accordingly.",
       "owed": "We, {{supplier}}, confirm that the balance due to us from {{company}} as of {{date}} is {{amount}}.",
       "credit": "We, {{supplier}}, confirm that the balance we owe to {{company}} as of {{date}} is {{amount}}.",
       "zero": "We, {{supplier}}, confirm that no balance is due on the invoices recorded between us and {{company}} as of {{date}}.",
-      "unbilled": "This does not include goods received worth {{unbilled}} whose invoice is not recorded yet."
+      "unbilled": "This does not include goods received worth {{unbilled}} whose invoice is not recorded yet.",
+      "claimed": "Goods worth {{claimed}} were invoiced by the supplier and never came; they are not in this balance.",
+      "uncounted": "Invoices worth {{uncounted}} are still waiting for their goods to be counted; they are not in this balance."
     },
     "sum": {
       "bought": "Total invoices",
@@ -4954,7 +4972,14 @@
       "civil": "Civil ID",
       "signature": "Signature",
       "stamp": "Stamp"
-    }
+    },
+    "claims": "On their invoices and never came",
+    "claimsHelp": "Not in the balance: only what came is owed.",
+    "early": "Returned to them before the invoice was recorded",
+    "earlyHelp": "Taken off the invoice itself, so it is not a movement of the account.",
+    "later": "The dates here are those of the supplier's invoices. {{v}} of them entered the books after {{to}}, so payables in the books on that day were lower by it.",
+    "uncounted": "Invoices waiting for their goods to be counted",
+    "uncountedHelp": "Not in the balance, and their goods may have arrived."
   },
   "trs": {
     "sub": "What each drawer and safe holds, and cash moved between them and the bank",
