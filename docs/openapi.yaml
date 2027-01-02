@@ -7482,7 +7482,16 @@ paths:
       - in: query
         name: status
         schema:
+          enum:
+          - open
+          - pending
+          - closed
           type: string
+          minLength: 1
+        description: |-
+          * `open` - Open
+          * `pending` - Pending
+          * `closed` - Closed
       tags:
       - v1
       security:
@@ -7499,8 +7508,8 @@ paths:
   /api/v1/platform/tickets/{id}/reply:
     post:
       operationId: v1_platform_tickets_reply_create
-      description: Platform answers; the salon owner is notified on WhatsApp from
-        the platform number when available.
+      description: Platform answers; whoever asked is told on WhatsApp from the platform
+        number when available.
       parameters:
       - in: path
         name: id
@@ -10062,6 +10071,252 @@ paths:
       - cookieAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices:
+    get:
+      operationId: purchasing_invoices_all
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: v1_purchasing_invoices_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}:
+    get:
+      operationId: purchasing_invoices_one
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: v1_purchasing_invoices_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceEditIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceEditIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceEditIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}/{action}:
+    post:
+      operationId: purchasing_invoices_step
+      description: send, send-back (reason), cancel (reason), take-receipt (receipt_id),
+        replacement (return_id), drop-claim (line_id, reason).
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceStepIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceStepIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceStepIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}/approve:
+    post:
+      operationId: v1_purchasing_invoices_approve_create
+      description: The accounting approval.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceApproveIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceApproveIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceApproveIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}/count:
+    post:
+      operationId: v1_purchasing_invoices_count_create
+      description: 'The stock approval: what really came.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCountIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceCountIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceCountIn'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/purchasing/invoices/{id}/pay:
+    post:
+      operationId: v1_purchasing_invoices_pay_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoicePayIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoicePayIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoicePayIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
           content:
             application/json:
               schema:
@@ -13893,7 +14148,23 @@ paths:
   /api/v1/support/tickets:
     get:
       operationId: v1_support_tickets_list
-      description: The salon's own tickets (owner / managers).
+      description: |-
+        The company's tickets. No permission is required, on purpose: any member may ask for help, a cashier too. What each of them
+        sees is decided in services/tickets.py (visible).
+      parameters:
+      - in: query
+        name: status
+        schema:
+          enum:
+          - open
+          - pending
+          - closed
+          type: string
+          minLength: 1
+        description: |-
+          * `open` - Open
+          * `pending` - Pending
+          * `closed` - Closed
       tags:
       - v1
       security:
@@ -13909,7 +14180,9 @@ paths:
           description: ''
     post:
       operationId: v1_support_tickets_create
-      description: The salon's own tickets (owner / managers).
+      description: |-
+        The company's tickets. No permission is required, on purpose: any member may ask for help, a cashier too. What each of them
+        sees is decided in services/tickets.py (visible).
       tags:
       - v1
       requestBody:
@@ -13936,6 +14209,8 @@ paths:
   /api/v1/support/tickets/{id}/reply:
     post:
       operationId: v1_support_tickets_reply_create
+      description: No permission is required, for the same reason; someone else's
+        ticket is not found.
       parameters:
       - in: path
         name: id
@@ -16034,6 +16309,53 @@ components:
           type: string
           default: ''
           maxLength: 300
+    CountedExtraIn:
+      type: object
+      properties:
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceIn'
+          maxItems: 2000
+        product_id:
+          type: integer
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+      required:
+      - product_id
+      - qty
+      - unit_cost
+    CountedLineIn:
+      type: object
+      properties:
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchIn'
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/PieceIn'
+          maxItems: 2000
+        line_id:
+          type: integer
+      required:
+      - line_id
+      - qty
     Coupon:
       type: object
       properties:
@@ -16278,6 +16600,28 @@ components:
           pattern: ^\d{4}-\d{2}$
       required:
       - month
+    DetailsIn:
+      type: object
+      description: What the help button sends by itself. Codes and our own addresses
+        only; anything else is refused, so nothing private slips in.
+      properties:
+        page:
+          type: string
+          pattern: ^/[a-z_/:-]{0,120}$
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9.+_-]{1,40}$
+        device:
+          type: string
+          pattern: ^[A-Za-z0-9 .\u00b7-]{1,60}$
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageCheckIn'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeenErrorIn'
     DeviceEvent:
       type: object
       properties:
@@ -17412,6 +17756,209 @@ components:
         * `knet` - knet
         * `cash` - cash
         * `other` - other
+    InvoiceApproveIn:
+      type: object
+      properties:
+        version:
+          type: integer
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        posted_on:
+          type: string
+          format: date
+          nullable: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 200
+        extras:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceExtraIn'
+      required:
+      - amount
+      - version
+    InvoiceCountIn:
+      type: object
+      properties:
+        warehouse_id:
+          type: integer
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountedLineIn'
+        extras:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountedExtraIn'
+    InvoiceEditIn:
+      type: object
+      properties:
+        supplier_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        supplier_ref:
+          type: string
+          default: ''
+          maxLength: 60
+        ref_note:
+          type: string
+          default: ''
+          maxLength: 200
+        invoice_date:
+          type: string
+          format: date
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        delivery:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLineIn'
+      required:
+      - lines
+      - supplier_id
+    InvoiceExtraIn:
+      type: object
+      properties:
+        receipt_id:
+          type: integer
+        action:
+          $ref: '#/components/schemas/InvoiceExtraInActionEnum'
+      required:
+      - action
+      - receipt_id
+    InvoiceExtraInActionEnum:
+      enum:
+      - free
+      - later
+      type: string
+      description: |-
+        * `free` - free
+        * `later` - later
+    InvoiceIn:
+      type: object
+      properties:
+        supplier_id:
+          type: integer
+        warehouse_id:
+          type: integer
+          nullable: true
+        supplier_ref:
+          type: string
+          default: ''
+          maxLength: 60
+        ref_note:
+          type: string
+          default: ''
+          maxLength: 200
+        invoice_date:
+          type: string
+          format: date
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        delivery:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLineIn'
+        branch_id:
+          type: integer
+        order_id:
+          type: integer
+          nullable: true
+      required:
+      - branch_id
+      - lines
+      - supplier_id
+    InvoiceLineIn:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+        product_id:
+          type: integer
+        order_line_id:
+          type: integer
+          nullable: true
+        unit_id:
+          type: integer
+          nullable: true
+        qty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,9}(?:\.\d{0,3})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          default: '0.000'
+      required:
+      - product_id
+      - qty
+      - unit_cost
     InvoiceLineOut:
       type: object
       properties:
@@ -17636,6 +18183,44 @@ components:
       - state
       - subtotal
       - total
+    InvoicePayIn:
+      type: object
+      description: 'For a payment by the bank: which one. Left out or null: "Bank"
+        itself. Not read when the payment is not by the bank.'
+      properties:
+        bank_id:
+          type: integer
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+        method:
+          allOf:
+          - $ref: '#/components/schemas/SupplierRefundMethodEnum'
+          default: transfer
+        reference:
+          type: string
+          default: ''
+          maxLength: 60
+      required:
+      - amount
+    InvoiceStepIn:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 200
+        confirm_prices:
+          type: boolean
+          default: false
+        receipt_id:
+          type: integer
+        return_id:
+          type: integer
+        line_id:
+          type: integer
     ItemIn:
       type: object
       properties:
@@ -18086,6 +18671,16 @@ components:
       required:
       - id
       - name_ar
+    LevelEnum:
+      enum:
+      - ok
+      - warn
+      - bad
+      type: string
+      description: |-
+        * `ok` - ok
+        * `warn` - warn
+        * `bad` - bad
     LineIn:
       type: object
       properties:
@@ -19015,6 +19610,17 @@ components:
       - price
       - service
       - sessions
+    PageCheckIn:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z0-9_.-]{1,60}$
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+      required:
+      - id
+      - level
     PaperEnum:
       enum:
       - 58
@@ -20068,6 +20674,12 @@ components:
             type: string
             maxLength: 20
           maxItems: 10
+        support_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
         chat_facts:
           type: string
           maxLength: 6000
@@ -20748,6 +21360,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        pay_type:
+          $ref: '#/components/schemas/PayTypeEnum'
+        salary:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         is_active:
           type: boolean
         branch_ids:
@@ -20948,6 +21566,16 @@ components:
         send:
           type: boolean
           default: false
+    PayTypeEnum:
+      enum:
+      - commission
+      - salary
+      - both
+      type: string
+      description: |-
+        * `commission` - Commission
+        * `salary` - Salary
+        * `both` - Both
     PaymentMethod:
       type: object
       properties:
@@ -21307,6 +21935,12 @@ components:
           type: string
           maxLength: 20
         lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
+        support_numbers:
           type: array
           items:
             type: string
@@ -23055,6 +23689,44 @@ components:
         * `location` - Location
         * `products` - Products
         * `cycle` - Cycle
+    SeenErrorIn:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        method:
+          $ref: '#/components/schemas/SeenErrorInMethodEnum'
+        path:
+          type: string
+          pattern: ^/[a-z_/:-]{0,120}$
+        status:
+          type: integer
+          maximum: 599
+          minimum: 0
+        code:
+          type: string
+          pattern: ^[a-z0-9_.-]{1,60}$
+      required:
+      - at
+      - code
+      - method
+      - path
+      - status
+    SeenErrorInMethodEnum:
+      enum:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      type: string
+      description: |-
+        * `GET` - GET
+        * `POST` - POST
+        * `PUT` - PUT
+        * `PATCH` - PATCH
+        * `DELETE` - DELETE
     Segment:
       type: object
       properties:
@@ -23609,6 +24281,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        pay_type:
+          $ref: '#/components/schemas/PayTypeEnum'
+        salary:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         is_active:
           type: boolean
         branch_ids:
@@ -24359,6 +25037,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/PriorityEnum'
           default: mid
+        branch_id:
+          type: integer
+          nullable: true
+        details:
+          $ref: '#/components/schemas/DetailsIn'
       required:
       - body
       - subject
@@ -24372,6 +25055,12 @@ components:
           type: integer
         tenant_name:
           type: string
+        branch_name_ar:
+          type: string
+          default: ''
+        branch_name_en:
+          type: string
+          default: ''
         subject:
           type: string
           maxLength: 200
@@ -24379,6 +25068,7 @@ components:
           $ref: '#/components/schemas/PriorityEnum'
         status:
           $ref: '#/components/schemas/TicketStatusEnum'
+        details: {}
         created_at:
           type: string
           format: date-time

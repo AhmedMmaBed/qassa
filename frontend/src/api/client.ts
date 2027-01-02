@@ -1,4 +1,6 @@
 /** API client: session cookie + CSRF, X-Tenant on tenant-scoped calls, Idempotency-Key on every POST. */
+import { forget, remember } from '../support/errorLog'
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -11,8 +13,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The error of a request that failed, also kept for the help button (its code and address only). */
+function failed(method: string, path: string, status: number, e: { code?: string; message?: string; details?: Record<string, unknown> } = {}) {
+  const code = e.code ?? 'unknown'
+  remember(method, path, status, code)
+  return new ApiError(status, code, e.message ?? '', e.details ?? {})
+}
+
 let tenantId: number | null = null
-export const setTenant = (id: number | null) => { tenantId = id }
+export const setTenant = (id: number | null) => { if (id !== tenantId) forget(); tenantId = id }
 export const getTenant = () => tenantId
 
 /** The register (drawer) this device works at, sent with every request. Set by useRegister(). */
@@ -44,17 +53,14 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     res = await fetch('/api/v1' + path, { method, headers, credentials: 'include', body: opts.body ? JSON.stringify(opts.body) : undefined })
   } catch {
     window.dispatchEvent(new CustomEvent('qassa:network', { detail: false }))   // the till switches to offline (D-013)
-    throw new ApiError(0, 'network')
+    throw failed(method, path, 0, { code: 'network' })
   }
   if (res.status === 204) { window.dispatchEvent(new CustomEvent('qassa:network', { detail: true })); return undefined as T }
   const data = await res.json().catch(() => ({}))
   // A bare 502/503/504 from the proxy means the server is unreachable (the till goes offline). The same status with
   // the app's own error body (e.g. the WhatsApp gateway is down) means the server answered: stay online.
   window.dispatchEvent(new CustomEvent('qassa:network', { detail: !([502, 503, 504].includes(res.status) && !data?.error?.code) }))
-  if (!res.ok) {
-    const e = data?.error ?? {}
-    throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {})
-  }
+  if (!res.ok) throw failed(method, path, res.status, data?.error)
   return data as T
 }
 
@@ -64,7 +70,7 @@ export async function openFile(path: string) {
   const headers: Record<string, string> = {}
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   const res = await fetch('/api/v1' + path, { credentials: 'include', headers })
-  if (!res.ok) { w?.close(); throw new ApiError(res.status, 'unknown') }
+  if (!res.ok) { w?.close(); throw failed('GET', path, res.status) }
   const url = URL.createObjectURL(await res.blob())
   if (w) w.location.href = url; else window.open(url, '_blank')
 }
@@ -74,7 +80,7 @@ export async function download(path: string, name: string) {
   const headers: Record<string, string> = {}
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   const res = await fetch('/api/v1' + path, { credentials: 'include', headers })
-  if (!res.ok) { const e = (await res.json().catch(() => ({})))?.error ?? {}; throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {}) }
+  if (!res.ok) throw failed('GET', path, res.status, (await res.json().catch(() => ({})))?.error)
   const a = document.createElement('a')
   a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
@@ -86,10 +92,7 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   if (tenantId) headers['X-Tenant'] = String(tenantId)
   const res = await fetch('/api/v1' + path, { method: 'POST', headers, credentials: 'include', body: form })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    const e = data?.error ?? {}
-    throw new ApiError(res.status, e.code ?? 'unknown', e.message ?? '', e.details ?? {})
-  }
+  if (!res.ok) throw failed('POST', path, res.status, data?.error)
   return data as T
 }
 
@@ -105,7 +108,7 @@ export type TBRow = { account_id: number; code: string; name_ar: string; name_en
 export type Category = { id: number; name_ar: string; name_en: string; business_type: 'kids' | 'men' | 'women'; sort: number }
 export type Service = { id: number; category: number; business_type: string; name_ar: string; name_en: string; duration_minutes: number; home_visit: boolean; open_price?: boolean; art?: string; is_active: boolean; current_price: string | null; upsell: number | null; rebook_days: number; image_url?: string }
 export type Price = { id: number; branch: number | null; price: string; valid_from: string; valid_to: string | null }
-export type Staff = { id: number; full_name_ar: string; full_name_en: string; phone: string; commission_percent: string; is_active: boolean; branch_ids: number[]; service_ids: number[] }
+export type Staff = { id: number; full_name_ar: string; full_name_en: string; phone: string; commission_percent: string; pay_type: 'commission' | 'salary' | 'both'; salary: string | null; is_active: boolean; branch_ids: number[]; service_ids: number[] }
 export type Beneficiary = { id: number; full_name: string; relation: 'self' | 'child' | 'other'; birth_date: string | null; gender: '' | 'm' | 'f'; notes: string; is_active: boolean }
 export type Customer = { id: number; full_name: string; phone: string; email: string; preferred_language: 'ar' | 'en'; whatsapp_opt_in: boolean; marketing_opt_in: boolean; notes: string; is_active: boolean; created_at: string; beneficiaries: Beneficiary[]; group?: number | null; kind?: 'person' | 'company'; company_name?: string; tax_number?: string; tags?: string[]; referred_by?: number | null; merged_into?: number | null }
 export type Plan = { id: number; code: string; business: 'salon' | 'shop'; name_ar: string; name_en: string; monthly_price: string; yearly_months?: number; branch_price?: string | null; register_price?: string | null; pda_price?: string | null; max_branches: number; max_staff: number; custom_domain: boolean; is_active: boolean; sort: number; highlight?: boolean; features_ar?: string[]; features_en?: string[] }

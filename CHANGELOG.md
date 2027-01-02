@@ -10,6 +10,24 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A refund that got no answer stays reserved and is never sent twice. UPayments is asked about it by itself; after a day someone can record what happened, and what UPayments says decides.
 - UPayments has not been tried with a real test account yet, so it works in their sandbox only until `UPAYMENTS_PRODUCTION_URL` is set.
 
+### Fixed — a return says what went back to stock
+- In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
+- When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.
+
+### Added — a help button on every page of the dashboard and the web till
+- It checks the page without changing anything (connection, sign-in, company status, version, recent errors; on the till also the shift, the register, the printer and invoices not sent yet), says what to do, sends a support request, and shows the answers.
+- Every employee can open a request and sees only their own. Whoever manages the company sees all of them.
+- A request carries the page, branch, version, kind of device, check result and recent error codes. It carries no customer data, passwords or tokens, and the server refuses anything else.
+- Our team is told of a new request on WhatsApp, on the support numbers in the platform settings (empty: the sales number), at most 10 messages an hour for one company.
+- A page that breaks shows a message with the help button instead of a blank screen.
+
+### Fixed — support answers on WhatsApp
+- Our answer to a support request never left on WhatsApp, and nothing said so. It now goes to whoever asked, or to the owner when that person has no number.
+
+### Added — staff paid a fixed salary, a commission, or both
+- On the Staff page, each employee is paid by commission, by a fixed monthly salary, or by both. With a salary alone no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
+- The salary is written down for reference and posts nothing: paying it is recorded in Expenses. Only whoever edits staff or sees the accounts can read the amount, and each change of pay is kept in the audit log.
+
 ### Changed — receipts sold without internet
 - A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
 - The invoice search finds a receipt by the number printed while offline (OFF-…).

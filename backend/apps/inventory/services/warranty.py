@@ -44,10 +44,12 @@ def update_claim(claim, *, user, status, note="", outcome="", replacement: Seria
                 raise DomainError(code="serial_not_sold", details={"serial": c.serial.serial})
             if replacement.product.kind != c.serial.product.kind or replacement.id == c.serial_id:
                 raise DomainError(code="claim_replacement_needed")
+            if replacement.product_id != c.serial.product_id and (replacement.product.actual_cost or c.serial.product.actual_cost):      # a return has to know what each cost
+                raise DomainError(code="claim_replacement_same", details={"product": c.serial.product.name_ar})
             if replacement.branch_id != c.branch_id:
                 raise DomainError(code="serial_not_here", details={"serial": replacement.serial})
             purchasing.adjust(branch=c.branch, warehouse=replacement.warehouse, product_id=replacement.product_id, qty_delta=-1, cause="damaged", user=user,
-                              reason=f"{c.number}: warranty replacement", serials=[replacement], source=("inventory.warranty", c.id), role="WARRANTY_COSTS")
+                              reason=f"{c.number}: warranty replacement", serials=[replacement], source=(purchasing.WARRANTY, c.id), role="WARRANTY_COSTS")
             old = c.serial       # the customer now holds the new piece; its warranty runs to the same day
             Serial.objects.filter(id=replacement.id).update(status=Serial.Status.SOLD, sold_line=old.sold_line_id, sold_on=old.sold_on, warranty_until=old.warranty_until)
             Serial.objects.filter(id=old.id).update(status=Serial.Status.OUT)

@@ -12,6 +12,24 @@ BigInt lineWorth(J l, String qty) {
   return least(want >= all ? left : half(sold * want, all), left);
 }
 
+/// The goods a returned amount stands for: the whole line, or a whole number of its pieces. '' when it stands for neither: then the
+/// employee says how much came back. The same rule as the web dashboard (frontend/src/till/goodsBack.ts).
+String goodsOf(J l, String amount) {
+  final back = safe(amount), sold = safe(l['line_total']), all = safe(l['quantity'] ?? l['qty']);
+  if (back <= zero || sold <= zero || all <= zero) return '';
+  if (back == sold) return trimQty(fromFils(all));
+  final n = half(back * all, sold * k), off = (half(sold * n * k, all) - back).abs();
+  return n > zero && n * k <= all && off <= BigInt.one ? '$n' : '';   // one fils: the last of three pieces sold for 10.000
+}
+
+/// What goes back to stock with a returned line; null: still to be answered. [typed] null: nobody changed it.
+String? restockOf(J l, String amount, String? typed, bool notBack, List<String> pieces) {
+  if (l['kind'] != 'product' || notBack) return '0';
+  if (asList(l['serials'] ?? []).isNotEmpty) return pieces.isEmpty ? null : '${pieces.length}';
+  final v = plain(typed ?? goodsOf(l, amount));
+  return safe(v) > zero ? v : null;
+}
+
 /// `now`: what the customer is owed by this return; `byHand`: the part that leaves the drawer or becomes store credit; `toCard`: what
 /// goes back to the gift card that paid; `cardMost`: the most a card may take.
 typedef Due = ({BigInt now, BigInt byHand, BigInt toCard, BigInt cardMost});

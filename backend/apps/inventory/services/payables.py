@@ -19,7 +19,7 @@ from apps.core.errors import DomainError
 from apps.core.money import allocate, money
 from apps.core.services.infra import next_number
 from apps.finance.services.tax import check_input
-from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
+from apps.inventory.models import (BatchLevel, GoodsReceipt, GoodsReceiptLine, InvoiceReceiptLine, LandedCost, LandedCostLine, PurchaseOrder, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, Supplier, SupplierBill, SupplierPayment,
                                    SupplierRefund, SupplierReturn, SupplierReturnLine)
 from apps.inventory.services import carrying, layers, purchasing, stock
 
@@ -35,19 +35,24 @@ def _sum(qs, f="amount") -> Decimal:
 
 
 # ---------- landed cost ----------
-def landed_shares(receipts, amount, method) -> dict:
-    """receipt line id → its part of the cost, by value or by quantity, counting only what was not sent back."""
-    lines = list(GoodsReceiptLine.objects.filter(receipt__in=receipts).order_by("id"))
+def landed_shares(receipts, amount, method, worth=None) -> dict:
+    """receipt line id → its part of the cost, by value or by quantity, counting only what was not sent back.
+    Goods at actual cost count whole: it is known which piece went back, and its part is a cost in either order.
+    worth: receipt line id → what the supplier's invoice says it is worth, when that is known."""
+    lines = list(GoodsReceiptLine.objects.filter(receipt__in=receipts).select_related("product").order_by("id"))
     gone = purchasing.returned_qty(lines)
-    kept = {ln.id: ln.qty - gone.get(ln.id, ZERO) for ln in lines}
-    weights = [kept[ln.id] if method == LandedCost.Method.QTY else ln.line_total * kept[ln.id] / ln.qty for ln in lines]
+    kept = {ln.id: ln.qty if ln.product.actual_cost else ln.qty - gone.get(ln.id, ZERO) for ln in lines}
+    weights = [kept[ln.id] if method == LandedCost.Method.QTY else worth[ln.id] if worth is not None else ln.line_total * kept[ln.id] / ln.qty for ln in lines]
     if sum(weights, ZERO) <= 0:
         raise DomainError(code="landed_nothing_to_carry")
     return {ln.id: v for ln, v in zip(lines, allocate(amount, weights)) if v}
 
 
-def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, method, supplier_ref, user, note="", due_date=None, tax=0) -> LandedCost:
-    """amount: the whole bill. The tax inside it is claimed back, so only the rest is carried by the goods."""
+def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, method, supplier_ref, user, note="", due_date=None, tax=0,
+                    invoice=None, bill_date=None, posted_on=None, worth=None) -> LandedCost:
+    """amount: the whole bill. The tax inside it is claimed back, so only the rest is carried by the goods.
+    invoice, bill_date, posted_on, worth: given when it is the delivery on a purchase invoice."""
+    purchasing.needs_invoice(invoice)
     amount, tax = money(amount), money(tax or 0)
     if amount <= 0 or kind not in LandedCost.Kind.values or method not in LandedCost.Method.values:
         raise DomainError(code="amount_invalid")
@@ -57,27 +62,28 @@ def add_landed_cost(*, receipts: list[GoodsReceipt], supplier_id, kind, amount, 
     if not supplier_ref.strip():
         raise DomainError(code="bill_ref_required")
     today = accounting_date()
-    check_input(receipts[0].branch.legal_entity_id, today, amount, tax)
+    bill_date, posted_on = bill_date or today, posted_on or today
+    check_input(receipts[0].branch.legal_entity_id, posted_on, amount, tax)
     if due_date is None and supplier.credit_days is not None:
-        due_date = today + timedelta(days=supplier.credit_days)
+        due_date = bill_date + timedelta(days=supplier.credit_days)
     with transaction.atomic():
         receipts = list(GoodsReceipt.objects.select_for_update(of=("self",)).select_related("branch").filter(id__in=[r.id for r in receipts]).order_by("id"))
-        branch, shares = receipts[0].branch, landed_shares(receipts, amount - tax, method)
-        bill = SupplierBill.objects.create(supplier=supplier, branch=branch, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax, bill_date=today, due_date=due_date,
+        branch, shares = receipts[0].branch, landed_shares(receipts, amount - tax, method, worth)
+        bill = SupplierBill.objects.create(supplier=supplier, branch=branch, invoice=invoice, supplier_ref=supplier_ref.strip(), amount=amount, tax=tax, bill_date=bill_date, due_date=due_date,
                                            created_by=user)
         doc = LandedCost.objects.create(number=f"LC-{today.year}-{next_number(branch.tenant_id, f'landed:{today.year}'):06d}", kind=kind, method=method, bill=bill,
                                         note=note.strip(), created_by=user)
         lines = []
         for r in receipts:
             mine = {i: v for i, v in shares.items() if i in set(r.lines.values_list("id", flat=True))}
-            parts = purchasing.spread_cost(r, mine) if mine else []
+            parts = purchasing.spread_cost(r, mine, whole=True) if mine else []
             lines += purchasing.spread_lines(r, parts, f"{kind} {doc.number}", kind="landed", user=user)
             for p in parts:
                 LandedCostLine.objects.create(landed_cost=doc, receipt_line=p["line"], amount=mine[p["line"].id], to_stock=sum((v for _, v in p["to_stock"]), ZERO) - p["lost"])
         if tax:
             lines.append(Line("TAX_INPUT", debit=tax, branch_id=branch.id))
         lines.append(Line("AP_SUPPLIERS", credit=amount, branch_id=branch.id))
-        post_entry(legal_entity_id=branch.legal_entity_id, entry_date=today, user=user, kind="auto", branch_id=branch.id, source_type="inventory.bill",
+        post_entry(legal_entity_id=branch.legal_entity_id, entry_date=posted_on, user=user, kind="auto", branch_id=branch.id, source_type="inventory.bill",
                    source_id=str(bill.id), event_type="bill.recorded", memo=f"{doc.number} {supplier.name} {bill.supplier_ref}", lines=lines)
         audit("inventory.landed_cost", tenant_id=branch.tenant_id, actor=user, obj=doc, data={"amount": str(amount), "receipts": [r.number for r in receipts]})
     return doc
@@ -115,6 +121,21 @@ def _own_serials(receipt, line, serials):
 def _billed_back(receipt, bill, gone, rows) -> tuple[list, Decimal]:
     """(value of each line, tax) of goods sent back after the invoice, at what the invoice charged for them, which may differ from
     the receipt. Running totals: when everything is back, the whole invoice is."""
+    papers = {x.receipt_line_id: x for x in InvoiceReceiptLine.objects.filter(receipt_line__receipt=receipt, value__isnull=False)}
+    if papers:                       # the invoice is known line by line: each piece goes back at its own price
+        charged, values, before = bill.amount - bill.tax, [], ZERO
+        early = dict(SupplierReturnLine.objects.filter(receipt_line__receipt=receipt, supplier_return__before_bill=True).values_list("receipt_line_id").annotate(s=Sum("qty")))
+
+        def worth(i, qty):
+            x = papers.get(i)
+            return money(x.value * (qty - early.get(i, ZERO)) / x.qty) if x and x.qty else ZERO
+        for i in papers:
+            before += worth(i, gone.get(i, ZERO)) if gone.get(i) else ZERO
+        for ln, qty, _, _ in rows:
+            was = gone.get(ln.id, ZERO)
+            values.append(worth(ln.id, was + qty) - (worth(ln.id, was) if was else ZERO))
+        ours = sum(values, ZERO)
+        return values, money(bill.tax * (before + ours) / charged) - money(bill.tax * before / charged) if charged else ZERO
     asked, ours = purchasing.expected_bill(receipt), sum((v for _, _, v, _ in rows), ZERO)
     if not asked:
         return [v for _, _, v, _ in rows], ZERO
@@ -201,22 +222,7 @@ def _send_layers(receipt, ln, qty, value, place, ledger, doc, *, reason, user, b
         if s.held_by is None:
             ledger[inv, s.gives.layer.level.branch_id] += s.change
         else:
-            ledger[_charged_to(s.held_by.move, inv, cost), s.held_by.move.branch_id] += s.change
-
-
-def _charged_to(move, inv, cost):
-    """The account an older movement was charged to: cost of sales, or where its own entry says."""
-    if move.kind == StockMove.Kind.SALE:
-        return cost
-    from apps.accounting.models import JournalLine
-    from apps.accounting.services.posting import resolve_role
-    line = (JournalLine.objects.select_related("account").filter(entry__source_type="inventory.adjust", entry__source_id=str(move.id), debit__gt=0)
-            .exclude(account=resolve_role(move.branch.legal_entity_id, inv)).first())
-    if line is None:
-        return cost                                       # worth nothing then, so it had no entry
-    if line.account.is_active and line.account.is_postable:
-        return line.account
-    return "INVENTORY_LOSSES" if move.kind in (StockMove.Kind.DAMAGE, StockMove.Kind.EXPIRY) else cost     # the company stopped that account since
+            ledger[purchasing.charged_to(s.held_by.move, inv, cost), s.held_by.move.branch_id] += s.change
 
 
 def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> SupplierReturn:
@@ -254,7 +260,7 @@ def send_back(*, receipt: GoodsReceipt, lines, reason, user, warehouse=None) -> 
             SupplierReturnLine.objects.create(supplier_return=doc, receipt_line=ln, qty=qty, amount=value)
             _own_serials(receipt, ln, x.get("serials"))
             batches = x.get("batches") or _own_batches(receipt, ln, qty, warehouse)
-            leave = _send_layers if layers.used(receipt.branch.legal_entity) else _send_line
+            leave = _send_layers if layers.used(receipt.branch.legal_entity, ln.product) else _send_line
             leave(receipt, ln, qty, value, place, ledger, doc, reason=reason.strip(), user=user, batches=batches, serials=x.get("serials") or [])
             stock.cancel_buy_back([stock.find_serial(text) for text in x.get("serials") or ()], source=("inventory.grn", receipt.id), user=user)
         br = receipt.branch_id
