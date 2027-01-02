@@ -5271,7 +5271,7 @@
     "mixed": "Differs between companies",
     "mixedHelp": "Some of your companies use the weighted average, others first in, first out (FIFO).",
     "invoice_approval": "Supplier invoices need approval",
-    "invoice_approvalHelp": "An invoice is written, its goods are counted, then the accountant or the owner approves it before it is recorded. One-step purchases, bills on a receipt and separate freight bills stop.",
+    "invoice_approvalHelp": "An invoice is written, its goods are counted, then the accountant or the owner approves it before it is recorded. One-step purchases, bills on a receipt and separate freight or customs bills stop, so a company that imports should not turn it on yet.",
     "cash_limit": "Cash before the approval (KD)",
     "cash_limitHelp": "The most that may be paid from the drawer to one supplier in a day when goods arrive, before the accounting approval. Type 0 for none. Needed before approvals are switched on.",
     "useInvoices": "Supplier invoices need approval. Write the invoice in Purchasing → Supplier invoices."

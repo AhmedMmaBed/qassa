@@ -245,6 +245,13 @@ def test_nobody_is_cleared_while_an_invoice_waits_for_its_count(shop, people):
     second = sent(buyer, paper(branch, sup, [(a, 10, "5")], ref="INV-2"))
     c = supplier_accounts.clearance(sup, branch.legal_entity)
     assert (c["clear"], c["why"], c["uncounted"], c["balance"]) == (False, "counting", "50.000", "0.000")
+    boss.post(f"{URL}/{second['id']}/send-back", {"reason": "wrong price"})           # a draft again, and the supplier's paper is still here
+    assert supplier_accounts.clearance(sup, branch.legal_entity)["why"] == "counting"
+    period = FiscalPeriod.objects.get(legal_entity=branch.legal_entity, start_date__lte=accounting_date(), end_date__gte=accounting_date())
+    assert [f["amount"] for f in checklist(period) if f["code"] == "invoices_to_count"] == ["50.000"]
+    draft(buyer, branch, a, ref="INV-3", sup=sup)                                      # one that was never sent is nothing yet
+    assert supplier_accounts.clearance(sup, branch.legal_entity)["uncounted"] == "50.000"
+    buyer.post(f"{URL}/{second['id']}/send", {})
     count(counter, second, 6)
     assert supplier_accounts.clearance(sup, branch.legal_entity)["why"] == "unbilled"
     approve(boss, second["id"])
