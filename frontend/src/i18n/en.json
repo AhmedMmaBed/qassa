@@ -5422,6 +5422,150 @@
       "refused": {
         "warn": "Invoices sent that need review: {{n}}",
         "warnDo": "See them on the offline receipts page."
+      },
+      "stock": {
+        "ok": "No stock alerts"
+      },
+      "books": {
+        "ok": "The books agree with the documents"
+      },
+      "drawers": {
+        "ok": "No shifts waiting for approval or past their closing time"
+      },
+      "expired": {
+        "bad": "Expired batches still in stock: {{n}}",
+        "badDo": "Do not sell them, and record them as taken out of stock."
+      },
+      "held": {
+        "warn": "Batches on hold: {{n}}",
+        "warnDo": "They cannot be sold until they are made active again on the stock page."
+      },
+      "near": {
+        "warn": "Batches about to expire: {{n}}",
+        "warnDo": "Sell them first, or make an offer on them."
+      },
+      "low": {
+        "warn": "Items at or below their reorder level: {{n}}",
+        "warnDo": "See them on the stock page and order what is missing."
+      },
+      "transfers": {
+        "warn": "Stock transfers not finished: {{n}}",
+        "warnDo": "A quantity can look short until the other branch receives it."
+      },
+      "counts": {
+        "warn": "Stock counts not finished: {{n}}",
+        "warnDo": "Finish and approve the count so that the quantities are corrected."
+      },
+      "books_broken": {
+        "bad": "Entries with a problem, or documents without an entry: {{n}}",
+        "badDo": "Do not correct anything yourself: send the problem to support. The details show when you close the month."
+      },
+      "books_differ": {
+        "warn": "Balances or sales that do not agree with their documents: {{n}}",
+        "warnDo": "The details show when you close the month. Show them to your accountant."
+      },
+      "books_offline": {
+        "bad": "Offline sales that are not in the books: {{n}}",
+        "badDo": "See them on the offline receipts page."
+      },
+      "books_late_cash": {
+        "warn": "Cash that came after the drawer was counted, waiting for approval: {{n}}",
+        "warnDo": "See it on the offline receipts page."
+      },
+      "drawer_waiting": {
+        "warn": "Shifts with a difference waiting for approval: {{n}}",
+        "warnDo": "Someone who may approve differences should look at them on this page."
+      },
+      "shift_due": {
+        "warn": "Shifts past their closing time: {{n}}",
+        "warnDo": "Count the drawer and close the shift."
+      },
+      "whatsapp": {
+        "ok": "WhatsApp is connected",
+        "warn": "The company's WhatsApp is not connected",
+        "warnDo": "Customers get no automatic messages until a manager connects it."
+      },
+      "unchecked": {
+        "warn": "We could not check part of this page now",
+        "warnDo": "Check again in a while, or send the problem to support."
+      }
+    }
+  },
+  "hist": {
+    "title": "History",
+    "empty": "Nothing recorded yet",
+    "more": "Only the latest {{n}} entries are shown.",
+    "reason": "Reason",
+    "fromRecord": "From the invoice itself, not from the log",
+    "who": {
+      "support": "Platform support",
+      "auto": "Automatic, no employee"
+    },
+    "a": {
+      "other": "Something changed on this record",
+      "pos_invoice_issued": "Invoice issued",
+      "pos_invoice_collected": "Payment collected",
+      "pos_age_checked": "Customer's age checked",
+      "pos_exchange": "Exchanged from an earlier invoice",
+      "pos_card_approved": "Approved with a manager's card",
+      "pos_credit_note_issued": "Return issued",
+      "pos_credit_note_refunded": "Money given back to the customer",
+      "pos_bad_debt_written_off": "Debt written off",
+      "pos_bad_debt_put_back": "Part of the written-off debt came back",
+      "pos_bad_debt_cancelled": "Write-off cancelled",
+      "pos_installments_created": "Balance split into instalments",
+      "pos_installments_cancelled": "Instalments cancelled",
+      "pos_offline_sale": "Invoice sold without internet received",
+      "pos_offline_sale_retried": "Invoice sold without internet recorded again",
+      "pos_offline_sale_reviewed": "Invoice sold without internet reviewed",
+      "cash_late_sale_pending": "Cash received after the shift closed, waiting for approval",
+      "cash_late_sale_matched": "Cash received after the shift closed, recorded",
+      "cash_late_sale_approved": "Cash received after the shift closed, approved",
+      "payments_link_created": "Payment link created",
+      "payments_paid": "Customer's online payment received",
+      "payments_needs_review": "Online payment needs a review",
+      "payments_refund_requested": "Online refund requested",
+      "payments_refund_decided": "Result of the online refund confirmed",
+      "payments_refunded": "Online refund completed",
+      "payments_refunded_twice": "Warning: the money went back to the customer twice",
+      "gift_card_sold": "Gift card sold",
+      "gift_card_code_read": "Gift card number viewed",
+      "gift_card_blocked": "Gift card blocked",
+      "gift_card_reopened": "Gift card reopened",
+      "gift_card_extended": "Gift card expiry changed",
+      "gift_card_replaced": "Gift card replaced",
+      "record_discount_approved": "Price or discount approved"
+    },
+    "f": {
+      "total": "Total",
+      "paid": "Paid",
+      "tip": "Tip",
+      "credit": "On credit",
+      "amount": "Amount",
+      "from": "From invoice",
+      "credit_note": "Return no.",
+      "rest": "Left for the customer",
+      "exchange": "Exchange",
+      "cashier": "Cashier",
+      "refund": "Given back",
+      "method": "Method",
+      "parts": "Instalments",
+      "balance": "Amount split",
+      "first_due": "First due",
+      "ref": "Receipt no.",
+      "action": "Result",
+      "to": "New date",
+      "discount": "Discount"
+    },
+    "v": {
+      "method": {
+        "cash": "Cash",
+        "store": "Store credit",
+        "gift": "Gift card"
+      },
+      "action": {
+        "done": "Refunded",
+        "not_done": "Not refunded"
       }
     }
   }

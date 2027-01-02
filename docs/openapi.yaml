@@ -4238,6 +4238,33 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/history/{kind}/{id}:
+    get:
+      operationId: record_history
+      description: What happened to one record and to what belongs to it, newest first.
+        Needs the right to see the log and the record.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryOut'
+          description: ''
   /api/v1/import/{kind}:
     post:
       operationId: v1_import_create
@@ -16823,6 +16850,19 @@ components:
           pattern: ^\d{4}-\d{2}$
       required:
       - month
+    DetailOut:
+      type: object
+      properties:
+        field:
+          type: string
+        type:
+          type: string
+        value:
+          type: string
+      required:
+      - field
+      - type
+      - value
     DetailsIn:
       type: object
       description: What the help button sends by itself. Codes and our own addresses
@@ -17840,6 +17880,47 @@ components:
       - created_at
       - created_by_name
       - id
+    HistoryOut:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryRowOut'
+        more:
+          type: boolean
+      required:
+      - more
+      - rows
+    HistoryRowOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        who:
+          $ref: '#/components/schemas/WhoOut'
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailOut'
+        reason:
+          type: string
+        from_record:
+          type: boolean
+      required:
+      - action
+      - at
+      - details
+      - from_record
+      - id
+      - reason
+      - who
     HoldsEnum:
       enum:
       - weight
@@ -25859,6 +25940,16 @@ components:
         * `damaged` - Damaged
         * `quarantine` - Quarantine
         * `transit` - Transit
+    WhoOut:
+      type: object
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+      required:
+      - kind
+      - name
     WriteDownIn:
       type: object
       properties:
