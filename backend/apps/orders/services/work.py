@@ -71,7 +71,7 @@ def ready(o: Order, *, user) -> Order:
 
 
 def _as_ordered(ln: OrderLine) -> dict:
-    return ln.ordered or {"product": ln.product_id, "name_ar": ln.name_ar, "name_en": ln.name_en, "qty": str(ln.qty), "unit_price": str(ln.unit_price), "total": str(ln.total)}
+    return ln.ordered or {"product": ln.product_id, "name_ar": ln.name_ar, "name_en": ln.name_en, "qty": qty_text(ln.qty), "unit_price": str(ln.unit_price), "total": str(ln.total)}
 
 
 def _prepared(o: Order, ln: OrderLine, qty: Decimal, product_id: int | None) -> tuple:

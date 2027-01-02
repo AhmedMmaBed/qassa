@@ -820,7 +820,16 @@
     "design_sections": "A page can have up to {{max}} sections.",
     "design_changed": "Someone else changed the design after you opened it. Load the latest, then make your change again.",
     "design_pictures": "Up to {{max}} pictures. Delete one you do not use.",
-    "design_picture_used": "This picture is used in the published design or in the draft."
+    "design_picture_used": "This picture is used in the published design or in the draft.",
+    "order_branch": "Choose one of the branches to collect from.",
+    "order_slot": "This time is not available. Choose another.",
+    "order_more_than_ordered": "This is more than the customer ordered. Only a weight may be more, by 10% at most.",
+    "order_no_substitute": "The customer did not agree to a substitute. Contact them, or remove the product.",
+    "order_nothing_left": "Not every product can be removed. Cancel the order instead.",
+    "quote_answered": "This request was already answered or closed.",
+    "shop_charts_limit": "You reached the largest number of size charts.",
+    "shop_option_unknown": "The product has no such colour or size.",
+    "slots_too_many": "You reached the largest number of delivery times."
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -5173,6 +5182,72 @@
       "price": "Delivery price",
       "minimum": "Smallest order",
       "free_from": "Free from"
+    },
+    "tabExtras": "Extras",
+    "add": "Add",
+    "copy": "Copy",
+    "suits": "Suits your business",
+    "about": "Details",
+    "photoOf": "Which colour or size is this picture of?",
+    "photoAny": "All colours",
+    "extrasHelp": "Switch on only what suits your business. Everything here is optional.",
+    "e": {
+      "gift_wrap": "Gift wrapping",
+      "substitutes": "Ask the customer about substitutes",
+      "quotes": "Price requests",
+      "hide_prices": "Hide prices from visitors",
+      "wrap_price": "Wrapping price",
+      "install_price": "Installation price",
+      "days_ahead": "Choose a time up to (days ahead)",
+      "notice_hours": "Least notice (hours)",
+      "pickup_branches": "More branches to collect from"
+    },
+    "eh": {
+      "gift_wrap": "The customer chooses wrapping and writes the gift card's message",
+      "substitutes": "If something runs out: you call, send something similar that costs no more, or leave it out",
+      "quotes": "A visitor sends their cart and asks for a price, and you answer with a quotation",
+      "hide_prices": "For wholesale: only customers with a trade link see prices and buy",
+      "wrap_price": "0 is free. One amount for the whole order",
+      "install_price": "One amount for the order, offered with the products you mark in “Details”",
+      "days_ahead": "From 1 to 30 days",
+      "notice_hours": "A time that starts sooner than this cannot be chosen",
+      "pickup_branches": "Each branch has its own stock and prices, and the customer sees them before confirming"
+    },
+    "slots": "Delivery times",
+    "slotsHelp": "Once you add a time, no delivery order can be placed without choosing one.",
+    "noSlots": "No times: delivery has no set hour",
+    "slot_start": "From",
+    "slot_end": "To",
+    "slotMost": "Most orders",
+    "slotMostHelp": "On each day. Leave it empty for no limit",
+    "slotOn": "Offered to customers",
+    "charts": "Size charts",
+    "chartsHelp": "Make a chart once, then choose it in “Details” of each product.",
+    "noCharts": "No size charts",
+    "c": {
+      "name_ar": "Name in Arabic",
+      "name_en": "Name in English",
+      "rows": "The chart",
+      "example": "Size | Chest | Length\nM | 52 | 70\nL | 55 | 72",
+      "help": "The first line is the titles. Separate cells with | or paste from Excel."
+    },
+    "trade": "Trade customers",
+    "tradeHelp": "Make a link for each customer. With it they see their own prices and order by quantity. Prices come from price lists and customer groups. Whoever has the link sees this customer's prices.",
+    "tradeMake": "Make the link",
+    "tradeOnce": "Copy it now: it is not shown again. A new link for the same customer ends the old one.",
+    "tradeEnd": "End the link",
+    "a": {
+      "specs_ar": "Specifications in Arabic",
+      "specs_en": "Specifications in English",
+      "specs_ar_example": "الشاشة: 6.1 بوصة\nالذاكرة: 128 جيجا",
+      "specs_en_example": "Screen: 6.1 in\nStorage: 128 GB",
+      "specsHelp": "One on each line: the name, then : and the value. The same name on several products lets visitors compare them. Warranty comes from the product itself.",
+      "size_chart": "Size chart",
+      "min_qty": "Smallest quantity in an order",
+      "on_request": "Price on request",
+      "on_request_help": "The price is not shown and it cannot be bought directly. Switch on “Price requests” so visitors can ask",
+      "installs": "Can be installed",
+      "installs_help": "Installation is offered with delivery"
     }
   },
   "ord": {
@@ -5231,7 +5306,33 @@
       "time": "The time to keep it ended"
     },
     "pieces": "Choose the pieces",
-    "block": "Block"
+    "block": "Block",
+    "change": "Change the contents",
+    "changeHelp": "Type the real quantity or weight. 0 removes the product. Pieces cannot be added, and a weight may be 10% more at most.",
+    "ordered": "Ordered",
+    "qty": "Quantity",
+    "similar": "Replace with something similar",
+    "missing": "If something is missing",
+    "m": {
+      "call": "Call the customer",
+      "similar": "Send something similar that costs no more",
+      "remove": "Leave it out"
+    },
+    "gift": "Gift wrapping",
+    "install": "Installation",
+    "q": {
+      "tab": "Price requests",
+      "title": "Price request",
+      "yes": "Waiting",
+      "no": "Ended",
+      "none": "No price requests here",
+      "price": "Price of one",
+      "answer": "Make the quotation",
+      "days": "Valid for (days)",
+      "help": "A product left without a price is not in the quotation. Send it to the customer from the quotations screen.",
+      "byHand": "Contact the customer with a price, then close the request.",
+      "close": "Close without a quotation"
+    }
   },
   "design": {
     "title": "Shop design",

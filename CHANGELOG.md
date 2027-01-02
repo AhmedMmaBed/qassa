@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — what each kind of online shop needs (docs/ecommerce/SHOPS.md; each part off until the company turns it on)
+- Clothes: a picture for each colour and size charts. Electronics: specifications, and up to 4 products side by side.
+- Groceries: delivery times with a limit, goods by weight, substitutes, and ordering the same again. Gifts: wrapping and a card message. Home: installation, and collecting from other branches.
+- Wholesale: a private link shows a customer their own prices and an order sheet. Prices can be hidden from everyone else. Visitors can ask for a price, and the answer is a quotation.
+- While preparing an order the shop can record the real weight, take something out, or send a substitute that costs no more. The customer sees what changed.
 ### Added — the design of online shops (docs/ecommerce/SHOPS.md; off until the platform grants the feature)
 - Six themes, one for each kind of shop: home, fashion, grocery, electronics, beauty and gifts, wholesale. A shop opens with the one for its activity and may change it; nothing on the page is lost.
 - An editor beside a live preview on a phone or a computer: theme, colour, font, corners, and the sections of the home page, which are dragged into order.

@@ -9,6 +9,8 @@ import { ErrorText } from '../components/ErrorText'
 import { useSave } from '../components/hooks'
 import { Pager } from '../components/Pager'
 import { Dialog, Head, Icon, nameOf, useToast } from '../components/ui'
+import { flip } from '../components/week'
+import { AboutProduct, Charts, Slots, TradeCustomers } from '../shop/Extras'
 import { PictureButton } from '../shop/PictureButton'
 
 const TEXT = ['name_ar', 'name_en', 'licence_number', 'phone', 'whatsapp', 'email', 'address'] as const
@@ -16,9 +18,10 @@ const LONG = ['about_ar', 'about_en', 'returns_ar', 'returns_en'] as const
 const MOST: Record<string, number> = { name_ar: 80, name_en: 80, licence_number: 40, phone: 20, whatsapp: 20, email: 254, address: 300, about_ar: 1000, about_en: 1000, returns_ar: 3000, returns_en: 3000 }
 type Details = Record<(typeof TEXT)[number] | (typeof LONG)[number], string> & { branch: number | null; keep_back: number }
 type Selling = { sells: boolean; pickup: boolean; delivers: boolean; cod_max: string | null; hold_hours: number }
-type Shop = Details & Selling & { is_open: boolean; logo_url: string; address_url: string; missing: string[]; blocked: string; listed: number }
+type Extras = { pickup_branches: number[]; days_ahead: number; notice_hours: number; gift_wrap: boolean; wrap_price: string; install_price: string; substitutes: boolean; quotes: boolean; hide_prices: boolean }
+type Shop = Details & Selling & Extras & { suits: string[]; is_open: boolean; logo_url: string; address_url: string; missing: string[]; blocked: string; listed: number }
 type Row = { id: number; name_ar: string; name_en: string; category_name: string; image_url: string; sale_price: string | null; listed: boolean; featured: boolean; photos: number }
-type Photo = { id: number; image_url: string }
+type Photo = { id: number; image_url: string; option: string }
 const GAP = { display: 'grid', gap: 14 }
 const KEY = [['shop']]
 
@@ -55,11 +58,13 @@ function Photos({ row, onClose }: { row: Row; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['shop', 'photos', row.id], queryFn: () => api<Photo[]>(`/shop/products/${row.id}/photos`) })
+  const about = useQuery({ queryKey: ['shop', 'about', row.id], queryFn: () => api<{ options: string[] }>(`/shop/products/${row.id}/details`), enabled: row.listed })
   const drop = useSave(KEY)
   return <Dialog open title={nameOf(row, i18n.language)} onClose={onClose}>
     <p className="small muted">{t('shop.photosHelp')}</p>
     <ErrorText error={q.error ?? drop.error} />
     <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>{q.data?.map((p) => <span key={p.id} style={{ display: 'grid', gap: 4 }}><img src={p.image_url} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 10 }} />
+      {!!about.data?.options.length && <select className="input" style={{ width: 96 }} aria-label={t('shop.photoOf')} title={t('shop.photoOf')} disabled={drop.busy} value={p.option} onChange={(e) => drop.save({ path: `/shop/photos/${p.id}`, method: 'PATCH', body: { option: e.target.value } })}><option value="">{t('shop.photoAny')}</option>{about.data.options.map((o) => <option key={o}>{o}</option>)}</select>}
       <button type="button" className="btn sm ghost" disabled={drop.busy} onClick={() => drop.save({ path: `/shop/photos/${p.id}`, method: 'DELETE' })}>{t('common.delete')}</button></span>)}
       {q.data?.length === 0 && <span className="muted">{t('shop.noPhotos')}</span>}</div>
     {(q.data?.length ?? 8) < 8 && <PictureButton path={`/shop/products/${row.id}/photos`} onDone={() => qc.invalidateQueries({ queryKey: ['shop'] })} />}
@@ -72,6 +77,7 @@ function ProductList({ editor }: { editor: boolean }) {
   const [f, setF] = useState({ search: '', listed: '', page: 1 })
   const [sure, setSure] = useState<boolean | null>(null)
   const [photos, setPhotos] = useState<Row | null>(null)
+  const [about, setAbout] = useState<Row | null>(null)
   const q = useQuery({ queryKey: ['shop', 'products', f], queryFn: () => api<{ count: number; page_size: number; results: Row[] }>(`/shop/products?${new URLSearchParams({ search: f.search, listed: f.listed, page: String(f.page) })}`), placeholderData: keepPreviousData })
   const all = useQuery({ queryKey: ['shop', 'matching', f.search], queryFn: () => api<{ count: number }>(`/shop/products?${new URLSearchParams({ search: f.search })}`), enabled: sure !== null })
   const save = useSave<{ changed: number }>(KEY, (r) => { toast(t('shop.changed', { n: r.changed })); setSure(null) })
@@ -87,6 +93,7 @@ function ProductList({ editor }: { editor: boolean }) {
       <span className="row" style={{ gap: 10, minWidth: 0, flex: '1 1 220px' }}>{r.image_url ? <img src={r.image_url} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8 }} /> : <Icon name="box" />}<span style={{ minWidth: 0 }}><b>{nameOf(r, i18n.language)}</b><br /><span className="small muted">{r.category_name} {r.sale_price && <bdi>{r.sale_price}</bdi>}</span></span></span>
       <span className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
         {editor && <button className="btn sm ghost" onClick={() => setPhotos(r)}>{t('shop.photos', { n: r.photos })}</button>}
+        {editor && r.listed && <button className="btn sm ghost" onClick={() => setAbout(r)}>{t('shop.about')}</button>}
         {r.listed && <label className="chk"><span>{t('shop.featured')}</span><input type="checkbox" className="sw" disabled={!editor || save.busy} checked={r.featured} onChange={(e) => save.save({ path: '/shop/products', body: { ids: [r.id], featured: e.target.checked } })} /></label>}
         <label className="chk"><span>{t('shop.inShop')}</span><input type="checkbox" className="sw" disabled={!editor || save.busy} checked={r.listed} onChange={(e) => save.save({ path: '/shop/products', body: { ids: [r.id], listed: e.target.checked } })} /></label>
       </span></div>)}
@@ -97,6 +104,7 @@ function ProductList({ editor }: { editor: boolean }) {
       <p>{t(sure ? 'shop.sureShow' : 'shop.sureHide', { n: all.data?.count ?? '…' })}</p><ErrorText error={save.error} />
     </Dialog>
     {photos && <Photos row={photos} onClose={() => setPhotos(null)} />}
+    {about && <AboutProduct row={about} onClose={() => setAbout(null)} />}
   </div>
 }
 
@@ -143,11 +151,39 @@ function SellingForm({ shop, owner }: { shop: Shop; owner: boolean }) {
   </div>{can('orders.manage') && <Zones owner={owner} />}</>
 }
 
+const SWITCHES = ['gift_wrap', 'substitutes', 'quotes', 'hide_prices'] as const
+
+function ExtrasForm({ shop, owner, editor }: { shop: Shop; owner: boolean; editor: boolean }) {
+  const { t, i18n } = useTranslation()
+  const { can } = useAuth()
+  const toast = useToast()
+  const { branches } = useBranch()
+  const [d, setD] = useState<Extras>(() => Object.fromEntries((['pickup_branches', 'days_ahead', 'notice_hours', 'wrap_price', 'install_price', ...SWITCHES] as const).map((k) => [k, shop[k]])) as unknown as Extras)
+  const set = (v: Partial<Extras>) => setD((o) => ({ ...o, ...v }))
+  const save = useSave<Shop>(KEY, () => toast(t('common.saved')))
+  const off = !owner || save.busy
+  const others = branches.filter((b) => b.business_type === 'retail' && b.id !== shop.branch)
+  const fits = (k: string) => shop.suits.includes(k) && <> <span className="pill good">{t('shop.suits')}</span></>
+  return <><div className="card" style={GAP}>
+    <p className="small muted" style={{ margin: 0 }}>{t('shop.extrasHelp')}</p>
+    {SWITCHES.map((k) => <label className="chk" key={k}><span>{t(`shop.e.${k}`)}{fits(k)}<br /><span className="small muted">{t(`shop.eh.${k}`)}</span></span><input type="checkbox" className="sw" disabled={off} checked={d[k]} onChange={(e) => set({ [k]: e.target.checked })} /></label>)}
+    <div className="two">{(['wrap_price', 'install_price'] as const).map((k) => <label className="field" key={k}><span>{t(`shop.e.${k}`)}{k === 'install_price' && fits('installs')}</span><input className="input" dir="ltr" inputMode="decimal" disabled={off} value={d[k]} onChange={(e) => set({ [k]: e.target.value })} /><span className="small muted">{t(`shop.eh.${k}`)}</span></label>)}
+      <label className="field">{t('shop.e.days_ahead')}<input className="input" type="number" min={1} max={30} disabled={off} value={d.days_ahead} onChange={(e) => set({ days_ahead: Math.trunc(Number(e.target.value)) || 0 })} /><span className="small muted">{t('shop.eh.days_ahead')}</span></label>
+      <label className="field">{t('shop.e.notice_hours')}<input className="input" type="number" min={0} max={168} disabled={off} value={d.notice_hours} onChange={(e) => set({ notice_hours: Math.trunc(Number(e.target.value)) || 0 })} /><span className="small muted">{t('shop.eh.notice_hours')}</span></label></div>
+    {!!others.length && <div><b>{t('shop.e.pickup_branches')}</b>{fits('pickup_branches')}<p className="small muted" style={{ marginBlock: 4 }}>{t('shop.eh.pickup_branches')}</p>
+      {others.map((b) => <label className="chk" key={b.id}><span>{nameOf(b, i18n.language)}</span><input type="checkbox" className="sw" disabled={off} checked={d.pickup_branches.includes(b.id)} onChange={() => set({ pickup_branches: flip(d.pickup_branches, b.id) })} /></label>)}</div>}
+    <ErrorText error={save.error} />
+    {owner && <button className="btn primary" style={{ justifySelf: 'start' }} disabled={save.busy} onClick={() => save.save({ path: '/shop', method: 'PATCH', body: { ...d, wrap_price: d.wrap_price || '0', install_price: d.install_price || '0' } })}>{t('common.save')}</button>}
+  </div>{can('orders.manage') && <Slots owner={owner} />}<Charts owner={editor} />{owner && can('customers.view') && <TradeCustomers />}</>
+}
+
+const TABS = { products: 'shop.tabProducts', details: 'shop.tabDetails', selling: 'shop.tabSelling', extras: 'shop.tabExtras' }
+
 export default function OnlineShop() {
   const { t } = useTranslation()
   const { can } = useAuth()
   const owner = can('org.manage')
-  const [tab, setTab] = useState<'products' | 'details' | 'selling'>('products')
+  const [tab, setTab] = useState<keyof typeof TABS>('products')
   const q = useQuery({ queryKey: ['shop', 'details'], queryFn: () => api<Shop>('/shop'), refetchOnWindowFocus: false })
   const turn = useSave(KEY)
   const x = q.data
@@ -167,7 +203,7 @@ export default function OnlineShop() {
       <p className="small muted" style={{ margin: 0 }}>{t(x.sells ? 'shop.sellsNow' : 'shop.viewOnly')} {x.is_open && t('shop.delay')}</p>
       <ErrorText error={turn.error} />
     </div>
-    <div className="row" style={{ gap: 8 }} role="tablist">{(['products', 'details', 'selling'] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn sm ${tab === k ? 'primary' : ''}`} onClick={() => setTab(k)}>{t(k === 'products' ? 'shop.tabProducts' : k === 'details' ? 'shop.tabDetails' : 'shop.tabSelling')}</button>)}</div>
-    {tab === 'products' ? <ProductList editor={can('inventory.adjust')} /> : tab === 'details' ? <DetailsForm shop={x} owner={owner} /> : <SellingForm shop={x} owner={owner} />}
+    <div className="row" style={{ gap: 8 }} role="tablist">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={`btn sm ${tab === k ? 'primary' : ''}`} onClick={() => setTab(k)}>{t(TABS[k])}</button>)}</div>
+    {tab === 'products' ? <ProductList editor={can('inventory.adjust')} /> : tab === 'details' ? <DetailsForm shop={x} owner={owner} /> : tab === 'selling' ? <SellingForm shop={x} owner={owner} /> : <ExtrasForm shop={x} owner={owner} editor={can('inventory.adjust')} />}
   </div>
 }

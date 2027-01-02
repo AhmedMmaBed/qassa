@@ -37,12 +37,17 @@ class OrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+def in_branches(request, qs):
+    """Of the branches this member works in."""
+    branches = request.membership.branch_ids()
+    return qs if branches is None else qs.filter(branch_id__in=branches)
+
+
 class OrderAPIView(TenantAPIView):
     required_feature = visit.FEATURE
 
     def rows(self):
-        qs, branches = Order.objects.select_related("branch", "invoice"), self.request.membership.branch_ids()
-        return qs if branches is None else qs.filter(branch_id__in=branches)
+        return in_branches(self.request, Order.objects.select_related("branch", "invoice"))
 
     def order(self, pk):
         o = get_object_or_404(self.rows(), pk=pk)
@@ -68,6 +73,7 @@ class OrdersView(OrderAPIView):
         counts = {name: 0 for name in GROUPS if name != "ended"}
         for x in qs.exclude(status__in=GROUPS["ended"]).values("status").annotate(n=Count("id")).order_by():
             counts[next(g for g, states in GROUPS.items() if x["status"] in states)] += x["n"]
+        counts["quotes"] = in_branches(request, QuoteRequest.objects.filter(is_open=True)).count()
         if text := q.get("search", "").strip()[:40]:
             qs = qs.filter(Q(number__icontains=text) | Q(name__icontains=text) | Q(phone__contains=text))
         else:
@@ -336,8 +342,7 @@ class QuoteSerializer(serializers.ModelSerializer):
 
 class QuoteAPIView(OrderAPIView):
     def rows(self):
-        qs, branches = QuoteRequest.objects.select_related("branch", "quotation"), self.request.membership.branch_ids()
-        return qs if branches is None else qs.filter(branch_id__in=branches)
+        return in_branches(self.request, QuoteRequest.objects.select_related("branch", "quotation"))
 
 
 class QuotesView(QuoteAPIView):
@@ -350,13 +355,13 @@ class QuotesView(QuoteAPIView):
         return Response({"count": qs.count(), "page": page, "page_size": PAGE, "results": QuoteSerializer(qs.order_by("-id")[(page - 1) * PAGE:page * PAGE], many=True).data})
 
 
-class PriceIn(serializers.Serializer):
+class QuotedIn(serializers.Serializer):
     position = serializers.IntegerField(min_value=0, max_value=100)
     price = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
 
 
 class AnswerIn(serializers.Serializer):
-    lines = PriceIn(many=True, allow_empty=False, max_length=100)
+    lines = QuotedIn(many=True, allow_empty=False, max_length=100)
     valid_days = serializers.IntegerField(min_value=1, max_value=365, default=7)
 
 

@@ -370,7 +370,7 @@ class NginxTest(unittest.TestCase):
 
     def test_the_cart_and_the_checkout_are_a_service_of_their_own(self):
         noor = f"noor.{SHOPS}"
-        for path in ("/cart", "/en/cart", "/cart/abc.css", "/checkout", "/en/checkout", "/o/Tok_en-1", "/en/o/Tok_en-1"):
+        for path in ("/cart", "/en/cart", "/cart/abc.css", "/checkout", "/en/checkout", "/o/Tok_en-1", "/en/o/Tok_en-1", "/quote", "/en/quote", "/trade", "/trade/Tok_en-1", "/en/trade"):
             with self.subTest(path):
                 Backend.seen.clear()
                 for method in ("GET", "GET", "POST"):
@@ -378,7 +378,7 @@ class NginxTest(unittest.TestCase):
                 self.assertEqual(len(Backend.seen), 3)       # never kept
                 self.assertEqual((Backend.seen[0][1]["Cookie"], Backend.seen[0][1]["X-Forwarded-For"]), ("cart=1-2", "5.5.5.5, 127.0.0.1"))
                 self.assertEqual(self.get(path, noor, method="DELETE")[0], 403)
-        for path in ("/cartoon", "/order", "/p/1", "/en/checkouts"):
+        for path in ("/cartoon", "/order", "/p/1", "/en/checkouts", "/compare/1-2", "/quotes", "/trader"):
             self.assertEqual(self.get(path, noor, method="POST")[0], 403, path)
 
 

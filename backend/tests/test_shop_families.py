@@ -137,6 +137,7 @@ def test_groceries_by_weight_at_a_chosen_time_with_a_substitute(noor):  # noqa: 
     r = w.post(f"{o.id}/change", {"lines": [{"line": a["id"], "qty": "2.150"}, {"line": b["id"], "qty": "4", "product": other.id}]})
     assert r.status_code == 200, r.content
     assert (r.json()["goods_total"], r.json()["total"]) == ("4.150", "5.650") and r.json()["lines"][1]["unit_price"] == "0.500"
+    assert r.json()["lines"][0]["ordered"]["qty"] == "2"
     assert w.level(tomatoes) == (20, D("2.150")) and w.level(milk) == (10, 0) and w.level(other) == (10, 4)
     w.agree()
     text = w.web("get", f"/o/{o.token}").content.decode()
@@ -614,9 +615,11 @@ def test_who_may_and_other_companies(noor):  # noqa: F811
         if "/quotes/" not in path and not path.endswith("/change"):
             assert call(w.c, method, path, body).status_code in (200, 201, 204), (method, path)
     # another branch's requests are not theirs
+    assert till.get("/api/v1/orders").json()["counts"]["quotes"] == 0
     far = second_branch(w)
     with tenant_context(w.t.id):
         QuoteRequest.objects.update(branch=far, is_open=True)
+    assert till.get("/api/v1/orders").json()["counts"]["quotes"] == 0 and w.c.get("/api/v1/orders").json()["counts"]["quotes"] == 1
     assert till.get("/api/v1/orders/quotes").json()["count"] == 0 and w.c.get("/api/v1/orders/quotes").json()["count"] == 1
     assert call(till, "post", f"orders/quotes/{q}/close", {}).status_code == 404
 

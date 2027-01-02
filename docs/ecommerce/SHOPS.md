@@ -1,6 +1,6 @@
 # Online shops: how they run
 
-Phases 1 to 3 of [PLAN.md](PLAN.md). Visitors see products, prices and whether they are available. Where the company turned orders on, they also order for delivery or pickup and pay on receipt. There is no online payment yet: it waits for KlickPay's production address.
+Phases 1 to 4 of [PLAN.md](PLAN.md). Visitors see products, prices and whether they are available. Where the company turned orders on, they also order for delivery or pickup and pay on receipt. There is no online payment yet: it waits for KlickPay's production address.
 
 | Part | Where |
 |---|---|
@@ -9,6 +9,7 @@ Phases 1 to 3 of [PLAN.md](PLAN.md). Visitors see products, prices and whether t
 | Visitors' pages | `apps/storefront/pages.py`, run by the `storefront` service with `qassa.shop_settings` |
 | Cart, checkout and the customer's order page | `backend/apps/orders/pages.py`, run by the `checkout` service with `qassa.checkout_settings` |
 | Orders in the back-office | `/orders`: `frontend/src/pages/Orders.tsx`, `apps/orders/api/views.py`, `apps/orders/services/` |
+| What each kind of shop adds | `frontend/src/shop/Extras.tsx`; `apps/orders/services/slots.py`, `trade.py`, `quotes.py` |
 | The editor | `/shop/design`: `frontend/src/pages/ShopDesign.tsx`, `apps/storefront/services/design.py` and `sections.py` |
 | The six themes | `backend/apps/themes/builtin/`: `theme.json`, `style.css`, `templates/*.liquid`, the files a designer's theme will have. Five of them start from `basic` and hold only what differs |
 
@@ -58,6 +59,28 @@ Phases 1 to 3 of [PLAN.md](PLAN.md). Visitors see products, prices and whether t
 - **Limits:** 3 waiting orders for a phone, 200 for a shop, 20 orders an hour from one address (`THROTTLE_SHOP_ORDER`), and the most cash the shop or the law allows at the door.
 - **Not yet:** promotions and coupons in online orders, messages sent by themselves to the customer (there is a WhatsApp button), delivery companies.
 - The delivery price is a line of the invoice, a product with the code `ONLINE-DELIVERY`.
+
+## What each kind of shop adds
+All of it is off until the company turns it on («مميزات إضافية» and «التفاصيل» of a product). Any shop may use any of it; the screen only marks what suits the activity (`SUITS` in `manage.py`).
+
+| For | What |
+|---|---|
+| Clothes | A picture for each colour, size charts, and a sold-out size that is shown but cannot be chosen |
+| Groceries | Adding from the list without leaving it, goods by weight, delivery times, what to do when something is missing, the same order again |
+| Electronics | Specifications, up to 4 products side by side at `/compare/12-7-40`, warranty, and the serial when it is handed over |
+| Gifts | Wrapping at a price, a message for the card, a chosen day |
+| Home | Measures in the specifications, installation at a price, more branches to collect from |
+| Wholesale | Prices only for customers with a link, prices by quantity, a smallest quantity, an order sheet at `/trade`, price requests |
+
+- **Once a delivery time exists, a delivery order needs one.** `most` counts the open and delivered orders of that day; a cancelled one frees its place.
+- **Changing an order while preparing it:** pieces may only go down, a weighed line may be 10% over (`OVER`), and a substitute needs the customer's consent at checkout and never costs more than the line it replaces. The order keeps what was first asked, and the customer's page shows both.
+- **Another branch** brings its own shelf and its own prices. They are shown on the review page, before the customer confirms.
+- **A trade link is a password.** It is shown once and only its hash is kept. A new link for the same customer ends the old one, and it works for 90 days in a browser. The order goes to that customer's account, whatever phone is typed. Prices come from price lists and customer groups.
+- **Hidden prices are nowhere in the page:** not in the cart, the data for search engines or the WhatsApp text.
+- **A price request reserves nothing and is not an order.** Answering it makes an ordinary quotation at prices a person typed (needs the feature `quotations`); without that feature it can only be closed. 3 open for a phone, 200 for a shop.
+- Wrapping and installation are invoice lines, products with the codes `ONLINE-WRAP` and `ONLINE-INSTALL`.
+- A product without a unit keeps the till's limit of 50 in a line. Give wholesale goods a unit.
+- **Not built:** ordering by the carton, buying on credit, turning a quotation into an online order, and printing the gift card.
 
 ## Switching it on
 1. Buy a domain that is not `kuw1.com`. Point `*.<domain>` at the server.

@@ -40,9 +40,10 @@ So none of its filters are used. Ours count what they are about to build before 
 | both, as designed | no | none |
 
 ## What a theme is given
-- `site` on every page: `name`, `about`, `logo`, `whatsapp`, `phone`, `address`, `categories`, `options` and the addresses `home_url`, `products_url`, `search_url`, `cart_url` (empty when the shop takes no orders), `other_language_url`. Also `t` (the words), `lang` and `title`.
+- `site` on every page: `name`, `about`, `logo`, `whatsapp`, `phone`, `address`, `categories`, `options` and the addresses `home_url`, `products_url`, `search_url`, `cart_url` (empty when the shop takes neither orders nor price requests), `trade_url` (only when prices are hidden), `here` (this page, for a button that comes back), `other_language_url`. Also `t` (the words), `lang` and `title`.
 - `home`: `sections`. Each has `id` and `type`, and what `fill()` in `apps/storefront/services/sections.py` puts in it. Keep `id="s-<id>"` on its element: the editor goes to it.
-- `list`: `products`, `previous_url`, `next_url`, `query`. `product`: `product`, `products` (similar ones). `message`: `message`.
+- `list`: `products`, `previous_url`, `next_url`, `query`. `product`: `product`, `products` (similar ones), `compare` (links). `compare`: products side by side, a row for each specification. `message`: `message`.
+- **`take` of a product or an option** says what its button does: `buy`, `quote` (its price is empty), or nothing. A theme must follow it and never assume a price. `least` is the quantity to start from.
 - `theme.json` may name a `base`: its templates and style come first, and the theme holds only what differs. `options` are choices for the company, written on `<body>` as `data-<key>="<value>"` for the style to read.
 - The company's colour, font and corners arrive as `--accent`, `--accent-ink`, `--body`, `--head`, `--r` and `--r-big`. Use them and not fixed ones.
 
