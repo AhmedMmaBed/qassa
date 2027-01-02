@@ -601,9 +601,10 @@ def cash_left(inv) -> Decimal:
     return max(ZERO, (BuyingSettings.current().cash_limit or ZERO) - used)
 
 
-def cash_allowed(inv, plan) -> None:
+def cash_allowed(inv, plan, user) -> bool:
     """The money leaves before anybody has approved, so nothing may be left to decide: the whole first delivery, received today, at the prices it was
-    received at, with its paper attached and inside the day's limit. The whole bill, because a part would put a debt in the books that nobody approved."""
+    received at, with its paper attached and inside the day's limit. The whole bill, because a part would put a debt in the books that nobody approved.
+    And never by one person from the first line to the drawer, as long as somebody else could do a part of it. True: nobody else could."""
     live = [r for r in plan["receipts"] if r["kept"] > 0]
     if inv.status != S.ACCOUNTING or inv.bills.exists() or not live or plan["amount"] <= 0:
         raise DomainError(code="invoice_cash_first_only")
@@ -615,6 +616,12 @@ def cash_allowed(inv, plan) -> None:
         raise DomainError(code="invoice_cash_paper")
     if plan["amount"] > (left := cash_left(inv)):
         raise DomainError(code="invoice_cash_limit", details={"left": str(left)})
+    if _hands(inv) - {user.id}:
+        return False
+    try:
+        return second_person(inv.tenant_id, user, {user.id}, "inventory.purchase", places=[(inv.branch_id, inv.warehouse_id)])
+    except DomainError as e:
+        raise DomainError(code="invoice_cash_alone") from e
 
 
 def pay_on_arrival(inv, *, user, version, amount) -> PurchaseInvoice:
@@ -628,14 +635,14 @@ def pay_on_arrival(inv, *, user, version, amount) -> PurchaseInvoice:
         plan = compare(inv)
         if version != inv.version or money(amount) != plan["amount"]:
             raise ConflictError(code="invoice_changed", details={"amount": str(plan["amount"])})
-        cash_allowed(inv, plan)
+        alone = cash_allowed(inv, plan, user)
         _duplicate(inv)
         _book(inv, plan, user=user, extras={}, reason="", posted_on=None)
         if balance(inv) != plan["amount"]:                   # a credit of this supplier covered some of it
             raise DomainError(code="invoice_cash_undecided")
-        inv.cash_paid, inv.cash_on, inv.cash_by = plan["amount"], accounting_date(), user
+        inv.cash_paid, inv.cash_on, inv.cash_by, inv.alone = plan["amount"], accounting_date(), user, inv.alone or alone
         inv.save()
-        _log(inv, "cash_on_arrival", user, amount=str(plan["amount"]))
+        _log(inv, "cash_on_arrival", user, amount=str(plan["amount"]), alone=alone)
         return pay(inv, user=user, amount=plan["amount"], method="cash")
 
 

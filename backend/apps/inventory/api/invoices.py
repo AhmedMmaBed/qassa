@@ -159,10 +159,10 @@ def _compared(inv) -> dict:
                                      "difference": str(x["difference"])} for x in r["lines"]]} for r in c["receipts"]]}
 
 
-def _cash(inv) -> dict:
+def _cash(request, inv) -> dict:
     """Whether it may be paid from the drawer now, before the approval, and why not."""
     try:
-        invoices.cash_allowed(inv, invoices.compare(inv))
+        invoices.cash_allowed(inv, invoices.compare(inv), request.user)
         why = None
     except DomainError as e:
         why = e.code
@@ -204,7 +204,7 @@ def invoice_out(request, inv) -> dict:
             "files": [{"id": f.id, "name": f.name, "kind": f.kind, "size": f.size, "by": _who(f.created_by), "at": f.created_at} for f in inv.files.all()],
             "may_take": _may_take(inv), "returns": _may_replace(inv),
             "far_prices": invoices.far_prices(inv) if inv.status == S.DRAFT else [],
-            "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None, "cash": _cash(inv) if inv.status == S.ACCOUNTING else None,
+            "waiting": _compared(inv) if inv.status == S.ACCOUNTING else None, "cash": _cash(request, inv) if inv.status == S.ACCOUNTING else None,
             "cash_paid": {**_step(inv.cash_by, inv.cash_on), "amount": str(inv.cash_paid), "checked": _step(inv.checked_by, inv.checked_at), "problem": inv.cash_problem,
                           "note": inv.check_note} if inv.cash_on else None,
             "receipts": [{"id": g.id, "number": g.number, "received_on": g.received_on, "total": str(g.total), "extra": x.extra} for x in inv.links.all() for g in [x.receipt]],

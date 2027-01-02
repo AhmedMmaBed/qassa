@@ -856,7 +856,8 @@
     "invoice_cash_limit": "This is above the cash allowed for this supplier today before the approval. KD {{left}} is left",
     "invoice_cash_checked": "No cash waits to be checked on this invoice",
     "invoice_cash_limit_needed": "Set the cash limit before the approval first. Type 0 to allow none",
-    "invoice_approval_waiting": "This cannot be switched off while invoices are unfinished ({{count}}). Approve or cancel them, or check their cash, first"
+    "invoice_approval_waiting": "This cannot be switched off while invoices are unfinished ({{count}}). Approve or cancel them, or check their cash, first",
+    "invoice_cash_alone": "The same person wrote this invoice and counted its goods. Somebody else pays the cash, or the accountant approves it first"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",

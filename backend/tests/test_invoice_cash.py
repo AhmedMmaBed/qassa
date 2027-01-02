@@ -130,6 +130,32 @@ def test_needs_an_open_drawer_and_keeps_to_the_law(shop, people, monkeypatch):  
     books_ok(t)
 
 
+def test_one_person_does_not_do_all_of_it(shop, people, drawer):  # noqa: F811
+    t, owner, branch = shop
+    buyer, counter, boss = people
+    a = product(owner)
+    mine = came((buyer, buyer, boss), branch, supplier(), a)
+    assert buyer.get(f"{URL}/{mine['id']}").json()["cash"]["problem"] == "invoice_cash_alone"
+    assert code(hand(buyer, mine)) == "invoice_cash_alone" and not SupplierBill.objects.exists()
+    assert hand(counter, mine).status_code == 201                                        # somebody else hands the money over
+    sup = supplier("Other")
+    r = boss.post(API + "inventory/receipts", {"branch_id": branch.id, "supplier_id": sup.id, "lines": [{"product_id": a.id, "qty": "1", "unit_cost": "5"}]})
+    assert r.status_code == 201, r.content
+    own = sent(boss, paper(branch, sup, [(a, 1, "5")], ref="INV-2"))                     # goods already in stock, brought in by the same person
+    assert put(boss, own, picture("red")).status_code == 201
+    assert boss.post(f"{URL}/{own['id']}/take-receipt", {"receipt_id": r.json()["id"]}).status_code == 200
+    assert code(hand(boss, own)) == "invoice_cash_alone"
+    books_ok(t)
+
+
+def test_a_shop_of_one_person_may_pay_and_it_is_marked(shop, drawer):  # noqa: F811
+    t, owner, branch = shop
+    boss = client_for(owner, t)
+    done = hand(boss, came((boss, boss, boss), branch, supplier(), product(owner))).json()
+    assert done["alone"] and done["cash_to_check"]
+    assert boss.post(f"{URL}/{done['id']}/cash-ok", {}).status_code == 200
+
+
 def test_a_second_person_checks(shop, people, drawer):  # noqa: F811
     t, owner, branch = shop
     buyer, counter, boss = people

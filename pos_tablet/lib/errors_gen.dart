@@ -240,6 +240,7 @@ const serverErrors = <String, List<String>>{
   "invite_link_not_available": ["لا يمكن إظهار رابط هذا المستخدم: حسابه موقوف أو مرتبط بشركة أخرى. أعد إرسال الدعوة.", "This person's link can't be shown: the account is stopped or belongs to another company too. Resend the invitation."],
   "invoice_approval_off": ["اعتماد فواتير الموردين غير مفعّل", "Approval of supplier invoices is switched off"],
   "invoice_approval_waiting": ["لا يمكن الإيقاف وهناك فواتير لم تنتهِ ({{count}}). اعتمدها أو ألغها أو راجع الكاش أولًا", "This cannot be switched off while invoices are unfinished ({{count}}). Approve or cancel them, or check their cash, first"],
+  "invoice_cash_alone": ["نفس الشخص كتب الفاتورة وعدّ بضاعتها. لازم شخص آخر يدفع الكاش أو يعتمدها المحاسب أولًا", "The same person wrote this invoice and counted its goods. Somebody else pays the cash, or the accountant approves it first"],
   "invoice_cash_checked": ["لا يوجد كاش ينتظر المراجعة في هذه الفاتورة", "No cash waits to be checked on this invoice"],
   "invoice_cash_first_only": ["الدفع كاش قبل الاعتماد لأول دفعة من بضاعة الفاتورة فقط، بعد عدّها", "Cash before the approval is only for the first goods of an invoice, once they are counted"],
   "invoice_cash_limit": ["المبلغ أكبر من المسموح كاش لهذا المورد اليوم قبل الاعتماد. المتبقي {{left}} د.ك", "This is above the cash allowed for this supplier today before the approval. KD {{left}} is left"],
