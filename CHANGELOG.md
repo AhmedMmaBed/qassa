@@ -8,6 +8,12 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
 - Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
 
+### Added — online payments for subscribed companies, through more than one payment company (D-028)
+- The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
+- A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.
+- A refund that got no answer stays reserved and is never sent twice. UPayments is asked about it by itself; after a day someone can record what happened, and what UPayments says decides.
+- UPayments has not been tried with a real test account yet, so it works in their sandbox only until `UPAYMENTS_PRODUCTION_URL` is set.
+
 ### Added — a picture of the page with a support request
 - The help button takes a picture of the open page. Names, phones, codes, photos and typed text are covered on the device before anything is sent: only the system's own words, amounts and dates stay readable. The person sees it first, can cover more, or leaves it out.
 - Seen by whoever sent the request, whoever manages the company, and our support team. Every opening is in the audit log.

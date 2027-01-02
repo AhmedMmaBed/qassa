@@ -5718,8 +5718,8 @@ paths:
   /api/v1/payments/account:
     get:
       operationId: v1_payments_account_retrieve
-      description: 'The salon''s KlickPay account: where the opening stands, the documents
-        checklist, and the booking-deposit policy.'
+      description: Where the salon stands with the payment companies, its KlickPay
+        documents checklist, and the booking-deposit policy.
       tags:
       - v1
       security:
@@ -5734,8 +5734,8 @@ paths:
           description: ''
     patch:
       operationId: v1_payments_account_partial_update
-      description: 'The salon''s KlickPay account: where the opening stands, the documents
-        checklist, and the booking-deposit policy.'
+      description: Where the salon stands with the payment companies, its KlickPay
+        documents checklist, and the booking-deposit policy.
       tags:
       - v1
       requestBody:
@@ -5848,12 +5848,71 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/payments/providers/{code}/choose:
+    post:
+      operationId: v1_payments_providers_choose_create
+      description: Which of its open accounts new links are made with. Links already
+        sent, and refunds, stay with the account they were made with.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/payments/providers/{code}/keys:
+    post:
+      operationId: v1_payments_providers_keys_create
+      description: |-
+        The salon already has an account at this payment company and enters its keys. They are never shown again, and nothing is taken
+        with them until the platform has switched the account on.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeysIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KeysIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KeysIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/payments/refunds/{id}/decide:
     post:
       operationId: v1_payments_refunds_decide_create
       description: |-
-        A refund KlickPay never answered: someone checks it at KlickPay and records what happened. It moves money in
-        the books, so it is for whoever manages the KlickPay account, and not for the platform's accountant.
+        A refund the payment company never answered: someone checks it there and records what happened. It moves money in
+        the books, so it is for whoever manages the company's account, and not for the platform's accountant.
       parameters:
       - in: path
         name: id
@@ -18434,6 +18493,27 @@ components:
           maxLength: 500
       required:
       - token
+    KeysIn:
+      type: object
+      properties:
+        client_id:
+          type: string
+          pattern: ^[!-~]*$
+          maxLength: 200
+        client_secret:
+          type: string
+          writeOnly: true
+          pattern: ^[!-~]*$
+          maxLength: 500
+        webhook_secret:
+          type: string
+          writeOnly: true
+          pattern: ^[!-~]*$
+          maxLength: 500
+      required:
+      - client_id
+      - client_secret
+      - webhook_secret
     LandedCostIn:
       type: object
       properties:
@@ -19729,15 +19809,27 @@ components:
         environment:
           $ref: '#/components/schemas/EnvironmentEnum'
         client_id:
-          type: string
-          maxLength: 200
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 200
+          - type: string
+            maxLength: 0
         client_secret:
-          type: string
           writeOnly: true
-          maxLength: 500
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 500
+          - type: string
+            maxLength: 0
         merchant_token:
-          type: string
-          maxLength: 200
+          oneOf:
+          - type: string
+            pattern: ^[!-~]*$
+            maxLength: 200
+          - type: string
+            maxLength: 0
         commission_percent:
           type: string
           format: decimal
