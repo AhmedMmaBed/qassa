@@ -199,7 +199,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
           {writtenOff > 0n && <span className="pill warn">{t('inv.writtenOff')}: {formatKWD(inv.state.written_off!, lang)}</span>}
           {inv.state.balance === '0.000' ? writtenOff === 0n && <span className="pill good">{t('inv.paid')}</span> : inv.state.balance.startsWith('-') ? <span className="pill warn">{t('inv.owedToCustomer')}: {formatKWD(inv.state.balance.slice(1), lang)}</span> : <span className="pill bad">{t('inv.balance')}: {formatKWD(inv.state.balance, lang)}</span>}</div>
       </div>
-      <div className="tw"><table><thead><tr><th>{t('svc.service')}</th><th>{t('pos.qty')}</th><th className="n">{t('svc.price')}</th><th className="n">{t('pos.discount')}</th><th className="n">{t('pos.total')}</th>
+      <div className="tw"><table><thead><tr><th>{t(has('retail_pos') ? 'till.item' : 'svc.service')}</th><th>{t('pos.qty')}</th><th className="n">{t('svc.price')}</th><th className="n">{t('pos.discount')}</th><th className="n">{t('pos.total')}</th>
         {mode === 'return' && <th className="n">{t('inv.returnAmount')}</th>}</tr></thead>
         <tbody>{inv.lines.map((l) => { const left = fromFils(safeFils(l.line_total) - safeFils(l.returned)); return <tr key={l.id}>
           <td>{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}{l.returned !== '0' && l.returned !== '0.000' && <> <span className="pill warn">{t('inv.returned')} {formatKWD(l.returned, lang)}</span></>}
