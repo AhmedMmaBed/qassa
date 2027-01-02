@@ -12,13 +12,13 @@ import { formatKWD } from '../money'
 type Entity = { id: number; name_ar: string; name_en: string }
 type Line = { id: number; code: string; name: string; phone: string; is_active: boolean; balance: string; unbilled: string }
 type Move = { date: string; kind: string; number: string; reference: string; method: string; due_date: string | null; note: string; branch: string; branch_en: string; by: string; amount: string; balance: string }
-type Clearance = { clear: boolean; why: string; as_of: string; bought: string; returned: string; paid: string; refunded: string; balance: string; unbilled: string; claimed: string; entity: Entity & { registration: string; address: string } }
+type Clearance = { clear: boolean; why: string; as_of: string; bought: string; returned: string; paid: string; refunded: string; balance: string; unbilled: string; claimed: string; uncounted: string; entity: Entity & { registration: string; address: string } }
 type Account = {
-  supplier: { id: number; code: string; name: string; phone: string; contact: string; tax_number: string; address: string }; entities: Entity[]; from: string; to: string; opening: string; closing: string
+  supplier: { id: number; code: string; name: string; phone: string; contact: string; tax_number: string; address: string }; entities: Entity[]; from: string; to: string; opening: string; closing: string; recorded_later: string
   rows: Move[]; totals: Record<'goods' | 'cost' | 'return' | 'payment' | 'paid_cash' | 'paid_transfer' | 'refund', string>
   goods: { product_id: number; sku: string; name_ar: string; name_en: string; qty: string; returned: string; value: string }[]
   unbilled: { number: string; date: string; branch: string; branch_en: string; value: string }[]
-  claims: { number: string; reference: string; date: string; name_ar: string; name_en: string; qty: string; value: string }[]; returned_early: { number: string; date: string; reference: string; value: string }[]; clearance: Clearance | null
+  claims: { number: string; reference: string; date: string; name_ar: string; name_en: string; qty: string; value: string }[]; uncounted: { number: string; reference: string; date: string; value: string }[]; returned_early: { number: string; date: string; reference: string; value: string }[]; clearance: Clearance | null
 }
 const iso = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuwait' }).format(d)
 const abs = (v: string) => v.replace('-', '')
@@ -98,7 +98,9 @@ function OneAccount({ id, onBack }: { id: number; onBack: () => void }) {
       <Stat label={t('pur.closing')} value={money(abs(a.closing))} sub={<Balance v={a.closing} />} />
     </div>
     {!c ? <div className="notice info">{t('sacc.pickEntity')}</div> : c.clear ? <div className="notice good">{t('sacc.why.clear')}</div>
-      : <div className="notice">{t(`sacc.why.${c.why}`, { v: money(c.why === 'unbilled' ? c.unbilled : c.why === 'claim' ? c.claimed : abs(c.balance)) })}</div>}
+      : <div className="notice">{t(`sacc.why.${c.why}`, { v: money(c.why === 'unbilled' ? c.unbilled : c.why === 'claim' ? c.claimed : c.why === 'counting' ? c.uncounted : abs(c.balance)) })}</div>}
+    {plus(a.recorded_later) && <div className="notice info">{t('sacc.later', { v: money(a.recorded_later), to: iso1(a.to) })}</div>}
+    {a.uncounted.length > 0 && <div className="card" style={{ marginBlock: 10 }}><b>{t('sacc.uncounted')}</b><p className="small muted">{t('sacc.uncountedHelp')}</p><div className="list">{a.uncounted.map((x) => <div className="li" key={x.number}><span className="grow"><bdi>{x.number}</bdi> · {t('inv2.bill')} <bdi>{x.reference}</bdi> · <bdi>{x.date}</bdi></span><span className="money">{money(x.value)}</span></div>)}</div></div>}
     {a.unbilled.length > 0 && <div className="card" style={{ marginBlock: 10 }}><b>{t('sacc.unbilled')}</b><div className="list">{a.unbilled.map((g) => <div className="li" key={g.number}><span className="grow"><bdi>{g.number}</bdi> · <bdi>{g.date}</bdi></span><span className="money">{money(g.value)}</span></div>)}</div></div>}
     {a.claims.length > 0 && <div className="card" style={{ marginBlock: 10 }}><b>{t('sacc.claims')}</b><p className="small muted">{t('sacc.claimsHelp')}</p><div className="list">{a.claims.map((x, i) => <div className="li" key={i}><span className="grow"><b>{nameOf(x, lang)}</b> (<bdi>{x.qty}</bdi>) <span className="small muted">{t('inv2.bill')} <bdi>{x.reference}</bdi></span></span><span className="money">{money(x.value)}</span></div>)}</div></div>}
     {a.returned_early.length > 0 && <div className="card" style={{ marginBlock: 10 }}><b>{t('sacc.early')}</b><p className="small muted">{t('sacc.earlyHelp')}</p><div className="list">{a.returned_early.map((x) => <div className="li" key={x.number}><span className="grow"><bdi>{x.number}</bdi> · <bdi>{x.date}</bdi></span><span className="money">{money(x.value)}</span></div>)}</div></div>}
@@ -108,6 +110,8 @@ function OneAccount({ id, onBack }: { id: number; onBack: () => void }) {
         <tbody>{a.goods.map((g) => <tr key={g.product_id}><td><b>{nameOf(g, lang)}</b></td><td className="num"><bdi>{g.sku}</bdi></td><td className="n"><bdi>{g.qty}</bdi></td><td className="n"><bdi>{plus(g.returned) ? g.returned : '—'}</bdi></td><td className="n money">{money(g.value)}</td></tr>)}
           {!a.goods.length && <tr><td colSpan={5} className="empty">{t('common.empty')}</td></tr>}</tbody></table></div>}
     {paper === 'statement' && <Paper title={t('sacc.statementOf')} a={a} onClose={() => setPaper(null)}><p>{t('ret.from')} <bdi>{a.from}</bdi> {t('ret.to')} <bdi>{a.to}</bdi></p><Moves a={a} place={manyPlaces} />
+      {plus(a.recorded_later) && <p>{t('sacc.later', { v: money(a.recorded_later), to: iso1(a.to) })}</p>}
+      {a.uncounted.length > 0 && <p>{t('sacc.uncounted')}: {a.uncounted.map((x) => `${x.reference} (${money(x.value)})`).join('، ')}</p>}
       {a.unbilled.length > 0 && <p>{t('sacc.unbilled')}: {a.unbilled.map((g) => `${g.number} (${money(g.value)})`).join('، ')}</p>}
       {a.claims.length > 0 && <p>{t('sacc.claims')}: {a.claims.map((x) => `${nameOf(x, lang)} (${x.qty}) ${money(x.value)}`).join('، ')}</p>}</Paper>}
     {paper === 'clearance' && c && <Letter a={a} c={c} onClose={() => setPaper(null)} />}
@@ -142,12 +146,12 @@ function Paper({ title, a, onClose, children }: { title: string; a: Account; onC
 function Letter({ a, c, onClose }: { a: Account; c: Clearance; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
-  const v = { supplier: iso1(a.supplier.name), company: iso1(nameOf(c.entity, lang)), date: `\u2066${c.as_of}\u2069`, amount: iso1(formatKWD(abs(c.balance), lang)), unbilled: iso1(formatKWD(c.unbilled, lang)), claimed: iso1(formatKWD(c.claimed, lang)) }
+  const v = { supplier: iso1(a.supplier.name), company: iso1(nameOf(c.entity, lang)), date: `\u2066${c.as_of}\u2069`, amount: iso1(formatKWD(abs(c.balance), lang)), unbilled: iso1(formatKWD(c.unbilled, lang)), claimed: iso1(formatKWD(c.claimed, lang)), uncounted: iso1(formatKWD(c.uncounted, lang)) }
   const sum: [string, string][] = [['bought', c.bought], ['returned', c.returned], ['paid', c.paid], ['refunded', c.refunded], ['left', c.balance]]
   const line = (k: string) => <p key={k}>{t(`sacc.sign.${k}`)}: ............................................</p>
   return <Paper title={t(c.clear ? 'sacc.clearance' : 'sacc.confirmation')} a={a} onClose={onClose}>
     <p>{t('pur.date')}: <bdi>{c.as_of}</bdi></p>
-    <p style={{ lineHeight: 2 }}>{c.clear ? t('sacc.text.clear', v) : t(Number(c.balance) < 0 ? 'sacc.text.credit' : Number(c.balance) > 0 ? 'sacc.text.owed' : 'sacc.text.zero', v)}{!c.clear && plus(c.unbilled) && <> {t('sacc.text.unbilled', v)}</>}{!c.clear && plus(c.claimed) && <> {t('sacc.text.claimed', v)}</>}</p>
+    <p style={{ lineHeight: 2 }}>{c.clear ? t('sacc.text.clear', v) : t(Number(c.balance) < 0 ? 'sacc.text.credit' : Number(c.balance) > 0 ? 'sacc.text.owed' : 'sacc.text.zero', v)}{!c.clear && plus(c.unbilled) && <> {t('sacc.text.unbilled', v)}</>}{!c.clear && plus(c.claimed) && <> {t('sacc.text.claimed', v)}</>}{!c.clear && plus(c.uncounted) && <> {t('sacc.text.uncounted', v)}</>}</p>
     <table><tbody>{sum.filter(([k, x]) => k !== 'refunded' || plus(x)).map(([k, x]) => <tr key={k}><td>{t(`sacc.sum.${k}`)}</td><td className="n money"><b><bdi>{formatKWD(x, lang)}</bdi></b></td></tr>)}</tbody></table>
     <div className="two" style={{ marginTop: 28 }}><div><b>{t('sacc.sign.them')}</b>{['name', 'civil', 'signature', 'stamp'].map(line)}</div><div><b>{t('sacc.sign.us')}</b>{['name', 'signature', 'stamp'].map(line)}</div></div>
   </Paper>

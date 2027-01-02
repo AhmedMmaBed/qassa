@@ -564,6 +564,8 @@ const _t = <String, List<String>>{
   'cl_clear': ['لا يوجد شيء بينكم: يمكن توقيع المخالصة على الموقع', 'Nothing is left between you: the clearance can be signed on the web'],
   'cl_partial': ['المخالصة تحتاج إلى من يرى كل الفروع', 'The clearance needs someone who sees every branch'],
   'cl_unbilled': ['توجد بضاعة لم تصل فاتورتها', 'Some goods still wait for an invoice'],
+  'cl_counting': ['توجد فاتورة للمورد لم تُعدّ بضاعتها', 'An invoice of theirs waits for its goods to be counted'],
+  'cl_claim': ['توجد بضاعة في فواتيره لم تصل', 'Goods on their invoices never came'],
   'cl_owed': ['يوجد مبلغ مستحق للمورد', 'Money is still owed to the supplier'],
   'cl_credit': ['يوجد مبلغ مستحق لكم عند المورد', 'The supplier still owes you money'],
   'cl_nothing': ['لا توجد تعاملات مع هذا المورد', 'No dealings with this supplier'],

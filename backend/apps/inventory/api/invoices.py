@@ -314,6 +314,7 @@ class InvoiceFilesView(TenantAPIView):
     required_feature = FEATURE
     required_permissions = {"POST": SEE}        # whoever writes the invoice, approves it or has counted its goods, checked below
     parser_classes = [MultiPartParser]
+    throttle_scope = "purchase_file"
 
     @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses={201: dict})
     def post(self, request, pk):
