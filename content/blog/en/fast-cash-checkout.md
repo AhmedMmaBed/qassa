@@ -6,7 +6,7 @@ lang: en
 category: operations
 tags: ["cash payments", "queues", "giving change", "shop till"]
 date: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 author: "KUW1 team"
 image: quick-cash-en.webp
 image_alt: "The KUW1 till with an invoice of KWD 10.150 and buttons for the exact amount, 15 and 20 dinars, using sample data"
@@ -58,6 +58,18 @@ The owner turns on “Quick cash buttons” in the till settings, and these appe
 
 One press fills in the amount and the change appears. The button does not record the sale by itself, so the cashier can still check before charging. The buttons work on both the shop and the salon till.
 
+### A whole invoice in one press
+
+A second option puts two large buttons under the total: “Exact cash” and “KNET”. Each pays the whole invoice and finishes it:
+
+![The till with Exact cash and KNET buttons under a total of KWD 9.500, using sample data](one-press-en.webp)
+
+- **Exact cash** is for a customer who hands over the exact amount. If they give more, pay the usual way so the change is worked out.
+- **KNET** is pressed after the bank’s terminal approves, because the button is not connected to it. If you require the approval number, it is typed first.
+- Pressing twice records one invoice. Split payments and exchanges stay with the usual way.
+
+On the tablet app, the two buttons need a version that supports them.
+
 **In shops** you can also turn on suggestions: up to three products customers usually buy with the last one, taken from the past six months of invoices. The cashier can ask “do you need tissues?” before payment rather than after. A new shop without enough invoices will not see suggestions at first.
 
 **In salons** there are two more additions:
@@ -76,7 +88,7 @@ All of these stay off until the owner turns them on, and each has its own switch
 ## Frequently asked questions
 
 ### Do the buttons appear with KNET?
-No, only for the cash part.
+The amount buttons appear only for the cash part. The KNET button belongs to one-press paying, which has its own switch.
 
 ### What if the customer pays part in cash and part by KNET?
 On the shop till, the buttons use only the cash part of a split payment.

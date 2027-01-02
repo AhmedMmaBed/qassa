@@ -2,7 +2,7 @@ import type { Release } from '../brand'
 import type { L } from '../config'
 
 export type Shot = 'salon-pos' | 'salon-bookings' | 'salon-commissions'
-  | 'retail-pos' | 'retail-products' | 'retail-stock' | 'retail-rreports' | 'retail-transfers' | 'retail-expiry' | 'retail-purchasing' | 'retail-promotions' | 'retail-gifts' | 'retail-insights' | 'retail-company' | 'retail-reports' | 'retail-statements' | 'retail-trial' | 'retail-cash' | 'retail-loyalty' | 'retail-serials' | 'retail-warranty' | 'retail-variants' | 'retail-treasury' | 'retail-approval' | 'retail-card' | 'retail-till' | 'retail-tillset' | 'retail-units' | 'retail-suppliers' | 'retail-history' | 'retail-rewards'
+  | 'retail-pos' | 'retail-products' | 'retail-stock' | 'retail-rreports' | 'retail-transfers' | 'retail-expiry' | 'retail-purchasing' | 'retail-promotions' | 'retail-gifts' | 'retail-insights' | 'retail-company' | 'retail-reports' | 'retail-statements' | 'retail-trial' | 'retail-cash' | 'retail-loyalty' | 'retail-serials' | 'retail-warranty' | 'retail-variants' | 'retail-treasury' | 'retail-approval' | 'retail-card' | 'retail-till' | 'retail-onepress' | 'retail-shift' | 'retail-buy' | 'retail-buyback' | 'retail-help' | 'retail-tillset' | 'retail-units' | 'retail-suppliers' | 'retail-history' | 'retail-rewards'
   | 'mobile-company' | 'mobile-reports'
 /** `needs`: labelled "Coming soon" until that release is on (brand.ts). */
 export type Item = { t: L; d: L; needs?: Release }

@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — the newest features on the site and the blog
+- Site: one-press paying, closing shifts, receiving by the carton, buying a piece back, and the help button, with screens in both languages.
+- Blog, Arabic and English: counting the drawer without the expected figure, receiving goods by the carton, and buying a used device back. The articles on fast cash checkout and staff commission are updated.
+
 ### Changed — opening a trial company, in steps with a drawing of the result
 - `/signup` asks one thing at a time: the trade, the names, the tools, the account, then the WhatsApp code and the password. Beside the steps (behind a button on a phone) a drawing shows the system with the name, branch and tools chosen so far, in the colours of that trade, with example figures.
 - The owner can name the first branch and leave out tools they do not need yet: bookings, packages, commissions, warehouses, sizes, expiry, serial numbers, loyalty, offers, installments. Only tools that come with their trade and plan are listed; the form cannot switch anything on. They turn them on again in the settings.
