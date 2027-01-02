@@ -145,7 +145,7 @@ class History:
                 row["amount"] = _next(booked, x)
                 goods, branch, place, who = x.product, c.branch, c.warehouse, c.closed_by
             elif src == "worth":
-                row |= {"type": f"cost_{x.kind}", "qty": "0", "reason": x.reason, "amount": str(x.amount)}
+                row |= {"type": "cost_writeback" if x.kind == "writedown" and x.amount > 0 and not x.source else f"cost_{x.kind}", "qty": "0", "reason": x.reason, "amount": str(x.amount)}
                 goods, branch, place, who = x.product, x.branch, x.warehouse, x.created_by
             elif src == "price":
                 row |= {"type": "price", "qty": "0", "field": x.field, "old": str(x.old) if x.old is not None else None, "new": str(x.new) if x.new is not None else None}

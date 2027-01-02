@@ -4807,6 +4807,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Supplier'
           description: ''
+  /api/v1/inventory/write-back:
+    post:
+      operationId: v1_inventory_write_back_create
+      description: 'The market recovered: what was written down is given back, up
+        to what the pieces still there lost. Same rights as the write-down.'
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WriteDownIn'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/inventory/write-down:
     post:
       operationId: v1_inventory_write_down_create

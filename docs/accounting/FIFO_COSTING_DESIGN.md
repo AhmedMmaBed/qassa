@@ -162,7 +162,19 @@ in one receipt. It is a check of the rules, not of the system's code.
 ## 11. Before FIFO is offered
 From the accounting review:
 - **Recovery of a write-down** (IAS 2.33). When selling prices recover, the loss is given back, never above the original write-down and only for pieces
-  still there. `written_down` on the layer gives the limit. There is no document for this today, for average cost either.
+  still there. `written_down` on the layer gives the limit. **Built in step 4b, for both methods** (`purchasing.write_back`): the new selling value and a reason;
+  gain = min(quantity × new value − value, write-down still inside); Dr inventory, Cr inventory losses, today, also for a loss of an earlier year. The layers
+  share it in proportion to what each lost, and every open layer gets the new floor. On average cost the limit and the floor are read from the movements
+  (`carrying.py`). A write-down that was simply wrong is a correction, for the accountant. The entry has its own event (`stock.written_back`), so that the
+  notes can show write-downs and recoveries apart. **(A)**
+- **The closing list** (cost check, both methods, never blocking): goods still written down, and goods worth over 0.010 more than they were written down to.
+  The program cannot know the selling value; somebody looks again. **(A)**
+- **Known limits of write-downs on average cost** (found by the finance review; the books balance in all of them):
+  - When written-down goods go back to the supplier, the split of the loss between the pieces that go and those that stay is an estimate. In random runs
+    up to 2.655 of a place's loss could no longer be given back; in a few, a recovery could pass the cost by up to 0.142.
+  - After a full recovery the value entered is not stored. 10 pieces at 2.000, down to 1.000, back up to 2.100, then freight of 2.000: FIFO keeps 21.000
+    and books 1.000 as a loss, average carries 22.000 and the closing list is empty. Storing the entered value with the change would settle it.
+  - Pieces a customer brings back do not raise what can be given back. On FIFO they do. **(A)**
 - **Freight and supplier returns depend on their order.** 10 pieces, freight 5.000, 4 sent back: freight first leaves 3.000 on the 6 pieces, return first
   leaves 5.000. Proposed for both methods: the share of the returned pieces is a cost in both orders. Question 8 below.
 - **The choice** needs owner-level permission over the whole company, an audit record, and a security review of its screen.
@@ -175,7 +187,7 @@ From the accounting review:
 2. **Built.** Purchases, opening stock, sales, customer returns, adjustments, counts, and moves inside a company that do not pass through transit.
 3. **Built.** Transfers and transit; supplier returns; late costs; write-downs. `check_books` also lists receipt lines that break rule 5.
 4. a. **Built.** The time of a sale, what the reports and the product card say, and several rows of opening stock for one product.
-   b. The write-down lists of section 6 and the recovery of a write-down.
+   b. **Built.** The write-down lists of section 6 and the recovery of a write-down.
    c. The choice, in the policies sheet, behind a feature that starts switched off.
 
 Every pull request also runs the average-cost tests unchanged. Tests to add: two sales of the last piece at once, a choice and a first receipt at
@@ -196,5 +208,7 @@ took in one statement (`layers.Held`). Every line still checks that the layers a
 6. An exchange corrects a sale before a damage or shortage, so the difference lands in cost of sales rather than in losses.
 7. A customer's return at the old cost where the place holds written-down goods: explained at closing, not written down by itself.
 8. Freight for a whole shipment, part of which goes back to the supplier: is the returned pieces' share a cost whichever document came first?
-9. Giving a write-down back when prices recover: who decides, and on what evidence?
+9. Giving a write-down back when prices recover: who decides, and on what evidence? Is today the right date when the loss was booked in an earlier year?
 10. An exchange that corrects a sale of a year whose statements are not issued yet: when is the amount large enough to adjust that year (IAS 10)?
+11. Should the year-end closing ask somebody to confirm that written-down goods were looked at again, or is the list enough?
+12. Pieces a customer brings back after a write-down: may their share of the loss be given back too? FIFO allows it, average cost does not.

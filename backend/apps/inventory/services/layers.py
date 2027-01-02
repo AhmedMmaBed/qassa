@@ -292,6 +292,17 @@ def write_down(lvl, unit_value, loss) -> None:
         _set(x, x.value - part, x.written_down + part, unit_value)
 
 
+def write_back(lvl, unit_value, gain) -> None:
+    """Give a loss back to the layers it is still in, in proportion to it: none gets more than it lost. Every layer of the place gets the new floor."""
+    rows = list(StockLayer.objects.filter(level=lvl, qty__gt=0).order_by("root_id", "id"))
+    total, seen, done = sum(x.written_down for x in rows), ZERO, ZERO
+    for x in rows:
+        seen += x.written_down
+        part = money(gain * seen / total) - done
+        done += part
+        _set(x, x.value + part, x.written_down - part, unit_value)
+
+
 def _set(x, value, down, floor) -> None:
     x.value, x.written_down, x.floor, x.unit_cost = value, down, floor, unit(value, x.qty)
     x.save(update_fields=["value", "written_down", "floor", "unit_cost"])

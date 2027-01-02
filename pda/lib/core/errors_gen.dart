@@ -577,6 +577,8 @@ const serverErrors = <String, List<String>>{
   "whatsapp_gateway_key": ["مفتاح خادم واتساب ليس المفتاح العام — تواصل مع فريق KUW1 (مطلوب AUTHENTICATION_API_KEY)", "The WhatsApp gateway key is not the global key — contact the KUW1 team (AUTHENTICATION_API_KEY needed)"],
   "whatsapp_opted_out": ["هذا العميل لم يوافق على رسائل واتساب.", "This customer has opted out of WhatsApp messages."],
   "whatsapp_unavailable": ["واتساب غير متاح — اربط رقم الصالون أو تواصل مع فريق KUW1", "WhatsApp unavailable — connect the salon number or contact the KUW1 team"],
+  "write_back_not_higher": ["قيمة البضاعة الآن مساوية لهذه القيمة أو أعلى منها. لو انخفض سعرها، استخدم تنزيل القيمة", "The goods are already carried at this value or more. If their price fell, enter a write-down"],
+  "write_back_nothing": ["لا توجد قيمة منزّلة على هذه البضاعة في هذا المكان", "Nothing is still written down on these goods in this place"],
   "write_down_not_lower": ["اكتب قيمة أقل من تكلفة القطعة الحالية", "Enter a value below the present cost of a piece"],
   "xbrl_tag_invalid": ["هذا البند ليس من القائمة نفسها التي ينتمي إليها الحساب", "This line is not in the account's statement"],
   "year_already_closed": ["أُقفلت هذه السنة من قبل", "This year is already closed"],

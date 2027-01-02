@@ -378,19 +378,28 @@ class WriteDownView(TenantAPIView):
     """Damaged or stale goods down to what they can be sold for. It books a loss, so it also needs the right to see cost."""
     required_feature = "warehouses"
     required_permissions = {"POST": "inventory.adjust"}
+    write, says = staticmethod(purchasing.write_down), "loss"
 
     @extend_schema(request=WriteDownIn, responses={201: dict})
     @idempotent
     def post(self, request):
         if not request.membership.has_perm("report.view.cost_profit"):
             raise PermissionDenied("Missing permission: report.view.cost_profit")
+        amount = self.write(**self.what(request))
+        return Response({self.says: str(amount)}, status=status.HTTP_201_CREATED)
+
+    def what(self, request) -> dict:
         s = WriteDownIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         branch = branch_for(request, v["branch_id"])
-        loss = purchasing.write_down(branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), product_id=v["product_id"],
-                                     unit_value=v["unit_value"], reason=v["reason"], user=request.user)
-        return Response({"loss": str(loss)}, status=status.HTTP_201_CREATED)
+        return dict(branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), product_id=v["product_id"],
+                    unit_value=v["unit_value"], reason=v["reason"], user=request.user)
+
+
+class WriteBackView(WriteDownView):
+    """The market recovered: what was written down is given back, up to what the pieces still there lost. Same rights as the write-down."""
+    write, says = staticmethod(purchasing.write_back), "gain"
 
 
 class PayablesView(TenantAPIView):

@@ -156,6 +156,15 @@ def write_down(lvl, unit_value, loss, *, user, reason) -> None:
         layers.verify(lvl)
 
 
+def write_back(lvl, unit_value, gain, *, user, reason) -> None:
+    """The other way: `gain` of an earlier write-down is given back. The caller keeps it within what is still written down."""
+    if lvl.layered:
+        layers.write_back(lvl, unit_value, gain)
+    _revalue(lvl, gain, kind=StockValueChange.Kind.WRITE_DOWN, user=user, reason=reason)
+    if lvl.layered:
+        layers.verify(lvl)
+
+
 def _revalue(lvl, amount, *, kind, user, source="", reason="") -> None:
     _worth(lvl, lvl.value + amount)
     StockValueChange.objects.create(branch_id=lvl.branch_id, warehouse_id=lvl.warehouse_id, product_id=lvl.product_id, kind=kind, amount=amount,
