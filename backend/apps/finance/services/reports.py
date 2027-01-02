@@ -77,8 +77,9 @@ def cash_flow(entity, d_from, d_to, branch_id=None) -> dict:
 
 
 def cost_check(entity, branch_ids=None, limit=200) -> dict:
-    """Stock at cost against the ledger, and products whose cost looks wrong."""
+    """Stock at cost against the ledger, products whose cost looks wrong, and written-down goods whose selling value somebody should look at again."""
     from apps.inventory.models import StockLevel
+    from apps.inventory.services.carrying import to_test_again
     levels = StockLevel.objects.filter(branch__legal_entity=entity, qty__gt=0)
     if branch_ids is not None:
         levels = levels.filter(branch_id__in=branch_ids)
@@ -105,7 +106,11 @@ def cost_check(entity, branch_ids=None, limit=200) -> dict:
                      "warehouse": x.warehouse.name if x.warehouse else "", "qty": str(x.qty), "cost": str(money(x.avg_cost)), "last_cost": str(money(last)) if last else None,
                      "price": str(x.product.sale_price) if x.product.sale_price is not None else None,
                      "reasons": [k for k, on in zip(("no_cost", "above_price", "far_from_last"), flags, strict=True) if on]})
-    out = {"value": str(money(value)), "found": odd[0][-1] if odd else 0, "rows": rows}
+    again = to_test_again(entity, branch_ids)
+    written = [{"product_id": x.product_id, "sku": x.product.sku, "name_ar": x.product.name_ar, "name_en": x.product.name_en, "branch_ar": x.branch.name_ar, "branch_en": x.branch.name_en,
+                "warehouse": x.warehouse.name if x.warehouse else "", "qty": str(x.qty), "value": str(x.value), "lost": str(money(d.lost)),
+                "to": str(money(d.floor)) if d.floor is not None else None, "above": str(above)} for x, d, above in again[:limit]]
+    out = {"written_down": written, "written_down_found": len(again), "value": str(money(value)), "found": odd[0][-1] if odd else 0, "rows": rows}
     if branch_ids is None:
         books = sum((balance_of(entity.id, resolve_role(entity.id, r)) for r in ("INVENTORY_RETAIL", "INVENTORY_SUPPLIES")), ZERO)
         out |= {"ledger": str(books), "difference": str(books - money(value))}

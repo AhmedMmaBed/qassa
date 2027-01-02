@@ -20,7 +20,7 @@ from apps.features.services import resolve
 from apps.inventory.api.retail import Ref, _page, _sees_cost
 from apps.inventory.models import (Batch, BatchLevel, BuyingSettings, Product, ProductLocation, Serial, StockCount, StockLevel, StockLocation, StockMove, StockMoveBatch,
                                    StockTransfer, Unit, Warehouse, WarrantyClaim)
-from apps.inventory.services import counts, stock, transfers, warranty
+from apps.inventory.services import counts, layers, stock, transfers, warranty
 from apps.platform.services.limits import check_limit
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.tenancy.api.till import whole_company
@@ -183,10 +183,14 @@ class WarehouseView(TenantAPIView):
 
 class BuyingSettingsSerializer(serializers.ModelSerializer):
     base_unit = Ref(Unit, required=False, allow_null=True)
+    costing = serializers.SerializerMethodField()          # average, fifo or mixed: shown here, chosen elsewhere
+
+    def get_costing(self, _) -> str:
+        return layers.costing()
 
     class Meta:
         model = BuyingSettings
-        fields = ["pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level"]
+        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level"]
         extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}}
 
     def validate_base_unit(self, v):
@@ -862,7 +866,7 @@ class AssignBatchView(TenantAPIView):
 def serial_out(s) -> dict:
     return {"id": s.id, "serial": s.serial, "serial2": s.serial2, "product_id": s.product_id, "sku": s.product.sku, "name_ar": s.product.name_ar, "name_en": s.product.name_en,
             "status": s.status, "branch": s.branch.name_ar, "branch_en": s.branch.name_en, "place": s.warehouse.name if s.warehouse_id else "", "sold_on": s.sold_on, "warranty_until": s.warranty_until,
-            "in_warranty": bool(s.warranty_until and s.warranty_until >= business_date())}
+            "in_warranty": bool(s.warranty_until and s.warranty_until >= business_date() and not s.bought_back), "bought_back": s.bought_back and s.status == Serial.Status.SOLD}
 
 
 def _serials():
