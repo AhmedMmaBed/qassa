@@ -4,6 +4,7 @@ Issued invoices are accounting records and cannot be deleted, so the customer ro
 who they are: name, phone, email, notes and the people they booked for. The phone is free again: signing in later
 starts a new, empty account. The audit log keeps only that customer number N was deleted."""
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services.log import record as audit
@@ -25,7 +26,7 @@ def owes(customer: Customer) -> bool:
 
 def erase(customer: Customer) -> None:
     from apps.notifications.models import Feedback, WhatsAppMessage
-    from apps.orders.models import Order
+    from apps.orders.models import Order, QuoteRequest, TradeKey
     from apps.orders.services.work import cancel as cancel_order
     from apps.pos.models import GiftCard, InstallmentPlan
     with transaction.atomic():
@@ -44,9 +45,11 @@ def erase(customer: Customer) -> None:
                                          response_body__id__in=list(mine.values_list("id", flat=True))).delete()
         mine.exclude(notes="").update(notes="")
         phones = [c.phone, *Customer.objects.filter(merged_into=c).values_list("phone", flat=True)]
-        for o in Order.objects.filter(phone__in=phones, status__in=Order.HOLDING):
+        for o in Order.objects.filter(Q(phone__in=phones) | Q(customer_id__in=c.all_ids), status__in=Order.HOLDING):
             cancel_order(o, by="shop", reason="account deleted by customer (app)")
-        Order.objects.filter(phone__in=phones).update(name=NAME, phone="", area="", block="", street="", building="", note="")
+        Order.objects.filter(Q(phone__in=phones) | Q(customer_id__in=c.all_ids)).update(name=NAME, phone="", area="", block="", street="", building="", note="", gift_message="")
+        QuoteRequest.objects.filter(Q(phone__in=phones) | Q(customer_id__in=c.all_ids)).update(name=NAME, phone="", note="", is_open=False)
+        TradeKey.objects.filter(customer_id__in=c.all_ids).delete()
         InstallmentPlan.objects.filter(customer=c).exclude(note="").update(note="")
         Feedback.objects.filter(customer=c).exclude(comment="").update(comment="")
         OtpChallenge.objects.filter(phone=c.phone).delete()

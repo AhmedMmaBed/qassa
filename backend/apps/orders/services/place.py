@@ -14,7 +14,7 @@ from apps.core.services.infra import again_after_deadlock, lock_number, next_num
 from apps.features.services import cash
 from apps.inventory.services import stock
 from apps.orders.models import DeliveryZone, Order, OrderLine
-from apps.orders.services import cart
+from apps.orders.services import cart, slots
 from apps.storefront.services import visit
 
 ZERO = Decimal("0")
@@ -35,17 +35,38 @@ class Offer:
     goods: Decimal
     delivery: Decimal
     zone: DeliveryZone | None
+    wrap: Decimal = ZERO
+    install: Decimal = ZERO
+    gift: bool = False
+    installs: bool = False
+    time: slots.Choice | None = None
 
     @property
     def total(self):
-        return money(self.goods + self.delivery)
+        return money(self.goods + self.delivery + self.wrap + self.install)
 
 
-def offer(shop, wanted, how: str, zone_id=None) -> Offer:
-    """What this cart costs, brought or collected; refused when it cannot be had that way."""
+def installable(rows) -> bool:
+    """Something in the cart can be installed by the shop."""
+    return any(x is not None and x.installs for x in (visit.listing(r.product) for r in rows if r.product))
+
+
+def chosen(shop, who: dict):
+    """The shop at the branch the visitor collects from."""
+    if who["how"] != Order.How.PICKUP or not who.get("branch") or who["branch"] == shop.branch_id:
+        return shop
+    branch = next((b for b in visit.points(shop) if b.id == who["branch"]), None)
+    if branch is None:
+        raise DomainError(code="order_branch")
+    return visit.at(shop, branch)
+
+
+def offer(shop, wanted, who: dict, customer=None) -> Offer:
+    """What this cart costs, brought or collected, with what was asked besides it; refused when it cannot be had that way. `shop` is already at the chosen branch."""
+    how, zone_id = who["how"], who.get("zone")
     if how not in ways(shop):
         raise DomainError(code="order_way")
-    rows = cart.price(shop, wanted)
+    rows = cart.price(shop, wanted, customer)
     if not rows:
         raise DomainError(code="order_empty")
     if any(r.problem for r in rows):
@@ -58,20 +79,22 @@ def offer(shop, wanted, how: str, zone_id=None) -> Offer:
         if goods < zone.minimum:
             raise DomainError(code="order_minimum", details={"minimum": str(zone.minimum)})
         delivery = ZERO if zone.free_from is not None and goods >= zone.free_from else zone.price
-    out = Offer(rows, goods, delivery, zone)
+    gift, install = shop.gift_wrap and bool(who.get("gift")), zone is not None and bool(who.get("install")) and installable(rows)
+    out = Offer(rows, goods, delivery, zone, wrap=shop.wrap_price if gift else ZERO, install=shop.install_price if install else ZERO, gift=gift, installs=install,
+                time=slots.pick(shop, who.get("slot") or "") if zone else None)
     if how == Order.How.DELIVERY:       # paid to the driver: the shop's own limit, then the law's for its kind of goods
         if shop.cod_max is not None and out.total > shop.cod_max or cash.broken(cash.rules(shop.branch), out.total, out.total):
             raise DomainError(code="order_cash")
     return out
 
 
-def place(shop, *, wanted: dict, who: dict, attempt, seen_total: Decimal, lang: str) -> Order:
+def place(shop, *, wanted: dict, who: dict, attempt, seen_total: Decimal, lang: str, customer=None) -> Order:
     """seen_total: what the visitor agreed to. A different sum is never charged: they are asked again."""
-    return again_after_deadlock(lambda: _place(shop, wanted, who, attempt, seen_total, lang))
+    return again_after_deadlock(lambda: _place(shop, wanted, who, attempt, seen_total, lang, customer))
 
 
 @transaction.atomic
-def _place(shop, wanted, who, attempt, seen_total, lang):
+def _place(shop, wanted, who, attempt, seen_total, lang, customer):
     if not visit.selling(shop):
         raise DomainError(code="order_shut")
     year = business_date().year
@@ -81,9 +104,10 @@ def _place(shop, wanted, who, attempt, seen_total, lang):
     waiting = Order.objects.filter(status=Order.Status.NEW)
     if waiting.filter(phone=who["phone"]).count() >= WAITING_PER_PHONE or waiting.count() >= WAITING_PER_SHOP:
         raise DomainError(code="order_too_many")
-    first = cart.price(shop, wanted)
+    shop = chosen(shop, who)
+    first = cart.price(shop, wanted, customer)
     stock.lock_levels({p.id for r in first for p, _ in r.needs}, (shop.branch_id, None))
-    got = offer(shop, wanted, who["how"], who.get("zone"))
+    got = offer(shop, wanted, who, customer)
     if got.total != seen_total:
         raise DomainError(code="order_price")
     held = {}
@@ -96,6 +120,8 @@ def _place(shop, wanted, who, attempt, seen_total, lang):
     o = Order.objects.create(
         branch=shop.branch, number=f"WEB-{year}-{next_number(shop.tenant_id, f'order:{year}'):06d}", attempt=attempt, how=who["how"], lang=lang, name=who["name"],
         phone=who["phone"], note=who.get("note", ""), zone_name=got.zone.name_ar if got.zone else "", goods_total=got.goods, delivery_price=got.delivery, total=got.total,
+        customer=customer, gift=got.gift, gift_message=who.get("gift_message", "") if got.gift else "", wrap_price=got.wrap, install=got.installs, install_price=got.install,
+        missing=who.get("missing", "") if shop.substitutes else "", day=got.time and got.time.day, slot_start=got.time and got.time.slot.start, slot_end=got.time and got.time.slot.end,
         held=[[pid, str(held[pid])] for pid in sorted(held)], hold_until=timezone.now() + timedelta(hours=shop.hold_hours), **there)
     OrderLine.objects.bulk_create([OrderLine(tenant_id=o.tenant_id, order=o, product=r.product, name_ar=r.product.name_ar, name_en=r.product.name_en, qty=r.qty, unit_price=r.price, total=r.total)
                                    for r in got.rows])

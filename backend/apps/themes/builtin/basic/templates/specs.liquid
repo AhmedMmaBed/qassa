@@ -1,0 +1,1 @@
+{% if product.specs.size > 0 %}<h2>{{ t.details }}</h2><table class="sheet"><tbody>{% for x in product.specs %}<tr><th scope="row">{{ x.name }}</th><td>{{ x.value }}</td></tr>{% endfor %}</tbody></table>{% endif %}

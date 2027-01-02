@@ -11,12 +11,30 @@ from apps.catalog.services.images import to_jpeg
 from apps.core.errors import DomainError
 from apps.inventory.models import Product
 from apps.storefront.models import Listing, Photo, Shop
+from apps.features.services import resolve
 from apps.storefront.services import design, visit
 from apps.tenancy.services.review import InReview
+from apps.themes.services import builtin
 
 
 def missing(shop: Shop) -> list[str]:
     return [f for f in Shop.NEEDED if not getattr(shop, f)]
+
+
+# what usually matters to each kind of shop, by the theme made for it. A suggestion on the company's screen: every shop may use all of them
+SUITS = {"atelier": ["charts", "photos"], "fresh": ["slots", "substitutes"], "circuit": ["specs", "installs"], "bloom": ["gift_wrap", "slots", "quotes"],
+         "depot": ["hide_prices", "quotes", "min_qty"], "basic": ["pickup_branches", "installs", "specs", "slots"]}
+
+
+def suits(shop: Shop) -> list[str]:
+    activity = resolve.resolve(shop.tenant_id, shop.branch_id).activity if shop.branch_id else None
+    return SUITS[builtin.suited(activity.code)] if activity else []
+
+
+def values_of(product: Product) -> list[str]:
+    """The colours and sizes its variants have."""
+    rows = product.variants.filter(is_active=True).order_by("id").values_list("attributes", flat=True)
+    return list(dict.fromkeys(str(v) for a in rows for v in a.values()))
 
 
 @transaction.atomic

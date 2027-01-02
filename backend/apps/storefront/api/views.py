@@ -14,7 +14,7 @@ from apps.core.errors import DomainError
 from apps.customers.services.phone import normalize_phone
 from apps.inventory.api.retail import EDIT
 from apps.inventory.models import Product, ProductCategory
-from apps.storefront.models import Design, Photo, Picture, Shop
+from apps.storefront.models import Design, Listing, Photo, Picture, Shop, SizeChart
 from apps.storefront.services import design, manage, sections, visit
 from apps.tenancy.api.base import TenantAPIView, branch_for
 from apps.themes.services import builtin
@@ -29,15 +29,20 @@ def picture_url(key) -> str:
 
 class ShopSerializer(serializers.ModelSerializer):
     branch = serializers.IntegerField(source="branch_id", allow_null=True, required=False)
+    pickup_branches = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=10, required=False)
 
     class Meta:
         model = Shop
         fields = ["name_ar", "name_en", "about_ar", "about_en", "branch", "licence_number", "phone", "whatsapp", "email", "address", "returns_ar", "returns_en",
-                  "keep_back", "is_open", "sells", "pickup", "delivers", "cod_max", "hold_hours"]
-        extra_kwargs = {"keep_back": {"max_value": 100}, "cod_max": {"min_value": 0}}
+                  "keep_back", "is_open", "sells", "pickup", "delivers", "cod_max", "hold_hours",
+                  "pickup_branches", "days_ahead", "notice_hours", "gift_wrap", "wrap_price", "install_price", "substitutes", "quotes", "hide_prices"]
+        extra_kwargs = {"keep_back": {"max_value": 100}, "cod_max": {"min_value": 0}, "wrap_price": {"min_value": 0}, "install_price": {"min_value": 0}}
 
     def validate_branch(self, v):
         return branch_for(self.context["request"], v).id if v is not None else None
+
+    def validate_pickup_branches(self, v):
+        return [branch_for(self.context["request"], b).id for b in dict.fromkeys(v)]
 
     def validate_whatsapp(self, v):
         return normalize_phone(v) if v.strip() else ""
@@ -52,7 +57,7 @@ class ShopAPIView(TenantAPIView):
     def out(self, shop):
         host = visit.address(self.request.membership.tenant)
         return Response({**ShopSerializer(shop).data, "logo_url": picture_url(shop.logo_key), "address_url": f"https://{host}" if host else "", "missing": manage.missing(shop),
-                         "blocked": visit.why_closed(shop) if shop.branch_id else "", "listed": visit.shown().count()})
+                         "blocked": visit.why_closed(shop) if shop.branch_id else "", "listed": visit.shown().count(), "suits": manage.suits(shop)})
 
 
 class ShopView(ShopAPIView):
@@ -122,7 +127,8 @@ class ShopProductsView(ShopAPIView):
         rows = qs.select_related("category", "listing").annotate(more=Count("photos")).order_by("name_ar", "id")[(page - 1) * PAGE:page * PAGE]
         return Response({"count": n, "page": page, "page_size": PAGE, "results": [
             {"id": p.id, "name_ar": p.name_ar, "name_en": p.name_en, "category_name": p.category.name_ar if p.category_id else "", "image_url": picture_url(p.image_key),
-             "sale_price": str(p.sale_price) if p.sale_price is not None else None, "listed": hasattr(p, "listing"), "featured": hasattr(p, "listing") and p.listing.featured, "photos": p.more} for p in rows]})
+             "sale_price": str(p.sale_price) if p.sale_price is not None else None, "listed": hasattr(p, "listing"), "featured": hasattr(p, "listing") and p.listing.featured, "photos": p.more,
+             "installs": hasattr(p, "listing") and p.listing.installs, "on_request": hasattr(p, "listing") and p.listing.on_request} for p in rows]})
 
     @extend_schema(request=ListingIn, responses=dict)
     def post(self, request):
@@ -140,7 +146,7 @@ class ProductPhotosView(ShopAPIView):
 
     def photos(self, pk):
         p = get_object_or_404(Product.objects.all(), pk=pk)
-        return p, lambda: Response([{"id": x.id, "image_url": picture_url(x.key)} for x in Photo.objects.filter(product=p).order_by("id")])
+        return p, lambda: Response([{"id": x.id, "image_url": picture_url(x.key), "option": x.option} for x in Photo.objects.filter(product=p).order_by("id")])
 
     @extend_schema(responses=dict)
     def get(self, request, pk):
@@ -155,12 +161,109 @@ class ProductPhotosView(ShopAPIView):
         return out()
 
 
+class PhotoIn(serializers.Serializer):
+    option = serializers.CharField(max_length=60, allow_blank=True)
+
+
 class PhotoView(ShopAPIView):
-    required_permissions = {"DELETE": EDIT}
+    required_permissions = {"PATCH": EDIT, "DELETE": EDIT}
+
+    @extend_schema(request=PhotoIn, responses=dict)
+    def patch(self, request, pk):
+        """Which colour the picture shows."""
+        photo, s = get_object_or_404(Photo.objects.select_related("product"), pk=pk), PhotoIn(data=request.data)
+        s.is_valid(raise_exception=True)
+        photo.option = s.validated_data["option"]
+        if photo.option and photo.option not in manage.values_of(photo.product):
+            raise DomainError(code="shop_option_unknown")
+        photo.save(update_fields=["option"])
+        return Response({"id": photo.id, "option": photo.option})
 
     @extend_schema(responses={204: None})
     def delete(self, request, pk):
         manage.remove_photo(get_object_or_404(Photo.objects.all(), pk=pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- what is said about a product in the shop only ----------
+class DetailsSerializer(serializers.ModelSerializer):
+    size_chart = serializers.IntegerField(source="size_chart_id", allow_null=True, required=False)
+
+    class Meta:
+        model = Listing
+        fields = ["specs_ar", "specs_en", "size_chart", "min_qty", "on_request", "installs"]
+
+    def validate_size_chart(self, v):
+        return get_object_or_404(SizeChart.objects.all(), pk=v).id if v is not None else None
+
+
+class ListingDetailsView(ShopAPIView):
+    """Only for a product that is in the shop: taking it out forgets these."""
+    required_permissions = {"GET": VIEW, "PATCH": EDIT}
+
+    def out_of(self, x):
+        return Response({**DetailsSerializer(x).data, "options": manage.values_of(x.product)})
+
+    def one(self, pk):
+        return get_object_or_404(Listing.objects.select_related("product"), product_id=pk)
+
+    @extend_schema(responses=dict)
+    def get(self, request, pk):
+        return self.out_of(self.one(pk))
+
+    @extend_schema(request=DetailsSerializer(partial=True), responses=dict)
+    def patch(self, request, pk):
+        s = DetailsSerializer(self.one(pk), data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        return self.out_of(s.save())
+
+
+class ChartSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SizeChart
+        fields = ["id", "name_ar", "name_en", "rows"]
+
+    def validate_name_ar(self, v):
+        if SizeChart.objects.filter(name_ar=v).exclude(pk=self.instance and self.instance.pk).exists():
+            raise DomainError(code="name_exists")
+        return v
+
+    def validate_rows(self, v):
+        if len(visit.table(v)) < 2:
+            raise serializers.ValidationError("a first line of titles, and one line at least under it")
+        return v
+
+
+class SizeChartsView(ShopAPIView):
+    required_permissions = {"GET": VIEW, "POST": EDIT}
+
+    @extend_schema(responses=ChartSerializer(many=True))
+    def get(self, request):
+        return Response(ChartSerializer(SizeChart.objects.order_by("name_ar"), many=True).data)
+
+    @extend_schema(request=ChartSerializer, responses={201: ChartSerializer})
+    def post(self, request):
+        if SizeChart.objects.count() >= SizeChart.MOST:
+            raise DomainError(code="shop_charts_limit", details={"max": SizeChart.MOST})
+        s = ChartSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(s.data, status=status.HTTP_201_CREATED)
+
+
+class SizeChartView(ShopAPIView):
+    required_permissions = {"PATCH": EDIT, "DELETE": EDIT}
+
+    @extend_schema(request=ChartSerializer(partial=True), responses=ChartSerializer)
+    def patch(self, request, pk):
+        s = ChartSerializer(get_object_or_404(SizeChart.objects.all(), pk=pk), data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return Response(s.data)
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        get_object_or_404(SizeChart.objects.all(), pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

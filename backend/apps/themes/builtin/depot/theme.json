@@ -3,4 +3,4 @@
  "activities": ["wholesale", "distribution", "building_materials"],
  "look": {"colour": "#9a3f0a", "font": "plain", "corners": "square"}, "start": ["hero", "products", "categories", "contact"],
  "options": [{"key": "thumbs", "label_ar": "صور في القائمة", "label_en": "Pictures in the list", "values": ["on", "off"], "names_ar": ["تظهر", "مخفية"], "names_en": ["Shown", "Hidden"]}],
- "pages": ["home", "list", "product", "message"]}
+ "pages": ["home", "list", "product", "compare", "message"]}

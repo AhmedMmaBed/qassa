@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import render
-from django.urls import include, path
+from django.urls import include, path, register_converter
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.views.decorators.http import require_safe
@@ -21,7 +21,7 @@ from apps.themes.services import builtin
 from apps.themes.services.engine import ThemeError, csp
 
 log = logging.getLogger("qassa.shops")
-LAST_PAGE, MAP_MOST = 200, 5000
+LAST_PAGE, MAP_MOST, COMPARE = 200, 5000, 4
 
 
 def _plain(text, status=404):
@@ -52,12 +52,12 @@ class Page:
         shop = self.shop
         return {"name": self.name, "about": self.text("about"), "logo": self.goods.picture(shop.logo_key), "whatsapp": visit.whatsapp(shop), "phone": shop.phone, "address": shop.address,
                 "categories": visit.categories(self.goods), "home_url": self.base + "/", "products_url": f"{self.base}/products", "search_url": f"{self.base}/search",
-                "cart_url": f"{self.base}/cart" if visit.selling(shop) else ""}
+                "cart_url": f"{self.base}/cart" if visit.selling(shop) or visit.quoting(shop) else "", "trade_url": f"{self.base}/trade" if shop.hide_prices else ""}
 
     def show(self, template, data, *, title="", about="", where="/", image="", index=True, facts=None, status=200):
         """where: this page's address inside the shop, the same in both languages."""
         ready, options = design.theme(self.design)
-        values = {**data, "t": self.t, "lang": self.lang, "title": title, "site": {**self.site, "other_language_url": self.root + ("" if self.lang == "en" else "/en") + where, "options": options}}
+        values = {**data, "t": self.t, "lang": self.lang, "title": title, "site": {**self.site, "other_language_url": self.root + ("" if self.lang == "en" else "/en") + where, "here": self.base + where, "options": options}}
         try:
             body = ready.theme.render(template, values)
         except ThemeError as exc:
@@ -149,7 +149,26 @@ def product(page, pk):
     if full["price"] is not None and not full["from"]:
         facts["offers"] = {"@type": "Offer", "priceCurrency": "KWD", "price": str(full["price"]), "url": page.origin + full["url"],
                            "availability": "https://schema.org/" + ("OutOfStock" if full["state"] == "out" else "InStock"), "priceValidUntil": str(timezone.localdate() + timedelta(days=1))}
-    return page.show("product", {"product": full, "products": near}, title=full["name"], about=full["text"], where=f"/p/{pk}", image=full["images"][0] if full["images"] else "", facts=facts)
+    versus = [{"name": x["name"], "url": f"{page.base}/compare/{pk}-{x['id']}"} for x in near] if full["specs"] else []
+    return page.show("product", {"product": full, "products": near, "compare": versus}, title=full["name"], about=full["text"], where=f"/p/{pk}", image=full["images"][0] if full["images"] else "", facts=facts)
+
+
+@shop_page
+def compare(page, ids):
+    """Products side by side. Which ones is in the address itself, so the page needs no cookie and is kept like any other."""
+    wanted = list(dict.fromkeys(int(i) for i in ids.split("-")))
+    rows = {p.id: p for p in visit.shown().filter(id__in=wanted)}
+    found = [x for x in (page.goods.full(rows[i]) for i in wanted if i in rows) if x]
+    if not found:
+        return page.missing()
+    names = list(dict.fromkeys(s["name"] for x in found for s in x["specs"]))
+    lines = [{"name": n, "values": [next((s["value"] for s in x["specs"] if s["name"] == n), "—") for x in found]} for n in names]
+    have = "-".join(str(x["id"]) for x in found)
+    for x in found:
+        x["drop_url"] = f"{page.base}/compare/" + "-".join(str(y["id"]) for y in found if y is not x) if len(found) > 1 else ""
+    first = rows[found[0]["id"]]
+    more = page.goods.cards(visit.shown().filter(category_id=first.category_id).exclude(id__in=rows).order_by("-listing__featured", "-listing__id")[:8]) if first.category_id and len(found) < COMPARE else []
+    return page.show("compare", {"products": found, "rows": lines, "more": [{"name": x["name"], "url": f"{page.base}/compare/{have}-{x['id']}"} for x in more]}, title=page.t["compare"], where=f"/compare/{ids}", index=False)
 
 
 @shop_page
@@ -197,7 +216,7 @@ def font(_request, name):
 
 @shop_page
 def robots(page):
-    body = "User-agent: *\nDisallow: /\n" if page.shop.tenant.training else f"User-agent: *\nDisallow: /search\nDisallow: /en/search\nDisallow: /cart\nDisallow: /en/cart\nDisallow: /checkout\nDisallow: /en/checkout\nSitemap: {page.origin}/sitemap.xml\n"
+    body = "User-agent: *\nDisallow: /\n" if page.shop.tenant.training else f"User-agent: *\nDisallow: /search\nDisallow: /en/search\nDisallow: /compare\nDisallow: /en/compare\nDisallow: /trade\nDisallow: /en/trade\nDisallow: /cart\nDisallow: /en/cart\nDisallow: /checkout\nDisallow: /en/checkout\nSitemap: {page.origin}/sitemap.xml\n"
     return HttpResponse(body, content_type="text/plain; charset=utf-8")
 
 
@@ -218,7 +237,19 @@ def not_found(request, exception=None):
     return shop_page(Page.missing)(request, lang="en" if request.path.startswith("/en/") else "ar")
 
 
-PAGES = [("", home), ("products", products), ("c/<int:pk>", category), ("p/<int:pk>", product), ("search", search), ("returns", returns)]
+class Together:
+    """Up to four product numbers: 12-7-40."""
+    regex = r"[1-9]\d{0,14}(?:-[1-9]\d{0,14}){0,%d}" % (COMPARE - 1)
+
+    def to_python(self, value):
+        return value
+
+    def to_url(self, value):
+        return value
+
+
+register_converter(Together, "together")
+PAGES = [("", home), ("compare/<together:ids>", compare), ("products", products), ("c/<int:pk>", category), ("p/<int:pk>", product), ("search", search), ("returns", returns)]
 PICTURE = path("m/<uuid:key>.jpg", image)
 BOTH = [*(path(where, view) for where, view in PAGES), *(path(f"en/{where}", view, {"lang": "en"}) for where, view in PAGES)]
 PREVIEW = [PICTURE, *BOTH, path("cart", no_cart), path("en/cart", no_cart, {"lang": "en"})]

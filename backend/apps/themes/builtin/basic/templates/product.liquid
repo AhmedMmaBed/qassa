@@ -1,6 +1,6 @@
 {% render 'top', site: site, t: t %}
 <main class="wrap"><div class="one">{% render 'shots', product: product %}
 <div class="facts">{% if product.category %}<a class="crumb" href="{{ product.category.url }}">{{ product.category.name }}</a>{% endif %}<h1>{{ product.name }}</h1>
-{% render 'price', p: product, t: t %}{% render 'state', product: product, t: t %}{% render 'order', product: product, t: t, site: site %}
-{% if product.brand != "" %}<p>{{ t.brand }}: {{ product.brand }}</p>{% endif %}{% if product.text != "" %}<p class="text">{{ product.text | newline_to_br }}</p>{% endif %}</div></div>
+{% render 'price', p: product, t: t %}{% render 'state', product: product, t: t %}{% render 'order', product: product, t: t, site: site %}{% render 'tiers', product: product, t: t %}
+{% if product.brand != "" %}<p>{{ t.brand }}: {{ product.brand }}</p>{% endif %}{% if product.text != "" %}<p class="text">{{ product.text | newline_to_br }}</p>{% endif %}{% render 'specs', product: product, t: t %}{% render 'more', product: product, compare: compare, t: t %}{% render 'places', product: product, t: t %}</div></div>
 {% if products.size > 0 %}<h2>{{ t.similar }}</h2>{% render 'grid', products: products, t: t, site: site %}{% endif %}</main>

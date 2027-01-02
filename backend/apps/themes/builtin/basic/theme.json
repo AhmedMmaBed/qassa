@@ -3,4 +3,4 @@
  "activities": ["furniture", "home_supplies", "toys", "stationery", "hardware_store", "general_retail", "retail_chain", "pharmacy"],
  "look": {"colour": "#0b6e4f", "font": "plain", "corners": "soft"}, "start": ["hero", "categories", "products"],
  "options": [{"key": "pictures", "label_ar": "صور المنتجات", "label_en": "Product pictures", "values": ["whole", "fill"], "names_ar": ["كاملة", "تملأ الإطار"], "names_en": ["Whole", "Fill the frame"]}],
- "pages": ["home", "list", "product", "message"]}
+ "pages": ["home", "list", "product", "compare", "message"]}

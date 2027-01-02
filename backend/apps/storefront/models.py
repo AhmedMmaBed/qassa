@@ -32,16 +32,44 @@ class Shop(TenantScopedModel):
     delivers = models.BooleanField(default=False)               # to the zones of apps/orders, paid at the door
     cod_max = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)])     # the most a driver may collect for one order; empty = no limit of the shop's own
     hold_hours = models.PositiveSmallIntegerField(default=48, validators=[MinValueValidator(1), MaxValueValidator(336)])     # how long goods are kept for an order that waits
+    # what some kinds of shops need (docs/ecommerce/PLAN.md, 5). All are off until the company turns them on
+    pickup_branches = models.JSONField(default=list, db_default=models.Value([], models.JSONField()), blank=True)        # ids of more branches to collect from, each with its own shelf and prices
+    days_ahead = models.PositiveSmallIntegerField(default=7, db_default=7, validators=[MinValueValidator(1), MaxValueValidator(30)])      # how far ahead a delivery time may be chosen
+    notice_hours = models.PositiveSmallIntegerField(default=2, db_default=2, validators=[MaxValueValidator(168)])                         # the least between ordering and the start of that time
+    gift_wrap = models.BooleanField(default=False, db_default=False)
+    wrap_price = models.DecimalField(max_digits=18, decimal_places=3, default=0, db_default=0, validators=[MinValueValidator(0)])
+    install_price = models.DecimalField(max_digits=18, decimal_places=3, default=0, db_default=0, validators=[MinValueValidator(0)])     # offered for products marked `installs`
+    substitutes = models.BooleanField(default=False, db_default=False)            # the customer says what to do when something is missing
+    quotes = models.BooleanField(default=False, db_default=False)                 # a visitor may ask for a price instead of ordering
+    hide_prices = models.BooleanField(default=False, db_default=False)            # only customers with a trade link see prices (apps/orders, TradeKey)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant"], name="one_shop_per_tenant")]
 
 
+class SizeChart(TenantScopedModel):
+    """A table of sizes, shared by many products. One row a line, cells parted by | or a tab, so a table copied from a sheet fits."""
+    MOST = 50
+
+    name_ar = models.CharField(max_length=80)
+    name_en = models.CharField(max_length=80, blank=True)
+    rows = models.TextField(max_length=3000)
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_sizechart_tenant_id"), models.UniqueConstraint(fields=["tenant", "name_ar"], name="uniq_sizechart_name")]
+
+
 class Listing(TenantScopedModel):
     """This product is shown in the shop. A model is listed as one; its sizes and colours come with it."""
     product = models.OneToOneField("inventory.Product", on_delete=models.CASCADE, related_name="listing")
     featured = models.BooleanField(default=False)       # first on the home page
+    specs_ar = models.TextField(max_length=3000, blank=True, default="", db_default="")      # "name: value", one a line: a table on the product's page, and what is compared
+    specs_en = models.TextField(max_length=3000, blank=True, default="", db_default="")
+    size_chart = models.ForeignKey(SizeChart, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    min_qty = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)])      # the least in one order, all sizes together
+    on_request = models.BooleanField(default=False, db_default=False)     # its price is not shown and it cannot be ordered, only asked about
+    installs = models.BooleanField(default=False, db_default=False)       # the customer may ask to have it installed when it is delivered
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
@@ -55,6 +83,7 @@ class Photo(TenantScopedModel):
     product = models.ForeignKey("inventory.Product", on_delete=models.CASCADE, related_name="photos")
     image = models.FileField(upload_to="shops/", max_length=200)
     key = models.UUIDField(unique=True, editable=False)
+    option = models.CharField(max_length=60, blank=True, default="", db_default="")        # shown for this colour (or any other attribute's value) of a model
 
     class Meta(TenantScopedModel.Meta):
         pass

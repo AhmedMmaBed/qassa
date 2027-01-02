@@ -42,27 +42,50 @@ class Row:
     price: Decimal = ZERO
     total: Decimal = ZERO
     needs: tuple = ()        # (product, how many) taken from the shelf; a set is its parts
-    problem: str = ""        # gone, qty or stock
+    problem: str = ""        # gone, ask, qty, min or stock
+    least: Decimal = ZERO    # with min: how many it takes, all sizes of the model together
 
 
-def price(shop, wanted: dict[int, Decimal]) -> list[Row]:
-    """The till's own prices for these quantities, and what cannot be had. The caller holds the stock's locks when it is about to promise."""
-    may, rows, today = visit.orderable(wanted), [], business_date()
+def plan(branch, pid: int, qty: Decimal, customer=None) -> dict:
+    """This quantity as the till would price it, and what it takes from the shelf."""
+    one = sales.CheckoutIn(branch=branch, lines=[sales.LineIn(product_id=pid, qty=qty)])
+    [x] = sales._plan_lines(one, branch, business_date(), customer, need_stock=False)
+    return {"price": x["price"], "total": x["gross"], "needs": tuple((p, n) for p, n in x["needs"] if p.stocked)}
+
+
+def _untold(shop, p: Product, customer) -> bool:
+    """Its price is not for this visitor: a price request is the way (visit.Goods._price says the same on the shop's pages)."""
+    x = visit.listing(p)
+    return p.open_price or bool(x and x.on_request) or shop.hide_prices and customer is None
+
+
+def price(shop, wanted: dict[int, Decimal], customer=None) -> list[Row]:
+    """The till's own prices for these quantities, and what cannot be had. The caller holds the stock's locks when it is about to promise.
+    customer: known by a trade link, and so given their own prices."""
+    may, rows, together = visit.orderable(wanted), [], {}
     for pid, qty in wanted.items():
         row = Row(pid, qty, may.get(pid))
         rows.append(row)
-        if row.product is None or row.product.open_price:
+        if row.product is None:
             row.problem = "gone"
             continue
+        if _untold(shop, row.product, customer):
+            row.problem = "ask"
+            continue
+        model = row.product.parent_id or row.product.id
+        together[model] = together.get(model, ZERO) + qty
         try:
-            one = sales.CheckoutIn(branch=shop.branch, lines=[sales.LineIn(product_id=pid, qty=qty)])
-            [x] = sales._plan_lines(one, shop.branch, today, None, need_stock=False)
+            x = plan(shop.branch, pid, qty, customer)
         except DomainError as exc:
             row.problem = "qty" if exc.code == "qty_invalid" else "gone"
             continue
-        row.price, row.total, row.needs = x["price"], x["gross"], tuple((p, n) for p, n in x["needs"] if p.stocked)
+        row.price, row.total, row.needs = x["price"], x["total"], x["needs"]
         if row.total <= 0:
             row.problem = "gone"
+    for row in rows:
+        x = visit.listing(row.product) if row.product and not row.problem else None
+        if x and x.min_qty and together[row.product.parent_id or row.product.id] < x.min_qty:
+            row.problem, row.least = "min", x.min_qty
     # one shelf for the whole cart: a set and one of its parts may want the same pieces
     shelf = {lv.product_id: lv.available for lv in StockLevel.objects.filter(branch=shop.branch, warehouse=None, product_id__in={p.id for r in rows for p, _ in r.needs})}
     for row in rows:

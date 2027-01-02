@@ -15,6 +15,7 @@ input,select,textarea{font:inherit;color:inherit;background:var(--paper);border:
 button,.go{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;padding:12px 22px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);text-decoration:none;text-align:center;display:inline-block}
 .plain{background:none;border-color:#aab3ae;color:var(--ink)}.small{padding:7px 14px;font-weight:400}.acts{display:flex;flex-wrap:wrap;gap:10px}
 .error{border:1px solid var(--bad);color:var(--bad);background:#fff4f4;border-radius:10px;padding:12px 16px}.line .error{grid-column:1/-1;padding:7px 12px;font-size:.92rem}
-.delivery{display:none}form:has(#delivery:checked) .delivery{display:grid}@supports not selector(:has(a)){.delivery{display:grid}}
+.delivery{display:none}form:has(#delivery:checked) .delivery{display:grid}.pickup,.gift .card{display:none}form:has(#pickup:checked) .pickup,.gift:has(#gift:checked) .card{display:grid}@supports not selector(:has(a)){.delivery,.pickup,.gift .card{display:grid}}
+main.wide{width:min(960px,100% - 32px)}.ask{display:flex;gap:10px}.ask input{flex:1}.note{border-inline-start:3px solid var(--accent);padding-inline-start:12px}
 .kw-legal{border-top:1px solid var(--line);background:var(--paper);padding:22px 16px;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:center;font-size:.9rem;color:var(--soft)}
 @media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}

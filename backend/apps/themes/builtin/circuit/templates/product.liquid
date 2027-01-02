@@ -1,8 +1,8 @@
 {% render 'top', site: site, t: t %}
 <main class="wrap"><div class="one">{% render 'shots', product: product %}
 <div class="facts">{% if product.brand != "" %}<span class="maker">{{ product.brand }}</span>{% endif %}<h1>{{ product.name }}</h1>
-{% render 'price', p: product, t: t %}{% render 'state', product: product, t: t %}{% render 'order', product: product, t: t, site: site %}
-<h2>{{ t.details }}</h2><table class="sheet"><tbody>{% if product.sku != "" %}<tr><th scope="row">{{ t.code }}</th><td><span dir="ltr">{{ product.sku }}</span></td></tr>{% endif %}{% if product.category %}<tr><th scope="row">{{ t.categories }}</th><td><a href="{{ product.category.url }}">{{ product.category.name }}</a></td></tr>{% endif %}
+{% render 'price', p: product, t: t %}{% render 'state', product: product, t: t %}{% render 'order', product: product, t: t, site: site %}{% render 'tiers', product: product, t: t %}
+<h2>{{ t.details }}</h2><table class="sheet"><tbody>{% if product.sku != "" %}<tr><th scope="row">{{ t.code }}</th><td><span dir="ltr">{{ product.sku }}</span></td></tr>{% endif %}{% if product.category %}<tr><th scope="row">{{ t.categories }}</th><td><a href="{{ product.category.url }}">{{ product.category.name }}</a></td></tr>{% endif %}{% for x in product.specs %}<tr><th scope="row">{{ x.name }}</th><td>{{ x.value }}</td></tr>{% endfor %}
 {% assign rows = product.text | replace: "
-", "¶" | split: "¶" %}{% for r in rows %}{% assign line = r | strip %}{% if line != "" %}{% assign cells = line | split: ":" %}{% if cells.size == 2 and cells[1] != "" %}<tr><th scope="row">{{ cells[0] }}</th><td>{{ cells[1] }}</td></tr>{% else %}<tr><td colspan="2">{{ line }}</td></tr>{% endif %}{% endif %}{% endfor %}</tbody></table></div></div>
+", "¶" | split: "¶" %}{% for r in rows %}{% assign line = r | strip %}{% if line != "" %}{% assign cells = line | split: ":" %}{% if cells.size == 2 and cells[1] != "" %}<tr><th scope="row">{{ cells[0] }}</th><td>{{ cells[1] }}</td></tr>{% else %}<tr><td colspan="2">{{ line }}</td></tr>{% endif %}{% endif %}{% endfor %}</tbody></table>{% render 'more', product: product, compare: compare, t: t %}{% render 'places', product: product, t: t %}</div></div>
 {% if products.size > 0 %}<h2>{{ t.similar }}</h2>{% render 'grid', products: products, t: t, site: site %}{% endif %}</main>

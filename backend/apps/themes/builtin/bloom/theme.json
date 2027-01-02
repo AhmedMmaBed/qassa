@@ -3,4 +3,4 @@
  "activities": ["perfumes", "cosmetics", "beauty_products", "jewelry", "gifts", "flowers", "wellness"],
  "look": {"colour": "#7c2f4b", "font": "classic", "corners": "round"}, "start": ["hero", "categories", "products", "contact"],
  "options": [{"key": "arch", "label_ar": "إطار الصور", "label_en": "Picture frame", "values": ["arch", "plain"], "names_ar": ["قوس", "عادي"], "names_en": ["Arch", "Plain"]}],
- "pages": ["home", "list", "product", "message"]}
+ "pages": ["home", "list", "product", "compare", "message"]}

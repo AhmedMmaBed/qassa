@@ -1,0 +1,1 @@
+{% if product.branches.size > 0 %}<h2>{{ t.branches }}</h2><ul class="options">{% for b in product.branches %}<li class="{{ b.state }}"><span>{{ b.name }}</span>{% if b.state == "out" %}<i>{{ t.out }}</i>{% else %}<span>{{ t.available }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}

@@ -1,0 +1,4 @@
+{% render 'top', site: site, t: t %}
+<main class="wrap"><h1>{{ t.compare }}</h1><div class="scroll"><table class="sheet versus-table"><thead><tr><td></td>{% for p in products %}<th scope="col"><a href="{{ p.url }}">{% render 'picture', p: p, t: t %}<span>{{ p.name }}</span></a>{% render 'price', p: p, t: t %}{% if p.drop_url != "" %}<p><a class="crumb" href="{{ p.drop_url }}">✕</a></p>{% endif %}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in rows %}<tr><th scope="row">{{ r.name }}</th>{% for v in r.values %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% if more.size > 0 %}<h2>{{ t.compare_add }}</h2><p class="versus">{% for x in more %}<a href="{{ x.url }}">{{ x.name | truncate: 50 }}</a>{% endfor %}</p>{% endif %}</main>

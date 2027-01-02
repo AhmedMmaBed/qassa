@@ -102,8 +102,8 @@ class World:
             held = {}
             for o in Order.objects.all():
                 for pid, n in o.held:
-                    held[pid] = held.get(pid, D(0)) + D(n)
-            assert {lv.product_id: lv.reserved for lv in StockLevel.objects.filter(reserved__gt=0)} == held
+                    held[o.branch_id, pid] = held.get((o.branch_id, pid), D(0)) + D(n)
+            assert {(lv.branch_id, lv.product_id): lv.reserved for lv in StockLevel.objects.filter(reserved__gt=0)} == held
 
 
 @pytest.fixture
@@ -277,7 +277,7 @@ def test_a_cart_is_not_believed(noor):
         w.browser.cookies.clear()
         w.fill((p, 1), (bad, 1))
         text = w.web("get", "/cart").content.decode()
-        assert "لم يعد متاحًا" in text and "/checkout" not in text, bad.name_ar
+        assert ("سعر هذا المنتج عند الطلب" if bad is ask else "لم يعد متاحًا") in text and "/checkout" not in text, bad.name_ar
         assert "غريب" not in text
         with tenant_context(w.t.id), pytest.raises(DomainError):
             place.place(Shop.objects.select_related("tenant", "branch").get(), wanted={p.id: D(1), bad.id: D(1)}, who={**PICK}, attempt=uuid.uuid4(), seen_total=D("2.500"), lang="ar")
@@ -568,7 +568,7 @@ def test_the_checkout_runs_on_settings_of_its_own():
                         "from django.urls import get_resolver\nprint(sorted({str(p.pattern).split('/')[0] for p in get_resolver().url_patterns}))\n"
                         "from django.db import connection\nc = connection.cursor()\nc.execute('show default_transaction_read_only')\nprint(c.fetchone()[0])"],
                        env={**os.environ, "QASSA_SHOP_DOMAIN": DOMAIN, "DJANGO_SETTINGS_MODULE": "qassa.checkout_settings", "POSTGRES_DB": "postgres"}, capture_output=True, text=True, timeout=60)
-    assert r.stdout.split("\n")[:2] == ["['cart', 'checkout', 'en', 'healthz', 'o']", "off"], r.stderr
+    assert r.stdout.split("\n")[:2] == ["['cart', 'checkout', 'en', 'healthz', 'o', 'quote', 'trade']", "off"], r.stderr
 
 
 # ---------- around it ----------

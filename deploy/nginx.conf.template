@@ -109,7 +109,7 @@ server {
   server_name .${SHOP_DOMAIN};
   resolver 127.0.0.11 valid=10s ipv6=off;
   # The cart, the checkout and a customer's order: another service, which may write and runs no theme (D-027). Never kept: they are one visitor's.
-  location ~ ^/(en/)?(cart|checkout|o)(/|$) {
+  location ~ ^/(en/)?(cart|checkout|o|quote|trade)(/|$) {
     limit_except GET POST { deny all; }
     limit_conn shop_orders 100; limit_conn_status 503;
     client_max_body_size 16k;
