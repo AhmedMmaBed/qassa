@@ -61,6 +61,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Bought back by mistake: return the purchase to who sold it, before the piece is sold again, and the customer's old sale and warranty are valid again.
 - The return screen warns when the shop has already bought a piece of the line back, so that its money is not given twice.
 
+### Added — the company's activity page
+- "Activity" under reports: what happened in the whole company, newest first, narrowed by person, kind, branch and days. Needs the right to see the audit log.
+- Each person sees only what belongs to the screens and the branches they may open. What our support team does in a company is marked as platform support.
+
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.

@@ -56,6 +56,47 @@ ACTIONS: dict[str, Action] = {
     "gift_card.reopened": Action(),
     "gift_card.extended": Action({"to": TEXT}),
     "gift_card.replaced": Action(),
+    # named, without any of their values until the page of each has its own history
+    **{a: Action() for a in (
+        "pos.held_cancelled", "pos.quotation.created", "pos.quotation.cancelled", "pos.approved", "pos.line_voided", "pos.cart_voided",
+        "pos.card_refused", "payments.deposit_paid", "cash.session.opened", "cash.session.closed", "cash.opening.approved", "cash.variance.approved",
+        "cash.transfer.recorded", "cash.transfer.approved", "cash.transfer.confirmed", "cash.transfer.cancelled", "booking.created",
+        "booking.rescheduled", "booking.arrived", "booking.in_service", "booking.completed", "booking.invoiced", "booking.cancelled",
+        "booking.no_show", "inventory.product_created", "inventory.product_changed", "inventory.variants_created", "inventory.barcode_added",
+        "inventory.barcode_removed", "inventory.bulk_prices", "inventory.price_list_saved", "inventory.price_list_deleted", "catalog.price.set",
+        "inventory.adjusted", "inventory.written_down", "inventory.written_back", "inventory.relocated", "inventory.transfer_requested",
+        "inventory.transfer_approved", "inventory.transfer_sent", "inventory.transfer_received", "inventory.transfer_settled",
+        "inventory.transfer_cancelled", "inventory.count_started", "inventory.count_submitted", "inventory.count_recount",
+        "inventory.count_approved", "inventory.count_cancelled", "inventory.batch_assigned", "inventory.batch_status", "inventory.serials_assigned",
+        "inventory.buy_back_cancelled", "inventory.warranty_opened", "inventory.warranty_updated", "inventory.task_added", "inventory.task_done",
+        "inventory.task_cancelled", "inventory.warehouse_added", "inventory.warehouse_changed", "inventory.purchase_requested",
+        "inventory.purchase_request_approved", "inventory.purchase_request_rejected", "inventory.purchase_request_cancelled",
+        "inventory.rfq_created", "inventory.rfq_answered", "inventory.rfq_awarded", "inventory.rfq_cancelled", "inventory.order_created",
+        "inventory.order_edited", "inventory.order_submitted", "inventory.order_approved", "inventory.order_sent_back", "inventory.order_closed",
+        "inventory.order_cancelled", "inventory.goods_received", "inventory.purchase", "inventory.goods_sent_back", "inventory.debit_note_used",
+        "inventory.supplier_refund", "inventory.landed_cost", "inventory.bill_difference", "inventory.invoice_created", "inventory.invoice_edited",
+        "inventory.invoice_sent", "inventory.invoice_sent_back", "inventory.invoice_counted", "inventory.invoice_receipt_taken",
+        "inventory.invoice_approved", "inventory.invoice_claim_dropped", "inventory.invoice_replacement", "inventory.invoice_paid",
+        "inventory.invoice_cancelled", "inventory.supplier_changed", "customer.registered", "customer.login", "customer.updated_by_self",
+        "customer.deleted_by_self", "customer.credit_terms", "customer.merged", "loyalty.points_adjusted", "loyalty.manual_earn",
+        "loyalty.manual_redeem", "loyalty.manual_adjust", "promotion.saved", "promotion.deleted", "promotion.codes_made", "loyalty.earn_rules_saved",
+        "social.post", "social.post_cancelled", "staff.pay_changed", "staff.login", "staff.commission_paid", "staff.commission_cancelled",
+        "staff.commission_recovered", "staff.tips_paid", "users.invited", "users.invite_link", "users.joined", "users.changed", "roles.created",
+        "roles.changed", "roles.deleted", "auth.login", "auth.pin_set", "auth.pin_failed", "pos.card_print", "pos.card_renew", "pos.card_stop",
+        "pos.card_start", "journal.posted", "journal.reversed", "expense.recorded", "expense.cancelled", "asset.added", "asset.cancelled",
+        "settlement.cancelled", "finance.method_settled", "finance.method_settlement_cancelled", "period.closed", "period.reopened",
+        "fiscal_year.closed", "fiscal_year.reopened", "report.frozen", "accounting.account_added", "accounting.accounts_added",
+        "accounting.account_changed", "accounting.accounts_renumbered", "accounting.role_changed", "accounting.estimate_answered",
+        "accounting.policies_approved", "accounting.policy_chosen", "accounting.policy_withdrawn", "accounting.stock_method_chosen",
+        "accounting.xbrl_mapping", "tax.registered", "tax.rate_added", "tax.rate_removed", "tax.filed", "tax.filing_cancelled", "tax.paid",
+        "org.salon_settings", "org.till_settings", "branch.features", "inventory.buying_settings", "pos.register_added", "pos.register_changed",
+        "pos.device_registered", "pos.display_added", "pos.display_removed", "pos.hardware_added", "pos.hardware_changed", "pos.hardware_removed",
+        "pos.payment_method_added", "pos.payment_method_changed", "payments.provider_chosen", "payments.keys_entered", "payments.deposit_policy",
+        "payments.kyc_uploaded", "payments.kyc_opened_by_officer", "payments.kyc_submitted", "whatsapp.auto_settings", "whatsapp.connect_requested",
+        "whatsapp.disconnected", "social.connect", "social.connected", "social.disconnect", "social.started", "social.stopped", "social.resumed",
+        "import.uploaded", "import.done", "import.customers", "import.services", "data.exported", "report.exported", "tenant.onboarded",
+        "tenant.went_live", "tenant.activity", "tenant.feature", "tenant.feature_granted", "tenant.feature_grant_ended", "tenant.limits",
+        "support.shot_sent", "support.shot_opened", "support.shot_deleted",)},
     # not in the log: read from the record itself
     "record.discount_approved": Action({"discount": MONEY}),
 }
@@ -82,7 +123,14 @@ def _invoice(request, pk):
 
 def _invoice_related(inv) -> dict[str, list]:
     from apps.payments.models import OnlinePayment, OnlineRefund
-    from apps.pos.models import BadDebt, CreditNote, GiftCard, InstallmentPlan, LateCash, OfflineSale
+    from apps.pos.models import (
+        BadDebt,
+        CreditNote,
+        GiftCard,
+        InstallmentPlan,
+        LateCash,
+        OfflineSale,
+    )
     def ids(q):
         return list(q.values_list("id", flat=True))
     return {
@@ -117,13 +165,17 @@ KINDS: dict[str, Kind] = {
 
 
 # ---------- rows ----------
+def name_of(user) -> str:
+    return user.full_name or user.email.split("@")[0]
+
+
 def _who(user, as_support=False) -> dict:
     """Someone of the platform is named as the platform, never as one of the company's people."""
     if user is None:
         return {"kind": "auto", "name": ""}
     if as_support:
         return {"kind": "support", "name": ""}
-    return {"kind": "person", "name": user.full_name or user.email.split("@")[0]}
+    return {"kind": "person", "name": name_of(user)}
 
 
 def _is_zero(value) -> bool:
@@ -156,7 +208,7 @@ def _names(tenant_id, rows) -> dict[int, str]:
     """Names of the people mentioned inside `data`; only members of this company."""
     from apps.identity.models import User
     ids = {r.data.get(k) for r in rows if r.action in ACTIONS for k, kind in ACTIONS[r.action].shown.items() if kind == USER} - {None}
-    return {u.id: _who(u)["name"] for u in User.objects.filter(id__in=ids, memberships__tenant_id=tenant_id)} if ids else {}
+    return {u.id: name_of(u) for u in User.objects.filter(id__in=ids, memberships__tenant_id=tenant_id)} if ids else {}
 
 
 def _platform_people(tenant_id, users) -> set[int]:
@@ -166,7 +218,8 @@ def _platform_people(tenant_id, users) -> set[int]:
     return ids - set(User.objects.filter(id__in=ids, memberships__tenant_id=tenant_id).values_list("id", flat=True)) if ids else set()
 
 
-def _logged(tenant_id, rows) -> list[dict]:
+def say(tenant_id, rows) -> list[dict]:
+    """Rows of the log as they may be shown."""
     names, platform = _names(tenant_id, rows), _platform_people(tenant_id, [r.actor for r in rows])
     out = []
     for r in rows:
@@ -188,7 +241,7 @@ def of_record(tenant_id, kind: str, record) -> dict:
     rows = list(AuditLog.objects.filter(belongs, tenant_id=tenant_id).exclude(action__startswith="platform.")
                 .select_related("actor").order_by("-id")[:LIMIT + 1])
     more, rows = len(rows) > LIMIT, rows[:LIMIT]
-    out = _logged(tenant_id, rows)
+    out = say(tenant_id, rows)
     if not more:       # with older rows left out, a step that is not here may still be in the log
         own = k.missing(record, {(r.object_type, r.object_id, r.action) for r in rows})
         platform = _platform_people(tenant_id, [x["who"] for x in own])

@@ -59,6 +59,7 @@ import BuyingSettings from './pages/BuyingSettings'
 import Purchasing from './pages/Purchasing'
 import Stock, { STOCK_FEATURES } from './pages/Stock'
 import Insights from './reporting/Insights'
+import Activity from './history/Activity'
 import RetailReports from './reporting/RetailReports'
 import Products from './pages/Products'
 import ProductView from './pages/ProductView'
@@ -330,6 +331,7 @@ function TenantApp() {
       { path: '/reports', label: t('nav.branchReports'), icon: 'trend', show: true },
       { path: '/reports/retail', label: t('rrep.title'), icon: 'chart', show: has('retail_reports') && REPORT_PERMS.some(can) },
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
+      { path: '/activity', label: t('hist.log.title'), icon: 'clock', show: can('audit.view') },
     ]],
     [t('nav.g.central'), [
       { path: '/services', label: t('nav.services'), icon: 'sparkle', show: has('service_sales') && can('catalog.view') },
@@ -388,6 +390,7 @@ function TenantApp() {
       { path: '/reports', label: t('nav.reports'), icon: 'chart', show: can('pos.invoices.view') },
       { path: '/reports/retail', label: t('rrep.title'), icon: 'chart', show: has('retail_reports') && REPORT_PERMS.some(can) },
       { path: '/insights', label: t('ins.title'), icon: 'trend', show: has('insights') && REPORT_PERMS.some(can) },
+      { path: '/activity', label: t('hist.log.title'), icon: 'clock', show: can('audit.view') },
       { path: '/commissions', label: t('nav.commissions'), icon: 'percent', show: can('commission.view.all') && !canCo },
     ]],
     [t('mod.till'), tillPages],
@@ -448,6 +451,7 @@ function TenantApp() {
     <Route path="/reports" element={<Reports />} />
     <Route path="/reports/retail" element={<RetailReports />} />
     <Route path="/insights" element={<Insights />} />
+    <Route path="/activity" element={<Activity />} />
     <Route path="/settings" element={<Settings />} />
     <Route path="/features" element={<OwnerFeatures />} />
     <Route path="/whatsapp" element={<WhatsApp />} />

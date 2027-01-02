@@ -4238,6 +4238,56 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/history:
+    get:
+      operationId: company_log
+      description: 'What happened in the company, newest first: only of the screens
+        and the branches this person may open.'
+      parameters:
+      - in: query
+        name: area
+        schema:
+          type: string
+          default: ''
+          minLength: 1
+      - in: query
+        name: before
+        schema:
+          type: integer
+          minimum: 1
+        description: '`next` of the page before'
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: start
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: who
+        schema:
+          type: string
+          default: ''
+          minLength: 1
+        description: A person's id, or support for the platform's team
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogOut'
+          description: ''
   /api/v1/history/{kind}/{id}:
     get:
       operationId: record_history
@@ -4264,6 +4314,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HistoryOut'
+          description: ''
+  /api/v1/history/choices:
+    get:
+      operationId: company_log_choices
+      description: What the log can be narrowed to, for this person.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogChoicesOut'
           description: ''
   /api/v1/import/{kind}:
     post:
@@ -19056,6 +19121,70 @@ components:
       - id
       - products
       - warehouse
+    LogChoicesOut:
+      type: object
+      properties:
+        areas:
+          type: array
+          items:
+            type: string
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonOut'
+      required:
+      - areas
+      - people
+    LogOut:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogRowOut'
+        next:
+          type: integer
+          nullable: true
+      required:
+      - next
+      - rows
+    LogRowOut:
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        who:
+          $ref: '#/components/schemas/WhoOut'
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailOut'
+        reason:
+          type: string
+        from_record:
+          type: boolean
+        record:
+          type: string
+        branches:
+          type: array
+          items:
+            type: integer
+      required:
+      - action
+      - at
+      - branches
+      - details
+      - from_record
+      - id
+      - reason
+      - record
+      - who
     Login:
       type: object
       properties:
@@ -21957,6 +22086,16 @@ components:
       required:
       - id
       - status
+    PersonOut:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+      - id
+      - name
     PhoneIn:
       type: object
       properties:

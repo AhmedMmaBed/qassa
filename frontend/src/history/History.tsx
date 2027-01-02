@@ -10,11 +10,12 @@ import { Dialog, Icon } from '../components/ui'
 import { formatKWD } from '../money'
 
 type Detail = { field: string; type: 'money' | 'text' | 'choice' | 'flag' | 'user'; value: string }
-export type HistoryRow = { id: number | null; at: string; action: string; who: { kind: 'person' | 'support' | 'auto'; name: string }; details: Detail[]; reason: string; from_record: boolean }
+export type HistoryRow = { id: number | null; at: string; action: string; who: { kind: 'person' | 'support' | 'auto'; name: string }; details: Detail[]; reason: string; from_record: boolean; record?: string; branches?: number[] }
 
 const when = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 
-export function HistoryList({ rows }: { rows: HistoryRow[] }) {
+/** `place`: the name of a row's branch, where rows of several branches are shown together. */
+export function HistoryList({ rows, place }: { rows: HistoryRow[]; place?: (id: number) => string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as 'ar' | 'en'
   const words = (key: string, other: string) => (i18n.exists(key) ? t(key) : other)
@@ -28,8 +29,8 @@ export function HistoryList({ rows }: { rows: HistoryRow[] }) {
   return <div className="list">{rows.map((r, n) => <div className="li top" key={r.id ?? `r${n}`}>
     <Icon name={r.who.kind === 'support' ? 'support' : r.who.kind === 'auto' ? 'refresh' : 'user'} />
     <div className="grow small">
-      <b>{words(`hist.a.${r.action.replaceAll('.', '_')}`, t('hist.a.other'))}</b>
-      <div>{r.who.kind === 'person' ? <bdi>{r.who.name}</bdi> : t(`hist.who.${r.who.kind}`)} · <span className="muted">{when(r.at, lang)}</span></div>
+      <b>{words(`hist.a.${r.action.replaceAll('.', '_')}`, t('hist.a.other'))}</b>{r.record && <> · <bdi>{r.record}</bdi></>}
+      <div>{r.who.kind === 'person' ? <bdi>{r.who.name}</bdi> : t(`hist.who.${r.who.kind}`)} · <span className="muted">{when(r.at, lang)}</span>{place && r.branches?.map(place).filter(Boolean).map((x) => <span className="muted" key={x}> · <bdi>{x}</bdi></span>)}</div>
       {r.details.length > 0 && <div className="muted row" style={{ gap: '2px 14px' }}>{r.details.map(detail)}</div>}
       {r.reason && <div className="muted">{t('hist.reason')}: <bdi>{r.reason}</bdi></div>}
       {r.from_record && <div className="cap muted">{t('hist.fromRecord')}</div>}

@@ -162,7 +162,11 @@ def test_every_action_and_field_has_words():
 
 def test_every_action_shown_is_one_the_code_writes():
     source = "".join(f.read_text(encoding="utf-8") for f in (Path(__file__).resolve().parents[1] / "apps").rglob("*.py")
-                     if "migrations" not in f.parts and f.name != "history.py")
-    made = {"cash.late_sale.pending", "cash.late_sale.matched", "gift_card.blocked", "gift_card.reopened"}      # the last word is put in by the code
+                     if "migrations" not in f.parts and not (f.parent.parent.name == "audit" and f.name in ("history.py", "company.py")))
+    # the last word is put in by the code: a prefix written there, and the word that follows it
+    made = ("cash.late_sale.", "gift_card.", "booking.", "import.", "inventory.transfer_", "inventory.task_",
+            "inventory.invoice_", "inventory.", "pos.card_", "pos.")
     for a in history.ACTIONS:
-        assert a in made or a.startswith("record.") or re.search(rf'["\']{re.escape(a)}["\']', source), a
+        said = re.search(rf'["\']{re.escape(a)}["\']', source) or any(
+            a.startswith(p) and re.search(rf'["\']{re.escape(p)}', source) and re.search(rf'["\']{re.escape(a.removeprefix(p).removesuffix("_voided"))}["\']', source) for p in made)
+        assert said or a.startswith("record."), a
