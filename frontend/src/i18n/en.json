@@ -573,6 +573,9 @@
     "not_tracked": "This product is not tracked this way",
     "serial_counted": "This serial number was already counted",
     "serial_exists": "Serial number {{serial}} is already recorded",
+    "serial_sold_before": "Piece {{serial}} was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
+    "serial_in_claim": "Piece {{serial}} has an open warranty claim. Close it first",
+    "serial_bought_back": "The company bought piece {{serial}} back from the customer, so it cannot be returned on the old invoice",
     "serial_invalid": "Invalid serial number: {{serial}}",
     "imei_invalid": "Invalid IMEI: {{serial}}",
     "serial_not_here": "Piece {{serial}} is not at this location",
@@ -1127,6 +1130,7 @@
     "txRef": "Transaction number"
   },
   "inv": {
+    "boughtBack": "The shop bought piece {{s}} back from the customer and paid for it. Money returned for it here would be paid twice",
     "sub": "Invoices, collections and returns",
     "search": "Invoice no. or customer",
     "unpaidOnly": "Unpaid only",
@@ -3349,6 +3353,7 @@
       "tracked_product": "This product is tracked: fill in the batch or serial number column",
       "date_invalid": "The date is not valid",
       "serial_exists": "Serial number is already recorded",
+      "serial_sold_before": "Piece was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
       "serials_required": "Choose the serial numbers for",
       "batch_required": "Enter the batch number for",
       "expiry_required": "Enter the expiry date for",
@@ -3511,6 +3516,7 @@
     "cashOut": "Cash to give back"
   },
   "stk": {
+    "boughtBack": "Bought back",
     "title": "Stock control",
     "sub": "Balances, transfers, counts, expiry and warranty",
     "tab": {
@@ -3751,6 +3757,7 @@
     "receives": "Receives goods"
   },
   "pur": {
+    "buyBack": "Bought from a customer: a piece we sold before",
     "title": "Purchasing",
     "sub": "From the request to the supplier's account",
     "tab": {

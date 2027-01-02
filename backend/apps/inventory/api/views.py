@@ -194,6 +194,7 @@ class PurchaseLineIn(serializers.Serializer):
     unit_cost = serializers.DecimalField(max_digits=18, decimal_places=6, min_value=0)
     batches = BatchIn(many=True, required=False, default=list)
     serials = serializers.ListField(child=PieceIn(), required=False, default=list, max_length=2000)
+    buy_back = serializers.BooleanField(default=False)       # pieces this company sold, bought again from the customer
 
 
 class PurchaseIn(BankIn):
@@ -284,7 +285,7 @@ class PurchasesView(TenantAPIView):
             branch=branch, warehouse=warehouse_for(request, branch, v.get("warehouse_id")), user=request.user, supplier_id=v.get("supplier_id"), supplier_name=v["supplier_name"],
             supplier_ref=v["supplier_ref"], pay=v["pay"], bank_id=v["bank_id"], paid_amount=v.get("paid_amount"), tax=v["tax"], reference=v["reference"], notes=v["notes"],
             lines=[purchasing.PurchaseLineIn(product_id=x.get("product_id"), new_product=x.get("new_product"), unit_id=x.get("unit_id"), qty=x["qty"], unit_cost=x["unit_cost"],
-                                             batches=x["batches"], serials=x["serials"]) for x in _tracked(v["lines"])])
+                                             batches=x["batches"], serials=x["serials"], buy_back=x["buy_back"]) for x in _tracked(v["lines"])])
         return Response(GrnOut(_grns().get(id=grn.id)).data, status=status.HTTP_201_CREATED)
 
 

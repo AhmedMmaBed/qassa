@@ -12,11 +12,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 
+from apps.audit.services.log import record as audit
 from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.features.services import resolve
-from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange
+from apps.inventory.models import Batch, BatchLevel, Product, Serial, StockLevel, StockMove, StockMoveBatch, StockMoveSerial, StockValueChange, WarrantyClaim
 from apps.inventory.services import layers
 
 COST_Q = Decimal("0.000001")
@@ -80,10 +81,11 @@ def _write(lvl, *, kind, qty, unit_cost, value, source, user, reason, batches=()
 
 
 def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=("", ""), user=None, reason="",
-            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None, rows=None) -> StockMove:
+            warehouse_id=None, batches=None, serials=None, supplier_id=None, value=None, rows=None, buy_back=False) -> StockMove:
     """Stock in at a cost; the average cost is re-weighted. batches: [{batch | number, expires_on, made_on, supplier_ref, qty}];
     serials: Serial rows coming back, or texts / {serial, serial2} for new ones.
-    value: the exact amount, when it is not qty × unit_cost rounded. rows: the layers these pieces already belong to (layers.New)."""
+    value: the exact amount, when it is not qty × unit_cost rounded. rows: the layers these pieces already belong to (layers.New).
+    buy_back: pieces we sold may come in again, bought from the customer."""
     qty, unit_cost = Decimal(qty), Decimal(unit_cost)
     value = money(qty * unit_cost if value is None else value)
     if qty <= 0 or unit_cost < 0 or value < 0:
@@ -94,7 +96,7 @@ def receive(*, branch_id, product_id, qty, unit_cost, kind=Kind.RECEIPT, source=
         lvl.qty += qty
         _worth(lvl, lvl.value + value)
         got = _batches_in(lvl, track, qty, batches, strict=kind in (Kind.RECEIPT, Kind.ADJUST), cost=unit_cost, supplier_id=supplier_id)
-        items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST))
+        items = _serials_in(lvl, track, qty, serials, new=kind in (Kind.RECEIPT, Kind.ADJUST), buy_back=buy_back)
         m = _write(lvl, kind=kind, qty=qty, unit_cost=unit_cost, value=value, source=source, user=user, reason=reason,
                    batches=got, serials=items)
         if lvl.layered:
@@ -361,7 +363,8 @@ def find_serial(text) -> Serial | None:
         s = clean_serial(text)
     except DomainError:
         return None
-    return Serial.objects.filter(serial=s).first() or Serial.objects.filter(serial2=s).first()
+    now = Serial.objects.filter(bought_back=False)
+    return now.filter(serial=s).first() or now.filter(serial2=s).first()
 
 
 def _pair(x):
@@ -370,7 +373,35 @@ def _pair(x):
     return clean_serial(x), ""
 
 
-def _serials_in(lvl, track, qty, rows, *, new):
+def _bought_back(old: Serial, first, second) -> tuple[str, str]:
+    """The customer's piece is ours again: the sold row stays as the history of that sale. Returns the numbers of the piece's new row."""
+    busy = DomainError(code="serial_in_claim", details={"serial": old.serial})
+    if old.claims.exclude(status=WarrantyClaim.Status.DONE).exists():      # before the lock too: a claim being closed holds the piece and waits for the shelf
+        raise busy
+    old = Serial.objects.select_for_update().get(id=old.id)
+    if old.bought_back or old.status != Serial.Status.SOLD or (second and {first, second} != {old.serial, old.serial2 or second}):
+        raise DomainError(code="serial_exists", details={"serial": first})
+    if old.claims.exclude(status=WarrantyClaim.Status.DONE).exists():
+        raise busy
+    Serial.objects.filter(id=old.id).update(bought_back=True)
+    return old.serial, old.serial2 or second
+
+
+def cancel_buy_back(pieces, *, source, user) -> None:
+    """Pieces that go back out on the purchase that brought them in (source), that never left otherwise since (sold, or given as a warranty replacement): when that purchase was a buy-back, it was a mistake or was
+    called off. The customer has the old sale again, with its return and warranty."""
+    for s in pieces:
+        moves = StockMove.objects.filter(serials__serial=s).order_by("id")
+        old = Serial.objects.filter(serial=s.serial, bought_back=True, status=Serial.Status.SOLD, id__lt=s.id).order_by("-id").first()
+        first = moves.first()
+        if old is None or (first.source_type, first.source_id) != (source[0], str(source[1])) or moves.filter(qty__lt=0).exclude(kind=Kind.TRANSFER).count() > 1:
+            continue
+        Serial.objects.filter(id=s.id).update(bought_back=True)
+        Serial.objects.filter(id=old.id).update(bought_back=False)
+        audit("inventory.buy_back_cancelled", tenant_id=s.tenant_id, actor=user, obj=old, data={"serial": s.serial})
+
+
+def _serials_in(lvl, track, qty, rows, *, new, buy_back=False):
     if not track["track_serial"]:
         return []
     rows = list(rows or ())
@@ -383,11 +414,15 @@ def _serials_in(lvl, track, qty, rows, *, new):
         else:
             first, second = _pair(x)
             s = find_serial(first) or (find_serial(second) if second else None)
+            if new and s is not None and s.status == Serial.Status.SOLD:
+                if not buy_back:
+                    raise DomainError(code="serial_sold_before", details={"serial": first})
+                (first, second), s = _bought_back(s, first, second), None
             if s is not None and not (new and s.status == Serial.Status.OUT and s.product_id == lvl.product_id):
                 raise DomainError(code="serial_exists", details={"serial": first})
             if s is None and any(len(n) == 15 and n.isdigit() and not valid_imei(n) for n in (first, second)) and resolve.has(lvl.tenant_id, "imei", lvl.branch_id):
                 raise DomainError(code="imei_invalid", details={"serial": first})        # a mistyped digit is caught here, not at the repair desk
-            if second and (second == first or (s is None and Serial.objects.filter(serial2=second).exists())):
+            if second and (second == first or (s is None and find_serial(second))):
                 raise DomainError(code="serial_exists", details={"serial": second})
             if s is None:
                 try:

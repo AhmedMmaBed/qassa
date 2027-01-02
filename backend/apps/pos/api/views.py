@@ -233,6 +233,7 @@ class InvoiceLineOut(serializers.Serializer):
     unit_name = serializers.CharField()
     batches = serializers.ListField(child=serializers.DictField())
     serials = serializers.ListField(child=serializers.DictField())
+    bought_back = serializers.SerializerMethodField()    # numbers of its pieces the shop bought again from the customer: nothing more to return
     promotions = serializers.ListField(child=serializers.DictField())
     unit_price = serializers.DecimalField(**AMOUNT)
     discount = serializers.DecimalField(**AMOUNT)
@@ -243,6 +244,9 @@ class InvoiceLineOut(serializers.Serializer):
     returned = serializers.SerializerMethodField()
     staff_name_ar = serializers.SerializerMethodField()
     staff_name_en = serializers.SerializerMethodField()
+
+    def get_bought_back(self, obj) -> list[str]:
+        return list(obj.serial_items.filter(bought_back=True, status="sold").order_by("id").values_list("serial", flat=True)) if obj.serials else []
 
     def get_staff_name_ar(self, obj) -> str:   # printed on the receipt when the salon turns that on
         return obj.staff.full_name_ar if obj.staff_id else ""
