@@ -138,19 +138,23 @@ export const pending = async (tenant: number) => (await salesAll()).filter((s) =
 
 type Result = { uuid: string; status?: 'synced' | 'review' | 'conflict'; rejected?: string }
 
-/** Send unsent receipts in order. A receipt leaves the browser only once the server has stored it. */
+/** Send unsent receipts in order. A receipt leaves the browser only once the server has stored it.
+ *  The server may take only part of what it is sent: the rest goes again before anything newer, and when it takes nothing we wait for the next round. */
 export async function syncNow(tenant: number): Promise<{ sent: number; review: number; conflict: number; rejected: number; left: number }> {
   const dev = await getDevice(tenant)
-  const list = await pending(tenant)
+  let list = await pending(tenant)
   const out = { sent: 0, review: 0, conflict: 0, rejected: 0, left: list.length }
   if (!dev || list.length === 0) return out
-  for (let i = 0; i < list.length; i += 50) {
-    const chunk = list.slice(i, i + 50)
+  while (list.length) {
+    const chunk = list.slice(0, 50)
     const r = await api<{ results: Result[] }>('/pos/offline/sync', { method: 'POST', body: { device_id: dev.id, sales: chunk.map((s) => ({ payload: s.payload, signature: s.signature })) } })
     for (const x of r.results) {
       if (x.status) { await saleDel(x.uuid); out.sent++; if (x.status === 'review') out.review++; if (x.status === 'conflict') out.conflict++ }
       else if (x.rejected) out.rejected++   // kept in the browser and shown; never deleted silently
     }
+    const answered = new Set(r.results.map((x) => x.uuid)), before = list.length
+    list = list.filter((s) => !answered.has(s.payload.uuid))
+    if (list.length === before) break
   }
   out.left = (await pending(tenant)).length
   return out

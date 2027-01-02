@@ -122,7 +122,8 @@ class OfflineStore {
 
   Future<int>? _sending;
 
-  /// Sends the waiting receipts. Returns how many were accepted; throws ApiError(0) while still offline.
+  /// Sends the waiting receipts in order. The server may take only part of what it is sent: the rest goes again before anything newer,
+  /// and when it takes nothing we wait for the next round. Returns how many were accepted; throws ApiError(0) while still offline.
   Future<int> sync(Api api) => _sending ??= _sync(api).whenComplete(() => _sending = null);
 
   Future<int> _sync(Api api) async {
@@ -131,8 +132,9 @@ class OfflineStore {
     final byDevice = <int, List<J>>{};
     for (final x in q) { byDevice.putIfAbsent(x['device_id'] as int, () => []).add(x); }
     for (final e in byDevice.entries) {
-      for (var i = 0; i < e.value.length; i += 100) {
-        final chunk = e.value.sublist(i, min(i + 100, e.value.length));
+      var left = e.value;
+      while (left.isNotEmpty) {
+        final chunk = left.sublist(0, min(100, left.length));
         final r = await api.post('/pos/offline/sync', {'device_id': e.key, 'sales': chunk.map((x) => {'payload': x['payload'], 'signature': x['signature']}).toList()}) as Map;
         final results = {for (final x in (r['results'] as List).cast<Map>()) '${x['uuid']}': x['rejected']};
         String id(J x) => '${(x['payload'] as Map?)?['uuid'] ?? x['uuid']}';
@@ -145,6 +147,9 @@ class OfflineStore {
           await _write(_q, (await queue()).where((x) => !results.containsKey(id(x))).toList());
           done += chunk.where((x) => results.containsKey(id(x))).length - bad.length;
         });
+        final rest = left.where((x) => !results.containsKey(id(x))).toList();
+        if (rest.length == left.length) break;
+        left = rest;
       }
     }
     return done;

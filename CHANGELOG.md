@@ -4,6 +4,9 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Changed — receipts sold without internet
+- A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
+- The invoice search finds a receipt by the number printed while offline (OFF-…).
 ### Added — closing shifts (D-026), each off until turned on, for all branches or one
 - A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
 - Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
