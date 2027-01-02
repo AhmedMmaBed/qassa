@@ -23,6 +23,7 @@ import GiftCards from './crm/GiftCards'
 import OfflinePOS from './pages/OfflinePOS'
 import CustomerDisplay from './display/CustomerDisplay'
 import Devices from './hardware/Devices'
+import { MyPin } from './till/MyPin'
 import TillSettings from './till/TillSettings'
 import HardwareHost from './hardware/HardwareHost'
 import Labels from './hardware/Labels'
@@ -122,7 +123,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
         <div className="me">
           <span className="av">{(me!.full_name || me!.email)[0].toUpperCase()}</span>
           <div style={{ flex: 1, lineHeight: 1.4, minWidth: 0, overflow: 'hidden' }}><b className="small" style={ellipsis}>{me!.full_name || me!.email}</b><div className="cap muted" style={ellipsis}>{role}</div></div>
-          <LangToggle className="btn sm ghost" short />
+          <MyPin /><LangToggle className="btn sm ghost" short />
           <button className="btn sm ghost" onClick={logout} title={t('common.logout')} aria-label={t('common.logout')} style={{ color: 'inherit' }}><Icon name="logout" /></button>
         </div>
       </aside>
@@ -152,7 +153,7 @@ function ShopFrame({ title, ...m }: Shop & { title: string }) {
   useBizTheme('retail')
   const role = i18n.language === 'en' ? membership!.role_name.en : membership!.role_name.ar
   return <ModuleShell {...m} key={membership!.tenant_id} tenant={membership!.tenant_id} title={title} branch={<BranchSelect />} banners={<>{membership!.support && <SupportBanner />}<TrainingBanner /><TrialNotes />{!membership!.support && <OfflineBanner />}</>}
-    me={{ name: me!.full_name || me!.email, role, actions: <><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }} />
+    me={{ name: me!.full_name || me!.email, role, actions: <><MyPin /><LangToggle className="btn sm" short /><button className="btn sm" onClick={logout}><Icon name="logout" />{t('common.logout')}</button></> }} />
 }
 
 /** The till switches to offline selling by itself when the connection drops (D-013). */

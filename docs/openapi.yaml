@@ -2883,21 +2883,22 @@ paths:
   /api/v1/auth/pin:
     post:
       operationId: v1_auth_pin_create
-      description: The signed-in member chooses (or changes) their own PIN for this
-        salon.
+      description: |-
+        The signed-in member chooses (or changes) their own PIN for this salon. `current` is the account's password; it may be
+        left out only in the first ten minutes after signing in with it, as the till tablet does.
       tags:
       - v1
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PinIn'
+              $ref: '#/components/schemas/SetPinIn'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PinIn'
+              $ref: '#/components/schemas/SetPinIn'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PinIn'
+              $ref: '#/components/schemas/SetPinIn'
         required: true
       security:
       - cookieAuth: []
@@ -5609,6 +5610,30 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/manager-approvals:
+    get:
+      operationId: v1_manager_approvals_list
+      description: 'What managers allowed at the tills in the last 30 days, newest
+        first: with the card, or a price with their PIN.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        description: Only this branch
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalOut'
           description: ''
   /api/v1/manager-cards:
     get:
@@ -15189,6 +15214,41 @@ components:
         * `invoiced` - Invoiced
         * `cancelled` - Cancelled
         * `no_show` - No Show
+    ApprovalOut:
+      type: object
+      properties:
+        id:
+          type: integer
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        by:
+          type: string
+        cashier:
+          type: string
+        branch_id:
+          type: integer
+          nullable: true
+        invoice:
+          type: string
+        amount:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+      required:
+      - action
+      - amount
+      - at
+      - branch_id
+      - by
+      - cashier
+      - id
+      - invoice
+      - items
     ApproveIn:
       type: object
       properties:
@@ -18394,6 +18454,9 @@ components:
         issued_by_name:
           type: string
           readOnly: true
+        price_approved_by_name:
+          type: string
+          readOnly: true
         lines:
           type: array
           items:
@@ -18436,6 +18499,7 @@ components:
       - lines
       - number
       - payments
+      - price_approved_by_name
       - state
       - subtotal
       - total
@@ -22003,14 +22067,6 @@ components:
       required:
       - product_id
       - qty
-    PinIn:
-      type: object
-      properties:
-        pin:
-          type: string
-          pattern: ^\d{4,6}$
-      required:
-      - pin
     PinLoginIn:
       type: object
       properties:
@@ -24234,6 +24290,17 @@ components:
       - password
       - token
       - uid
+    SetPinIn:
+      type: object
+      properties:
+        pin:
+          type: string
+          pattern: ^\d{4,6}$
+        current:
+          type: string
+          maxLength: 128
+      required:
+      - pin
     Settings:
       type: object
       properties:

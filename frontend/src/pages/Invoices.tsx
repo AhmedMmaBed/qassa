@@ -27,7 +27,7 @@ import { InvoiceInstallments } from '../installments'
 import { HistoryButton } from '../history/History'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
-const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
+export const dt = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 
 /** Printable receipt (72 mm), using the design's #receipt / #printArea styles. */
 export function Receipt({ invoice: inv, onClose, gift = false, onOpen }: { invoice: Invoice; onClose: () => void; gift?: boolean; onOpen?: () => void }) {
@@ -196,7 +196,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
     <Dialog open wide title={inv.number} onClose={onClose} onSubmit={checked} busy={collect.busy || credit.busy}
       submitLabel={mode === 'collect' ? t('inv.collect') : mode === 'writeoff' ? t('inv.writeOff') : mode === 'unwrite' ? t('inv.writeOffCancel') : mode === 'giveback' ? t('inv.giveBackGo') : t('inv.issueReturn')}>
       <div className="row sb">
-        <div className="small muted">{dt(inv.issued_at, lang)} · {inv.issued_by_name}{(inv.beneficiary_name || inv.customer_name) && ` · ${inv.beneficiary_name || inv.customer_name}`}</div>
+        <div className="small muted">{dt(inv.issued_at, lang)} · {inv.issued_by_name}{inv.price_approved_by_name && ` · ${t('inv.priceBy')}: ${inv.price_approved_by_name}`}{(inv.beneficiary_name || inv.customer_name) && ` · ${inv.beneficiary_name || inv.customer_name}`}</div>
         <div className="row">{inv.is_credit && <span className="pill warn">{t('inv.credit')}</span>}
           {writtenOff > 0n && <span className="pill warn">{t('inv.writtenOff')}: {formatKWD(inv.state.written_off!, lang)}</span>}
           {inv.state.balance === '0.000' ? writtenOff === 0n && <span className="pill good">{t('inv.paid')}</span> : inv.state.balance.startsWith('-') ? <span className="pill warn">{t('inv.owedToCustomer')}: {formatKWD(inv.state.balance.slice(1), lang)}</span> : <span className="pill bad">{t('inv.balance')}: {formatKWD(inv.state.balance, lang)}</span>}</div>

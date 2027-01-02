@@ -2,7 +2,7 @@
 
 The tablet is registered once for a branch with POST /pos/devices (the same device used for offline receipts) and
 keeps its id and secret. Sending them (header X-Device: "<id>.<secret>") the tablet may list the branch's staff who chose a PIN and sign one of
-them in with it. Each member chooses their own PIN while signed in (POST /auth/pin). Accounts that require MFA
+them in with it. Each member chooses their own PIN (POST /auth/pin), with their password or just after signing in with it. Accounts that require MFA
 cannot use a PIN. People who manage the salon (org.manage) can, but that session only runs the till (PIN_MANAGER_MAX):
 accounts, users, settings and reports need the password.
 
@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services.log import record as audit
-from apps.tenancy.api.base import TenantAPIView
+from apps.tenancy.api.base import PASSWORD_AT, TenantAPIView, just_signed_in
 from apps.pos.models import PosDevice
 from apps.tenancy.models import Membership
 
@@ -79,17 +79,31 @@ class PinIn(serializers.Serializer):
     pin = serializers.RegexField(r"^\d{4,6}$")
 
 
-class SetPinView(TenantAPIView):
-    """The signed-in member chooses (or changes) their own PIN for this salon."""
+class SetPinIn(PinIn):
+    current = serializers.CharField(trim_whitespace=False, max_length=128, required=False)
 
-    @extend_schema(request=PinIn, responses=OpenApiTypes.OBJECT)
+
+class SetPinView(TenantAPIView):
+    """The signed-in member chooses (or changes) their own PIN for this salon. `current` is the account's password; it may be
+    left out only in the first ten minutes after signing in with it, as the till tablet does."""
+    throttle_scope = "login"
+    from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
+    throttle_classes = [ScopedRateThrottle]
+
+    @extend_schema(request=SetPinIn, responses=OpenApiTypes.OBJECT)
     def post(self, request):
-        s = PinIn(data=request.data)
+        s = SetPinIn(data=request.data)
         s.is_valid(raise_exception=True)
         if request.support_access:
             return _err("support_read_only", status.HTTP_403_FORBIDDEN)
         if request.user.mfa_required:
             return _err("pin_not_allowed_with_mfa")
+        current = s.validated_data.get("current")
+        if current is None and not just_signed_in(request):
+            return _err("password_needed")
+        if current is not None and not request.user.check_password(current):
+            audit("auth.pin_refused", actor=request.user, tenant_id=request.tenant_id, ip=request.META.get("REMOTE_ADDR"))
+            return _err("invalid_credentials")
         m = request.membership
         m.pin_hash, m.pin_failures, m.pin_locked_until = make_password(s.validated_data["pin"]), 0, None
         m.save(update_fields=["pin_hash", "pin_failures", "pin_locked_until"])
@@ -167,6 +181,7 @@ class PinLoginView(APIView):
         if refused:
             return refused
         login(request, m.user, backend="django.contrib.auth.backends.ModelBackend")
+        request.session.pop(PASSWORD_AT, None)
         # this session may only be used in this salon, at this branch (see TenantAPIView / IsPlatformStaff)
         request.session["pin_scope"] = {"tenant": d.tenant_id, "branch": d.branch_id}
         audit("auth.login", actor=m.user, tenant_id=d.tenant_id, data={"pin": True, "device": d.id}, ip=request.META.get("REMOTE_ADDR"))

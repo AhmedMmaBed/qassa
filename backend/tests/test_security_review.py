@@ -28,7 +28,7 @@ def test_pin_session_stays_in_its_salon_and_branch(company_a, company_b):
     t, _, branches = company_a
     cash = add_member(t, "roam@sec.test", "cashier")          # all branches when signed in with a password
     add_member(company_b[0], "roam@sec.test", "cashier")       # and also works at another salon
-    assert client_for(cash, t).post("/api/v1/auth/pin", {"pin": "1234"}, format="json").status_code == 200
+    assert client_for(cash, t).post("/api/v1/auth/pin", {"pin": "1234", "current": "Staff-Pass-2026!"}, format="json").status_code == 200
     dev = _till(company_a)
     r, _ = _pin_in(dev, "roam@sec.test")
     assert r.status_code == 200, r.content
@@ -45,7 +45,7 @@ def test_a_managers_pin_only_runs_the_till(company_a):
     owner.full_name = owner.email.split("@")[0]   # how _pin_in finds the person in the tablet's list
     owner.save(update_fields=["full_name"])
     full = client_for(owner, t)
-    assert full.post("/api/v1/auth/pin", {"pin": "4826"}, format="json").status_code == 200
+    assert full.post("/api/v1/auth/pin", {"pin": "4826", "current": "Owner-Pass-2026!"}, format="json").status_code == 200
     dev = _till(company_a)
     r, _ = _pin_in(dev, owner.email, "4826")
     assert r.status_code == 200, r.content
@@ -67,7 +67,7 @@ def test_a_managers_pin_only_runs_the_till(company_a):
 def test_pin_lock_grows_and_pin_is_cleared(company_a):
     t = company_a[0]
     cash = add_member(t, "lock@sec.test", "cashier", company_a[2]["HAW"])
-    client_for(cash, t).post("/api/v1/auth/pin", {"pin": "1234"}, format="json")
+    client_for(cash, t).post("/api/v1/auth/pin", {"pin": "1234", "current": "Staff-Pass-2026!"}, format="json")
     dev = _till(company_a)
     _, mid = _pin_in(dev, "lock@sec.test", "0000")
     for _ in range(4):

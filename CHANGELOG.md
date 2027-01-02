@@ -4,6 +4,11 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — what the manager's card was missing on the web
+- A manager chooses or changes their own PIN from the button beside their name. Before, only the till tablet had it, so a shop on the web alone could not use the card with a PIN. Choosing it asks for the account password, unless it was typed in the last ten minutes, as on the tablet.
+- The till settings list what managers allowed in the last 30 days: who, for which cashier, and what.
+- An invoice names the manager who allowed its prices.
+
 ### Added — the help button checks more pages
 - Stock, products and purchasing: expired, nearly expired and held batches, items at their reorder level, transfers and counts not finished.
 - Accounting: entries with a problem, documents without an entry, balances that differ, offline sales that are not in the books. It uses the same check as closing the month, and needs the same permissions. Anything found is checked twice before it is shown.

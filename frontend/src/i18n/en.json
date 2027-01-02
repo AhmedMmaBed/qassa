@@ -462,6 +462,7 @@
     "refund_cash_only": "Refunds are paid in cash only, from the cash drawer.",
     "pin_locked": "Too many wrong tries. Wait a few minutes and try again, or ask a manager.",
     "pin_not_for_managers": "Quick PINs are for staff only. Managers sign in with email and password.",
+    "password_needed": "Type your account password, or sign in with it again and then choose your PIN.",
     "pin_not_allowed_with_mfa": "This account uses two-step sign-in; use email and password.",
     "branch_not_yours": "You can’t give access to a branch you don’t have.",
     "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh.",
@@ -1183,6 +1184,7 @@
     "txRef": "Transaction number"
   },
   "inv": {
+    "priceBy": "Price approved by",
     "boughtBack": "The shop bought piece {{s}} back from the customer and paid for it. Money returned for it here would be paid twice",
     "sub": "Invoices, collections and returns",
     "search": "Invoice no. or customer",
@@ -5008,6 +5010,27 @@
     "reports": "Reports",
     "setup": "Settings",
     "till": "Till management"
+  },
+  "mypin": {
+    "current": "Your account password",
+    "title": "My till PIN",
+    "short": "My PIN",
+    "help": "Asked for with your card when you approve something at the till, and used to sign in on the till tablet. 4 to 6 digits. Do not share it.",
+    "new": "New PIN",
+    "again": "Type it again",
+    "differs": "The two PINs are not the same.",
+    "saved": "Your PIN is saved"
+  },
+  "mappr": {
+    "title": "Managers' approvals",
+    "help": "The last 50 approvals at the till in 30 days, and who gave them.",
+    "return": "Return",
+    "exchange": "Exchange",
+    "void": "Removed from the cart",
+    "close": "Shift closed",
+    "discount": "Price or discount",
+    "cashier": "Cashier",
+    "none": "No approvals yet."
   },
   "mcard": {
     "title": "Manager's card",

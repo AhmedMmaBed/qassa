@@ -17,6 +17,7 @@ from apps.audit.services.log import record as audit
 from apps.identity.services import app_devices
 from apps.identity.services import second_factor as f2
 from apps.tenancy.models import Membership
+from apps.tenancy.api.base import signed_in_by_password
 
 PENDING = "mfa_pending_user_id"
 
@@ -125,6 +126,7 @@ class LoginView(APIView):
         if user.mfa_required:
             if f2.trusted(request, user):  # "remember this device"
                 login(request, user)
+                signed_in_by_password(request)
                 audit("auth.login", actor=user, data={"mfa": "trusted_device"}, ip=request.META.get("REMOTE_ADDR"))
                 return Response(me_payload(user, request))
             request.session.flush()
@@ -134,6 +136,7 @@ class LoginView(APIView):
             return Response({"mfa": "verify" if has_device else "setup", "methods": methods,
                              "phone": f2.mask(user.phone) if "whatsapp" in methods else ""}, status=status.HTTP_200_OK)
         login(request, user)
+        signed_in_by_password(request)
         audit("auth.login", actor=user, ip=request.META.get("REMOTE_ADDR"))
         return Response(me_payload(user, request))
 
@@ -183,6 +186,7 @@ class MfaVerifyView(APIView):
                 return Response({"error": {"code": "invalid_mfa_token", "message": "", "details": {}}}, status=401)
             del request.session[PENDING]
             login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            signed_in_by_password(request)
             audit("auth.login", actor=user, data={"mfa": "whatsapp"}, ip=request.META.get("REMOTE_ADDR"))
             return self._done(request, user, s.validated_data["remember"])
         devices = list(TOTPDevice.objects.filter(user=user))
@@ -198,6 +202,7 @@ class MfaVerifyView(APIView):
                     device.save(update_fields=["confirmed"])
                 del request.session[PENDING]
                 login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+                signed_in_by_password(request)
                 otp_login(request, device)
                 audit("auth.login", actor=user, data={"mfa": "totp"}, ip=request.META.get("REMOTE_ADDR"))
                 return self._done(request, user, s.validated_data["remember"])

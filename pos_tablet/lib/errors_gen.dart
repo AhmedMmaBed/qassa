@@ -364,6 +364,7 @@ const serverErrors = <String, List<String>>{
   "package_used_up": ["استُنفدت جلسات الباقة", "No sessions left in this package"],
   "parse_error": ["تحقق من البيانات المدخلة", "Please check the entered data"],
   "password_mismatch": ["كلمتا المرور غير متطابقتين", "Passwords don't match"],
+  "password_needed": ["اكتب كلمة سر حسابك، أو سجّل الدخول بها من جديد ثم اختر رقمك السري.", "Type your account password, or sign in with it again and then choose your PIN."],
   "password_same": ["اختر كلمة سر مختلفة عن الحالية", "Choose a password different from the current one"],
   "password_weak": ["كلمة المرور ضعيفة — 10 أحرف على الأقل وغير سهلة التخمين", "Weak password — at least 10 characters, not easy to guess"],
   "payment_empty": ["أدخل مبلغًا", "Enter an amount"],
