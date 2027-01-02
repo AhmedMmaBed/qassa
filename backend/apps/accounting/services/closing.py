@@ -36,14 +36,13 @@ def _missing_depreciation(entity_id, end) -> list[str]:
 def _goods_in(entity_id, end) -> list[tuple]:
     """Purchases of this period that are not finished: (code, level, [(date, amount)]). Invoices sent and not counted may be goods in the shop and in no
     books, and an approval that comes later changes stock only from its own day, so someone says why those wait."""
-    from apps.inventory.models import PurchaseInvoice
     from apps.inventory.services.supplier_accounts import Papers
     from apps.tenancy.models import Branch
-    counting = PurchaseInvoice.objects.filter(branch__legal_entity_id=entity_id, status="counting", invoice_date__lte=end, links__isnull=True).values_list("invoice_date", "total")
     p = Papers(set(Branch.objects.filter(legal_entity_id=entity_id).values_list("id", flat=True)))
+    counting = [(day, i.total) for i, day in p.sent() if day <= end and not i.links.exists()]
     came = [(g, left) for g, left in p.unbilled() if g.received_on <= end]
     with_accountant = set(p.waiting.filter(paper__isnull=False).values_list("id", flat=True))      # whatever its status: sending it back does not finish it
-    return [("invoices_to_count", REASON, list(counting)),
+    return [("invoices_to_count", REASON, counting),
             ("invoices_to_approve", REASON, [(g.received_on, left) for g, left in came if g.id in with_accountant]),
             ("goods_not_invoiced", INFO, [(g.received_on, left) for g, left in came if g.id not in with_accountant])]
 

@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db.models import Q, Sum
+from django.utils import timezone
 
 from apps.accounting.models import JournalEntry
 from apps.core.dates import accounting_date
@@ -48,9 +49,14 @@ class Papers:
         return [{"number": x.invoice.number, "reference": x.invoice.supplier_ref, "date": x.invoice.invoice_date.isoformat(), "name_ar": x.product.name_ar, "name_en": x.product.name_en,
                  "qty": qty_text(x.open_qty), "value": str(x.claim)} for x in rows if x.open_qty > 0]
 
+    def sent(self) -> list[tuple]:
+        """(invoice, its day): invoices whose goods nobody has counted yet. One that was sent back to its writer is among them: the supplier's paper is still here."""
+        rows = self.invoices.filter(Q(status="counting") | Q(status="draft", sent_at__isnull=False, links__isnull=True)).order_by("id")
+        return [(i, i.invoice_date or timezone.localdate(i.sent_at)) for i in rows]         # a draft may have lost its date again
+
     def uncounted(self) -> list[dict]:
         """Sent and not counted: the goods may be in the shop already, and they are in no books."""
-        return [{"number": i.number, "reference": i.supplier_ref, "date": i.invoice_date.isoformat(), "value": str(i.total)} for i in self.invoices.filter(status="counting").order_by("id")]
+        return [{"number": i.number, "reference": i.supplier_ref, "date": day.isoformat(), "value": str(i.total)} for i, day in self.sent()]
 
     def unbilled(self) -> list[tuple]:
         """(receipt, value still waiting for an invoice): what went back before the invoice is not waited for."""
