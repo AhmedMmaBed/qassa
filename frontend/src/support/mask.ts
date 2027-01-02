@@ -6,8 +6,10 @@ import ar from '../i18n/ar.json'
 import en from '../i18n/en.json'
 
 const SIGNS = /^(?:\d|[×x%#/()+=:,.–—→←✕✓•·−-]| |ص|م|AM|PM|am|pm|د\.ك|KWD|KD)+$/
-// a full date, a time, an amount with a decimal point or thousands. What is left must be too short for a phone or a code, however it is spaced
-const KNOWN = new RegExp(`(?<![\\d.,:/-])(?:\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}|\\d{4}[/-]\\d{1,2}[/-]\\d{1,2}|\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,3})?|\\d{1,6}\\.\\d{1,3})(?![\\d.:/-])`, 'g')
+// a real date, a real time, an amount (up to 7 digits before the point, with its commas when it has more than 4). What is left must be too
+// short for a phone or a code, however it is spaced
+const D = '(?:0?[1-9]|[12]\\d|3[01])', M = '(?:0?[1-9]|1[0-2])', Y = '(?:19|20)\\d{2}'
+const KNOWN = new RegExp(`(?<![\\d.,:/-])(?:${D}([/-])${M}\\1${Y}|${M}/${D}/${Y}|${Y}([/-])${M}\\2${D}|(?:[01]?\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?|(?:\\d{1,3}|\\d,\\d{3}),\\d{3}(?:\\.\\d{1,3})?|\\d{1,4}\\.\\d{1,3})(?![\\d.:/-]|,\\d)`, 'g')
 
 const tidy = (s: string) => s.replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/٫/g, '.').replace(/٬/g, ',').replace(/،/g, ',').replace(/\s+/g, ' ').trim()
 
@@ -42,6 +44,19 @@ export function reader(): (text: string) => boolean {
 const COVER = 'color:transparent!important;-webkit-text-fill-color:transparent;background:#b9c2d0;border-radius:4px;text-shadow:none'
 const BOX = 'background:#b9c2d0;border-radius:8px'
 
+/** One number written over several elements, such as a code with a box for each digit: every piece is short, the whole is not. Only the
+ *  nearest levels are looked at, so a code must not be built from parts further apart than that. */
+function inPieces(n: Text) {
+  if (!/^\s*\d{1,3}\s*$/.test(tidy(n.data))) return false
+  let e = n.parentElement
+  for (let up = 0; e && up < 3; up++, e = e.parentElement) if (/^[\d\s()+-]+$/.test(tidy(e.textContent ?? '')) && (e.textContent ?? '').replace(/\D/g, '').length > 3) return true
+  return false
+}
+
+/** Text that the style sheet adds (::before, ::after), in the styles of the copy. */
+export const coverStyles = (css: string, may: (text: string) => boolean) =>
+  css.replace(/(content:\s*)(['"])((?:\\.|(?!\2).)*)\2+/g, (all, start: string, _q, text: string) => may(text.replace(/^["']|["']$/g, '')) || !/[\p{L}\d]/u.test(text) ? all : `${start}''`)
+
 /** Covers a copy of the page before it is drawn. The page itself is never touched. */
 export function cover(copy: Element, may: (text: string) => boolean) {
   const doc = copy.ownerDocument
@@ -57,22 +72,24 @@ export function cover(copy: Element, may: (text: string) => boolean) {
   copy.querySelectorAll('input,textarea').forEach((e) => {
     if (/^(checkbox|radio|range|color)$/.test(e.getAttribute('type') ?? '')) return
     const typed = e.getAttribute('value') || e.textContent
-    if (typed && e.getAttribute('type') !== 'password' && may(typed)) return      // a quantity or an amount
+    if (typed && e.getAttribute('type') !== 'password' && e.getAttribute('maxlength') !== '1' && may(typed)) return      // a quantity or an amount
     e.removeAttribute('value'); e.textContent = ''
     if (!may(e.getAttribute('placeholder') ?? '')) e.removeAttribute('placeholder')
     if (typed) (e as HTMLElement).style.cssText += ';background:#b9c2d0'
   })
   copy.querySelectorAll('option').forEach((e) => { if (!may(e.textContent ?? '')) e.textContent = '▒▒▒▒▒' })
+  copy.querySelectorAll('[label]').forEach((e) => { if (!may(e.getAttribute('label') ?? '')) e.setAttribute('label', '▒▒▒▒▒') })
   const walk = doc.createTreeWalker(copy, 4 /* SHOW_TEXT */)
   const texts: Text[] = []
   while (walk.nextNode()) texts.push(walk.currentNode as Text)
+  const pieces = new Set(texts.filter(inPieces))      // all of them before the first is changed
   for (const n of texts) {
     if (!n.parentElement || /^(option|style|textarea)$/i.test(n.parentElement.tagName)) continue
-    if (may(n.data)) continue
+    if (may(n.data) && !pieces.has(n)) continue
     const parts = n.data.split(/( · |: |\n| \| )/)      // "Main branch · cashier": each part by itself
     const all = doc.createDocumentFragment()
     for (const p of parts) {
-      if (may(p) || /^( · |: |\n| \| )$/.test(p)) { all.append(p); continue }
+      if (may(p) && !pieces.has(n) || /^( · |: |\n| \| )$/.test(p)) { all.append(p); continue }
       const s = doc.createElement('span')
       s.style.cssText = COVER
       s.textContent = p.replace(/\S/g, 'x')      // not the letters themselves, even unseen

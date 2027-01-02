@@ -1,4 +1,4 @@
-import { cover, reader } from './mask'
+import { cover, coverStyles, reader } from './mask'
 
 const WIDEST = 1600
 
@@ -14,6 +14,7 @@ export async function takePicture(): Promise<HTMLCanvasElement> {
     // our own dialog, and what is far below the screen (a long list would take many seconds)
     filter: (n) => !(n instanceof Element) || n.tagName !== 'DIALOG' && n.getBoundingClientRect().top < h + 400,
     onCloneNode: (copy) => { cover(copy as Element, may); covered = true },
+    onCreateForeignObjectSvg: (svg) => { svg.querySelectorAll('style').forEach((s) => { s.textContent = coverStyles(s.textContent ?? '', may) }) },
   })
   const canvas = await Promise.race([drawn, new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 15_000))])
   if (!covered) throw new Error('not covered')

@@ -37,6 +37,12 @@ def _redrawn(f) -> bytes:
             img = Image.open(f, formats=["JPEG"])
             if img.width * img.height > MOST_PIXELS:      # known from the header, before anything is unpacked
                 raise DomainError(code="shot_too_big")
+            # A picture can be drawn in many passes, and a made-up one repeats a tiny pass until it holds the server for minutes.
+            # Browsers write one pass; the marker of a pass cannot occur inside the picture's own data
+            f.seek(0)
+            if img.info.get("progressive") or f.read().count(b"\xff\xda") != 1:
+                raise DomainError(code="shot_type")
+            f.seek(0)
             img = img.convert("RGB")
             img.thumbnail((LONGEST, LONGEST))
             clean = Image.new("RGB", img.size)

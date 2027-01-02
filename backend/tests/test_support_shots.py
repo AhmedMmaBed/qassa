@@ -33,6 +33,13 @@ def jpg(size=(800, 600), fmt="JPEG", tail=b"", **kw):
     return SimpleUploadedFile("page.jpg", out.getvalue() + tail, content_type="image/jpeg")
 
 
+def many_passes():
+    """A plain (not progressive) picture whose only pass is there again and again."""
+    raw = jpg((64, 64)).read()
+    at = raw.index(b"\xff\xda")
+    return SimpleUploadedFile("page.jpg", raw[:at] + raw[at:-2] * 50 + raw[-2:])
+
+
 def _send(c, pk, f=None):
     return c.post(f"{URL}/{pk}/shot", {"file": f or jpg()}, format="multipart")
 
@@ -105,6 +112,8 @@ def test_what_is_kept_is_a_plain_picture(shop, media):
     (lambda: SimpleUploadedFile("a.jpg", b"<html><script>1</script>"), "shot_type"),
     (lambda: SimpleUploadedFile("a.jpg", b"\xff\xd8\xff" + b"0" * 500), "shot_type"),
     (lambda: jpg(fmt="PNG"), "shot_type"),
+    (lambda: jpg(progressive=True), "shot_type"),
+    (lambda: many_passes(), "shot_type"),
     (lambda: jpg(tail=b"0" * shots.MOST_BYTES), "shot_too_big"),
     (lambda: jpg((6000, 6000), quality=5), "shot_too_big"),
 ])
