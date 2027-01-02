@@ -130,6 +130,14 @@ def test_steps_that_are_not_in_the_log(till):  # noqa: F811
         ("pos.invoice.issued", "c", True, None), ("record.discount_approved", "boss", True, None)}
 
 
+def test_the_platform_on_an_old_record(till):  # noqa: F811
+    helper = User.objects.create_user("helper@platform.test", "Staff-Pass-2026!", full_name="Helper Person", is_platform_staff=True)
+    inv = Invoice.objects.create(legal_entity=till.inv.legal_entity, branch=till.branch, number="OLD-2", subtotal=D(4), discount_total=D(0), total=D(4),
+                                 business_date=till.inv.business_date, issued_by=helper)
+    got = client_for(till.owner, till.t).get(url(inv)).json()["rows"]
+    assert one(got, "pos.invoice.issued")["who"] == {"kind": "support", "name": ""}
+
+
 def test_a_long_history_says_it_is_cut(till, monkeypatch):  # noqa: F811
     for n in range(4):
         record("pos.invoice.collected", tenant_id=till.t.id, actor=till.owner, obj=till.inv, data={"amount": f"{n + 1}.000"})

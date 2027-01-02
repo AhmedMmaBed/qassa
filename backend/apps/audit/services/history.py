@@ -148,7 +148,8 @@ def _details(action, data, names) -> list[dict]:
 
 
 def _from_record(action, at, user, data, reason="") -> dict:
-    return {"id": None, "at": at, "action": action, "who": _who(user), "details": _details(action, data, {}), "reason": reason, "from_record": True}
+    """`who` is still the user here: of_record puts the name, or the platform, in its place."""
+    return {"id": None, "at": at, "action": action, "who": user, "details": _details(action, data, {}), "reason": reason, "from_record": True}
 
 
 def _names(tenant_id, rows) -> dict[int, str]:
@@ -158,15 +159,15 @@ def _names(tenant_id, rows) -> dict[int, str]:
     return {u.id: _who(u)["name"] for u in User.objects.filter(id__in=ids, memberships__tenant_id=tenant_id)} if ids else {}
 
 
-def _platform_people(tenant_id, rows) -> set[int]:
-    """Platform staff who acted without being members here, from a platform screen: not marked in the row itself."""
+def _platform_people(tenant_id, users) -> set[int]:
+    """Platform staff who acted without being members here: neither a platform screen nor the record itself marks them."""
     from apps.identity.models import User
-    ids = {r.actor_id for r in rows if r.actor_id and (r.actor.is_platform_staff or r.actor.is_platform_accountant)}
+    ids = {u.id for u in users if u is not None and (u.is_platform_staff or u.is_platform_accountant)}
     return ids - set(User.objects.filter(id__in=ids, memberships__tenant_id=tenant_id).values_list("id", flat=True)) if ids else set()
 
 
 def _logged(tenant_id, rows) -> list[dict]:
-    names, platform = _names(tenant_id, rows), _platform_people(tenant_id, rows)
+    names, platform = _names(tenant_id, rows), _platform_people(tenant_id, [r.actor for r in rows])
     out = []
     for r in rows:
         known = r.action in ACTIONS
@@ -189,6 +190,8 @@ def of_record(tenant_id, kind: str, record) -> dict:
     more, rows = len(rows) > LIMIT, rows[:LIMIT]
     out = _logged(tenant_id, rows)
     if not more:       # with older rows left out, a step that is not here may still be in the log
-        out += k.missing(record, {(r.object_type, r.object_id, r.action) for r in rows})
+        own = k.missing(record, {(r.object_type, r.object_id, r.action) for r in rows})
+        platform = _platform_people(tenant_id, [x["who"] for x in own])
+        out += [{**x, "who": _who(x["who"], x["who"].id in platform)} for x in own]
     out.sort(key=lambda x: (x["at"], x["id"] or 0), reverse=True)
     return {"rows": out, "more": more}
