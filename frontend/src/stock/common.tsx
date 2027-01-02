@@ -18,7 +18,7 @@ export type BatchRow = { batch_id?: number; number: string; expires_on: string; 
 export type Batch = { id: number; product_id: number; sku: string; name_ar: string; name_en: string; number: string; supplier_ref: string; supplier: string; made_on: string | null; expires_on: string | null
   days_left: number | null; status: 'active' | 'blocked' | 'recalled'; status_reason: string; qty: string }
 export type Serial = { id: number; serial: string; serial2: string; product_id: number; sku: string; name_ar: string; name_en: string; status: 'in_stock' | 'sold' | 'out'; branch: string; branch_en: string
-  place: string; sold_on: string | null; warranty_until: string | null; in_warranty: boolean }
+  place: string; sold_on: string | null; warranty_until: string | null; in_warranty: boolean; bought_back: boolean }
 
 export const when = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-KW' : 'en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Kuwait' })
 export const either = (ar: string, en: string, lang: string) => (lang === 'en' && en) || ar

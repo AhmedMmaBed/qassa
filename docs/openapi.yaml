@@ -15250,8 +15250,7 @@ components:
           type: string
         own:
           type: object
-          additionalProperties:
-            type: boolean
+          additionalProperties: {}
       required:
       - id
       - name_ar
@@ -17455,6 +17454,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        bought_back:
+          type: array
+          items:
+            type: string
+          readOnly: true
         promotions:
           type: array
           items:
@@ -17493,6 +17497,7 @@ components:
           readOnly: true
       required:
       - batches
+      - bought_back
       - discount
       - id
       - kind
@@ -19255,6 +19260,20 @@ components:
         till_card_close:
           type: boolean
           nullable: true
+        till_shift_end:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        till_blind_count:
+          type: boolean
+          nullable: true
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
     PatchedBranchWrite:
       type: object
       properties:
@@ -20567,6 +20586,16 @@ components:
           type: boolean
         till_card_close:
           type: boolean
+        till_shift_end:
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        till_blind_count:
+          type: boolean
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         transfer_limit:
           type: string
           format: decimal
@@ -22085,6 +22114,9 @@ components:
           items:
             $ref: '#/components/schemas/PieceIn'
           maxItems: 2000
+        buy_back:
+          type: boolean
+          default: false
       required:
       - qty
       - unit_cost
@@ -22936,6 +22968,16 @@ components:
           type: boolean
         till_card_close:
           type: boolean
+        till_shift_end:
+          oneOf:
+          - $ref: '#/components/schemas/TillShiftEndEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        till_blind_count:
+          type: boolean
+        till_variance_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
         transfer_limit:
           type: string
           format: decimal
@@ -23208,6 +23250,13 @@ components:
         expected_now:
           type: string
           nullable: true
+          description: None too for whoever counts this branch's drawer without being
+            told (D-026).
+          readOnly: true
+        close_due_at:
+          type: string
+          format: date-time
+          nullable: true
           readOnly: true
         opening_variance:
           type: string
@@ -23221,6 +23270,7 @@ components:
         opening_denominations: {}
       required:
       - branch
+      - close_due_at
       - expected_now
       - id
       - opened_at
@@ -24375,8 +24425,7 @@ components:
       properties:
         company:
           type: object
-          additionalProperties:
-            type: boolean
+          additionalProperties: {}
         branches:
           type: array
           items:
@@ -24384,6 +24433,18 @@ components:
       required:
       - branches
       - company
+    TillShiftEndEnum:
+      enum:
+      - day
+      - '6'
+      - '8'
+      - '12'
+      type: string
+      description: |-
+        * `day` - when the branch closes
+        * `6` - every 6 hours
+        * `8` - every 8 hours
+        * `12` - every 12 hours
     TimeOffIn:
       type: object
       properties:

@@ -21,7 +21,7 @@ import { cashBack, cashExtra, roundCash, roundingOf } from '../till/rounding'
 import { refundBody, refundDue, suggested, type Way } from '../refund'
 import { overCashLimit } from '../cashLimit'
 import { printReceipt } from '../print'
-import { PieceChoice } from '../till/dialogs'
+import { BoughtBack, PieceChoice } from '../till/dialogs'
 import { InvoiceInstallments } from '../installments'
 
 const todayISO = () => new Date(Date.now() - 4 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuwait' })
@@ -199,7 +199,7 @@ export function InvoiceDialog({ id, onClose, onExchange }: { id: number; onClose
         {mode === 'return' && <th className="n">{t('inv.returnAmount')}</th>}</tr></thead>
         <tbody>{inv.lines.map((l) => { const left = fromFils(safeFils(l.line_total) - safeFils(l.returned)); return <tr key={l.id}>
           <td>{nameOf({ name_ar: l.name_ar, name_en: l.name_en }, lang)}{l.returned !== '0' && l.returned !== '0.000' && <> <span className="pill warn">{t('inv.returned')} {formatKWD(l.returned, lang)}</span></>}
-            {!!l.serials?.length && <div className="cap muted"><bdi>{l.serials.map((s) => s.serial).join(', ')}</bdi></div>}{!!l.batches?.length && <div className="cap muted">{t('stk.batchNo')}: <bdi>{l.batches.map((b) => b.number).join(', ')}</bdi></div>}</td>
+            {!!l.serials?.length && <div className="cap muted"><bdi>{l.serials.map((s) => s.serial).join(', ')}</bdi></div>}{!!l.batches?.length && <div className="cap muted">{t('stk.batchNo')}: <bdi>{l.batches.map((b) => b.number).join(', ')}</bdi></div>}{mode === 'return' && <BoughtBack line={l} />}</td>
           <td><bdi>{l.qty}</bdi></td><td className="n money">{formatKWD(l.unit_price, lang)}</td><td className="n money">{formatKWD(l.discount, lang)}</td><td className="n money">{formatKWD(l.line_total, lang)}</td>
           {mode === 'return' && <td className="n"><input className="input" dir="ltr" inputMode="decimal" placeholder={left} style={{ width: 100 }} value={ret[l.id] ?? ''} onChange={(e) => setRet({ ...ret, [l.id]: e.target.value })} />
             {l.kind === 'product' && <label className="cap muted" style={{ display: 'block' }}>{t('inv.restock')} <input className="input" type="number" min={0} max={l.qty} step="any" readOnly={!!l.serials?.length} style={{ width: 64 }} value={restock[l.id] ?? ''} onChange={(e) => setRestock({ ...restock, [l.id]: e.target.value })} /></label>}
