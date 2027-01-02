@@ -39,12 +39,14 @@ export function judge(f: Facts): Check[] {
   if (f.waiting) add('waiting', 'warn', { n: f.waiting })
   else if (f.till) add('waiting', 'ok')
   if (f.refused) add('refused', 'warn', { n: f.refused, to: '/offline-receipts' })
-  const rank = { bad: 0, warn: 1, ok: 2 }
-  return out.sort((a, b) => rank[a.level] - rank[b.level])
+  return worstFirst(out)
 }
 
-const ask = async <T,>(p: Promise<T>): Promise<Answer<T>> => {
-  const late = new Promise<Answer<T>>((done) => { setTimeout(() => done({ failed: 0 }), 8000) })
+const rank = { bad: 0, warn: 1, ok: 2 }
+export const worstFirst = (l: Check[]) => [...l].sort((a, b) => rank[a.level] - rank[b.level])
+
+export const ask = async <T,>(p: Promise<T>, patience = 8000): Promise<Answer<T>> => {
+  const late = new Promise<Answer<T>>((done) => { setTimeout(() => done({ failed: 0 }), patience) })
   return Promise.race([p.then((got) => ({ got }), (e) => ({ failed: (e as { status?: number }).status ?? 0 })), late])
 }
 
