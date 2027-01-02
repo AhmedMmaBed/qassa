@@ -221,8 +221,8 @@ def test_approve_change_approve_again(b):
     b.choose()
     d = b.get().json()
     assert d["state"] == "changed" and [c["code"] for c in d["changes"]] == ["inventory_losses"] and d["changes"][0]["was"][1] == "Only count differences are in cost of sales"
-    assert b.approve(remarks=[{"code": "points", "agree": False, "note": "نحتاج التزامًا"}, {"code": "warranty", "agree": True}]).json()["state"] == "remarks"
-    assert PolicyApproval.objects.first().remarks == [{"code": "points", "agree": False, "note": "نحتاج التزامًا"}]
+    assert b.approve(remarks=[{"code": "estimate_points", "agree": False, "note": "نحتاج التزامًا"}, {"code": "estimate_warranty", "agree": True}]).json()["state"] == "remarks"
+    assert PolicyApproval.objects.first().remarks == [{"code": "estimate_points", "agree": False, "note": "نحتاج التزامًا"}]
     assert b.get(f"/approvals/{a['id']}").json() == a
 
 
@@ -242,10 +242,10 @@ def test_approving_in_advance_covers_the_day_it_begins(b):
 
 def test_new_wording_is_a_change(b, monkeypatch):
     b.approve()
-    monkeypatch.setitem(policy_text.FACTS, "points", ("نص جديد", "New text"))
+    monkeypatch.setitem(policy_text.FACTS, "store_credit", ("نص جديد", "New text"))
     monkeypatch.setitem(policy_text.FACTS, "another", ("سطر", "Line"))
     s = policies.state(b.e)
-    assert s["state"] == "changed" and {c["code"]: c["now"] for c in s["changes"]} == {"points": ["نص جديد", "New text"], "another": ["سطر", "Line"]}
+    assert s["state"] == "changed" and {c["code"]: c["now"] for c in s["changes"]} == {"store_credit": ["نص جديد", "New text"], "another": ["سطر", "Line"]}
 
 
 def test_what_an_approval_needs(b):
@@ -253,7 +253,7 @@ def test_what_an_approval_needs(b):
     b.choose()
     assert code(b.approve(seen=seen)) == "policy_sheet_changed"
     assert code(b.approve(capacity="licensed")) == "policy_licence_required"
-    assert code(b.approve(remarks=[{"code": "points", "agree": False}])) == "policy_note_required"
+    assert code(b.approve(remarks=[{"code": "estimate_points", "agree": False}])) == "policy_note_required"
     assert code(b.approve(remarks=[{"code": "nothing", "agree": False, "note": "x"}])) == "policy_unknown"
     assert b.approve(name=" ").status_code == 400 and b.approve(capacity="ministry").status_code == 400
     assert not PolicyApproval.objects.exists()
@@ -264,7 +264,7 @@ def test_what_an_approval_needs(b):
 def test_who_may_do_what(b):
     branch = Branch.objects.get()
     acc = Books(b.t, add_member(b.t, "acc@shop.test", "accountant"), b.e)
-    assert acc.get().json()["may"] == {"choose": False, "approve": True, "as_owner": False}
+    assert acc.get().json()["may"] == {"estimate": True, "choose": False, "approve": True, "as_owner": False}
     assert acc.choose().status_code == 403 and code(acc.approve(capacity="owner")) == "policy_owner_only" and acc.approve().status_code == 201
     ops = Books(b.t, add_member(b.t, "ops@shop.test", "operations_manager"), b.e)
     assert ops.choose().status_code == 403 == ops.post("/approvals", seen="x", name="x", capacity="company").status_code
@@ -296,7 +296,7 @@ def test_the_platform_never_answers_for_a_company(b):
     u = User.objects.create_user("books@qassa.test", "Ops-Pass-2026!!", is_platform_accountant=True, mfa_required=True)
     start_access(u, b.t, "مراجعة الحسابات مع العميل", "books", 60)
     them = Books(b.t, u, b.e)
-    assert them.get().json()["may"] == {"choose": False, "approve": False, "as_owner": False}
+    assert them.get().json()["may"] == {"estimate": False, "choose": False, "approve": False, "as_owner": False}
     assert them.choose().status_code == 403 == them.approve().status_code
     inside = add_member(b.t, "both@shop.test", "finance_manager")            # also when a member of the platform is a member of the company
     User.objects.filter(id=inside.id).update(is_platform_staff=True)
@@ -387,7 +387,7 @@ def test_a_year_closes_over_it_only_with_a_reason(b, clock):  # noqa: F811
     clock(y + 1, 1, 5, 12)
     with pytest.raises(Exception) as x:
         finance.close_year(fy, owner)
-    assert x.value.code == "period_close_needs_reason" and {c["code"] for c in x.value.details["checks"]} == {"policies_never"}
+    assert x.value.code == "period_close_needs_reason" and {c["code"] for c in x.value.details["checks"]} == {"policies_never", *policy_text.ESTIMATES}
     finance.close_year(fy, owner, reason="المحاسب يراجع الورقة هذا الأسبوع")
     assert "policies_never" in AuditLog.objects.get(action="fiscal_year.closed").data["accepted"]
 

@@ -417,7 +417,7 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
     the year in the same transaction — so nothing can be posted into a closed year afterwards. Reopening the year
     reverses the closing entry (reopen_year)."""
     from apps.accounting.services.integrity import check_books
-    from apps.accounting.services.closing import policy_findings, require_closable
+    from apps.accounting.services.closing import estimate_findings, policy_findings, require_closable
     from apps.accounting.services.ledger import close_period
     if accounting_date() <= fy.end_date:   # closed early, every sale left in the year would be refused
         raise DomainError(code="year_not_ended", details={"end": fy.end_date.isoformat()})
@@ -425,7 +425,7 @@ def close_year(fy: FiscalYear, user, *, reason="") -> JournalEntry:
         FiscalYear.objects.select_for_update().get(id=fy.id)
         if active_closing(fy) is not None:
             raise DomainError(code="year_already_closed")
-        unapproved = policy_findings(fy.legal_entity, year=True)
+        unapproved = policy_findings(fy.legal_entity, year=True) + estimate_findings(fy, year=True)
         require_closable(unapproved, reason)       # also when every month was closed before
         lines, net, _ = _closing_lines(fy)
         if not lines:

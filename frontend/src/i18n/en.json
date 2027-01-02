@@ -809,6 +809,10 @@
     "policy_date_past": "A choice cannot start on a past day",
     "policy_date_closed": "That day is in a closed month",
     "policy_same": "This choice is already in force on that day",
+    "estimate_entry_or_note": "Give the entry number, or the reason there is no entry",
+    "estimate_too_early": "The year's estimates can be answered from the first day of its last month",
+    "estimate_not_asked": "The company chose that this does not apply to it",
+    "estimate_entry_unknown": "There is no manual entry in force with this number in this year",
     "policy_withdrawn": "This choice was already withdrawn",
     "policy_started": "This choice has already begun. Enter a new choice instead.",
     "policy_licence_required": "Enter the accountant's licence number",
@@ -2254,6 +2258,7 @@
     "closeMonthQ": "Close {{n}}?",
     "closeWhy": "Reason (kept in the audit log and the closing report)",
     "closeBlocked": "The items in red must be resolved before closing.",
+    "estimatesReopen": "Once this month is closed, entering any of these estimates needs it reopened.",
     "checksClear": "All checks passed",
     "chkDiff": "Books {{a}}, documents {{e}}, difference {{d}}",
     "lvl": {
@@ -2280,7 +2285,11 @@
       "earlier_periods_open": "Earlier months still open: {{n}}",
       "transfers_waiting": "Cash moves waiting for approval: {{n}}",
       "policies_never": "The company's accountant has not approved the accounting policies yet",
-      "policies_changed": "The accounting policies changed after the last approval"
+      "policies_changed": "The accounting policies changed after the last approval",
+      "estimate_credit_losses": "Expected losses on customers' debts: not looked at",
+      "estimate_warranty": "Warranty costs still to come: not looked at",
+      "estimate_points": "Loyalty points not used yet: not looked at",
+      "estimate_end_of_service": "End-of-service benefits: not looked at"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -5135,6 +5144,29 @@
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   },
   "pol": {
+    "estimates": {
+      "title": "Year-end estimates",
+      "help": "Before the year is closed, the accountant gives the entry number for each item, or writes why there is none. The system works out no amount and makes no entry.",
+      "year": "Year {{n}}",
+      "opens": "Answers open on {{d}}",
+      "waiting": "Not looked at yet",
+      "entry": "Entry {{n}}",
+      "noEntry": "No entry",
+      "reversed": "Entry {{n}} was reversed in the same year. A new answer is needed",
+      "balance": "{{a}} at the year's end: {{v}}",
+      "notAsked": "Does not apply to the company",
+      "answer": "Answer",
+      "again": "Answer again",
+      "how": "Answer",
+      "withEntry": "Entered",
+      "without": "No entry",
+      "number": "Entry number",
+      "numberHelp": "A posted manual entry dated in this year.",
+      "why": "Reason",
+      "note": "Note (optional)",
+      "addAccounts": "Add the accounts",
+      "accountsHelp": "These accounts are added to the chart of accounts, without any entry. Go over them with your accountant first."
+    },
     "method": {
       "help": "Chosen once, before the first goods arrive, and never changed after that.",
       "locked": "Goods have already moved, so the method can no longer change.",
@@ -5377,6 +5409,72 @@
       "refused": {
         "warn": "Invoices sent that need review: {{n}}",
         "warnDo": "See them on the offline receipts page."
+      },
+      "stock": {
+        "ok": "No stock alerts"
+      },
+      "books": {
+        "ok": "The books agree with the documents"
+      },
+      "drawers": {
+        "ok": "No shifts waiting for approval or past their closing time"
+      },
+      "expired": {
+        "bad": "Expired batches still in stock: {{n}}",
+        "badDo": "Do not sell them, and record them as taken out of stock."
+      },
+      "held": {
+        "warn": "Batches on hold: {{n}}",
+        "warnDo": "They cannot be sold until they are made active again on the stock page."
+      },
+      "near": {
+        "warn": "Batches about to expire: {{n}}",
+        "warnDo": "Sell them first, or make an offer on them."
+      },
+      "low": {
+        "warn": "Items at or below their reorder level: {{n}}",
+        "warnDo": "See them on the stock page and order what is missing."
+      },
+      "transfers": {
+        "warn": "Stock transfers not finished: {{n}}",
+        "warnDo": "A quantity can look short until the other branch receives it."
+      },
+      "counts": {
+        "warn": "Stock counts not finished: {{n}}",
+        "warnDo": "Finish and approve the count so that the quantities are corrected."
+      },
+      "books_broken": {
+        "bad": "Entries with a problem, or documents without an entry: {{n}}",
+        "badDo": "Do not correct anything yourself: send the problem to support. The details show when you close the month."
+      },
+      "books_differ": {
+        "warn": "Balances or sales that do not agree with their documents: {{n}}",
+        "warnDo": "The details show when you close the month. Show them to your accountant."
+      },
+      "books_offline": {
+        "bad": "Offline sales that are not in the books: {{n}}",
+        "badDo": "See them on the offline receipts page."
+      },
+      "books_late_cash": {
+        "warn": "Cash that came after the drawer was counted, waiting for approval: {{n}}",
+        "warnDo": "See it on the offline receipts page."
+      },
+      "drawer_waiting": {
+        "warn": "Shifts with a difference waiting for approval: {{n}}",
+        "warnDo": "Someone who may approve differences should look at them on this page."
+      },
+      "shift_due": {
+        "warn": "Shifts past their closing time: {{n}}",
+        "warnDo": "Count the drawer and close the shift."
+      },
+      "whatsapp": {
+        "ok": "WhatsApp is connected",
+        "warn": "The company's WhatsApp is not connected",
+        "warnDo": "Customers get no automatic messages until a manager connects it."
+      },
+      "unchecked": {
+        "warn": "We could not check part of this page now",
+        "warnDo": "Check again in a while, or send the problem to support."
       }
     }
   }

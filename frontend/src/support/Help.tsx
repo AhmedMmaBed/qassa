@@ -13,11 +13,14 @@ import { Dialog, Icon, useToast } from '../components/ui'
 import { useHardware } from '../hardware/hardware'
 import { useOffline } from '../offline/OfflineProvider'
 import type { Ticket } from '../pages/PlatformConsole'
+import { useFeatures } from '../features'
+import { useEntity } from '../accounting/common'
 import { useRegister } from '../register'
 import { finished, takePicture } from './capture'
-import { detailsOf, look, type Check } from './checks'
+import { detailsOf, look, worstFirst, type Check } from './checks'
 import { plain, seenOn, type SeenError } from './errorLog'
 import { MyTickets } from './MyTickets'
+import { lookPage } from './pages'
 import { ShotEditor, type Picture } from './Shot'
 import { CheckRow, useErrorWords } from './TicketDetails'
 
@@ -51,7 +54,7 @@ function Panel({ page, waiting, close }: { page: string; waiting: boolean; close
   useEffect(() => { turn.current++; setShot({ state: 'none', covers: [] }); if (page) setView('menu') }, [page])
   const toast = useToast()
   const { branch, company } = useBranch()
-  const { checks, errors, run } = useCheck(page)
+  const { checks, errors, run, soFar } = useCheck(page)
   const [body, setBody] = useState('')
   const take = () => {
     const mine = ++turn.current
@@ -80,7 +83,7 @@ function Panel({ page, waiting, close }: { page: string; waiting: boolean; close
   const go = (v: View) => { s.reset(); if (v === 'check' || (v === 'send' && !checks)) void run(); if (v === 'send' && shot.state === 'none') take(); setView(v) }
   const send = () => {
     const text = body.trim()
-    s.save({ path: '/support/tickets', body: { subject: [...text.split('\n')[0]].slice(0, 80).join(''), body: text, ...(branch && !company ? { branch_id: branch.id } : {}), details: detailsOf(page, checks ?? [], errors) } })
+    s.save({ path: '/support/tickets', body: { subject: [...text.split('\n')[0]].slice(0, 80).join(''), body: text, ...(branch && !company ? { branch_id: branch.id } : {}), details: detailsOf(page, checks ?? soFar.current, errors) } })
   }
   const option = (v: View, icon: string, dot = false) => <button type="button" className="helpopt" onClick={() => go(v)}><span className="ic"><Icon name={icon} /></span>
     <span><b>{t(`help.${v}`)}</b><span className="small muted">{t(dot ? 'help.mineNew' : `help.${v}Sub`)}</span></span>{dot && <i className="dot" />}</button>
@@ -102,16 +105,25 @@ function useCheck(page: string) {
   const { branch, company } = useBranch()
   const off = useOffline()
   const reg = useRegister()
-  const { receipt } = useHardware()
+  const { receipt, label } = useHardware()
+  const { has } = useFeatures()
+  const { e: entity } = useEntity()
   const [found, setFound] = useState<{ checks: Check[] | null; errors: SeenError[] }>({ checks: null, errors: [] })
-  useEffect(() => { setFound({ checks: null, errors: [] }) }, [page])
+  const soFar = useRef<Check[]>([])      // what a request sent before the end takes with it
+  const asked = useRef(page)      // the books can take a while: an answer about a page that was left is dropped
+  useEffect(() => { asked.current = page; setFound({ checks: null, errors: [] }) }, [page])
   const run = async () => {
     setFound({ checks: null, errors: seenOn(page) })
-    const checks = await look({ tenant: membership!.tenant_id, manager: can('org.manage'), waiting: off.pendingCount, refused: off.lastSync ? off.lastSync.review + off.lastSync.conflict + off.lastSync.rejected : 0,
+    soFar.current = []
+    const general = look({ tenant: membership!.tenant_id, manager: can('org.manage'), waiting: off.pendingCount, refused: off.lastSync ? off.lastSync.review + off.lastSync.conflict + off.lastSync.rejected : 0,
       till: page === '/pos' && branch && !company ? { branch: branch.id, register: reg.id, pickRegister: reg.on && reg.rows.length > 0 && !reg.id, maySeeShift: can('cash.session.open'), printer: receipt } : undefined })
-    setFound((f) => ({ ...f, checks }))
+    const own = lookPage({ page, branch: branch?.id, entity: entity?.id, can, has, allBranches: !!membership!.all_branches, receipt, label })
+    const all = await general
+    if (asked.current === page) soFar.current = all
+    const checks = worstFirst([...all, ...await own])
+    if (asked.current === page) setFound((f) => ({ ...f, checks }))
   }
-  return { ...found, run }
+  return { ...found, run, soFar }
 }
 
 function Results({ checks, errors, close }: { checks: Check[] | null; errors: SeenError[]; close: () => void }) {
