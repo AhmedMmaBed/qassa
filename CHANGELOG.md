@@ -37,6 +37,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Our team is told of a new request on WhatsApp, on the support numbers in the platform settings (empty: the sales number), at most 10 messages an hour for one company.
 - A page that breaks shows a message with the help button instead of a blank screen.
 
+### Added — the history of an invoice
+- A "History" button on each invoice: who issued it, collected, returned, refunded or approved, when, and how much, with its payments, returns, instalments and online payments in one list.
+- Shown to whoever may see the audit log and the invoice. It cannot be edited or deleted by anyone.
+
 ### Fixed — support answers on WhatsApp
 - Our answer to a support request never left on WhatsApp, and nothing said so. It now goes to whoever asked, or to the owner when that person has no number.
 

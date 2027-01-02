@@ -5465,5 +5465,83 @@
         "warnDo": "أعد الفحص بعد قليل، أو أرسل المشكلة إلى الدعم."
       }
     }
+  },
+  "hist": {
+    "title": "السجل",
+    "empty": "لا يوجد شيء مسجل بعد",
+    "more": "تظهر هنا أحدث {{n}} حركة فقط.",
+    "reason": "السبب",
+    "fromRecord": "من بيانات الفاتورة نفسها، لا من السجل",
+    "who": {
+      "support": "الدعم الفني للمنصة",
+      "auto": "تلقائي، بدون موظف"
+    },
+    "a": {
+      "other": "حدث تغيير على هذا السجل",
+      "pos_invoice_issued": "إصدار الفاتورة",
+      "pos_invoice_collected": "تحصيل مبلغ",
+      "pos_age_checked": "التأكد من عمر العميل",
+      "pos_exchange": "استبدال من فاتورة سابقة",
+      "pos_card_approved": "موافقة المدير ببطاقته",
+      "pos_credit_note_issued": "إصدار مرتجع",
+      "pos_credit_note_refunded": "رد مبلغ للعميل",
+      "pos_bad_debt_written_off": "إعدام دين",
+      "pos_bad_debt_put_back": "رجوع جزء من الدين المعدوم",
+      "pos_bad_debt_cancelled": "إلغاء إعدام الدين",
+      "pos_installments_created": "تقسيط الباقي",
+      "pos_installments_cancelled": "إلغاء التقسيط",
+      "pos_offline_sale": "وصول فاتورة بيعت دون إنترنت",
+      "pos_offline_sale_retried": "إعادة تسجيل فاتورة بيعت دون إنترنت",
+      "pos_offline_sale_reviewed": "مراجعة فاتورة بيعت دون إنترنت",
+      "cash_late_sale_pending": "كاش وصل بعد قفل الوردية وينتظر الموافقة",
+      "cash_late_sale_matched": "كاش وصل بعد قفل الوردية وتم تسجيله",
+      "cash_late_sale_approved": "الموافقة على كاش وصل بعد قفل الوردية",
+      "payments_link_created": "إنشاء رابط دفع",
+      "payments_paid": "وصول دفع العميل أونلاين",
+      "payments_needs_review": "دفع أونلاين يحتاج مراجعة",
+      "payments_refund_requested": "طلب استرجاع أونلاين",
+      "payments_refund_decided": "تأكيد نتيجة الاسترجاع الأونلاين",
+      "payments_refunded": "إتمام الاسترجاع الأونلاين",
+      "payments_refunded_twice": "تنبيه: المبلغ رجع للعميل مرتين",
+      "gift_card_sold": "بيع بطاقة هدية",
+      "gift_card_code_read": "عرض رقم بطاقة الهدية",
+      "gift_card_blocked": "إيقاف بطاقة الهدية",
+      "gift_card_reopened": "إعادة تشغيل بطاقة الهدية",
+      "gift_card_extended": "تغيير تاريخ انتهاء بطاقة الهدية",
+      "gift_card_replaced": "استبدال بطاقة الهدية",
+      "record_discount_approved": "الموافقة على السعر أو الخصم"
+    },
+    "f": {
+      "total": "الإجمالي",
+      "paid": "المدفوع",
+      "tip": "البقشيش",
+      "credit": "آجل",
+      "amount": "المبلغ",
+      "from": "من فاتورة",
+      "credit_note": "مرتجع رقم",
+      "rest": "الباقي للعميل",
+      "exchange": "استبدال",
+      "cashier": "الكاشير",
+      "refund": "رُد للعميل",
+      "method": "الطريقة",
+      "parts": "عدد الأقساط",
+      "balance": "المبلغ المقسط",
+      "first_due": "أول قسط",
+      "ref": "رقم الإيصال",
+      "action": "النتيجة",
+      "to": "التاريخ الجديد",
+      "discount": "الخصم"
+    },
+    "v": {
+      "method": {
+        "cash": "نقدًا",
+        "store": "رصيد للعميل",
+        "gift": "بطاقة هدية"
+      },
+      "action": {
+        "done": "تم الاسترجاع",
+        "not_done": "لم يتم"
+      }
+    }
   }
 }
