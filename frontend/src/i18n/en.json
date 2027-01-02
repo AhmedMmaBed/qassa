@@ -1146,6 +1146,7 @@
     "txRef": "Transaction number"
   },
   "inv": {
+    "priceBy": "Price approved by",
     "boughtBack": "The shop bought piece {{s}} back from the customer and paid for it. Money returned for it here would be paid twice",
     "sub": "Invoices, collections and returns",
     "search": "Invoice no. or customer",
@@ -4859,6 +4860,26 @@
     "reports": "Reports",
     "setup": "Settings",
     "till": "Till management"
+  },
+  "mypin": {
+    "title": "My till PIN",
+    "short": "My PIN",
+    "help": "Asked for with your card when you approve something at the till, and used to sign in on the till tablet. 4 to 6 digits. Do not share it.",
+    "new": "New PIN",
+    "again": "Type it again",
+    "differs": "The two PINs are not the same.",
+    "saved": "Your PIN is saved"
+  },
+  "mappr": {
+    "title": "Managers' approvals",
+    "help": "The last 50 approvals at the till in 30 days, and who gave them.",
+    "return": "Return",
+    "exchange": "Exchange",
+    "void": "Removed from the cart",
+    "close": "Shift closed",
+    "discount": "Price or discount",
+    "cashier": "Cashier",
+    "none": "No approvals yet."
   },
   "mcard": {
     "title": "Manager's card",

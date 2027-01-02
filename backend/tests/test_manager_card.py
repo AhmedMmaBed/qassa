@@ -195,3 +195,48 @@ def test_a_discount_with_the_card_needs_no_registered_till(till):
     assert code(till.c.post(API + "pos/approvals", body, format="json", **card)) == "card_pin_needed"
     assert code(till.c.post(API + "pos/approvals", body, format="json", HTTP_X_MANAGER_PIN="0000", **card)) == "card_pin_wrong"
     assert till.c.post(API + "pos/approvals", body, format="json", HTTP_X_MANAGER_PIN="4711", **card).status_code == 200
+
+
+def test_what_managers_allowed_is_listed(till, company_b):
+    """Who allowed what, for whoever runs the company; only the branches they work in."""
+    turn(till, till_card=True, till_card_void=True)
+    card = cards.code_of(till.boss)
+    assert give_back(till, HTTP_X_MANAGER_CARD=card).status_code == 201
+    assert till.c.post(API + "pos/voids", {"branch_id": till.branch.id, "kind": "line", "items": ["Tea"], "total": "2.000"}, format="json",
+                       HTTP_X_MANAGER_CARD=card).status_code == 204
+    owner = client_for(till.owner, till.t)
+    rows = owner.get(API + "manager-approvals").json()
+    assert [(x["action"], x["by"], x["cashier"], x["invoice"], x["amount"], x["items"]) for x in rows] == [
+        ("void", "boss", "c", "", "2.000", ["Tea"]), ("return", "boss", "c", till.inv.number, "2.000", [])]
+    assert card not in json.dumps(rows)
+    with tenant_context(till.t.id):
+        other = Branch.objects.create(tenant_id=till.t.id, legal_entity=till.branch.legal_entity, name_ar="آخر", name_en="Other", code="OTH")
+    assert owner.get(f"{API}manager-approvals?branch_id={other.id}").json() == []
+    assert len(owner.get(f"{API}manager-approvals?branch_id={till.branch.id}").json()) == 2
+    assert till.c.get(API + "manager-approvals").status_code == 403
+    for who, n in ((add_member(till.t, "there@shop.test", "owner", other), 0), (add_member(till.t, "here@shop.test", "owner", till.branch), 2)):    # runs one branch only
+        Membership.objects.filter(user=who, tenant=till.t).update(all_branches=False)
+        assert len(client_for(who, till.t).get(API + "manager-approvals").json()) == n
+        assert client_for(who, till.t).get(f"{API}manager-approvals?branch_id={till.branch.id}").status_code == (200 if n else 403)
+    stranger = client_for(Membership.objects.get(tenant=company_b[0], role__key="owner").user, company_b[0])
+    assert stranger.get(API + "manager-approvals").json() == []
+    assert code(stranger.get(f"{API}manager-approvals?branch_id={till.branch.id}")) == "branch_unknown"
+    assert client_for(Membership.objects.get(tenant=company_b[0], role__key="owner").user, till.t).get(API + "manager-approvals").status_code == 403
+    from rest_framework.test import APIClient
+    assert APIClient().get(API + "manager-approvals").status_code in (401, 403)
+
+
+def test_the_invoice_says_who_allowed_its_prices(till):
+    """A price the cashier could not give alone: the invoice names the manager. An ordinary one names nobody."""
+    turn(till, till_card=True)
+    assert till.c.get(f"{API}pos/invoices/{till.inv.id}").json()["price_approved_by_name"] == ""
+    with tenant_context(till.t.id):
+        pid = till.inv.lines.get().product_id
+    cart = {"branch_id": till.branch.id, "lines": [{"product_id": pid, "qty": "1", "override_price": "1.500"}]}
+    ok = till.c.post(API + "pos/approvals", {"cart": cart, "kind": "sale"}, format="json", HTTP_X_MANAGER_CARD=cards.code_of(till.boss))
+    assert ok.status_code == 200, ok.content
+    r = till.c.post(API + "pos/checkout", {**cart, "approval": ok.json()["approval"], "payments": [{"method": "cash", "amount": "1.500"}]}, format="json", HTTP_IDEMPOTENCY_KEY="p1")
+    assert r.status_code == 201, r.content
+    assert r.json()["price_approved_by_name"] == "boss"
+    row = client_for(till.owner, till.t).get(f"{API}manager-approvals?branch_id={till.branch.id}").json()[0]
+    assert (row["action"], row["by"], row["cashier"], row["amount"]) == ("discount", "boss", "c", "1.500")

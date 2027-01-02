@@ -321,6 +321,7 @@ urlpatterns = [
     path(api + "pos/voids", till.CartVoidsView.as_view()),
     path(api + "till-settings", tset.TillSettingsView.as_view()),
     path(api + "till-settings/<int:pk>", tset.BranchTillSettingsView.as_view()),
+    path(api + "manager-approvals", cards.ManagerApprovalsView.as_view()),
     path(api + "manager-cards", cards.ManagerCardsView.as_view()),
     path(api + "manager-cards/<int:pk>/<str:action>", cards.ManagerCardView.as_view()),
     path(api + "pos/displays", display.DisplaysView.as_view()),

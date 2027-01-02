@@ -314,7 +314,7 @@ class ApprovalsView(TenantAPIView):
             raise DomainError(code="approval_other_cart")
         priced = sales.quote(pos.cart_of(cart, branch, m), need_stock=kind == "sale")      # by the server: what the till shows is not taken on trust
         audit("pos.approved", tenant_id=request.tenant_id, actor=m.user, data={
-            "cashier": request.user.id, "device": d.id if d else None, "card": by_card, "kind": kind, "total": priced["total"], "discount": priced["discount_total"],
+            "cashier": request.user.id, "branch": branch.id, "device": d.id if d else None, "card": by_card, "kind": kind, "total": priced["total"], "discount": priced["discount_total"],
             "prices": [{"product": x["product_id"], "price": str(x["override_price"])} for x in cart["lines"] if x.get("override_price") is not None]}, ip=request.META.get("REMOTE_ADDR"))
         return Response({"approval": approval.issue(m, branch_id=branch.id, cashier_id=request.user.id, cart=cart, kind=kind, total=priced["total"]),
                          "total": priced["total"], "by": m.user.full_name, "seconds": approval.MAX_AGE})

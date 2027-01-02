@@ -4,6 +4,10 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — what the manager's card was missing on the web
+- A manager chooses or changes their own PIN from the button beside their name. Before, only the till tablet had it, so a shop on the web alone could not use the card with a PIN.
+- The till settings list what managers allowed in the last 30 days: who, for which cashier, and what.
+- An invoice names the manager who allowed its prices.
 ### Fixed — a return says what went back to stock
 - In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
 - When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.

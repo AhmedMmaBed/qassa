@@ -10,6 +10,7 @@ import { useSave } from '../components/hooks'
 import { Head, Icon, nameOf, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import { useBranch } from '../branch'
+import { Approvals } from './Approvals'
 import { ManagerCards } from './ManagerCard'
 import { branchValue, inForce, type BranchTill, type Switches, type TillChoice } from './branchTill'
 import { formatKWD } from '../money'
@@ -61,6 +62,7 @@ export default function TillSettings() {
       <div className="list">{branches.map((b) => <div className="li" key={b.id}><Icon name="store" /><b className="grow">{nameOf(b, i18n.language)}</b>
         {own(b) > 0 ? <span className="pill warn">{t('tset.own', { n: own(b) })}</span> : <span className="small muted">{t('tset.same')}</span>}
         <button type="button" className="btn sm" onClick={() => go(b.id)}>{t('tset.edit')}</button></div>)}</div></div>}
-    {now && can('org.manage') && (now.till_card || (!at && branches.some((b) => b.own.till_card))) && <ManagerCards pin={!!now.till_card_pin} branchId={at?.id} />}
+    {now && can('org.manage') && (now.till_card || (!at && branches.some((b) => b.own.till_card))) && <><ManagerCards pin={!!now.till_card_pin} branchId={at?.id} />
+      <Approvals branchId={at?.id} branchName={(id) => { const b = several && branches.find((x) => x.id === id); return b ? nameOf(b, i18n.language) : '' }} /></>}
   </>
 }

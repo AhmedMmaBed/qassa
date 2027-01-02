@@ -342,13 +342,14 @@ class InvoiceOut(serializers.ModelSerializer):
     customer_phone = serializers.SerializerMethodField()
     beneficiary_name = serializers.SerializerMethodField()
     issued_by_name = serializers.SerializerMethodField()
+    price_approved_by_name = serializers.SerializerMethodField()     # the manager who allowed its prices or discount at the till
     state = serializers.SerializerMethodField()
 
     class Meta:
         model = Invoice
         fields = ["id", "number", "branch", "customer", "customer_name", "customer_phone", "beneficiary", "beneficiary_name",
                   "appointment", "subtotal", "discount_total", "total", "tax_total", "tax_number", "tip", "points_redeemed", "note", "is_credit", "business_date", "issued_at",
-                  "issued_by_name", "lines", "payments", "credit_notes", "bad_debts", "state", "offline_ref", "offline_at"]
+                  "issued_by_name", "price_approved_by_name", "lines", "payments", "credit_notes", "bad_debts", "state", "offline_ref", "offline_at"]
 
     def get_customer_name(self, obj) -> str:
         return obj.customer.full_name if obj.customer_id else ""
@@ -362,12 +363,16 @@ class InvoiceOut(serializers.ModelSerializer):
     def get_issued_by_name(self, obj) -> str:
         return obj.issued_by.full_name or obj.issued_by.email
 
+    def get_price_approved_by_name(self, obj) -> str:
+        u = obj.discount_approved_by
+        return (u.full_name or u.email.split("@")[0]) if u and u.id != obj.issued_by_id else ""
+
     def get_state(self, obj) -> dict:
         return {k: str(v) for k, v in sales.invoice_state(obj).items()}
 
 
 def _invoices():
-    return Invoice.objects.select_related("customer", "beneficiary", "issued_by").prefetch_related(
+    return Invoice.objects.select_related("customer", "beneficiary", "issued_by", "discount_approved_by").prefetch_related(
         "lines__credit_lines", "payments__custom_method", "credit_notes__approved_by", "bad_debts__backs", "bad_debts__created_by")
 
 
