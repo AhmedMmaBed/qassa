@@ -36,11 +36,7 @@ def _missing_depreciation(entity_id, end) -> list[str]:
 def _goods_in(entity_id, end) -> list[tuple]:
     """Purchases of this period that are not finished: (code, level, [(date, amount)]). Invoices sent and not counted may be goods in the shop and in no
     books, and an approval that comes later changes stock only from its own day, so someone says why those wait."""
-<<<<<<< HEAD
-    from apps.inventory.models import PurchaseInvoice
     from apps.inventory.services.invoices import unchecked
-=======
->>>>>>> feature/purchase-invoice-files
     from apps.inventory.services.supplier_accounts import Papers
     from apps.tenancy.models import Branch
     p = Papers(set(Branch.objects.filter(legal_entity_id=entity_id).values_list("id", flat=True)))
