@@ -5513,6 +5513,30 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/manager-approvals:
+    get:
+      operationId: v1_manager_approvals_list
+      description: 'What managers allowed at the tills in the last 30 days, newest
+        first: with the card, or a price with their PIN.'
+      parameters:
+      - in: query
+        name: branch_id
+        schema:
+          type: integer
+        description: Only this branch
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalOut'
+          description: ''
   /api/v1/manager-cards:
     get:
       operationId: v1_manager_cards_list
@@ -7423,7 +7447,16 @@ paths:
       - in: query
         name: status
         schema:
+          enum:
+          - open
+          - pending
+          - closed
           type: string
+          minLength: 1
+        description: |-
+          * `open` - Open
+          * `pending` - Pending
+          * `closed` - Closed
       tags:
       - v1
       security:
@@ -7440,8 +7473,8 @@ paths:
   /api/v1/platform/tickets/{id}/reply:
     post:
       operationId: v1_platform_tickets_reply_create
-      description: Platform answers; the salon owner is notified on WhatsApp from
-        the platform number when available.
+      description: Platform answers; whoever asked is told on WhatsApp from the platform
+        number when available.
       parameters:
       - in: path
         name: id
@@ -14080,7 +14113,23 @@ paths:
   /api/v1/support/tickets:
     get:
       operationId: v1_support_tickets_list
-      description: The salon's own tickets (owner / managers).
+      description: |-
+        The company's tickets. No permission is required, on purpose: any member may ask for help, a cashier too. What each of them
+        sees is decided in services/tickets.py (visible).
+      parameters:
+      - in: query
+        name: status
+        schema:
+          enum:
+          - open
+          - pending
+          - closed
+          type: string
+          minLength: 1
+        description: |-
+          * `open` - Open
+          * `pending` - Pending
+          * `closed` - Closed
       tags:
       - v1
       security:
@@ -14096,7 +14145,9 @@ paths:
           description: ''
     post:
       operationId: v1_support_tickets_create
-      description: The salon's own tickets (owner / managers).
+      description: |-
+        The company's tickets. No permission is required, on purpose: any member may ask for help, a cashier too. What each of them
+        sees is decided in services/tickets.py (visible).
       tags:
       - v1
       requestBody:
@@ -14123,6 +14174,8 @@ paths:
   /api/v1/support/tickets/{id}/reply:
     post:
       operationId: v1_support_tickets_reply_create
+      description: No permission is required, for the same reason; someone else's
+        ticket is not found.
       parameters:
       - in: path
         name: id
@@ -14929,6 +14982,41 @@ components:
         * `invoiced` - Invoiced
         * `cancelled` - Cancelled
         * `no_show` - No Show
+    ApprovalOut:
+      type: object
+      properties:
+        id:
+          type: integer
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        by:
+          type: string
+        cashier:
+          type: string
+        branch_id:
+          type: integer
+          nullable: true
+        invoice:
+          type: string
+        amount:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+      required:
+      - action
+      - amount
+      - at
+      - branch_id
+      - by
+      - cashier
+      - id
+      - invoice
+      - items
     ApproveIn:
       type: object
       properties:
@@ -16512,6 +16600,28 @@ components:
           pattern: ^\d{4}-\d{2}$
       required:
       - month
+    DetailsIn:
+      type: object
+      description: What the help button sends by itself. Codes and our own addresses
+        only; anything else is refused, so nothing private slips in.
+      properties:
+        page:
+          type: string
+          pattern: ^/[a-z_/:-]{0,120}$
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9.+_-]{1,40}$
+        device:
+          type: string
+          pattern: ^[A-Za-z0-9 .\u00b7-]{1,60}$
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageCheckIn'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeenErrorIn'
     DeviceEvent:
       type: object
       properties:
@@ -18028,6 +18138,9 @@ components:
         issued_by_name:
           type: string
           readOnly: true
+        price_approved_by_name:
+          type: string
+          readOnly: true
         lines:
           type: array
           items:
@@ -18070,6 +18183,7 @@ components:
       - lines
       - number
       - payments
+      - price_approved_by_name
       - state
       - subtotal
       - total
@@ -18540,6 +18654,16 @@ components:
       required:
       - id
       - name_ar
+    LevelEnum:
+      enum:
+      - ok
+      - warn
+      - bad
+      type: string
+      description: |-
+        * `ok` - ok
+        * `warn` - warn
+        * `bad` - bad
     LineIn:
       type: object
       properties:
@@ -19469,6 +19593,17 @@ components:
       - price
       - service
       - sessions
+    PageCheckIn:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z0-9_.-]{1,60}$
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+      required:
+      - id
+      - level
     PaperEnum:
       enum:
       - 58
@@ -20505,6 +20640,12 @@ components:
           type: string
           maxLength: 20
         lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
+        support_numbers:
           type: array
           items:
             type: string
@@ -21765,6 +21906,12 @@ components:
           type: string
           maxLength: 20
         lead_numbers:
+          type: array
+          items:
+            type: string
+            maxLength: 20
+          maxItems: 10
+        support_numbers:
           type: array
           items:
             type: string
@@ -23513,6 +23660,44 @@ components:
         * `location` - Location
         * `products` - Products
         * `cycle` - Cycle
+    SeenErrorIn:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        method:
+          $ref: '#/components/schemas/SeenErrorInMethodEnum'
+        path:
+          type: string
+          pattern: ^/[a-z_/:-]{0,120}$
+        status:
+          type: integer
+          maximum: 599
+          minimum: 0
+        code:
+          type: string
+          pattern: ^[a-z0-9_.-]{1,60}$
+      required:
+      - at
+      - code
+      - method
+      - path
+      - status
+    SeenErrorInMethodEnum:
+      enum:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      type: string
+      description: |-
+        * `GET` - GET
+        * `POST` - POST
+        * `PUT` - PUT
+        * `PATCH` - PATCH
+        * `DELETE` - DELETE
     Segment:
       type: object
       properties:
@@ -24823,6 +25008,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/PriorityEnum'
           default: mid
+        branch_id:
+          type: integer
+          nullable: true
+        details:
+          $ref: '#/components/schemas/DetailsIn'
       required:
       - body
       - subject
@@ -24836,6 +25026,12 @@ components:
           type: integer
         tenant_name:
           type: string
+        branch_name_ar:
+          type: string
+          default: ''
+        branch_name_en:
+          type: string
+          default: ''
         subject:
           type: string
           maxLength: 200
@@ -24843,6 +25039,7 @@ components:
           $ref: '#/components/schemas/PriorityEnum'
         status:
           $ref: '#/components/schemas/TicketStatusEnum'
+        details: {}
         created_at:
           type: string
           format: date-time
