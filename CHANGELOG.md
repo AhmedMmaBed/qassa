@@ -8,6 +8,10 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
 - Closing the year without an answer needs a written reason. A company can choose that an estimate does not apply to it.
 - The accounts these entries need can be added with one button.
+### Added — staff paid a fixed salary, a commission, or both
+- On the Staff page, each employee is paid by commission, by a fixed monthly salary, or by both. With a salary alone no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
+- The salary is written down for reference and posts nothing: paying it is recorded in Expenses. Only whoever edits staff or sees the accounts can read the amount, and each change of pay is kept in the audit log.
+
 ### Changed — receipts sold without internet
 - A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
 - The invoice search finds a receipt by the number printed while offline (OFF-…).

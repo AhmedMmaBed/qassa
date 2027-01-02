@@ -503,6 +503,8 @@ const serverErrors = <String, List<String>>{
   "staff_lacks_skill": ["الموظف لا يقدم هذه الخدمة", "This staff member does not deliver this service"],
   "staff_login_taken": ["هذا الحساب مرتبط بموظف آخر", "This login already belongs to another staff member"],
   "staff_not_in_branch": ["الموظف لا يعمل في هذا الفرع", "The staff member does not work in this branch"],
+  "staff_rate_required": ["اكتب نسبة العمولة، أو اختر «راتب ثابت».", "Enter the commission rate, or choose “Fixed salary”."],
+  "staff_salary_required": ["اكتب الراتب الشهري.", "Enter the monthly salary."],
   "staff_unavailable": ["الموظف غير متاح في هذا الموعد (خارج مواعيده أو في إجازة أو لديه حجز)", "The staff member is not available then (off hours, time off or booked)"],
   "staff_unknown": ["موظف غير معروف", "Unknown staff member"],
   "stock_expired": ["المتاح من {{product}} منتهي الصلاحية أو موقوف", "The remaining stock of {{product}} is expired or on hold"],

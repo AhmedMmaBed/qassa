@@ -12,7 +12,7 @@ import { formatKWD } from '../money'
 
 type Tip = { staff_id: number; name_ar: string; name_en: string; owed: string }
 type Entry = { id: number; cancelled: boolean; reason: string; kind: string; amount: string; base: string; reference: string; method: string; created_at: string }
-type Row = { staff_id: number; name_ar: string; name_en: string; rate: string; balance: string; month: string; payments: Entry[]; earned: Entry[] }
+type Row = { staff_id: number; name_ar: string; name_en: string; rate: string; pay_type: string; balance: string; month: string; payments: Entry[]; earned: Entry[] }
 
 export default function Commissions() {
   const { t, i18n } = useTranslation()
@@ -41,7 +41,7 @@ export default function Commissions() {
       <div className="notice info"><Icon name="info" />{t('com.rule')}</div>
       <div className="tw"><table><thead><tr><th>{t('staff.name')}</th><th className="n">{t('com.rate')}</th><th className="n">{t('staff.monthCom')}</th><th className="n">{t('com.balance')}</th><th /></tr></thead>
         <tbody>{q.data?.map((r) => <tr key={r.staff_id} className="click" onClick={() => setOpen(r)}>
-          <td><b>{name(r)}</b></td><td className="n"><bdi>{Number(r.rate)}%</bdi></td>
+          <td><b>{name(r)}</b></td><td className="n">{r.pay_type === 'salary' ? t('staff.payType.salary') : <bdi>{Number(r.rate)}%</bdi>}</td>
           <td className="n money">{formatKWD(r.month, lang)}</td><td className="n money"><b>{formatKWD(r.balance, lang)}</b></td>
           <td>{can('commission.pay') && Number(r.balance) > 0 && <button className="btn sm" onClick={(e) => { e.stopPropagation(); reset(); setPay({ row: r, amount: r.balance, method: 'cash', reference: '', key: crypto.randomUUID() }) }}>{t('com.pay')}</button>}
             {can('commission.pay') && Number(r.balance) < 0 && <button className="btn sm" onClick={(e) => { e.stopPropagation(); bSave.reset(); setBack({ row: r, amount: r.balance.replace('-', ''), method: 'cash', reference: '', reason: '', branch: branch?.id, key: crypto.randomUUID() }) }}>{t('com.recover')}</button>}</td></tr>)}
