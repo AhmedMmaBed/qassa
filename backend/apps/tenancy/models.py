@@ -202,6 +202,16 @@ class SalonSettings(TenantScopedModel):
     till_card_pin = models.BooleanField(default=False, db_default=False)     # and their PIN, where money moves
     till_card_void = models.BooleanField(default=False, db_default=False)    # shops: no item leaves the cart without the card
     till_card_close = models.BooleanField(default=False, db_default=False)   # no shift is closed without it
+
+    class ShiftEnd(models.TextChoices):
+        NONE = "", "no reminder"
+        DAY = "day", "when the branch closes"
+        H6 = "6", "every 6 hours"
+        H8 = "8", "every 8 hours"
+        H12 = "12", "every 12 hours"
+    till_shift_end = models.CharField(max_length=4, choices=ShiftEnd.choices, blank=True, default="", db_default="")   # when the till is reminded to close the shift
+    till_blind_count = models.BooleanField(default=False, db_default=False)  # who counts the drawer is not told what it should hold
+    till_variance_limit = models.DecimalField(max_digits=18, decimal_places=3, default=0, db_default=0)   # a difference up to this waits for nobody; 0 = every one waits
     # cash moved between drawer, safe and bank: above it a second person approves, up to it a cashier may do it alone.
     # Empty: a cashier always needs approval, a manager never does (accounting/services/treasury.py)
     transfer_limit = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)
@@ -214,7 +224,7 @@ class SalonSettings(TenantScopedModel):
 
 
 class BranchTillSettings(TenantScopedModel):
-    """The till switches a branch decided for itself: {"till_card": true}. What is not here follows SalonSettings (services/till.py)."""
+    """The till settings a branch decided for itself: {"till_card": true, "till_variance_limit": "0.500"}. What is not here follows SalonSettings (services/till.py)."""
     branch = models.OneToOneField(Branch, on_delete=models.CASCADE, related_name="till_settings")
     own = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
