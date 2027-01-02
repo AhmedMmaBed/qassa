@@ -15956,6 +15956,11 @@ components:
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
           nullable: true
+        cash_day_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
       required:
       - costing
     CancelIn:
@@ -20284,6 +20289,11 @@ components:
         invoice_approval:
           type: boolean
         cash_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,3})?$
+          nullable: true
+        cash_day_limit:
           type: string
           format: decimal
           pattern: ^-?\d{0,15}(?:\.\d{0,3})?$

@@ -190,8 +190,9 @@ class BuyingSettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BuyingSettings
-        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level", "invoice_approval", "cash_limit"]
-        extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}, "cash_limit": {"min_value": 0}}
+        fields = ["costing", "pay_first", "ref_required", "expiry_days", "count_blind", "base_unit", "reorder_level", "invoice_approval", "cash_limit", "cash_day_limit"]
+        extra_kwargs = {"expiry_days": {"min_value": 1, "max_value": 365}, "reorder_level": {"min_value": 0}, "cash_limit": {"min_value": 0},
+                        "cash_day_limit": {"min_value": 0}}
 
     def validate_base_unit(self, v):
         if v is not None and not v.is_active:
@@ -219,7 +220,7 @@ class BuyingSettingsView(TenantAPIView):
             was = BuyingSettingsSerializer(obj).data
             for k, v in s.validated_data.items():
                 setattr(obj, k, v)
-            if obj.invoice_approval and obj.cash_limit is None:
+            if obj.invoice_approval and None in (obj.cash_limit, obj.cash_day_limit):
                 raise DomainError(code="invoice_cash_limit_needed")
             if obj.invoice_approval and not was["invoice_approval"] and "purchase_orders" not in resolve.anywhere(request.tenant_id):
                 resolve.require(request.tenant_id, "purchase_orders")         # says why

@@ -70,6 +70,7 @@ export default function BuyingSettings() {
           <span className="cap muted">{t('bset.pay_firstHelp')}</span></div>
         {sw('ref_required')}
         {has('purchase_orders') && <><Num label={t('bset.cash_limit')} help={t('bset.cash_limitHelp')} required={s.invoice_approval} value={s.cash_limit == null ? '' : String(Number(s.cash_limit))} disabled={off} onSave={(v) => set({ cash_limit: v || null })} />
+          <Num label={t('bset.cash_day_limit')} help={t('bset.cash_day_limitHelp')} required={s.invoice_approval} value={s.cash_day_limit == null ? '' : String(Number(s.cash_day_limit))} disabled={off} onSave={(v) => set({ cash_day_limit: v || null })} />
           {sw('invoice_approval')}</>}
       </section>}
       {tab === 'stock' && <>

@@ -859,11 +859,13 @@
     "invoice_cash_paper": "Attach a picture of the invoice before paying cash",
     "invoice_cash_limit": "This is above the cash allowed for this supplier today before the approval. KD {{left}} is left",
     "invoice_cash_checked": "No cash waits to be checked on this invoice",
-    "invoice_cash_limit_needed": "Set the cash limit before the approval first. Type 0 to allow none",
+    "invoice_cash_limit_needed": "Set the cash limits for a supplier and for the branch first. Type 0 to allow none",
     "invoice_approval_waiting": "This cannot be switched off while invoices are unfinished ({{count}}). Approve or cancel them, or check their cash, first",
     "invoice_cash_alone": "The same person wrote this invoice and counted its goods. Somebody else pays the cash, or the accountant approves it first",
     "invoice_cash_drawer": "By the books the open drawer does not hold this much",
-    "invoice_cash_no_problem": "This invoice has no open cash problem"
+    "invoice_cash_no_problem": "This invoice has no open cash problem",
+    "invoice_cash_new_supplier": "The accountant approves this supplier's first invoice before any cash is paid",
+    "invoice_cash_day_limit": "This is above what is left of the branch's cash today before the approval. KD {{left}} is left"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -3985,7 +3987,8 @@
     "cashProblemHelp": "No entry changes. Put it right with a supplier return and a refund.",
     "cashAsk": "The whole amount is paid from the open drawer and recorded at once. The accountant checks it afterwards.",
     "cashLeft": "Cash left for this supplier today",
-    "cashSettled": "Put right"
+    "cashSettled": "Put right",
+    "cashBranchLeft": "Left of the branch's cash today"
   },
   "pur": {
     "buyBack": "Bought from a customer: a piece we sold before",
@@ -5312,7 +5315,9 @@
     "invoice_approvalHelp": "An invoice is written, its goods are counted, then the accountant or the owner approves it before it is recorded. One-step purchases, bills on a receipt and separate freight or customs bills stop, so a company that imports should not turn it on yet.",
     "cash_limit": "Cash before the approval (KD)",
     "cash_limitHelp": "The most that may be paid from the drawer to one supplier in a day when goods arrive, before the accounting approval. Type 0 for none. Needed before approvals are switched on.",
-    "useInvoices": "Supplier invoices need approval. Write the invoice in Purchasing → Supplier invoices."
+    "useInvoices": "Supplier invoices need approval. Write the invoice in Purchasing → Supplier invoices.",
+    "cash_day_limit": "Branch cash in a day before the approval (KD)",
+    "cash_day_limitHelp": "The most that may leave each branch's drawers in a day for all suppliers together, before the accounting approval. Type 0 for none. Needed before approvals are switched on."
   },
   "su": {
     "title": "Open your trial account",

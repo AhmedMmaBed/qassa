@@ -31,7 +31,7 @@ def shop(base_shop):  # noqa: F811
     t, owner, branch = base_shop
     for f in ("purchase_orders", "landed_cost", "units", "warehouses", "serials", "batches"):
         TenantFeature.objects.update_or_create(tenant=t, feature=Feature.objects.get(code=f), defaults={"enabled": True})
-    BuyingSettings.objects.create(invoice_approval=True, cash_limit=D(20))
+    BuyingSettings.objects.create(invoice_approval=True, cash_limit=D(20), cash_day_limit=D(100))
     return t, owner, branch
 
 

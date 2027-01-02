@@ -167,7 +167,7 @@ def _cash(request, inv) -> dict:
         why = None
     except DomainError as e:
         why = e.code
-    return {"problem": why, "left": str(invoices.cash_left(inv))}
+    return {"problem": why, "left": str(invoices.cash_left(inv)), "branch_left": str(invoices.branch_cash_left(inv))}
 
 
 def _may_take(inv) -> list[dict]:

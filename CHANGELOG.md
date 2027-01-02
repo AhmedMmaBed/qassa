@@ -5,8 +5,8 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 
 ## [Unreleased]
 ### Added — supplier invoices that need approval (each company switches it on)
-- In the purchase settings. An invoice is written, its goods are counted, and the accountant or the owner approves it before it reaches the accounts. It starts switched off, and needs a cash limit first.
-- Up to that limit for one supplier in a day, goods may be paid from the open drawer when they arrive, with a picture of the invoice. It is recorded at once and waits for the accountant's check; closing a month names the unchecked ones.
+- In the purchase settings. An invoice is written, its goods are counted, and the accountant or the owner approves it before it reaches the accounts. It starts switched off, and needs its cash limits first.
+- Up to a limit for one supplier and one for the whole branch in a day, goods may be paid from the open drawer when they arrive, with a picture of the invoice, except a supplier's first invoice. It is recorded at once and waits for the accountant's check; closing a month names the unchecked ones.
 - While it is on, one-step purchases, bills written straight on a receipt and separate freight bills are refused. It cannot be switched off while invoices are unfinished.
 
 ### Changed — a supplier's invoice is one line, with its paper

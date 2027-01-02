@@ -31,7 +31,7 @@ type Waiting = { amount: string; goods: string; delivery: string; tax: string; d
 /** What is missing after `lines` is kept from whoever only counts, until the count is done. */
 type Full = Row & { version: number; note: string; reason: string; alone: boolean; amount_hidden: boolean; created: Step; sent: Step; counted: Step; approved: Step; lines: Line[]
   ref_note?: string; discount?: string; delivery?: string; tax?: string; balance?: string; far_prices?: { product: string; price: string; last: string }[]; waiting?: Waiting | null
-  cash?: { problem: string | null; left: string } | null; cash_paid?: { by: string; at: string; amount: string; checked: Step; problem: boolean; note: string; settled: Step; settled_note: string } | null
+  cash?: { problem: string | null; left: string; branch_left: string } | null; cash_paid?: { by: string; at: string; amount: string; checked: Step; problem: boolean; note: string; settled: Step; settled_note: string } | null
   receipts?: (Receipt & { extra: boolean })[]; files?: PaperFile[]; may_take?: Receipt[]; returns?: { id: number; number: string; returned_on: string; total: string; replaced: boolean; credit: string }[] }
 
 type FormLine = Packed & { key: string; id?: number; order_line_id?: number | null; product_id: number; sku: string; name_ar: string; name_en: string; discount: string }
@@ -53,7 +53,7 @@ const TONE: Record<Status, string> = { draft: 'mute', counting: 'info', accounti
 /** Paid at the door is not approved: nobody has looked at it yet. */
 function Stands({ i }: { i: Row }) {
   const { t } = useTranslation()
-  return <span className="row" style={{ gap: 4 }}>{!(i.cash_to_check && i.status === 'approved') && <span className={`pill ${TONE[i.status]}`}>{t(`pinv.st.${i.status}`)}</span>}
+  return <span className="row" style={{ gap: 4 }}>{!((i.cash_to_check || i.cash_problem_open) && i.status === 'approved') && <span className={`pill ${TONE[i.status]}`}>{t(`pinv.st.${i.status}`)}</span>}
     {i.cash_to_check && <span className="pill warn">{t('pinv.cashToCheck')}</span>}{i.cash_problem_open && <span className="pill bad">{t('pinv.cashBad')}</span>}</span>
 }
 
@@ -298,8 +298,8 @@ function CashForm({ i, busy, error, post, onBack }: Part) {
   const no = i.cash!.problem
   return <Dialog open title={`${t('pinv.do.cash')} · ${i.number}`} onClose={onBack} busy={busy || !!no} submitLabel={t('pinv.do.cash')} onSubmit={() => post('cash', { version: i.version, amount: i.waiting!.amount })}>
     <div className="row sb"><span>{i.supplier}</span><b className="money">{formatKWD(i.waiting!.amount, lang)}</b></div>
-    <p className="small muted">{t('pinv.cashAsk')}</p><p className="small">{t('pinv.cashLeft')}: <b className="money">{formatKWD(i.cash!.left, lang)}</b></p>
-    {no && <div className="notice bad" role="alert">{t(`errors.${no}`, { left: i.cash!.left })}</div>}<ErrorText error={error} />
+    <p className="small muted">{t('pinv.cashAsk')}</p><p className="small">{t('pinv.cashLeft')}: <b className="money">{formatKWD(i.cash!.left, lang)}</b><br />{t('pinv.cashBranchLeft')}: <b className="money">{formatKWD(i.cash!.branch_left, lang)}</b></p>
+    {no && <div className="notice bad" role="alert">{t(`errors.${no}`, { left: no === 'invoice_cash_day_limit' ? i.cash!.branch_left : i.cash!.left })}</div>}<ErrorText error={error} />
   </Dialog>
 }
 

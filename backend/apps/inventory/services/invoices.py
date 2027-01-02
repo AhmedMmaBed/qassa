@@ -13,7 +13,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.accounting.models import FiscalPeriod
@@ -27,6 +27,7 @@ from apps.finance.services.tax import check_input
 from apps.inventory.models import BuyingSettings, GoodsReceipt, GoodsReceiptLine, InvoiceReceipt, InvoiceReceiptLine, InvoiceReplacement, PurchaseInvoice, PurchaseInvoiceLine, PurchaseOrder, Supplier, SupplierBill, SupplierReturnLine
 from apps.inventory.services import papers, payables, procurement, products, purchasing
 from apps.inventory.services.duties import second_person
+from apps.tenancy.models import Branch
 
 ZERO = Decimal("0")
 S = PurchaseInvoice.Status
@@ -601,6 +602,18 @@ def cash_left(inv) -> Decimal:
     return max(ZERO, (BuyingSettings.current().cash_limit or ZERO) - used)
 
 
+def branch_cash_left(inv) -> Decimal:
+    """What may still leave this branch's drawers today for all suppliers together: a limit for each supplier alone is passed by inventing suppliers."""
+    used = PurchaseInvoice.objects.filter(branch_id=inv.branch_id, cash_on=accounting_date()).aggregate(s=Sum("cash_paid"))["s"] or ZERO
+    return max(ZERO, (BuyingSettings.current().cash_day_limit or ZERO) - used)
+
+
+def known_supplier(inv) -> bool:
+    """Somebody of the accounts has accepted an invoice of this supplier before, or found its cash right."""
+    return PurchaseInvoice.objects.filter(supplier_id=inv.supplier_id).exclude(id=inv.id).filter(
+        Q(approved_by__isnull=False) | Q(checked_by__isnull=False, cash_problem=False)).exists()
+
+
 def cash_allowed(inv, plan, user) -> bool:
     """The money leaves before anybody has approved, so nothing may be left to decide: the whole first delivery, received today, at the prices it was
     received at, with its paper attached and inside the day's limit. The whole bill, because a part would put a debt in the books that nobody approved.
@@ -608,6 +621,8 @@ def cash_allowed(inv, plan, user) -> bool:
     live = [r for r in plan["receipts"] if r["kept"] > 0]
     if inv.status != S.ACCOUNTING or inv.bills.exists() or not live or plan["amount"] <= 0:
         raise DomainError(code="invoice_cash_first_only")
+    if not known_supplier(inv):
+        raise DomainError(code="invoice_cash_new_supplier")
     if plan["extras"] or plan["difference"]:
         raise DomainError(code="invoice_cash_undecided")
     if any(r["receipt"].received_on != accounting_date() for r in live):
@@ -616,6 +631,8 @@ def cash_allowed(inv, plan, user) -> bool:
         raise DomainError(code="invoice_cash_paper")
     if plan["amount"] > (left := cash_left(inv)):
         raise DomainError(code="invoice_cash_limit", details={"left": str(left)})
+    if plan["amount"] > (left := branch_cash_left(inv)):
+        raise DomainError(code="invoice_cash_day_limit", details={"left": str(left)})
     if _hands(inv) - {user.id}:
         return False
     try:
@@ -632,6 +649,7 @@ def pay_on_arrival(inv, *, user, version, amount) -> PurchaseInvoice:
     with transaction.atomic():
         inv = _lock(inv, S.ACCOUNTING)
         Supplier.objects.select_for_update().get(id=inv.supplier_id)            # two at once would both see the same limit
+        Branch.objects.select_for_update(no_key=True).get(id=inv.branch_id)     # and two suppliers the same total of the branch
         list(GoodsReceipt.objects.select_for_update(of=("self",)).filter(paper__invoice=inv).order_by("id"))
         plan = compare(inv)
         if version != inv.version or money(amount) != plan["amount"]:

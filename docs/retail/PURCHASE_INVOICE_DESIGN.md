@@ -91,6 +91,8 @@ The money has left, so it is recorded at once, but it is no way around the appro
 - never more than the open drawer holds by the books;
 - a problem noted at the check stays on the list and in the closing checklist (a reason is needed) until somebody who may approve writes what was done about it;
 - the limit counts a supplier's cash in the whole company, and is read with the supplier locked. It does not see one real supplier written under two names;
+- so there is also one total for all suppliers in a day, for each branch, read with the branch locked, and the first invoice of a supplier is never paid before the accounts approved one
+  or found its cash right. Suppliers from before the switch also wait once. Decided by the owner on 2 January 2027;
 - cash paid for goods that have not come needs a supplier-advance account, which does not exist: refused in step 1.
 
 ### Dates and endings

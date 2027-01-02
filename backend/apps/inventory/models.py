@@ -304,6 +304,7 @@ class BuyingSettings(TenantScopedModel):
     expiry_days = models.PositiveSmallIntegerField(default=30)    # how long before its date a batch counts as near expiry
     invoice_approval = models.BooleanField(default=False, db_default=False)     # supplier invoices wait for a stock and an accounting approval
     cash_limit = models.DecimalField(**MONEY, null=True, blank=True)            # with it: cash handed to one supplier in a day before the accounting approval
+    cash_day_limit = models.DecimalField(**MONEY, null=True, blank=True)        # and to all suppliers together in a day, for each branch
     count_blind = models.BooleanField(default=True)               # a new count starts with the recorded quantity hidden
     base_unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # a new product starts with it
     reorder_level = models.DecimalField(**QTY, null=True, blank=True)                                          # and with this
@@ -323,6 +324,8 @@ class BuyingSettings(TenantScopedModel):
                        models.CheckConstraint(condition=Q(expiry_days__gte=1) & Q(expiry_days__lte=365), name="buying_expiry_days"),
                        models.CheckConstraint(condition=Q(cash_limit__isnull=True) | Q(cash_limit__gte=0), name="buying_cash_limit_non_negative"),
                        models.CheckConstraint(condition=Q(invoice_approval=False) | Q(cash_limit__isnull=False), name="buying_approval_needs_limit"),
+                       models.CheckConstraint(condition=Q(cash_day_limit__isnull=True) | Q(cash_day_limit__gte=0), name="buying_cash_day_limit_non_negative"),
+                       models.CheckConstraint(condition=Q(invoice_approval=False) | Q(cash_day_limit__isnull=False), name="buying_approval_needs_day_limit"),
                        models.CheckConstraint(condition=Q(reorder_level__isnull=True) | Q(reorder_level__gte=0), name="buying_reorder_non_negative")]
 
 

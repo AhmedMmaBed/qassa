@@ -5,6 +5,7 @@ from decimal import Decimal as D
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 
 from apps.accounting.models import FiscalPeriod, JournalEntry
 from apps.accounting.services.closing import checklist
@@ -12,6 +13,7 @@ from apps.audit.models import AuditLog
 from apps.core.dates import accounting_date
 from apps.features.models import CashRule, Feature, TenantFeature
 from apps.features.services import cash as law
+from apps.identity.models import User
 from apps.inventory.models import BuyingSettings, PurchaseInvoice, SupplierBill, SupplierPayment
 from apps.inventory.services import invoices
 from apps.pos.services.sales import open_session
@@ -32,8 +34,18 @@ def drawer(shop):  # noqa: F811
     return open_session(branch, D("500"), owner, source="owner")
 
 
-def came(people, branch, sup, a, qty=2, got=None, price="5", ref="INV-1", pic="white", **kw):  # noqa: F811
+def known(sup, branch):
+    """An invoice of this supplier that the accounts approved some time ago."""
+    day = accounting_date() - timedelta(days=40)
+    PurchaseInvoice.objects.get_or_create(supplier=sup, number=f"OLD-{sup.id}", defaults={
+        "branch": branch, "supplier_ref": f"OLD-{sup.id}", "invoice_date": day, "status": "approved", "created_by": User.objects.first(), "approved_by": User.objects.first(), "approved_at": timezone.now()})
+    return sup
+
+
+def came(people, branch, sup, a, qty=2, got=None, price="5", ref="INV-1", pic="white", new=False, **kw):  # noqa: F811
     buyer, counter, _ = people
+    if not new:
+        known(sup, branch)
     inv = sent(buyer, paper(branch, sup, [(a, qty, price)], ref=ref, **kw))
     if pic:
         assert put(buyer, inv, picture(pic)).status_code == 201
@@ -49,7 +61,7 @@ def test_paid_at_the_door_and_checked_afterwards(shop, people, drawer):  # noqa:
     t, owner, branch = shop
     buyer, counter, boss = people
     inv = came(people, branch, supplier(), product(owner), delivery="3")
-    assert counter.get(f"{URL}/{inv['id']}").json()["cash"] == {"problem": None, "left": "20.000"}
+    assert counter.get(f"{URL}/{inv['id']}").json()["cash"] == {"problem": None, "left": "20.000", "branch_left": "100.000"}
     r = hand(counter, inv)
     assert r.status_code == 201, r.content
     done = r.json()
@@ -136,7 +148,7 @@ def test_needs_an_open_drawer_and_keeps_to_the_law(shop, people, monkeypatch):  
     open_session(branch, D("100"), owner, source="owner")
     monkeypatch.setattr(law, "rules", lambda *a, **k: [CashRule(mode="whole", amount=D("9"), starts_on=accounting_date())])
     assert code(hand(counter, inv)) == "cash_over_limit" and not SupplierBill.objects.exists()
-    assert PurchaseInvoice.objects.get().status == "accounting" and balance("GRNI") == D("-10")
+    assert PurchaseInvoice.objects.get(id=inv["id"]).status == "accounting" and balance("GRNI") == D("-10")
     books_ok(t)
 
 
@@ -148,7 +160,7 @@ def test_one_person_does_not_do_all_of_it(shop, people, drawer):  # noqa: F811
     assert buyer.get(f"{URL}/{mine['id']}").json()["cash"]["problem"] == "invoice_cash_alone"
     assert code(hand(buyer, mine)) == "invoice_cash_alone" and not SupplierBill.objects.exists()
     assert hand(counter, mine).status_code == 201                                        # somebody else hands the money over
-    sup = supplier("Other")
+    sup = known(supplier("Other"), branch)
     r = boss.post(API + "inventory/receipts", {"branch_id": branch.id, "supplier_id": sup.id, "lines": [{"product_id": a.id, "qty": "1", "unit_cost": "5"}]})
     assert r.status_code == 201, r.content
     own = sent(boss, paper(branch, sup, [(a, 1, "5")], ref="INV-2"))                     # goods already in stock, brought in by the same person
@@ -178,7 +190,6 @@ def test_a_second_person_checks(shop, people, drawer):  # noqa: F811
 def test_who_may_pay(shop, people, drawer, company_b):  # noqa: F811
     from rest_framework.test import APIClient
 
-    from apps.identity.models import User
     t, owner, branch = shop
     inv = came(people, branch, supplier(), product(owner))
     body = {"version": inv["version"], "amount": "10"}
@@ -224,6 +235,17 @@ def test_two_at_once_share_one_limit(shop, people, drawer):  # noqa: F811
 
 
 @pytest.mark.django_db(transaction=True)
+def test_two_suppliers_at_once_share_the_day(shop, people, drawer):  # noqa: F811
+    t, owner, branch = shop
+    BuyingSettings.objects.update(cash_day_limit=25)
+    a = product(owner)
+    rows = [came(people, branch, supplier(n), a, qty=3, pic=c) for n, c in (("One", "white"), ("Two", "red"))]
+    pay = [lambda i=i: invoices.pay_on_arrival(PurchaseInvoice.objects.get(id=i["id"]), user=owner, version=i["version"], amount=D("15")) for i in rows]
+    assert _together(t, *pay) == ["invoice_cash_day_limit", "ok"]
+    books_ok(t)
+
+
+@pytest.mark.django_db(transaction=True)
 def test_paid_while_it_is_being_approved(shop, people, drawer):  # noqa: F811
     t, owner, branch = shop
     inv = came(people, branch, supplier(), product(owner))
@@ -255,14 +277,16 @@ def test_the_switch(shop, people):  # noqa: F811
     assert code(turn(invoice_approval=False)) == "invoice_approval_waiting"
     assert code(turn(cash_limit=None)) == "invoice_cash_limit_needed"
     assert turn(cash_limit="-1").status_code == 400
+    assert code(turn(cash_day_limit=None)) == "invoice_cash_limit_needed" and turn(cash_day_limit="-1").status_code == 400
     assert buyer.patch(url, {"invoice_approval": False}, format="json").status_code == 403
     assert buyer.post(f"{URL}/{inv['id']}/cancel", {"reason": "x"}).status_code == 200
-    assert turn(invoice_approval=False, cash_limit=None).json()["invoice_approval"] is False
+    assert turn(invoice_approval=False, cash_limit=None, cash_day_limit=None).json()["invoice_approval"] is False
     assert code(turn(invoice_approval=True)) == "invoice_cash_limit_needed"
+    assert code(turn(invoice_approval=True, cash_limit="5")) == "invoice_cash_limit_needed"
     TenantFeature.objects.filter(feature__code="purchase_orders").update(enabled=False)
-    assert turn(invoice_approval=True, cash_limit="0").status_code == 403                # there would be no screen to write them in
+    assert turn(invoice_approval=True, cash_limit="0", cash_day_limit="0").status_code == 403                # there would be no screen to write them in
     TenantFeature.objects.filter(feature__code="purchase_orders").update(enabled=True)
-    assert turn(invoice_approval=True, cash_limit="0").json()["cash_limit"] == "0.000"
+    assert turn(invoice_approval=True, cash_limit="0", cash_day_limit="0").json()["cash_limit"] == "0.000"
     assert AuditLog.objects.filter(action="inventory.buying_settings").exists()
 
 
@@ -287,4 +311,45 @@ def test_never_more_than_the_drawer_holds(shop, people):  # noqa: F811
     assert not SupplierBill.objects.exists() and balance("GRNI") == D("-10")
     assert hand(counter, came(people, branch, supplier("Other"), a, qty=1, ref="INV-2", pic="red")).status_code == 201
     assert code(hand(counter, inv)) == "invoice_cash_drawer"                             # 4.999 left
+    books_ok(t)
+
+
+def test_one_total_for_the_branch_whatever_the_supplier(shop, people, drawer):  # noqa: F811
+    t, owner, branch = shop
+    _, counter, _ = people
+    BuyingSettings.objects.update(cash_day_limit=25)
+    a = product(owner)
+    assert hand(counter, came(people, branch, supplier("One"), a, qty=3)).status_code == 201
+    two = came(people, branch, supplier("Two"), a, qty=3, pic="red")
+    r = hand(counter, two)
+    assert code(r) == "invoice_cash_day_limit" and r.json()["error"]["details"]["left"] == "10.000"
+    assert counter.get(f"{URL}/{two['id']}").json()["cash"] == {"problem": "invoice_cash_day_limit", "left": "20.000", "branch_left": "10.000"}
+    assert hand(counter, came(people, branch, supplier("Three"), a, qty=2, pic="blue")).status_code == 201         # exactly the rest
+    b2 = second_branch(t)
+    PurchaseInvoice.objects.filter(cash_on__isnull=False, supplier__name="One").update(branch=b2)                   # another branch has its own
+    assert hand(counter, two).status_code == 201
+    PurchaseInvoice.objects.filter(cash_on__isnull=False).update(cash_on=accounting_date() - timedelta(days=1))
+    assert hand(counter, came(people, branch, supplier("Four"), a, qty=4, pic="green")).status_code == 201         # another day
+    books_ok(t)
+
+
+def test_a_new_supplier_waits_for_the_first_approval(shop, people, drawer):  # noqa: F811
+    t, owner, branch = shop
+    _, counter, boss = people
+    a, sup = product(owner), supplier("New")
+    first = came(people, branch, sup, a, new=True)
+    assert counter.get(f"{URL}/{first['id']}").json()["cash"]["problem"] == "invoice_cash_new_supplier"
+    assert code(hand(counter, first)) == "invoice_cash_new_supplier" and not SupplierBill.objects.exists()
+    approve(boss, first["id"])
+    assert hand(counter, came(people, branch, sup, a, new=True, ref="INV-2", pic="red")).status_code == 201
+    # cash that turned out wrong does not make a supplier known; cash found right does
+    other = known(supplier("Other"), branch)
+    paid = hand(counter, came(people, branch, other, a, ref="INV-3", pic="blue")).json()
+    PurchaseInvoice.objects.filter(number=f"OLD-{other.id}").delete()
+    later = came(people, branch, other, a, qty=1, new=True, ref="INV-4", pic="green")
+    assert code(hand(counter, later)) == "invoice_cash_new_supplier"
+    assert boss.post(f"{URL}/{paid['id']}/cash-problem", {"reason": "nobody knows them"}).status_code == 200
+    assert code(hand(counter, later)) == "invoice_cash_new_supplier"
+    PurchaseInvoice.objects.filter(id=paid["id"]).update(cash_problem=False, check_note="")
+    assert hand(counter, later).status_code == 201
     books_ok(t)
