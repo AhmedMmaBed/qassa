@@ -95,7 +95,7 @@ services:
     image: *new
     depends_on: { old_books: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
-    command: sh -c "s=$$(date +%s); python manage.py migrate --noinput > /out/migrate.txt 2>&1; echo $$? > /out/migrate_code; echo $$(( $$(date +%s) - s )) > /out/seconds; python manage.py check_books > /out/books_after.txt 2>&1 || true"
+    command: sh -c "s=$$(date +%s); python manage.py migrate --noinput -v 2 > /out/migrate.txt 2>&1; echo $$? > /out/migrate_code; echo $$(( $$(date +%s) - s )) > /out/seconds; python manage.py check_books > /out/books_after.txt 2>&1 || true"
   facts_after:
     <<: *pg
     environment: *env
@@ -107,11 +107,17 @@ services:
     depends_on: { facts_after: { condition: service_completed_successfully } }
     volumes: ["out:/out"]
     # what the live container runs at its start must not fail in production
-    command: sh -c "(python manage.py seed_dev && python manage.py e2e_users && echo 'start commands - ok' || echo 'start commands - FAILED') > /out/start.txt 2>&1; python manage.py shell -v0 < /scripts/rehearsal_sale.py 2>&1 | tail -3 > /out/sale_new.txt"
+    command: sh -c "(python manage.py seed_dev && python manage.py e2e_users && echo 'start commands - ok' || echo 'start commands - FAILED') > /out/start.txt 2>&1; python manage.py shell -v0 < /scripts/rehearsal_sale.py 2>&1 | tail -3 > /out/sale_new.txt; python manage.py shell -v0 < /scripts/rehearsal_daily.py 2>/dev/null | tail -12 > /out/daily_new.txt"
+  daily_old:                # the way back that is used first: the old version on the upgraded database
+    <<: *app
+    image: ${OLD_IMAGE:?}
+    depends_on: { sale_new: { condition: service_completed_successfully } }
+    volumes: ["out:/out"]
+    command: sh -c "python manage.py shell -v0 < /out/rehearsal_daily.py 2>/dev/null | tail -12 > /out/daily_old.txt"
   facts_sold:
     <<: *pg
     environment: *env
-    depends_on: { sale_new: { condition: service_completed_successfully } }
+    depends_on: { daily_old: { condition: service_completed_successfully } }
     entrypoint: ["psql", "-q", "-o", "/dev/null", "-c", "select rehearsal.take('sold')"]
   go_back:
     <<: *app
@@ -141,7 +147,8 @@ services:
       - |
         {
         echo "== restore of the dump: $$(cat /out/restore_seconds) s, database $$(psql -Atc "select pg_size_pretty(pg_database_size('qassa'))")"
-        echo "== upgrade: exit $$(cat /out/migrate_code), $$(cat /out/seconds) s, $$(grep -c ' OK$$' /out/migrate.txt) migrations"
+        echo "== upgrade: exit $$(cat /out/migrate_code), $$(cat /out/seconds) s, $$(grep -cE ' OK( |$$)' /out/migrate.txt) migrations"
+        echo "slowest: $$(grep -oE 'Applying .* OK \([0-9.]+s\)' /out/migrate.txt | sed -E 's/Applying (.*)\.\.\. OK \((.*)s\)/\2 s \1/' | sort -rn | head -4 | tr '\n' ';')"
         [ "$$(cat /out/migrate_code)" = 0 ] || tail -8 /out/migrate.txt
         echo "== totals: before | after the upgrade | after one sale | after going back"
         psql -Atc "select k||': '||string_agg(coalesce(v,'-'), ' | ' order by array_position(array['before','after','sold','back'], stage)) from rehearsal.facts where k ~ '^(journal|invoices|payments|total)' group by k order by k"
@@ -150,6 +157,8 @@ services:
         psql -Atc "select b.k||': '||left(b.v,60)||' -> '||coalesce(left(a.v,60),'gone') from rehearsal.facts b left join rehearsal.facts a on a.stage='after' and a.k=b.k where b.stage='before' and a.v is distinct from b.v order by 1"
         echo "== start commands in production"; grep -E 'start commands|deactivated|disabled' /out/start.txt
         echo "== one sale with the new version"; cat /out/sale_new.txt
+        echo "== daily work, new version"; cat /out/daily_new.txt
+        echo "== daily work, old version on the upgraded database"; cat /out/daily_old.txt
         echo "== going back to the old version"; cat /out/back.txt
         echo "== different after going back (nothing listed = the same as after the sale):"
         psql -Atc "select b.k||': '||left(b.v,60)||' -> '||coalesce(left(a.v,60),'gone') from rehearsal.facts b left join rehearsal.facts a on a.stage='back' and a.k=b.k where b.stage='sold' and a.v is distinct from b.v and exists (select 1 from rehearsal.facts o where o.stage='before' and o.k=b.k) order by 1"

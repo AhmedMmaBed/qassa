@@ -46,3 +46,6 @@ export function addTo(lines: BuyLine[], p: RProduct, scan: Scan | undefined, key
 export const newLine = (key: string, name: string, fresh: Fresh): BuyLine => ({ key, fresh, name_ar: name, name_en: '', sku: fresh.barcode, units: [], unit_id: '', qty: '1', unit_cost: '', piece_cost: '' })
 /** A scanned code, as opposed to a name somebody typed. */
 export const looksLikeCode = (v: string) => /^[0-9]{6,}$/.test(v.trim())
+/** What a supplier's invoice should add up to, in fils. */
+export const paperTotal = (lines: (Packed & { discount: string })[], f: { discount: string; delivery: string; tax: string }) =>
+  lines.reduce((s, l) => s + safeFils(lineTotal(l)) - safeFils(l.discount), safeFils(f.delivery) + safeFils(f.tax) - safeFils(f.discount))

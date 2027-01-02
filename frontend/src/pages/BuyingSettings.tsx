@@ -77,7 +77,7 @@ export default function BuyingSettings() {
             <span className="cap muted">{t('bset.receivesHelp', { branch: nameOf(branch, lang) })}</span></fieldset>}
           {has('expiry') && <Num label={t('bset.expiry_days')} help={t('bset.expiry_daysHelp')} whole required value={String(s.expiry_days)} disabled={off} onSave={(v) => set({ expiry_days: Number(v) })} />}
           {has('stocktaking') && sw('count_blind')}
-          <div className="field">{t('bset.costing')}<b>{t('bset.average')}</b><span className="cap muted">{t('bset.averageHelp')}</span></div>
+          <div className="field">{t('bset.costing')}<b>{t(`bset.${s.costing}`)}</b><span className="cap muted">{t(`bset.${s.costing}Help`)}</span></div>
         </section>
         {has('warehouses') && <Places branch={branch} />}
       </>}

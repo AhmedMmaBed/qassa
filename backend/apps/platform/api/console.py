@@ -1,14 +1,17 @@
 """Platform console (owner of the SaaS): dashboard, subscription invoices, support tickets, leads, support access.
 Salon side: its own tickets and subscription invoices. Public: the 'contact us' form."""
 import datetime
+import json
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.generics import get_object_or_404
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from apps.core.throttling import AtomicScopedRateThrottle as ScopedRateThrottle
@@ -19,10 +22,10 @@ from apps.core.dates import business_date
 from apps.core.errors import DomainError
 from apps.core.money import money
 from apps.platform.models import Lead, Plan, PlatformInvoice, Subscription, SupportAccess, SupportTicket, TicketMessage
-from apps.platform.services import billing
+from apps.platform.services import billing, shots, tickets
 from apps.platform.services.leads import save_lead
 from apps.platform.services.signup import REVIEW_AFTER_DAYS
-from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView
+from apps.tenancy.api.base import IsPlatformStaff, TenantAPIView, branch_for
 from apps.tenancy.models import Branch, Membership, Tenant
 
 ZERO = Decimal("0.000")
@@ -61,7 +64,7 @@ class DashboardView(APIView):
                      "plan_en": s.plan.name_en, "period_end": s.current_period_end}
                     for s in Subscription.objects.select_related("tenant", "plan")
                     .exclude(tenant__status=Tenant.Status.SUSPENDED).order_by("current_period_end")[:6]]
-        tickets = [{"id": t.id, "subject": t.subject, "tenant": t.tenant.name, "priority": t.priority, "status": t.status}
+        waiting = [{"id": t.id, "subject": t.subject, "tenant": t.tenant.name, "priority": t.priority, "status": t.status}
                    for t in SupportTicket.objects.select_related("tenant").exclude(status=SupportTicket.Status.CLOSED)[:6]]
         mrr = _mrr()
         return Response({
@@ -70,7 +73,7 @@ class DashboardView(APIView):
             "mrr": str(mrr), "arr": str(mrr * 12),
             "overdue": {"count": overdue.count(), "amount": str(overdue.aggregate(s=Sum("amount"))["s"] or ZERO)},
             "new_leads": Lead.objects.filter(status=Lead.Status.NEW).count(),
-            "history": history, "plans": plans, "renewals": renewals, "tickets": tickets,
+            "history": history, "plans": plans, "renewals": renewals, "tickets": waiting,
         })
 
 
@@ -197,21 +200,56 @@ class MessageOut(serializers.ModelSerializer):
 
 class TicketOut(serializers.ModelSerializer):
     tenant_name = serializers.CharField(source="tenant.name")
+    branch_name_ar = serializers.CharField(source="branch.name_ar", default="")
+    branch_name_en = serializers.CharField(source="branch.name_en", default="")
     messages = MessageOut(many=True)
+    has_shot = serializers.SerializerMethodField()
+
+    def get_has_shot(self, t) -> bool:
+        return bool(t.shot)
 
     class Meta:
         model = SupportTicket
-        fields = ["id", "tenant", "tenant_name", "subject", "priority", "status", "created_at", "updated_at", "messages"]
+        fields = ["id", "tenant", "tenant_name", "branch_name_ar", "branch_name_en", "subject", "priority", "status", "details", "has_shot", "created_at", "updated_at",
+                  "messages"]
 
 
-def _tickets():
-    return SupportTicket.objects.select_related("tenant").prefetch_related("messages__author")
+def _full(qs):
+    return qs.select_related("tenant", "branch").prefetch_related("messages__author")
+
+
+CODE = r"^[a-z0-9_.-]{1,60}$"
+PAGE = r"^/[a-z_/:-]{0,120}$"      # words only: our pages replace numbers, names and tokens in an address with ":x"
+
+
+class PageCheckIn(serializers.Serializer):
+    id = serializers.RegexField(CODE)
+    level = serializers.ChoiceField(choices=["ok", "warn", "bad"])
+
+
+class SeenErrorIn(serializers.Serializer):
+    at = serializers.DateTimeField()
+    method = serializers.ChoiceField(choices=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    path = serializers.RegexField(PAGE)
+    status = serializers.IntegerField(min_value=0, max_value=599)
+    code = serializers.RegexField(CODE)
+
+
+class DetailsIn(serializers.Serializer):
+    """What the help button sends by itself. Codes and our own addresses only; anything else is refused, so nothing private slips in."""
+    page = serializers.RegexField(PAGE, required=False)
+    version = serializers.RegexField(r"^[A-Za-z0-9.+_-]{1,40}$", required=False)
+    device = serializers.RegexField(r"^[A-Za-z0-9 .·-]{1,60}$", required=False)
+    checks = PageCheckIn(many=True, required=False, max_length=20)
+    errors = SeenErrorIn(many=True, required=False, max_length=10)
 
 
 class TicketIn(serializers.Serializer):
     subject = serializers.CharField(max_length=200)
     body = serializers.CharField(max_length=5000)
     priority = serializers.ChoiceField(choices=SupportTicket.Priority.choices, default="mid")
+    branch_id = serializers.IntegerField(required=False, allow_null=True)
+    details = DetailsIn(required=False)
 
 
 class ReplyIn(serializers.Serializer):
@@ -219,87 +257,110 @@ class ReplyIn(serializers.Serializer):
     status = serializers.ChoiceField(choices=SupportTicket.Status.choices, required=False)
 
 
+class TicketFilter(serializers.Serializer):
+    status = serializers.ChoiceField(choices=SupportTicket.Status.choices, required=False)
+
+
+def _listed(request, qs, most):
+    f = TicketFilter(data=request.query_params)
+    f.is_valid(raise_exception=True)
+    return Response(TicketOut(_full(qs.filter(**f.validated_data))[:most], many=True).data)
+
+
+def _reply(request, ticket, **who):
+    s = ReplyIn(data=request.data)
+    s.is_valid(raise_exception=True)
+    v = s.validated_data
+    if not who["from_platform"] and v.get("status") != SupportTicket.Status.CLOSED:
+        v.pop("status", None)   # the company may only close; otherwise its reply reopens the ticket
+    ticket = tickets.reply(ticket, request.user, **v, **who)
+    return Response(TicketOut(_full(SupportTicket.objects).get(id=ticket.id)).data)
+
+
 class PlatformTicketsView(APIView):
     permission_classes = [IsPlatformStaff]
 
-    @extend_schema(parameters=[OpenApiParameter("status", str)], responses=TicketOut(many=True))
+    @extend_schema(parameters=[TicketFilter], responses=TicketOut(many=True))
     def get(self, request):
-        qs = _tickets()
-        if request.query_params.get("status"):
-            qs = qs.filter(status=request.query_params["status"])
-        return Response(TicketOut(qs[:200], many=True).data)
-
-
-def _reply(ticket, user, v, from_platform):
-    with transaction.atomic():
-        if v["body"].strip():
-            TicketMessage.objects.create(ticket=ticket, author=user, from_platform=from_platform, body=v["body"].strip())
-        new = v.get("status") or (SupportTicket.Status.PENDING if from_platform else SupportTicket.Status.OPEN)
-        if not v["body"].strip() and not v.get("status"):
-            raise DomainError(code="reply_empty")
-        ticket.status = new
-        ticket.save(update_fields=["status", "updated_at"])
-    return TicketOut(_tickets().get(id=ticket.id)).data
+        return _listed(request, SupportTicket.objects.all(), 200)
 
 
 class PlatformTicketReplyView(APIView):
-    """Platform answers; the salon owner is notified on WhatsApp from the platform number when available."""
+    """Platform answers; whoever asked is told on WhatsApp from the platform number when available."""
     permission_classes = [IsPlatformStaff]
 
     @extend_schema(request=ReplyIn, responses=TicketOut)
     def post(self, request, pk):
-        ticket = get_object_or_404(SupportTicket.objects.select_related("tenant"), pk=pk)
-        s = ReplyIn(data=request.data)
-        s.is_valid(raise_exception=True)
-        out = _reply(ticket, request.user, s.validated_data, True)
-        if s.validated_data["body"].strip():
-            _notify_owner(ticket, s.validated_data["body"].strip())
-        return Response(out)
+        return _reply(request, get_object_or_404(SupportTicket.objects.all(), pk=pk), from_platform=True)
 
 
-def _notify_owner(ticket, body):
-    from apps.notifications import whatsapp
-    from apps.identity.models import User
-    owner = User.objects.filter(memberships__tenant=ticket.tenant, memberships__role__key="owner", memberships__join__isnull=True).exclude(phone="").first()
-    if owner and whatsapp.platform_available():
-        try:
-            whatsapp.send_platform_text(owner.phone, f"KUW1 — ردّ على التذكرة #{ticket.id} ({ticket.subject}):\n\n{body[:900]}")
-        except Exception:  # noqa: BLE001 — the reply is saved either way; delivery failure is not hidden from the ticket
-            pass
+class PlatformTicketShotView(APIView):
+    """The picture that came with a ticket, for our team. Every opening is in the company's audit log."""
+    permission_classes = [IsPlatformStaff]
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request, pk):
+        return shots.show(get_object_or_404(SupportTicket.objects.all(), pk=pk), request.user)
 
 
-class MyTicketsView(TenantAPIView):
-    """The salon's own tickets (owner / managers)."""
-    required_permissions = {"GET": "org.manage", "POST": "org.manage"}
+class EachPerson(ScopedRateThrottle):
+    """Counted for each person: a whole shop is often behind one address."""
+    def get_ident(self, request):
+        return f"user:{request.user.pk}" if request.user.is_authenticated else super().get_ident(request)
 
-    @extend_schema(responses=TicketOut(many=True))
+
+class WritesThrottled(TenantAPIView):
+    """Reading is free; what is written here reaches our team's phones."""
+    throttle_classes = [EachPerson]
+    post_scope = "ticket"
+
+    def get_throttles(self):
+        self.throttle_scope = self.post_scope if self.request.method == "POST" else None
+        return super().get_throttles()
+
+
+class MyTicketsView(WritesThrottled):
+    """The company's tickets. No permission is required, on purpose: any member may ask for help, a cashier too. What each of them
+    sees is decided in services/tickets.py (visible)."""
+
+    @extend_schema(parameters=[TicketFilter], responses=TicketOut(many=True))
     def get(self, request):
-        return Response(TicketOut(_tickets().filter(tenant_id=request.tenant_id)[:100], many=True).data)
+        return _listed(request, tickets.visible(request.membership), 100)
 
     @extend_schema(request=TicketIn, responses={201: TicketOut})
     def post(self, request):
         s = TicketIn(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        with transaction.atomic():
-            t = SupportTicket.objects.create(tenant_id=request.tenant_id, subject=v["subject"], priority=v["priority"],
-                                             created_by=request.user)
-            TicketMessage.objects.create(ticket=t, author=request.user, body=v["body"])
-        return Response(TicketOut(_tickets().get(id=t.id)).data, status=status.HTTP_201_CREATED)
+        branch_id = v.pop("branch_id", None)
+        # the checked details as JSON holds them: a time is text
+        details = json.loads(json.dumps(v.pop("details", {}), default=lambda x: x.isoformat()))
+        t = tickets.open_ticket(request.membership.tenant, request.user, **v, details=details, branch=branch_for(request, branch_id) if branch_id else None)
+        return Response(TicketOut(_full(SupportTicket.objects).get(id=t.id)).data, status=status.HTTP_201_CREATED)
 
 
-class MyTicketReplyView(TenantAPIView):
-    required_permissions = {"POST": "org.manage"}
+class MyTicketReplyView(WritesThrottled):
+    """No permission is required, for the same reason; someone else's ticket is not found."""
 
     @extend_schema(request=ReplyIn, responses=TicketOut)
     def post(self, request, pk):
-        ticket = get_object_or_404(SupportTicket.objects.filter(tenant_id=request.tenant_id), pk=pk)
-        s = ReplyIn(data=request.data)
-        s.is_valid(raise_exception=True)
-        v = dict(s.validated_data)
-        if v.get("status") not in (None, SupportTicket.Status.CLOSED):
-            v.pop("status")   # the salon may only close; otherwise its reply reopens the ticket
-        return Response(_reply(ticket, request.user, v, False))
+        return _reply(request, get_object_or_404(tickets.visible(request.membership), pk=pk), from_platform=False)
+
+
+class MyTicketShotView(WritesThrottled):
+    """The picture of the page. No permission is required, for the same reason: whoever may see the ticket may see it, and only whoever
+    opened the ticket may add it (services/shots.py)."""
+    parser_classes = [MultiPartParser]
+    post_scope = "ticket_shot"
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request, pk):
+        return shots.show(get_object_or_404(tickets.visible(request.membership), pk=pk), request.user)
+
+    @extend_schema(request={"multipart/form-data": OpenApiTypes.OBJECT}, responses={201: TicketOut})
+    def post(self, request, pk):
+        t = shots.attach(get_object_or_404(tickets.visible(request.membership), pk=pk), request.user, request.FILES.get("file"))
+        return Response(TicketOut(_full(SupportTicket.objects).get(id=t.id)).data, status=status.HTTP_201_CREATED)
 
 
 class MyInvoicesView(TenantAPIView):
@@ -483,6 +544,7 @@ class PlatformSettingsSerializer(serializers.Serializer):
     support_email = serializers.EmailField(required=False, allow_blank=True)
     sales_whatsapp = serializers.CharField(max_length=20, required=False, allow_blank=True)
     lead_numbers = serializers.ListField(child=serializers.CharField(max_length=20, allow_blank=True), max_length=10, required=False)
+    support_numbers = serializers.ListField(child=serializers.CharField(max_length=20, allow_blank=True), max_length=10, required=False)
     chat_facts = serializers.CharField(max_length=6000, required=False, allow_blank=True)
     headline_ar = serializers.CharField(max_length=200, required=False, allow_blank=True)
     headline_en = serializers.CharField(max_length=200, required=False, allow_blank=True)
@@ -515,8 +577,8 @@ class PlatformSettingsView(APIView):
         s = PlatformSettingsSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         c = PlatformSettings.get()
-        if "lead_numbers" in s.validated_data:
-            s.validated_data["lead_numbers"] = list(dict.fromkeys(normalize_phone(n) for n in s.validated_data["lead_numbers"] if n))
+        for k in {"lead_numbers", "support_numbers"} & s.validated_data.keys():
+            s.validated_data[k] = list(dict.fromkeys(normalize_phone(n) for n in s.validated_data[k] if n))
         for k, v in s.validated_data.items():
             setattr(c, k, normalize_phone(v) if k in {"sales_whatsapp", "klickpay_officer_whatsapp"} and v else v)
         c.save()

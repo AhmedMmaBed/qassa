@@ -8,6 +8,7 @@ import { Icon } from './components/ui'
 import { Entrance, Falcon, Kuw1Logo, poseOf } from './falcon'
 import { closest, type Module, type Page } from './moduleList'
 import { Section } from './reporting/Section'
+import { HelpButton } from './support/Help'
 import { close, load, save, visit, type Loc, type Tab } from './tabs'
 
 function ModuleHome({ title, modules, open, enter }: { title: string; modules: Module[]; open: (p: Page) => void; enter: (m: Module) => void }) {
@@ -90,6 +91,7 @@ export function ModuleShell({ modules, till, title, home, branch, me, banners, t
       <Kuw1Logo /><b className="mname">{selling ? till?.label : module ? t(`mod.${module.id}`) : title}</b>
       <div className="mbranch">{branch}</div>
       {till && !selling && <button className="btn primary" onClick={() => open(till)}><Icon name="cart" />{till.label}</button>}
+      <HelpButton />
       <details className="mme" ref={box}><summary aria-label={me.name}><span className="av">{me.name[0].toUpperCase()}</span></summary>
         <div className="mpop"><b>{me.name}</b><div className="small muted">{me.role} · {title}</div><div className="mbranch2">{branch}</div><div className="row">{me.actions}</div></div></details>
     </header>

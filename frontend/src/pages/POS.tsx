@@ -17,9 +17,11 @@ import { cashExtra, roundCash } from '../till/rounding'
 import { Receipt } from './Invoices'
 import { useServicesStaff } from './Bookings'
 import { useSalonSettings } from './Settings'
+import { ShiftDueNotice } from '../till/ShiftDueNotice'
 import { usePayMethods } from '../payMethods'
 import { useRegister } from '../register'
 import { useHardware } from '../hardware/hardware'
+import { HelpButton } from '../support/Help'
 import { useAutoPrint } from '../till/autoPrint'
 import { OnePress } from '../till/OnePress'
 import { asksNumber, askNumber, knetNumber, type Quick } from '../till/onePress'
@@ -236,6 +238,7 @@ export default function POS() {
     <div id="v-pos">
       <div className="tbar tonly"><Logo biz={membership!.tenant_business_type} title={membership!.tenant_name} sub={t('nav.branchSub', { name: nameOf(branch, lang) })} />
         <span className="clock">{clock}</span>
+        <HelpButton className="btn sm" />
         <button className="btn sm" onClick={() => { setTablet(false); nav('/bookings') }}><Icon name="calendar" />{t('nav.bookingsShort')}</button>
         <button className="btn sm" onClick={() => setTablet(false)}><Icon name="grid" />{t('pos.menu')}</button></div>
       <Head title={t('nav.pos')} sub={`${nameOf(branch, lang)} · ${new Date().toLocaleDateString(lang === 'ar' ? 'ar-KW' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kuwait' })}`}>
@@ -246,6 +249,7 @@ export default function POS() {
         {session.data === null && <Pop id="shift-closed" tone="bad" icon="alert" keep>{t('pos.shiftClosed')}{can('cash.session.open') && <> <Link to="/cash" style={{ color: 'inherit', fontWeight: 700 }}>{t('pos.openDrawer')}</Link></>}</Pop>}
         <OfflineSetup />
       </PopStack>
+      <ShiftDueNotice shift={session.data} />
       <div className="pos">
         <div className="tleft">
           <div className="tsearch tonly"><input className="input" placeholder={t('pos.search')} value={q} onChange={(e) => setQ(e.target.value)} /></div>

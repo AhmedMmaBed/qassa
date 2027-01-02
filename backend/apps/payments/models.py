@@ -1,6 +1,7 @@
-"""Online payments through KlickPay (D-017). Each salon is its own KlickPay merchant: own credentials, own dashboard at
-KlickPay, own webhook. The platform opens the merchant account on the salon's behalf (KYC documents reviewed here),
-then enters the credentials and the commission it takes on that salon's online payments."""
+"""Online payments (D-017, D-026). Each salon is its own merchant at the payment company it chose: own credentials, own dashboard
+there, own webhook. Which companies there are: services/gateways.py. For KlickPay the platform opens the merchant account on the salon's
+behalf (KYC documents reviewed here) and enters the credentials; for the others the salon enters the keys of the account it has, and
+the platform switches it on. The platform sets the commission it takes."""
 import uuid
 
 from django.db import models
@@ -29,6 +30,8 @@ class GatewayAccount(TenantScopedModel):
         STAGING = "staging"
         PRODUCTION = "production"
 
+    provider = models.CharField(max_length=20, default="klickpay", db_default="klickpay")      # services/gateways.py
+    chosen = models.BooleanField(default=True, db_default=True)      # the one new links are made with; the others only finish what they started
     status = models.CharField(max_length=14, choices=Status.choices, default=Status.NOT_STARTED)
     environment = models.CharField(max_length=10, choices=Env.choices, default=Env.STAGING)
     client_id = models.CharField(max_length=200, blank=True)
@@ -54,7 +57,9 @@ class GatewayAccount(TenantScopedModel):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta(TenantScopedModel.Meta):
-        constraints = [models.UniqueConstraint(fields=["tenant"], name="one_gateway_account_per_tenant"),
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_gatewayaccount_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "provider"], name="one_account_per_provider"),
+                       models.UniqueConstraint(fields=["tenant"], condition=models.Q(chosen=True), name="one_chosen_gateway"),
                        models.CheckConstraint(condition=models.Q(commission_percent__gte=0) & models.Q(commission_percent__lte=100)
                                               & models.Q(commission_fixed__gte=0), name="gateway_commission_valid")]
 
@@ -127,6 +132,9 @@ class OnlinePayment(TenantScopedModel):
         VOIDED = "voided"
         NEEDS_REVIEW = "review"  # paid at KlickPay but could not be applied (amount mismatch / invoice already settled)
 
+    # money may still arrive: a declined card is tried again on the same link, a deposit is paid after its hold ended
+    PAYABLE = (Status.CREATED, Status.DECLINED, Status.FAILED, Status.VOIDED)
+
     class Purpose(models.TextChoices):
         INVOICE = "invoice"
         DEPOSIT = "deposit"   # booking deposit from the customer app
@@ -137,7 +145,9 @@ class OnlinePayment(TenantScopedModel):
     appointment = models.ForeignKey("booking.Appointment", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     amount = models.DecimalField(**MONEY)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.CREATED)
-    gateway_id = models.CharField(max_length=60, blank=True, db_index=True)   # KlickPay payment_id (QI...)
+    account = models.ForeignKey(GatewayAccount, on_delete=models.PROTECT, null=True, blank=True, related_name="+")   # empty: KlickPay's (old rows)
+    gateway_id = models.CharField(max_length=200, blank=True, db_index=True)   # the payment's name at the payment company
+    gateway_order = models.CharField(max_length=80, blank=True, db_default="")   # its order number there, when refunds need it
     payment_url = models.URLField(max_length=1000, blank=True)
     method = models.CharField(max_length=30, blank=True)       # as reported by KlickPay (KNET, CREDIT_DEBIT_CARD, ...)
     detail = models.CharField(max_length=300, blank=True)

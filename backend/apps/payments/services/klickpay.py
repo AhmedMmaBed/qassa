@@ -4,23 +4,21 @@ Known gaps in KlickPay's own documentation (confirm with them before go-live): t
 /webhooks/config body and secret rotation, and whether client_email may be the salon's address."""
 import json
 import logging
-import urllib.error
-import urllib.request
 
 from django.conf import settings
 from django.core.cache import cache
 
 from apps.core.errors import DomainError
-from apps.core.http import USER_AGENT
 from apps.core.secrets import decrypt
+from apps.payments.services import transport
+from apps.payments.services.transport import GatewayUnavailable, NoAnswer
 
 log = logging.getLogger("qassa.klickpay")
 TOKEN_SECONDS = 45 * 60   # lifetime is not documented; refreshed early and again on a 401
 
 
-class GatewayUnavailable(DomainError):
-    status_code = 424   # not 502: Cloudflare replaces an origin 502/504 with its own page and the code is lost
-    code = "gateway_unavailable"
+def configured(environment) -> bool:
+    return bool(settings.QASSA["KLICKPAY_URLS"].get(environment))
 
 
 def base_url(acc) -> str:
@@ -31,20 +29,7 @@ def base_url(acc) -> str:
 
 
 def _http(method, url, headers, body=None):
-    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Accept": "application/json", "Content-Type": "application/json",
-                                          "User-Agent": USER_AGENT, **headers})
-    try:
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL from trusted gateway settings/DB, not user input (server-to-server)
-        with urllib.request.urlopen(req, timeout=20) as res:  # nosec B310 -- URL from trusted gateway settings/DB, not user input
-            return res.status, json.loads(res.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        try:
-            return e.code, json.loads(e.read() or b"{}")
-        except ValueError:
-            return e.code, {}
-    except (urllib.error.URLError, TimeoutError, ValueError) as e:
-        raise GatewayUnavailable(message=str(e)[:200])
+    return transport.send(method, url, headers, json.dumps(body).encode() if body is not None else None)
 
 
 def _find_token(data: dict) -> str:
@@ -101,8 +86,13 @@ def payment_status(acc, gateway_id) -> dict:
 
 
 def refund(acc, gateway_id, amount, full: bool) -> tuple[str, dict]:
-    """Returns (code, fields): REFUND_SUCCESS / INSUFFICIENT_BALANCE (stored as pending at KlickPay) / REFUND_FAILED."""
+    """Returns (code, fields): REFUND_SUCCESS / INSUFFICIENT_BALANCE (stored as pending at KlickPay) / REFUND_FAILED.
+    Raises NoAnswer once the instruction has left us; any other GatewayUnavailable means that nothing was sent."""
+    token(acc)
     body = {"payment_id": gateway_id} if full else {"payment_id": gateway_id, "refund_amount": f"{amount:.3f}"}
-    status, data = call(acc, "/refunds/full" if full else "/refunds/partial", body)
+    try:
+        status, data = call(acc, "/refunds/full" if full else "/refunds/partial", body)
+    except GatewayUnavailable as e:
+        raise NoAnswer(message=str(e)[:200]) from e
     code = str(data.get("code") or ("REFUND_SUCCESS" if data.get("success") else "REFUND_FAILED"))
     return code, (data.get("data") or data.get("details") or {})

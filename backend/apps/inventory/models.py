@@ -98,6 +98,7 @@ class Product(TenantScopedModel):
     track_serial = models.BooleanField(default=False)
     track_batch = models.BooleanField(default=False)
     track_expiry = models.BooleanField(default=False)
+    actual_cost = models.BooleanField(default=False, db_default=False)      # each piece leaves at what it cost itself (docs/accounting/ACTUAL_COST_DESIGN.md); locked by the first movement
     warranty_months = models.PositiveSmallIntegerField(default=0)
     restricted = models.CharField(max_length=10, blank=True, choices=[("tobacco", "tobacco"), ("energy", "energy")])   # see features/services/goods.py
     plu = models.CharField(max_length=8, blank=True)          # the item number a scale prints inside its barcode
@@ -118,6 +119,7 @@ class Product(TenantScopedModel):
             models.UniqueConstraint(fields=["tenant", "plu"], condition=~Q(plu=""), name="uniq_product_plu"),
             models.CheckConstraint(condition=Q(parent__isnull=True) | ~Q(type="variable"), name="product_variant_not_variable"),
             models.CheckConstraint(condition=~Q(track_expiry=True) | Q(track_batch=True), name="product_expiry_needs_batch"),
+            models.CheckConstraint(condition=Q(actual_cost=False) | Q(track_serial=True), name="product_actual_cost_needs_serial"),
             models.CheckConstraint(condition=(Q(min_price__isnull=True) | Q(min_price__gte=0)) & (Q(wholesale_price__isnull=True) | Q(wholesale_price__gte=0))
                                    & (Q(max_discount_percent__isnull=True) | Q(max_discount_percent__gte=0, max_discount_percent__lte=100)),
                                    name="product_price_rules"),
@@ -297,6 +299,7 @@ class BuyingSettings(TenantScopedModel):
     pay_first = models.CharField(max_length=8, choices=Pay.choices, default=Pay.LATER)      # chosen when a quick purchase opens
     ref_required = models.BooleanField(default=False)             # a quick purchase needs the supplier's invoice number
     expiry_days = models.PositiveSmallIntegerField(default=30)    # how long before its date a batch counts as near expiry
+    invoice_approval = models.BooleanField(default=False, db_default=False)     # supplier invoices wait for a stock and an accounting approval
     count_blind = models.BooleanField(default=True)               # a new count starts with the recorded quantity hidden
     base_unit = models.ForeignKey(Unit, on_delete=models.PROTECT, null=True, blank=True, related_name="+")     # a new product starts with it
     reorder_level = models.DecimalField(**QTY, null=True, blank=True)                                          # and with this
@@ -346,7 +349,7 @@ class StockLevel(TenantScopedModel):
     reserved = models.DecimalField(**QTY, default=0)     # promised to a transfer: still here, not for sale
     avg_cost = models.DecimalField(**COST, default=0)     # what one piece costs when it leaves
     value = models.DecimalField(**MONEY, default=0, db_default=0)   # what the shelf is worth in the ledger, to the fils
-    layered = models.BooleanField(default=False, db_default=False)  # first in, first out: set by the database from the legal entity's stock_method
+    layered = models.BooleanField(default=False, db_default=False)  # costed by layers: first in, first out, or piece by piece. Set by the database from the legal entity's stock_method and the product's actual_cost
 
     @property
     def available(self):
@@ -432,6 +435,8 @@ class StockLayer(TenantScopedModel):
     unit_cost = models.DecimalField(**COST)            # changes with a change of value, not when pieces leave
     written_down = models.DecimalField(**MONEY, default=0)     # loss already booked on the pieces left
     floor = models.DecimalField(**MONEY, null=True, blank=True)   # what a piece was written down to
+    serial = models.ForeignKey("Serial", on_delete=models.PROTECT, null=True, blank=True, related_name="layers")       # actual cost: this very piece
+    late = models.DecimalField(**MONEY, default=0, db_default=0)   # actual cost: later costs charged to cost of sales after the piece had left. They come back with it
 
     class Meta(TenantScopedModel.Meta):
         constraints = [
@@ -439,6 +444,8 @@ class StockLayer(TenantScopedModel):
             models.CheckConstraint(condition=Q(came_qty__gt=0, came_value__gte=0, came_written_down__gte=0), name="stocklayer_came_with_something"),
             models.CheckConstraint(condition=Q(qty__gte=0, value__gte=0, written_down__gte=0, unit_cost__gte=0) & Q(qty__lte=F("came_qty")), name="stocklayer_not_negative"),
             models.CheckConstraint(condition=Q(qty__gt=0) | Q(value=0, written_down=0), name="stocklayer_empty_is_worth_nothing"),
+            models.CheckConstraint(condition=Q(serial__isnull=True, late=0) | Q(serial__isnull=False, came_qty=1), name="stocklayer_serial_is_one_piece"),
+            models.UniqueConstraint(fields=["serial"], condition=Q(qty__gt=0), name="uniq_stocklayer_open_serial"),
         ]
         indexes = [models.Index(fields=["level", "root", "id"], condition=Q(qty__gt=0), name="stocklayer_open")]
 
@@ -535,6 +542,7 @@ class SupplierBill(TenantScopedModel):
     receipt = models.OneToOneField(GoodsReceipt, on_delete=models.PROTECT, null=True, blank=True, related_name="bill")
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name="cost_bills")
     branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    invoice = models.ForeignKey("PurchaseInvoice", on_delete=models.PROTECT, null=True, blank=True, related_name="bills")     # the paper it is a part of
     supplier_ref = models.CharField(max_length=60)
     bill_date = models.DateField()
     due_date = models.DateField(null=True, blank=True)
@@ -644,12 +652,14 @@ class Serial(TenantScopedModel):
     sold_line = models.ForeignKey("pos.InvoiceLine", on_delete=models.PROTECT, null=True, blank=True, related_name="serial_items")
     sold_on = models.DateField(null=True, blank=True)
     warranty_until = models.DateField(null=True, blank=True)
+    bought_back = models.BooleanField(default=False, db_default=False)      # this row's story is over and its number is free: sold and bought again (the piece goes on in a new row), or a buy-back that was cancelled (out)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(TenantScopedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_serial_tenant_id"),
-                       models.UniqueConstraint(fields=["tenant", "serial"], name="uniq_serial"),
-                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2=""), name="uniq_serial2")]
+                       models.UniqueConstraint(fields=["tenant", "serial"], condition=Q(bought_back=False), name="uniq_serial"),
+                       models.UniqueConstraint(fields=["tenant", "serial2"], condition=~Q(serial2="") & Q(bought_back=False), name="uniq_serial2"),
+                       models.CheckConstraint(condition=Q(bought_back=False) | Q(status__in=["sold", "out"]), name="serial_bought_back_is_gone")]
         indexes = [models.Index(fields=["tenant", "product", "status"])]
 
 
@@ -989,6 +999,115 @@ class PurchaseOrderLine(TenantScopedModel):
     @property
     def base_qty(self):
         return self.qty * self.unit_factor
+
+
+class PurchaseInvoice(TenantScopedModel):
+    """A supplier's invoice on its way to the books (services/invoices.py). It is no accounting document: stock and ledger know only the
+    receipts and bills it leads to, so whatever waits here is in no report."""
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        COUNTING = "counting"        # waiting for what really came
+        ACCOUNTING = "accounting"    # counted; waiting for the accountant
+        PARTIAL = "partial"          # what came is approved, the rest is a claim on the supplier
+        APPROVED = "approved"
+        CLOSED = "closed"            # all of it went back: there is nothing to bill
+        CANCELLED = "cancelled"
+
+    number = models.CharField(max_length=24)
+    branch = models.ForeignKey("tenancy.Branch", on_delete=models.PROTECT, related_name="+")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="invoices")
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, null=True, blank=True, related_name="invoices")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    version = models.PositiveIntegerField(default=1)            # an approval is of one version
+    supplier_ref = models.CharField(max_length=60, blank=True)
+    ref_note = models.CharField(max_length=200, blank=True)     # why a number the supplier used in another year is right
+    invoice_date = models.DateField(null=True, blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    discount = models.DecimalField(**MONEY, default=0)          # on the whole invoice; shared over the lines by value
+    goods = models.DecimalField(**MONEY, default=0)             # the lines after every discount
+    delivery = models.DecimalField(**MONEY, default=0)
+    tax = models.DecimalField(**MONEY, default=0)               # on top of goods and delivery
+    total = models.DecimalField(**MONEY, default=0)             # what the paper says; equal to goods + delivery + tax once it is sent
+    taxed = models.DecimalField(**MONEY, default=0)             # how much of goods + delivery is billed, and the tax that went with it
+    tax_billed = models.DecimalField(**MONEY, default=0)
+    note = models.CharField(max_length=300, blank=True)
+    reason = models.CharField(max_length=200, blank=True)       # why it was sent back or cancelled
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_by = _by()
+    sent_at = models.DateTimeField(null=True)
+    counted_by = _by()
+    counted_at = models.DateTimeField(null=True)
+    approved_by = _by()
+    approved_at = models.DateTimeField(null=True)
+    alone = models.BooleanField(default=False)                  # approved by somebody who also wrote or counted it: nobody else could
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_purchaseinvoice_tenant_id"),
+                       models.UniqueConstraint(fields=["tenant", "number"], name="uniq_purchaseinvoice_number"),
+                       models.CheckConstraint(condition=Q(discount__gte=0) & Q(goods__gte=0) & Q(delivery__gte=0) & Q(tax__gte=0) & Q(total__gte=0)
+                                              & Q(taxed__gte=0) & Q(tax_billed__gte=0) & Q(tax_billed__lte=F("tax")), name="purchaseinvoice_amounts"),
+                       models.CheckConstraint(condition=Q(status__in=["draft", "cancelled"]) | (~Q(supplier_ref="") & Q(invoice_date__isnull=False)
+                                              & Q(total=F("goods") + F("delivery") + F("tax"))), name="purchaseinvoice_complete")]
+        indexes = [models.Index(fields=["tenant", "status"]), models.Index(fields=["supplier"])]
+
+
+class PurchaseInvoiceLine(TenantScopedModel):
+    """What the paper says, and how much of it came, was billed and was given up. All but qty are in the product's own unit."""
+    invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    order_line = models.ForeignKey(PurchaseOrderLine, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    unit_name = models.CharField(max_length=40, blank=True)
+    unit_factor = models.DecimalField(**QTY, default=1)
+    qty = models.DecimalField(**QTY)
+    unit_cost = models.DecimalField(**COST)
+    discount = models.DecimalField(**MONEY, default=0)
+    net = models.DecimalField(**MONEY)
+    received = models.DecimalField(**QTY, default=0)
+    billed = models.DecimalField(**QTY, default=0)               # received less what went back before the approval
+    billed_value = models.DecimalField(**MONEY, default=0)       # its part of net in the bills, less what was credited for pieces that are replaced
+    dropped = models.DecimalField(**QTY, default=0)              # never came, and is no longer claimed
+
+    class Meta(TenantScopedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["tenant", "id"], name="uniq_purchaseinvoiceline_tenant_id"),
+                       models.CheckConstraint(condition=Q(qty__gt=0) & Q(unit_factor__gt=0) & Q(unit_cost__gte=0) & Q(discount__gte=0) & Q(net__gte=0) & Q(billed__gte=0)
+                                              & Q(billed__lte=F("received")) & Q(billed_value__gte=0) & Q(billed_value__lte=F("net")) & Q(dropped__gte=0) & Q(received__lte=F("qty") * F("unit_factor") - F("dropped")),
+                                              name="purchaseinvoiceline_quantities")]
+        ordering = ["id"]
+
+    @property
+    def base_qty(self):
+        return self.qty * self.unit_factor
+
+    @property
+    def open_qty(self):
+        return self.base_qty - self.received - self.dropped
+
+
+class InvoiceReceipt(TenantScopedModel):
+    """Which receipts belong to which paper. Kept apart because a receipt itself never changes, and its invoice can come after it."""
+    invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name="links")
+    receipt = models.OneToOneField(GoodsReceipt, on_delete=models.PROTECT, related_name="paper")
+    extra = models.BooleanField(default=False)      # pieces that came above what the invoice says
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class InvoiceReceiptLine(TenantScopedModel):
+    receipt_line = models.OneToOneField(GoodsReceiptLine, on_delete=models.PROTECT, related_name="paper")
+    invoice_line = models.ForeignKey(PurchaseInvoiceLine, on_delete=models.PROTECT, related_name="came")
+    value = models.DecimalField(**MONEY, null=True)      # what the bill charged for it, and for how many pieces; empty until it is billed
+    qty = models.DecimalField(**QTY, null=True)
+    paper_net = models.DecimalField(**MONEY, null=True)      # the line as it was when its price was taken for these goods; empty: another price was
+    paper_qty = models.DecimalField(**QTY, null=True)
+
+
+class InvoiceReplacement(TenantScopedModel):
+    """Goods sent back that the supplier replaces: they are open again on the invoice, and billed when the new ones come."""
+    invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.PROTECT, related_name="replacements")
+    supplier_return = models.OneToOneField("SupplierReturn", on_delete=models.PROTECT, related_name="replacement")
+    created_by = _by(null=False)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class LandedCost(TenantScopedModel):

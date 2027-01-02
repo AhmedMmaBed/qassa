@@ -5,17 +5,17 @@ import hashlib
 import json
 from datetime import date, timedelta
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.accounting.models import FiscalPeriod, FiscalYear
 from apps.audit.services.log import record as audit
 from apps.core.dates import accounting_date
 from apps.core.errors import DomainError
 from apps.finance.models import AccountingPolicy, PolicyApproval
-from apps.finance.policy_text import CHOICES, FACTS, STATEMENT, VERSION
+from apps.finance.policy_text import CHOICES, ESTIMATES, FACTS, FIFO_FACT, FIFO_RULES, STATEMENT, STOCK_METHOD, STOCK_METHODS, VERSION
 from apps.tenancy.models import LegalEntity
 
-FEATURE = "accounting_policies"
+FEATURE, FIFO = "accounting_policies", "fifo_costing"
 NEVER, APPROVED_AS_IS, REMARKS, CHANGED = "never", "approved", "remarks", "changed"
 APPROVED = (APPROVED_AS_IS, REMARKS)
 
@@ -78,10 +78,45 @@ def withdraw(policy, *, reason: str, user) -> AccountingPolicy:
     return w
 
 
+# ---------- how goods are costed ----------
+def stock_method(entity_id) -> str:
+    return LegalEntity.objects.values_list("stock_method", flat=True).get(id=entity_id)
+
+
+def goods_moved(entity_id) -> bool:
+    from apps.inventory.models import StockMove
+    return StockMove.objects.filter(branch__legal_entity_id=entity_id).exists()
+
+
+def set_stock_method(entity, *, method: str, accountant: str, user) -> None:
+    """Only while nothing was ever costed: the database refuses it after the first movement, and makes a first receipt and this wait for each other.
+    accountant: who agreed, as the owner says. It is on record beside the owner's name."""
+    accountant = accountant.strip()
+    if not accountant:
+        raise DomainError(code="policy_accountant_required")
+    try:
+        with transaction.atomic():
+            row = LegalEntity.objects.select_for_update(no_key=True).get(id=entity.id)
+            was = row.stock_method
+            if was == method:
+                raise DomainError(code="policy_same")
+            if goods_moved(entity.id):
+                raise DomainError(code="stock_method_locked")
+            row.stock_method = method
+            row.save(update_fields=["stock_method"])
+            audit("accounting.stock_method_chosen", tenant_id=entity.tenant_id, actor=user, obj=row, data={"was": was, "method": method, "accountant": accountant})
+    except IntegrityError as e:
+        if getattr(e.__cause__, "sqlstate", "") != "23001":          # restrict_violation: goods arrived meanwhile
+            raise
+        raise DomainError(code="stock_method_locked") from e
+
+
 # ---------- the sheet and its approval ----------
 def sheet(entity) -> dict:
     """What is approved: every choice as it stands with what is already decided for later, and every fact, in the words shown."""
     today, rows = accounting_date(), {}
+    fifo = stock_method(entity.id) == LegalEntity.StockMethod.FIFO
+    facts = {"average_cost": FIFO_FACT} | FIFO_RULES | {c: v for c, v in FACTS.items() if c != "average_cost"} if fifo else FACTS       # the same line of the sheet
     for p in _live(entity.id).order_by("valid_from", "id"):
         rows.setdefault(p.key, []).append(p)
     out = []
@@ -90,7 +125,7 @@ def sheet(entity) -> dict:
         out.append({"code": key, "name": name, "help": about, "values": values, "value": now[-1].value if now else next(iter(values)),
                     "since": now[-1].valid_from.isoformat() if now else None,
                     "next": [[p.valid_from.isoformat(), p.value] for p in rows.get(key, []) if p.valid_from > today]})
-    return json.loads(json.dumps({"version": VERSION, "statement": STATEMENT, "choices": out, "facts": [{"code": c, "text": v} for c, v in FACTS.items()]}))
+    return json.loads(json.dumps({"version": VERSION, "statement": STATEMENT, "choices": out, "facts": [{"code": c, "text": v} for c, v in facts.items()]}))
 
 
 def digest(content: dict) -> str:
@@ -104,8 +139,6 @@ def approve(entity, *, seen: str, name: str, capacity: str, licence: str, remark
         raise DomainError(code="policy_licence_required")
     remarks = [{"code": r["code"], "agree": r["agree"], "note": r["note"].strip()} for r in remarks if not r["agree"] or r["note"].strip()]
     codes = [r["code"] for r in remarks]
-    if not {*CHOICES, *FACTS}.issuperset(codes) or len(codes) != len(set(codes)):
-        raise DomainError(code="policy_unknown")
     if any(not r["note"] for r in remarks):
         raise DomainError(code="policy_note_required")
     with transaction.atomic():
@@ -113,6 +146,8 @@ def approve(entity, *, seen: str, name: str, capacity: str, licence: str, remark
         content = sheet(entity)
         if digest(content) != seen:
             raise DomainError(code="policy_sheet_changed")
+        if not {x["code"] for x in content["choices"] + content["facts"]}.issuperset(codes) or len(codes) != len(set(codes)):
+            raise DomainError(code="policy_unknown")
         a = PolicyApproval.objects.create(legal_entity=entity, sheet=content, sha256=seen, name=name, capacity=capacity, remarks=remarks, created_by=user,
                                           licence=licence if capacity == PolicyApproval.Capacity.LICENSED else "", with_remarks=any(not r["agree"] for r in remarks))
         audit("accounting.policies_approved", tenant_id=entity.tenant_id, actor=user, obj=a,
@@ -163,8 +198,10 @@ def on_statement(entity, day: date | None = None) -> dict:
     """What is printed under a statement: whether the sheet was approved, for a company that uses it; and the choices in force on the
     statement's last day (`day`), always: they shape its figures even after the feature was switched off. Statements leave the company, so
     a user without a name stays unnamed: never the email."""
-    made = {key: chosen(entity.id, key, day) for key in CHOICES} if day else {}
+    made = {key: chosen(entity.id, key, day) for key in CHOICES if key not in ESTIMATES} if day else {}
     named = [{"name": list(CHOICES[k][0]), "value": list(CHOICES[k][2][v])} for k, v in made.items() if v]
+    if (method := stock_method(entity.id)) != LegalEntity.StockMethod.AVERAGE:          # IAS 2.36; it never changed since the first goods
+        named.append({"name": list(STOCK_METHOD), "value": list(STOCK_METHODS[method])})
     out = {"policy_choices": named} if named else {}
     if not in_use(entity.tenant_id):
         return out

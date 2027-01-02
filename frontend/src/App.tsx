@@ -70,6 +70,8 @@ import Users from './pages/Users'
 import SetPassword from './pages/SetPassword'
 import SignUp from './signup/SignUp'
 import { TrialNotes } from './signup/TrialNotes'
+import { CrashGuard } from './support/CrashGuard'
+import { HelpButton, HelpProvider } from './support/Help'
 import Rate from './pages/Rate'
 import Pay from './pages/Pay'
 import OnlinePayments from './pages/OnlinePayments'
@@ -107,6 +109,7 @@ function Shell({ biz, plat, title, sub, groups, children }: {
     <div className="app">
       <aside className={`nav${plat ? ' plat' : ''}${open ? ' open' : ''}`}>
         {brand}
+        <HelpButton className="" />
         {!plat && <BranchSelect />}
         {groups.map(([g, items]) => {
           const vis = items.filter((x) => x.show)
@@ -125,12 +128,12 @@ function Shell({ biz, plat, title, sub, groups, children }: {
       </aside>
       <div>
         <div className={`topbar${plat ? ' plat' : ''}`}>{brand}
-          <button className="btn sm" onClick={() => setOpen(!open)} aria-label={t('common.menu')}><Icon name="menu" /></button></div>
+          <div className="row" style={{ flexWrap: 'nowrap' }}><HelpButton className="btn sm" /><button className="btn sm" onClick={() => setOpen(!open)} aria-label={t('common.menu')}><Icon name="menu" /></button></div></div>
         {ownerInBranch && <div className="imp" style={{ background: 'var(--brand-900)' }}><span><Icon name="store" /> <Trans i18nKey="nav.ownerIn" values={{ name: bName(branch!, i18n.language) }} components={{ b: <b /> }} /></span>
           <button className="btn sm" onClick={() => { setCompany(true); nav('/company') }}>{t('nav.backCompany')}</button></div>}
         {membership?.support && <SupportBanner />}
         {membership && <><TrainingBanner /><TrialNotes /></>}
-        {membership && !membership.support && <OfflineBanner />}
+        {membership && !plat && !membership.support && <OfflineBanner />}
         <main>{children}</main>
       </div>
     </div>
@@ -271,7 +274,7 @@ export default function App() {
   }
 
   if (!membership) return <TenantPicker />
-  return <BranchProvider mainFirst={membership.tenant_business_type === 'retail'} canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><TenantApp /></OfflineProvider></BranchProvider>
+  return <BranchProvider mainFirst={membership.tenant_business_type === 'retail'} canCompany={!!membership.all_branches && can('pos.invoices.view')}><OfflineProvider><HardwareHost /><HelpProvider><TenantApp /></HelpProvider></OfflineProvider></BranchProvider>
 }
 
 function TenantApp() {
@@ -311,7 +314,7 @@ function TenantApp() {
     { path: '/subscription', label: t('nav.subscription'), icon: 'award', show: can('org.manage') },
     { path: '/features', label: t('feat.title'), icon: 'grid', show: can('org.manage') },
     { path: '/whatsapp', label: t('nav.whatsapp'), icon: 'whatsapp', show: can('org.manage') },
-    { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: can('org.manage') || can('pos.invoices.view') },
+    { path: '/online-payments', label: t('nav.onlinePay'), icon: 'link', show: has('online_payments') && (can('org.manage') || can('pos.invoices.view')) },
     { path: '/support', label: t('nav.support'), icon: 'support', show: can('org.manage') && !membership.support },
   ]
   // the till has a section of its own: what holds in each branch, and its devices
@@ -372,7 +375,7 @@ function TenantApp() {
       { path: '/labels', label: t('lab.title'), icon: 'scan', show: has('barcode') && can('inventory.view') },
       { path: '/inventory', label: t('nav.inventory'), icon: 'box', show: can('inventory.view') },
       { path: '/stock', label: t('stk.title'), icon: 'layers', show: STOCK_FEATURES.some(has) && can('inventory.view') },
-      { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'report.view.cost_profit'].some((p) => can(p)) },
+      { path: '/purchasing', label: t('pur.title'), icon: 'truck', show: (has('purchase_orders') || has('landed_cost')) && ['inventory.order', 'inventory.order.approve', 'inventory.purchase', 'inventory.bill.approve', 'report.view.cost_profit'].some((p) => can(p)) },
       { path: '/supplier-accounts', label: t('sacc.title'), icon: 'wallet', show: has('product_catalogue') && ACCOUNT_PERMS.some(can) },
       { path: '/buying-settings', label: t('bset.title'), icon: 'settings', show: has('product_catalogue') && can('inventory.view') },
       { path: '/imports', label: t('impc.title'), icon: 'file', show: has('import_center') && can('inventory.adjust') },
@@ -405,7 +408,7 @@ function TenantApp() {
   const blocked = (!listed && here.length > 0 && here.every((x) => !x.show)) || (loc.pathname in needs && !can(needs[loc.pathname])) || (loc.pathname === '/cash' && !canCash) || (loc.pathname === '/bookings' && !has('appointments'))
   const sub = company || !branch ? t('nav.allBranchesSub') : t('nav.branchSub', { name: bName(branch, i18n.language) })
   const out = blocked ? <Navigate to={home} replace /> : null
-  const pages = (at?: Loc) => <Routes location={at}>
+  const pages = (at?: Loc) => <CrashGuard at={(at ?? loc).pathname}><Routes location={at}>
     <Route path="/pos" element={<TillRoute />} />
     <Route path="/quotations" element={<Quotations />} />
     <Route path="/offline-receipts" element={<OfflineReceipts />} />
@@ -436,7 +439,7 @@ function TenantApp() {
     <Route path="/loyalty" element={<Loyalty />} />
     <Route path="/loyalty/programs" element={<LoyaltyPrograms />} />
     <Route path="/feedback" element={<Feedback />} />
-    <Route path="/online-payments" element={<OnlinePayments />} />
+    {has('online_payments') && <Route path="/online-payments" element={<OnlinePayments />} />}
     <Route path="/commissions" element={<Commissions />} />
     <Route path="/users" element={<Users />} />
     <Route path="/support" element={<Support />} />
@@ -462,7 +465,7 @@ function TenantApp() {
     <Route path="/accounting/settlements" element={<Settlements />} />
     <Route path="/accounting/periods" element={<Periods />} />
     <Route path="*" element={<Navigate to={shop && membership.role === 'cashier' && can('pos.sell') ? '/pos' : home} replace />} />
-  </Routes>
+  </Routes></CrashGuard>
   return (
     <Frame biz={membership.tenant_business_type} title={membership.tenant_name} sub={sub} groups={groups} modules={shop ? { modules, till, home, blocked: out, pages } : undefined}>
       {out ?? pages()}

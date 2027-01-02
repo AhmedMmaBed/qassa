@@ -9,6 +9,7 @@ import '../receipts.dart';
 import '../state.dart';
 import '../numpad.dart';
 import '../retail/money.dart' show safe;
+import '../retail/refund.dart' show goodsOf, restockOf;
 import '../retail/rounding.dart';
 
 /// Returns the updated invoice when a return was made, else null.
@@ -30,6 +31,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
   AppState get a => widget.app;
   late final lines = asList(widget.inv['lines']);
   final amt = <int, TextEditingController>{}, stock = <int, TextEditingController>{};
+  final typed = <int>{}, notBack = <int>{}, pieces = <int, List<String>>{};   // whose quantity was typed by hand; what does not go back to stock; named pieces
   final reason = TextEditingController(), refundAmt = TextEditingController();
   String how = 'cash';
   bool busy = false, refundTouched = false;
@@ -42,6 +44,9 @@ class _ReturnScreenState extends State<ReturnScreen> {
   int get total => lines.fold(0, (s, l) => s + fils(amt[l['id']]!.text));
   String name(J l) => a.lang == 'en' && '${l['name_en'] ?? ''}'.isNotEmpty ? '${l['name_en']}' : '${l['name_ar']}';
 
+  List<J> serials(J l) => asList(l['serials'] ?? []);
+  String? shelf(J l) => restockOf(l, amt[l['id']]!.text, typed.contains(l['id']) ? stock[l['id']]!.text : null, notBack.contains(l['id']), pieces[l['id']] ?? const []);
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +58,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
 
   void changed() {
     if (!refundTouched) refundAmt.text = total > 0 ? kd(total) : '';
+    for (final l in lines) { if (!typed.contains(l['id'])) stock[l['id']]!.text = goodsOf(l, amt[l['id']]!.text); }
     setState(() {});
   }
 
@@ -60,6 +66,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
     final picked = [for (final l in lines) if (fils(amt[l['id']]!.text) > 0) l];
     if (picked.isEmpty) return setState(() => error = tr('nothingToReturn'));
     if (reason.text.trim().isEmpty) return setState(() => error = tr('reasonNeeded'));
+    if (picked.any((l) => shelf(l) == null)) return setState(() => error = tr('sayRestock'));
     final r = fils(refundAmt.text);
     final refund = how == 'none' || r <= 0 ? null : {'method': 'cash', 'amount': kd(r), 'reference': ''}; // refunds are cash only
     setState(() { busy = true; error = null; });
@@ -68,7 +75,7 @@ class _ReturnScreenState extends State<ReturnScreen> {
         'reason': reason.text.trim(),
         'lines': [for (final l in picked) {
           'invoice_line_id': l['id'], 'amount': kd(fils(amt[l['id']]!.text)),
-          'restock_qty': int.tryParse(stock[l['id']]!.text) ?? 0,
+          'restock_qty': shelf(l), 'serials': notBack.contains(l['id']) ? const <String>[] : pieces[l['id']] ?? const <String>[],
         }],
         'refund': refund,
       }, key));
@@ -109,13 +116,13 @@ class _ReturnScreenState extends State<ReturnScreen> {
       body: ListView(padding: const EdgeInsets.all(20), children: [
         for (final l in lines) Card(child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name(l), style: const TextStyle(fontWeight: FontWeight.w700)),
               Text('${kwd(l['line_total'])} · ${tr('left')} ${kwd(kd(left(l)))}', style: const TextStyle(fontSize: 13)),
             ])),
-            if (l['kind'] == 'product') ...[
-              SizedBox(width: 110, child: NumField(controller: stock[l['id']], keyboardType: TextInputType.number,
+            if (l['kind'] == 'product' && serials(l).isEmpty && !notBack.contains(l['id'])) ...[
+              SizedBox(width: 110, child: NumField(controller: stock[l['id']], keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() => typed.add(l['id'] as int)),
                   decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), labelText: tr('restockQty')))),
               const SizedBox(width: 10),
             ],
@@ -123,6 +130,14 @@ class _ReturnScreenState extends State<ReturnScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true), textDirection: TextDirection.ltr,
                 decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), hintText: kd(left(l))))),
           ]),
+          if (l['kind'] == 'product' && fils(amt[l['id']]!.text) > 0) ...[
+            if (!notBack.contains(l['id']) && serials(l).isNotEmpty) Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final s in serials(l)) FilterChip(label: Text('${s['serial']}', textDirection: TextDirection.ltr), selected: pieces[l['id']]?.contains('${s['serial']}') ?? false,
+                  onSelected: (on) => setState(() { final p = pieces.putIfAbsent(l['id'] as int, () => []); on ? p.add('${s['serial']}') : p.remove('${s['serial']}'); })),
+            ]),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, dense: true, controlAffinity: ListTileControlAffinity.leading, title: Text(tr('notBack')), value: notBack.contains(l['id']),
+                onChanged: (v) => setState(() => v! ? notBack.add(l['id'] as int) : notBack.remove(l['id']))),
+          ]]),
         )),
         const SizedBox(height: 8),
         Text('${tr('returnTotal')}: ${kwd(kd(total))}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),

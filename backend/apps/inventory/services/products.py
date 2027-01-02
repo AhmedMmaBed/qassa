@@ -273,7 +273,7 @@ def generate_variants(parent: Product, axes: dict[str, list[str]], *, user, sale
     skus = set(Product.objects.filter(sku__startswith=f"{parent.sku}-").values_list("sku", flat=True))
     n, out = 0, []
     copied = ("kind", "unit", "category", "brand", "base_unit", "default_supplier", "purchase_price", "wholesale_price", "min_price",
-              "max_discount_percent", "origin_country", "tax_category", "track_serial", "track_batch", "track_expiry", "warranty_months", "restricted", "tags")
+              "max_discount_percent", "origin_country", "tax_category", "track_serial", "track_batch", "track_expiry", "actual_cost", "warranty_months", "restricted", "tags")
     for c in fresh:
         n += 1
         while f"{parent.sku}-{n:02d}" in skus:

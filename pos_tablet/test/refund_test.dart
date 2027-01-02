@@ -34,6 +34,25 @@ void main() {
     expect(refundBody('cash', '', refundDue('0.000', f('3'), [paid('gift', '15.000')])).body, sent('gift', '3.000'));
   });
 
+  test('goods follow the returned amount, and the stock is never left out silently', () {
+    J line(String qty, String sold, [Map<String, dynamic> more = const {}]) => {'kind': 'product', 'quantity': qty, 'line_total': sold, 'returned': '0.000', ...more};
+    expect(goodsOf(line('1', '2.750'), '2.750'), '1');
+    expect(goodsOf(line('3', '8.250'), '5.500'), '2');
+    expect(goodsOf(line('10', '5.000'), '5'), '10');
+    expect(goodsOf(line('1.250', '2.500'), '2.500'), '1.25');
+    for (final x in ['3.333', '3.334']) { expect(goodsOf(line('3', '10.000'), x), '1'); }
+    for (final x in ['', '0', 'x', '1.000', '9.000']) { expect(goodsOf(line('1', '2.750'), x), ''); }
+    expect(goodsOf(line('1.250', '2.500'), '1.000'), '');
+    final one = line('1', '2.750'), phone = line('2', '200.000', {'serials': [{'serial': 'A'}, {'serial': 'B'}]});
+    expect(restockOf(one, '2.750', null, false, []), '1');
+    expect(restockOf(one, '1.000', null, false, []), null);
+    for (final x in ['', '0', 'x']) { expect(restockOf(one, '2.750', x, false, []), null); }
+    expect(restockOf(one, '2.750', null, true, []), '0');
+    expect(restockOf({...one, 'kind': 'service'}, '2.750', null, false, []), '0');
+    expect(restockOf(phone, '100.000', null, false, []), null);
+    expect(restockOf(phone, '100.000', null, false, ['A']), '1');
+  });
+
   test('an earlier debt is not mixed with this return', () {
     expect(suggested('cash', refundDue('-10.000', f('4'), [paid('cash', '20.000')])), f('4'));
   });

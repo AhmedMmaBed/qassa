@@ -12,6 +12,7 @@ import { PrintSheet } from '../components/PrintSheet'
 import { Dialog, Head, Icon, useToast } from '../components/ui'
 import { useFeatures } from '../features'
 import { useEntity } from './common'
+import { Estimates, type EstimateState } from './Estimates'
 
 type Text = [string, string]
 type Choice = { code: string; name: Text; help: Text; values: Record<string, Text>; value: string; since: string | null; next: [string, string][] }
@@ -22,7 +23,9 @@ type Full = Approval & { sheet: Sheet; sha256: string; intact: boolean }
 type Capacity = 'company' | 'licensed' | 'owner'
 export type PolicyState = 'never' | 'approved' | 'remarks' | 'changed'
 type State = { sheet: Sheet; seen: string; state: PolicyState; changes: { code: string; was: Text | null; now: Text | null }[]; today: string; year: { start: string; next_start: string }
-  approvals: Approval[]; may: { choose: boolean; approve: boolean; as_owner: boolean }
+  stock_method: { name: Text; values: Record<string, Text>; rules: Record<string, Text[]>; value: string; locked: boolean; may: boolean } | null
+  estimates: EstimateState
+  approvals: Approval[]; may: { estimate: boolean; choose: boolean; approve: boolean; as_owner: boolean }
   history: { id: number; key: string; value: string; valid_from: string; reason: string; withdraws: number | null; by: string; created_at: string; can_withdraw: boolean }[] }
 
 const PILL: Record<PolicyState, string> = { never: 'warn', approved: 'good', remarks: 'info', changed: 'warn' }
@@ -57,11 +60,12 @@ export default function Policies() {
   const { q, e } = useEntity()
   const r = useQuery({ enabled: !!e, queryKey: ['policies', q], queryFn: () => api<State>(`/accounting/policies${q}`) })
   const [pick, setPick] = useState<{ c: Choice; value: string; valid_from: string; reason: string } | null>(null)
+  const [method, setMethod] = useState<{ value: string; accountant: string; agreed: boolean } | null>(null)
   const [undo, setUndo] = useState<{ id: number; reason: string } | null>(null)
   const [sign, setSign] = useState<{ seen: string; sheet: Sheet; name: string; capacity: Capacity; licence: string; remarks: Record<string, Remark> } | null>(null)
   const [view, setView] = useState<number | null>(null)
   const old = useQuery({ enabled: view !== null, queryKey: ['policy-approval', view], queryFn: () => api<Full>(`/accounting/policies/approvals/${view}${q}`) })
-  const s = useSave<State>([['policies'], ['is'], ['bs'], ['checklist'], ['closing'], ['xbrl'], ['xbrlmap']], () => { setPick(null); setUndo(null); setSign(null); toast(t('common.saved')) })
+  const s = useSave<State>([['policies'], ['is'], ['bs'], ['checklist'], ['closing'], ['xbrl'], ['xbrlmap'], ['buying-settings']], () => { setPick(null); setMethod(null); setUndo(null); setSign(null); toast(t('common.saved')) })
   const d = r.data
   const last = d?.approvals[0]
   const lines = d ? [...d.sheet.choices.map((c) => [c.code, say(c.name)]), ...d.sheet.facts.map((f) => [f.code, say(f.text)])] : []
@@ -85,6 +89,10 @@ export default function Policies() {
         {c.next.map(([on, v]) => <div className="small" key={on + v}>{t('pol.from', { d: on })}: {say(c.values[v])}</div>)}
         <div className="small muted">{say(c.help)}</div></div>
         {d.may.choose && <button className="btn" onClick={() => openPick(c)}>{t('acr.change')}</button>}</div></div>)}</div>
+      {d.stock_method && <div className="card" style={{ marginBottom: 18 }}><div className="row sb" style={{ flexWrap: 'nowrap' }}><div className="grow"><b>{say(d.stock_method.name)}</b>
+        <div style={{ margin: '6px 0' }}><span className="pill info">{say(d.stock_method.values[d.stock_method.value])}</span></div><div className="small muted">{t(d.stock_method.locked ? 'pol.method.locked' : 'pol.method.help')}</div></div>
+        {d.stock_method.may && <button className="btn" onClick={() => { s.reset(); setMethod({ value: Object.keys(d.stock_method!.values).find((v) => v !== d.stock_method!.value)!, accountant: '', agreed: false }) }}>{t('acr.change')}</button>}</div></div>}
+      <Estimates x={d.estimates} q={q} names={Object.fromEntries(d.sheet.choices.map((c) => [c.code, say(c.name)]))} may={d.may} />
       <h2>{t('pol.facts')}</h2><p className="small muted">{t('pol.factsHelp')}</p>
       <div className="list" style={{ marginBottom: 18 }}>{d.sheet.facts.map((f) => <div className="li" key={f.code}><span className="grow small">{say(f.text)}</span></div>)}</div>
       {d.history.length > 0 && <><h2>{t('pol.history')}</h2><div className="tw" style={{ margin: '8px 0 18px' }}><table><thead><tr><th>{t('pol.policy')}</th><th>{t('pol.choice')}</th><th>{t('pol.start')}</th><th>{t('book.reason')}</th><th>{t('pol.who')}</th><th /></tr></thead>
@@ -102,6 +110,13 @@ export default function Policies() {
         <label className="field">{t('pol.start')}<input className="input" type="date" required min={d.today} value={pick.valid_from} onChange={(ev) => setPick({ ...pick, valid_from: ev.target.value })} /></label>
         {midYear(pick.valid_from, d.year) && <div className="notice"><Icon name="alert" />{t('pol.midYear', { d: d.year.next_start })}</div>}
         <label className="field">{t('book.reason')}<input className="input" required maxLength={300} value={pick.reason} onChange={(ev) => setPick({ ...pick, reason: ev.target.value })} /></label><ErrorText error={s.error} /></>}</Dialog>
+    <Dialog open={!!method} title={d?.stock_method ? say(d.stock_method.name) : ''} onClose={() => setMethod(null)} busy={s.busy || !method?.agreed}
+      onSubmit={() => s.save({ path: `/accounting/policies/stock-method${q}`, body: { method: method!.value, accountant: method!.accountant, agreed: method!.agreed } })}>
+      {method && d?.stock_method && <><p>{t('pol.method.to')}: <b>{say(d.stock_method.values[method.value])}</b></p>
+        {d.stock_method.rules[method.value] && <><b className="small">{t('pol.method.rules')}</b><ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>{d.stock_method.rules[method.value].map((x) => <li key={x[1]} style={{ marginBottom: 4 }}>{say(x)}</li>)}</ul></>}
+        <div className="notice"><Icon name="alert" />{t('pol.method.once')}</div><p className="small muted">{t('pol.method.before')}</p>
+        <label className="field">{t('pol.method.accountant')}<input className="input" required maxLength={120} value={method.accountant} onChange={(ev) => setMethod({ ...method, accountant: ev.target.value })} /></label>
+        <label className="chk">{t('pol.method.agreed')}<input type="checkbox" className="sw" checked={method.agreed} onChange={(ev) => setMethod({ ...method, agreed: ev.target.checked })} /></label><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!undo} title={t('pol.withdraw')} onClose={() => setUndo(null)} busy={s.busy} submitLabel={t('pol.withdraw')} onSubmit={() => s.save({ path: `/accounting/policies/${undo!.id}/withdraw${q}`, body: { reason: undo!.reason } })}>
       {undo && <><label className="field">{t('book.reason')}<input className="input" required maxLength={300} value={undo.reason} onChange={(ev) => setUndo({ ...undo, reason: ev.target.value })} /></label><ErrorText error={s.error} /></>}</Dialog>
     <Dialog open={!!sign} wide title={t('pol.approve')} onClose={() => setSign(null)} busy={s.busy} submitLabel={t('pol.approve')}

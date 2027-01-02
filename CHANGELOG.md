@@ -4,6 +4,53 @@ Release versions follow `MAJOR.MINOR.PATCH` and are tagged `vX.Y.Z` on `main`.
 Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `scripts/version.py`).
 
 ## [Unreleased]
+### Added — year-end estimates (part of the accounting policies, off until granted)
+- Before a year is closed, the accountant answers for four estimates: expected losses on customers' debts, warranty, unused loyalty points and end of service. The answer is the number of an entry or the reason there is none. The system works out no amount.
+- Closing the year without an answer needs a written reason. A company can choose that an estimate does not apply to it.
+- The accounts these entries need can be added with one button.
+
+### Added — online payments for subscribed companies, through more than one payment company (D-028)
+- The online payments page, payment links and booking deposits need the new `online_payments` feature, off until granted. Companies that had already started a payment account keep it. When it ends, links already sent and refunds still finish.
+- A company picks which payment company new links are made with. KlickPay and UPayments are connected; the other seven on the Central Bank of Kuwait's register are listed as coming. Each payment stays with the account it was made with.
+- A refund that got no answer stays reserved and is never sent twice. UPayments is asked about it by itself; after a day someone can record what happened, and what UPayments says decides.
+- UPayments has not been tried with a real test account yet, so it works in their sandbox only until `UPAYMENTS_PRODUCTION_URL` is set.
+
+### Added — a picture of the page with a support request
+- The help button takes a picture of the open page. Names, phones, codes, photos and typed text are covered on the device before anything is sent: only the system's own words, amounts and dates stay readable. The person sees it first, can cover more, or leaves it out.
+- Seen by whoever sent the request, whoever manages the company, and our support team. Every opening is in the audit log.
+- Deleted 30 days after the request is closed (90 days after the last message if nobody closes it), and never in the backups. **Update the backup service before the system itself**, so that no picture enters a copy.
+
+### Fixed — a return says what went back to stock
+- In the invoice's return, on the web and on the salon tablet, the quantity back to stock follows the returned amount. Before, an empty field gave the money back and left the goods out of stock without a word.
+- When the amount is not a whole number of pieces, the return waits until the quantity is typed or "Damaged or not returned" is ticked. Tablets need the next version.
+
+### Added — a help button on every page of the dashboard and the web till
+- It checks the page without changing anything (connection, sign-in, company status, version, recent errors; on the till also the shift, the register, the printer and invoices not sent yet), says what to do, sends a support request, and shows the answers.
+- Every employee can open a request and sees only their own. Whoever manages the company sees all of them.
+- A request carries the page, branch, version, kind of device, check result and recent error codes. It carries no customer data, passwords or tokens, and the server refuses anything else.
+- Our team is told of a new request on WhatsApp, on the support numbers in the platform settings (empty: the sales number), at most 10 messages an hour for one company.
+- A page that breaks shows a message with the help button instead of a blank screen.
+
+### Fixed — support answers on WhatsApp
+- Our answer to a support request never left on WhatsApp, and nothing said so. It now goes to whoever asked, or to the owner when that person has no number.
+
+### Added — staff paid a fixed salary, a commission, or both
+- On the Staff page, each employee is paid by commission, by a fixed monthly salary, or by both. With a salary alone no commission is counted on new invoices; commission earned earlier and not paid out yet stays due.
+- The salary is written down for reference and posts nothing: paying it is recorded in Expenses. Only whoever edits staff or sees the accounts can read the amount, and each change of pay is kept in the audit log.
+
+### Changed — receipts sold without internet
+- A till or tablet with many waiting receipts sends them strictly in order: what the server has not taken yet goes again before anything newer.
+- The invoice search finds a receipt by the number printed while offline (OFF-…).
+### Added — closing shifts (D-026), each off until turned on, for all branches or one
+- A reminder at the till when a shift should be closed: when the branch closes, or every 6, 8 or 12 hours. Selling does not stop.
+- Counting the drawer without seeing what it should hold. The figure shows after closing; whoever approves differences always sees it.
+- An allowed drawer difference for each drawer and business day: up to it, differences are posted by themselves. A larger one waits for a manager, as before.
+### Added — buying a sold piece back from the customer
+- A new purchase can take in a piece with a serial number that the shop sold before: choose "Bought from a customer" on its line. It comes in at the new price, also under another product.
+- The old invoice keeps its history. That piece can no longer be returned on it, nor claimed under its old warranty.
+- Bought back by mistake: return the purchase to who sold it, before the piece is sold again, and the customer's old sale and warranty are valid again.
+- The return screen warns when the shop has already bought a piece of the line back, so that its money is not given twice.
+
 ### Added — owners open a trial company themselves (off until switched on in the platform settings)
 - `/signup`, in Arabic and English: business details, a WhatsApp code, a password. The company opens at once in training mode, on a plan the system chooses, for the trial length in the settings. Kuwaiti numbers only for now.
 - The platform settings hold the switch and the most companies a day (20). While the switch is off, the site shows no button and the page offers a demo request instead.
@@ -14,7 +61,13 @@ Builds between releases are **debug** builds: `X.(Y+1).0-dev.N+sha` (see `script
 - A forgotten password can be reset with the mobile number as well as the email.
 
 ### Added — groundwork for first in, first out costing (docs/accounting/FIFO_COSTING_DESIGN.md)
-- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nobody can choose it yet, and nothing changes for companies on average cost.
+- Each receipt can be kept as a layer with its own cost, for purchases, sales, customer and supplier returns, transfers, late freight, write-downs, counts and moves. Nothing changes for companies on average cost.
+- For such a company, opening stock can be imported with a row for each cost of a product, the oldest first; the product page lists what is left of each purchase and its cost; the stock valuation, batch and expiry reports and the settings page name the method.
+- The choice between average cost and FIFO is on the accounting policies page of companies the platform grants it to. It is made once, before the first goods arrive, by whoever manages the whole company.
+### Added — written-down goods whose price recovers
+- On the stock screen, a write-down can be given back when the goods can be sold for more again: up to what the pieces still there lost, with a reason and its own entry. For average cost as well.
+- The cost check lists goods still written down, or worth more than they were written down to, to look at before closing. It does not prevent closing.
+
 ### Added — several WhatsApp numbers for the platform
 - Sign-in codes, invitations and notices leave from several numbers in turn. When one is disconnected, the next one sends. Numbers are added and linked in Platform settings, by the main account with its password.
 - A number is used only with the phone it was linked to, and the team is told when one is linked.

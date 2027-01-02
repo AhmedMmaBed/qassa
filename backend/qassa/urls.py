@@ -26,6 +26,7 @@ from apps.pos.api import retail as till
 from apps.pos.api import gift_cards as gift
 from apps.customers.api import crm
 from apps.inventory.api import retail
+from apps.inventory.api import invoices as pinv
 from apps.inventory.api import procurement as proc
 from apps.inventory.api import supplier_accounts as sacc
 from apps.inventory.api import handheld as hh
@@ -147,6 +148,9 @@ urlpatterns = [
     path(api + "accounting/method-settlements/<int:pk>/cancel", ret.MethodSettlementCancelView.as_view()),
     path(api + "accounting/policies", pol.PoliciesView.as_view()),
     path(api + "accounting/policies/<int:pk>/withdraw", pol.PolicyWithdrawView.as_view()),
+    path(api + "accounting/policies/stock-method", pol.StockMethodView.as_view()),
+    path(api + "accounting/policies/estimates", pol.EstimatesView.as_view()),
+    path(api + "accounting/policies/estimates/accounts", pol.EstimateAccountsView.as_view()),
     path(api + "accounting/policies/approvals", pol.PolicyApprovalsView.as_view()),
     path(api + "accounting/policies/approvals/<int:pk>", pol.PolicyApprovalView.as_view()),
     path(api + "accounting/tax", ret.TaxView.as_view()),
@@ -187,12 +191,14 @@ urlpatterns = [
     path(api + "platform/invoices/<int:pk>/action", con.PlatformInvoiceActionView.as_view()),
     path(api + "platform/tickets", con.PlatformTicketsView.as_view()),
     path(api + "platform/tickets/<int:pk>/reply", con.PlatformTicketReplyView.as_view()),
+    path(api + "platform/tickets/<int:pk>/shot", con.PlatformTicketShotView.as_view()),
     path(api + "platform/leads", con.PlatformLeadsView.as_view()),
     path(api + "platform/leads/<int:pk>", con.PlatformLeadDetailView.as_view()),
     path(api + "platform/tenants/<int:pk>/billing", con.TenantBillingView.as_view()),
     path(api + "platform/tenants/<int:pk>/support", con.SupportAccessView.as_view()),
     path(api + "support/tickets", con.MyTicketsView.as_view()),
     path(api + "support/tickets/<int:pk>/reply", con.MyTicketReplyView.as_view()),
+    path(api + "support/tickets/<int:pk>/shot", con.MyTicketShotView.as_view()),
     path(api + "subscription/invoices", con.MyInvoicesView.as_view()),
     path(api + "public/signup", sgn.SignUpInfoView.as_view()),
     path(api + "public/signup/start", sgn.SignUpStartView.as_view()),
@@ -284,9 +290,13 @@ urlpatterns = [
     path(api + "payments/kyc/submit", pay.KycSubmitView.as_view()),
     path(api + "payments/kyc/<int:pk>/file", pay.KycFileView.as_view()),
     path(api + "payments/online", pay.OnlinePaymentsView.as_view()),
+    path(api + "payments/refunds/<int:pk>/decide", pay.RefundDecisionView.as_view()),
     path(api + "pos/invoices/<int:pk>/pay-link", pay.InvoicePayLinkView.as_view()),
     path(api + "pos/invoices/<int:pk>/online-refund", pay.InvoiceOnlineRefundView.as_view()),
     path(api + "public/pay/<str:ref>", pay.PublicPayResultView.as_view()),
+    path(api + "payments/providers/<slug:code>/keys", pay.ProviderKeysView.as_view()),
+    path(api + "payments/providers/<slug:code>/choose", pay.ProviderChooseView.as_view()),
+    path(api + "payments/upayments/webhook/<str:token>", pay.upayments_webhook),
     path(api + "payments/klickpay/webhook/<str:token>", pay.klickpay_webhook),
     path(api + "platform/payments/accounts", pay.PlatformAccountsView.as_view()),
     path(api + "platform/payments/accounts/<int:tenant_id>", pay.PlatformAccountView.as_view()),
@@ -387,6 +397,12 @@ urlpatterns = [
     path(api + "purchasing/orders/<int:pk>", proc.OrderView.as_view()),
     path(api + "purchasing/orders/<int:pk>/receive", proc.OrderReceiveView.as_view()),
     path(api + "purchasing/orders/<int:pk>/<str:action>", proc.OrderStepView.as_view()),
+    path(api + "purchasing/invoices", pinv.InvoicesView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>", pinv.InvoiceView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/count", pinv.InvoiceCountView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/approve", pinv.InvoiceApproveView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/pay", pinv.InvoicePayView.as_view()),
+    path(api + "purchasing/invoices/<int:pk>/<str:action>", pinv.InvoiceStepView.as_view()),
     path(api + "purchasing/receipts/<int:pk>", proc.ReceiptView.as_view()),
     path(api + "purchasing/returns", proc.SupplierReturnsView.as_view()),
     path(api + "purchasing/returns/<int:pk>/apply", proc.ReturnApplyView.as_view()),
@@ -449,6 +465,7 @@ urlpatterns = [
     path(api + "inventory/bills/<int:pk>/payments", inv.BillPaymentView.as_view()),
     path(api + "inventory/adjust", inv.AdjustView.as_view()),
     path(api + "inventory/write-down", inv.WriteDownView.as_view()),
+    path(api + "inventory/write-back", inv.WriteBackView.as_view()),
     path(api + "inventory/payables", inv.PayablesView.as_view()),
     path(api + "inventory/moves", inv.MovesView.as_view()),
     path(api + "loyalty/plans", loy.PlansView.as_view()),

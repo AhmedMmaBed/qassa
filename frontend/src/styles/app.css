@@ -163,7 +163,7 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
 @media print{.mtabs{display:none}}
 body.tablet .mbar,body.tablet .mtabs{display:none}
 @media (max-width:820px){
-  .mbar{padding:8px 12px;gap:8px}.mbar .wide,.mbar .mbranch{display:none}.mbar .mname{margin-inline-end:auto}.mbranch2{display:block}.mbranch2:empty{display:none}
+  .mbar{padding:8px 12px;gap:6px}.mbar>.btn{padding-inline:11px}.mbar .wide,.mbar .mbranch{display:none}.mbar .mname{margin-inline-end:auto}.mbranch2{display:block}.mbranch2:empty{display:none}
   .mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mgrid button{min-height:122px;padding:12px 8px}
   .mwrap{display:block}.mside{display:flex;overflow-x:auto;gap:4px;padding:8px 12px;top:0;position:static;background:var(--surface);border-bottom:1px solid var(--line);scrollbar-width:none}
   .mside button{white-space:nowrap;flex:none;min-height:42px}.mside .icon{display:none}
@@ -194,3 +194,12 @@ body.tablet .mbar,body.tablet .mtabs{display:none}
 .li.secgo{flex-direction:row;align-items:center;width:100%;border-width:0 0 1px;background:none}
 .secbar{padding:7px 0}.secbar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .secdays bdi{white-space:nowrap}
+
+/* help: the button of every page, its panel, and a result of the check */
+.helpbtn{position:relative}.mods .mbar>.helpbtn{background:var(--sun);border-color:var(--sun);color:var(--night)}.mods .mbar>.helpbtn:hover{background:#fff;border-color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--danger);flex:none}.helpbtn .dot{position:absolute;top:-3px;inset-inline-end:-3px;border:2px solid var(--surface);box-sizing:content-box}
+.helpopt{display:flex;gap:12px;align-items:center;width:100%;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);padding:12px;text-align:start;cursor:pointer}.helpopt:hover{border-color:var(--brand)}
+.helpopt b{display:block;line-height:1.5}.helpopt .dot{margin-inline-start:auto}.helpopt .ic{width:42px;height:42px;border-radius:var(--r-md);background:var(--brand-soft);color:var(--brand-700);display:grid;place-items:center;flex:none}
+.ckrow{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}.ckrow:last-child{border-bottom:0}
+.ckrow>.pill{width:26px;height:26px;padding:0;display:grid;place-items:center;flex:none}.ckrow>.pill .icon{width:16px;height:16px}.ckrow>div{min-width:0;overflow-wrap:anywhere}.ckrow b{font-size:14px}
+.shot{display:flex;flex-direction:column;gap:8px}.shot canvas,.shot img{max-width:100%;max-height:46vh;align-self:center;border:1px solid var(--line);border-radius:var(--r-md)}.shot img{max-height:none}.shot canvas{cursor:crosshair;touch-action:none}

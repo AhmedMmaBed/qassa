@@ -122,9 +122,11 @@ def post_payment(p, inv, user, on=None):
                       event_type="payment.received" if p.direction == "in" else "refund.paid", memo=desc, lines=lines)
 
 
-def post_credit_note(cn, inv, cn_lines, user, restock):
+def post_credit_note(cn, inv, cn_lines, user, restock, replaced=()):
     """Dr SALES_RETURNS (or the package liability for an unused package) / Cr AR_CUSTOMERS; products put back on the
-    shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at the cost they left with (restock, from the stock moves; §6.2 ex. 7)."""
+    shelf: Dr INVENTORY_RETAIL / Cr COGS_PRODUCTS at the cost they left with (restock, from the stock moves; §6.2 ex. 7).
+    replaced: a piece given under warranty came back instead of the sold one; the difference in cost goes back where the replacement was charged.
+    Without a movement: the part of a written-down piece's later costs that is a loss (−), or a loss given back."""
     debits = _by_role([*(({"package": "CONTRACT_LIABILITY_PACKAGES", "giftcard": "GIFT_CARDS"}.get(c.invoice_line.kind, "SALES_RETURNS"), c.amount - c.tax) for c in cn_lines),
                        *(("TAX_OUTPUT", c.tax) for c in cn_lines)])
     entry = post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
@@ -132,11 +134,16 @@ def post_credit_note(cn, inv, cn_lines, user, restock):
                        event_type="credit_note.issued", memo=f"Credit note {cn.number} for {inv.number}",
                        lines=[*[Line(role, debit=v, branch_id=inv.branch_id, description=cn.number) for role, v in debits.items()],
                               Line("AR_CUSTOMERS", credit=cn.total, branch_id=inv.branch_id, description=cn.number)])
-    if restock > 0:
+    from apps.inventory.services import purchasing
+    others = [(purchasing.charged_to(move, "INVENTORY_RETAIL", "COGS_PRODUCTS") if move else "INVENTORY_LOSSES", move.branch_id if move else inv.branch_id, v)
+              for move, v in replaced if v]
+    if restock > 0 or others:
         post_entry(legal_entity_id=inv.legal_entity_id, entry_date=accounting_date(cn.issued_at), user=user, kind="auto",
                    branch_id=inv.branch_id, source_type="pos.credit_note", source_id=str(cn.id), event_type="credit_note.restock",
                    memo=f"Restock {cn.number}",
-                   lines=[Line("INVENTORY_RETAIL", debit=restock, branch_id=inv.branch_id), Line("COGS_PRODUCTS", credit=restock, branch_id=inv.branch_id)])
+                   lines=[Line(a, branch_id=b, **({"debit": v} if v > 0 else {"credit": -v})) for a, b, v in
+                          [("INVENTORY_RETAIL", inv.branch_id, restock), ("COGS_PRODUCTS", inv.branch_id, sum((v for *_, v in others), Decimal("0")) - restock),
+                           *((a, b, -v) for a, b, v in others)] if v])
     return entry
 
 

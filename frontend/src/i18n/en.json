@@ -213,6 +213,8 @@
     "lineDesc": "Line description"
   },
   "errors": {
+    "staff_rate_required": "Enter the commission rate, or choose “Fixed salary”.",
+    "staff_salary_required": "Enter the monthly salary.",
     "member_waiting": "This user can't be activated before they accept the invitation themselves",
     "join_sign_in": "Sign in to the invited account first, with its email and password",
     "join_other_first": "This account has an unfinished invitation from another company. Finish it first, or ask for an invitation to another email.",
@@ -425,9 +427,9 @@
     "gateway_not_active": "Online payments are not active for this salon.",
     "gateway_unavailable": "The payment gateway is not responding. Try again shortly.",
     "gateway_not_configured": "Payment gateway settings are incomplete.",
-    "gateway_auth_failed": "KlickPay credentials were rejected.",
+    "gateway_auth_failed": "The payment company rejected the credentials.",
     "gateway_status_failed": "Could not confirm the payment status.",
-    "gateway_link_failed": "KlickPay refused to create the link.",
+    "gateway_link_failed": "The payment company refused the request.",
     "gateway_incomplete": "client-id, client-secret and the webhook secret are needed before activating.",
     "invoice_settled": "This invoice is fully paid.",
     "kyc_locked": "Documents are under review or the account is active.",
@@ -463,6 +465,8 @@
     "pin_not_allowed_with_mfa": "This account uses two-step sign-in; use email and password.",
     "branch_not_yours": "You can’t give access to a branch you don’t have.",
     "refund_in_progress": "Another refund for this invoice is in progress. Wait a moment and refresh.",
+    "refund_not_waiting": "This refund is not waiting for a decision.",
+    "refund_reference_used": "This reference already belongs to another refund.",
     "installments_need_customer": "Instalments need a customer on the invoice.",
     "installments_exist": "This invoice already has instalments. Cancel the plan to change it.",
     "installments_nothing_owed": "Nothing is owed on this invoice.",
@@ -573,6 +577,12 @@
     "not_tracked": "This product is not tracked this way",
     "serial_counted": "This serial number was already counted",
     "serial_exists": "Serial number {{serial}} is already recorded",
+    "serial_sold_before": "Piece {{serial}} was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
+    "serial_in_claim": "Piece {{serial}} has an open warranty claim. Close it first",
+    "serial_bought_back": "The company bought piece {{serial}} back from the customer, so it cannot be returned on the old invoice",
+    "piece_left_for_good": "Piece {{serial}} left for good (sold, sent back to the supplier, or given under warranty), so it cannot be entered as a found piece",
+    "piece_cost_needed": "The cost of piece {{serial}} is not known. Somebody with accounting rights enters it as a surplus, at the cost its document shows, or at zero without one",
+    "claim_replacement_same": "The warranty replacement must be the same product: {{product}}",
     "serial_invalid": "Invalid serial number: {{serial}}",
     "imei_invalid": "Invalid IMEI: {{serial}}",
     "serial_not_here": "Piece {{serial}} is not at this location",
@@ -609,6 +619,31 @@
     "purchase_wrong_status": "The document's status does not allow this step",
     "quote_expired": "This offer has expired",
     "quote_lines_invalid": "Choose prices that were offered",
+    "invoice_approval_off": "Approval of supplier invoices is switched off",
+    "bill_needs_approval": "A supplier invoice is recorded once it is approved. Open it under purchase invoices.",
+    "invoice_duplicate": "This invoice is already recorded for the supplier: {{number}}",
+    "invoice_number_other_year": "The same number was used in another year ({{number}}). Write the reason if this is a new invoice.",
+    "invoice_date_required": "Enter the invoice date",
+    "invoice_total_mismatch": "Items, delivery and tax do not add up to the invoice total. Difference: {{difference}}",
+    "invoice_price_far": "A price is far from the last purchase price. Check it, then confirm.",
+    "invoice_counted": "{{product}}: some of it was received, so it cannot be removed or go below that",
+    "invoice_supplier_fixed": "The supplier cannot change after goods came or with a purchase order",
+    "invoice_part_billed": "A part of this invoice is approved, so it cannot be sent back",
+    "invoice_has_goods": "Goods of this invoice are in stock. Return them to the supplier instead of cancelling.",
+    "invoice_order_line_twice": "{{product}} is on the invoice twice for one order line. Put it on one line.",
+    "invoice_extra_price": "Enter a price for the item that is not on the invoice",
+    "invoice_receipt_taken": "This receipt has an invoice, or is of another supplier or branch",
+    "invoice_receipt_differs": "{{product}}: more was received than is on the invoice, or it is not on it",
+    "invoice_in_future": "The invoice date has not come yet",
+    "invoice_posting_date": "The posting date must be between {{from}} and {{to}}",
+    "invoice_changed": "The invoice or its goods changed. Check the new amount: {{amount}}",
+    "invoice_extra_undecided": "Say whether the extra goods are free or will be invoiced later",
+    "invoice_difference_right": "The invoice has a difference that needs somebody who may post journal entries",
+    "invoice_delivery_alone": "All the goods went back and only delivery is left. It cannot be recorded here yet.",
+    "invoice_tax_alone": "The invoice is only tax, with no goods or delivery. Check the amounts.",
+    "invoice_tax_unregistered": "Your company is not registered for tax, so the tax on this invoice cannot be claimed back. Add it to the item prices and set the tax to zero.",
+    "invoice_revalued_today": "This approval changes the cost of stock, so it can only be dated today",
+    "invoice_not_replaced": "This return is not of goods on this invoice, or its replacement is already expected",
     "receipt_all_returned": "All of these goods went back, so there is nothing to bill",
     "receipt_unknown": "Receipt not found",
     "return_too_much": "More than what is left of this receipt",
@@ -628,6 +663,8 @@
     "gift_card_code_taken": "This card number is already in use",
     "gift_card_expired": "The card expired on {{on}}",
     "gift_card_extend_later": "Choose a day after the present last day",
+    "write_back_nothing": "Nothing is still written down on these goods in this place",
+    "write_back_not_higher": "The goods are already carried at this value or more. If their price fell, enter a write-down",
     "write_down_not_lower": "Enter a value below the present cost of a piece",
     "return_pieces_not_found": "The pieces of this receipt cannot be found, so nothing was returned. Contact support",
     "stock_layers_differ": "The cost records of this product do not match, so nothing was done. Contact support",
@@ -766,10 +803,16 @@
     "commission_own": "You cannot cancel or waive a commission entry of your own. Ask the company's owner",
     "commission_entry_missing": "This entry has no journal entry, so it cannot be cancelled. See the books check with your accountant",
     "account_in_transit": "Money is on its way to this bank. Confirm that it arrived or cancel it first",
+    "stock_method_locked": "Goods have already moved in this company, so the costing method can no longer change",
+    "policy_accountant_required": "Enter the name of the accountant who agreed",
     "policy_unknown": "This policy or choice does not exist",
     "policy_date_past": "A choice cannot start on a past day",
     "policy_date_closed": "That day is in a closed month",
     "policy_same": "This choice is already in force on that day",
+    "estimate_entry_or_note": "Give the entry number, or the reason there is no entry",
+    "estimate_too_early": "The year's estimates can be answered from the first day of its last month",
+    "estimate_not_asked": "The company chose that this does not apply to it",
+    "estimate_entry_unknown": "There is no manual entry in force with this number in this year",
     "policy_withdrawn": "This choice was already withdrawn",
     "policy_started": "This choice has already begun. Enter a new choice instead.",
     "policy_licence_required": "Enter the accountant's licence number",
@@ -780,6 +823,7 @@
     "till_settings_company": "Till settings are changed only by the owner or someone who manages every branch",
     "cash_rounding_wrong": "The rounded cash amount is not right. Refresh the page and try again.",
     "cash_rounding_off": "Cash rounding is switched off. Refresh the page and take the exact amount.",
+    "count_first": "Count the drawer and close the shift first, then the report shows",
     "otp_throttled": "Too many tries with this code. Ask for a new one.",
     "bot_check_failed": "The security check was not completed. Wait a moment and try again.",
     "signup_closed": "Online sign-up is not available now. Request a trial and our team will contact you.",
@@ -796,7 +840,14 @@
     "in_review": "This opens once our team has reviewed your account.",
     "in_review_limit": "You have reached what is available before your account is reviewed.",
     "not_in_review": "This company was already reviewed.",
-    "tenant_suspended": "The company is suspended. Reactivate it first."
+    "tenant_suspended": "The company is suspended. Reactivate it first.",
+    "gateway_unknown": "This payment company is not available here.",
+    "refund_once_only": "Only one refund per payment is possible with this company here. Pay the rest back another way.",
+    "gateway_sandbox_on_live": "This is a test account and cannot be used on the live site. Switch the environment to live with the real account’s details.",
+    "screen_broken": "This page could not be shown. Reload it; if it happens again, send the problem from the help button",
+    "shot_type": "The picture could not be accepted. Send the request without it",
+    "shot_too_big": "The picture is too large. Send the request without it",
+    "shot_not_now": "A picture cannot be added to this request"
   },
   "svc": {
     "sub": "Services and prices shown at checkout and booking",
@@ -839,6 +890,15 @@
     "openPriceHelp": "For services whose price depends on the client, e.g. colour by hair length. The cashier types the price on the invoice."
   },
   "staff": {
+    "pay": "Pay",
+    "payType": {
+      "commission": "Commission",
+      "salary": "Fixed salary",
+      "both": "Salary + commission"
+    },
+    "salary": "Monthly salary (KWD)",
+    "salaryOnlyHelp": "No commission is counted on new invoices; earlier commission not paid out yet stays due.",
+    "salaryHelp": "The salary here is for reference: record its payment in Expenses.",
     "sub": "Service providers: the branches they work in and the services they deliver",
     "add": "New staff member",
     "edit": "Edit staff member",
@@ -1074,7 +1134,7 @@
       "transfer": "Transfer",
       "split": "Cash + KNET",
       "credit": "Credit",
-      "online": "Online (KlickPay)",
+      "online": "Online",
       "deposit": "Booking deposit",
       "store": "Store credit",
       "gift": "Gift card"
@@ -1123,6 +1183,7 @@
     "txRef": "Transaction number"
   },
   "inv": {
+    "boughtBack": "The shop bought piece {{s}} back from the customer and paid for it. Money returned for it here would be paid twice",
     "sub": "Invoices, collections and returns",
     "search": "Invoice no. or customer",
     "unpaidOnly": "Unpaid only",
@@ -1153,6 +1214,8 @@
     "refundAmount": "Amount refunded",
     "returnHelp": "A return issues a credit note; the original invoice never changes. Cash refunds need an open drawer.",
     "restock": "Back to stock",
+    "notBack": "Damaged or not returned",
+    "sayRestock": "Enter how much of each item goes back to stock, or tick \"Damaged or not returned\".",
     "pointsUsed": "Points redeemed",
     "waSent": "Receipt sent to the customer on WhatsApp from the salon’s number",
     "waSentShort": "Sent ✓",
@@ -1161,10 +1224,11 @@
     "linkSent": "The payment link was sent to the customer on WhatsApp from the salon’s number.",
     "linkManual": "The salon’s number isn’t connected — send the customer this link:",
     "onlineRefund": "Online refund",
-    "onlineRefundHelp": "The money goes back to the card or KNET the customer paid with. Issue the return (credit note) first.",
+    "onlineRefundHelp": "The money goes back to the card or KNET the customer paid with. Issue the return (credit note) first. If an earlier try failed, check at the payment company first.",
     "onlineRefundGo": "Refund",
     "onlineRefunded": "Refunded to the customer ✓",
-    "onlineRefundPending": "The refund waits for the salon’s KlickPay wallet balance and runs by itself once funded.",
+    "onlineRefundPending": "The refund is in progress at the payment company and is recorded by itself once done.",
+    "onlineRefundWaiting": "The payment company has not answered yet. Check “Online payments” before trying again.",
     "onlineRefundFailed": "Refund failed:",
     "refundCashOnly": "The refund is paid to the customer in cash from the drawer.",
     "giveBack": "Refund the customer",
@@ -1249,7 +1313,14 @@
       "expenses": "Expenses",
       "moved_in": "Moved in",
       "moved_out": "Moved out"
-    }
+    },
+    "dueNow": "Time to close the shift (since {{at}}).",
+    "dueAt": "Close at",
+    "goClose": "Close the shift",
+    "blindHelp": "Count everything in the drawer. The difference shows after closing.",
+    "emptyDrawer": "The drawer is empty, no cash in it",
+    "withinLimit": "Within the limit",
+    "hidden": "After the count"
   },
   "wa": {
     "sub": "Your company's WhatsApp number for login codes and customer messages",
@@ -1752,7 +1823,7 @@
     "reply": "Reply",
     "autoPending": "Automatic: waiting for the salon",
     "autoOpen": "Automatic: open",
-    "waNotice": "The owner also gets the reply on WhatsApp from the platform number, when available.",
+    "waNotice": "The answer goes on WhatsApp to whoever opened the ticket, or to the company's owner if they have no number, when the platform number is available.",
     "tk": {
       "open": "Open",
       "pending": "Waiting for salon",
@@ -1921,7 +1992,9 @@
     "liveReview": "Approve the company first, from the leads page.",
     "liveHelp": "This company was opened by its owner, so our team goes live for it once agreed with them.",
     "liveSure": "I agreed this with the owner of {{name}}, and I understand the practice data is erased for good",
-    "yourPassword": "Your own password"
+    "yourPassword": "Your own password",
+    "supportNumbers": "WhatsApp numbers told about support tickets",
+    "supportNumbersHelp": "These numbers hear of each new support ticket, and of the customer's reply after yours. If the list is empty, the sales number is told."
   },
   "pbk": {
     "title": "Finance department",
@@ -2185,6 +2258,7 @@
     "closeMonthQ": "Close {{n}}?",
     "closeWhy": "Reason (kept in the audit log and the closing report)",
     "closeBlocked": "The items in red must be resolved before closing.",
+    "estimatesReopen": "Once this month is closed, entering any of these estimates needs it reopened.",
     "checksClear": "All checks passed",
     "chkDiff": "Books {{a}}, documents {{e}}, difference {{d}}",
     "lvl": {
@@ -2211,7 +2285,11 @@
       "earlier_periods_open": "Earlier months still open: {{n}}",
       "transfers_waiting": "Cash moves waiting for approval: {{n}}",
       "policies_never": "The company's accountant has not approved the accounting policies yet",
-      "policies_changed": "The accounting policies changed after the last approval"
+      "policies_changed": "The accounting policies changed after the last approval",
+      "estimate_credit_losses": "Expected losses on customers' debts: not looked at",
+      "estimate_warranty": "Warranty costs still to come: not looked at",
+      "estimate_points": "Loyalty points not used yet: not looked at",
+      "estimate_end_of_service": "End-of-service benefits: not looked at"
     },
     "role": {
       "AR_CUSTOMERS": "Accounts receivable",
@@ -2658,12 +2736,13 @@
     "inventory_count_approve": "Approve counts and correct stock",
     "inventory_order": "Write purchase requests and orders",
     "inventory_order_approve": "Approve purchase requests and orders",
+    "inventory_bill_approve": "Approve supplier invoices for the books",
     "customers_writeoff": "Write off customers' debts",
     "commission_correct": "Cancel a commission payout or settlement, or waive its recovery",
     "accounting_policies_approve": "Approve the accounting policies"
   },
   "pay": {
-    "sub": "Take KNET, cards and Apple Pay through KlickPay",
+    "sub": "Take KNET, cards and Apple Pay through the payment company you choose",
     "openTitle": "Open your online payments account",
     "openHelp": "We are KlickPay’s agents: upload these documents and we open your account with them. If anything is missing or wrong we tell you exactly what.",
     "optional": "optional",
@@ -2701,10 +2780,25 @@
     },
     "deposit": "Booking deposit",
     "refund": "Refund",
+    "paidTwice": "Refunded twice",
+    "paidTwiceHelp": "Refunds that reached the customer twice: {{n}}. The payment company’s confirmation came late, after the money was given back another way. Check the marked payments below and contact the customer or the payment company.",
+    "settle": {
+      "open": "Record what happened",
+      "title": "A refund without an answer",
+      "help": "Open the payment company’s dashboard first and check whether the money went to the customer. Your decision is recorded in the books.",
+      "done": "It was refunded",
+      "not_done": "It was not",
+      "reference": "The payment company’s refund reference",
+      "note": "Note",
+      "save": "Save",
+      "again": "Send again",
+      "againHelp": "Check at the payment company first that the earlier try did not go through.",
+      "saved": "Recorded"
+    },
     "rs": {
-      "requested": "Requested",
+      "requested": "Waiting for the payment company’s answer",
       "success": "Refunded",
-      "pending": "Waiting for wallet balance",
+      "pending": "In progress at the payment company",
       "failed": "Failed"
     },
     "depositTitle": "Booking deposit in the app",
@@ -2723,7 +2817,16 @@
     "holdHelp": "Unpaid after {{n}} minutes: the booking is released.",
     "contractTitle": "KlickPay contract",
     "contractHelp": "Download the contract, print, sign and stamp it, then upload it under “Signed KlickPay contract” below.",
-    "contractDownload": "Download contract"
+    "contractDownload": "Download contract",
+    "companies": "Payment companies",
+    "companiesHelp": "Choose the company new links are made with. Links already sent, and refunds, stay with the company they started with.",
+    "soon": "Coming",
+    "inUse": "In use",
+    "use": "Use it",
+    "keys": "I have an account: enter keys",
+    "keysTitle": "{{n}} keys",
+    "keysHelp": "Copy them from your dashboard at the company. They are stored encrypted and never shown again, and are used once we activate the account.",
+    "keysSent": "Keys saved. We will review and activate the account"
   },
   "payp": {
     "ok": "Payment received ✓",
@@ -2736,7 +2839,7 @@
     "waitHelp": "The result will show in a few seconds."
   },
   "pp": {
-    "sub": "Salons’ KlickPay accounts, successful and failed payments, and the platform commission",
+    "sub": "Companies’ online payment accounts, successful and failed payments, and the platform commission",
     "accounts": "Accounts",
     "report": "Report & commission",
     "docs": "Documents",
@@ -2758,7 +2861,7 @@
     "reviewN": "{{n}} need review",
     "noPayments": "No payments this month.",
     "reportNote": "Commission = a percentage of successful payments + a fixed amount per successful payment, set per company. Collecting it from companies is still manual.",
-    "manage": "Company KlickPay account",
+    "manage": "Company payment account",
     "notUploaded": "Not uploaded",
     "accept": "Accept",
     "reject": "Reject",
@@ -2780,7 +2883,9 @@
     "officerLast": "Last sent to the officer: {{d}}",
     "contractUpload": "Upload KlickPay contract for the salon",
     "contractReplace": "Replace contract",
-    "contractSent": "Contract uploaded; the salon can download it"
+    "contractSent": "Contract uploaded; the salon can download it",
+    "notSubscribed": "Not subscribed",
+    "webhookOwn": "This address is sent to the payment company with every payment. Nothing to set up there."
   },
   "tips": {
     "title": "Tips owed",
@@ -3244,10 +3349,16 @@
       "cost_landed": "Freight and customs",
       "cost_bill": "Supplier bill difference",
       "cost_return": "Effect of a supplier return",
+      "cost_writeback": "Write-down recovered",
       "cost_writedown": "Write-down",
       "became": "to",
       "avgAfter": "Average cost after",
       "worth": "Stock value",
+      "layers": "Purchases still in stock and their cost",
+      "layersHelp": "The oldest leaves first, so the first row of each place is the cost of the next piece. The oldest 20 are shown for each place.",
+      "boughtOn": "Bought on",
+      "left": "Left",
+      "pieceCost": "Cost of one",
       "byPlace": "Average cost in each place"
     },
     "pickSupplier": "Choose the supplier",
@@ -3273,6 +3384,7 @@
     "notCounted": "No stock is counted for this type."
   },
   "impc": {
+    "oldestFirst": "If you bought a product at more than one cost, write a row for each cost, the oldest purchase first: they leave in that order.",
     "title": "Import from Excel",
     "sub": "Nothing is saved until you review the result and agree",
     "what": "What to import",
@@ -3338,6 +3450,7 @@
       "tracked_product": "This product is tracked: fill in the batch or serial number column",
       "date_invalid": "The date is not valid",
       "serial_exists": "Serial number is already recorded",
+      "serial_sold_before": "Piece was sold before. If you bought it again from the customer, record it in a new purchase and choose “Bought from a customer”",
       "serials_required": "Choose the serial numbers for",
       "batch_required": "Enter the batch number for",
       "expiry_required": "Enter the expiry date for",
@@ -3379,7 +3492,22 @@
     "same": "As all branches",
     "own": "Own settings: {{n}}",
     "edit": "Branch settings",
-    "locked": "Changed only by the owner or someone who manages every branch."
+    "locked": "Changed only by the owner or someone who manages every branch.",
+    "closing": "Closing the shift",
+    "till_shift_end": "When to close the shift",
+    "till_shift_endHelp": "A notice at the till when it is time. Selling does not stop.",
+    "end": {
+      "none": "No reminder",
+      "day": "End of the day (when the branch closes)",
+      "6": "Every 6 hours",
+      "8": "Every 8 hours",
+      "12": "Every 12 hours"
+    },
+    "till_blind_count": "Count without the expected amount",
+    "till_blind_countHelp": "The cashier counts the drawer without seeing what it should hold. The difference shows after closing. Whoever approves differences or sees the books always sees it.",
+    "till_variance_limit": "Allowed drawer difference",
+    "till_variance_limitHelp": "Over and short added up, for one drawer in one day. Up to this is posted by itself; beyond it waits for a manager.",
+    "everyDiff": "Every difference waits"
   },
   "till": {
     "ageCheck": "I saw the Civil ID and the customer is {{age}} or older",
@@ -3500,6 +3628,7 @@
     "cashOut": "Cash to give back"
   },
   "stk": {
+    "boughtBack": "Bought back",
     "title": "Stock control",
     "sub": "Balances, transfers, counts, expiry and warranty",
     "tab": {
@@ -3521,6 +3650,8 @@
     "floorHelp": "What the till sells from",
     "place": "Place",
     "allPlaces": "All places",
+    "writeBack": "Recover a write-down",
+    "writeBackHelp": "For goods written down whose price has recovered. Only what was written down comes back, and only for the pieces still here. Say in the reason what changed in the market. If the write-down itself was a mistake, ask your accountant.",
     "writeDown": "Write down",
     "writeDownHelp": "For damaged or stale goods: the pieces stay in stock and the difference is booked as a loss now.",
     "unitValue": "What one piece can be sold for, less the cost of selling it",
@@ -3737,10 +3868,90 @@
     "whichPieces": "Pieces going back to stock",
     "receives": "Receives goods"
   },
+  "pinv": {
+    "fromOrder": "Write its invoice",
+    "new": "New invoice",
+    "edit": "Edit invoice",
+    "show": {
+      "open": "Open",
+      "count": "To count",
+      "approve": "To approve",
+      "done": "Finished"
+    },
+    "find": "Number or supplier",
+    "st": {
+      "draft": "Draft",
+      "counting": "Waiting for stock",
+      "accounting": "Waiting for accounts",
+      "partial": "Part is missing",
+      "approved": "Approved",
+      "closed": "Closed without a bill",
+      "cancelled": "Cancelled"
+    },
+    "date": "Invoice date",
+    "delivery": "Delivery",
+    "discount": "Discount on the whole invoice",
+    "tax": "Tax",
+    "printed": "Total printed on the invoice",
+    "computed": "Total of the lines",
+    "off": "The lines differ from the printed total by {{v}}",
+    "refNote": "Why this number is repeated",
+    "refNoteHelp": "Only if this supplier used the same number in another year.",
+    "step": {
+      "created": "Written by",
+      "sent": "Sent by",
+      "counted": "Counted by",
+      "approved": "Approved by"
+    },
+    "alone": "Approved by the same person who wrote or received it, because nobody else could.",
+    "blind": "Count what came. The quantities on the invoice are hidden until you finish.",
+    "do": {
+      "send": "Send to be counted",
+      "count": "Approve the stock",
+      "approve": "Approve for the accounts",
+      "pay": "Pay",
+      "send-back": "Send back for changes",
+      "cancel": "Cancel invoice",
+      "take-receipt": "These goods are already in stock",
+      "replacement": "The supplier is replacing returned goods",
+      "drop-claim": "Stop asking for the missing goods"
+    },
+    "countRest": "The rest has come",
+    "came": "Came",
+    "billed": "In the accounts",
+    "onPaper": "On the invoice",
+    "missing": "Missing",
+    "claim": "Claim on the supplier",
+    "claimHelp": "Goods on the invoice that have not come. They are not owed.",
+    "extra": "Something that is not on the invoice",
+    "extraCost": "Cost of one",
+    "far": "{{name}}: {{now}} each, and the last purchase was at {{last}}.",
+    "farOk": "I checked these prices",
+    "toApprove": "Amount to approve",
+    "goods": "Goods",
+    "stockValue": "Value in stock",
+    "invoiceValue": "Value on the invoice",
+    "difference": "Difference",
+    "differs": "Prices differ from the value received by {{v}}. Accepting it changes the cost of these goods.",
+    "needRight": "Only somebody who may post accounting entries can accept this. Send it back, or ask them.",
+    "extraCame": "Came above the invoice",
+    "free": "Free goods",
+    "later": "Its invoice comes later",
+    "postOn": "Date in the accounts",
+    "todayOnly": "Dated today, because it changes the cost of stock.",
+    "balance": "Still owed",
+    "pickReceipt": "Which receipt?",
+    "pickReturn": "Which return?",
+    "pickLine": "Which item?",
+    "replacing": "replacement expected",
+    "receipts": "Receipts"
+  },
   "pur": {
+    "buyBack": "Bought from a customer: a piece we sold before",
     "title": "Purchasing",
     "sub": "From the request to the supplier's account",
     "tab": {
+      "invoices": "Supplier invoices",
       "orders": "Orders",
       "requests": "Requests",
       "quotes": "Quotations",
@@ -4247,6 +4458,11 @@
       "above_price": "Cost above price",
       "far_from_last": "Far from last purchase"
     },
+    "written": "Goods written down",
+    "writtenHelp": "To look at before closing; it does not prevent it: do they still sell for this? If less, enter a new write-down; if the price recovered, enter a recovery, on the stock places screen.",
+    "writtenTo": "Estimated value of one",
+    "writtenLost": "Still written down",
+    "writtenAbove": "Above the estimate",
     "costOk": "Nothing to review",
     "first": "Only the first {{n}} are shown",
     "checkHelp": "Every document is compared with its entry, and every account with its documents. It shows differences and never corrects them.",
@@ -4916,6 +5132,39 @@
     "newHelp": "This bank appears in transfers, expenses, supplier payments and settlements, to choose for each payment."
   },
   "pol": {
+    "estimates": {
+      "title": "Year-end estimates",
+      "help": "Before the year is closed, the accountant gives the entry number for each item, or writes why there is none. The system works out no amount and makes no entry.",
+      "year": "Year {{n}}",
+      "opens": "Answers open on {{d}}",
+      "waiting": "Not looked at yet",
+      "entry": "Entry {{n}}",
+      "noEntry": "No entry",
+      "reversed": "Entry {{n}} was reversed in the same year. A new answer is needed",
+      "balance": "{{a}} at the year's end: {{v}}",
+      "notAsked": "Does not apply to the company",
+      "answer": "Answer",
+      "again": "Answer again",
+      "how": "Answer",
+      "withEntry": "Entered",
+      "without": "No entry",
+      "number": "Entry number",
+      "numberHelp": "A posted manual entry dated in this year.",
+      "why": "Reason",
+      "note": "Note (optional)",
+      "addAccounts": "Add the accounts",
+      "accountsHelp": "These accounts are added to the chart of accounts, without any entry. Go over them with your accountant first."
+    },
+    "method": {
+      "help": "Chosen once, before the first goods arrive, and never changed after that.",
+      "locked": "Goods have already moved, so the method can no longer change.",
+      "to": "New method",
+      "once": "After the first stock movement this cannot be undone.",
+      "before": "If the company's earlier books, outside this system, used another method, this is a change of accounting policy (IAS 8). Ask your accountant before saving.",
+      "accountant": "Name of the accountant who agreed",
+      "rules": "How this method works. Show it to your accountant before saving:",
+      "agreed": "I confirm that the company's accountant has read these rules and agreed to them"
+    },
     "title": "Accounting policies",
     "sub": "What the company chose, what the system does, and the accountant's approval",
     "open": "Open the sheet",
@@ -5002,7 +5251,11 @@
     "count_blindHelp": "How each new count starts. It can be changed when starting one.",
     "costing": "Costing method",
     "average": "Weighted average",
-    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own."
+    "averageHelp": "A piece costs the average of what was paid for the stock on hand, for each storage place on its own.",
+    "fifo": "First in, first out (FIFO)",
+    "fifoHelp": "Each piece leaves at the cost of the oldest purchase still in stock, for each storage place on its own.",
+    "mixed": "Differs between companies",
+    "mixedHelp": "Some of your companies use the weighted average, others first in, first out (FIFO)."
   },
   "su": {
     "title": "Open your trial account",
@@ -5062,5 +5315,89 @@
     "saleHelp": "You are in training mode, so mistakes do not matter.",
     "live": "Go live",
     "liveHelp": "Message us when you are ready and we do it with you. Practice sales are erased and your setup stays."
+  },
+  "help": {
+    "button": "Help",
+    "buttonNew": "Help: support has answered you",
+    "title": "How can we help?",
+    "check": "Check this page",
+    "checkSub": "Find what is wrong in seconds",
+    "send": "Send a problem to support",
+    "sendSub": "Write what happened and the KUW1 team gets it",
+    "mine": "My requests",
+    "mineSub": "Follow support's answers",
+    "mineNew": "Support has answered you",
+    "checking": "Checking…",
+    "found": "We found something that needs your attention",
+    "fine": "Everything we checked is fine",
+    "still": "Still a problem? Send it to support",
+    "readsOnly": "The check only reads. It changes no data.",
+    "what": "What happened?",
+    "whatHint": "Example: I press Pay and an error shows",
+    "goesAlong": "Sent with it: the page and branch, the system version and type of device, the check's result and the codes of the last errors. Do not write passwords.",
+    "sendNow": "Send to support",
+    "open": "Open the page",
+    "at": "This error showed at {{time}}",
+    "sentWith": "Sent with the ticket",
+    "page": "Page",
+    "version": "System version",
+    "device": "Device",
+    "shot": "Picture of the page",
+    "shotTaking": "Taking a picture of the page…",
+    "shotHelp": "We covered the names and numbers. Check the picture, and drag over anything else you want to hide.",
+    "shotUndo": "Undo the last cover",
+    "shotRemove": "Do not send the picture",
+    "shotAgain": "Add a picture of the page",
+    "shotFailed": "We could not take a picture of the page. You can send the request without it.",
+    "shotNotSent": "Support has your request, but the picture was not sent",
+    "shotOpen": "Show the picture of the page",
+    "shotLogged": "Opening the picture is recorded. It is deleted 30 days after the request is closed.",
+    "shotGoes": "Only the KUW1 team and whoever manages your company can see the picture. It is deleted 30 days after the request is closed.",
+    "c": {
+      "server": {
+        "ok": "The connection to the system works",
+        "bad": "No connection to the system",
+        "badDo": "Check the internet, then check again."
+      },
+      "session": {
+        "ok": "You are signed in",
+        "bad": "Your sign-in has ended",
+        "badDo": "Sign out, then sign in again."
+      },
+      "company": {
+        "warn": "A subscription payment is due",
+        "warnDo": "See the subscription page.",
+        "bad": "The company's account is read-only or suspended",
+        "badDo": "Nothing can be saved now. The company's owner should check the subscription."
+      },
+      "version": {
+        "ok": "The system is up to date",
+        "warn": "There is a newer version of the system",
+        "warnDo": "Finish what you are doing, then reload the page."
+      },
+      "register": {
+        "bad": "You have not picked the register you work at",
+        "badDo": "Pick it at the top of the till page."
+      },
+      "shift": {
+        "ok": "The shift is open",
+        "bad": "The shift is closed",
+        "badDo": "Nothing can be sold until the shift is opened."
+      },
+      "printer": {
+        "ok": "The printing program works and knows the printer",
+        "bad": "The printer cannot be reached",
+        "badDo": "Make sure the printer and the printing program are on, then see the devices page."
+      },
+      "waiting": {
+        "ok": "No invoices waiting to be sent",
+        "warn": "Invoices waiting to be sent: {{n}}",
+        "warnDo": "They go by themselves when the internet is back. Do not clear the browser's data."
+      },
+      "refused": {
+        "warn": "Invoices sent that need review: {{n}}",
+        "warnDo": "See them on the offline receipts page."
+      }
+    }
   }
 }

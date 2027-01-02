@@ -14,4 +14,6 @@ def test_every_file_column_is_checked():
     listed = re.search(r"FILE_COLUMNS = \((.*?)\)\)", SCRIPT.read_text(), re.S)[1]
     listed = set(re.findall(r'\("(\w+)", "(\w+)"', listed + ")"))
     real = {(m._meta.db_table, f.column) for m in apps.get_models() for f in m._meta.local_fields if isinstance(f, FileField)}
-    assert listed == real
+    left_out = set(re.findall(r'": \("(\w+)", "(\w+)"\)', re.search(r"NOT_COPIED = \{(.*?)\}", SCRIPT.read_text(), re.S)[1]))
+    assert left_out == {("platform_supportticket", "shot")}      # a decision for each of them, not a way around the check
+    assert listed | left_out == real and not listed & left_out

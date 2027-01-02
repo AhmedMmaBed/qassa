@@ -1,4 +1,6 @@
 """Platform subscription plans. Billing collection waits for the payment provider (deferred, see DECISIONS)."""
+import uuid
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -105,6 +107,11 @@ class PlatformInvoice(models.Model):
         ordering = ["-period_start", "-id"]
 
 
+def shot_path(ticket, _name):
+    """A name nobody can guess, in a folder the backup leaves out (deploy/backup/qassa_backup.py, NOT_COPIED)."""
+    return f"support/{ticket.tenant_id}/{uuid.uuid4().hex}.jpg"
+
+
 class SupportTicket(models.Model):
     class Status(models.TextChoices):
         OPEN = "open"          # waiting for the platform
@@ -121,6 +128,11 @@ class SupportTicket(models.Model):
     priority = models.CharField(max_length=4, choices=Priority.choices, default=Priority.MID)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN)
     created_by = models.ForeignKey("identity.User", on_delete=models.PROTECT, related_name="+")
+    branch = models.ForeignKey("tenancy.Branch", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # from the help button: page, version, device, the check's result and the last errors as codes (services/tickets.py, DetailsIn).
+    # Never free text, so no customer's data or password can be in it
+    details = models.JSONField(default=dict, db_default={}, blank=True)
+    shot = models.FileField(upload_to=shot_path, max_length=200, blank=True, default="", db_default="")      # a picture of the page (services/shots.py)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -206,6 +218,7 @@ class PlatformSettings(models.Model):
     support_email = models.EmailField(blank=True)
     sales_whatsapp = models.CharField(max_length=20, blank=True)
     lead_numbers = models.JSONField(default=list, db_default=[], blank=True)   # more WhatsApp numbers told about each request from the site; never shown in public
+    support_numbers = models.JSONField(default=list, db_default=[], blank=True)   # WhatsApp numbers told about each support ticket; none = the sales number
     # conversations on the platform's WhatsApp number (services/site_chat.py)
     chat_on = models.BooleanField(default=False, db_default=False)
     chat_number = models.CharField(max_length=20, blank=True, db_default="")       # that number itself, learned from the gateway
